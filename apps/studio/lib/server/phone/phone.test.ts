@@ -43,7 +43,7 @@ import { revokeUser } from '../auth-state';
 import { POST as terminalPost, GET as terminalGet } from '../../../app/api/sessions/[id]/terminal/route';
 import { Readable } from 'node:stream';
 import { fromBase64, messageNonce, NonceKind, openBox, openSecret, sealBox, sealSecret, sessionKey, toBase64 } from './crypto';
-import { isPhoneHttpRoute, isPhoneStreamRoute, PhoneGateway, defaultUserValid } from './gateway';
+import { terminalGateOpen, isPhoneTerminalRoute, isPhoneHttpRoute, isPhoneStreamRoute, PhoneGateway, defaultUserValid } from './gateway';
 import { createPhoneHttpHandler, isPrivateIPv4, isPrivatePeer, phoneGateway, phoneHosts, phoneListening, setPhoneDispatcher, setPhoneEnabled, startPhoneListener, stopPhoneListener } from './listener';
 import { assertPhoneManager } from './manage';
 import { cancelPairing, MAX_PENDING_PAIRINGS, addDevice, removeDevice, checkPairingCode, createPairingCode, listDevices, pendingPairing, readSettings, resetPhoneState, serverKeys, writeSettings } from './state';
@@ -676,6 +676,53 @@ describe('권한: 기기는 짝 맺은 사용자의 권한만 갖는다(서버 �
   });
 });
 
+describe('서버 방식: 터미널 관문이 닫혀 있으면 휴대폰 통로도 터미널을 지나지 못한다', () => {
+  const terminalWrite = (phone: FakePhone, id = 'kimses01') => phone.rpc({ op: 'http', method: 'POST', path: `/api/sessions/${id}/terminal`, body: { action: 'input', data: 'x' } });
+
+  it('관문이 닫히면 입력·흐름은 terminal_closed이고 세션 목록은 된다. 열리면 된다(만든 사람만은 그대로)', async () => {
+    serverMode();
+    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
+    const phone = await pairedPhone('kim');
+    expect(await terminalWrite(phone)).toEqual({ ok: false, error: 'terminal_closed' });
+    expect(await phone.rpc({ op: 'stream.open', path: '/api/sessions/kimses01/terminal' })).toEqual({ ok: false, error: 'terminal_closed' });
+    expect(await phone.rpc(get('/api/sessions'))).toMatchObject({ ok: true, status: 200 });
+    expect(mocks.writeSessionTerminal).not.toHaveBeenCalled();
+    expect(mocks.subscribers.size).toBe(0);
+    // 운영자가 관문을 열면 판정은 요청 때마다 다시 본다
+    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '1');
+    expect(await terminalWrite(phone)).toMatchObject({ ok: true, status: 200 });
+    expect(await terminalWrite(phone, 'leeses01')).toMatchObject({ ok: true, status: 403 });
+    expect(await phone.rpc({ op: 'stream.open', path: '/api/sessions/kimses01/terminal' })).toMatchObject({ ok: true });
+    // 다시 닫으면 그다음 입력은 거절된다
+    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
+    expect(await terminalWrite(phone)).toEqual({ ok: false, error: 'terminal_closed' });
+    expect(mocks.writeSessionTerminal).toHaveBeenCalledTimes(1);
+  });
+
+  it('터미널 설정이 틀려도(오타) 닫힌 것으로 본다', async () => {
+    serverMode();
+    vi.stubEnv('B_STUDIO_TERMINAL', 'contianer');
+    const phone = await pairedPhone('kim');
+    expect(await terminalWrite(phone)).toEqual({ ok: false, error: 'terminal_closed' });
+  });
+
+  it('판정 함수: 인증 설정이 틀리면 닫힘, 개인 PC는 열림, 터미널 경로만 가린다', () => {
+    vi.stubEnv('B_STUDIO_AUTH', 'bogus');
+    expect(terminalGateOpen(process.env)).toBe(false);
+    personalPc();
+    expect(terminalGateOpen(process.env)).toBe(true);
+    expect(isPhoneTerminalRoute('/api/sessions/abc/terminal')).toBe(true);
+    expect(isPhoneTerminalRoute('/api/sessions/abc/status')).toBe(false);
+    expect(isPhoneTerminalRoute('/api/agents/stream')).toBe(false);
+  });
+
+  it('개인 PC는 관문 판정과 무관하게 지금처럼 된다', async () => {
+    personalPc();
+    const phone = await pairedPhone();
+    expect(await terminalWrite(phone)).toMatchObject({ ok: true, status: 200 });
+  });
+});
+
 describe('본 서버는 그대로: 밖 주소로 온 요청과 휴대폰 경로', () => {
   it('본 서버(인증 없음)는 사설 주소의 Host로 온 요청을 지금처럼 거절한다', async () => {
     personalPc();
@@ -702,14 +749,18 @@ describe('본 서버는 그대로: 밖 주소로 온 요청과 휴대폰 경로'
     }
   });
 
-  it('desk용 관리 경로는 이 컴퓨터의 주소로 온 요청만 받는다(인증을 켠 서버의 다른 주소 예외를 쓰지 않는다)', () => {
+  it('개인 PC의 관리 경로는 이 컴퓨터의 주소로 온 요청만 받는다', () => {
     personalPc();
     expect(() => assertPhoneManager(new Headers({ host: '192.168.0.5:3000' }))).toThrow('이 컴퓨터의 주소');
-    serverMode();
-    expect(() => assertPhoneManager(new Headers({ host: 'studio.example.com', 'x-b-studio-user': 'kim' }))).toThrow('이 컴퓨터의 주소');
-    expect(assertPhoneManager(new Headers({ host: '127.0.0.1:3000', 'x-b-studio-user': 'kim' }))).toBe('kim');
   });
 
+  it('서버 방식의 관리 경로는 Host를 경계로 쓰지 않는다: 로그인한 사용자 범위만(위조 Host여도 같은 결과)', () => {
+    serverMode();
+    for (const host of ['studio.example.com', '127.0.0.1:3000', 'localhost', 'evil.test']) {
+      expect(assertPhoneManager(new Headers({ host, 'x-b-studio-user': 'kim' })), host).toBe('kim');
+      expect(() => assertPhoneManager(new Headers({ host })), host).toThrow('로그인이 필요합니다');
+    }
+  });
   it('개인 PC의 관리 경로는 로컬 토큰이 없으면 거절한다', () => {
     personalPc();
     expect(() => assertPhoneManager(new Headers({ host: '127.0.0.1:3000' }))).toThrow('pnpm studio launch');
