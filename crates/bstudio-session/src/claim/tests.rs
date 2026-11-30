@@ -97,18 +97,18 @@ fn cancel_follows_the_old_decisions() {
 }
 
 #[test]
-fn steer_needs_an_open_run() {
+fn open_run_needs_an_open_run() {
     let state = ready();
-    assert_eq!(message(state.steer_target()), (409, "실행 중이 아닙니다. 새 요청으로 보내세요".into()));
+    assert_eq!(state.open_run(), None);
     let ticket = state.begin_run("r").unwrap();
-    assert_eq!(state.steer_target(), Ok("r".into()));
+    assert_eq!(state.open_run(), Some("r".into()));
     assert!(state.set_phase(ticket, Phase::Cancelling));
-    assert_eq!(state.steer_target(), Ok("r".into()));
+    assert_eq!(state.open_run(), Some("r".into()));
     assert!(state.set_phase(ticket, Phase::Saving));
-    assert!(state.steer_target().is_err());
+    assert_eq!(state.open_run(), None);
     state.release(ticket);
     state.begin_task(TaskKind::SyncRemote).unwrap();
-    assert!(state.steer_target().is_err());
+    assert_eq!(state.open_run(), None);
 }
 
 #[test]

@@ -6105,15 +6105,6 @@ impl SessionState {
         }
     }
 
-    /// 진행 중 지시를 받을 실행의 id. 없으면 `fail`
-    #[napi]
-    pub fn steer_target(&self) -> SteerTargetJs {
-        match self.inner.steer_target() {
-            Ok(run_id) => SteerTargetJs { run_id: Some(run_id), fail: None },
-            Err(fail) => SteerTargetJs { run_id: None, fail: Some(claim_fail(fail)) },
-        }
-    }
-
     /// 열린 실행(진행·취소 중)의 id
     #[napi]
     pub fn open_run(&self) -> Option<String> {
@@ -6217,12 +6208,6 @@ fn claim_result(result: std::result::Result<bstudio_session::claim::Ticket, bstu
 pub struct CancelResultJs {
     /// `started` 또는 `already`. 거절이면 빈 글
     pub outcome: String,
-    pub fail: Option<LifecycleFail>,
-}
-
-#[napi(object)]
-pub struct SteerTargetJs {
-    pub run_id: Option<String>,
     pub fail: Option<LifecycleFail>,
 }
 
