@@ -720,21 +720,7 @@
         "pendingNames": [],
         "version": 1
       },
-      "claudeCode": {
-        "notes": []
-      },
-      "codex": {
-        "notes": [],
-        "recent": []
-      },
-      "commandCode": {
-        "notes": []
-      },
-      "conversation": [],
       "demoIndex": 0,
-      "gemini": {
-        "notes": []
-      },
       "git": {
         "branch": "b-studio/demo-<sid>",
         "lastCheckpoint": "<sha:1>",
@@ -1057,9 +1043,6 @@
           }
         }
       ],
-      "openCode": {
-        "notes": []
-      },
       "owner": {
         "pid": "<pid>"
       },

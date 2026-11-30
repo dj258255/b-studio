@@ -663,26 +663,10 @@
       "app/hello.txt": "위반 뒤 수정\n"
     },
     "sessionJson": {
-      "claudeCode": {
-        "notes": [
-          "[b-studio] 사용자가 세션 터미널에서 작업해 체크포인트 <sha:2>를 남겼습니다(파일 1개: app/hello.txt). 이 파일을 다루기 전에 다시 읽으세요."
-        ]
-      },
-      "codex": {
-        "notes": [],
-        "recent": []
-      },
-      "commandCode": {
-        "notes": []
-      },
-      "conversation": [],
       "demoIndex": 0,
       "gatedCheckpoints": [
         "<sha:2>"
       ],
-      "gemini": {
-        "notes": []
-      },
       "git": {
         "branch": "b-studio/demo-<sid>",
         "lastCheckpoint": "<sha:2>",
@@ -980,9 +964,6 @@
           "unguardedWrites": true
         }
       ],
-      "openCode": {
-        "notes": []
-      },
       "owner": {
         "pid": "<pid>"
       },
