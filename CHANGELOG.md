@@ -10,6 +10,7 @@
 ## 아직 릴리스하지 않음
 
 ### 고침
+- 터미널의 요청 시작·쓰기 직전 훅은 확인(사용 한도, 쓰기 범위)이 오류로 끝나면 통과시키지 않고 막습니다(#1498). 전에는 사용량 파일이 깨지면 한도 확인 없이 요청이 시작됐습니다.
 - 휴대폰 통로의 두 틈을 막았습니다(#1491, ADR-249 덧붙임). 인증을 켠 서버에서는 휴대폰 관리 경로(켜기·짝 코드·기기 끊기)가 Host 머리를 보지 않고 로그인한 사용자 범위로만 동작하고(개인 PC는 지금처럼 이 컴퓨터 주소와 로컬 토큰), 운영자가 서버 방식 터미널을 열어 두지 않았으면 휴대폰으로 터미널 입력·화면 받기가 `terminal_closed`로 거절됩니다.
 - 컨테이너 방식 API 모드의 모델 프록시를 스튜디오 본 서버가 아니라 프록시 경로 하나만 아는 전용 귀로 옮겼습니다(#1494, ADR-247 덧붙임). 컨테이너에 본 서버 주소를 주면 인증 없는 개인 PC에서 에이전트가 Host 머리를 꾸며 본 서버 API 전체에 닿을 수 있었습니다. 본 서버에서는 프록시 경로와 앞단 예외(Node·Rust)를 지웠고, `B_STUDIO_MODEL_PROXY_CONTAINER_URL` 설정은 없어졌습니다(전용 귀 주소를 자동으로 씁니다).
 - 채팅식 경로 전용 시험 자산을 지웠습니다(#1353 D1): 기준 사진 9개(`pass-checkpoint`·`ask-no-change`·`gate-fail-then-pass`·`gate-exhausted-revert`·`cli-no-result`·`mcp-not-connected`·`question-stop`·`question-after-passing-edit`·`question-after-failing-edit`)와 채팅식 Docker e2e `pnpm e2e:agent`(e2e 워크플로 행렬·paths 포함). 같은 판정은 터미널·desk 사진과 `e2e:terminal-orders`·`e2e:api-terminal-orders`(계약 추가·호환 깨짐 포함)가 지킵니다. 채팅 경로 코드와 그 단위 시험은 그대로입니다.
