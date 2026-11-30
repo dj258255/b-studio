@@ -155,6 +155,7 @@ vi.mock('./session-terminal', () => ({
 import { sessionFile, stateDirOf } from './session-store';
 import { agentRows, restoreAgentLedger } from './terminal-agents';
 import { authenticateModelProxyToken } from './model-proxy';
+import { ensureModelProxyListener } from './model-proxy-listener';
 import { cancelRun, createSession, getSnapshot, setTerminalCheckChanges, rememberedGitForTest, restoreCheckpoint, resumeSession, sessionCapabilities, sessionHistory, sessionTerminalActivity, sessionTerminalAgents, sessionTerminalTarget, setGitMemoryForTest, setTerminalBoard, setTerminalTaskContext, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
 const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
@@ -2749,7 +2750,7 @@ describe('Codex 터미널(#825)', () => {
 
     describe('컨테이너 방식은 모델 프록시를 설정했을 때만 자체 CLI를 띄운다(키 없이, 세션 토큰으로)', () => {
       const SERVER_KEY = 'sk-ant-api03-SERVER-ONLY-KEY-abcdef0123456789';
-      const PROXY_NAMES = ['B_STUDIO_MODEL_PROXY', 'B_STUDIO_MODEL_PROXY_UPSTREAM', 'B_STUDIO_MODEL_PROXY_API_KEY', 'B_STUDIO_MODEL_PROXY_MODELS', 'B_STUDIO_MODEL_PROXY_CONTAINER_URL'] as const;
+      const PROXY_NAMES = ['B_STUDIO_MODEL_PROXY', 'B_STUDIO_MODEL_PROXY_UPSTREAM', 'B_STUDIO_MODEL_PROXY_API_KEY', 'B_STUDIO_MODEL_PROXY_MODELS'] as const;
       const savedProxy = Object.fromEntries(PROXY_NAMES.map((name) => [name, process.env[name]]));
       afterEach(() => {
         for (const name of PROXY_NAMES) {
@@ -2763,7 +2764,6 @@ describe('Codex 터미널(#825)', () => {
           B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
           B_STUDIO_MODEL_PROXY_API_KEY: SERVER_KEY,
           B_STUDIO_MODEL_PROXY_MODELS: models,
-          B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'http://host.docker.internal:4321',
         });
       };
 
@@ -2775,7 +2775,9 @@ describe('Codex 터미널(#825)', () => {
         const target = sessionTerminalTarget(session.id);
         expect(target.selfAgent).toBeUndefined();
         const proxy = await target.selfAgentProxy!();
-        expect(proxy.url).toBe('http://host.docker.internal:4321/api/model-proxy');
+        // 컨테이너에 주는 주소는 본 서버가 아니라 전용 귀(임시 포트)다
+        expect(proxy.url).toMatch(/^http:\/\/host\.docker\.internal:\d+\/api\/model-proxy$/);
+        expect(proxy.url).toContain(`:${await ensureModelProxyListener()}/`);
         expect(proxy.profile.provider).toBe('anthropic');
         expect(JSON.stringify(proxy)).not.toContain(SERVER_KEY);
         expect(authenticateModelProxyToken(proxy.token)?.sessionId).toBe(session.id);

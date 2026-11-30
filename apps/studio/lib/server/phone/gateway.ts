@@ -1,6 +1,7 @@
 import { authConfig, LOCAL_USER, USER_HEADER } from '../auth';
 import { readRevocations } from '../auth-state';
 import { LOCAL_TOKEN_COOKIE, localToken } from '../local-token';
+import { resolveTerminalMode } from '../terminal-allowed';
 import {
   bytesOf,
   fromBase64,
@@ -99,6 +100,26 @@ export function isPhoneHttpRoute(method: string, target: string): boolean {
   const route = HTTP_ROUTES.find((entry) => entry.method === method && entry.pattern.test(pathname));
   if (!route) return false;
   return query === undefined || (route.query === true && QUERY.test(query));
+}
+
+const TERMINAL_ROUTE = new RegExp(`^/api/sessions/${ID}/terminal$`);
+
+/**
+ * 터미널 라우트인가(입력·크기·열기·화면 받기). 인증을 켠 서버에서는 운영자가 서버 방식 터미널을 연 때(`resolveTerminalMode().allowed`)만 이 길을 지난다.
+ * 안쪽 요청은 Host 127.0.0.1과 로컬 토큰을 서버가 넣으므로 터미널 접근 검사의 "이 컴퓨터 주소" 조건이 저절로 통과한다 — 그 조건이 막던 것(닫힌 서버에서 터미널에 닿기)을 여기서 다시 막는다.
+ * 판정은 요청마다 다시 읽는다(운영자가 스위치를 켜고 끄는 사이에 바뀐다). 설정이 틀리면 닫힘이다. 개인 PC는 관문 판정을 따로 보지 않는다(옛 규칙 그대로)
+ */
+export function isPhoneTerminalRoute(target: string): boolean {
+  return TERMINAL_ROUTE.test(target.split('?')[0] ?? '');
+}
+
+export function terminalGateOpen(env: Record<string, string | undefined>): boolean {
+  try {
+    if (authConfig(env).mode === 'none') return true;
+    return resolveTerminalMode(env).allowed;
+  } catch {
+    return false;
+  }
 }
 
 export function isPhoneStreamRoute(target: string): boolean {
@@ -386,6 +407,7 @@ export class PhoneGateway {
     const method = typeof op.method === 'string' ? op.method : '';
     const target = typeof op.path === 'string' ? op.path : '';
     if (!isPhoneHttpRoute(method, target)) throw new GatewayError(403, 'route_not_allowed');
+    if (isPhoneTerminalRoute(target) && !terminalGateOpen(this.#env)) throw new GatewayError(403, 'terminal_closed');
     let bodyText: string | undefined;
     if (op.body !== undefined) {
       bodyText = JSON.stringify(op.body);
@@ -408,6 +430,7 @@ export class PhoneGateway {
   async #streamOpen(device: PhoneDevice, _session: PhoneSession, op: Record<string, unknown>): Promise<unknown> {
     const target = typeof op.path === 'string' ? op.path : '';
     if (!isPhoneStreamRoute(target)) throw new GatewayError(403, 'route_not_allowed');
+    if (isPhoneTerminalRoute(target) && !terminalGateOpen(this.#env)) throw new GatewayError(403, 'terminal_closed');
     const mine = [...this.#streams.values()].filter((entry) => entry.deviceId === device.id).length;
     if (mine >= MAX_STREAMS_PER_DEVICE || this.#streams.size >= MAX_STREAMS) throw new GatewayError(429, 'too_many_streams');
     const abort = new AbortController();

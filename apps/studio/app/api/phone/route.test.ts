@@ -96,6 +96,35 @@ describe('/api/phone: 이 컴퓨터의 desk만 다룬다', () => {
   });
 });
 
+describe('/api/phone: 인증을 켠 서버는 Host를 경계로 쓰지 않는다(위조 Host로 얻는 것은 자기 범위뿐)', () => {
+  function serverMode(): void {
+    vi.stubEnv('B_STUDIO_AUTH', 'token');
+    vi.stubEnv('B_STUDIO_AUTH_SECRET', 's'.repeat(40));
+    vi.stubEnv('B_STUDIO_AUTH_TOKENS', `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`);
+    vi.stubEnv('B_STUDIO_AUTH_ADMINS', 'root');
+    vi.stubEnv('B_STUDIO_PHONE', '1');
+  }
+
+  it('관리 경로 전부: 어떤 Host로 불러도 로그인한 사용자 범위(자기 코드·자기 기기, 스위치는 관리자)다', async () => {
+    serverMode();
+    for (const host of ['127.0.0.1:3000', 'studio.example.com', 'evil.test']) {
+      expect((await toggle(true, { user: 'kim', host })).status, `${host} kim 스위치`).toBe(403);
+      expect((await toggle(true, { host })).status, `${host} 로그인 없음`).toBe(401);
+    }
+    expect((await toggle(true, { user: 'root', host: 'studio.example.com' })).status).toBe(200);
+    const lee = addDevice({ name: '리의 폰', publicKey: Buffer.alloc(32, 3).toString('base64'), tokenHash: 'c'.repeat(64), user: 'lee' }, Date.now());
+    const ctx = { params: Promise.resolve({ id: lee.id }) };
+    for (const host of ['127.0.0.1:3000', 'studio.example.com']) {
+      expect((await newPairing(local({ method: 'POST', user: 'kim', host }))).status).toBe(200);
+      const view = (await (await GET(local({ user: 'kim', host }))).json()) as { devices: unknown[] };
+      expect(view.devices, `${host} 남의 기기`).toEqual([]);
+      expect((await deleteDevice(local({ method: 'DELETE', user: 'kim', host }), ctx)).status, `${host} 남의 기기 끊기`).toBe(404);
+      expect((await newPairing(local({ method: 'POST', host }))).status).toBe(401);
+      expect((await cancelPairing(local({ method: 'DELETE', host }))).status).toBe(401);
+    }
+  });
+});
+
 describe('/api/phone: 인증을 켠 서버', () => {
   function serverMode(extra: Record<string, string> = {}): void {
     vi.stubEnv('B_STUDIO_AUTH', 'token');

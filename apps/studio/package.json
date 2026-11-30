@@ -24,6 +24,7 @@
     "tweetnacl": "1.0.3"
   },
   "devDependencies": {
+    "@b-studio/phone-client": "workspace:*",
     "@types/node": "^20",
     "eslint": "^9",
     "typescript": "^5",

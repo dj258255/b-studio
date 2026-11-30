@@ -226,22 +226,10 @@ describe('decideRequest', () => {
     expect(decideRequest(request('/api/task-plans/plan-1/board/tokens', { method: 'POST' }), TOKEN_ENV, NOW)).toMatchObject({ kind: 'reject', status: 401 });
   });
 
-  it('모델 프록시 경로는 운영자가 스위치를 켠 서버에서만, 그 경로 하나만 로그인 없이 통과시킨다 — 라우트 안에서 세션 토큰으로 따로 인증한다', () => {
-    const on = { ...TOKEN_ENV, B_STUDIO_MODEL_PROXY: '1' };
-    const proxyOn = { ...PROXY_ENV, B_STUDIO_MODEL_PROXY: '1' };
-    expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST' }), on, NOW)).toEqual({ kind: 'pass' });
-    expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST' }), proxyOn, NOW)).toEqual({ kind: 'pass' });
-    // 스위치가 꺼져 있거나 1이 아니면 예외는 없다
-    expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST' }), TOKEN_ENV, NOW)).toMatchObject({ kind: 'reject', status: 401 });
-    for (const value of ['true', '0', 'yes', '']) {
-      expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST' }), { ...TOKEN_ENV, B_STUDIO_MODEL_PROXY: value }, NOW)).toMatchObject({ kind: 'reject', status: 401 });
+  it('모델 프록시 경로에는 앞단 예외가 없다 — 스위치를 켜도 로그인이 필요하다(프록시는 전용 귀가 받는다)', () => {
+    for (const env of [{ ...TOKEN_ENV, B_STUDIO_MODEL_PROXY: '1' }, { ...PROXY_ENV, B_STUDIO_MODEL_PROXY: '1' }, TOKEN_ENV]) {
+      expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST' }), env, NOW)).toMatchObject({ kind: 'reject', status: 401 });
     }
-    // 스위치를 켜도 그 경로 하나뿐이다: 다른 경로·끝 슬래시·하위 경로는 로그인이 있어야 한다
-    for (const path of ['/api/model-proxy/v1/messages/', '/api/model-proxy/v1', '/api/model-proxy/v1/models', '/api/model-proxy/v1/messages/x', '/api/model-proxy', '/api/sessions']) {
-      expect(decideRequest(request(path, { method: 'POST' }), on, NOW), path).toMatchObject({ kind: 'reject', status: 401 });
-    }
-    // 같은 출처 검사는 예외보다 앞이다: 다른 출처의 브라우저가 보낸 쓰기는 막는다
-    expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST', headers: { origin: 'https://evil.example', host: 'studio.corp.example' } }), on, NOW)).toMatchObject({ kind: 'reject', status: 403 });
   });
 
   it('proxy 모드는 로그인 화면 대신 SSO를 거치라고 알리고, 설정이 틀리면 500으로 막는다', () => {
