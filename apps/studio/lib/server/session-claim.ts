@@ -70,13 +70,6 @@ export class SessionClaims {
     return result.outcome === 'already' ? 'already' : 'started';
   }
 
-  /** 진행 중 지시를 받을 실행의 id. 없으면 `StudioError` */
-  steerTarget(): string {
-    const result = this.native.steerTarget();
-    failure(result.fail);
-    return result.runId ?? '';
-  }
-
   /** 열린 실행(진행·취소 중)의 id */
   openRun(): string | undefined {
     return this.native.openRun() ?? undefined;

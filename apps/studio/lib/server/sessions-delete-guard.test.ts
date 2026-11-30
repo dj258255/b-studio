@@ -55,7 +55,6 @@ describe('세션 지우기의 경로 조작 방어', () => {
         history: [],
         conversation: [],
         demoIndex: 0,
-        claudeCode: { notes: [] },
         sourceDirtyFiles: 0,
         sandbox: { id: 'studio-evil', provider: 'fake' },
       }),

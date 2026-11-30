@@ -818,26 +818,10 @@
         "pendingNames": [],
         "version": 1
       },
-      "claudeCode": {
-        "notes": [
-          "[b-studio] 사용자가 세션 터미널에서 작업해 체크포인트 <sha:2>를 남겼습니다(파일 1개: app/a.txt). 이 파일을 다루기 전에 다시 읽으세요."
-        ]
-      },
-      "codex": {
-        "notes": [],
-        "recent": []
-      },
-      "commandCode": {
-        "notes": []
-      },
-      "conversation": [],
       "demoIndex": 0,
       "gatedCheckpoints": [
         "<sha:2>"
       ],
-      "gemini": {
-        "notes": []
-      },
       "git": {
         "branch": "b-studio/demo-<lane-a>",
         "lastCheckpoint": "<sha:2>",
@@ -1167,9 +1151,6 @@
           }
         }
       ],
-      "openCode": {
-        "notes": []
-      },
       "owner": {
         "pid": "<pid>"
       },

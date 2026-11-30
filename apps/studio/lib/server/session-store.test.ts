@@ -88,9 +88,7 @@ describe('세션 저장', () => {
       owner: { pid: 4242 },
       snapshot: snapshot(workDir),
       history: [{ type: 'run_started', runId: 'r1', request: 'A' }],
-      conversation: [{ role: 'user', content: 'A' }],
       demoIndex: 1,
-      claudeCode: { notes: [] },
       sourceDirtyFiles: 0,
       sandbox: { id: 'studio-orders-1a2b3c', provider: 'local-docker' },
     };
@@ -110,6 +108,37 @@ describe('세션 저장', () => {
     expect(await readSessions(root)).toEqual([{ ...data, demoIndex: 2 }]);
   });
 
+  it('채팅식 경로를 지우기 전 저장 파일(대화 상태 필드가 든 session.json)도 읽는다. 모르는 필드는 무시한다 (ADR-251 덧붙임)', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'session-store-'));
+    const workDir = path.join(root, 'orders-1e9acy01');
+    const data: PersistedSession = {
+      version: 1,
+      savedAt: '2026-09-11T00:00:00Z',
+      owner: { pid: 4242 },
+      snapshot: snapshot(workDir),
+      history: [],
+      demoIndex: 1,
+      sourceDirtyFiles: 0,
+      sandbox: { id: 'studio-orders-1e9acy', provider: 'local-docker' },
+    };
+    const legacy = {
+      ...data,
+      conversation: [{ role: 'user', content: 'A' }],
+      claudeCode: { sessionId: 'abc', notes: ['n'], autoTier: 'sonnet' },
+      codex: { notes: [], recent: [{ request: 'r', summary: 's', status: 'done' }] },
+      commandCode: { sessionId: 'c', notes: [] },
+      openCode: { notes: [] },
+      gemini: { notes: [] },
+    };
+    const file = sessionFile(workDir);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify(legacy));
+    const [read] = await readSessions(root);
+    expect(read).toMatchObject(data);
+    // 옛 필드는 그대로 실려 오되(읽기는 거르지 않는다) 서버가 세션을 되살릴 때 어디에도 쓰지 않는다
+    expect(read).toHaveProperty('claudeCode.sessionId', 'abc');
+  });
+
   it('로컬 폴더 세션은 사용자 폴더가 아니라 세션 폴더의 .git 아래에 쓰고 다시 읽는다', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'session-store-'));
     const folder = await mkdtemp(path.join(tmpdir(), 'my-orders-'));
@@ -120,9 +149,7 @@ describe('세션 저장', () => {
       owner: { pid: 4242 },
       snapshot: { ...snapshot(folder), id: 'ef56ab78', workspace: 'local', stateDir },
       history: [],
-      conversation: [],
       demoIndex: 0,
-      claudeCode: { notes: [] },
       sourceDirtyFiles: 0,
       sandbox: { id: 'studio-orders-9f8e7d', provider: 'local-docker' },
     };
@@ -145,9 +172,7 @@ describe('세션 저장', () => {
       owner: { pid: 4242 },
       snapshot: snapshot(workDir),
       history: [],
-      conversation: [],
       demoIndex: 0,
-      claudeCode: { notes: [] },
       sourceDirtyFiles: 0,
       sandbox: { id: 'studio-orders-1a2b3c', provider: 'local-docker' },
     };
@@ -190,9 +215,7 @@ describe('세션 저장', () => {
       // 백엔드가 서버 모드(mode)와 다를 수 있다(레인이 고른 backend). 둘 다 저장한다
       snapshot: { ...snapshot(workDir), mode: 'api', backend: 'claude-code' },
       history: [],
-      conversation: [],
       demoIndex: 0,
-      claudeCode: { notes: [] },
       sourceDirtyFiles: 0,
       sandbox: { id: 'studio-orders-1a2b3c', provider: 'local-docker' },
     };

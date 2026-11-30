@@ -97,9 +97,12 @@ function forged(id: string, snapshot: Record<string, unknown>, sandboxId = 'stud
     owner: { pid: deadPid },
     snapshot: { id, projectId: 'p', projectName: 'homeproj', status: 'stopped', mode: 'api', backend: 'api', running: false, services: [], checkpoints: [], ...snapshot },
     history: [],
-    conversation: [],
+    // 채팅식 경로를 지우기 전 저장 파일의 대화 상태 필드. 되살리는 쪽이 모르는 필드로 무시해야 한다(ADR-251 덧붙임)
+    conversation: [{ role: 'user', content: '옛 요청' }],
+    claudeCode: { sessionId: 'old', notes: ['옛 알림'], autoTier: 'sonnet' },
+    codex: { notes: [], recent: [{ request: 'r', summary: 's', status: 'done' }] },
+    gemini: { notes: [] },
     demoIndex: 0,
-    claudeCode: { notes: [] },
     sourceDirtyFiles: 0,
     sandbox: { id: sandboxId, provider: 'fake' },
   });

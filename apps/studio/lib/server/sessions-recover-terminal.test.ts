@@ -59,7 +59,6 @@ async function persisted(root: string, id: string, status: 'ready' | 'idle' | 's
       history: [],
       conversation: [],
       demoIndex: 0,
-      claudeCode: { notes: [] },
       sourceDirtyFiles: 0,
       sandbox: { id: sandboxId, provider: 'fake' },
     }),

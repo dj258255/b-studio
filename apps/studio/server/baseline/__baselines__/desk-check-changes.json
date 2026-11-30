@@ -255,30 +255,13 @@
       "app/hello.txt": "안녕\n"
     },
     "sessionJson": {
-      "claudeCode": {
-        "notes": []
-      },
-      "codex": {
-        "notes": [],
-        "recent": []
-      },
-      "commandCode": {
-        "notes": []
-      },
-      "conversation": [],
       "demoIndex": 0,
-      "gemini": {
-        "notes": []
-      },
       "git": {
         "branch": "b-studio/demo-<sid>",
         "lastCheckpoint": "<sha:1>",
         "originUrl": "<root>/projects/demo"
       },
       "history": [],
-      "openCode": {
-        "notes": []
-      },
       "owner": {
         "pid": "<pid>"
       },
