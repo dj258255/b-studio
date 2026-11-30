@@ -33,6 +33,8 @@ export interface FakeOptions {
   gateResult: 'passed' | 'failed' | 'none';
   /** 이 수만큼의 Enter는 먹지 않는다 */
   dropEnters: number;
+  /** 먹지 않은 Enter 직후에 부른다(그 뒤 세션이 바뀌는 일을 시험한다) */
+  onDroppedEnter?: (session: FakeSession) => void;
   /** 로그인을 요구하는 서버(token 방식)인가. 켜면 이 쿠키 없이는 401 */
   requireCookie?: string;
 }
@@ -120,6 +122,7 @@ export class FakeStudio {
     if (data === '\r' && session.pending !== undefined) {
       if (this.options.dropEnters > 0) {
         this.options.dropEnters -= 1;
+        this.options.onDroppedEnter?.(session);
         return;
       }
       const text = session.pending;

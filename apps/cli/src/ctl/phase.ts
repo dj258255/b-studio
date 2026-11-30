@@ -2,6 +2,7 @@
  * 스크립트 제어 명령(studio ls·wait …)이 세션 상태를 읽는 순수 함수. 새 판정은 만들지 않는다 —
  * 스튜디오가 /api/agents에 준 state·terminal.waiting·gate를 이름만 붙여 가르고, 게이트 결과는 그대로 옮긴다.
  */
+import { gateOf, phaseOf } from '@b-studio/phone-client/shared';
 import type { DeskItem } from '../desk/types';
 
 /** 종료 코드. USAGE와 문서(docs/getting-started.md)의 표와 같다 */
@@ -30,46 +31,8 @@ export const EXIT = {
   noVerdict: 10,
 } as const;
 
-export type Phase = 'working' | 'idle' | 'input' | 'permission' | 'question' | 'done' | 'error' | 'booting' | 'dormant';
-
-/** 세션 하나의 지금 모습. 사람을 기다리는 것(권한·질문·입력)이 작업 중보다 앞선다: 기다리는 동안에도 state는 working일 수 있다 */
-export function phaseOf(item: DeskItem): Phase {
-  const waiting = item.terminal?.waiting;
-  if (item.state === 'error') return 'error';
-  if (item.state === 'done' || item.state === 'stopped') return 'done';
-  if (waiting === 'permission') return 'permission';
-  if (waiting === 'question') return 'question';
-  if (waiting === 'input') return 'input';
-  if (item.state === 'booting') return 'booting';
-  if (item.state === 'dormant') return 'dormant';
-  if (item.state === 'working') return 'working';
-  return 'idle';
-}
-
-export const PHASE_LABEL: Readonly<Record<Phase, string>> = {
-  working: '작업 중',
-  idle: '쉼(다음 요청 대기)',
-  input: '입력 필요',
-  permission: '권한 대기',
-  question: '질문',
-  done: '끝남',
-  error: '오류',
-  booting: '켜는 중',
-  dormant: '잠듦',
-};
-
-export type GateState = 'verifying' | 'passed' | 'failed' | 'none';
-
-export function gateOf(item: DeskItem): GateState {
-  return item.gate?.state ?? 'none';
-}
-
-export const GATE_LABEL: Readonly<Record<GateState, string>> = {
-  verifying: '검증 중',
-  passed: '통과',
-  failed: '실패',
-  none: '판정 없음',
-};
+// 상태 판정은 휴대폰 앱과 같은 규칙을 쓴다(packages/phone-client/src/phase.ts)
+export { phaseOf, PHASE_LABEL, gateOf, GATE_LABEL, type Phase, type GateState } from '@b-studio/phone-client/shared';
 
 export const WAIT_TARGETS = ['idle', 'input', 'permission', 'done', 'gate', 'any'] as const;
 export type WaitTarget = (typeof WAIT_TARGETS)[number];
