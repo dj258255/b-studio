@@ -245,7 +245,7 @@ export function buildReviewResolutionComment(finding: PrReviewFinding, reason: s
 /** 고침 요청 글의 맨 앞에 붙는 표시. extractPrReviewFixTitles가 이 표시로 AI 리뷰 고침 요청(보통 사용자 요청과 다름)을 알아본다 */
 export const PR_REVIEW_FIX_MARKER: string = native.prReviewFixMarker();
 
-/** 지적을 고쳐 달라는 후속 요청 문구. 같은 세션의 정상 요청 경로(sendMessage)로 보내 검증 게이트·체크포인트를 그대로 거치게 한다.
+/** 지적을 고쳐 달라는 후속 요청 문구. 같은 세션의 정상 요청 경로(세션 터미널)로 보내 검증 게이트·체크포인트를 그대로 거치게 한다.
  * 지적 제목은 **굵게** 감싸 둔다 — extractPrReviewFixTitles(아래)가 이 표시로 커밋 제목에 쓸 지적 제목들을 다시 뽑는다(과제 66) */
 export function buildPrReviewFixRequest(findings: readonly PrReviewFinding[]): string {
   return native.buildPrReviewFixRequest(encodeNative(findings));

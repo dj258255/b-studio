@@ -102,7 +102,7 @@ export async function startRoutedSession(
 ): Promise<RoutedSession> {
   const request = input.request.trim();
   if (!request) throw new StudioError(400, '요청 내용을 입력하세요');
-  // 첫 요청은 세션 터미널로만 보낸다(ADR-221). 채팅식(sendMessage)으로 돌아가지 않고, 세션을 만들기 전에 거절한다
+  // 첫 요청은 세션 터미널로만 보낸다(ADR-221). 채팅식으로 돌아가지 않고, 세션을 만들기 전에 거절한다
   if (!input.terminal) throw new StudioError(400, '첫 요청은 세션 터미널로만 보냅니다(terminal: true를 함께 보내세요). 채팅식 실행은 지원하지 않습니다');
   const terminalDeps = { ...defaultTerminalDeps, ...terminalOverrides };
   if (!terminalDeps.allowed()) throw new StudioError(400, `터미널로 보낼 수 없는 서버입니다. ${terminalClosedMessage()}`);

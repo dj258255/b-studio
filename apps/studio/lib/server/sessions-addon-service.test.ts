@@ -16,7 +16,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
  *
  * 저장된 선택에 known을 같이 두고, 다음에 읽을 때 known에 없는 서비스는 depends_on 여부와 무관하게 자동으로
  * 켜는지(처음 폴더를 열 때는 그러지 않는지), 사람이 끈 서비스는 그대로 두는지, 알림이 가는지를
- * createSession·resumeSession·sendMessage(실행 중 재시작)로 실제로 확인한다.
+ * createSession·resumeSession으로 실제로 확인한다.
  *
  * 진짜로 하는 것: 파일 시스템의 git 저장소·체크포인트·서비스 선택 상태 파일. 가짜로 바꾸는 것: 샌드박스
  * (Docker)와 모델(ScriptedModelClient) — 실제 GitHub·모델을 부르지 않고, :3000에 dev 서버를 띄우지 않는다.
