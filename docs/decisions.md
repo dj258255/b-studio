@@ -13494,3 +13494,10 @@ QR 그리기: 의존성 `qrcode-generator@2.0.4`(MIT, 의존성 없음, 순수 J
 ### 결과
 - 터미널 경로의 시험(`sessions-terminal-gateway` 144개 등)은 그대로 통과한다. 채팅 경로로만 확인하던 판정의 시험이 줄었다: 공유하는 코드(게이트·체크포인트·되돌리기)는 터미널 시험이 확인하고, 채팅 러너에만 걸린 것은 확인할 대상이 없어졌다.
 - 돌리지 않은 것: 기준 사진(`session-baseline`)은 이 기계에서 돌리지 않았다(CI). 실제 Docker·PTY·모델로 돌려 본 것은 없다.
+
+### 덧붙임(2026-11-30, 2단계 #1493)
+1단계가 "따로 지운다"고 남긴 것 중 쓰는 곳이 없는 것을 지웠다. 조사 방법은 부르는 곳과 읽는 곳을 코드 전체(터미널·Fleet·작업 분해·AI 리뷰·desk·`apps/cli` ctl·휴대폰 통로 허용 목록·`packages/phone-client`)에서 찾는 것이다.
+- **지운 것**: `POST /api/sessions/[id]/steer`·`steerRun`·`SteeringQueue`·이벤트 `steer_queued`·`steer_dropped`(실행에 큐를 붙이는 곳이 1단계에서 없어져 늘 409였다), `POST /api/sessions/[id]/handoff`·`recordHandoff`·이벤트 `question_dismissed`(넘길 질문을 만드는 곳이 없다), `session.json`의 채팅 대화 상태(`conversation`·`claudeCode`·`codex`·`commandCode`·`openCode`·`gemini`)와 이것을 채우던 `noteForModel`(쓰기만 하고 읽는 곳이 없었다. 알림 문장은 어디에도 전달되지 않았다), Rust `steer_target`·napi `steerTarget`(열린 실행을 읽는 `open_run`은 남기고 같은 판정을 직접 한다).
+- **저장 형식 호환**: 옛 `session.json`에 위 필드가 있어도 읽기가 실패하지 않는다. 읽는 쪽은 필드를 이름으로 꺼내 쓰므로 모르는 필드는 무시되고, 다시 저장하면 빠진다(`session-store.test.ts`의 옛 형식 시험). `demoIndex`는 데모 세션이 쓰므로 남겼다.
+- **남긴 것**: `pendingQuestion`(desk의 질문 표시 `agents-overview`가 읽는다. 쓰는 곳은 이제 없으므로 옛 기록 외에는 비어 있다), `ask_user`·`report_mismatch` 도구와 `Steering`·`steer_applied`(`apps/cli agent`의 헤드리스 러너가 쓴다, 사람 결정 대기), 게이트의 `verify: 'light'` 갈래(작업 분해 레인·토큰 보고·체크포인트 기록이 읽는다), Rust `check_run`·`begin_run`(점유 시험 고정물과 차등 시험이 널리 쓴다: 터미널 점유로 옮기는 일은 따로).
+- 돌리지 않은 것: `.node` 재빌드(napi 내보내기 삭제는 `cargo check`로만 확인), 기준 사진, 실제 Docker·PTY·모델.
