@@ -98,7 +98,6 @@ import {
   scopedExecutionPolicy,
   maxTurnsFor,
   restartServicesFor,
-  runAgent,
   higherCliTier,
   nextCliTier,
   classifyTask,
@@ -340,7 +339,6 @@ import { issueModelProxyToken } from './model-proxy';
 import { modelProxyReady, modelProxyResolution, type ModelProxyConfig } from './model-proxy-config';
 import { ensureModelProxyListener, modelProxyContainerUrl } from './model-proxy-listener';
 import { closeAllServicePreviewProxies, closeServicePreviewProxies, ensureServicePreviewProxy } from './service-preview-proxy';
-import { type CodexRunSummary } from './codex-context';
 import { cachedRepositoryToken, localFolderAllowed, resolveRepositoryToken } from './repo-token';
 import { commandCodeTerminalReason, geminiTerminalReason, openCodeTerminalReason, sessionTerminalAllowed, terminalClosedMessage, terminalHomeUser } from './terminal-allowed';
 import { noteModReloading, noteModStarted } from './session-terminal-mod';
@@ -394,7 +392,6 @@ import {
   type RememberedGit,
 } from './session-store';
 
-type Conversation = NonNullable<Parameters<typeof runAgent>[0]['conversation']>;
 type Listener = (event: StudioEvent) => void;
 
 /** 처리 중인 에이전트 요청 */
@@ -464,12 +461,6 @@ interface Session {
   /** 채팅·상태 이벤트(history)와 로그(logs, 양이 많아 따로 최근 것만 둔다). 새로 연결한 브라우저에 다시 보낸다. Rust가 쥔다(ADR-203) */
   record: SessionRecord;
   listeners: Set<Listener>;
-  conversation: Conversation;
-  /**
-   * 요청이 끝난 시점의 대화 길이. 요청 도중의 대화에는 결과가 없는 도구 호출이 있어,
-   * 그 상태로 저장했다가 이어서 작업하면 다음 요청이 API 오류로 실패한다
-   */
-  settledConversation: number;
   stop: AbortController;
   /** 세션 상태(Rust 수명 코어, ADR-205). `snapshot.status`·`error`는 이 값의 거울이다: `applyStatus`만 쓴다 */
   life: SessionLife;
@@ -478,51 +469,6 @@ interface Session {
   checkpoints: CheckpointStore;
   /** 체크포인트마다 저장한 개발용 데이터베이스 상태 */
   databases: DatabaseBranches;
-  /** 로컬 Claude Code 모드의 대화. 기록은 Claude Code가 들고 있고 여기에는 이어받을 세션만 둔다 */
-  claudeCode: {
-    sessionId?: string;
-    /** 체크포인트 복원처럼 대화 밖에서 바뀐 사실. 다음 요청 앞에 붙여 알린다 */
-    notes: string[];
-    /** claude-code 자동 모델 선택(ADR-091)의 stickiness: 이 세션에서 이미 성공적으로 쓴 가장 높은 단계 */
-    autoTier?: CliTier;
-  };
-  /**
-   * 로컬 ChatGPT Agent(Codex) 모드의 짧은 이전 맥락. 러너가 대화를 이어받지 못해(설치된 SDK에 fork가 없다)
-   * 전체 기록 대신 최근 요청의 요약만 넘긴다
-   */
-  codex: {
-    /** 체크포인트 복원처럼 대화 밖에서 바뀐 사실. 다음 요청 앞에 붙여 알린다 */
-    notes: string[];
-    /** 지난 요청의 요약. 최근 3개만 둔다 */
-    recent: CodexRunSummary[];
-  };
-  /**
-   * 로컬 Command Code Agent 모드의 대화. Command Code가 대화를 들고 있고,
-   * 이어받기는 세션을 갈라(fork) 하므로 여기에는 이어받을 세션 id와 알림만 둔다
-   */
-  commandCode: {
-    sessionId?: string;
-    /** 체크포인트 복원처럼 대화 밖에서 바뀐 사실. 다음 요청 앞에 붙여 알린다 */
-    notes: string[];
-  };
-  /**
-   * 로컬 OpenCode Agent 모드의 대화. OpenCode가 대화를 들고 있고,
-   * 이어받기는 세션을 갈라(fork) 하므로 여기에는 이어받을 세션 id와 알림만 둔다
-   */
-  openCode: {
-    sessionId?: string;
-    /** 체크포인트 복원처럼 대화 밖에서 바뀐 사실. 다음 요청 앞에 붙여 알린다 */
-    notes: string[];
-  };
-  /**
-   * 로컬 Gemini Agent 모드의 대화. 세션 id가 실제로 응답에 실리는지는 확인하지 못했다(지운 헤드리스 러너 gemini-cli-runner.ts의 머리말에 적혀 있었다) —
-   * 실리면 받아서 이어받고, 아니면 매번 새 대화로 시작한다
-   */
-  gemini: {
-    sessionId?: string;
-    /** 체크포인트 복원처럼 대화 밖에서 바뀐 사실. 다음 요청 앞에 붙여 알린다 */
-    notes: string[];
-  };
   /** 원본에서 커밋하지 않아 세션에 들어가지 않은 변경 수 */
   sourceDirtyFiles: number;
   /** 원격에 올리는 동안에는 새 요청과 되돌리기를 받지 않는다 */
@@ -1042,13 +988,7 @@ async function startSession({
           checkpoints,
           history: [],
           listeners: new Set(),
-          conversation: [],
           demoIndex: 0,
-          claudeCode: { notes: [] },
-          codex: { notes: [], recent: [] },
-          commandCode: { notes: [] },
-          openCode: { notes: [] },
-          gemini: { notes: [] },
           sourceDirtyFiles,
           lazy,
           serviceSelection,
@@ -1123,13 +1063,7 @@ type NewSession = Pick<
   | 'previewToken'
   | 'checkpoints'
   | 'listeners'
-  | 'conversation'
   | 'demoIndex'
-  | 'claudeCode'
-  | 'codex'
-  | 'commandCode'
-  | 'openCode'
-  | 'gemini'
   | 'sourceDirtyFiles'
   | 'lazy'
   | 'serviceSelection'
@@ -1148,7 +1082,6 @@ function newSession({ history, ...fields }: NewSession): Session {
     record,
     // 덤프는 에이전트 도구가 접근할 수 없고 커밋에도 들어가지 않는 .git 아래에 둔다
     databases: new DatabaseBranches(fields.sandbox, fields.project, path.join(fields.checkpoints.gitDir, 'b-studio', 'databases')),
-    settledConversation: fields.conversation.length,
     stop: new AbortController(),
     life: new SessionLife(fields.snapshot.status === 'idle' ? 'idle' : 'starting'),
     exporting: false,
@@ -1555,16 +1488,7 @@ export async function resumeSession(id: string): Promise<SessionSnapshot> {
       history,
       // 열려 있는 화면의 구독을 그대로 넘겨받는다
       listeners: live?.listeners ?? entry!.listeners,
-      conversation: data.conversation as Conversation,
       demoIndex: data.demoIndex,
-      claudeCode: { sessionId: data.claudeCode.sessionId, notes: [...data.claudeCode.notes], autoTier: data.claudeCode.autoTier },
-      // 이 필드가 생기기 전에 저장한 기록에는 없다
-      codex: { notes: [...(data.codex?.notes ?? [])], recent: [...(data.codex?.recent ?? [])] },
-      commandCode: { sessionId: data.commandCode?.sessionId, notes: [...(data.commandCode?.notes ?? [])] },
-      // 이 필드가 생기기 전에 저장한 기록에는 없다
-      openCode: { sessionId: data.openCode?.sessionId, notes: [...(data.openCode?.notes ?? [])] },
-      // 이 필드가 생기기 전에 저장한 기록에는 없다
-      gemini: { sessionId: data.gemini?.sessionId, notes: [...(data.gemini?.notes ?? [])] },
       sourceDirtyFiles: data.sourceDirtyFiles,
       // 에이전트 내역(#849). 모양이 틀리거나 이 필드가 생기기 전 기록이면 없다
       ...(restoredLedger ? { agentLedger: restoredLedger } : {}),
@@ -1583,16 +1507,6 @@ export async function resumeSession(id: string): Promise<SessionSnapshot> {
     // 게이트를 거쳐 만든 체크포인트 목록을 이어 간다. 모양이 틀리면 아무것도 믿지 않는다
     if (Array.isArray(data.gatedCheckpoints)) session.gatedCheckpoints = data.gatedCheckpoints.filter((sha): sha is string => typeof sha === 'string');
 
-    // 샌드박스가 바뀌었다는 사실과 버린 변경을 다음 요청에서 알 수 있게 대화에 남긴다
-    const note = [
-      `[b-studio] 세션을 새 샌드박스에서 이어서 시작했습니다. ${local ? '작업 폴더와' : '작업 복사본과'} 데이터베이스는 체크포인트 ${head.shortSha}("${head.message}") 상태입니다.`,
-      ...(discarded.length > 0 ? [discardedNote(discarded, discardBackup)] : []),
-      ...(localEdits
-        ? [`중지한 동안 폴더에서 바뀐 파일 ${localEdits.files.length}개를 이 체크포인트로 남겼습니다: ${localEdits.files.slice(0, 20).join(', ')}. 이 파일을 다루기 전에 다시 읽으세요.`]
-        : []),
-      ...(addedServices.length > 0 ? [`compose에 새로 생긴 부가 서비스를 켰습니다(끄려면 서비스 메뉴에서): ${addedServices.join(', ')}.`] : []),
-    ].join(' ');
-    noteForModel(session, note);
     // 사람도 바로 보도록 같은 사실을 알림 이벤트로도 남긴다(도그푸딩 마찰 138, ADR-146)
     if (addedServices.length > 0) {
       emit(session, { type: 'notice', text: `compose에 새로 생긴 부가 서비스를 켰습니다(끄려면 서비스 메뉴에서): ${addedServices.join(', ')}`, at: new Date().toISOString() });
@@ -2954,15 +2868,6 @@ async function discardWorkingCopy(
   return { docsCheckpoint, files, patch, backup, restoredRecords };
 }
 
-/** "체크포인트에 없던 변경 N개를 버렸습니다/백업했습니다" 안내문. files가 비어 있으면 빈 문자열 */
-function discardedNote(files: readonly string[], backup?: DiscardBackup): string {
-  if (files.length === 0) return '';
-  const list = files.slice(0, 20).join(', ');
-  return backup
-    ? `체크포인트에 없던 변경 ${files.length}개를 백업했습니다: ${list} · 되살리기 id: ${backup.id}`
-    : `체크포인트에 없던 변경 ${files.length}개는 버렸습니다(백업하지 못했습니다): ${list}`;
-}
-
 /**
  * 문서만 바뀐 변경(요구사항 저장, 이슈 발행·충돌 해결 사이드카 등)을 검증 게이트 없이 체크포인트로 남긴다.
  * paths 중 문서 경로(docs/**, 루트 *.md, .github/pull_request_template.md)가 아닌 것이 하나라도 있으면 아무것도
@@ -3060,19 +2965,6 @@ async function saveDatabases(session: Session, sha: string): Promise<DatabaseSta
   return states;
 }
 
-/** 대화 밖에서 바뀐 사실(되돌리기, 새 샌드박스, 가져온 원격 커밋)을 다음 요청에서 모델이 알게 한다 */
-function noteForModel(session: Session, text: string): void {
-  // 알림을 어디에 넣을지는 이 세션이 실제로 쓰는 백엔드를 따른다(레인이 서버 모드와 다른 백엔드를 쓸 수 있다)
-  const backend = sessionBackend(session.snapshot);
-  if (backend === 'claude-code') session.claudeCode.notes.push(text);
-  else if (backend === 'codex') session.codex.notes.push(text);
-  else if (backend === 'commandcode') session.commandCode.notes.push(text);
-  else if (backend === 'opencode') session.openCode.notes.push(text);
-  else if (backend === 'gemini') session.gemini.notes.push(text);
-  else session.conversation.push({ role: 'user', content: text });
-  session.settledConversation = session.conversation.length;
-}
-
 /**
  * 이 세션의 이전 체크포인트로 되돌린다. 오래 걸리므로 바로 돌아가고 결과는 이벤트로 알린다.
  *
@@ -3121,17 +3013,8 @@ export function restoreCheckpoint(id: string, sha: string): void {
       await rememberGit(session, target.sha);
       // 되돌렸으므로 남긴 에이전트 변경은 이제 없다
       session.keptAgentChanges = undefined;
-      const databaseResynced = database.states.some((state) => state.action === 'restored');
       // 이후 요청이 사라진 변경을 전제로 하지 않도록 대화에도 남긴다. 지금 체크포인트를 가리켰으면
       // "되돌렸다"는 말 대신 무엇을 다시 맞췄는지만 말한다(뒤의 체크포인트가 사라진 게 아니므로)
-      noteForModel(
-        session,
-        isHead
-          ? `[b-studio] 체크포인트 ${target.shortSha}("${target.message}") 기준으로 데이터베이스를 다시 맞췄습니다.${databaseResynced ? '' : ' (이미 맞는 상태였습니다)'}`
-          : `[b-studio] 작업 복사본을 체크포인트 ${target.shortSha}("${target.message}")로 되돌렸습니다. 그 뒤의 체크포인트는 모두 사라졌습니다.${
-              backup ? ` 아직 체크포인트로 남기지 않았던 변경 ${backup.files.length}개는 백업했습니다(되살리기 id: ${backup.id}).` : ''
-            }`,
-      );
       if (session.snapshot.mode === 'demo') {
         // 데모 시나리오는 앞 단계의 파일을 전제로 하므로, 남은 요청 체크포인트 수에 맞춰 다음 요청을 다시 정한다.
         // 내 폴더 세션의 직접 수정 체크포인트는 요청이 아니므로 세지 않는다
@@ -3184,7 +3067,6 @@ export function restoreDiscardedBackup(id: string, backupId: string): void {
         files.length > 0
           ? await restartServicesFor(session.sandbox, session.project, files, { signal: session.stop.signal, onStatus: (status) => onServiceStatus(session, status) })
           : undefined;
-      noteForModel(session, `[b-studio] 백업을 되살렸습니다. 파일 ${files.length}개: ${files.slice(0, 20).join(', ')}. 다루기 전에 다시 읽으세요.`);
       event = { type: 'backup_restored', backupId, files, restarted: report?.restarted ?? [] };
     } catch (error) {
       event = { type: 'backup_restore_failed', backupId, error: describe(error) };
@@ -4073,10 +3955,6 @@ async function runRemoteSync(session: Session): Promise<StudioEvent> {
     await rememberGit(session);
     const repository = (await describeRepository(session.checkpoints, session.sourceDirtyFiles))!;
     session.snapshot.repository = repository;
-    noteForModel(
-      session,
-      `[b-studio] 원격 브랜치에서 다른 사람이 올린 커밋 ${commits.length}개(${commits.map((commit) => commit.subject).join(', ')})를 가져와 체크포인트 ${checkpoint.shortSha}로 남겼습니다. 바뀐 파일: ${result.files.slice(0, 20).join(', ')}. 다음 작업은 이 변경을 전제로 하세요.`,
-    );
     return { type: 'remote_synced', status: result.status, commits, files: result.files, checkpoint, report, checkpoints: session.snapshot.checkpoints, repository };
   } catch (error) {
     return undoRemoteSync(session, result, commits, report, `가져온 변경을 확인하지 못해 가져오기 전 체크포인트로 되돌렸습니다: ${describe(error)}`, start);
@@ -4271,10 +4149,6 @@ async function runBaseCatchUp(session: Session): Promise<StudioEvent> {
       repository = (await describeRepository(session.checkpoints, session.sourceDirtyFiles))!;
     }
     session.snapshot.repository = repository;
-    noteForModel(
-      session,
-      `[b-studio] ${repository.base} 브랜치가 앞서 있던 커밋 ${result.commits.length}개를 병합으로 따라잡아 체크포인트 ${checkpoint.shortSha}로 남겼습니다. 바뀐 파일: ${result.files.slice(0, 20).join(', ')}. 다음 작업은 이 변경을 전제로 하세요.`,
-    );
     return {
       type: 'base_synced',
       status: 'merged',
@@ -6279,13 +6153,7 @@ function persistedBody(session: Session): PersistedBody {
     savedAt: session.updatedAt,
     owner: { pid: process.pid },
     snapshot: session.snapshot,
-    conversation: session.conversation.slice(0, session.settledConversation),
     demoIndex: session.demoIndex,
-    claudeCode: session.claudeCode,
-    codex: session.codex,
-    commandCode: session.commandCode,
-    openCode: session.openCode,
-    gemini: session.gemini,
     sourceDirtyFiles: session.sourceDirtyFiles,
     ...(session.agentLedger ? { agentLedger: serializeAgentLedger(session.agentLedger) } : {}),
     ...(session.terminalConversation ? { terminalConversation: session.terminalConversation } : {}),
@@ -7800,7 +7668,6 @@ function announceTerminalRun(session: Session, run: ActiveRun & { terminal: Term
   // 세션이 멈추는 중이면 stopSession이 상태를 정리한다. 여기서는 끝났다는 알림만 건너뛴다
   if (session.stop.signal.aborted) return;
   recordTerminalObservation(session, run, finished);
-  session.settledConversation = session.conversation.length;
   emit(session, {
     type: 'run_finished',
     runId: run.id,
@@ -8010,7 +7877,7 @@ async function terminalPromptSubmitted(id: string, input: HookInput): Promise<{ 
   return notes.length > 0 ? { note: notes.join('\n') } : {};
 }
 
-/** 확인 선언 변경 허용을 가져간 실행의 CLI에 알리는 글. 모르면 "허용을 켜고 다시 요청해 달라"고 되묻는다(대화 실행의 noteForModel과 같은 뜻) */
+/** 확인 선언 변경 허용을 가져간 실행의 CLI에 알리는 글. 모르면 "허용을 켜고 다시 요청해 달라"고 되묻는다 */
 const TERMINAL_CHECK_CHANGES_NOTE = TERMINAL_TEXTS.checkChangesNote;
 
 /**
@@ -9105,7 +8972,6 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         collectGateTestReportsInBackground(session, evidenceBaseCheckpoint(session.snapshot.checkpoints)?.sha, passed.checks ?? [], verification.gateTests);
         syncRequirementIssuesInBackground(session);
         // 대화 창의 에이전트는 터미널에서 일어난 일을 모른다. 다음 요청에서 알린다
-        noteForModel(session, `[b-studio] 사용자가 세션 터미널에서 작업해 체크포인트 ${saved.shortSha}를 남겼습니다(파일 ${saved.files.length}개: ${saved.files.slice(0, 20).join(', ')}). 이 파일을 다루기 전에 다시 읽으세요.`);
       }
       // 저장하는 동안 위반이 왔으면(`terminalViolation`이 이 실행의 위반으로 적었다) 통과로 닫지 않는다(S1). 체크포인트의 내용은 게이트가 본 내용과 같음을
       // 저장이 확인했으므로 체크포인트는 그대로 두고, 그 뒤 작업 복사본에 생긴 변경만 방금 남긴 체크포인트로 되돌린다. 이 판정과 닫기 시작 사이에 기다림이 없다

@@ -62,7 +62,7 @@ export function randomEvent(random: () => number, index: number, options: { big?
   return as({ type: pick(random, TYPES), index, text, nested: { list: [text, index, null, true], at: '2026-01-01T00:00:00.000Z' } });
 }
 
-/** 저장 상태(history 제외). 선택 필드가 있고 없고, 글자에 이상한 글자가 든다 */
+/** 저장 상태(history 제외). 선택 필드가 있고 없고, 글자에 이상한 글자가 든다. 옛 채팅 대화 상태 필드(`conversation`·`claudeCode` 등)를 일부러 남겼다: 옛 저장 파일의 바이트를 같은 값으로 쓰는지 확인하는 고정 표(digest)가 이 모양에 기대고 있다 */
 export function randomBody(random: () => number, workDir: string, seed: number): PersistedBody {
   const text = pick(random, WEIRD_TEXTS);
   const body = {
