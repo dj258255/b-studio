@@ -1260,7 +1260,6 @@ export interface NativeSessionState {
   beginTerminalRun(runId: string): NativeClaimResult;
   setPhase(token: number, phase: 'running' | 'cancelling' | 'saving'): boolean;
   cancelRun(runId: string): NativeCancelResult;
-  steerTarget(): NativeSteerTarget;
   openRun(): string | null;
   checkTask(kind: string): NativeLifecycleFail | null;
   beginTask(kind: string): NativeClaimResult;
@@ -1297,11 +1296,6 @@ export interface NativeSessionState {
 export interface NativeCancelResult {
   /** `started` 또는 `already`. 거절이면 빈 글 */
   outcome: string;
-  fail?: NativeLifecycleFail | null;
-}
-
-export interface NativeSteerTarget {
-  runId?: string | null;
   fail?: NativeLifecycleFail | null;
 }
 

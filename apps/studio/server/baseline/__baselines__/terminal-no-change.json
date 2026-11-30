@@ -257,21 +257,7 @@
       "app/hello.txt": "안녕\n"
     },
     "sessionJson": {
-      "claudeCode": {
-        "notes": []
-      },
-      "codex": {
-        "notes": [],
-        "recent": []
-      },
-      "commandCode": {
-        "notes": []
-      },
-      "conversation": [],
       "demoIndex": 0,
-      "gemini": {
-        "notes": []
-      },
       "git": {
         "branch": "b-studio/demo-<sid>",
         "lastCheckpoint": "<sha:1>",
@@ -307,9 +293,6 @@
           "type": "run_finished"
         }
       ],
-      "openCode": {
-        "notes": []
-      },
       "owner": {
         "pid": "<pid>"
       },

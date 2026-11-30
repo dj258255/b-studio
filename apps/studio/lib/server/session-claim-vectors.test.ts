@@ -6,7 +6,7 @@ import { SessionLife } from './session-status';
 import { frozenModule, loadTable } from './frozen-vectors';
 
 const FROZEN = loadTable(new URL('./session-claim-vectors.json', import.meta.url));
-const { legacyBusyOpVerdict, legacyCancelVerdict, legacyCatchUpVerdict, legacyDeleteVerdict, legacyExportVerdict, legacyRequestVerdict, legacySteerVerdict, legacyTaskVerdict, legacyTerminalVerdict } = frozenModule(FROZEN, 'session-claim-legacy:');
+const { legacyBusyOpVerdict, legacyCancelVerdict, legacyCatchUpVerdict, legacyDeleteVerdict, legacyExportVerdict, legacyRequestVerdict, legacyTaskVerdict, legacyTerminalVerdict } = frozenModule(FROZEN, 'session-claim-legacy:');
 interface LegacyBusy {
   status: SessionStatus;
   /** 옛 `snapshot.running` */
@@ -146,7 +146,6 @@ type Event =
   | { kind: 'request' }
   | { kind: 'begin_run' }
   | { kind: 'cancel'; runId: string }
-  | { kind: 'steer' }
   | { kind: 'task_check'; task: LegacyTask }
   | { kind: 'task_begin'; task: LegacyTask }
   | { kind: 'catch_up' }
@@ -161,7 +160,6 @@ const EVENTS: Event[] = [
   { kind: 'begin_run' },
   { kind: 'cancel', runId: 'r' },
   { kind: 'cancel', runId: 'other' },
-  { kind: 'steer' },
   ...TASKS.flatMap((task): Event[] => [{ kind: 'task_check', task }, { kind: 'task_begin', task }]),
   { kind: 'catch_up' },
   ...BUSY_OPS.map((op): Event => ({ kind: 'busy_op', op })),
@@ -186,8 +184,6 @@ function newVerdict(life: SessionLife, status: SessionStatus, event: Event): Ver
       });
       return verdict === 'ok' ? outcome! : verdict;
     }
-    case 'steer':
-      return verdictOf(() => claims.steerTarget());
     case 'task_check':
       return verdictOf(() => claims.checkTask(event.task));
     case 'task_begin':
@@ -221,8 +217,6 @@ function legacyVerdict(facts: LegacyBusy, event: Event): Verdict {
       return legacyRequestVerdict(facts);
     case 'cancel':
       return legacyCancelVerdict(facts, event.runId);
-    case 'steer':
-      return legacySteerVerdict(facts);
     case 'task_check':
     case 'task_begin':
       return legacyTaskVerdict(facts, event.task);
@@ -317,7 +311,6 @@ const NOOP_STOP = Object.fromEntries(['clear_violation', 'clear_terminal_attenti
 const CHECKS: Event[] = [
   { kind: 'request' },
   { kind: 'cancel', runId: 'zzz' },
-  { kind: 'steer' },
   ...TASKS.map((task): Event => ({ kind: 'task_check', task })),
   ...BUSY_OPS.map((op): Event => ({ kind: 'busy_op', op })),
   { kind: 'delete' },

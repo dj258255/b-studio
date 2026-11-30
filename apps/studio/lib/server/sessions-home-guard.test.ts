@@ -28,7 +28,6 @@ function forged(id: string, workDir: string, extra: { workspace?: 'local'; state
     history: [],
     conversation: [],
     demoIndex: 0,
-    claudeCode: { notes: [] },
     sourceDirtyFiles: 0,
     sandbox: { id: 'studio-p-abcdef', provider: 'fake' },
   });

@@ -57,7 +57,6 @@ async function persisted(root: string, id: string, pid: number, historyJson: str
     history: '@@HISTORY@@',
     conversation: [],
     demoIndex: 0,
-    claudeCode: { notes: [] },
     sourceDirtyFiles: 0,
     sandbox: { id: `studio-proj-${id}`, provider: 'fake' },
   });

@@ -259,17 +259,12 @@ impl SessionState {
         Ok(CancelOutcome::Started)
     }
 
-    /// 진행 중 지시를 받을 실행의 id. 열린 실행(진행·취소 중)이 없으면 옛 글의 409
-    pub fn steer_target(&self) -> Result<String, Fail> {
-        match &self.lock().claims.slot {
-            Some(Slot { holder: Holder::Run { run_id, phase, .. }, .. }) if *phase != Phase::Saving => Ok(run_id.clone()),
-            _ => Err(fail("실행 중이 아닙니다. 새 요청으로 보내세요")),
-        }
-    }
-
     /// 지금 열린 실행(진행·취소 중)의 id. 터미널의 `openTerminalRun`이 세션의 실행과 맞는지 볼 때 쓴다
     pub fn open_run(&self) -> Option<String> {
-        self.steer_target().ok()
+        match &self.lock().claims.slot {
+            Some(Slot { holder: Holder::Run { run_id, phase, .. }, .. }) if *phase != Phase::Saving => Some(run_id.clone()),
+            _ => None,
+        }
     }
 
     /// 보조 작업을 시작할 수 있는가(`CatchUpBase`는 `begin_catch_up`을 쓴다). 순서: 상태 → 바쁨·올리는 중 → 멈추는 중(새 검사)

@@ -781,23 +781,7 @@
       "app/hello.txt": "안녕\n"
     },
     "sessionJson": {
-      "claudeCode": {
-        "notes": [
-          "[b-studio] 세션을 새 샌드박스에서 이어서 시작했습니다. 작업 복사본과 데이터베이스는 체크포인트 <sha:1>(\"세션 시작 (main 브랜치)\") 상태입니다. 체크포인트에 없던 변경 1개를 백업했습니다: app/hello.txt · 되살리기 id: <time>-0001"
-        ]
-      },
-      "codex": {
-        "notes": [],
-        "recent": []
-      },
-      "commandCode": {
-        "notes": []
-      },
-      "conversation": [],
       "demoIndex": 0,
-      "gemini": {
-        "notes": []
-      },
       "git": {
         "branch": "b-studio/demo-<sid>",
         "lastCheckpoint": "<sha:1>",
@@ -918,9 +902,6 @@
           "type": "run_finished"
         }
       ],
-      "openCode": {
-        "notes": []
-      },
       "owner": {
         "pid": "<pid>"
       },

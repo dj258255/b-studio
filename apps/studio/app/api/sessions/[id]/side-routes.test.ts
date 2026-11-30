@@ -8,7 +8,6 @@ import { USER_HEADER } from '@/lib/server/auth';
  */
 const mocks = vi.hoisted(() => ({
   sessions: new Map<string, { owner?: string }>(),
-  steerRun: vi.fn((...args: unknown[]) => ({ runId: 'r1', args })),
   setSessionModel: vi.fn(async () => ({})),
   restoreCheckpoint: vi.fn(),
   reverifySession: vi.fn(async () => ({})),
@@ -22,7 +21,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/server/sessions', () => ({
   getSnapshot: (id: string) => mocks.sessions.get(id),
   recoverSessions: async () => {},
-  steerRun: mocks.steerRun,
   setSessionModel: mocks.setSessionModel,
   sessionModelPicker: async () => ({}),
   restoreCheckpoint: mocks.restoreCheckpoint,
@@ -49,7 +47,6 @@ import { POST as model } from './model/route';
 import { POST as resume } from './resume/route';
 import { POST as resolveFinding } from './review/resolve/route';
 import { POST as selection } from './services/[service]/selection/route';
-import { POST as steer } from './steer/route';
 
 const HOST = 'studio.example.com';
 
@@ -79,7 +76,6 @@ interface Action {
 }
 
 const actions: Action[] = [
-  { name: '진행 중 지시(steer)', ok: 202, send: call(steer, { text: '이쪽으로' }, {}), reached: () => mocks.steerRun.mock.calls.length > 0 },
   { name: '모델 바꾸기', ok: 200, send: call(model, { modelId: 'sonnet' }, {}), reached: () => mocks.setSessionModel.mock.calls.length > 0 },
   { name: '체크포인트로 되돌리기', ok: 202, send: call(restoreCheckpoint, {}, { sha: 'abc1234' }), reached: () => mocks.restoreCheckpoint.mock.calls.length > 0 },
   { name: '체크포인트 다시 검증', ok: 202, send: call(reverify, {}, { sha: 'abc1234' }), reached: () => mocks.reverifySession.mock.calls.length > 0 },
@@ -140,7 +136,7 @@ describe('게이트를 푸는 허용은 만든 사람만(#1338)', () => {
 
   it('인증을 끈 개인 PC에서는 사용자 구분 없이 지나간다', async () => {
     for (const key of ['B_STUDIO_AUTH', 'B_STUDIO_SERVER_TERMINAL', 'B_STUDIO_TERMINAL', 'B_STUDIO_EXPERIMENTAL']) vi.stubEnv(key, '');
-    const response = await steer(new Request('http://localhost/x', { method: 'POST', headers: { host: '127.0.0.1:3000' }, body: JSON.stringify({ text: 'x' }) }), { params: Promise.resolve({ id: 's1' }) } as never);
-    expect(response.status).toBe(202);
+    const response = await model(new Request('http://localhost/x', { method: 'POST', headers: { host: '127.0.0.1:3000' }, body: JSON.stringify({ modelId: 'sonnet' }) }), { params: Promise.resolve({ id: 's1' }) } as never);
+    expect(response.status).toBe(200);
   });
 });

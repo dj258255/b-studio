@@ -1,5 +1,4 @@
 import path from 'node:path';
-import type { CliTier } from '@b-studio/agent';
 import { native } from '@b-studio/sandbox';
 import type { SessionSnapshot, StudioEvent } from '../studio-events';
 import { SessionRecord } from './session-record';
@@ -30,23 +29,11 @@ export interface PersistedSession {
   owner: { pid: number };
   snapshot: SessionSnapshot;
   history: StudioEvent[];
-  /** api 모드의 모델 대화 */
-  conversation: unknown[];
   demoIndex: number;
-  claudeCode: {
-    sessionId?: string;
-    notes: string[];
-    /** claude-code 자동 모델 선택(ADR-091)의 stickiness: 이 세션에서 이미 성공적으로 쓴 가장 높은 단계. 이 필드가 생기기 전 기록에는 없다 */
-    autoTier?: CliTier;
-  };
-  /** codex 모드의 짧은 이전 맥락. 러너가 대화를 이어받지 못해 요약만 넘긴다. 이 필드가 생기기 전 기록에는 없다 */
-  codex?: { notes: string[]; recent: Array<{ request: string; summary: string; status: string }> };
-  /** commandcode 모드의 이어받을 세션과 알림. 이 필드가 생기기 전 기록에는 없다 */
-  commandCode?: { sessionId?: string; notes: string[] };
-  /** opencode 모드의 이어받을 세션과 알림. 이 필드가 생기기 전 기록에는 없다 */
-  openCode?: { sessionId?: string; notes: string[] };
-  /** gemini 모드의 이어받을 세션과 알림. 이 필드가 생기기 전 기록에는 없다 */
-  gemini?: { sessionId?: string; notes: string[] };
+  /**
+   * 채팅식 경로를 지우기 전 저장 파일에는 `conversation`·`claudeCode`·`codex`·`commandCode`·`openCode`·`gemini`가 있다(ADR-251).
+   * 읽을 때 모르는 필드로 무시하고, 다시 저장하면 빠진다
+   */
   sourceDirtyFiles: number;
   /** 터미널 세션의 메인·서브에이전트 내역(#843·#849). 화면용이라 모양이 틀리면 버린다. 이 필드가 생기기 전 기록에는 없다 */
   agentLedger?: unknown;
