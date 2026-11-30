@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { containerApiRefusal, containerRunnableBackend } from './terminal-allowed';
-import { modelProxyContainerUrl, modelProxyReady, modelProxyResolution } from './model-proxy-config';
+import { modelProxyReady, modelProxyResolution } from './model-proxy-config';
+import { modelProxyContainerUrl } from './model-proxy-listener';
 import { authenticateModelProxyToken, issueModelProxyToken, resetModelProxyForTests } from './model-proxy';
 import { closeSessionTerminal, disposeSessionTerminal, isTerminalRunnableBackend } from './session-terminal';
 
@@ -9,7 +10,6 @@ const READY = {
   B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
   B_STUDIO_MODEL_PROXY_API_KEY: 'sk-ant-test-key-0123456789',
   B_STUDIO_MODEL_PROXY_MODELS: 'claude-test-model',
-  B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'http://host.docker.internal:4321',
 };
 const SERVER = { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: 'x'.repeat(40), B_STUDIO_AUTH_TOKENS: `alice:${'t'.repeat(30)}`, B_STUDIO_SERVER_TERMINAL: '1', B_STUDIO_TERMINAL: 'container', B_STUDIO_EXPERIMENTAL: '1' };
 
@@ -43,8 +43,6 @@ describe('컨테이너 터미널의 api(자체 CLI): 모델 프록시가 설정�
       { B_STUDIO_MODEL_PROXY_API_KEY: '   ' },
       { B_STUDIO_MODEL_PROXY_MODELS: '' },
       { B_STUDIO_MODEL_PROXY_MODELS: ' , ' },
-      { B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'ftp://x' },
-      { B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'http://u:p@host.docker.internal:1' },
     ];
     for (const patch of broken) {
       expect(containerRunnableBackend('api', { ...READY, ...patch }), JSON.stringify(patch)).toBe(false);
@@ -52,18 +50,12 @@ describe('컨테이너 터미널의 api(자체 CLI): 모델 프록시가 설정�
     }
   });
 
-  it('컨테이너 기준 주소: 적었으면 그것, 없으면 PORT로 host.docker.internal, 둘 다 없으면 닫는다', () => {
-    const noUrl: Record<string, string> = { ...READY };
-    delete noUrl.B_STUDIO_MODEL_PROXY_CONTAINER_URL;
-    expect(modelProxyReady({ ...noUrl })).toBe(false);
-    expect(modelProxyReady({ ...noUrl, PORT: 'abc' })).toBe(false);
-    expect(modelProxyReady({ ...noUrl, PORT: '0' })).toBe(false);
-    const fromPort = modelProxyResolution({ ...noUrl, PORT: '4000' });
-    expect(fromPort.ready && modelProxyContainerUrl(fromPort.config)).toBe('http://host.docker.internal:4000/api/model-proxy');
-    const explicit = modelProxyResolution({ ...READY, PORT: '9' });
-    expect(explicit.ready && modelProxyContainerUrl(explicit.config)).toBe('http://host.docker.internal:4321/api/model-proxy');
-    // 키는 설정 객체에 실리지 않는다
-    expect(JSON.stringify(explicit)).not.toContain(READY.B_STUDIO_MODEL_PROXY_API_KEY);
+  it('컨테이너 기준 주소는 전용 귀의 포트다(본 서버 PORT·옛 CONTAINER_URL 설정을 읽지 않는다). 키는 설정 결과에 실리지 않는다', () => {
+    expect(modelProxyContainerUrl(41234)).toBe('http://host.docker.internal:41234/api/model-proxy');
+    // 본 서버 PORT나 옛 주소 설정이 있어도 설정 판정은 그것에 기대지 않는다
+    expect(modelProxyReady({ ...READY, PORT: '9', B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'ftp://x' })).toBe(true);
+    const resolution = modelProxyResolution(READY);
+    expect(JSON.stringify(resolution)).not.toContain(READY.B_STUDIO_MODEL_PROXY_API_KEY);
   });
 
   it('isTerminalRunnableBackend: 컨테이너 방식(서버 방식 포함)에서 api는 프록시 설정이 있을 때만이다', () => {

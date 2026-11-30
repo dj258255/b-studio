@@ -358,7 +358,8 @@ import {
   type HostCliKind,
 } from '@b-studio/sandbox';
 import { issueModelProxyToken } from './model-proxy';
-import { modelProxyContainerUrl, modelProxyReady, modelProxyResolution, type ModelProxyConfig } from './model-proxy-config';
+import { modelProxyReady, modelProxyResolution, type ModelProxyConfig } from './model-proxy-config';
+import { ensureModelProxyListener, modelProxyContainerUrl } from './model-proxy-listener';
 import { closeAllServicePreviewProxies, closeServicePreviewProxies, ensureServicePreviewProxy } from './service-preview-proxy';
 import { codexContextBlock, rememberCodexRun, type CodexRunSummary } from './codex-context';
 import { resolveCommandCodeModel } from './commandcode-models';
@@ -7600,7 +7601,9 @@ async function selfAgentModel(session: Session): Promise<{ profile: Record<strin
  * 토큰은 세션마다 하나이고(남은 것이 통하면 그대로), 세션이 멈추거나 터미널이 닫히면 무효다
  */
 async function selfAgentProxyModel(id: string, session: Session): Promise<AgentSelfProxy> {
-  const { config, profile } = selfAgentProxyChoice(session);
+  const { profile } = selfAgentProxyChoice(session);
+  // 컨테이너에는 전용 귀의 주소만 준다(본 서버 주소·포트를 주지 않는다). 귀를 먼저 띄우고 토큰을 낸다
+  const url = modelProxyContainerUrl(await ensureModelProxyListener());
   const token = issueModelProxyToken({
     sessionId: id,
     ...(session.snapshot.owner !== undefined ? { owner: session.snapshot.owner } : {}),
@@ -7610,7 +7613,7 @@ async function selfAgentProxyModel(id: string, session: Session): Promise<AgentS
       return live !== undefined && terminalSessionAlive(live);
     },
   });
-  return { profile: { ...profile }, url: modelProxyContainerUrl(config), token };
+  return { profile: { ...profile }, url, token };
 }
 
 /** 컨테이너 방식 자체 CLI가 쓸 모델을 정한다(토큰은 내지 않는다). 프록시 설정이 없거나 모델이 맞지 않으면 던진다 — AI 리뷰의 고침을 보내기 전 확인에도 쓴다 */

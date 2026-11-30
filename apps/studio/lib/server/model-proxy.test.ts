@@ -61,7 +61,6 @@ beforeEach(async () => {
     B_STUDIO_MODEL_PROXY_UPSTREAM: `http://127.0.0.1:${port}`,
     B_STUDIO_MODEL_PROXY_API_KEY: KEY,
     B_STUDIO_MODEL_PROXY_MODELS: `${MODEL},other-model`,
-    B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'http://host.docker.internal:4321',
   };
 });
 
