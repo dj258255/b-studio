@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@b-studio/agent": "workspace:*",
+    "@b-studio/phone-client": "workspace:*",
     "@b-studio/sandbox": "workspace:*",
     "@b-studio/spec": "workspace:*",
     "@lydell/node-pty": "1.1.0",

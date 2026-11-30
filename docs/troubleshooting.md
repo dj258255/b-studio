@@ -8919,3 +8919,33 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 고치기 전: 새 시험 8개가 옛 코드에서 실패했다(남이 취소·덮어쓰기, 남의 대기 보임, 각자 기기 사용자, 전체 상한). 변이 6개(취소가 전부 지움, 보기가 남의 것, 전체 계수 없음, 맞아도 안 지움, 덮어쓰기, 상한 없음)를 모두 시험이 잡았다.
 - 남은 틈: 틀린 횟수가 전체라서 한 사람이 잘못된 코드를 5번 보내면 다른 사용자의 대기 코드도 죽는다(방해는 되지만 짝 맺기는 막히지 않고 코드를 다시 만들면 된다). 같은 주소 제한이 이를 늦춘다.
 
+
+
+## 336. 앱 폴더에서 `expo install`을 했더니 루트 pnpm 작업 공간이 같이 설치됨 — 작업 공간에서 뺄 폴더라도 뺀다고 적기 전에는 안에 있다
+
+### 증상
+
+- `apps/mobile`에서 `npx expo install expo-camera …`를 돌리자 `../.. postinstall: …` 출력이 나왔고 루트 `pnpm-lock.yaml`이 바뀌었다(앱을 npm으로 따로 설치할 생각이었다).
+
+### 원인
+
+- Expo가 패키지 관리자를 위로 올라가며 찾아 루트의 `pnpm-workspace.yaml`(`apps/*`)을 보고 pnpm으로 설치했다. 그 시점에 `!apps/mobile` 제외를 아직 적지 않았다.
+
+### 해결
+
+- `pnpm-workspace.yaml`에 `!apps/mobile`을 먼저 적고, 앱의 `node_modules`와 잠금 파일을 지운 뒤 루트 잠금 파일을 되돌려 `pnpm install`로 다시 만들었다(잠금 파일에 앱 항목이 없는 것을 확인). 앱은 `npm install`로 따로 설치한다.
+- 앱을 새로 만들 때는 작업 공간 제외를 먼저 적는다.
+
+## 337. 통신 패키지의 시험을 위해 Node 형식을 켜면 휴대폰에서 못 도는 `Buffer` 사용이 타입 검사를 통과함
+
+### 증상
+
+- `packages/phone-client`는 React Native에서 도는데 시험(`Buffer`로 base64를 견줌)이 타입 검사에서 `Cannot find name 'Buffer'`로 실패했다. 해결로 tsconfig에 `types: ["node"]`를 켜면 소스에서 `Buffer`를 써도 같은 검사가 통과하게 된다(휴대폰에서는 실행 중 오류).
+
+### 원인
+
+- 한 패키지의 시험과 소스가 한 tsconfig를 쓴다.
+
+### 해결
+
+- base64를 직접 구현해 소스에서 `Buffer`를 쓰지 않고, 시험(`shared.test.ts`)이 시험이 아닌 소스를 훑어 `Buffer`·`node:` 불러오기·`require(`가 없음을 확인한다. 직접 구현한 base64는 `Buffer`와 같은 값을 내는지 왕복 시험과 고정 벡터로 견준다.

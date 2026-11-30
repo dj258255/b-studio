@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "b-studio",
+    "slug": "b-studio-phone",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "dev.bstudio.phone",
+      "infoPlist": {
+        "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": true },
+        "NSLocalNetworkUsageDescription": "같은 와이파이의 내 컴퓨터(b-studio)에 연결합니다."
+      }
+    },
+    "android": { "package": "dev.bstudio.phone" },
+    "plugins": [
+      ["expo-camera", { "cameraPermission": "데스크톱의 QR을 읽어 짝을 맺으려면 카메라가 필요합니다." }],
+      "expo-secure-store",
+      "expo-notifications"
+    ]
+  }
+}
