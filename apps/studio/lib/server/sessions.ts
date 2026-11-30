@@ -520,7 +520,7 @@ interface Session {
     notes: string[];
   };
   /**
-   * 로컬 Gemini Agent 모드의 대화. 세션 id가 실제로 응답에 실리는지는 확인하지 못했다(gemini-cli-runner.ts 머리말 참고) —
+   * 로컬 Gemini Agent 모드의 대화. 세션 id가 실제로 응답에 실리는지는 확인하지 못했다(지운 헤드리스 러너 gemini-cli-runner.ts의 머리말에 적혀 있었다) —
    * 실리면 받아서 이어받고, 아니면 매번 새 대화로 시작한다
    */
   gemini: {

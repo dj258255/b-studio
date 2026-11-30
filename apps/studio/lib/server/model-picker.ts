@@ -24,7 +24,7 @@
  *  - opencode: 실제 CLI(`opencode run --help`)가 `--variant <level>`을 받는다("model variant (provider-specific
  *    reasoning effort, e.g., high, max, minimal)") — 제공자·모델마다 실제로 받아들이는 값이 다를 수 있어 note로 알린다.
  *    같은 이유로 `defaultLevel`이 없다.
- *  - gemini: 공식 문서에서 노력(thinking budget) 단계를 고르는 CLI 플래그를 찾지 못했다(0단계 조사, gemini-cli-runner.ts
+ *  - gemini: 공식 문서에서 노력(thinking budget) 단계를 고르는 CLI 플래그를 찾지 못했다(0단계 조사, 지운 헤드리스 러너 gemini-cli-runner.ts
  *    머리말 참고). 그래서 노력 단계를 지원하지 않는다고 그대로 알린다 — 다른 백엔드처럼 "확인은 못 했지만 일단 전달"
  *    하지 않는다(전달해도 CLI가 받는지 모르는 값을 보내지 않는다).
  *  - api: Anthropic 클라이언트(anthropic-client.ts)만 `output_config.effort`로 실제로 보낸다. OpenAI 호환·Google
@@ -442,7 +442,7 @@ export async function effortPickerFor(
     };
   }
   if (backend === 'gemini') {
-    // CLI가 노력(thinking budget) 단계를 고르는 플래그를 확인하지 못했다(gemini-cli-runner.ts 머리말 참고)
+    // CLI가 노력(thinking budget) 단계를 고르는 플래그를 확인하지 못했다(지운 헤드리스 러너 gemini-cli-runner.ts의 머리말에 적혀 있었다)
     return { supported: false, current: currentLevel, levels: [], reason: 'Gemini CLI가 지원하는 노력 단계 플래그를 확인하지 못했습니다' };
   }
   if (backend === 'api') {
