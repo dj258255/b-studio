@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signSession } from '@/lib/server/auth';
@@ -13,6 +13,8 @@ interface Pair {
   direct: RunningNode;
   front: RunningFront;
   dir: string;
+  /** 인증 없음 설정이면 두 서버의 로컬 토큰(요청마다 쿠키로 싣는다). 서버마다 시작할 때 새로 만든다. 인증을 켠 설정은 없다 */
+  tokens?: { direct: string; front: string };
 }
 
 async function startPair(extraEnv: Record<string, string>): Promise<Pair> {
@@ -24,13 +26,15 @@ async function startPair(extraEnv: Record<string, string>): Promise<Pair> {
     HOME: dir,
     B_STUDIO_MODE: 'claude-code',
     B_STUDIO_SESSIONS_DIR: path.join(dir, 'sessions'),
-    B_STUDIO_LOCAL_TOKEN_FILE: path.join(dir, 'local-token'),
     B_STUDIO_AUTH_STATE_DIR: path.join(dir, 'auth'),
     ...extraEnv,
   };
-  const direct = await startNodeDirect(env);
-  const front = await startFront(binary, ['--port', '0', '--hostname', '127.0.0.1', '--run-dir', path.join(dir, 'run'), '--', path.join(repoRoot, 'node_modules/.bin/tsx'), '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'], env, 120_000);
-  return { direct, front, dir };
+  // 서버마다 토큰 파일을 따로 둔다(같은 파일이면 나중에 뜬 서버가 덮어쓴다)
+  const files = { direct: path.join(dir, 'local-token-direct'), front: path.join(dir, 'local-token-front') };
+  const direct = await startNodeDirect({ ...env, B_STUDIO_LOCAL_TOKEN_FILE: files.direct });
+  const front = await startFront(binary, ['--port', '0', '--hostname', '127.0.0.1', '--run-dir', path.join(dir, 'run'), '--', path.join(repoRoot, 'node_modules/.bin/tsx'), '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'], { ...env, B_STUDIO_LOCAL_TOKEN_FILE: files.front }, 120_000);
+  const read = async (file: string) => (await readFile(file, 'utf8')).trim();
+  return { direct, front, dir, ...(extraEnv.B_STUDIO_AUTH ? {} : { tokens: { direct: await read(files.direct), front: await read(files.front) } }) };
 }
 
 async function stopPair(pair: Pair | undefined): Promise<void> {
@@ -44,11 +48,14 @@ let compared = 0;
 afterAll(() => console.log(`HTTP 차등 비교 ${compared}건`));
 const localhost: [string, string] = ['Host', 'localhost:3000'];
 
-async function same(pair: Pair, line: string, headers: Headers, status: number, name = line): Promise<void> {
+/** 인증 없음 설정은 그 서버의 로컬 토큰 쿠키를 싣는다 */
+const asked = (pair: Pair, which: 'direct' | 'front', headers: Headers, noToken = false): Headers => (pair.tokens && !noToken ? [...headers, ['Cookie', `b_studio_local=${pair.tokens[which]}`]] : headers);
+
+async function same(pair: Pair, line: string, headers: Headers, status: number, name = line, noToken = false): Promise<void> {
   compared += 1;
   const isHead = line.startsWith('HEAD ');
-  const expected = await exchange(pair.direct.origin, line, headers, isHead);
-  const actual = await exchange(pair.front.origin, line, headers, isHead);
+  const expected = await exchange(pair.direct.origin, line, asked(pair, 'direct', headers, noToken), isHead);
+  const actual = await exchange(pair.front.origin, line, asked(pair, 'front', headers, noToken), isHead);
   expect(expected.status, `${name}: Node 직접 상태 ${expected.body}`).toBe(status);
   expect(actual, name).toEqual(expected);
 }
@@ -109,8 +116,8 @@ describe('인증 없음(개인 PC 모드)', () => {
     for (const sprite of ['a.png', 'A.GIF', 'a/b/c/d.png', 'a/b/c/d/e.png', `${'x'.repeat(124)}.png`, `${'x'.repeat(125)}.png`, `${'d'.repeat(64)}/a.png`, `${'d'.repeat(65)}/a.png`, '.png', '.a.png', 'a/.b/c.png', 'ab..png', 'a//b.png', '/a.png', 'a\\b.png', 'a.png ', 'é.png', '😀.png', 'a.jpg']) {
       await writeAccounts(pair!, JSON.stringify({ accounts: [{ id: 'acct-1', name: 'x', backend: 'codex', sprite }] }));
       compared += 1;
-      const expected = await exchange(pair!.direct.origin, 'GET /api/ai-accounts HTTP/1.1', [localhost]);
-      const actual = await exchange(pair!.front.origin, 'GET /api/ai-accounts HTTP/1.1', [localhost]);
+      const expected = await exchange(pair!.direct.origin, 'GET /api/ai-accounts HTTP/1.1', asked(pair!, 'direct', [localhost]));
+      const actual = await exchange(pair!.front.origin, 'GET /api/ai-accounts HTTP/1.1', asked(pair!, 'front', [localhost]));
       expect(actual, JSON.stringify(sprite)).toEqual(expected);
     }
   });
@@ -138,6 +145,14 @@ describe('인증 없음(개인 PC 모드)', () => {
     await list('/api/ai-accounts', [], 400);
     await list('//u:p@h/api/ai-accounts', [localhost], 500);
     await same(pair!, 'POST /api/ai-accounts HTTP/1.1', [localhost, ['Origin', 'http://evil.example'], ['Content-Length', '0']], 403);
+  });
+
+  it('로컬 토큰이 없거나 틀리면 앞단이 직접 거절한다(Node와 같은 응답). 직접 답하는 경로도 토큰 없이는 답하지 않는다', async () => {
+    await writeAccounts(pair!, undefined);
+    for (const target of ['/api/ai-accounts', '/api/ai-accounts?x=1', '/API/ai-accounts', '/api//ai-accounts', '/api/ai-accounts/', '/%61pi/ai-accounts']) {
+      await same(pair!, `GET ${target} HTTP/1.1`, [localhost], 403, `${target} (토큰 없음)`, true);
+      await same(pair!, `GET ${target} HTTP/1.1`, [localhost, ['Cookie', 'b_studio_local=wrong']], 403, `${target} (틀린 토큰)`, true);
+    }
   });
 });
 

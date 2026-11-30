@@ -49,6 +49,37 @@ async fn 거절은_앞단이_직접_답하고_upstream에_닿지_않는다() {
     assert!(heads.is_empty());
 }
 
+/// 인증이 없는 모드: 로컬 토큰이 없거나 틀리면 Host가 맞아도 `/api/` 전체를 앞단이 거절한다. 경로 꼴을 바꿔도 같다
+#[tokio::test]
+async fn 인증_없는_모드는_로컬_토큰이_없으면_앞단이_거절한다() {
+    let token_dir = short_dir();
+    let token_file = token_dir.path().join("local-token");
+    std::fs::write(&token_file, "tok\n").unwrap();
+    let none = || env(&[("B_STUDIO_LOCAL_TOKEN_FILE", token_file.to_str().unwrap())]);
+    let get = |target: &str, cookie: &str| format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1:3000\r\n{cookie}Connection: close\r\n\r\n");
+    for target in ["/api/sessions", "/API/sessions", "/api//sessions", "/api/sessions/", "/api/sessions%2F", "/%61pi/sessions", "/api/folders", "/api/projects/open", "/api/health/", "/api/auth/login"] {
+        for cookie in ["", "Cookie: b_studio_local=\r\n", "Cookie: b_studio_local=nope\r\n", "Cookie: b_studio_local=tok2\r\n", "Cookie: b_studio_local=to\r\n", "Cookie: x=tok\r\n"] {
+            let (response, heads) = run(none(), &get(target, cookie)).await;
+            assert_eq!(response.status(), 403, "{target} {cookie:?}");
+            assert!(String::from_utf8(response.body).unwrap().contains("로컬 토큰"), "{target}");
+            assert!(heads.is_empty(), "거절한 요청이 Node에 닿았다: {target} {cookie:?}");
+        }
+        let (response, heads) = run(none(), &get(target, "Cookie: b_studio_local=tok\r\n")).await;
+        assert_eq!((response.status(), heads.len()), (200, 1), "{target}");
+    }
+    // 정확히 일치하는 상태 확인만 토큰 없이 통과한다
+    for target in ["/api/health", "/api/health/routes", "/api/health?x=1"] {
+        let (response, heads) = run(none(), &get(target, "")).await;
+        assert_eq!((response.status(), heads.len()), (200, 1), "{target}");
+    }
+    // 토큰 파일을 앞단이 읽지 못하면 판단하지 않고 Node로 넘긴다(Node가 판단한다). 쿠키가 없으면 파일과 상관없이 앞단이 거절한다
+    let missing = || env(&[("B_STUDIO_LOCAL_TOKEN_FILE", "/nonexistent-dir/local-token")]);
+    let (response, heads) = run(missing(), &get("/api/sessions", "Cookie: b_studio_local=tok\r\n")).await;
+    assert_eq!((response.status(), heads.len()), (200, 1));
+    let (response, heads) = run(missing(), &get("/api/sessions", "")).await;
+    assert_eq!((response.status(), heads.len()), (403, 0));
+}
+
 #[tokio::test]
 async fn 머리만_받는_요청의_거절은_본문이_없다() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -70,18 +101,22 @@ async fn 머리만_받는_요청의_거절은_본문이_없다() {
 
 #[tokio::test]
 async fn 통과와_허용은_요청을_하나도_바꾸지_않고_넘긴다() {
-    let request = "GET //a/../b%2F%20c/.//d?x=%7B1%7D HTTP/1.1\r\nHost: Localhost:3000\r\nCookie: a=1\r\nCookie: b_studio_session=junk\r\nX-B-Studio-User: mallory\r\nOrigin: http://localhost:3000\r\nConnection: close\r\n\r\n";
-    // none 모드: 허용(local). 앞단은 사용자 헤더를 넣지 않고, 손님이 보낸 값도 지우지 않는다(Node가 지우고 다시 넣는다)
-    let (response, heads) = run(env(&[]), request).await;
+    let request = "GET //a/../b%2F%20c/.//d?x=%7B1%7D HTTP/1.1\r\nHost: Localhost:3000\r\nCookie: a=1\r\nCookie: b_studio_session=junk\r\nCookie: b_studio_local=tok\r\nX-B-Studio-User: mallory\r\nOrigin: http://localhost:3000\r\nConnection: close\r\n\r\n";
+    // none 모드: 로컬 토큰이 맞으면 허용(local). 앞단은 사용자 헤더를 넣지 않고, 손님이 보낸 값도 지우지 않는다(Node가 지우고 다시 넣는다)
+    let token_dir = short_dir();
+    let token_file = token_dir.path().join("local-token");
+    std::fs::write(&token_file, "tok\n").unwrap();
+    let none = || env(&[("B_STUDIO_LOCAL_TOKEN_FILE", token_file.to_str().unwrap())]);
+    let (response, heads) = run(none(), request).await;
     assert_eq!(response.status(), 200);
     assert_eq!(heads.len(), 1);
     let head = heads[0].to_ascii_lowercase();
     assert!(head.starts_with("get //a/../b%2f%20c/.//d?x=%7b1%7d http/1.1\r\n"), "{head}");
-    assert!(head.contains("host: localhost:3000\r\n") && head.contains("cookie: a=1\r\n") && head.contains("cookie: b_studio_session=junk\r\n"));
+    assert!(head.contains("host: localhost:3000\r\n") && head.contains("cookie: a=1\r\n") && head.contains("cookie: b_studio_session=junk\r\n") && head.contains("cookie: b_studio_local=tok\r\n"));
     assert_eq!(head.matches("x-b-studio-user").count(), 1, "앞단이 사용자 헤더를 더하거나 지웠다: {head}");
     assert!(head.contains("x-b-studio-user: mallory\r\n"));
 
-    // 공개 경로는 Host가 틀려도 통과
+    // 공개 경로는 Host가 틀려도, 로컬 토큰이 없어도 통과
     let (response, heads) = run(env(&[]), "GET /api/health HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n").await;
     assert_eq!((response.status(), heads.len()), (200, 1));
 }

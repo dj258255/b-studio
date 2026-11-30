@@ -15,12 +15,15 @@ import path from 'node:path';
 import { decideRequest, SESSION_COOKIE, signSession } from '../../../../apps/studio/lib/server/auth';
 import { readRevocations } from '../../../../apps/studio/lib/server/auth-state';
 import { cookieValue } from '../../../../apps/studio/lib/server/cookies';
+import { LOCAL_TOKEN_COOKIE } from '../../../../apps/studio/lib/server/local-token';
 import { toWebRequest } from '../../../../apps/studio/server/http';
 
 const COUNT = Number(process.env.VECTOR_COUNT ?? 7000);
 const NOW = 1_800_000_000_000;
 const OUT = process.env.VECTOR_OUT ?? path.join(import.meta.dirname, 'auth-vectors.json');
 const ROOT_PLACEHOLDER = '{ROOT}';
+/** 서버의 로컬 토큰. 인증이 없는 모드는 이 값의 쿠키가 있어야 공개 경로 밖을 받는다. Rust 시험이 같은 값을 `{ROOT}/local-token`에 쓴다 */
+const LOCAL_TOKEN = 'ab'.repeat(32);
 
 // ── 씨앗이 고정인 난수 ──
 function mulberry32(seed: number): () => number {
@@ -53,6 +56,9 @@ type Env = Record<string, string>;
 const root = mkdtempSync(path.join('/tmp', 'bsv-'));
 mkdirSync(path.join(root, 'rev'), { recursive: true });
 let revCount = 0;
+writeFileSync(path.join(root, 'local-token'), `${LOCAL_TOKEN}\n`);
+// 로컬 토큰은 프로세스에 한 번 만들어 두는 값이다. 무작위 값을 만들지 않고 고정 값을 쓴다
+(globalThis as typeof globalThis & { __bStudioLocalToken?: string }).__bStudioLocalToken = LOCAL_TOKEN;
 
 // ── 환경 설정 풀 ──
 const SECRET32 = 'S'.repeat(32);
@@ -250,6 +256,63 @@ function cookieHeaders(secret: string, tokenUsers: string[], made: CookieMade | 
   }
 }
 
+/** 로컬 토큰 쿠키. 인증이 없는 모드의 판단을 가른다(다른 모드에서는 읽지 않는다) */
+function localTokenHeaders(): [string, string][] {
+  const name = LOCAL_TOKEN_COOKIE;
+  const form = weighted([
+    ['none', 15],
+    ['valid', 45],
+    ['wrong', 6],
+    ['empty', 3],
+    ['short', 2],
+    ['longer', 2],
+    ['upperName', 3],
+    ['prefixName', 3],
+    ['spaced', 4],
+    ['badThenGood', 4],
+    ['goodThenBad', 4],
+    ['others', 6],
+    ['twoHeaders', 4],
+    ['noEq', 2],
+    ['tokenWithNewline', 2],
+  ] as const);
+  switch (form) {
+    case 'none':
+      return [];
+    case 'valid':
+      return [['Cookie', `${name}=${LOCAL_TOKEN}`]];
+    case 'wrong':
+      return [['Cookie', `${name}=${LOCAL_TOKEN.slice(0, -1)}${LOCAL_TOKEN.endsWith('b') ? 'c' : 'b'}`]];
+    case 'empty':
+      return [['Cookie', `${name}=`]];
+    case 'short':
+      return [['Cookie', `${name}=${LOCAL_TOKEN.slice(0, 63)}`]];
+    case 'longer':
+      return [['Cookie', `${name}=${LOCAL_TOKEN}00`]];
+    case 'upperName':
+      return [['Cookie', `${name.toUpperCase()}=${LOCAL_TOKEN}`]];
+    case 'prefixName':
+      return [['Cookie', `x${name}=${LOCAL_TOKEN}; ${name}x=${LOCAL_TOKEN}`]];
+    case 'spaced':
+      return [['Cookie', `  ${name} =  ${LOCAL_TOKEN}  ; x=1`]];
+    case 'badThenGood':
+      return [['Cookie', `${name}=bad; ${name}=${LOCAL_TOKEN}`]];
+    case 'goodThenBad':
+      return [['Cookie', `${name}=${LOCAL_TOKEN}; ${name}=bad`]];
+    case 'others':
+      return [['cookie', `a=1; ${name}=${LOCAL_TOKEN}; b=2`]];
+    case 'twoHeaders':
+      return [
+        ['Cookie', 'a=1'],
+        ['Cookie', `${name}=${LOCAL_TOKEN}`],
+      ];
+    case 'noEq':
+      return [['Cookie', `${name}; ${name}=${LOCAL_TOKEN}`]];
+    case 'tokenWithNewline':
+      return [['Cookie', `${name}=${LOCAL_TOKEN}\t`]];
+  }
+}
+
 // ── 요청 조각 ──
 const GOOD_HOSTS = ['127.0.0.1:3000', '127.0.0.1', 'localhost', 'localhost:3000', 'LOCALHOST:80', '[::1]:3000', '[::1]', 'studio.example', 'Studio.Example:8080', 'other.example', 'evil.example', 'xn--e1afmkfd.example', 'é.example'];
 const HOSTS = [
@@ -292,7 +355,7 @@ function originFor(host: string): string | undefined {
 }
 
 const PATHS = [
-  '/', '/api/agents', '/api/health', '/api/health/routes', '/api/auth/login', '/api/auth/logout', '/api/health/', '/api/health/routes/', '/api//health', '/api/./health', '/api/x/../health',
+  '/', '/api/agents', '/api/sessions', '/api/sessions/', '/api//sessions', '/API/sessions', '/%61pi/sessions', '/api/sessions%2F', '/api/folders', '/api/projects/open', '/api/model-proxy/v1/messages', '/api/health', '/api/health/routes', '/api/auth/login', '/api/auth/logout', '/api/health/', '/api/health/routes/', '/api//health', '/api/./health', '/api/x/../health',
   '/api/%2e%2e/api/health', '/api/%2E/health', '/api\\health', '/API/health', '/Api/auth/login', '/api/auth/login/', '//api/health', '/\\api/health', '/./api/health', '/api/health?x=1', '/api/auth/login?next=/x',
   '/api/auth/%6cogin', '/api/auth/login%00', '/x', '/index.html', '/api', '/api/', '/api/task-plans/abc/board/mcp', '/api/task-plans//board/mcp', '/api/task-plans/a/b/board/mcp', '/api/task-plans/abc/board/mcp/',
   '/api/task-plans/abc/board/mcp?x', '/api/task-plans/a%2Fb/board/mcp', '/api/task-plans/../board/mcp', '/api/task-plans/./board/mcp', '/api/task-plans/x/board/MCP', '/api/task-plans/x/board',
@@ -413,6 +476,7 @@ function buildVector(id: number, envs: { env: Env; valid: boolean }[]): Omit<Vec
       if (chance(0.05)) headers.push([userName, 'second']);
     } else if (chance(0.3)) headers.push(['X-Forwarded-User', userValue]);
   }
+  if (env.B_STUDIO_AUTH === undefined || env.B_STUDIO_AUTH.trim() === 'none' || chance(0.3)) headers.push(...localTokenHeaders());
   headers.push(...noiseHeaders());
   // 순서를 섞는다(합치기는 같은 이름 안의 순서만 본다)
   for (let i = headers.length - 1; i > 0; i--) {
@@ -527,7 +591,7 @@ async function main(): Promise<void> {
     const base = buildVector(id, envs);
     const dir = materialize(base.rev);
     process.env.B_STUDIO_AUTH_STATE_DIR = dir;
-    const env: Env = { ...base.env, B_STUDIO_AUTH_STATE_DIR: dir };
+    const env: Env = { ...base.env, B_STUDIO_AUTH_STATE_DIR: dir, B_STUDIO_LOCAL_TOKEN_FILE: path.join(root, 'local-token') };
     current = { ...base, env };
     const answer = await rawRequest(port, current);
     let expected: Record<string, unknown>;

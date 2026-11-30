@@ -1,11 +1,26 @@
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PROXY_SECRET_HEADER, USER_HEADER } from '@/lib/server/auth';
 import { createStudioHandler, type StudioHandlerOptions } from './app';
 import type { RouteEntry } from './router';
 
 let server: Server | undefined;
+
+/** 인증이 없는 모드는 로컬 토큰 쿠키를 요구한다. 시험은 프로세스에 정해 둔 토큰을 모든 요청에 싣는다 */
+const LOCAL_TOKEN = 'cd'.repeat(32);
+const store = globalThis as typeof globalThis & { __bStudioLocalToken?: string };
+let savedToken: string | undefined;
+beforeAll(() => {
+  savedToken = store.__bStudioLocalToken;
+  store.__bStudioLocalToken = LOCAL_TOKEN;
+});
+afterAll(() => {
+  store.__bStudioLocalToken = savedToken;
+});
+const rawFetch = globalThis.fetch;
+const fetch = (input: string | URL, init: RequestInit & { headers?: Record<string, string> } = {}): Promise<Response> =>
+  rawFetch(input, { ...init, headers: { cookie: `b_studio_local=${LOCAL_TOKEN}`, ...init.headers } });
 
 afterEach(async () => {
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
@@ -133,6 +148,33 @@ describe('스튜디오 핸들러: 인증', () => {
     });
     expect(status).toBe(403);
     expect(GET).not.toHaveBeenCalled();
+  });
+
+  it('인증 없이 띄운 서버는 Host가 맞아도 로컬 토큰이 없는 요청을 라우트에 닿기 전에 막는다. 공개 경로만 토큰 없이 닿는다', async () => {
+    const calls = vi.fn(() => new Response('reached'));
+    const origin = await serve([route('/api/sessions', { GET: calls, POST: calls }), route('/api/folders', { GET: calls }), route('/api/health', { GET: calls })]);
+    const bare = (path: string, init: RequestInit = {}) => rawFetch(`${origin}${path}`, init);
+    for (const [path, init] of [
+      ['/api/sessions', { method: 'POST', body: '{}' }],
+      ['/api/sessions', {}],
+      ['/api/folders', {}],
+      ['/API/sessions', {}],
+      ['/api//sessions', {}],
+      ['/api/sessions/', {}],
+      ['/%61pi/folders', {}],
+      ['/api/folders', { headers: { cookie: 'b_studio_local=wrong' } }],
+    ] as const) {
+      const response = await bare(path, init);
+      expect(response.status, path).toBe(403);
+      expect(await response.text()).toContain('로컬 토큰');
+    }
+    expect(calls).not.toHaveBeenCalled();
+    // 토큰을 붙이면 지금처럼 라우트에 닿는다. 라우터가 같은 라우트로 읽는 경로 꼴도 토큰이 있어야 한다
+    expect(await (await fetch(`${origin}/api/folders`)).text()).toBe('reached');
+    expect(await (await fetch(`${origin}/api//folders`)).text()).toBe('reached');
+    expect(calls).toHaveBeenCalledTimes(2);
+    // 상태 확인은 토큰 없이 닿는다
+    expect(await (await bare('/api/health')).text()).toBe('reached');
   });
 
   it('token 모드에서 로그인하지 않은 API 요청은 401', async () => {

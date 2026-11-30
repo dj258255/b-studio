@@ -63,10 +63,16 @@ describe('Node 서버(실제로 띄워 보기)', () => {
     expect((await readFile(path.join(home, 'local-token'), 'utf8')).trim()).toMatch(/^[0-9a-f]{32,}$/);
   });
 
-  it('desk가 부르는 관제 목록을 준다', async () => {
-    const response = await fetch(`${origin}/api/agents`);
+  it('desk가 부르는 관제 목록을 준다(로컬 토큰 쿠키로)', async () => {
+    const token = (await readFile(path.join(home, 'local-token'), 'utf8')).trim();
+    const response = await fetch(`${origin}/api/agents`, { headers: { cookie: `b_studio_local=${token}` } });
     expect(response.status).toBe(200);
     expect(await response.json()).toHaveProperty('items');
+  });
+
+  it('로컬 토큰이 없는 요청은 Host가 맞아도 목록·세션·폴더 어느 쪽도 받지 않는다. 상태 확인만 연다', async () => {
+    for (const target of ['/api/agents', '/api/sessions', '/api/folders', '/api/projects']) expect((await fetch(`${origin}${target}`)).status, target).toBe(403);
+    expect((await fetch(`${origin}/api/health`)).status).toBe(200);
   });
 
   it('로컬 토큰 쿠키로 터미널 묶음 통로(SSE)를 연다', async () => {

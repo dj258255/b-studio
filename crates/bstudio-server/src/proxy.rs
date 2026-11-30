@@ -67,7 +67,8 @@ impl AuthGate {
         let view = request_view(method, uri, headers);
         let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |elapsed| elapsed.as_millis() as f64);
         let mut loader = auth::file_loader(env);
-        match auth::decide(&view, env, now_ms, &mut loader) {
+        let mut token_loader = auth::local_token_loader(env);
+        match auth::decide(&view, env, now_ms, &mut loader, &mut token_loader) {
             Decision::Reject { status, message, api } => Verdict::Answer(reject_response(status, &message, api)),
             // 직접 답하는 경로(ADR-195 4d)는 사용자를 확인한 요청(Allow)만 받는다. 통과(공개 경로)·넘김(Defer)은 Node가 판단하고 처리한다
             Decision::Allow { .. } => routes::try_direct(method, uri, headers, env).map_or(Verdict::Forward, Verdict::Answer),

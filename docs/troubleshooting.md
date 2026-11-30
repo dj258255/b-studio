@@ -9041,3 +9041,20 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 허용 목록(`HTTP_ROUTES`·`STREAM_ROUTES`) 일곱 개 중 이 검사를 쓰는 것은 터미널 두 경로(`terminal` GET·POST)뿐이고, 나머지(세션 목록·상태·지금 변경·에이전트 목록·흐름)는 `requireUser`·`authorizeSession`만 본다. 새 허용 라우트를 더할 때는 그 라우트가 주소·로컬 토큰으로 막는지 먼저 보고, 막으면 통로에서 같은 조건을 다시 건다(ADR-249 덧붙임).
 - 이 점검은 코드를 읽어 한 것이고 검사 함수를 쓰는 다른 라우트(`POST /api/sessions`의 `terminal: true` 등)는 허용 목록에 없어 닿지 않는다.
 
+
+## 355. 인증 없는 개인 PC의 본 서버가 Host만 맞으면 쓰기·읽기 라우트를 모두 받음 — 같은 컴퓨터의 컨테이너·프로세스가 Host를 꾸밀 수 있다
+
+### 증상
+
+- #1494를 조사하다 드러났다(트러블슈팅 352). 터미널·Fleet·작업 분해·check-changes·agents/activity는 `assertTerminalAccess`가 로컬 토큰을 요구했지만, `POST /api/sessions`(terminal 없이)·steer·export·삭제·events·`GET /api/folders`(호스트 폴더 목록)·`POST /api/projects/open`(호스트 폴더 등록) 등 나머지는 `requireUser`(인증 없음이면 `local`)뿐이었다. 같은 컴퓨터의 컨테이너(`host.docker.internal`은 호스트 루프백으로 이어진다)나 Host를 꾸밀 수 있는 로컬 프로세스가 토큰 없이 이 라우트를 부를 수 있었다.
+- 읽다가 더 나왔다: `POST /%61pi/sessions`·`/api//sessions`·`/api/sessions/`는 앞단에서 "`/api/`로 시작하지 않는 경로"로 읽혀 같은 출처 검사까지 건너뛰고, 라우터는 같은 `/api/sessions`로 맞춘다. 옛 `decideRequest`에 이 꼴들을 넣어 모두 `allow`이고 같은 라우트로 맞춰지는 것을 확인했다.
+
+### 원인
+
+- 라우트마다 검사를 붙이는 방식이라 새 라우트가 빠지기 쉬웠고, 앞단(Host만 봄)과 라우트(토큰을 볼 때도 있고 안 볼 때도 있음)가 같은 요청을 다르게 읽었다. 경로는 앞단이 접두사 문자열로, 라우터가 디코딩·겹침 제거로 읽었다(확인하는 쪽과 동작하는 쪽이 같은 입력을 다르게 읽음).
+
+### 해결
+
+- 인증 없는 모드의 앞단(Node `decideRequest`, Rust `auth::decide`)이 정확히 일치하는 `/api/health`·`/api/health/routes`를 뺀 **모든 요청**에 로컬 토큰 쿠키를 요구한다(ADR-251). 경로 꼴을 해석하지 않는다. Rust는 서버가 쓴 토큰 파일을 상수 시간으로 견주고, 읽지 못하면 Node로 넘긴다.
+- 고치기 전: 새 시험 3개가 옛 앞단에서 실패했다(`decideRequest` 단위 시험, 핸들러 시험, 실제로 띄운 서버 시험). 변이: 예외를 접두사로 넓히기는 `decideRequest` 시험이, 토큰 확인 빼기는 세 시험 모두, Rust만 빼기는 Rust 단위·연결·벡터(더 엶 259)·차등 시험이 잡았다.
+- 한계: 같은 사용자의 다른 프로세스는 토큰 파일을 읽을 수 있다. 프로젝트 폴더로 홈이나 `~/.cache`를 직접 고르면 컨테이너에 토큰 파일이 마운트된다(막는지 확인하지 않았다). 직접 `curl`로 부르던 개인 스크립트는 `Cookie: b_studio_local=<토큰>`을 더해야 한다.

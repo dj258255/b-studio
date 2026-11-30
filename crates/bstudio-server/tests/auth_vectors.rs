@@ -68,6 +68,8 @@ fn 벡터_수천_개가_옛_ts와_같은_판단을_낸다() {
     let now = data["now"].as_f64().unwrap();
     let root = tempfile::Builder::new().prefix("bsv").tempdir_in("/tmp").unwrap();
     let root_text = root.path().to_str().unwrap().to_string();
+    // 생성기가 서버의 로컬 토큰으로 쓴 값과 같은 파일(`ab`를 64자로)
+    std::fs::write(root.path().join("local-token"), format!("{}\n", "ab".repeat(32))).unwrap();
     let mut tally = Tally::default();
 
     for vector in data["vectors"].as_array().unwrap() {
@@ -85,6 +87,7 @@ fn 벡터_수천_개가_옛_ts와_같은_판단을_낸다() {
         let mut pairs: Vec<(String, String)> = envs[vector["e"].as_u64().unwrap() as usize].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
         let dir = format!("{root_text}/rev/{id}");
         pairs.push(("B_STUDIO_AUTH_STATE_DIR".to_string(), dir.clone()));
+        pairs.push(("B_STUDIO_LOCAL_TOKEN_FILE".to_string(), format!("{root_text}/local-token")));
         let env = Env::from_pairs(pairs);
         materialize(root.path(), id, &vector["rev"]);
 
@@ -110,7 +113,8 @@ fn 벡터_수천_개가_옛_ts와_같은_판단을_낸다() {
         }
         let view = request_view(&method.unwrap(), &uri.unwrap(), &headers);
         let mut loader = auth::file_loader(&env);
-        let decision = auth::decide(&view, &env, now, &mut loader);
+        let mut token_loader = auth::local_token_loader(&env);
+        let decision = auth::decide(&view, &env, now, &mut loader, &mut token_loader);
         tally.compared += 1;
 
         let fix = |text: &str| text.replace("{ROOT}", &root_text);

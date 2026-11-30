@@ -451,7 +451,7 @@ beforeAll(async () => {
       server.once('error', reject);
       server.listen(socketPath, resolve);
     });
-    front = await startFront(frontBinary, ['--port', '0', '--hostname', '127.0.0.1', '--upstream-socket', socketPath], { PATH: originalPath }, 60_000);
+    front = await startFront(frontBinary, ['--port', '0', '--hostname', '127.0.0.1', '--upstream-socket', socketPath], { PATH: originalPath, B_STUDIO_LOCAL_TOKEN_FILE: process.env.B_STUDIO_LOCAL_TOKEN_FILE }, 60_000);
     origin = front.origin;
   } else {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -580,9 +580,9 @@ describe('계약: GET /api/agents', () => {
     expect(item.reason).toEqual(expect.any(String));
   });
 
-  it('쿠키 없는 요청도 개인 PC 모드의 인증 판단을 지난다(목록은 로그인 판단만 본다)', async () => {
+  it('로컬 토큰 쿠키가 없는 요청은 개인 PC 모드에서도 앞단이 거절한다(목록도 그렇다)', async () => {
     const { status } = await call('GET', '/api/agents', undefined, { cookie: false });
-    expect(status).toBe(200);
+    expect(status).toBe(403);
   });
 });
 

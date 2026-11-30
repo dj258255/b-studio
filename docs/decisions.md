@@ -13432,3 +13432,59 @@ QR 그리기: 의존성 `qrcode-generator@2.0.4`(MIT, 의존성 없음, 순수 J
 2. **[MEDIUM] 안쪽 요청이 Host `127.0.0.1`과 로컬 토큰을 서버가 넣어 터미널 접근 검사(`assertLocalRequest`의 "이 컴퓨터 주소")를 저절로 지나므로**, 인증을 켠 서버에서 운영자가 서버 방식 터미널을 열지 않았어도(`resolveTerminalMode().allowed` 거짓) 터미널 라우트에 닿을 수 있었다. 최소안으로 **통로에서 막는다**: 인증을 켠 서버에서는 터미널 관문이 열렸을 때만 `POST·GET /api/sessions/:id/terminal`(입력·열기·크기·화면 흐름)을 지나고, 닫혀 있으면 `terminal_closed`로 거절한다. 판정은 요청마다 다시 읽고(`terminalGateOpen`), 설정이 틀리면 닫힘이다. 개인 PC는 관문을 따로 보지 않는다. 열려 있을 때의 만든 사람만 규칙은 라우트 검사가 그대로 본다.
    - "휴대폰 출처" 표지를 안쪽 요청에 붙여 터미널 접근 검사가 보게 하는 안은 하지 않았다: 앞단(Node `app.ts`와 Rust)이 손님의 같은 머리를 지워야 하고 접근 검사 함수의 모든 호출 자리가 바뀐다. 통로에서 막는 것은 허용 목록 한 곳이라 틀릴 자리가 적다. 터미널 라우트가 늘면 `isPhoneTerminalRoute`도 넓힌다(허용 목록의 새 터미널 경로는 이 판정을 지나야 한다).
 
+
+## ADR-251 인증 없는 개인 PC 서버는 상태 확인 둘을 빼고 모든 요청에 로컬 토큰 쿠키를 요구하고, Node와 Rust 앞단이 같은 규칙으로 읽는다
+
+상태: 채택(#1497). 사람 결정 없음(#1494 조사 중 드러난 틈을 막는 변경)
+관련: ADR-173(로컬 토큰), ADR-195(Rust 앞단), ADR-186(웹 화면 삭제), ADR-247(모델 프록시), ADR-249(휴대폰 통로), 트러블슈팅 355
+
+### 맥락
+- 인증 없는 개인 PC(`B_STUDIO_AUTH` 없음)의 앞단(`decideRequest`·Rust `auth::decide`)은 요청을 보낸 쪽을 Host 머리로만 가렸다. 터미널 쪽 라우트는 `assertTerminalAccess`가 로컬 토큰을 더 요구했지만 나머지 라우트(`POST /api/sessions`(terminal 없이)·steer·export·삭제·events·`/api/folders`(호스트 폴더 목록)·`/api/projects/open`(호스트 폴더 등록) 등)는 `requireUser`(인증 없음이면 `local`)뿐이었다.
+- Host는 같은 컴퓨터의 컨테이너(Docker Desktop·colima의 `host.docker.internal`은 호스트 루프백으로 이어진다)나 다른 로컬 프로세스가 마음대로 정한다. 브라우저의 요청은 같은 출처 검사와 Host 검사로 막혀 있었다. 막히지 않은 것은 브라우저가 아닌 손님이다.
+- 경로를 읽는 규칙도 어긋나 있었다. 앞단은 `pathname.startsWith('/api/')`로 API를 가렸는데 라우터는 세그먼트를 `split('/').filter(Boolean)`로 나눠 하나씩 퍼센트 디코딩한다. 그래서 `POST /%61pi/sessions`(`%61`=`a`)·`/api//sessions`·`/api/sessions/`는 앞단에서 "API가 아닌 경로"로 지나가 같은 `/api/sessions` 라우트에 닿았다. 옛 `decideRequest`에 이 네 꼴을 넣어 모두 `allow`이고 같은 라우트로 맞춰지는 것을 시험으로 확인했다(`/%61pi/sessions`는 같은 출처 검사도 건너뛴다).
+
+### 선택지
+| 선택지 | 얻는 것 | 잃는 것 |
+|---|---|---|
+| A. 쓰기 라우트마다 `assertTerminalAccess`를 붙인다 | 라우트 단위로 좁게 | 새 라우트가 빠지기 쉽다. 라우트마다 검사가 다르면 앞단·라우트가 같은 입력을 다르게 읽는 자리가 는다 |
+| B. 앞단이 공개 경로 말고는 로컬 토큰을 요구한다(고름) | 라우트가 늘어도 빠지지 않는다. 경로 꼴을 앞단이 해석하지 않으므로 라우터와 어긋날 자리가 없다 | 토큰 없이 부르던 손님은 토큰을 실어야 한다(조사 결과 desk·`studio`·휴대폰 통로는 이미 싣는다) |
+
+### 결정
+1. **인증 없는 모드(`none`)의 앞단은 공개 경로를 뺀 모든 요청에 로컬 토큰 쿠키(`b_studio_local`)를 요구한다.** 경로가 `/api/`로 시작하는지는 보지 않는다(`/`·`/x`·`/%61pi/...`도 토큰이 필요하다). Host 검사(403, 신뢰하지 않는 Host)가 먼저고, 그다음 토큰(403)이다. 상태는 Node `decideRequest`(`apps/studio/lib/server/auth.ts`)와 Rust `auth::decide`(`crates/bstudio-server/src/auth.rs`)가 같은 순서·같은 메시지로 낸다. 인증을 켠 모드(token·proxy)는 바꾸지 않았다.
+2. **공개 경로는 정확히 일치하는 `/api/health`와 `/api/health/routes` 둘뿐이다**(쿼리는 경로가 아니다). 컨테이너 헬스체크·`studio launch`(떠 있는지·스테일 라우트 확인)·Rust 앞단의 준비 확인이 토큰을 알기 전에 부른다. 로그인·로그아웃은 이 모드에서 하는 일이 없어(login은 404) 공개에서 뺐다(token·proxy에서는 그대로 공개). 접두사로 맞추지 않으므로 `/api/health/`·`/api//health`·`/API/health`·`/api/%68ealth`는 토큰이 필요하다.
+3. **이 모드에서도 앞단이 판단하기 전에 열려 있던 둘은 그대로다.** 작업 계획 게시판 MCP(`/api/task-plans/<id>/board/mcp`: 라우트가 계획마다 내준 Authorization 토큰으로 인증)와, 운영자가 `B_STUDIO_MODEL_PROXY=1`을 켠 서버의 모델 프록시 경로(라우트가 세션 토큰으로 인증, ADR-247)다. 둘 다 컨테이너의 손님이 부르므로 로컬 토큰을 가질 수 없다. 이 PR이 새로 연 것이 아니다.
+4. **토큰 비교는 기존 `hasLocalToken`(상수 시간)을 그대로 쓴다.** Rust는 서버가 시작할 때 쓴 같은 파일(`B_STUDIO_LOCAL_TOKEN_FILE` 또는 `~/.cache/b-studio/launch/local-token`, 서버가 `토큰\n`으로 쓴다)을 요청마다 읽어 쿠키와 상수 시간으로 견준다. 쿠키가 없거나 비었으면 파일을 읽지 않고 거절한다. **파일을 읽지 못하거나 비었거나 상대 경로(Node는 작업 폴더가 `apps/studio`라 기준이 다르다)면 앞단이 판단하지 않고 Node로 넘긴다**(`Decision::Defer`). Node가 같은 판단을 다시 하므로 열리지 않고, 앞단이 직접 답하는 경로(`GET /api/ai-accounts`)는 사용자를 확인한 요청(`Allow`)에만 답하므로 토큰 없이 답하지 않는다. 쿠키 값은 Node의 `cookieValue`와 같이 첫 번째 이름만 본다(같은 이름이 둘이면 앞 것).
+5. **토큰 없이 본 서버를 부르던 손님을 조사했고(아래 표) 고칠 것은 하나였다**: 기준 사진(baseline) 하네스가 터미널 통로에만 토큰을 싣던 것을 상태 확인 말고는 모든 요청으로 넓혔다. 시험 쪽은 인증 없는 서버를 부르는 시험(app·contract·front-auth·front-routes·main·phone)이 토큰을 싣게 했다.
+
+### 본 서버를 부르는 쪽(조사)
+| 부르는 쪽 | 토큰을 얻는 법 | 결과 |
+|---|---|---|
+| desk(`apps/cli/src/desk/client.ts`) | `findStudio`가 토큰 파일을 읽어 요청·SSE 세 곳(`agents/stream`·`terminals/stream`·`sessions/<id>/events`) 모두에 `b_studio_local` 쿠키를 싣는다 | 이미 맞음(고친 것 없음) |
+| `studio` 스크립트 명령(`apps/cli/src/ctl/connect.ts`) | 인증 없는 서버는 같은 `findStudio`, 인증을 켠 서버는 `/api/auth/login`(token에서 공개)의 세션 쿠키 | 이미 맞음 |
+| `studio launch`·`stop`(`commands/launch.ts`·`stop.ts`) | 토큰 없이 `/api/health`·`/api/health/routes`만 부른다 | 공개 경로 둘이 이 둘이다 |
+| Rust 앞단 준비 확인(`main.rs`) | 토큰 없이 `/api/health`(Host `localhost`) | 같은 이유로 공개 |
+| 에이전트 CLI·훅(`agent-tty`, 훅 스크립트, MCP) | 본 서버를 부르지 않는다. 터미널 관문(`terminal-gateway`, 별도 귀·자기 토큰)이나 모델 프록시(세션 토큰)로 간다 | 영향 없음 |
+| 컨테이너의 자체 CLI → 모델 프록시 | 세션 토큰(본문 인증), 스위치를 켠 서버에서만 공개 경로 | 결정 3 |
+| 외부 에이전트 → 작업 계획 게시판 MCP | 계획마다 내준 Authorization 토큰 | 결정 3 |
+| 휴대폰 통로 안쪽 디스패치(`phone/gateway.ts`의 `createRouteDispatcher`) | 앞단의 `decideRequest`를 거치지 않는다. 안쪽 요청에 서버가 `localToken()` 쿠키를 직접 싣는다(401행 부근) | 영향 없음. 시험은 그대로 통과 |
+| 기준 사진 하네스(`server/baseline/harness.ts`) | 토큰 파일을 읽어 싣되 터미널 통로에만 | **고침**: 상태 확인 말고는 모든 요청 |
+| `apps/studio/e2e`·`bench/load`·`scripts/` | 본 서버를 HTTP로 부르지 않는다(생성한 앱 주소를 부르거나 라우트 모듈을 직접 부른다) | 영향 없음 |
+| Rust 앞단이 직접 답하는 `GET /api/ai-accounts` | 앞단 판단(토큰)을 먼저 지난 뒤에만 답한다 | 토큰 없이는 403 |
+
+### 토큰 파일
+- 자리: `~/.cache/b-studio/launch/local-token`(`B_STUDIO_LOCAL_TOKEN_FILE`로 바꾼다). 서버가 시작할 때(`server/main.ts`) 32바이트 무작위 16진수를 만들어 폴더 0700·파일 0600으로 쓴다(`wx` 임시 파일 뒤 `rename`, 자리의 링크를 따라 쓰지 않는다). 다시 띄우면 새 값으로 덮어쓴다.
+- 컨테이너 마운트 대조(`packages/sandbox/src/docker/agent-terminal.ts`의 `--mount`): 프로젝트 폴더, 가림용 읽기 전용 빈 폴더, 이름 있는 홈 볼륨, 관문 설정 폴더(`~/.cache/b-studio/agent-gateway/<샌드박스>`), codex 설정 폴더. 토큰이 있는 `~/.cache/b-studio/launch`는 어느 것도 아니다. 단, 사용자가 **프로젝트 폴더로 홈이나 `~/.cache`를 직접 고르면** 프로젝트 마운트에 토큰 파일이 들어간다(이 PR에서 그 선택을 막지 않았고 막는지 확인하지 않았다).
+
+### 막는 검사 점검(AGENTS.md)
+이 변경은 **막는 쪽**이다(요청을 거절하는 앞단 검사를 넓힌다). 함수마다:
+- 거부 목록처럼 쓰는 것은 없다. 공개 경로는 **허용 목록**이라 정확한 일치만 둔다(`NONE_PUBLIC_PATHS`·Rust `is_public_path`의 `matches!`). 모르는 입력(경로 꼴, 쿠키 꼴)은 공개가 아니므로 토큰이 있어야 한다. 경로를 해석하지 않는다(대소문자·`%2f`·`%61`·겹친 `/`·끝 `/`·`..`·쿼리는 어느 꼴이든 공개 목록에 정확히 없으면 토큰이 필요하다).
+- 확인하는 쪽과 동작하는 쪽이 같은 입력을 다르게 읽는가: 이 변경의 동기였던 부분이다(앞단은 `/api/` 접두사, 라우터는 디코딩·겹침 제거). 앞단이 경로를 해석하지 않게 하여 어긋날 자리를 없앴다. Node와 Rust는 같은 7000개 입력 벡터(경로 꼴·쿠키 꼴 포함)로 견줬고 더 엶 0·더 막음 0이다.
+- 근거를 읽는 대상과 내보내는 대상: Rust가 읽는 파일과 Node가 메모리에 둔 값이 다를 수 있다(다른 스튜디오가 같은 파일을 덮어쓴 경우). 이때 Rust가 통과시켜도 Node가 다시 판단해 거절하므로 열리지 않는다(막는 쪽으로만 틀린다).
+- 하나라도 맞으면 통과: 쿠키는 첫 `b_studio_local`만 본다(뒤에 맞는 값을 붙여도 통과하지 않는다. 시험 있음).
+- 한번 설정된 상태: 프로세스 전역 토큰은 서버 수명과 같다. 시험은 파일을 만들지 않고 전역 값을 직접 정한다.
+- 조용히 건너뛰는 자리: Rust가 토큰 파일을 읽지 못하면 "통과"가 아니라 "넘김"이다. 넘긴 요청은 Node가 판단한다.
+
+### 지켜지지 않는 것(한계)
+- 같은 사용자의 다른 프로세스는 토큰 파일을 읽을 수 있다(0600은 다른 사용자만 막는다). 컨테이너는 위 마운트로는 못 읽는다. 같은 사용자의 악성 코드를 막는 검사가 아니다(ADR-173과 같은 수준).
+- 인증 없는 서버를 `B_STUDIO_ALLOWED_HOSTS`로 다른 이름에 연 구성도 토큰이 필요해진다. 브라우저 화면이 없고 desk·`studio`는 이미 토큰을 싣는다고 조사했으나, 직접 `curl`로 부르던 개인 스크립트는 토큰 쿠키를 더해야 한다.
+- Docker가 있는 실제 환경(컨테이너가 `host.docker.internal`로 부르는 경로), 실행 중인 studio, 실제 desk 화면에서는 시험하지 않았다. 시험은 임시 폴더·임시 포트와 가짜 upstream 위에서만 했다.

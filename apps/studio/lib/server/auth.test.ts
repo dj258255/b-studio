@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   authConfig,
   canManage,
@@ -17,6 +17,7 @@ import {
   verifyLogin,
   verifyPreviewGrant,
 } from './auth';
+import { LOCAL_TOKEN_COOKIE } from './local-token';
 
 const SECRET = 's'.repeat(40);
 const ALICE = 'a'.repeat(30);
@@ -26,11 +27,24 @@ const PROXY_SECRET = 'p'.repeat(40);
 const PROXY_ENV = { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: PROXY_SECRET, B_STUDIO_AUTH_USER_HEADER: 'X-Forwarded-Email' };
 const NOW = 1_800_000_000_000;
 
+/** 이 서버의 로컬 토큰(시험은 프로세스에 정해 둔 값을 쓴다. 파일을 만들지 않는다) */
+const LOCAL_TOKEN = 'ab'.repeat(32);
+const store = globalThis as typeof globalThis & { __bStudioLocalToken?: string };
+let savedToken: string | undefined;
+beforeAll(() => {
+  savedToken = store.__bStudioLocalToken;
+  store.__bStudioLocalToken = LOCAL_TOKEN;
+});
+afterAll(() => {
+  store.__bStudioLocalToken = savedToken;
+});
+
+/** 요청 하나. 로컬 토큰 쿠키를 기본으로 싣는다(`headers.cookie`로 바꾸거나 비울 수 있다) */
 const request = (pathname: string, init: { method?: string; headers?: Record<string, string>; cookie?: string; search?: string } = {}) => ({
   method: init.method ?? 'GET',
   pathname,
   search: init.search ?? '',
-  headers: new Headers({ host: 'studio.internal:3000', ...init.headers }),
+  headers: new Headers({ host: 'studio.internal:3000', cookie: `${LOCAL_TOKEN_COOKIE}=${LOCAL_TOKEN}`, ...init.headers }),
   cookie: init.cookie,
 });
 
@@ -198,6 +212,39 @@ describe('decideRequest', () => {
 
     // 상태 확인 경로는 사용자 데이터가 없어 그대로 통과한다(컨테이너의 상태 확인이 IP로 부른다)
     expect(decideRequest(request('/api/health', { headers: { host: '10.0.0.7:3000' } }), {}, NOW)).toEqual({ kind: 'pass' });
+  });
+
+  it('인증이 없는 모드는 공개 경로 말고는 로컬 토큰 쿠키가 있어야 받는다. 경로 꼴을 바꿔도 같다', () => {
+    const none = (path: string, cookie?: string, method = 'GET') => decideRequest(request(path, { method, headers: { ...LOCAL, cookie: cookie ?? '' } }), {}, NOW);
+    const token = `${LOCAL_TOKEN_COOKIE}=${LOCAL_TOKEN}`;
+    // 토큰이 없거나 틀리면 Host가 맞아도 거절한다(같은 컴퓨터의 컨테이너·프로세스는 Host를 꾸밀 수 있다)
+    for (const path of ['/api/sessions', '/api/folders', '/api/projects/open', '/api/sessions/abc/steer', '/api/sessions/abc/export', '/api/sessions/abc/events', '/api/ai-accounts']) {
+      for (const method of ['GET', 'POST', 'DELETE']) {
+        for (const cookie of [undefined, '', `${LOCAL_TOKEN_COOKIE}=`, `${LOCAL_TOKEN_COOKIE}=nope`, `${LOCAL_TOKEN_COOKIE}=${LOCAL_TOKEN}0`, `${LOCAL_TOKEN_COOKIE}=${LOCAL_TOKEN.slice(0, -1)}`, `x${LOCAL_TOKEN_COOKIE}=${LOCAL_TOKEN}`, `${LOCAL_TOKEN_COOKIE.toUpperCase()}=${LOCAL_TOKEN}`, `b_studio_session=${LOCAL_TOKEN}`]) {
+          expect(none(path, cookie, method), `${method} ${path} ${cookie}`).toMatchObject({ kind: 'reject', status: 403 });
+        }
+      }
+      expect(none(path, token)).toEqual({ kind: 'allow', user: LOCAL_USER });
+    }
+    // 같은 이름이 둘이면 첫 값만 본다
+    expect(none('/api/folders', `${LOCAL_TOKEN_COOKIE}=bad; ${token}`)).toMatchObject({ kind: 'reject', status: 403 });
+    expect(none('/api/folders', `a=1; ${token}; ${LOCAL_TOKEN_COOKIE}=bad`)).toEqual({ kind: 'allow', user: LOCAL_USER });
+    // 라우터는 겹친 `/`, 끝 `/`, 퍼센트 인코딩을 같은 라우트로 읽는다. 앞단은 경로 꼴로 거르지 않으므로 어느 꼴이든 토큰이 있어야 한다
+    for (const path of ['/API/sessions', '/api//sessions', '/api/sessions/', '/api/sessions%2F', '/%61pi/sessions', '/api/%73essions', '//api/sessions', '/api/./sessions', '/api/health/', '/api/health//', '/API/health', '/api//health', '/api/%68ealth', '/api/auth/login', '/api/auth/logout', '/api/healthz', '/', '/x']) {
+      expect(none(path), path).toMatchObject({ kind: 'reject', status: 403 });
+      expect(none(path, token), path).toEqual({ kind: 'allow', user: LOCAL_USER });
+    }
+    // 공개 경로는 정확히 일치하는 것뿐이다(상태 확인 둘). 토큰이 없어도 통과하고, 쿼리는 경로가 아니다
+    for (const path of ['/api/health', '/api/health/routes']) expect(none(path), path).toEqual({ kind: 'pass' });
+    // 게시판 MCP와 모델 프록시(스위치를 켠 서버)는 따로 로그인 없이 열린다: 라우트가 자기 토큰으로 인증한다
+    expect(decideRequest(request('/api/task-plans/p1/board/mcp', { method: 'POST', headers: { ...LOCAL, cookie: '' } }), {}, NOW)).toEqual({ kind: 'pass' });
+    expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST', headers: { ...LOCAL, cookie: '' } }), { B_STUDIO_MODEL_PROXY: '1' }, NOW)).toEqual({ kind: 'pass' });
+    expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST', headers: { ...LOCAL, cookie: '' } }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403 });
+    // 다른 Host는 토큰이 맞아도 Host 쪽 거절이 먼저다
+    expect(decideRequest(request('/api/sessions', { headers: { host: 'evil.example' } }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403, message: expect.stringContaining('B_STUDIO_ALLOWED_HOSTS') });
+    // 토큰을 확인하는 함수를 주입할 수 있다(앞단 시험·벡터가 쓴다). 인증을 켠 모드는 이 확인을 하지 않는다
+    expect(decideRequest(request('/api/sessions', { headers: { ...LOCAL, cookie: '' } }), {}, NOW, undefined, () => true)).toEqual({ kind: 'allow', user: LOCAL_USER });
+    expect(decideRequest(request('/api/projects', { cookie: signSession('alice', SECRET, NOW, 1), headers: { host: 'studio.internal', cookie: '' } }), TOKEN_ENV, NOW, undefined, () => false)).toEqual({ kind: 'allow', user: 'alice' });
   });
 
   it('인증 없이 다른 이름으로 띄운 구성은 그 이름을 적어야 받는다. 적은 이름만 받는다', () => {
