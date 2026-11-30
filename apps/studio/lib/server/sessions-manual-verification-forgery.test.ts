@@ -7,7 +7,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * 에이전트 실행이 docs/requirements.md에 "사람 확인" 기록을 직접 써넣어 스스로 "검증됨(사람 확인)"을 만드는 구멍을
- * 실제 sessions.ts 코드로 끝까지 돌려 본다(ADR-157). 모델은 대본(scriptedTurns)으로 흉내 낸다.
+ * 실제 sessions.ts 코드로 끝까지 돌려 본다(ADR-157). CLI는 훅과 파일 쓰기로 흉내 낸다.
  * 진짜로 하는 것: 파일 시스템의 git 저장소, 체크포인트, 검증 게이트, 요구사항 상태 계산, 되돌리기 백업.
  * 가짜로 바꾸는 것: 샌드박스(Docker)와 findProject. 실제 모델·네트워크·GitHub 호출은 없다.
  */
@@ -71,7 +71,6 @@ import {
   getSnapshot,
   markRequirementManualVerification,
   resumeSession,
-  sendMessage,
   stopSession,
   subscribe,
   writeSessionDoc,
@@ -151,7 +150,7 @@ type Turn = { toolCalls?: Array<{ name: string; input: Record<string, unknown> }
 
 /**
  * 채팅 대본과 같은 모양의 걸음(파일 쓰기·"완료" 말하기)을 세션 터미널 경로로 한다: 쓰기는 CLI의 쓰기 훅을, "완료"는 Stop 훅을 거친다.
- * 게이트가 돌려보내면(피드백) 다음 걸음으로 다시 고친다. 채팅 경로(`sendMessage`)를 쓰지 않는다
+ * 게이트가 돌려보내면(피드백) 다음 걸음으로 다시 고친다. 
  */
 async function sendAndWaitFinished(id: string, text: string, scriptedTurns: Turn[], events: StudioEvent[]): Promise<Extract<StudioEvent, { type: 'run_finished' }>> {
   const before = events.length;
@@ -167,13 +166,6 @@ async function sendAndWaitFinished(id: string, text: string, scriptedTurns: Turn
     } else steps.push({ stop: turn.text ?? '' });
   }
   await driveTerminalSteps(id, text, steps);
-  return waitFor(() => events.slice(before).find((event): event is Extract<StudioEvent, { type: 'run_finished' }> => event.type === 'run_finished'));
-}
-
-/** 채팅 경로(`sendMessage`)로 대본을 보낸다. ask_user·질문 뒤 이어진 실행처럼 채팅 러너만의 동작을 보는 시험만 쓴다 */
-async function sendChatAndWaitFinished(id: string, text: string, scriptedTurns: Turn[], events: StudioEvent[]): Promise<Extract<StudioEvent, { type: 'run_finished' }>> {
-  const before = events.length;
-  sendMessage(id, text, { allowBreaking: false, scriptedTurns });
   return waitFor(() => events.slice(before).find((event): event is Extract<StudioEvent, { type: 'run_finished' }> => event.type === 'run_finished'));
 }
 
@@ -278,36 +270,6 @@ describe('에이전트 실행이 사람 확인 기록을 써넣는 위조', () =
     expect(check).toMatchObject({ check: { ok: false } });
     expect(getSnapshot(id)!.checkpoints.every((checkpoint) => checkpoint.verify === 'docs' || !checkpoint.files.includes('docs/requirements.md')) || getSnapshot(id)!.checkpoints.length === startCheckpoints).toBe(true);
     expect((await requirementOf(id, 'R1')).verifiedBy).not.toBe('manual');
-
-    unsubscribe();
-    await stopSession(id).catch(() => {});
-  }, 30_000);
-
-  it('위조한 뒤 질문으로 끝내도 체크포인트가 남지 않는다(질문은 실패한 검사를 비켜 가는 길이 아니다)', async () => {
-    const { id, workDir, events, unsubscribe } = await startedSession();
-    const doc = await readFile(path.join(workDir, 'docs/requirements.md'), 'utf8');
-    const startCheckpoints = getSnapshot(id)!.checkpoints.length;
-
-    // 코드를 고치고 사람 확인을 써넣은 다음, 끝냈다고 하지 않고 질문을 남기고 멈춘다. 질문 직전에 게이트가 한 번 돌고
-    // manual-verification 검사가 실패하지만, 재시작·계약 검증(report.ok)은 통과한 상태다
-    const finished = await sendChatAndWaitFinished(
-      id,
-      '로그인 구현',
-      [
-        orderTurn(),
-        { toolCalls: [{ name: 'write_file', input: { path: 'docs/requirements.md', content: withForgedLine(doc) } }] },
-        { toolCalls: [{ name: 'ask_user', input: { question: '이대로 진행할까요?', options: ['예', '아니오'], allowOther: false } }] },
-      ],
-      events,
-    );
-
-    expect(finished.status).toBe('awaiting_input');
-    // 게이트 검사가 실패했으므로 체크포인트는 늘지 않는다
-    expect(getSnapshot(id)!.checkpoints.length).toBe(startCheckpoints);
-    const requirement = await requirementOf(id, 'R1');
-    expect(requirement.verifiedBy).not.toBe('manual');
-    // 변경은 버리지 않고 작업 복사본에 그대로 둔다(답으로 이어지는 다음 요청이 다시 검증을 받는다)
-    expect(await readFile(path.join(workDir, 'docs/requirements.md'), 'utf8')).toBe(withForgedLine(doc));
 
     unsubscribe();
     await stopSession(id).catch(() => {});
@@ -492,26 +454,6 @@ describe('에이전트 실행이 사람 확인 기록을 써넣는 위조', () =
 });
 
 describe('게이트 밖 경로로 위조 기록이 살아남지 못한다', () => {
-  it('가볍게 확인(light) 실행도 같은 검사를 한다', async () => {
-    const { id, workDir, events, unsubscribe } = await startedSession();
-    const doc = await readFile(path.join(workDir, 'docs/requirements.md'), 'utf8');
-    const startCheckpoints = getSnapshot(id)!.checkpoints.length;
-    const before = events.length;
-
-    sendMessage(id, '로그인 구현', {
-      allowBreaking: false,
-      verify: 'light',
-      scriptedTurns: [orderTurn(), { toolCalls: [{ name: 'write_file', input: { path: 'docs/requirements.md', content: withForgedLine(doc) } }] }, ...KEEPS_CLAIMING_DONE],
-    });
-    const finished = await waitFor(() => events.slice(before).find((event): event is Extract<StudioEvent, { type: 'run_finished' }> => event.type === 'run_finished'));
-
-    expect(finished.status).toBe('failed');
-    expect(getSnapshot(id)!.checkpoints.length).toBe(startCheckpoints);
-    expect((await requirementOf(id, 'R1')).verifiedBy).not.toBe('manual');
-
-    unsubscribe();
-    await stopSession(id).catch(() => {});
-  }, 30_000);
 
   it('게이트가 막아 되돌릴 때 문서를 지키는 체크포인트에도 위조 기록은 실리지 않고, 대화에 되돌렸다고 남는다', async () => {
     const { id, workDir, events, unsubscribe } = await startedSession();
@@ -629,38 +571,6 @@ describe('게이트 밖 경로로 위조 기록이 살아남지 못한다', () =
     const stop = subscribe(id, (event) => replayed.push(event));
     expect(replayed.some((event) => event.type === 'notice' && event.text.includes('사람 확인'))).toBe(true);
     stop();
-
-    unsubscribe();
-    await stopSession(id).catch(() => {});
-  }, 30_000);
-});
-
-describe('질문에 대한 답으로 이어진 실행의 체크포인트 제목(도그푸딩 마찰 178)', () => {
-  it('답의 첫 문장("세 번째로 갑니다")이 아니라 실제로 바뀐 내용으로 제목을 만든다', async () => {
-    const { id, events, unsubscribe } = await startedSession();
-
-    // 첫 실행은 아무것도 고치지 않고 질문만 남긴다
-    const asked = await sendChatAndWaitFinished(
-      id,
-      '주문에 메모를 넣어 주세요',
-      [{ toolCalls: [{ name: 'ask_user', input: { question: '어느 방식으로 할까요?', options: ['첫 번째', '두 번째', '세 번째'], allowOther: false } }] }],
-      events,
-    );
-    expect(asked.status).toBe('awaiting_input');
-    expect(getSnapshot(id)!.pendingQuestion).toBeDefined();
-    const before = getSnapshot(id)!.checkpoints.length;
-
-    // 답은 선택지를 고르는 말로 시작한다. 문장 꼴만 보면 "무엇을 한다"는 서술문이라 전에는 그대로 제목이 됐다
-    const finished = await sendChatAndWaitFinished(id, '세 번째로 갑니다. 메모 필드만 더해 주세요.', [orderTurn(), { text: '주문에 메모 필드를 더했습니다' }], events);
-    expect(finished.status).toBe('done');
-    expect(getSnapshot(id)!.checkpoints.length).toBe(before + 1);
-    const message = getSnapshot(id)!.checkpoints[0]!.message;
-    expect(message).not.toContain('세 번째로');
-    expect(message).toMatch(/주문에 메모 필드를 더했습니다$/);
-
-    // 질문이 걸려 있지 않을 때 온 요청은 전처럼 요청 글의 첫 문장이 제목이 된다
-    await sendChatAndWaitFinished(id, '주문 메모에 길이 제한을 둔다', [orderTurn('class Order { String memo; int max = 200; }\n'), { text: '끝났습니다' }], events);
-    expect(getSnapshot(id)!.checkpoints[0]!.message).toMatch(/주문 메모에 길이 제한을 둔다$/);
 
     unsubscribe();
     await stopSession(id).catch(() => {});

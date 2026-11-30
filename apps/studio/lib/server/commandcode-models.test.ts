@@ -5,7 +5,6 @@ import {
   createCommandCodeModelsCache,
   filterFreeModels,
   freeOnlyEnabled,
-  resolveCommandCodeModel,
 } from './commandcode-models';
 
 function model(id: string, overrides: Partial<CommandCodeModel> = {}): CommandCodeModel {
@@ -66,15 +65,6 @@ describe('checkCommandCodeModelId', () => {
     const bad = checkCommandCodeModelId({ modelId: '모델 이다', models: [], freeOnly: false });
     expect(bad.ok).toBe(false);
     expect(bad.ok === false && bad.message).toContain('형식이 올바르지 않습니다');
-  });
-});
-
-describe('resolveCommandCodeModel', () => {
-  it('세션에서 고른 모델 → B_STUDIO_CMD_MODEL → 없음 순서다', () => {
-    expect(resolveCommandCodeModel('poolside/laguna-s-2.1-free', 'deepseek/deepseek-v4-flash')).toBe('poolside/laguna-s-2.1-free');
-    expect(resolveCommandCodeModel(undefined, 'deepseek/deepseek-v4-flash')).toBe('deepseek/deepseek-v4-flash');
-    expect(resolveCommandCodeModel('  ', ' deepseek/deepseek-v4-flash ')).toBe('deepseek/deepseek-v4-flash');
-    expect(resolveCommandCodeModel(undefined, undefined)).toBeUndefined();
   });
 });
 

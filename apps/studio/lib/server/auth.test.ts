@@ -183,7 +183,7 @@ describe('decideRequest', () => {
     // 리바인딩된 요청: 브라우저가 그 사이트의 이름을 Host와 Origin 양쪽에 넣는다. 같은 출처 검사는 둘이 같아 지나간다
     const rebound = { host: 'evil.example:3000', origin: 'http://evil.example:3000' };
     expect(decideRequest(request('/api/sessions', { headers: rebound }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403, message: expect.stringContaining('B_STUDIO_ALLOWED_HOSTS') });
-    expect(decideRequest(request('/api/sessions/abc/messages', { method: 'POST', headers: rebound }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403 });
+    expect(decideRequest(request('/api/sessions/abc/steer', { method: 'POST', headers: rebound }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403 });
     // 화면도 내주지 않는다(세션 내용이 화면에 실린다)
     expect(decideRequest(request('/sessions/abc', { headers: rebound }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403 });
 

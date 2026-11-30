@@ -80,7 +80,7 @@ const LOGIN_COMMANDS: Record<CliAccountBackend, LoginCommandSpec> = {
     note: 'opencode는 제공자·인증 방식을 고르는 대화형 CLI라 b-studio가 대신 실행할 수 없습니다. 터미널에서 실행한 뒤 다시 확인해 주세요.',
   },
   /**
-   * 0단계 조사(gemini-cli-runner.ts 머리말 참고): Gemini CLI는 codex·cmd처럼 메뉴를 건너뛰는 헤드리스 로그인 플래그를
+   * 0단계 조사(지운 헤드리스 러너 gemini-cli-runner.ts의 머리말에 적혀 있었다): Gemini CLI는 codex·cmd처럼 메뉴를 건너뛰는 헤드리스 로그인 플래그를
    * 공식 문서에서 찾지 못했다(처음 실행하면 인증 방식을 고르는 화면이 뜬다). opencode와 같은 이유로 자동으로 띄우지 않는다.
    * 2026-06-18부터 개인 무료 계정은 레거시 CLI 지원이 끊겼을 수 있어(구글 공지), 로그인 전에 조직 라이선스 여부부터 확인해야 한다.
    */

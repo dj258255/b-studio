@@ -5,10 +5,7 @@ import { SERVER } from './claude-code-shared';
 import { buildTools, SANDBOX_TOOLS } from './tools';
 import { Workspace, WorkspaceError } from './workspace';
 
-/** CLI에 여는 내장 도구. 호스트에서 명령을 돌리는 Bash는 넣지 않는다(명령은 MCP의 run_in_service로 컨테이너 안에서 돈다) */
-export const GATEWAY_BUILTIN_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep'] as const;
-
-/** 관문 방식에서 MCP로 내주는 도구: 샌드박스가 있어야 도는 것만. 파일 도구는 CLI의 내장 도구가 대신한다 */
+/** 관문의 MCP로 내주는 도구: 샌드박스가 있어야 도는 것만. 파일 도구는 CLI의 내장 도구가 대신한다 */
 export function gatewayToolSpecs(project: LoadedProject): ReturnType<typeof buildTools> {
   return buildTools(project).filter((spec) => SANDBOX_TOOLS.has(spec.name));
 }
@@ -97,21 +94,6 @@ export async function guardBuiltinTool(workspace: Workspace, toolName: unknown, 
 }
 
 /** 쓰기 도구(내장 Edit·Write)의 대상 경로 필드 */
-const WRITE_TOOLS: ReadonlySet<string> = new Set(['Edit', 'Write']);
-
-/**
- * 쓰기 직전의 훅이 통과시킨 파일 쓰기 도구의 대상 보호 경로 파일을 고정한다(Workspace.pinBeforeWrite, 이슈 #992).
- * guardBuiltinTool이 통과시킨 뒤에만 부른다. 고정하지 못해도 쓰기는 막지 않는다(그 파일은 바뀐 것으로 남는다)
- */
-export async function pinBuiltinWrite(workspace: Workspace, toolName: unknown, toolInput: unknown): Promise<void> {
-  if (typeof toolName !== 'string' || !WRITE_TOOLS.has(toolName)) return;
-  const value = typeof toolInput === 'object' && toolInput !== null ? (toolInput as Record<string, unknown>).file_path : undefined;
-  if (typeof value !== 'string' || !isCanonicalAbsolute(value)) return;
-  const relative = relativeToRoot(value, workspace.root, await realpath(workspace.root).catch(() => workspace.root));
-  if (relative === undefined || relative === '') return;
-  await workspace.pinBeforeWrite(relative);
-}
-
 /** 다르게 풀릴 여지가 없는 절대 경로인가: 절대 경로이고, 정리해도 그대로이고, 끝에 구분자가 없다 */
 function isCanonicalAbsolute(file: string): boolean {
   if (file.includes('\0') || !path.isAbsolute(file)) return false;

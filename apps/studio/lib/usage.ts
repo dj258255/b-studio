@@ -11,19 +11,6 @@ export function addTokens(base: AgentUsage | undefined, usage: AgentUsage): Agen
   };
 }
 
-/**
- * 두 합계의 차이. 토큰 이벤트는 실행 누적값을 주므로, 사람 몫에는 지난번에 더한 뒤 늘어난 만큼만 더한다.
- * 모델이 보낸 누적값이 줄어드는 경우(재시도로 세션이 새로 시작되는 등)에는 음수를 더하지 않도록 0으로 둔다
- */
-export function subtractTokens(usage: AgentUsage, charged: AgentUsage | undefined): AgentUsage {
-  return {
-    inputTokens: Math.max(0, usage.inputTokens - (charged?.inputTokens ?? 0)),
-    outputTokens: Math.max(0, usage.outputTokens - (charged?.outputTokens ?? 0)),
-    cacheReadTokens: Math.max(0, usage.cacheReadTokens - (charged?.cacheReadTokens ?? 0)),
-    cacheWriteTokens: Math.max(0, usage.cacheWriteTokens - (charged?.cacheWriteTokens ?? 0)),
-  };
-}
-
 /** 스크립트 모델(데모 모드)은 토큰을 쓰지 않는다 */
 export function hasTokens(usage: AgentUsage | undefined): usage is AgentUsage {
   return Boolean(usage && usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens > 0);

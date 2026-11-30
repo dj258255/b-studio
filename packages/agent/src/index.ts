@@ -67,15 +67,6 @@ export {
   type OpenCodeRunOptions,
   type OpenCodeRunResult,
 } from './opencode-runner';
-export {
-  GEMINI_MODEL_REQUIRED,
-  geminiSettingsJson,
-  runGeminiAgent,
-  type GeminiProcess,
-  type GeminiProcessResult,
-  type GeminiRunOptions,
-  type GeminiRunResult,
-} from './gemini-cli-runner';
 export { preflightGemini } from './gemini-auth';
 export { hostAllowed, startToolServer, tokenMatches, type ToolServer, type ToolServerOptions } from './mcp-http-server';
 export { readHookBody, startHookServer, type HookBodyKind, type HookHandler, type HookInput, type HookMeta, type HookServer, type HookServerOptions } from './hook-server';
@@ -752,9 +743,8 @@ export {
   type TestRunPlan,
   type TestTarget,
 } from './test-run';
-export { experimentalEnabled, gatewayEnabled } from './experimental';
-export { GATEWAY_BUILTIN_TOOLS, gatewayToolSpecs, terminalGatewayNote } from './gateway-tools';
-export { runClaudeGatewayAgent, type ClaudeGatewayRunOptions } from './claude-gateway-runner';
+export { experimentalEnabled } from './experimental';
+export { gatewayToolSpecs, terminalGatewayNote } from './gateway-tools';
 export { serialQueue } from './tool-schema';
 export { parseArgs as parseInteractiveArgs } from './interactive/settings';
 export { runInteractiveSession, defaultSystemPrompt, MAX_MODEL_CALLS_PER_REQUEST, type InteractiveSessionOptions } from './interactive/session';
