@@ -271,6 +271,27 @@ describe('터미널 구독과 입력', () => {
     expect(mocks.writes.filter((data) => data === '\r')).toHaveLength(2);
   });
 
+  it('이미 작업 중이던 세션이 첫 Enter 뒤 권한 창으로 넘어가면 반응으로 치고 Enter를 다시 보내지 않는다', async () => {
+    items = [item({ state: 'working', workingSince: '2026-11-30T00:00:00.000Z' })];
+    const { sessions } = await paired();
+    mocks.onWrite = (data) => {
+      if (data === '\r') setTimeout(() => (items = [item({ state: 'working', workingSince: '2026-11-30T00:00:00.000Z', terminal: { cli: 'up', waiting: 'permission' } })]), 60);
+    };
+    expect(await sessions.sendText('kimses01', '진행해')).toEqual({ confirmed: true, retried: false });
+    expect(mocks.writes.filter((data) => data === '\r')).toHaveLength(1);
+  });
+
+  it('첫 Enter에 반응이 없고 그 뒤 CLI가 사라졌으면 Enter를 다시 보내지 않고 이유와 함께 끝낸다', async () => {
+    const { sessions } = await paired();
+    mocks.onWrite = (data) => {
+      if (data === '\r') setTimeout(() => (items = [item({ terminal: { cli: 'down' } })]), 60);
+    };
+    const result = await sessions.sendText('kimses01', '다시');
+    expect(result).toMatchObject({ confirmed: false, retried: false });
+    expect(result.reason).toContain('CLI');
+    expect(mocks.writes.filter((data) => data === '\r')).toHaveLength(1);
+  });
+
   it('목록 흐름을 받아 바뀐 조각을 합친다', async () => {
     const { sessions } = await paired();
     const seen: AgentItem[][] = [];

@@ -107,7 +107,9 @@ export function markOf(item: PhaseItem): Mark {
 export function reacted(before: Mark, now: PhaseItem): boolean {
   const phase = phaseOf(now);
   if (phase === 'done' || phase === 'error') return true;
-  if (before.phase !== 'working' && (phase === 'working' || phase === 'permission' || phase === 'question' || phase === 'input')) return true;
+  // 권한·질문·입력 창으로 넘어간 것은 이미 작업 중이었어도 반응이다(CLI가 입력을 받고 사람을 기다린다)
+  if (phase !== before.phase && (phase === 'permission' || phase === 'question' || phase === 'input')) return true;
+  if (before.phase !== 'working' && phase === 'working') return true;
   if (now.workingSince && now.workingSince !== before.workingSince) return true;
   return Date.parse(now.lastActivityAt) > Date.parse(before.lastActivityAt);
 }

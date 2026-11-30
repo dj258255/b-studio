@@ -37,6 +37,8 @@ describe('입력 규칙(CLI의 send·keys와 같은 규칙)', () => {
     const before = markOf(item({ state: 'working', workingSince: 't1' }));
     expect(reacted(before, item({ state: 'working', workingSince: 't1' }))).toBe(false);
     expect(reacted(before, item({ state: 'working', workingSince: 't2' }))).toBe(true);
+    // 이미 작업 중이었어도 권한·질문·입력 창으로 넘어가면 반응이다
+    for (const waiting of ['permission', 'question', 'input'] as const) expect(reacted(before, item({ state: 'working', workingSince: 't1', terminal: { cli: 'up', waiting } }))).toBe(true);
   });
 });
 

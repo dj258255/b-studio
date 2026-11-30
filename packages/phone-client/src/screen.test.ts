@@ -45,4 +45,40 @@ describe('ScreenText: 화면 제어 문자가 섞인 출력을 글 줄로 되살
     expect(long.lines().length).toBeLessThanOrEqual(2_000);
     expect(long.lines().at(-1)).toBe('줄 2499');
   });
+
+  it('큰 숫자 인자(줄 넣기·글자 넣기·지우기·이동)와 큰 크기에도 줄 수와 한 줄 길이가 상한 안이고 오래 걸리지 않는다', () => {
+    const screen = new ScreenText(80, 24);
+    const started = Date.now();
+    for (let i = 0; i < 200; i++) screen.write(bytes('줄\x1b[99999L\x1b[99999@x\x1b[99999M\x1b[99999P\x1b[99999X\x1b[99999B\x1b[99999A\x1b[99999;99999H\x1b[99999C\x1b[99999D\x1b[9J\x1b[K\r\n'));
+    screen.write(bytes('\x1b[99999999999999999999999L\x1b[99999999999999999999999@'));
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(screen.lines().length).toBeLessThanOrEqual(2_000);
+    for (const line of screen.lines()) expect(line.length).toBeLessThanOrEqual(1_000 * 2);
+    const big = new ScreenText(1e9, 1e9);
+    big.write(bytes('가'.repeat(5_000) + '\x1b[99999L'));
+    expect(big.lines().length).toBeLessThanOrEqual(2_000);
+    for (const line of big.lines()) expect(line.length).toBeLessThanOrEqual(1_000);
+    big.resize(Number.NaN, -5);
+    big.resize(1e12, 1e12);
+    big.write(bytes('끝\x1b[99999L'));
+    expect(big.lines().length).toBeLessThanOrEqual(2_000);
+  });
+
+  it('저장 없이 ESC 8을 받거나, 크기를 줄인 뒤 복원해도 던지지 않고 화면 안에 머문다', () => {
+    const screen = new ScreenText(80, 24);
+    expect(() => screen.write(bytes('abc\x1b8def'))).not.toThrow();
+    const saved = new ScreenText(80, 24);
+    for (let i = 0; i < 20; i++) saved.write(bytes(`줄 ${i}\r\n`));
+    saved.write(bytes('\x1b7'));
+    saved.resize(10, 3);
+    expect(() => saved.write(bytes('\x1b8Z\x1b[u!'))).not.toThrow();
+    // 저장한 줄이 줄 지우기(M)로 사라진 뒤에 복원해도 던지지 않는다
+    const erased = new ScreenText(80, 24);
+    for (let i = 0; i < 20; i++) erased.write(bytes(`줄 ${i}\r\n`));
+    erased.write(bytes('\x1b7\x1b[1;1H\x1b[24M'));
+    expect(() => erased.write(bytes('\x1b8x\x1b[ux'))).not.toThrow();
+    for (let i = 0; i < 3_000; i++) saved.write(bytes('\x1b7줄\r\n\x1b8\x1b[L'));
+    expect(() => saved.write(bytes('\x1b8끝'))).not.toThrow();
+    expect(saved.lines().length).toBeLessThanOrEqual(2_000);
+  });
 });

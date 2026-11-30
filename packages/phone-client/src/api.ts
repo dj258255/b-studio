@@ -217,7 +217,7 @@ export class PhoneSessions {
    * 글을 보내고 Enter로 제출한다(CLI 보내기와 같은 순서: 붙여넣기 표지로 감싼 글, 간격, Enter). 권한·질문 창에서는 글을 거절한다.
    * Enter가 먹었는지는 상태의 흔적으로 확인하고, 없으면 Enter를 한 번만 더 보낸다. 끝내 확인하지 못하면 confirmed: false
    */
-  async sendText(id: string, rawText: string): Promise<{ confirmed: boolean; retried: boolean }> {
+  async sendText(id: string, rawText: string): Promise<{ confirmed: boolean; retried: boolean; reason?: string }> {
     const text = pasteText(rawText);
     if (!text.trim()) throw new PhoneClientError('blocked', '보낼 글이 비어 있습니다');
     if (text.length > MAX_TEXT) throw new PhoneClientError('blocked', '글이 너무 깁니다');
@@ -231,6 +231,10 @@ export class PhoneSessions {
     let retried = false;
     let confirmed = await this.#confirm(id, before);
     if (!confirmed) {
+      // 기다리는 사이 세션이 바뀌었을 수 있다. 권한·질문 창이나 끝남이면 Enter가 그 창의 선택이 되므로 다시 보내지 않는다
+      const now = (await this.list()).find((entry) => entry.id === id);
+      const block = now ? typeBlock(now, 'text') : 'ended';
+      if (block) return { confirmed: false, retried: false, reason: BLOCK_MESSAGE[block] };
       retried = true;
       await this.input(id, '\r');
       confirmed = await this.#confirm(id, before);

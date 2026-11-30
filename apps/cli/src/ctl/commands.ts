@@ -156,21 +156,24 @@ export async function newSession(ctx: Ctx, options: { project: string; request: 
 // ─── send·keys ───
 
 /** 터미널에 글이나 키를 보내도 되는 세션인가. 안 되면 까닭과 함께 던진다(규칙은 휴대폰 앱과 공유: phone-client의 typeBlock) */
-function assertTypable(item: DeskItem, what: 'text' | 'keys'): void {
-  switch (typeBlock(item, what)) {
+function typeBlockError(block: NonNullable<ReturnType<typeof typeBlock>>): CtlError {
+  switch (block) {
     case 'ended':
-      throw new CtlError('세션이 끝났습니다(멈춘 세션에는 보낼 수 없습니다)', EXIT.ended);
+      return new CtlError('세션이 끝났습니다(멈춘 세션에는 보낼 수 없습니다)', EXIT.ended);
     case 'no-cli':
       // CLI가 아니라 셸이 떠 있으면 글이 명령으로 실행된다. 모르면 보내지 않는다(서버가 붙여 넣기 전에 CLI를 확인하는 것과 같은 이유)
-      throw new CtlError('이 세션의 터미널에 CLI가 떠 있지 않습니다. 글이나 키가 셸에 들어가 명령으로 실행될 수 있어 보내지 않습니다', EXIT.failed);
+      return new CtlError('이 세션의 터미널에 CLI가 떠 있지 않습니다. 글이나 키가 셸에 들어가 명령으로 실행될 수 있어 보내지 않습니다', EXIT.failed);
     case 'permission':
       // 권한·질문 창에서 글 뒤의 Enter는 그 창의 기본 선택이 된다. 사람(또는 keys를 부르는 스크립트)이 고르게 한다
-      throw new CtlError('권한 확인 창이 떠 있습니다. 글 대신 studio keys로 답하세요(예: studio keys <세션> 1)', EXIT.permission);
+      return new CtlError('권한 확인 창이 떠 있습니다. 글 대신 studio keys로 답하세요(예: studio keys <세션> 1)', EXIT.permission);
     case 'input':
-      throw new CtlError('CLI가 질문이나 입력 요구로 기다립니다. 글 대신 studio keys로 답하거나 studio read로 화면을 보세요', EXIT.input);
-    default:
-      return;
+      return new CtlError('CLI가 질문이나 입력 요구로 기다립니다. 글 대신 studio keys로 답하거나 studio read로 화면을 보세요', EXIT.input);
   }
+}
+
+function assertTypable(item: DeskItem, what: 'text' | 'keys'): void {
+  const block = typeBlock(item, what);
+  if (block) throw typeBlockError(block);
 }
 
 export { pasteText, PASTE_START, PASTE_END };
@@ -200,6 +203,16 @@ export async function send(ctx: Ctx, ref: string, rawText: string): Promise<numb
   let retried = false;
   let confirmed = await confirmSubmitted(ctx, item.id, before);
   if (!confirmed) {
+    // 기다리는 사이 세션이 권한·질문 창으로 넘어갔거나 끝났을 수 있다. 그 창에서 Enter는 기본 선택이 되므로 다시 보내지 않는다
+    const again = matchSession(await sessionsOf(ctx), item.id);
+    const block = 'item' in again ? typeBlock(again.item, 'text') : 'ended';
+    if (block) {
+      const error = typeBlockError(block);
+      const message = `첫 Enter 뒤 세션이 바뀌어 Enter를 다시 보내지 않았습니다: ${error.message}`;
+      if (ctx.json) emitJson(ctx, { ok: false, session: item.id, confirmed: false, retried: false, error: message });
+      else ctx.err(message);
+      return error.code;
+    }
     // Enter가 먹지 않는 일이 있다(붙여넣기 직후 등). 한 번만 더 보낸다 — 빈 입력줄의 Enter는 CLI가 무시한다
     retried = true;
     await ctx.client.input(item.id, '\r');

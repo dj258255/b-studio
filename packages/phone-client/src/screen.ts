@@ -6,6 +6,15 @@
  * 하지 않는 것(한계): 대체 화면(전체 화면 프로그램은 같은 화면에 겹쳐 그려진다), 스크롤 영역, 글꼴 서식, 결합 문자, 이모지 폭 계산의 모든 경우
  */
 const MAX_LINES = 2_000;
+/** 크기와 숫자 인자의 상한. 화면 제어 문자는 믿을 수 없는 입력이라 큰 값으로 메모리나 시간을 쓰게 하지 못한다 */
+const MAX_COLS = 1_000;
+const MAX_ROWS = 500;
+const MAX_PARAM = 1_000;
+
+function clampSize(value: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(1, Math.floor(value)));
+}
 
 function cellWidth(cp: number): 1 | 2 {
   if (
@@ -37,13 +46,18 @@ export class ScreenText {
   readonly #decoder = new TextDecoder('utf-8');
 
   constructor(cols = 120, rows = 32) {
-    this.#cols = Math.max(1, cols);
-    this.#rows = Math.max(1, rows);
+    this.#cols = clampSize(cols, MAX_COLS, 120);
+    this.#rows = clampSize(rows, MAX_ROWS, 32);
   }
 
   resize(cols: number, rows: number): void {
-    this.#cols = Math.max(1, cols);
-    this.#rows = Math.max(1, rows);
+    this.#cols = clampSize(cols, MAX_COLS, this.#cols);
+    this.#rows = clampSize(rows, MAX_ROWS, this.#rows);
+    // 줄여도 커서와 화면 시작이 새 범위 안에 있게 한다
+    this.#col = Math.min(this.#col, this.#cols - 1);
+    if (this.#row - this.#top >= this.#rows) this.#top = this.#row - this.#rows + 1;
+    for (const cells of this.#lines) if (cells.length > this.#cols) cells.length = this.#cols;
+    if (this.#saved) this.#saved = { row: Math.min(this.#saved.row, this.#row), col: Math.min(this.#saved.col, this.#cols - 1) };
   }
 
   reset(): void {
@@ -97,12 +111,17 @@ export class ScreenText {
     this.#row += 1;
     this.#ensure(this.#row);
     if (this.#row - this.#top >= this.#rows) this.#top = this.#row - this.#rows + 1;
-    if (this.#lines.length > MAX_LINES) {
-      const drop = this.#lines.length - MAX_LINES;
-      this.#lines.splice(0, drop);
-      this.#row -= drop;
-      this.#top = Math.max(0, this.#top - drop);
-    }
+    this.#trim();
+  }
+
+  /** 줄을 늘리는 모든 동작 뒤에 부른다: 지난 줄이 상한을 넘으면 앞을 버리고 기억해 둔 줄 번호를 같이 당긴다 */
+  #trim(): void {
+    if (this.#lines.length <= MAX_LINES) return;
+    const drop = this.#lines.length - MAX_LINES;
+    this.#lines.splice(0, drop);
+    this.#row = Math.max(0, this.#row - drop);
+    this.#top = Math.max(0, this.#top - drop);
+    if (this.#saved) this.#saved = { row: Math.max(0, this.#saved.row - drop), col: this.#saved.col };
   }
 
   #put(cp: number): void {
@@ -130,6 +149,7 @@ export class ScreenText {
       this.#col = 0;
       this.#lineFeed();
     }
+    this.#ensure(this.#row);
     const cells = this.#lines[this.#row]!;
     while (cells.length < this.#col) cells.push(' ');
     // 넓은 글자의 반쪽을 덮어쓰면 남은 반쪽은 공백으로 둔다
@@ -164,9 +184,10 @@ export class ScreenText {
     }
     if (next === '(' || next === ')' || next === '*' || next === '+' || next === '#' || next === ' ') return text[at + 2] === undefined ? -1 : 3;
     if (next === '7') this.#saved = { row: this.#row, col: this.#col };
-    else if (next === '8' && this.#saved) {
-      this.#row = this.#saved.row;
-      this.#col = this.#saved.col;
+    else if (next === '8') {
+      // 저장한 적이 없거나 크기를 줄인 뒤여도 화면 안으로 자른다(CSI u와 같은 길)
+      const saved = this.#saved ?? { row: this.#top, col: 0 };
+      this.#moveTo(saved.row, saved.col);
     } else if (next === 'M') this.#row = Math.max(this.#top, this.#row - 1);
     else if (next === 'D') this.#lineFeed();
     else if (next === 'E') {
@@ -176,20 +197,24 @@ export class ScreenText {
     return 2;
   }
 
+  /** 커서를 화면(top부터 rows줄, cols칸) 안으로 잘라 옮기고 줄을 만든다. 모든 커서 이동·복원이 이 길을 지난다 */
+  #moveTo(row: number, col: number): void {
+    const bottom = this.#top + this.#rows - 1;
+    this.#row = Math.min(bottom, Math.max(this.#top, Number.isFinite(row) ? row : this.#top));
+    this.#ensure(this.#row);
+    this.#col = Math.min(this.#cols - 1, Math.max(0, Number.isFinite(col) ? col : 0));
+    this.#trim();
+  }
+
   #csi(body: string, final: string): void {
     const priv = /^[?<>=]/.test(body);
     if (priv) return; // 모드 설정(?25l, ?2004h, ?1049h 등)은 무시한다
     const params = body.split(';').map((p) => (p === '' ? undefined : Number.parseInt(p, 10)));
     const n = (index: number, fallback: number): number => {
       const value = params[index];
-      return value === undefined || Number.isNaN(value) || value === 0 ? fallback : value;
+      return value === undefined || Number.isNaN(value) || value === 0 ? fallback : Math.min(value, MAX_PARAM);
     };
-    const bottom = this.#top + this.#rows - 1;
-    const move = (row: number, col: number): void => {
-      this.#row = Math.min(bottom, Math.max(this.#top, row));
-      this.#ensure(this.#row);
-      this.#col = Math.min(this.#cols - 1, Math.max(0, col));
-    };
+    const move = (row: number, col: number): void => this.#moveTo(row, col);
     const cells = (): string[] => this.#lines[this.#row]!;
     switch (final) {
       case 'A':
@@ -241,11 +266,19 @@ export class ScreenText {
       case 'P':
         cells().splice(this.#col, n(0, 1));
         return;
+      case '@': {
+        const row = cells();
+        while (row.length < this.#col) row.push(' ');
+        row.splice(this.#col, 0, ...new Array<string>(Math.min(n(0, 1), this.#cols)).fill(' '));
+        row.length = Math.min(row.length, this.#cols);
+        return;
+      }
       case 'L':
-        for (let k = 0; k < n(0, 1); k++) this.#lines.splice(this.#row, 0, []);
+        this.#lines.splice(this.#row, 0, ...Array.from({ length: Math.min(n(0, 1), this.#rows) }, (): string[] => []));
+        this.#trim();
         return;
       case 'M':
-        this.#lines.splice(this.#row, Math.min(n(0, 1), this.#lines.length - this.#row));
+        this.#lines.splice(this.#row, Math.min(n(0, 1), this.#rows, this.#lines.length - this.#row));
         this.#ensure(this.#row);
         return;
       case 's':
