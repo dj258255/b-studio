@@ -122,7 +122,6 @@ describe('컨테이너 방식 api(자체 CLI): 모델 프록시가 설정됐을 
     B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
     B_STUDIO_MODEL_PROXY_API_KEY: KEY,
     B_STUDIO_MODEL_PROXY_MODELS: 'claude-test-model',
-    B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'http://host.docker.internal:4321',
   };
   const address = { hookUrl: 'http://host.docker.internal:1/hook', hookToken: 'h-token', mcpUrl: 'http://host.docker.internal:2/mcp', mcpToken: 'm-token' };
   const proxy = {

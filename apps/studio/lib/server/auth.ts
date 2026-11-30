@@ -1,7 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookieValue } from './cookies';
 import { hasLocalToken, LOCAL_TOKEN_COOKIE } from './local-token';
-import { MODEL_PROXY_PATH, modelProxySwitchOn } from './model-proxy-config';
 
 /**
  * 스튜디오 접근 인증. 스튜디오 서버(server/app.ts)가 모든 요청 앞에서 쓰므로 무거운 서버 모듈(에이전트, 샌드박스)을 불러오지 않는다.
@@ -381,9 +380,6 @@ export function decideRequest(
   }
 
   if ((config.mode === 'none' ? NONE_PUBLIC_PATHS : PUBLIC_PATHS).has(request.pathname) || BOARD_MCP_PATH.test(request.pathname)) return { kind: 'pass' };
-  // 모델 프록시(컨테이너의 자체 CLI가 부른다): 사용자 로그인이 없는 컨테이너에서 오므로 이 경로 하나만, 운영자가 스위치를 켠 서버에서만 통과시킨다.
-  // 인증은 라우트 안에서 세션 토큰으로 한 번 더 한다(없거나 틀리거나 만료됐으면 401). 같은 출처 검사는 위에서 이미 했다
-  if (request.pathname === MODEL_PROXY_PATH && modelProxySwitchOn(env)) return { kind: 'pass' };
 
   // 인증이 없는 모드에는 요청을 보낸 쪽을 가릴 수단이 Host뿐이다. 다른 사이트가 자기 도메인을 127.0.0.1로 풀리게 하면
   // (DNS 리바인딩) 브라우저는 그 도메인을 Origin과 Host 양쪽에 넣어 보내 같은 출처 검사를 지나고, 읽기 요청은 그 검사도

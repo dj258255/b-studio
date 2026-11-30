@@ -7,11 +7,11 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error 순수 JS 스크립트(타입 선언 없음)
 import { buildAgentBundle } from '../../../../scripts/build-agent-bundle.mjs';
-import { createStudioHandler } from '../../server/app';
+import { startModelProxyListener, type ModelProxyListener } from './model-proxy-listener';
 import { issueModelProxyToken, modelProxyUsage, resetModelProxyForTests, revokeModelProxyToken } from './model-proxy';
 
 /**
- * 컨테이너에 들어갈 번들(관리 모드)을 진짜 프로세스로 띄워, 서버 프록시와 가짜 상류까지 왕복시킨다. 도커·실제 모델·3000번 포트는 쓰지 않는다.
+ * 컨테이너에 들어갈 번들(관리 모드)을 진짜 프로세스로 띄워, 전용 귀(서버 프록시)와 가짜 상류까지 왕복시킨다. 도커·실제 모델·3000번 포트는 쓰지 않는다.
  * 컨테이너 쪽(번들 프로세스의 환경·인자·관리 폴더·번들 파일) 어디에도 서버의 모델 키가 없고, 상류에는 서버 키가 붙어 도착하는 것을 본다
  */
 const KEY = 'sk-ant-api03-E2E-OPERATOR-KEY-9f8e7d6c5b4a3210';
@@ -23,7 +23,7 @@ let managed: string;
 let work: string;
 let bundleDir: string;
 let upstream: Server;
-let studio: Server;
+let studio: ModelProxyListener;
 let seen: Array<{ url: string | undefined; headers: IncomingMessage['headers']; body: string }>;
 let studioPort: number;
 
@@ -71,27 +71,22 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const upstreamPort = (upstream.address() as AddressInfo).port;
   const env = {
-    B_STUDIO_AUTH: 'token',
-    B_STUDIO_AUTH_SECRET: 'S'.repeat(32),
-    B_STUDIO_AUTH_TOKENS: `alice:${'a'.repeat(24)}`,
     B_STUDIO_MODEL_PROXY: '1',
     B_STUDIO_MODEL_PROXY_UPSTREAM: `http://127.0.0.1:${upstreamPort}`,
     B_STUDIO_MODEL_PROXY_API_KEY: KEY,
     B_STUDIO_MODEL_PROXY_MODELS: MODEL,
-    B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'http://127.0.0.1:1',
   };
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
-  studio = createServer(createStudioHandler({ routes: [{ pattern: '/api/model-proxy/v1/messages', load: () => import('../../app/api/model-proxy/v1/messages/route') }], env }));
-  await new Promise<void>((resolve) => studio.listen(0, '127.0.0.1', resolve));
-  studioPort = (studio.address() as AddressInfo).port;
+  // 서버 프록시는 전용 귀로 받는다(본 서버 없이)
+  studio = await startModelProxyListener();
+  studioPort = studio.port;
 });
 
 afterEach(async () => {
   vi.unstubAllEnvs();
-  for (const server of [upstream, studio]) {
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
+  await studio.close();
+  upstream.closeAllConnections();
+  await new Promise<void>((resolve) => upstream.close(() => resolve()));
 });
 
 function writeManaged(token: string): void {
