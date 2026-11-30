@@ -21,6 +21,7 @@
     "e2e:api-terminal-orders": "tsx --tsconfig apps/studio/tsconfig.json apps/studio/e2e/api-terminal-orders-local.ts",
     "e2e:terminal-orders": "tsx --tsconfig apps/studio/tsconfig.json apps/studio/e2e/terminal-orders-local.ts",
     "e2e:two-sessions": "tsx --tsconfig apps/studio/tsconfig.json apps/studio/e2e/two-sessions-local.ts",
+    "agent-image:bundle": "node scripts/build-agent-bundle.mjs",
     "agent-image:build": "sh packages/sandbox/agent-image/build.sh",
     "bench:boot": "tsx packages/sandbox/bench/boot.ts",
     "bench:coordination": "tsx --tsconfig apps/studio/tsconfig.json apps/studio/bench/coordination/run.ts",
@@ -40,6 +41,7 @@
   "devDependencies": {
     "@types/node": "^22.20.2",
     "@xterm/xterm": "6.0.0",
+    "esbuild": "0.28.2",
     "playwright-core": "1.63.0",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2",

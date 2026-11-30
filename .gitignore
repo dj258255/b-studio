@@ -36,3 +36,6 @@ scripts/screenshots/.raw/
 # Rust 빌드 결과와 네이티브 모듈(ADR-191). pnpm install이 다시 만든다
 target/
 packages/sandbox/native/
+
+# 에이전트 이미지에 넣을 자체 CLI 번들(pnpm agent-image:bundle이 만든다)
+packages/sandbox/agent-image/bundle/

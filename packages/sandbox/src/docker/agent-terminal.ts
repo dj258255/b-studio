@@ -148,6 +148,9 @@ export const GATEWAY_FILE_NAME = 'b-studio-gateway.json';
 export const CODEX_CONTAINER_ENV_FILE = 'codex.env';
 export const CODEX_CONTAINER_WRAPPER_FILE = 'codex-wrapper';
 export const CODEX_CONTAINER_RC_FILE = 'codex-rc';
+/** 컨테이너의 자체 CLI(API 모드) 파일: 모델 설정·프록시 주소·세션 토큰(키는 없다), 셸에서 `agent`를 치면 번들을 부르는 함수 */
+export const SELF_AGENT_PROXY_FILE = 'agent-proxy.json';
+export const SELF_AGENT_RC_FILE = 'agent-rc';
 /**
  * codex가 **늘 읽는** 관리 설정 자리(ADR-245): 컨테이너의 `/etc/codex/requirements.toml`(관리자가 정하는 요구사항, 사용자 설정·`-c`보다 앞서고 에이전트가 끌 수 없는 훅)이다.
  * 호스트의 관문 폴더 아래 `codex-etc` 폴더를 읽기 전용으로 붙인다(세션마다 따로, 토큰 없음). claude의 `/etc/claude-code`와 같은 방식이다
@@ -461,7 +464,15 @@ export function agentGatewayFiles(address: AgentGatewayAddress): Record<string, 
 }
 
 /** 기본 파일 말고 관문 폴더에 둘 수 있는 이름(codex). 쓰기와 정리가 같은 목록을 쓴다 */
-const GATEWAY_EXTRA_NAMES: ReadonlySet<string> = new Set([CODEX_HOOK_SCRIPT_NAME, CODEX_CONTAINER_ENV_FILE, CODEX_CONTAINER_WRAPPER_FILE, CODEX_CONTAINER_RC_FILE, CODEX_CONTAINER_REQUIREMENTS_FILE]);
+const GATEWAY_EXTRA_NAMES: ReadonlySet<string> = new Set([
+  CODEX_HOOK_SCRIPT_NAME,
+  CODEX_CONTAINER_ENV_FILE,
+  CODEX_CONTAINER_WRAPPER_FILE,
+  CODEX_CONTAINER_RC_FILE,
+  CODEX_CONTAINER_REQUIREMENTS_FILE,
+  SELF_AGENT_PROXY_FILE,
+  SELF_AGENT_RC_FILE,
+]);
 
 /** 관문 설정을 두는 호스트 폴더의 상위 폴더. 기본 ~/.cache/b-studio/agent-gateway */
 export function defaultAgentGatewayRoot(): string {
