@@ -221,7 +221,7 @@ function upstreamQuery(search: string): string | undefined {
   return undefined;
 }
 
-function parseBody(bytes: Uint8Array): { model: string; stream: boolean } | { error: string } {
+function parseBody(bytes: Uint8Array): { model: string; stream: boolean; parsed: object } | { error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -232,7 +232,7 @@ function parseBody(bytes: Uint8Array): { model: string; stream: boolean } | { er
   const { model, stream } = parsed as { model?: unknown; stream?: unknown };
   if (typeof model !== 'string' || !model) return { error: '요청에 model이 없습니다' };
   if (stream !== undefined && typeof stream !== 'boolean') return { error: 'stream은 true나 false여야 합니다' };
-  return { model, stream: stream === true };
+  return { model, stream: stream === true, parsed };
 }
 
 /**
@@ -266,6 +266,10 @@ export async function handleModelProxy(request: Request, deps: ModelProxyDeps = 
   if ('error' in body) return errorResponse(400, 'invalid_request_error', body.error);
   if (!config.models.includes(body.model)) return errorResponse(403, 'permission_error', `이 서버가 허용하지 않는 모델입니다: ${body.model.slice(0, 80)}`);
 
+  // 상류에는 확인한 객체를 다시 써서 보낸다. 원본 바이트를 보내면 같은 키가 겹친 본문(`"model"` 두 번)을 상류 파서가 우리와 다르게 읽어 허용 목록을 비켜 간다
+  const forward = new TextEncoder().encode(JSON.stringify(body.parsed));
+  if (forward.byteLength > MODEL_PROXY_MAX_REQUEST_BYTES) return errorResponse(413, 'request_too_large', '요청이 너무 큽니다');
+
   // 4) 동시 요청 수
   if (grant.inflight >= MODEL_PROXY_MAX_INFLIGHT) return errorResponse(429, 'rate_limit_error', '이 세션이 동시에 보낼 수 있는 요청 수를 넘었습니다');
 
@@ -295,7 +299,7 @@ export async function handleModelProxy(request: Request, deps: ModelProxyDeps = 
   let upstream: Response;
   try {
     // redirect: manual — 상류가 다른 곳으로 돌려보내도 따라가지 않는다(키가 다른 호스트로 가지 않는다)
-    upstream = await (deps.fetch ?? fetch)(`${config.upstream}/v1/messages${query}`, { method: 'POST', headers, body: bytes, redirect: 'manual', signal });
+    upstream = await (deps.fetch ?? fetch)(`${config.upstream}/v1/messages${query}`, { method: 'POST', headers, body: forward, redirect: 'manual', signal });
   } catch (error) {
     release();
     log(`[b-studio] 모델 프록시: 상류에 연결하지 못했습니다 (세션 ${grant.sessionId.slice(0, 8)}): ${redactSecrets(error instanceof Error ? `${error.name}: ${error.message}` : String(error), key).slice(0, 300)}`);

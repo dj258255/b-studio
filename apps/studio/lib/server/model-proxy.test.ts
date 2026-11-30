@@ -221,6 +221,23 @@ describe('모델 프록시: 상류 고정(SSRF)', () => {
     expect((await call(token, { model: 'other-model', max_tokens: 1, messages: [] })).status).toBe(200);
   });
 
+  it('같은 키가 겹친 본문(model 두 번)은 확인한 값 하나만 다시 써서 보낸다 — 허용 목록을 파서 차이로 비켜 가지 못한다', async () => {
+    const token = grantFor('s1');
+    for (const raw of [`{"model":"${MODEL}","max_tokens":1,"messages":[],"model":"claude-expensive"}`, `{"model":"claude-expensive","model":"${MODEL}","max_tokens":1,"messages":[]}`]) {
+      seen.length = 0;
+      const response = await call(token, raw);
+      // 마지막 값(JS가 보는 값)이 허용 밖이면 거절, 허용이면 상류에는 model이 하나뿐인 다시 쓴 본문이 간다
+      if (raw.endsWith('"claude-expensive"}')) {
+        expect(response.status).toBe(403);
+        expect(seen).toHaveLength(0);
+      } else {
+        expect(response.status).toBe(200);
+        expect(seen[0]!.body.match(/"model"/g)).toHaveLength(1);
+        expect(JSON.parse(seen[0]!.body).model).toBe(MODEL);
+      }
+    }
+  });
+
   it('상류가 다른 곳으로 돌려보내도(리다이렉트, 303은 GET으로 바꿔 따라가는 꼴 포함) 따라가지 않는다', async () => {
     const token = grantFor('s1');
     const target = createServer((_req, res) => res.end('hit'));
