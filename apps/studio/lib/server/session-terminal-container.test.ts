@@ -1,7 +1,8 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { AGENT_CODEX_IMAGE, AGENT_CODEX_TERMINAL_COMMAND, firstPromptArg } from '@b-studio/sandbox';
+import { readFile } from 'node:fs/promises';
+import { AGENT_CODEX_IMAGE, AGENT_CODEX_TERMINAL_COMMAND, AGENT_SELF_TERMINAL_COMMAND, firstPromptArg } from '@b-studio/sandbox';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const captured = vi.hoisted(() => ({ calls: [] as Array<{ sandboxId: string; root: string; options: Record<string, unknown> }> }));
@@ -111,5 +112,79 @@ describe('컨테이너 방식 prepare: 어떤 이미지와 관문 파일로 띄�
     expect(options).not.toHaveProperty('codexEtc');
     expect(files).not.toContain('codex-wrapper');
     expect(files).toContain('managed-settings.json');
+  });
+});
+
+describe('컨테이너 방식 api(자체 CLI): 모델 프록시가 설정됐을 때만, 키 없이', () => {
+  const KEY = 'sk-ant-api03-CONTAINER-MUST-NEVER-SEE-THIS-0123456789';
+  const PROXY_ENV = {
+    B_STUDIO_MODEL_PROXY: '1',
+    B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
+    B_STUDIO_MODEL_PROXY_API_KEY: KEY,
+    B_STUDIO_MODEL_PROXY_MODELS: 'claude-test-model',
+    B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'http://host.docker.internal:4321',
+  };
+  const address = { hookUrl: 'http://host.docker.internal:1/hook', hookToken: 'h-token', mcpUrl: 'http://host.docker.internal:2/mcp', mcpToken: 'm-token' };
+  const proxy = {
+    profile: { id: 'x', provider: 'anthropic', model: 'claude-test-model', label: 'X', capabilities: ['tools'], contextWindow: 200000, pricing: { inputPerMillion: 1, outputPerMillion: 2 }, baselineQuality: 0.9, baselineLatencyMs: 100 },
+    url: 'http://host.docker.internal:4321/api/model-proxy',
+    token: `bsmp_${'cd'.repeat(32)}`,
+  };
+  let dir: string | undefined;
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    captured.calls.length = 0;
+    if (dir) await rm(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+  const stubProxy = () => Object.entries(PROXY_ENV).forEach(([name, value]) => vi.stubEnv(name, value));
+
+  it('띄우기 전 검사: 프록시 설정이 없으면 까닭을 적어 거절하고, 있으면 이미지 확인을 한다', async () => {
+    const exists = vi.fn(async () => false);
+    const refused = await containerPreflight({ cli: 'claude', backend: 'api' }, exists, {});
+    expect(refused).toContain('B_STUDIO_MODEL_PROXY=1');
+    expect(exists).not.toHaveBeenCalled();
+    const noImage = await containerPreflight({ cli: 'claude', backend: 'api' }, exists, PROXY_ENV);
+    expect(exists).toHaveBeenCalledWith(AGENT_CODEX_IMAGE);
+    expect(noImage).toContain('자체 CLI용 에이전트 이미지');
+    expect(await containerPreflight({ cli: 'claude', backend: 'api' }, async () => true, PROXY_ENV)).toBeUndefined();
+    // 프록시를 설정해도 모르는 백엔드는 닫혀 있다
+    expect(await containerPreflight({ cli: 'claude', backend: 'gemini' }, async () => true, PROXY_ENV)).toContain('띄우지 못합니다');
+  });
+
+  it('터미널 명령은 번들을 띄우는 명령이다', () => {
+    const base = { id: 'main', size: { cols: 80, rows: 24 } };
+    expect(containerOpenOptions(base, 'claude', 'api').command).toBe(AGENT_SELF_TERMINAL_COMMAND);
+    expect(containerOpenOptions(base, 'claude', 'claude-code')).not.toHaveProperty('command');
+    expect(containerOpenOptions(base, 'codex', 'codex').command).toBe(AGENT_CODEX_TERMINAL_COMMAND);
+  });
+
+  it('prepare: 에이전트 이미지로 띄우고 관문 폴더에 프록시 설정을 쓴다. 컨테이너로 가는 어떤 값에도 서버 키가 없다', async () => {
+    stubProxy();
+    dir = await mkdtemp(path.join(tmpdir(), 'b-studio-prep-'));
+    vi.stubEnv('B_STUDIO_AGENT_GATEWAY_DIR', dir);
+    await terminalBackend('container').prepare({ sandboxId: 'studio-api-abc', root: '/tmp/none', projectId: 'orders', cli: 'claude', backend: 'api', selfAgentProxy: async () => proxy } as never, address as never);
+    const options = captured.calls.at(-1)!.options;
+    expect(options.image).toBe(AGENT_CODEX_IMAGE);
+    expect(options).not.toHaveProperty('codexEtc');
+    const files = (await readdir(options.gatewayDir as string)).sort();
+    expect(files).toEqual(expect.arrayContaining(['agent-proxy.json', 'agent-rc', 'managed-settings.json', 'managed-mcp.json']));
+    expect(files).not.toContain('codex-wrapper');
+    const everything = [JSON.stringify(options)];
+    for (const name of files) everything.push(await readFile(path.join(options.gatewayDir as string, name), 'utf8'));
+    for (const text of everything) expect(text).not.toContain(KEY);
+    expect(await readFile(path.join(options.gatewayDir as string, 'agent-proxy.json'), 'utf8')).toContain(proxy.token);
+  });
+
+  it('prepare는 설정이 없거나 관문·프록시 정보가 없으면 docker를 부르기 전에 409로 거절한다(claude로 대신하지 않는다)', async () => {
+    const backend = terminalBackend('container');
+    const target = { sandboxId: 'studio-api-abc', root: '/tmp/none', projectId: 'p', cli: 'claude', backend: 'api', selfAgentProxy: async () => proxy };
+    // 프록시 설정 없음
+    await expect(backend.prepare(target as never, address as never)).rejects.toMatchObject({ status: 409 });
+    stubProxy();
+    // 관문 없음, 프록시 정보 없음
+    await expect(backend.prepare(target as never)).rejects.toMatchObject({ status: 409 });
+    await expect(backend.prepare({ ...target, selfAgentProxy: undefined } as never, address as never)).rejects.toMatchObject({ status: 409 });
+    expect(captured.calls).toHaveLength(0);
   });
 });

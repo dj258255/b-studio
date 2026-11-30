@@ -99,6 +99,7 @@ export {
   type TerminalSize,
 } from './docker/agent-terminal';
 export { AGENT_CODEX_IMAGE, AGENT_CODEX_BIN, agentImageExists } from './docker/agent-image';
+export { AGENT_SELF_BUNDLE, AGENT_SELF_DIR, AGENT_SELF_TERMINAL_COMMAND, agentSelfFiles, agentSelfProxyFile, type AgentSelfProxy } from './docker/agent-self';
 export { AGENT_CODEX_TERMINAL_COMMAND, AGENT_CODEX_WRAPPER_PATH, agentCodexFiles, agentCodexRequirements, agentCodexWrapper, codexWrapperArgs } from './docker/agent-codex';
 export {
   checkHostGatewayConfig,

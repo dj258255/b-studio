@@ -354,8 +354,11 @@ import {
   agentCleanupCommand,
   isResumableConversation,
   type AgentGatewayAddress,
+  type AgentSelfProxy,
   type HostCliKind,
 } from '@b-studio/sandbox';
+import { issueModelProxyToken } from './model-proxy';
+import { modelProxyContainerUrl, modelProxyReady, modelProxyResolution, type ModelProxyConfig } from './model-proxy-config';
 import { closeAllServicePreviewProxies, closeServicePreviewProxies, ensureServicePreviewProxy } from './service-preview-proxy';
 import { codexContextBlock, rememberCodexRun, type CodexRunSummary } from './codex-context';
 import { resolveCommandCodeModel } from './commandcode-models';
@@ -4853,9 +4856,11 @@ async function reviewFixBlock(session: Session): Promise<string | undefined> {
   const backend = sessionBackend(session.snapshot);
   let apiKeyReady = false;
   let apiKeyError: string | undefined;
-  if (backend === 'api' && sessionTerminalAllowed() && sessionTerminalMode() === 'host') {
+  if (backend === 'api' && sessionTerminalAllowed()) {
     try {
-      await selfAgentModel(session);
+      // 컨테이너 방식은 키가 아니라 서버 모델 프록시와 모델 허용 목록을 확인한다(ADR-247)
+      if (sessionTerminalMode() === 'host') await selfAgentModel(session);
+      else selfAgentProxyChoice(session);
       apiKeyReady = true;
     } catch (error) {
       // 키·모델을 정하지 못하면 터미널이 열리지 않는다 — 까닭을 적어 고침 실패로 닫는다(채팅식으로 돌아가지 않는다)
@@ -7500,6 +7505,8 @@ export function sessionTerminalTarget(id: string): {
   model?: string;
   draftFile?: string;
   selfAgent?: () => Promise<{ profile: Record<string, unknown>; apiKey?: string }>;
+  /** 컨테이너 방식 API 모드: 모델 키 없이 서버 프록시 주소와 세션 토큰을 건넨다(ADR-247) */
+  selfAgentProxy?: () => Promise<AgentSelfProxy>;
 } {
   if (!sessionTerminalAllowed()) throw new StudioError(403, terminalClosedMessage());
   const session = requireSession(id);
@@ -7554,7 +7561,7 @@ export function sessionTerminalTarget(id: string): {
     // 세션의 AI 계정의 설정 폴더(#885). 열 때마다 목록에서 다시 찾는다. 계정이 목록에서 빠졌으면 다른 계정으로 띄우지 않고 던진다
     accountDir: async () => (await sessionAccount(session.snapshot)).configDir,
     ...terminalModel(session),
-    ...(selfAgentTerminal(session) ? { selfAgent: () => selfAgentModel(session) } : {}),
+    ...(selfAgentTerminal(session) ? (sessionTerminalMode() === 'host' ? { selfAgent: () => selfAgentModel(session) } : { selfAgentProxy: () => selfAgentProxyModel(id, session) }) : {}),
     // 입력창에 쓰다 만 글을 저장·복원한다(ADR-237). 입력창 모양을 확인한 claude만. 자체 CLI·codex는 모양을 확인하지 못해 읽지 않는다
     ...(terminalCliKind(session) === 'claude' && !selfAgentTerminal(session) ? { draftFile: terminalDraftFile(session) } : {}),
   };
@@ -7564,7 +7571,8 @@ export function sessionTerminalTarget(id: string): {
  * API 모드 세션의 이 컴퓨터 방식 터미널은 claude가 아니라 b-studio의 자체 CLI를 띄운다(ADR-226). 컨테이너 방식(실험)은 컨테이너에 자체 CLI가 없어 옛 동작 그대로다
  */
 function selfAgentTerminal(session: Session): boolean {
-  return sessionTerminalMode() === 'host' && sessionBackend(session.snapshot) === 'api';
+  // 컨테이너 방식은 모델 프록시가 설정됐을 때만 api를 받는다(설정이 없으면 containerPreflight가 띄우기 전에 거절하므로 옛 판정 그대로 자체 CLI가 아니다, ADR-247)
+  return sessionBackend(session.snapshot) === 'api' && (sessionTerminalMode() === 'host' || modelProxyReady());
 }
 
 /**
@@ -7584,6 +7592,40 @@ async function selfAgentModel(session: Session): Promise<{ profile: Record<strin
   if (!apiKey && keylessLocal(profile)) return { profile: { ...profile } };
   if (!apiKey) throw new StudioError(409, `API 모드 터미널에서 쓸 모델(${profile.id})의 키가 서버 환경에 없습니다. 환경 변수 ${name}을(를) 설정한 뒤 서버를 다시 띄우세요`);
   return { profile: { ...profile }, apiKey };
+}
+
+/**
+ * 컨테이너 방식 자체 CLI가 쓸 모델 설정과 서버 프록시 주소·세션 토큰(ADR-247). **모델 키는 읽지도 돌려주지도 않는다** — 컨테이너에는 키가 없고 서버가 프록시에서 키를 붙인다.
+ * 세션이 고른 모델(없으면 라우팅)이 anthropic이고 운영자가 허용한 모델 목록에 있을 때만 쓴다. 아니면 다른 모델로 바꿔 쓰지 않고 까닭을 알리며 열지 않는다.
+ * 토큰은 세션마다 하나이고(남은 것이 통하면 그대로), 세션이 멈추거나 터미널이 닫히면 무효다
+ */
+async function selfAgentProxyModel(id: string, session: Session): Promise<AgentSelfProxy> {
+  const { config, profile } = selfAgentProxyChoice(session);
+  const token = issueModelProxyToken({
+    sessionId: id,
+    ...(session.snapshot.owner !== undefined ? { owner: session.snapshot.owner } : {}),
+    // 세션 객체는 이어서 작업할 때 바뀐다: 부를 때마다 id로 다시 찾는다. 세션이 없거나 멈췄으면 토큰은 거절된다
+    alive: () => {
+      const live = store.sessions.get(id);
+      return live !== undefined && terminalSessionAlive(live);
+    },
+  });
+  return { profile: { ...profile }, url: modelProxyContainerUrl(config), token };
+}
+
+/** 컨테이너 방식 자체 CLI가 쓸 모델을 정한다(토큰은 내지 않는다). 프록시 설정이 없거나 모델이 맞지 않으면 던진다 — AI 리뷰의 고침을 보내기 전 확인에도 쓴다 */
+function selfAgentProxyChoice(session: Session): { config: ModelProxyConfig; profile: ModelProfile } {
+  const resolution = modelProxyResolution();
+  if (!resolution.ready) throw new StudioError(409, `API 모드 터미널의 모델 프록시를 쓸 수 없습니다: ${resolution.reason}`);
+  let profile: ModelProfile;
+  try {
+    profile = routingDecision('API 모드 터미널', 'build', session.snapshot.modelId).selected;
+  } catch (error) {
+    throw new StudioError(409, `API 모드 터미널에서 쓸 모델을 정하지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (profile.provider !== 'anthropic') throw new StudioError(409, `서버 모델 프록시는 anthropic 모델만 받습니다(${profile.id}는 ${profile.provider})`);
+  if (!resolution.config.models.includes(profile.model)) throw new StudioError(409, `운영자가 서버 모델 프록시에 허용하지 않은 모델입니다: ${profile.model}`);
+  return { config: resolution.config, profile };
 }
 
 /**

@@ -4,7 +4,7 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeF
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildBwrapArgs, bwrapPlan, buildSeatbeltProfile, planSandbox, removeEmptyPlaceholders, sbplString, type BashSandboxOptions } from './bash-sandbox';
+import { buildBwrapArgs, bwrapPlan, buildSeatbeltProfile, planSandbox, removeEmptyPlaceholders, sbplString, UNSANDBOXED_NOTICE, type BashSandboxOptions } from './bash-sandbox';
 import { createTools } from './tools';
 
 const mac = process.platform === 'darwin';
@@ -330,6 +330,18 @@ describe('프로필·인자 만들기(어느 플랫폼에서나)', () => {
     expect(unsupported.kind).toBe('unsandboxed');
     const refused = planSandbox('true', '/', sandbox({ platform: 'linux' }));
     expect(['refused', 'unsandboxed']).toContain(refused.kind);
+  });
+});
+
+describe('감쌀 수 없을 때 알리는 글(컨테이너 안의 자체 CLI)', () => {
+  it('unsandboxedNotice를 주면 그 글을 알리고, 안 주면 기본 글이다. 감싸는 동작은 바뀌지 않는다', () => {
+    const custom = '이 컨테이너가 쓰기를 가둡니다';
+    const plain = planSandbox('true', work, sandbox({ platform: 'freebsd' }));
+    expect(plain).toEqual({ kind: 'unsandboxed', notice: UNSANDBOXED_NOTICE });
+    expect(planSandbox('true', work, sandbox({ platform: 'freebsd', unsandboxedNotice: custom }))).toEqual({ kind: 'unsandboxed', notice: custom });
+    // macOS는 글과 무관하게 못 감싸면 거절한다(알리는 글만 바꾸는 옵션이다)
+    const mac = planSandbox('true', work, sandbox({ platform: 'darwin', unsandboxedNotice: custom }));
+    expect(mac.kind === 'unsandboxed' && mac.notice === custom).toBe(false);
   });
 });
 
