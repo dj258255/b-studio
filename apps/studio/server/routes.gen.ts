@@ -19,7 +19,6 @@ export const routes: RouteEntry[] = [
   { pattern: "/api/folders", load: () => import("../app/api/folders/route") },
   { pattern: "/api/health", load: () => import("../app/api/health/route") },
   { pattern: "/api/health/routes", load: () => import("../app/api/health/routes/route") },
-  { pattern: "/api/model-proxy/v1/messages", load: () => import("../app/api/model-proxy/v1/messages/route") },
   { pattern: "/api/phone", load: () => import("../app/api/phone/route") },
   { pattern: "/api/phone/devices/[id]", load: () => import("../app/api/phone/devices/[id]/route") },
   { pattern: "/api/phone/pairing", load: () => import("../app/api/phone/pairing/route") },

@@ -66,30 +66,6 @@ describe('스튜디오 핸들러: 라우트 부르기', () => {
     expect(response.status).toBe(413);
   });
 
-  it('모델 프록시 경로는 본문을 읽기 전에 더 작은 한도(8MiB)로 자르고, 다른 경로는 기본 한도를 쓴다', async () => {
-    const echo = async (request: Request) => new Response(String((await request.arrayBuffer()).byteLength));
-    const origin = await serve([route('/api/model-proxy/v1/messages', { POST: echo }), route('/api/x', { POST: echo })]);
-    const nine = 'a'.repeat(9 * 1024 * 1024);
-    const proxy = await fetch(`${origin}/api/model-proxy/v1/messages`, { method: 'POST', body: nine });
-    expect(proxy.status).toBe(413);
-    const other = await fetch(`${origin}/api/x`, { method: 'POST', body: nine });
-    expect([other.status, await other.text()]).toEqual([200, String(nine.length)]);
-    const small = await fetch(`${origin}/api/model-proxy/v1/messages`, { method: 'POST', body: 'a'.repeat(1024) });
-    expect([small.status, await small.text()]).toEqual([200, '1024']);
-  });
-
-  it('모델 프록시 경로는 스위치를 켠 서버에서만 로그인 없이 라우트에 닿고, 다른 경로는 그대로 401이다', async () => {
-    const secret = 'S'.repeat(32);
-    const base = { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: secret, B_STUDIO_AUTH_TOKENS: `alice:${'a'.repeat(24)}` };
-    const routes = [route('/api/model-proxy/v1/messages', { POST: () => new Response('reached') }), route('/api/x', { POST: () => new Response('reached') })];
-    const on = await serve(routes, { env: { ...base, B_STUDIO_MODEL_PROXY: '1' } });
-    expect((await fetch(`${on}/api/model-proxy/v1/messages`, { method: 'POST', body: '{}' })).status).toBe(200);
-    expect((await fetch(`${on}/api/x`, { method: 'POST', body: '{}' })).status).toBe(401);
-    await new Promise<void>((resolve) => server!.close(() => resolve()));
-    const off = await serve(routes, { env: base });
-    expect((await fetch(`${off}/api/model-proxy/v1/messages`, { method: 'POST', body: '{}' })).status).toBe(401);
-  });
-
   it('첫 화면(/)은 b-studio 표지가 든 안내를 준다', async () => {
     const origin = await serve([]);
     const response = await fetch(`${origin}/`);

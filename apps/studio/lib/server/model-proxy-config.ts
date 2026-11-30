@@ -13,7 +13,6 @@ export const MODEL_PROXY_SWITCH_ENV = 'B_STUDIO_MODEL_PROXY';
 export const MODEL_PROXY_UPSTREAM_ENV = 'B_STUDIO_MODEL_PROXY_UPSTREAM';
 export const MODEL_PROXY_KEY_ENV = 'B_STUDIO_MODEL_PROXY_API_KEY';
 export const MODEL_PROXY_MODELS_ENV = 'B_STUDIO_MODEL_PROXY_MODELS';
-export const MODEL_PROXY_CONTAINER_URL_ENV = 'B_STUDIO_MODEL_PROXY_CONTAINER_URL';
 
 /** 요청 본문 상한. 앞단(app.ts)이 본문을 읽기 전에 이 값으로 자른다 */
 export const MODEL_PROXY_MAX_REQUEST_BYTES = 8 * 1024 * 1024;
@@ -29,8 +28,6 @@ export interface ModelProxyConfig {
   upstream: string;
   /** 요청의 `model`로 허용하는 이름 */
   models: readonly string[];
-  /** 컨테이너가 이 서버를 부르는 기준 주소(끝 슬래시 없음). 자체 CLI의 모델 파일에 적힌다 */
-  containerBase: string;
 }
 
 export type ModelProxyResolution = { ready: true; config: ModelProxyConfig } | { ready: false; reason: string };
@@ -64,7 +61,6 @@ function readBase(name: string, value: string | undefined, { allowPath }: { allo
 
 /**
  * 모델 프록시를 쓸 수 있는가. 스위치·상류 주소·키·모델 허용 목록이 모두 있고 맞을 때만 ready다(허용 목록이라 모르면 닫는다).
- * 컨테이너 기준 주소는 `B_STUDIO_MODEL_PROXY_CONTAINER_URL`이 없으면 이 서버의 `PORT`로 `http://host.docker.internal:<PORT>`를 만든다. 둘 다 없으면 닫는다
  */
 export function modelProxyResolution(env: Env = process.env): ModelProxyResolution {
   if (!modelProxySwitchOn(env)) return { ready: false, reason: `${MODEL_PROXY_SWITCH_ENV}=1이 아닙니다` };
@@ -75,17 +71,7 @@ export function modelProxyResolution(env: Env = process.env): ModelProxyResoluti
   if (!env[MODEL_PROXY_KEY_ENV]?.trim()) return { ready: false, reason: `${MODEL_PROXY_KEY_ENV}가 비어 있습니다` };
   const models = [...new Set((env[MODEL_PROXY_MODELS_ENV] ?? '').split(',').map((item) => item.trim()).filter(Boolean))];
   if (models.length === 0) return { ready: false, reason: `${MODEL_PROXY_MODELS_ENV}에 허용할 모델 이름을 하나 이상 적어야 합니다` };
-  let containerBase: string;
-  if (env[MODEL_PROXY_CONTAINER_URL_ENV]?.trim()) {
-    const read = readBase(MODEL_PROXY_CONTAINER_URL_ENV, env[MODEL_PROXY_CONTAINER_URL_ENV], { allowPath: false });
-    if (!read.ok) return { ready: false, reason: read.reason };
-    containerBase = read.base;
-  } else {
-    const port = env.PORT?.trim();
-    if (!port || !/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return { ready: false, reason: `컨테이너가 이 서버를 부를 주소를 정할 수 없습니다. ${MODEL_PROXY_CONTAINER_URL_ENV}를 적거나 PORT를 정하세요` };
-    containerBase = `http://host.docker.internal:${Number(port)}`;
-  }
-  return { ready: true, config: { upstream: upstream.base, models, containerBase } };
+  return { ready: true, config: { upstream: upstream.base, models } };
 }
 
 export function modelProxyReady(env: Env = process.env): boolean {
@@ -95,9 +81,4 @@ export function modelProxyReady(env: Env = process.env): boolean {
 /** 서버 설정의 키. 상류로 보낼 때만 꺼내 쓰고 다른 곳에 두지 않는다 */
 export function modelProxyKey(env: Env = process.env): string | undefined {
   return env[MODEL_PROXY_KEY_ENV]?.trim() || undefined;
-}
-
-/** 컨테이너의 자체 CLI가 기준으로 삼을 주소(`SDK가 /v1/messages`를 붙인다). 경로는 이 프록시의 접두어까지 */
-export function modelProxyContainerUrl(config: ModelProxyConfig): string {
-  return `${config.containerBase}${MODEL_PROXY_PATH.slice(0, -'/v1/messages'.length)}`;
 }

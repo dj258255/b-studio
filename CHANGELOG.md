@@ -10,6 +10,7 @@
 ## 아직 릴리스하지 않음
 
 ### 고침
+- 컨테이너 방식 API 모드의 모델 프록시를 스튜디오 본 서버가 아니라 프록시 경로 하나만 아는 전용 귀로 옮겼습니다(#1494, ADR-247 덧붙임). 컨테이너에 본 서버 주소를 주면 인증 없는 개인 PC에서 에이전트가 Host 머리를 꾸며 본 서버 API 전체에 닿을 수 있었습니다. 본 서버에서는 프록시 경로와 앞단 예외(Node·Rust)를 지웠고, `B_STUDIO_MODEL_PROXY_CONTAINER_URL` 설정은 없어졌습니다(전용 귀 주소를 자동으로 씁니다).
 - 채팅식 경로 전용 시험 자산을 지웠습니다(#1353 D1): 기준 사진 9개(`pass-checkpoint`·`ask-no-change`·`gate-fail-then-pass`·`gate-exhausted-revert`·`cli-no-result`·`mcp-not-connected`·`question-stop`·`question-after-passing-edit`·`question-after-failing-edit`)와 채팅식 Docker e2e `pnpm e2e:agent`(e2e 워크플로 행렬·paths 포함). 같은 판정은 터미널·desk 사진과 `e2e:terminal-orders`·`e2e:api-terminal-orders`(계약 추가·호환 깨짐 포함)가 지킵니다. 채팅 경로 코드와 그 단위 시험은 그대로입니다.
 - 인증을 켠 서버 방식에서도 운영자가 `B_STUDIO_SERVER_TERMINAL=1`·`B_STUDIO_TERMINAL=container`·`B_STUDIO_EXPERIMENTAL=1`을 모두 적으면 세션 터미널이 그 세션의 컨테이너 안에서 열립니다(실험, #1473, ADR-245). 이 컴퓨터 방식은 서버 방식에서 계속 닫히고, 켜지 않았으면 까닭을 적어 거절합니다(채팅식으로 돌아가지 않습니다). 로그인은 사용자 × 프로젝트마다 컨테이너 안에서 하고, 관리자는 남의 터미널을 보고 닫기만 합니다: AI 리뷰 돌리기·실행 중단·메시지·진행 중 지시·모델 바꾸기·체크포인트 되돌리기·이어서 작업 같은 터미널을 움직이는 요청도 만든 사람만 합니다. 게이트를 푸는 허용(`allowBreaking`·`allowCheckChanges`)과 리뷰 지적 닫기도 서버 방식에서는 만든 사람만 합니다(#1338). 컨테이너 방식이 Codex 세션도 띄웁니다(에이전트 이미지에 넣은 codex, 훅은 읽기 전용으로 붙인 `/etc/codex/requirements.toml`에 있어 직접 실행해도 적용됩니다, `pnpm agent-image:build`로 한 번 만듭니다). API 모드(자체 CLI)는 컨테이너에서 띄우지 않습니다. 이미지 빌드·실제 컨테이너·실제 로그인은 확인하지 않았습니다.
 
