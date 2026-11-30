@@ -67,6 +67,8 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
+// 이 기계에 CLI가 깔려 있는지에 기대지 않는다(CI에는 없다). 세션 만들기의 준비 확인만 통과로 둔다
+vi.mock('@b-studio/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@b-studio/agent')>()), preflightClaudeCode: async () => ({ ok: true as const }) }));
 vi.mock('./session-terminal', async () => (await import('./test-support/session-terminal-stub')).sessionTerminalStub());
 
 import { createSession, getSnapshot, runReviewRound, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
