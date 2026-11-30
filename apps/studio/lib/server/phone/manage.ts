@@ -7,13 +7,18 @@ import { phoneAllowed, phoneGateway, phoneListening } from './listener';
 import { createPairingCode, listDevices, pendingPairing, readSettings, serverKeys } from './state';
 
 /**
- * desk가 휴대폰 짝짓기를 다루는 라우트(`/api/phone`)의 공통 검사와 화면용 값.
- * 이 라우트들은 휴대폰 귀가 아니라 본 서버에 있고, 이 컴퓨터의 주소(127.0.0.1)로 온 요청만 받는다 — 암호 통로를 켜고 기기를 맺는 일이라
- * 인증을 켠 서버의 "다른 주소 허용" 예외(assertLocalRequest)를 쓰지 않는다. 그다음 로컬 토큰(개인 PC)과 로그인 사용자를 본다
+ * desk가 휴대폰 짝짓기를 다루는 라우트(`/api/phone`)의 공통 검사. 이 라우트들은 휴대폰 귀가 아니라 본 서버에 있다.
+ *
+ * - 개인 PC(인증 없음): 서버가 루프백에만 열리므로 Host가 이 컴퓨터 주소(127.0.0.1 등)인 요청만 받고, 로컬 토큰도 본다.
+ * - 인증을 켠 서버(token·proxy): **Host를 경계로 쓰지 않는다.** 이 서버는 원격에서 닿고 Host는 손님이 정한다(위조해도 얻는 것이 없어야 한다).
+ *   경계는 로그인이고 범위는 사용자다: 자기 짝 코드 만들기·거두기·보기, 자기 기기 보기·끊기(관리자는 모두), 스위치는 관리자만(`canTogglePhone`).
+ *   관리 경로 전부가 `requireUser`를 거치고 사용자 이름은 서버가 확인한 값만 쓰므로, 위조 Host로 얻는 것은 자기 권한뿐이다(ADR-249 덧붙임)
  */
 export function assertPhoneManager(headers: Headers): string {
-  if (!isLoopbackHost(headers)) throw new StudioError(403, '휴대폰 연결은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 desk에서만 다룹니다');
-  assertLocalToken(headers);
+  if (authConfig().mode === 'none') {
+    if (!isLoopbackHost(headers)) throw new StudioError(403, '휴대폰 연결은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 desk에서만 다룹니다');
+    assertLocalToken(headers);
+  }
   return requireUser(headers);
 }
 
