@@ -13,7 +13,6 @@ const fake = vi.hoisted(() => ({
     const projectId = args[0];
     return { id: `session-${++fake.counter}`, projectName: projectId === 'orders' ? 'Orders' : projectId, status: 'ready' };
   }),
-  sendMessage: vi.fn((...args: [string, string, { allowBreaking: boolean; by: string }]) => ({ runId: `run-${args[0]}` })),
   getSnapshot: vi.fn(() => undefined),
   stopAndDeleteSession: vi.fn(async (...args: [string]) => {
     fake.stopAndDeleted.push(args[0]);
@@ -67,7 +66,6 @@ vi.mock('./sessions', async (importOriginal) => {
     ...actual,
     createSession: fake.createSession,
     getSnapshot: fake.getSnapshot,
-    sendMessage: fake.sendMessage,
     setTerminalCheckChanges: fake.setTerminalCheckChanges,
     stopAndDeleteSession: fake.stopAndDeleteSession,
     subscribe: (id: string, listener: (event: StudioEvent) => void) => {
@@ -109,7 +107,6 @@ const saved = {
 beforeEach(() => {
   fake.listeners.clear();
   fake.createSession.mockClear();
-  fake.sendMessage.mockClear();
   fake.stopAndDeleteSession.mockClear();
   fake.stopAndDeleted = [];
   fake.calls = [];
@@ -148,7 +145,7 @@ describe('defaultFleetCandidates', () => {
 });
 
 describe('Agent Fleet', () => {
-  it('모델마다 독립 복사본 세션을 만들고 각 세션 터미널에 같은 요청을 한 번씩 보낸다(채팅 sendMessage는 부르지 않는다)', async () => {
+  it('모델마다 독립 복사본 세션을 만들고 각 세션 터미널에 같은 요청을 한 번씩 보낸다', async () => {
     const fleet = await createFleet({ projectId: 'orders', request: '주문 검색을 추가해줘', modelIds: ['model-a', 'model-b'], owner: 'alice' });
 
     expect(fleet.members).toHaveLength(2);
@@ -160,7 +157,6 @@ describe('Agent Fleet', () => {
       ['api', 'model-b', 'Model B'],
     ]);
     expect(fake.calls.filter((call) => call.startsWith('paste:')).sort()).toEqual(fleet.members.map((member) => `paste:${member.sessionId}`).sort());
-    expect(fake.sendMessage).not.toHaveBeenCalled();
   });
 
   it('게이트를 통과한 후보만 선택하고 실행이 끝나면 구독을 해제한다', async () => {
@@ -451,7 +447,7 @@ describe('터미널 Fleet', () => {
     });
   }
 
-  it('두 멤버가 세션 터미널에서 끝까지 돌고 각자의 runId·결과·비용이 남는다(채팅 sendMessage는 부르지 않는다)', async () => {
+  it('두 멤버가 세션 터미널에서 끝까지 돌고 각자의 runId·결과·비용이 남는다', async () => {
     const harness = terminalHarness();
     const created = await terminalFleet();
     expect(created.runner).toBe('terminal');
@@ -479,7 +475,6 @@ describe('터미널 Fleet', () => {
     expect(members[0]!.turns).toBeUndefined();
     expect(members[0]!.checkpoint).toEqual({ sha: 'abcdef123456', shortSha: 'abcdef1', files: ['a.ts'] });
     expect(members.every((member) => member.waiting === undefined && member.finishedAt)).toBe(true);
-    expect(fake.sendMessage).not.toHaveBeenCalled();
     // 끝난 멤버의 구독은 풀린다
     expect(fake.listeners.has(first!.sessionId)).toBe(false);
     // 쓰기 범위를 걸지 않는다: 카드 범위가 빈 목록이면 어디에도 못 쓰는 뜻이라 Fleet이 일하지 못한다
@@ -493,13 +488,11 @@ describe('터미널 Fleet', () => {
     terminalHarness();
     const fleet = await createFleet({ projectId: 'orders', request: '요청', modelIds: ['model-a', 'model-b'], owner: 'tess' });
     expect(fleet.runner).toBe('terminal');
-    expect(fake.sendMessage).not.toHaveBeenCalled();
     fake.createSession.mockClear();
     for (const runner of ['chat', 'pty']) {
       await expect(createFleet({ projectId: 'orders', request: '요청', modelIds: ['model-a', 'model-b'], owner: 'tess', runner: runner as never })).rejects.toMatchObject({ status: 400 });
     }
     expect(fake.createSession).not.toHaveBeenCalled();
-    expect(fake.sendMessage).not.toHaveBeenCalled();
   });
 
   it.each([

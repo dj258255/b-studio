@@ -21,16 +21,6 @@ type Session = {
   files?: Record<string, string>;
   bootNetwork?: Array<{ service: string; rxBytes: number; txBytes: number }>;
 };
-type SendOptions = {
-  allowBreaking: boolean;
-  by?: string;
-  writableScope?: readonly string[];
-  steering?: boolean;
-  scriptedTurns?: Array<{ toolCalls?: Array<{ name: string; input: { path: string; content?: string } }> }>;
-  board?: BoardAccess;
-  verify?: 'light';
-};
-
 /** 검증기가 낸 실패 서명 하나를 담은 이벤트(레인 실패 때 기록에 남긴다). S5가 이걸 읽어 게시한다 */
 function failureEvent(runId: string): StudioEvent {
   return {
@@ -44,8 +34,8 @@ function failureEvent(runId: string): StudioEvent {
   } as StudioEvent;
 }
 
-/** 통합이 시도됐는가: 옛 길(대본 턴)이든 새 길(서버가 쓰기)이든 */
-const integrationAttempted = (): boolean => fake.sends.some((send) => send.options.scriptedTurns) || fake.serverChanges.length > 0;
+/** 통합이 시도됐는가(서버가 쓰기를 했는가) */
+const integrationAttempted = (): boolean => fake.serverChanges.length > 0;
 
 /** 레인 작업마다 터미널 실행이 시작될 때 본 게시판 접근(BoardAccess)과 그 요청(터미널 실행 순서대로). 게시판이 없으면 뺀다 */
 const laneBoardSends = (): Array<{ sessionId: string; request: string; board: BoardAccess }> =>
@@ -83,7 +73,6 @@ const fake = vi.hoisted(() => ({
   sourceFiles: {} as Record<string, string>,
   /** 모노레포 하위 폴더 프로젝트를 흉내 낸다: 세션 작업 폴더(저장소 복사본) 아래 이 폴더가 프로젝트 폴더다. 체크포인트의 파일 목록은 이 폴더 기준이다 */
   subdir: '',
-  sends: [] as Array<{ sessionId: string; request: string; options: SendOptions }>,
   /** applyServerChanges(서버가 레인 결과를 써서 터미널 판정으로 닫는 통합 길)를 부른 기록(순서대로) */
   serverChanges: [] as Array<{ sessionId: string; request: string; writes: Array<{ path: string; content: string }>; deletes: string[]; writableScope: string[]; doneTests: unknown[] }>,
   /** applyServerChanges가 돌려줄 체크포인트를 남기지 않는다(바뀐 파일이 없어 통과한 경우) */
@@ -339,81 +328,6 @@ vi.mock('./sessions', () => ({
     session.checkpoints.unshift(checkpoint);
     return { runId, status: 'done', summary: '검증을 통과해 체크포인트를 남겼습니다.', checkpoint, durationMs: fake.run.durationMs };
   },
-  sendMessage: (sessionId: string, request: string, options: SendOptions) => {
-    fake.sends.push({ sessionId, request, options });
-    const session = fake.sessions.get(sessionId)!;
-    const runId = `run-${fake.sends.length}`;
-    const record = (event: StudioEvent) => {
-      const list = fake.history.get(sessionId) ?? [];
-      list.push(event);
-      fake.history.set(sessionId, list);
-      for (const listener of fake.listeners.get(sessionId) ?? []) listener(event);
-    };
-    const finish = (status: 'done' | 'failed', summary: string) => {
-      // 실패한 실행은 검증기가 낸 실패 서명을 하나 남긴다(S5가 읽어 게시한다)
-      if (status === 'failed') record(failureEvent(runId));
-      record({ type: 'run_finished', runId, status, summary, ...fake.run } as StudioEvent);
-    };
-
-    // 통합: 스크립트 턴이 만든 파일을 적용하고 게이트 결과는 fake.integration이 정한다
-    if (options.scriptedTurns) {
-      const writes = (options.scriptedTurns[0]?.toolCalls ?? []).filter((call) => call.name === 'write_file');
-      for (const call of writes) {
-        mkdirSync(path.dirname(path.join(session.workDir, call.input.path)), { recursive: true });
-        writeFileSync(path.join(session.workDir, call.input.path), call.input.content ?? '');
-      }
-      if (fake.integration === 'done') {
-        session.checkpoints.unshift({ sha: runId, shortSha: runId, message: request, createdAt: '', files: [...new Set(writes.map((call) => call.input.path))] });
-        finish('done', '완료');
-      } else {
-        finish('failed', '검증 게이트를 통과하지 못했습니다');
-      }
-      return { runId };
-    }
-    // S4 수리: 모델 경로로 보낸 요청. 게이트 결과는 fake.repair가 정한다
-    if (isRepair(request)) {
-      finish(fake.repair === 'failed' ? 'failed' : 'done', fake.repair === 'done' ? '수리 완료' : '검증 게이트를 통과하지 못했습니다');
-      return { runId };
-    }
-    // 레인 작업
-    const taskId = /\[id:([a-z0-9-]+)\]/.exec(request)?.[1];
-    const deleted = taskId ? (fake.deletes[taskId] ?? []) : [];
-    const files = taskId ? fake.writes[taskId] : undefined;
-    if (files === 'fail' || files === undefined) {
-      finish('failed', '검증 게이트를 통과하지 못했습니다');
-    } else {
-      // 실제 git 트리처럼 파일 내용을 세션에 누적해 두고, 체크포인트마다 그 시점의 스냅샷을 떠 둔다(통합의 blobAt이 읽는다)
-      const committed = (session.files ??= {});
-      for (const [file, content] of Object.entries(files)) {
-        mkdirSync(path.dirname(path.join(session.workDir, file)), { recursive: true });
-        writeFileSync(path.join(session.workDir, file), content);
-        committed[file] = content;
-      }
-      // 레인이 지운 파일은 작업 폴더에서 사라지고 체크포인트에만 남는다 (실제 체크포인트의 변경 목록과 같다)
-      for (const file of deleted) {
-        rmSync(path.join(session.workDir, file), { force: true });
-        delete committed[file];
-      }
-      const links = taskId ? (fake.linkFiles[taskId] ?? []) : [];
-      session.checkpoints.unshift({
-        sha: runId,
-        shortSha: runId,
-        message: request,
-        createdAt: '',
-        files: [...new Set([...Object.keys(files), ...deleted])],
-        contents: { ...committed },
-        ...(links.length > 0 ? { links } : {}),
-      });
-      // 레인이 끝난 뒤에도 그 칸의 터미널이 살아 있어 작업 폴더의 파일을 바깥을 가리키는 링크로 바꿀 수 있다(이슈 #744)
-      if (taskId && fake.relinkAfterLane[taskId]) {
-        const { file, target } = fake.relinkAfterLane[taskId]!;
-        rmSync(path.join(session.workDir, file), { force: true });
-        symlinkSync(target, path.join(session.workDir, file));
-      }
-      finish('done', '완료');
-    }
-    return { runId };
-  },
 }));
 
 // 터미널 레인의 한 작업. 실제로는 세션 터미널을 열어 CLI에 요청을 붙여 넣지만, 여기서는 그 자리를 흉내 낸다:
@@ -526,7 +440,6 @@ beforeEach(() => {
   fake.deletes = {};
   fake.sourceFiles = {};
   fake.subdir = '';
-  fake.sends = [];
   fake.serverChanges = [];
   fake.serverNoCheckpoint = false;
   fake.seeds = [];
@@ -675,8 +588,6 @@ describe('작업 분해 실행', () => {
     const sendsA = fake.terminalSends.filter((send) => send.sessionId === laneA.sessionId);
     expect(sendsA.map((send) => send.options.writableScope)).toEqual([['web/a'], ['web/a']]);
     expect(sendsA[1]!.request).toContain('같은 작업 공간에서 먼저 끝난 작업:\n- a1');
-    // 레인은 터미널에서 돌고 채팅식 실행(sendMessage)은 레인에서도 통합에서도 한 번도 불리지 않는다
-    expect(fake.sends).toEqual([]);
     expect(laneB.sessionId).not.toBe(laneA.sessionId);
 
     // 통합은 채팅식 실행(대본 턴)이 아니라 서버가 쓰는 길로 간다
@@ -970,13 +881,11 @@ describe('통합이 가는 길: 서버가 쓰고 터미널 판정으로 닫는�
     fake.writes = { a: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
   };
 
-  it('기본은 applyServerChanges로 합치고 채팅식 실행(sendMessage)으로 통합 세션에 아무것도 보내지 않는다', async () => {
+  it('기본은 applyServerChanges로 합친다', async () => {
     twoLanes();
     const plan = await run({ projectId: 'orders', request: '기본 통합', modelId: 'model-a', owner: 'kim' });
     expect(plan.status).toBe('done');
     expect(fake.serverChanges).toHaveLength(1);
-    expect(fake.sends.filter((send) => send.sessionId === plan.integration?.sessionId)).toEqual([]);
-    expect(fake.sends.some((send) => send.options.scriptedTurns)).toBe(false);
     // 체크포인트는 서버가 남긴 것이 통합 기록에 채워진다
     expect(plan.integration?.checkpoint).toMatchObject({ sha: 'server-run-1', files: ['web/a/one.md', 'web/b/one.md'] });
   });
@@ -1033,7 +942,6 @@ describe('고정 계획(presetPlan)', () => {
       ).rejects.toMatchObject({ status: 400, message: expect.stringContaining(`아직 터미널에서 띄우지 못하는 백엔드입니다: ${mode}`) });
     }
     expect(fake.sessions.size).toBe(0);
-    expect(fake.sends).toEqual([]);
   });
 
   it('presetPlan도 승인 뒤 레인·통합이 그대로 돈다', async () => {
@@ -1095,7 +1003,6 @@ describe('작업 계획 승인', () => {
     expect(waiting.status).toBe('awaiting_approval');
     expect(waiting.lanes).toHaveLength(2);
     expect(fake.sessions.size).toBe(0);
-    expect(fake.sends).toEqual([]);
   });
 
   it('승인해야 레인이 돌고 통합까지 끝난다', async () => {
@@ -1146,7 +1053,6 @@ describe('작업 계획 승인', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(fake.sessions.size).toBe(0);
-    expect(fake.sends).toEqual([]);
     expect(getTaskPlan(created.id, 'kim').status).toBe('rejected');
     expect(statusOf(() => rejectTaskPlan(created.id, 'kim'))).toBe(409);
   });
@@ -1265,9 +1171,8 @@ describe('서버 재시작 뒤 이어서 하기', () => {
     const done = await settled(() => reloaded('plan-resume', 'kim'));
     expect(done.status).toBe('done');
     expect(done.integration?.status).toBe('done');
-    // 통합 세션 하나만 새로 만들어지고(레인 세션 2개는 다시 안 만든다), 레인에 대한 sendMessage도 새로 불리지 않는다
+    // 통합 세션 하나만 새로 만들어지고(레인 세션 2개는 다시 안 만든다), 
     expect(fake.counter).toBe(1);
-    expect(fake.sends).toHaveLength(0);
     expect(fake.serverChanges).toHaveLength(1);
     expect(fake.serverChanges[0]!.writes.map((write) => write.path).sort()).toEqual(['web/a/one.md', 'web/b/one.md']);
   });
@@ -1369,10 +1274,7 @@ describe('서버 재시작 뒤 이어서 하기', () => {
     expect(plan.integration?.error).toContain('lane-1의 web/a/one.md은 링크·서브모듈이라 통합하지 않습니다');
     // 바깥 폴더의 내용이 통합에 실리지 않는다(통합 샌드박스도 띄우지 않는다)
     expect(integrationAttempted()).toBe(false);
-    expect(
-      fake.sends.some((send) => (send.options.scriptedTurns?.[0]?.toolCalls ?? []).some((call) => call.input.content?.includes('SECRET-OUTSIDE'))) ||
-        fake.serverChanges.some((change) => change.writes.some((write) => write.content.includes('SECRET-OUTSIDE'))),
-    ).toBe(false);
+    expect(fake.serverChanges.some((change) => change.writes.some((write) => write.content.includes('SECRET-OUTSIDE')))).toBe(false);
   });
 });
 
@@ -2607,7 +2509,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     expect(fake.terminalSends).toHaveLength(2);
     const laneSessions = new Set(plan.lanes.map((lane) => lane.sessionId));
     expect(laneSessions.size).toBe(2);
-    expect(fake.sends.filter((send) => laneSessions.has(send.sessionId))).toEqual([]);
     // 레인 세션 옵션(처음 둘)에 계획 별칭이 실린다. 통합 세션에는 모델 옵션이 없다
     expect(fake.sessionOptions.slice(0, 2).map((options) => options.modelId)).toEqual(['sonnet', 'sonnet']);
     expect(fake.sessionOptions[2]!.modelId).toBeUndefined();
@@ -2629,7 +2530,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     expect(plan.preset).toBe(true);
     expect(plan.runner).toBe('terminal');
     expect(fake.terminalSends).toHaveLength(2);
-    expect(fake.sends.filter((send) => plan.lanes.some((lane) => lane.sessionId === send.sessionId))).toEqual([]);
     expect(fake.sessionOptions.every((options) => options.modelId === undefined)).toBe(true);
   });
 
@@ -2647,8 +2547,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     expect(plan.status).toBe('done');
     expect(plan.runner).toBe('terminal');
     expect(fake.terminalSends).toHaveLength(2);
-    // 채팅 sendMessage는 레인에서도 통합에서도 한 번도 불리지 않는다
-    expect(fake.sends).toEqual([]);
   });
 
   it('runner: chat은 모델·고정·카드 계획 모두 세션도 계획도 만들기 전에 400이고, 모르는 runner 값도 400이다', async () => {
@@ -2662,7 +2560,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
       expect((await statusOfError(input)).status).toBe(400);
     }
     nothingCreated();
-    expect(fake.sends).toEqual([]);
   });
 
   it('카드 계획도 가볍게 확인(verify: light)은 400이다: 터미널 게이트는 가벼운 확인을 받지 않는다(게이트를 약하게 하는 방향이라 옮기지 않았다)', async () => {
@@ -2698,7 +2595,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     expect(plan.error).toContain('채팅식');
     expect(resumeStatus(() => reloaded.approveTaskPlan('plan-chat-old', 'kim'))).toBe(409);
     expect(fake.sessions.size).toBe(0);
-    expect(fake.sends).toEqual([]);
   });
 
   it('옛 계획이 가볍게 확인·S4·컨테이너 방식이었으면 재시작 뒤 통합을 다시 해도 채팅식 통합으로 가지 않고 까닭을 적어 실패로 닫는다', async () => {
@@ -2716,7 +2612,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     const plan = await settled(() => reloaded('plan-old-light', 'kim'));
     expect(plan.status).toBe('failed');
     expect(plan.integration?.error).toContain('light');
-    expect(fake.sends).toEqual([]);
     expect(fake.serverChanges).toEqual([]);
   });
 
@@ -2753,8 +2648,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     expect(plan.status).toBe('done');
     expect(fake.terminalSends).toHaveLength(2);
     expect(plan.lanes.every((lane) => lane.tasks.every((entry) => (entry.backend ?? 'api') === 'api'))).toBe(true);
-    const laneSessions = new Set(plan.lanes.map((lane) => lane.sessionId));
-    expect(fake.sends.filter((send) => laneSessions.has(send.sessionId))).toEqual([]);
   });
 
   it('컨테이너 방식 터미널의 API 모델 계획은 레인이 api로 떠 400이다(컨테이너 터미널은 claude를 띄운다)', async () => {
@@ -2836,7 +2729,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
       expect(plan.integration?.repair).toMatchObject({ attempted: true, status: 'done' });
       // 수리가 남긴 새 체크포인트가 통합 기록이다(수리 전에 없던 것)
       expect(plan.integration?.checkpoint?.sha).toMatch(/^terminal-/);
-      expect(fake.sends).toEqual([]);
       expect(fake.taskAccess.every((entry) => entry.access === undefined)).toBe(true);
     });
 
@@ -2941,7 +2833,6 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
         for (const id of laneSessions) expect(fake.accessAtDetach[id], coordination.strategy).toBeUndefined();
         expect(fake.terminalBoards.size).toBe(0);
         // 채팅 실행은 불리지 않는다
-        expect(fake.sends.filter((send) => laneSessions.includes(send.sessionId))).toEqual([]);
       }
     });
 

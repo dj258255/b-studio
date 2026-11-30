@@ -3,7 +3,7 @@ import path from 'node:path';
 import { git, MINIMAL_FILES, type BaselineSnapshot, type DiskState, type Driver, type DockerScenario, type WorldOptions } from './harness';
 
 /**
- * 게이트 판정 표(4f-plan.md "먼저 고정할 판정 표")의 행마다 시나리오 하나. 모두 `/api/sessions/[id]/messages` 경로(stream-json 러너 + 가짜 CLI)로 몬다.
+ * 게이트 판정 표(4f-plan.md "먼저 고정할 판정 표")의 행마다 시나리오 하나. 세션 터미널 경로(훅 호출)와 desk 흐름, 스스로 훅을 부르는 가짜 CLI로 몬다.
  * 시나리오는 서버가 어떤 구현이든(Node, 나중의 Rust) HTTP·SSE·디스크로만 관찰한다.
  */
 export interface Scenario {
@@ -59,11 +59,7 @@ export interface ScenarioContext {
   adopt: (sessionId: string) => Promise<void>;
   /** 다른 세션의 작업 복사본(git 기록의 메시지·상태와 `files`의 내용)을 사진에 값으로 남긴다. 커밋 id는 남기지 않는다 */
   observeDisk: (step: string, sessionId: string, files: string[]) => Promise<void>;
-  /** 메시지를 보내고 그 실행이 끝날 때까지 기다린다. 끝난 `run_finished` 이벤트를 돌려준다 */
-  send: (sessionId: string, text: string, extra?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
-
-const edit = (content: string, file = 'app/hello.txt') => ({ tool: 'write_file', input: { path: file, content } });
 
 /** 선언한 test 단계 하나를 가진 프로젝트. 가짜 docker의 `compose exec`이 종료 코드를 정한다 */
 const WITH_TEST: WorldOptions['files'] = {
@@ -85,132 +81,6 @@ services:
 };
 
 const failExec = (times?: number): DockerScenario['rules'] => [{ when: ['compose', 'exec', 'true'], ...(times ? { times } : {}), reply: { exit: 1, stdout: 'FAIL app-test\n' } }];
-
-export const scenarios: Scenario[] = [
-  {
-    name: 'cancel-revert',
-    covers: '취소: 실행이 바꾼 파일을 되돌리고 체크포인트를 남기지 않는다',
-    options: { claude: { turns: [[edit('취소될 내용\n'), { hang: true }]] } },
-    files: ['app/hello.txt'],
-    run: async ({ start, driver }) => {
-      const id = await start();
-      const sent = await driver.call('send', 'POST', `/api/sessions/${id}/messages`, { text: 'hello.txt를 고쳐 주세요' });
-      const runId = (sent.body as { runId: string }).runId;
-      await driver.waitFor('쓰기 결과', (event) => event.type === 'agent' && (event.event as { type?: string }).type === 'tool_result');
-      await driver.call('cancel', 'POST', `/api/sessions/${id}/runs/${runId}/cancel`);
-      await driver.waitFor('run_finished', (event) => event.type === 'run_finished' && event.runId === runId);
-    },
-  },
-  {
-    name: 'platform-failure',
-    covers: '되돌리지도 남기지도 않음: 도커 쪽(platform) 실패면 변경은 작업 복사본에 남는다',
-    options: {
-      claude: { turns: [[edit('플랫폼 실패 중\n'), { text: '고쳤습니다.' }]] },
-      // 파일 반영 확인(docker run)이 도커에 닿지 못한 것처럼 실패한다
-      docker: { rules: [{ when: ['run', '--rm'], reply: { exit: 1, stderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n' } }] },
-    },
-    files: ['app/hello.txt'],
-    run: async ({ start, send }) => {
-      const id = await start();
-      await send(id, 'hello.txt를 고쳐 주세요');
-    },
-  },
-  {
-    name: 'policy-violation-boot',
-    covers: '도커 정책 순서: 정책 위반이 든 inspect면 컨테이너를 지우고 시작하지 않는다(ready 안 나감)',
-    options: {
-      claude: { turns: [[edit('위반\n'), { text: '고쳤습니다.' }]] },
-      docker: { rules: [{ when: ['inspect'], inspectPatch: { app: { HostConfig: { Privileged: true } } } }] },
-    },
-    files: ['app/hello.txt'],
-    run: async ({ start, send }) => {
-      const id = await start();
-      await send(id, 'hello.txt를 고쳐 주세요');
-    },
-  },
-  {
-    name: 'protected-path',
-    covers: '보호 경로: 쓰기 단계에서 거절된 변경은 체크포인트에 들어가지 않는다',
-    options: {
-      files: {
-        'studio.yaml': `version: 1
-name: demo
-workflow:
-  required: [implement, checkpoint]
-  protectedPaths: [.env]
-services:
-  app:
-    source: managed
-    template: nextjs
-    path: app
-    port: 3000
-    preview: browser
-    ready: { path: /, timeoutSeconds: 20 }
-`,
-      },
-      claude: { turns: [[{ tool: 'write_file', input: { path: '.env', content: 'SECRET=1\n' } }, { text: '썼습니다.' }]] },
-    },
-    files: ['.env', 'app/hello.txt'],
-    run: async ({ start, send }) => {
-      const id = await start();
-      await send(id, '.env를 만들어 주세요');
-    },
-  },
-  {
-    name: 'max-turns-pass',
-    covers: '턴 상한: CLI가 error_max_turns로 끝나도 게이트를 다시 확인해 통과하면 done + Workflow-Incomplete',
-    options: {
-      claude: { turns: [[edit('상한 전\n'), { text: '여기까지.' }]], result: { subtype: 'error_max_turns', is_error: true, errors: ['Reached maximum number of turns (60)'] } },
-    },
-    files: ['app/hello.txt'],
-    run: async ({ start, send }) => {
-      const id = await start();
-      await send(id, 'hello.txt를 고쳐 주세요');
-    },
-  },
-  {
-    name: 'max-turns-fail',
-    covers: '턴 상한: 게이트를 다시 확인해도 통과하지 못하면 실패로 끝내 되돌린다',
-    options: {
-      files: WITH_TEST,
-      claude: { turns: [[edit('상한 전 틀림\n'), { text: '여기까지.' }]], result: { subtype: 'error_max_turns', is_error: true, errors: ['Reached maximum number of turns (60)'] } },
-      docker: { rules: failExec() },
-    },
-    files: ['app/hello.txt'],
-    run: async ({ start, send }) => {
-      const id = await start();
-      await send(id, 'hello.txt를 고쳐 주세요');
-    },
-  },
-  {
-    name: 'local-workspace-platform-failure',
-    covers: '내 폴더(local) 방식 + 플랫폼 실패: 복사본 방식과 달리 되돌린다',
-    options: {
-      claude: { turns: [[edit('내 폴더 플랫폼 실패\n'), { text: '고쳤습니다.' }]] },
-      docker: { rules: [{ when: ['run', '--rm'], reply: { exit: 1, stderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n' } }] },
-    },
-    files: ['app/hello.txt'],
-    run: async ({ start, send }) => {
-      const id = await start({ workspace: 'local' });
-      await send(id, 'hello.txt를 고쳐 주세요');
-    },
-  },
-  {
-    name: 'staged-mismatch-revert',
-    covers: '지문 불일치 되돌림(StagedMismatchError): 게이트가 통과시킨 뒤 커밋 전에 내용이 바뀌면 체크포인트 없이 되돌린다',
-    // CLI가 입력을 닫아도 끝나지 않아(hangAfterEof) 게이트 통과 뒤 CLI가 정리되는 몇 초 동안 파일을 바꿀 수 있다 — 경쟁이 아니라 창이 길다
-    options: { claude: { turns: [[edit('검증한 내용\n'), { text: '고쳤습니다.' }]], invocations: [{ hangAfterEof: true }] } },
-    files: ['app/hello.txt'],
-    run: async ({ start, driver, workDir }) => {
-      const id = await start();
-      const sent = await driver.call('send', 'POST', `/api/sessions/${id}/messages`, { text: 'hello.txt를 고쳐 주세요' });
-      const runId = (sent.body as { runId: string }).runId;
-      await driver.waitFor('gate_done', (event) => event.type === 'agent' && event.runId === runId && (event.event as { type?: string; ok?: boolean }).type === 'gate_done');
-      await writeFile(path.join(workDir(), 'app/hello.txt'), '검증한 뒤에 바뀜\n');
-      await driver.waitFor('run_finished', (event) => event.type === 'run_finished' && event.runId === runId, 60_000);
-    },
-  },
-];
 
 /** 하네스의 기본 studio.yaml(`createWorld`) */
 const DEFAULT_YAML = MINIMAL_FILES['studio.yaml']!;

@@ -8,7 +8,6 @@ import { USER_HEADER } from '@/lib/server/auth';
  */
 const mocks = vi.hoisted(() => ({
   sessions: new Map<string, { owner?: string }>(),
-  sendMessage: vi.fn((...args: unknown[]) => ({ runId: 'r1', args })),
   steerRun: vi.fn((...args: unknown[]) => ({ runId: 'r1', args })),
   setSessionModel: vi.fn(async () => ({})),
   restoreCheckpoint: vi.fn(),
@@ -23,7 +22,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/server/sessions', () => ({
   getSnapshot: (id: string) => mocks.sessions.get(id),
   recoverSessions: async () => {},
-  sendMessage: mocks.sendMessage,
   steerRun: mocks.steerRun,
   setSessionModel: mocks.setSessionModel,
   sessionModelPicker: async () => ({}),
@@ -47,7 +45,6 @@ import { POST as restoreCheckpoint } from './checkpoints/[sha]/restore/route';
 import { POST as reverify } from './checkpoints/[sha]/reverify/route';
 import { POST as restoreDiscarded } from './discarded/[backupId]/restore/route';
 import { POST as exploreQa } from './explore-qa/route';
-import { POST as messages } from './messages/route';
 import { POST as model } from './model/route';
 import { POST as resume } from './resume/route';
 import { POST as resolveFinding } from './review/resolve/route';
@@ -82,7 +79,6 @@ interface Action {
 }
 
 const actions: Action[] = [
-  { name: '메시지 보내기(채팅식 요청)', ok: 202, send: call(messages, { text: '고쳐 줘' }, {}), reached: () => mocks.sendMessage.mock.calls.length > 0 },
   { name: '진행 중 지시(steer)', ok: 202, send: call(steer, { text: '이쪽으로' }, {}), reached: () => mocks.steerRun.mock.calls.length > 0 },
   { name: '모델 바꾸기', ok: 200, send: call(model, { modelId: 'sonnet' }, {}), reached: () => mocks.setSessionModel.mock.calls.length > 0 },
   { name: '체크포인트로 되돌리기', ok: 202, send: call(restoreCheckpoint, {}, { sha: 'abc1234' }), reached: () => mocks.restoreCheckpoint.mock.calls.length > 0 },
@@ -132,21 +128,6 @@ describe('게이트를 푸는 허용은 만든 사람만(#1338)', () => {
     vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
   };
 
-  it('메시지의 allowBreaking·allowCheckChanges는 터미널이 닫힌 서버방식에서도 관리자를 막는다. 허용 없는 메시지는 관리자도 보낸다(옛 동작)', async () => {
-    closed();
-    expect((await call(messages, { text: 'x', allowBreaking: true }, {})('s1', 'root')).status).toBe(403);
-    expect((await call(messages, { text: 'x', allowCheckChanges: true }, {})('s1', 'root')).status).toBe(403);
-    expect(mocks.sendMessage).not.toHaveBeenCalled();
-    expect((await call(messages, { text: 'x', allowBreaking: true }, {})('s1', 'kim')).status).toBe(202);
-    expect(mocks.sendMessage.mock.calls.at(-1)?.[2]).toMatchObject({ allowBreaking: true });
-    expect((await call(messages, { text: 'x' }, {})('s1', 'root')).status).toBe(202);
-  });
-
-  it('allow가 거짓이면 owner 검사를 하지 않는다(허용을 켤 때만 검사)', async () => {
-    closed();
-    expect((await call(messages, { text: 'x', allowBreaking: false, allowCheckChanges: false }, {})('s1', 'root')).status).toBe(202);
-  });
-
   it('리뷰 지적 닫기는 터미널이 닫힌 서버방식에서도 만든 사람만 한다', async () => {
     closed();
     const resolve = call(resolveFinding, { round: 1, findingIndex: 0, reason: '오탐' }, {});
@@ -159,7 +140,7 @@ describe('게이트를 푸는 허용은 만든 사람만(#1338)', () => {
 
   it('인증을 끈 개인 PC에서는 사용자 구분 없이 지나간다', async () => {
     for (const key of ['B_STUDIO_AUTH', 'B_STUDIO_SERVER_TERMINAL', 'B_STUDIO_TERMINAL', 'B_STUDIO_EXPERIMENTAL']) vi.stubEnv(key, '');
-    const response = await messages(new Request('http://localhost/x', { method: 'POST', headers: { host: '127.0.0.1:3000' }, body: JSON.stringify({ text: 'x', allowBreaking: true }) }), { params: Promise.resolve({ id: 's1' }) } as never);
+    const response = await steer(new Request('http://localhost/x', { method: 'POST', headers: { host: '127.0.0.1:3000' }, body: JSON.stringify({ text: 'x' }) }), { params: Promise.resolve({ id: 's1' }) } as never);
     expect(response.status).toBe(202);
   });
 });

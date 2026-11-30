@@ -8,8 +8,6 @@ import path from 'node:path';
 import { z } from 'zod';
 import {
   experimentalEnabled,
-  gatewayEnabled,
-  appendPlanToRequest,
   AssumptionSchema,
   attachResults,
   buildAddTestPrefill,
@@ -41,7 +39,6 @@ import {
   diffFilePaths,
   discardRevisionIfNeverSaved,
   discoverTestsInFile,
-  estimateCost,
   extractDiffReferencedNames,
   extractImplementsTrailers,
   extractRequirementIdsWithSuites,
@@ -75,7 +72,6 @@ import {
   planAskFromClient,
   postComment,
   PR_REVIEW_EXTERNAL_CONTEXT_MAX_FILES,
-  requestPlanBrief,
   REQUIREMENTS_FILE,
   describeVerificationTamper,
   diffVerificationRecords,
@@ -89,7 +85,6 @@ import {
   updatePullRequestBody,
   scanTestFilesForRequirementId,
   serializeRequirementsMarkdown,
-  shouldPlanBrief,
   splitCollectedReports,
   summarizeCoverage,
   preflightClaudeCode,
@@ -104,21 +99,9 @@ import {
   maxTurnsFor,
   restartServicesFor,
   runAgent,
-  runClaudeCodeAgent,
-  runClaudeGatewayAgent,
-  type ClaudeCodeRunOptions,
-  runCodexAgent,
-  runCommandCodeAgent,
-  runOpenCodeAgent,
-  runGeminiAgent,
-  ScriptedModelClient,
-  type ScriptedTurn,
-  CLI_TIERS,
   higherCliTier,
   nextCliTier,
-  routeCliTier,
   classifyTask,
-  tierLabel,
   type CliRouteDecision,
   type CliTier,
   verifyChanges,
@@ -170,7 +153,6 @@ import {
   type MatrixTestRunRow,
   type ModelAsk,
   type ModelClient,
-  type ModelClientInfo,
   type PullRequestDraft,
   type PullRequestTarget,
   type ReferencedFile,
@@ -240,9 +222,7 @@ import {
   addTokens,
   describeWindow,
   formatTokenCount,
-  hasTokens,
   parseTokenLimit,
-  subtractTokens,
   totalTokens,
 } from '@/lib/usage';
 import type {
@@ -317,7 +297,6 @@ import {
   type Aligned,
   type RestoreReason,
 } from './session-git-realign';
-import { runRequest, type RunActions, type RunSummary } from './session-run';
 import { classifyPrompt, isReadOnlyPrompt, isReadToolFor, readOnlyAfterWork, terminalToolFilePaths } from './session-terminal-classify';
 import { decidePreTool, decidePrompt, takesCheckChanges, type PreToolDeny, type PreToolFacts, type TerminalLimit } from './session-terminal-prompt';
 import {
@@ -360,10 +339,7 @@ import {
 import { issueModelProxyToken } from './model-proxy';
 import { modelProxyContainerUrl, modelProxyReady, modelProxyResolution, type ModelProxyConfig } from './model-proxy-config';
 import { closeAllServicePreviewProxies, closeServicePreviewProxies, ensureServicePreviewProxy } from './service-preview-proxy';
-import { codexContextBlock, rememberCodexRun, type CodexRunSummary } from './codex-context';
-import { resolveCommandCodeModel } from './commandcode-models';
-import { resolveOpenCodeModel } from './opencode-models';
-import { resolveGeminiModel } from './gemini-models';
+import { type CodexRunSummary } from './codex-context';
 import { cachedRepositoryToken, localFolderAllowed, resolveRepositoryToken } from './repo-token';
 import { commandCodeTerminalReason, geminiTerminalReason, openCodeTerminalReason, sessionTerminalAllowed, terminalClosedMessage, terminalHomeUser } from './terminal-allowed';
 import { noteModReloading, noteModStarted } from './session-terminal-mod';
@@ -408,9 +384,6 @@ import { computeOffServices, serviceSelectionFor, serviceSelectionStateDir, writ
 import {
   archivedSnapshot,
   closeUnfinished,
-  commandCodeStateDirOf,
-  geminiStateDirOf,
-  openCodeStateDirOf,
   readStoredSessions,
   sessionFile,
   splitPersisted,
@@ -1279,123 +1252,6 @@ export function sessionHistory(id: string): StudioEvent[] {
   return events;
 }
 
-export function sendMessage(
-  id: string,
-  text: string,
-  {
-    allowBreaking,
-    by,
-    intent = 'build',
-    research = false,
-    writableScope,
-    scriptedTurns,
-    scriptedInfo,
-    board,
-    steering,
-    interactive = false,
-    verify,
-    allowCheckChanges = false,
-    maxTurns,
-  }: {
-    allowBreaking: boolean;
-    by?: string;
-    intent?: Intent;
-    /** "조사" 모드(ADR-094). intent가 ask일 때만 뜻이 있다 — claude-code 백엔드만 이번 턴 WebSearch·WebFetch를 실제로 연다 */
-    research?: boolean;
-    /** 서버 안에서만 쓴다(작업 분해). 이 경로 밖의 파일 쓰기를 실행기가 막는다. HTTP로는 받지 않는다 */
-    writableScope?: readonly string[];
-    /** 서버 안에서만 쓴다(레인 결과 통합·테스트 대본). 모델 대신 미리 만든 도구 호출을 같은 루프·게이트로 실행한다. HTTP로는 받지 않는다 */
-    scriptedTurns?: ScriptedTurn[];
-    /**
-     * scriptedTurns와 함께 쓴다. 채팅의 "backend" 카드가 보여줄 문구를 덮어쓴다(예: 레인 결과 통합은
-     * "데모 스크립트에서 scripted 모델로 실행합니다"가 실제와 달라 보여 "레인 결과 합치기"로 덮어쓴다).
-     * 생략하면 ScriptedModelClient의 기본값("데모 스크립트")을 그대로 쓴다(벤치·테스트 대본 등 그 밖의 쓰임)
-     */
-    scriptedInfo?: Partial<ModelClientInfo>;
-    /** 서버 안에서만 쓴다(레인 조율). 레인 신원으로 감싼 게시판. HTTP로는 받지 않는다 */
-    board?: BoardAccess;
-    /** 실행 중 지시를 받을 실행인지. 사람이 보는 단일 세션(메시지 라우트)만 켠다. 레인·플릿·벤치는 켜지 않는다 */
-    steering?: boolean;
-    /** 서버 안에서만 쓴다. true면 되묻기(ask_user) 도구를 넣는다. 사람이 보낸 단일 세션 요청(messages 라우트)만 켠다 */
-    interactive?: boolean;
-    /** 검증 범위. 'light'(가볍게 확인)면 재시작·준비·계약만 돌린다. 생략하면 full */
-    verify?: VerifyMode;
-    /** 사용자가 이 요청에서 확인 선언의 변경을 허용했다(ADR-164). 사람이 보낸 요청(messages 라우트)만 켠다 */
-    allowCheckChanges?: boolean;
-    /** 턴 상한 요청 옵션(ADR-131). studio.yaml(workflow.maxTurns)보다 우선한다 */
-    maxTurns?: number;
-  },
-): { runId: string } {
-  const session = requireSession(id);
-  // 판정은 수명 코어의 점유가 한다: 상태(지연 기동 세션 idle은 받아들인다. 읽기만 하면 이대로 끝나고, 필요하면 실행 중에 샌드박스를 켠다) → 바쁨 → 올리는 중 → 멈추는 중.
-  // 아래 요청 내용·한도 검사 뒤에 같은 판정으로 점유를 잡는다(그 사이에 기다림이 없다)
-  session.life.claims.checkRun();
-
-  const request = text.trim();
-  if (!request) throw new StudioError(400, '요청 내용을 입력하세요');
-  // 세션·사람 한도는 코어의 판정 하나가 본다(ADR-209). 사람 한도는 세션과 따로 센다: 새 세션을 만들어도 같은 사람이면 그 기간 안에서는 더 쓸 수 없다
-  const startLimit = startLimitMessage(session, by);
-  if (startLimit) throw new StudioError(409, startLimit);
-
-  // 되묻기(ask_user)는 사람이 보낸 단일 세션 요청에만 켠다. 레인·플릿·벤치·CLI는 도구 목록이 그대로다
-  const plan = {
-    ...(scriptedTurns
-      ? ({ kind: 'model', client: new ScriptedModelClient(scriptedTurns, scriptedInfo), allowBreaking, intent } as const)
-      : planRun(session, request, allowBreaking, intent)),
-    writableScope,
-    board,
-    interactive,
-    // 가볍게 확인은 검증 범위만 바꾼다. 질문(intent ask)은 게이트를 돌리지 않으므로 뜻이 없다
-    ...(verify === 'light' ? { verify: 'light' as const } : {}),
-    // 확인 선언 변경 허용(ADR-164). 질문(ask)은 게이트를 돌리지 않으므로 뜻이 없다
-    ...(allowCheckChanges && intent === 'build' ? { allowCheckChanges: true as const } : {}),
-    // "조사" 모드는 질문(ask)에만 뜻이 있다. 만들기 요청에 섞여 와도 각 러너가 다시 한번 ask와 함께 걸러 무시한다
-    ...(intent === 'ask' && research ? { research: true as const } : {}),
-    // 턴 상한 요청 옵션(ADR-131). 생략하면 studio.yaml(workflow.maxTurns)이나 실행기 기본값을 쓴다
-    ...(maxTurns !== undefined ? { maxTurns } : {}),
-  };
-  const run: ActiveRun = {
-    id: randomUUID().slice(0, 8),
-    ticket: 0,
-    startedAt: new Date().toISOString(),
-    cancel: new AbortController(),
-    baseTokens: session.snapshot.tokens,
-    tokens: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
-    by,
-    // 데모(스크립트)는 실행 중 지시를 반영할 모델 호출이 없어 큐를 만들지 않는다
-    ...(steering && session.snapshot.mode !== 'demo' ? { steering: new SteeringQueue() } : {}),
-    ...(session.snapshot.pendingQuestion ? { answersQuestion: true } : {}),
-  };
-  run.ticket = session.life.claims.beginRun(run.id);
-  session.run = run;
-  session.runsStarted = (session.runsStarted ?? 0) + 1;
-  mirrorBusy(session);
-  try {
-    // 새 요청을 보내면 지난 질문은 답이 온 것으로 보고 지운다
-    session.snapshot.pendingQuestion = undefined;
-    const model = startModelOf(session, plan);
-    emit(session, {
-      type: 'run_started',
-      runId: run.id,
-      request,
-      by,
-      intent: intent === 'ask' ? 'ask' : undefined,
-      at: new Date().toISOString(),
-      // AI별 결과표가 실행을 묶는 값(#821)
-      backend: sessionBackend(session.snapshot),
-      ...(model ? { model } : {}),
-      taskKind: classifyTask(request),
-    });
-    void execute(session, run, request, plan);
-  } catch (error) {
-    // 실행이 시작되지 못했다. 잡은 점유를 표로 푼다(`execute`가 시작됐으면 그 `finally`가 푼다)
-    if (session.run === run) session.run = undefined;
-    releaseRun(session, run);
-    throw error;
-  }
-  return { runId: run.id };
-}
-
 /**
  * 화면용 거울: 수명 코어의 점유를 `snapshot.running`·`exporting`에 옮긴다(ADR-207). 판정은 거울이 아니라 코어(`session.life.claims`)에 묻는다.
  * 바쁘지 않으면 취소 중 표시도 지운다
@@ -1405,13 +1261,6 @@ function mirrorBusy(session: Session): void {
   session.snapshot.running = claims.busy;
   session.exporting = claims.exporting;
   if (!claims.busy) session.snapshot.cancelling = undefined;
-}
-
-/** 실행의 점유를 그 표로 푼다. 이미 풀렸거나(멈추기가 비웠다) 다른 점유의 표면 아무것도 하지 않는다 */
-function releaseRun(session: Session, run: Pick<ActiveRun, 'ticket'>): boolean {
-  const released = session.life.claims.release(run.ticket);
-  mirrorBusy(session);
-  return released;
 }
 
 /** 보조 작업의 점유를 그 표로 푼다 */
@@ -1457,10 +1306,6 @@ export function cancelRun(id: string, runId: string): void {
 }
 
 /**
- * 실행 중인 요청에 진행 중 지시를 넣는다. 러너가 다음 모델 호출(또는 다음 턴)에 대화로 넣는다.
- * 지금 하던 도구 호출을 끊지 않는다. 사람이 보는 단일 세션(steering 큐가 있는 실행)만 받는다.
- */
-/**
  * 에이전트의 제안(propose_mode)을 받아 요청을 나눠서 병렬·여러 명 비교로 넘겼다고 남긴다(ADR-068).
  * 넘기기 자체(비교·계획 만들기)는 화면이 기존 API로 하고, 여기서는 질문 카드를 치우고 대화에 넘긴 곳을 남긴다.
  * 제안이 없는 질문이거나 다른 질문이면 거부한다(늦게 온 요청이 새 질문을 치우지 않게)
@@ -1476,6 +1321,10 @@ export function recordHandoff(id: string, input: { runId: string; to: 'split' | 
   return session.snapshot;
 }
 
+/**
+ * 실행 중인 요청에 진행 중 지시를 넣는다. 러너가 다음 모델 호출(또는 다음 턴)에 대화로 넣는다.
+ * 지금 하던 도구 호출을 끊지 않는다. 사람이 보는 단일 세션(steering 큐가 있는 실행)만 받는다.
+ */
 export function steerRun(id: string, text: string): { runId: string } {
   const session = requireSession(id);
   if (session.snapshot.mode === 'demo') throw new StudioError(409, '이 모드는 실행 중 지시를 지원하지 않습니다');
@@ -2300,90 +2149,6 @@ export function planKindForBackend(backend: SessionMode): RunPlan['kind'] | unde
 }
 
 /**
- * 실행을 시작하는 모델(#821). planRun이 고른 값과 같은 우선순위로 읽는다. 사람이 정하지 않아 CLI가 자기 기본값으로 도는 경우와
- * 대본 실행은 모른다(undefined). 실행 중 승격으로 바뀐 모델은 여기 넣지 않는다
- */
-function startModelOf(session: Session, plan: RunPlan): string | undefined {
-  if (plan.kind === 'model') return plan.route?.selected.id;
-  if (plan.kind === 'claude-code') {
-    return plan.autoRoute?.tier ?? cliModelOverride(session.snapshot.modelId) ?? plan.executeModel ?? (process.env.B_STUDIO_CLAUDE_CODE_MODEL?.trim() || undefined);
-  }
-  return cliModelOverride(session.snapshot.modelId);
-}
-
-function planRun(session: Session, request: string, allowBreaking: boolean, intent: Intent): RunPlan {
-  // 실행 경로는 서버 모드(B_STUDIO_MODE)가 아니라 **세션의 backend**를 본다. 이 필드가 없으면 mode가 곧 서버 모드다
-  const backend = sessionBackend(session.snapshot);
-  const kind = planKindForBackend(backend);
-  // 계획-실행 분리(ADR-075) 설정. 둘 다 없으면 아래 로직은 지금과 한 글자도 다르지 않게 움직인다
-  const split = planExecuteConfig(session.project);
-  if (kind === 'model') {
-    // 세션이 고른 모델(사람이 직접 선택)이 실행 모델 설정보다 우선한다
-    const route = routingDecision(request, intent, session.snapshot.modelId ?? split.execute);
-    // 사람이 대화에서 직접 고른 모델일 때만 "같은 모델로 승격" no-op을 본다. 라우터가 고른 값은 다음 요청에서 바뀔 수 있어 대상이 아니다
-    const escalation = apiEscalation(split.plan, process.env, session.snapshot.modelId ? route.selected.id : undefined);
-    // effort는 Anthropic 모델에만 실제로 전달된다(clientForModel의 anthropic 분기만 받는다). 다른 공급자는 조용히 무시한다
-    return { kind: 'model', client: clientForModel(route.selected, session.snapshot.effort), route, allowBreaking, intent, ...(escalation ? { escalation } : {}) };
-  }
-  if (kind === 'claude-code') {
-    const chosenModel = cliModelOverride(session.snapshot.modelId);
-    // 자동 모델 선택(ADR-091). 대화에서 고르거나(session.snapshot.modelId === 'auto') 서버 기본값(B_STUDIO_CLAUDE_CODE_MODEL=auto)으로 켤 수 있다
-    // — 벤치(apps/studio/bench)가 세션마다 고르는 대신 서버 기본값으로 시작 모델을 넘기므로, 두 경로가 같은 규칙을 따라야 한다.
-    // 질문(intent === 'ask')도 읽기만 하는 요청으로 그대로 분류에 넘긴다(routeCliTier가 haiku로 고른다)
-    const effectiveModel = chosenModel ?? split.execute ?? (process.env.B_STUDIO_CLAUDE_CODE_MODEL?.trim() || undefined);
-    if (effectiveModel === 'auto') {
-      const autoRoute = routeCliTier({ prompt: request, intent, stickyTier: session.claudeCode.autoTier });
-      const escalation = claudeCodeAutoEscalation(autoRoute.tier);
-      return { kind: 'claude-code', allowBreaking, intent, autoRoute, ...(escalation ? { escalation } : {}) };
-    }
-    const escalation = claudeCodeEscalation(split.plan, process.env, chosenModel);
-    return { kind: 'claude-code', allowBreaking, intent, ...(split.execute ? { executeModel: split.execute } : {}), ...(escalation ? { escalation } : {}) };
-  }
-  if (kind === 'codex') return { kind: 'codex', allowBreaking, intent };
-  if (kind === 'commandcode') return { kind: 'commandcode', allowBreaking, intent };
-  if (kind === 'opencode') return { kind: 'opencode', allowBreaking, intent };
-  if (kind === 'gemini') return { kind: 'gemini', allowBreaking, intent };
-
-  // 데모 모드는 스크립트이므로 준비된 요청과 질문만 순서대로 실행한다. 다른 요청을 받은 척하지 않는다
-  const scenario = demoScenarios(session.project)[session.demoIndex];
-  if (intent === 'ask') {
-    const question = scenario?.question;
-    if (!question) throw new StudioError(409, '데모 모드에서 지금 물어볼 수 있는 준비된 질문이 없습니다');
-    if (question.request !== request) throw new StudioError(409, `데모 모드는 준비된 질문에만 답합니다. 지금 질문: "${question.request}"`);
-    return { kind: 'model', client: new ScriptedModelClient(question.turns), allowBreaking: false, intent };
-  }
-  if (!scenario) throw new StudioError(409, '데모 모드에서 실행할 수 있는 요청을 모두 실행했습니다');
-  // 되묻기 답: 대본의 질문에 대한 답이면 이어서 대본을 실행한다(모델 없이 화면 흐름을 확인하는 용도)
-  if (scenario.ask && isDemoAnswer(request, scenario.ask.question)) {
-    return { kind: 'model', client: new ScriptedModelClient(scenario.turns), allowBreaking: scenario.allowBreaking ?? false, maxVerifyAttempts: scenario.maxVerifyAttempts, intent };
-  }
-  if (scenario.request !== request) {
-    throw new StudioError(409, `데모 모드는 준비된 요청을 순서대로 실행합니다. 다음 요청: "${scenario.request}"`);
-  }
-  // 되묻기 단계가 있으면 먼저 ask_user를 부르는 대본을 돌려, 모델 없이 질문 카드를 보여 준다
-  if (scenario.ask) {
-    return {
-      kind: 'model',
-      client: new ScriptedModelClient([{ text: scenario.ask.question, toolCalls: [{ name: 'ask_user', input: { ...scenario.ask } }] }]),
-      allowBreaking: false,
-      intent,
-    };
-  }
-  return {
-    kind: 'model',
-    client: new ScriptedModelClient(scenario.turns),
-    allowBreaking: scenario.allowBreaking ?? false,
-    maxVerifyAttempts: scenario.maxVerifyAttempts,
-    intent,
-  };
-}
-
-/** 데모 모드에서 질문 카드의 답으로 보낸 요청인지. 화면은 `[질문] …\n[답] …` 형식으로 보낸다 */
-function isDemoAnswer(request: string, question: string): boolean {
-  return request.startsWith('[질문]') && request.includes('[답]') && request.includes(question);
-}
-
-/**
  * 승격한 뒤 게이트 재시도를 새로 주는 횟수(기본 2). 승격을 켠 실행에서만 뜻이 있다.
  * 0이면 새 예산을 주지 않는다(승격해도 남은 횟수만 쓴다 — 승격 규칙을 넣기 전과 같은 동작)
  */
@@ -2518,403 +2283,6 @@ export function planBriefBackend(backend: SessionMode): 'api' | 'claude-code' | 
 }
 
 /**
- * 계획-실행 분리(ADR-075). 계획 모델이 설정돼 있고, 이 요청이 만들기(build) 요청이며(질문은 대상이 아니다),
- * 백엔드가 claude-code·api 중 하나이고(PR 리뷰·작업 계획과 같은 제약 — 그 밖의 백엔드는 도구 없는 단발 호출 경로가 없다),
- * 라우팅 복잡도가 simple이 아니면(shouldPlanBrief), 실행 전에 도구 없이 한 번 계획 모델을 불러 짧은 계획을 받는다.
- * 계획은 `plan_brief` 이벤트로 대화에 남기고(화면은 "계획(모델명)" 접기 블록으로 보여준다), 실행기에 넘길 요청 끝에
- * 구분선으로 붙인다. 원래 요청(request)은 손대지 않으므로 체크포인트 제목·기록에는 계획이 섞이지 않는다.
- * 계획 호출이 실패해도(모델 오류·빈 응답 등) 원래 요청 그대로 실행을 이어간다 — 계획은 돕는 역할이지 필수 관문이 아니다.
- */
-async function withPlanBrief(
-  session: Session,
-  run: ActiveRun,
-  request: string,
-  plan: RunPlan,
-  signal: AbortSignal,
-): Promise<{ request: string; planUsage?: { model: string; usage: AgentUsage } }> {
-  // 실행 계획 종류(plan.kind)가 아니라 세션 백엔드로 고른다. 데모·대본 세션(작업 계획의 통합 단계 등)도 plan.kind가 'model'이라
-  // 그대로 두면 API 모델 레지스트리에서 계획 모델을 찾다가 실패한다(E8 첫 실행에서 드러남)
-  const backend = planBriefBackend(sessionBackend(session.snapshot));
-  if (plan.intent === 'ask' || !backend) return { request };
-  const split = planExecuteConfig(session.project);
-  if (!split.plan || (!split.always && !shouldPlanBrief(request))) return { request };
-
-  try {
-    // 계획 호출 준비(모델 조회)도 실패할 수 있으므로 try 안에 둔다 — 계획은 돕는 역할이라 실패하면 계획 없이 실행한다
-    const ask: ModelAsk =
-      backend === 'claude-code' ? claudeCodeAsk({ cwd: session.project.root, model: split.plan }) : planAskFromClient(clientForModel(modelById(split.plan)));
-    const brief = await requestPlanBrief(ask, session.project, request, signal);
-    emit(session, { type: 'plan_brief', runId: run.id, model: split.plan, text: brief.text, usage: brief.usage, durationMs: brief.durationMs });
-    return { request: appendPlanToRequest(request, brief.text), planUsage: { model: split.plan, usage: brief.usage } };
-  } catch (error) {
-    emit(session, { type: 'notice', text: `계획 호출이 실패해 계획 없이 실행합니다: ${describe(error)}`, at: new Date().toISOString() });
-    return { request };
-  }
-}
-
-/** 검증하지 않은 변경의 파일 목록을 글로(20개까지) */
-function shownFiles(files: readonly string[]): string {
-  return `${files.slice(0, 20).join(', ')}${files.length > 20 ? ` 외 ${files.length - 20}개` : ''}`;
-}
-
-/**
- * 요청 하나를 끝까지 돈다(ADR-208, 4f B3b). 단계 순서·끝 결정(체크포인트 저장·되돌리기·알림·끝 상태)·점유 단계 바꾸기와 풀기는 수명 코어(`session-run.ts`)가 정하고,
- * 여기는 단계마다의 부수 효과와 끝 글 조립을 TS로 잇는다. 단계 사이에 넘기는 값은 이 함수의 지역 변수가 쥔다.
- */
-async function execute(session: Session, run: ActiveRun, request: string, plan: RunPlan): Promise<void> {
-  const signal = AbortSignal.any([session.stop.signal, run.cancel.signal]);
-  let finished: Pick<Extract<StudioEvent, { type: 'run_finished' }>, 'status' | 'summary' | 'turns' | 'metrics' | 'durationMs' | 'verify' | 'mismatches'> | undefined;
-  let cancelled = false;
-  /** 요청을 시작하지 못했다. 되돌릴 변경이 없고 데모 요청도 쓰지 않았다 */
-  let notStarted = false;
-  // 질문은 파일을 바꾸지 않으므로 직접 수정을 남기거나, 체크포인트를 만들거나, 되돌리지 않는다
-  const ask = plan.intent === 'ask';
-
-  // 단계가 이어 쥐는 값
-  let edits: Checkpoint | undefined;
-  let agentStarted = performance.now();
-  let executionRequest = request;
-  let planUsage: { model: string; usage: AgentUsage } | undefined;
-  let gateTests = session.project.spec.workflow?.tests ?? [];
-  let result: AgentResult | undefined;
-  let preflightError: string | undefined;
-  /** 예외 경로에 들어섰다(첫 오류만 쥔다. 되돌리기 같은 뒷 단계는 던지지 않고 이유를 따로 쥔다) */
-  let thrown: unknown;
-  let inException = false;
-  /** 작업 복사본에 검증하지 않은 변경이 있는가를 읽은 결과(끝 결정이 이 칸을 볼 때만 읽는다) */
-  let pendingFiles: string[] = [];
-  let pendingUnknown: unknown;
-  let mismatchSummary = '';
-  /** 되돌리기를 시도했는가와 그 결과. 시도하지 않았으면 되돌릴 변경을 보지 않은 것이다 */
-  let revertAttempted = false;
-  let reverted: string[] | undefined;
-  let keptDocs: string[] = [];
-  let revertError: unknown;
-
-  /** 되돌린다. 던지지 않고 결과를 위 변수에 남긴다(예외 경로·켜지 않은 세션) */
-  const revertQuietly = async (options: { cancelled: boolean; alsoRestart: string[]; hostOnly: boolean }): Promise<boolean> => {
-    revertAttempted = true;
-    reverted = await revertRunDetailed(session, run.id, options)
-      .then((outcome) => {
-        keptDocs = outcome.keptDocs;
-        return outcome.files;
-      })
-      .catch(async (cause: unknown) => {
-        revertError = cause;
-        console.error('[b-studio] 되돌리기 실패', cause);
-        // 되돌리지 못한 변경은 이 실행이 바꾼 것이다. 다음 요청이 직접 수정으로 커밋하지 않게 기억한다(ADR-218)
-        await keepAgentChanges(session).catch(() => {});
-        return undefined;
-      });
-    return reverted !== undefined;
-  };
-
-  const actions: RunActions = {
-    prepare_edits: async () => {
-      try {
-        await session.relaying;
-        // 이 컴퓨터 방식에서 요청 사이에 끼워 넣은 커밋을 체크포인트로 굳히지 않게 먼저 기억한 곳에 맞춘다(이슈 #706)
-        if (!ask) await realignGitBeforeRun(session);
-        // 요청이 실패하거나 취소돼 마지막 체크포인트로 되돌릴 때 사람이 고친 파일까지 지우지 않도록 먼저 남긴다
-        if (!ask) edits = await saveLocalEdits(session);
-      } catch (error) {
-        throw new LocalEditsError(`스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: ${describe(error)}`);
-      }
-    },
-    announce_edits: () => {
-      if (edits) {
-        emit(session, { type: 'local_edits_saved', checkpoint: edits, reason: 'request' });
-        noteForModel(
-          session,
-          `[b-studio] 사용자가 스튜디오 밖에서 파일 ${edits.files.length}개를 바꿔 체크포인트 ${edits.shortSha}로 남겼습니다: ${edits.files.slice(0, 20).join(', ')}. 이 파일을 다루기 전에 다시 읽으세요.`,
-        );
-      }
-      // 허용이 켜진 요청임을 모델도 알아야 한다. 모르면 "허용을 켜고 다시 요청해 달라"고 되묻거나, 이미 반영된 선언을 반영되지 않았다고 요약한다
-      if (plan.allowCheckChanges) {
-        noteForModel(
-          session,
-          `[b-studio] 사용자가 이 요청에 '확인 선언 변경 허용'을 켰습니다. 이번 실행의 검증은 ${SPEC_FILE}의 지금 확인 선언(tests·pageChecks·concurrencyChecks·loadChecks·autoPageChecks·required)으로 돕니다. 사용자가 요청한 선언만 바꾸고, 바꾼 것은 검증 결과의 declared-checks 줄에 남습니다.`,
-        );
-      }
-    },
-    plan_brief: async () => {
-      agentStarted = performance.now();
-      // 계획-실행 분리(ADR-075). 설정이 없거나 이 요청이 대상이 아니면 원래 요청 그대로 돌려준다(지금과 같은 동작)
-      const brief = await withPlanBrief(session, run, request, plan, signal);
-      executionRequest = brief.request;
-      planUsage = brief.planUsage;
-      // 게이트는 실행을 시작할 때의 선언으로 test를 돌린다. 에이전트가 이번 실행에서 studio.yaml을 고치면 체크포인트 저장이
-      // 설정을 다시 읽으므로(reloadSessionProject), 보고서 수거가 체크를 서비스에 짝지을 선언은 지금 잡아 둔다(ADR-153)
-      gateTests = session.project.spec.workflow?.tests ?? [];
-    },
-    run_plan: async () => {
-      let ran: Awaited<ReturnType<typeof runPlan>>;
-      try {
-        ran = await runPlan(session, run, executionRequest, plan, signal);
-      } finally {
-        // 정상·실패·취소·예외 모두, 끝 알림·저장·한도 기록보다 먼저 턴 사용량을 맞춘다(#1272)
-        reconcileTurnUsage(session, run);
-      }
-      // 취소를 받은 직후 에이전트가 먼저 끝났어도 사용자가 원한 대로 되돌린다
-      if (run.cancel.signal.aborted) {
-        thrown = run.cancel.signal.reason;
-        inException = true;
-        return { cancelRequested: true };
-      }
-      if ('preflightError' in ran) {
-        preflightError = ran.preflightError;
-        return { preflight: true };
-      }
-      result = ran;
-      return {
-        result: ran.status,
-        questionGatePassed: ran.status === 'awaiting_input' && questionRunPassedGate(ran),
-        platformFailure: ran.status === 'failed' && Boolean(ran.report?.platformFailure),
-      };
-    },
-    // 여기부터는 취소를 받지 않는다: 코어가 점유의 단계를 저장 중으로 바꿨고, 세션에서 실행을 뗀다
-    detach_run: () => {
-      if (session.run === run) session.run = undefined;
-    },
-    tally_run: () => {
-      const ran = result!;
-      // 계획 호출 토큰을 이 실행의 모델별 사용량에 "계획: <모델>"로 합친다(토큰 탭이 그대로 표로 보여준다).
-      // 세션·사람 토큰 한도에는 반영하지 않는다(계획 호출은 실행 루프 밖의 별도 호출이라 그 예산 계산과 겹치면 부정확해진다) — 알려진 한계로 남긴다
-      if (planUsage) {
-        const metrics: RunMetrics = ran.metrics ?? { modelCalls: 0, maxContextTokens: 0, toolMs: 0, gateMs: 0 };
-        ran.metrics = { ...metrics, usageByModel: { ...metrics.usageByModel, [`계획: ${planUsage.model}`]: planUsage.usage } };
-      }
-      // 외부 검증 게이트가 있는 만들기 요청만 품질 실측으로 쓴다. 질문 완료는 정답을 뜻하지 않는다.
-      // 입력이 하나로 합쳐진 뒤로는 "바꾼 파일 없이 답만 한" 만들기 요청도 여기 오므로, 파일을 바꾼 실행만 관측값으로 남긴다
-      if (!ask && ran.changedFiles.length > 0 && plan.kind === 'model' && plan.route) {
-        try {
-          recordObservation({
-            modelId: plan.route.selected.id,
-            passed: ran.status === 'done',
-            latencyMs: Math.round(performance.now() - agentStarted),
-            costUsd: estimateCost(plan.route.selected, ran.usage),
-          });
-        } catch (error) {
-          // 관측 파일 오류 때문에 검증을 통과한 사용자 변경을 실패·되돌리면 안 된다
-          console.error('[b-studio] 모델 실측 기록을 남기지 못했습니다', error);
-        }
-      }
-    },
-    note_question: () => {
-      const ran = result!;
-      // 되묻고 멈췄으면 질문을 스냅샷에 남겨 화면이 카드로 그린다. 답은 다음 요청으로 온다
-      if (ran.status === 'awaiting_input' && ran.question) {
-        session.snapshot.pendingQuestion = {
-          runId: run.id,
-          question: ran.question.question,
-          options: ran.question.options,
-          allowOther: ran.question.allowOther,
-          ...(ran.question.proposal ? { proposal: ran.question.proposal } : {}),
-        };
-      }
-    },
-    // 끝 결정이 "아무것도 하지 않던" 칸(켜지 않은 세션, ready가 아닌 세션)에서 검증하지 않은 변경이 남았는지 작업 복사본을 읽는다(읽기만 한다)
-    probe_pending: async () => {
-      try {
-        pendingFiles = await changesOutsideTools(session);
-      } catch (error) {
-        // 확인하지 못했으면 통과가 아니라 "있다"로 본다
-        pendingUnknown = error;
-        console.error('[b-studio] 검증하지 않은 변경이 남았는지 확인하지 못했습니다', error);
-      }
-      return { pending: pendingFiles.length > 0 || pendingUnknown !== undefined };
-    },
-    save_checkpoint: async () => {
-      const ran = result!;
-      // 커밋될 내용이 방금 검증한 내용과 같아야 한다. 러너가 실어 준 지문과 스테이징될 내용을 견준다.
-      // 지문이 없으면 빈 지문으로 본다 — 지문을 싣지 않는 러너(또는 앞으로 새 러너)가 검증하지 않은 내용을
-      // 체크포인트로 남기지 않게 닫힌 쪽으로 판정한다. 스테이징될 변경이 있으면 불일치로 되돌린다.
-      // git이 추적하지 않는 생성 파일(studio.yaml 등)은 인덱스에 없으므로 견줄 대상에서 뺀다
-      const generated = new Set(await session.checkpoints.pendingExcludedFiles());
-      // 읽는 사이 멈추기가 시작됐으면 멈춘 세션에 새 체크포인트를 남기지 않는다. 검증한 내용은 작업 복사본에 남고 다음 요청의 게이트가 다시 본다
-      if (session.stop.signal.aborted) return;
-      const verified = Object.entries(ran.verifiedFingerprints ?? {});
-      const expectStaged = new Map(verified.filter(([file]) => !generated.has(file)));
-      // 생성 파일은 인덱스 대신 스냅샷(기준선)으로 남는다. 그 내용도 검증한 것과 같을 때만 남긴다(#775)
-      const expectExcluded = new Map(verified.filter(([file]) => generated.has(file)));
-      try {
-        // 게이트를 통과한 변경만 체크포인트로 남긴다. 질문 전에 쓴 파일이 게이트를 통과했으면 그것도 남기고,
-        // 답을 기다리는 실행이 남긴 미검증 변경은 되돌리지 않는다(다음 요청이 이어서 다룬다)
-        await saveCheckpoint(session, run.id, request, checkpointBody(ran, plan.allowBreaking), checkpointTrailers(ran), ran.summary, run.answersQuestion === true, expectStaged, expectExcluded);
-      } catch (error) {
-        if (!(error instanceof StagedMismatchError)) throw error;
-        // 게이트가 통과시킨 뒤 커밋하기 전에 내용이 바뀌었다. 코어가 되돌리기 단계를 부른다
-        mismatchSummary = shownFiles(error.files);
-        return { mismatch: true };
-      }
-    },
-    after_save: () => {
-      const ran = result!;
-      if (ran.checks) session.lastGateChecks = ran.checks;
-      // 게이트가 test 체크를 통과시킨 서비스에 한해, 그 보고서를 다시 실행하지 않고 모아 "테스트" 탭에 반영한다(실패해도 요청 결과에 영향 없음)
-      // 어느 서비스인지는 이번 실행의 checks로 정한다 — 디스크에 보고서가 있다고 이번 게이트의 것은 아니다(ADR-153)
-      // 수거는 비동기로 돌므로, 끝날 때의 HEAD가 아니라 방금 남긴 체크포인트(게이트가 검증한 코드)를 지금 잡아 넘긴다
-      collectGateTestReportsInBackground(session, evidenceBaseCheckpoint(session.snapshot.checkpoints)?.sha, ran.checks ?? [], gateTests);
-      // 요구사항을 이슈로 발행해 뒀다면(사이드카 파일이 있으면) 상태를 반영한다. 발행한 적이 없으면 거의 비용 없이 건너뛴다
-      syncRequirementIssuesInBackground(session);
-    },
-    revert_after_mismatch: async () => {
-      // 검증하지 않은 내용을 체크포인트로 남기지 않고 되돌린다
-      const ok = await revertRun(session, run.id)
-        .then(() => true)
-        .catch((cause: unknown) => {
-          console.error('[b-studio] 검증 뒤 바뀐 변경을 되돌리지 못했습니다', cause);
-          return false;
-        });
-      const rest = mismatchSummary;
-      mismatchSummary = ok ? `검증한 뒤에 바뀐 파일이 있어 체크포인트를 남기지 않고 되돌렸습니다: ${rest}` : `검증한 뒤에 바뀐 파일이 있어 체크포인트를 남기지 않았지만 되돌리지 못했습니다: ${rest}`;
-      emit(session, { type: 'notice', text: mismatchSummary, at: new Date().toISOString() });
-    },
-    revert_run: async (arg) => {
-      if (!inException) {
-        // 결과가 끝난 뒤의 되돌리기. 던지면 예외 경로가 한 번 더 되돌린다(옛 동작)
-        await revertRun(session, run.id);
-        return;
-      }
-      const wasCancelled = arg === 'cancelled';
-      // 취소하면 게이트나 도구가 다시 띄우던 서비스가 중간에 멈춰 있을 수 있어 준비되지 않은 서비스도 함께 다시 띄운다
-      const unsettled = wasCancelled ? session.snapshot.services.filter((service) => service.state !== 'ready').map((service) => service.name) : [];
-      await revertQuietly({ cancelled: wasCancelled, alsoRestart: unsettled, hostOnly: false });
-    },
-    // 켜지 않은 세션: 컨테이너가 없어 DB 복원과 서비스 재시작 없이 작업 복사본만 되돌린다. 보관본이 남는다
-    revert_host_only: async (arg) => {
-      const ok = await revertQuietly({ cancelled: arg === 'cancelled', alsoRestart: [], hostOnly: true });
-      if (!ok) {
-        emit(session, { type: 'notice', text: `샌드박스를 켜지 않은 채 바뀐 파일을 되돌리지 못했습니다. 작업 복사본에 그대로 남아 있습니다: ${describe(revertError)}`, at: new Date().toISOString() });
-      }
-      return { reverted: ok };
-    },
-    notice_platform: () => {
-      // b-studio 쪽(샌드박스·도커) 문제로 검증하지 못한 변경은 되돌리지 않는다. 에이전트가 한 일이 틀린 것이 아니고, 문제를 해결한 뒤
-      // 다음 요청의 게이트가 이 변경을 그대로 검증한다(작업 트리에 남은 변경은 externalChanges로 게이트에 들어간다, ADR-131).
-      // 체크포인트는 남기지 않는다. 내 폴더 모드는 다음 요청이 남은 변경을 "직접 수정"으로 커밋하므로 전처럼 되돌리고 보관본을 남긴다
-      const platformFailure = result?.status === 'failed' ? result.report?.platformFailure : undefined;
-      emit(session, {
-        type: 'notice',
-        text: `b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: ${platformFailure}`,
-        at: new Date().toISOString(),
-      });
-    },
-    // 샌드박스를 켜다 실패했거나 켜는 중이라 되돌리지 못했다(되돌리는 동안 컨테이너가 같은 파일을 보며 뜰 수 있다, ADR-131). 남은 파일과 이유를 알린다
-    notice_kept: async () => {
-      // 되돌리지 않고 남긴 파일은 이 실행이 바꾼 것이다. 다음 요청이 직접 수정으로 커밋하지 않게 기억한다(내 폴더 세션, ADR-218). 목록을 읽지 못했으면 모든 파일로 기억한다
-      await keepAgentChanges(session, pendingUnknown !== undefined ? [KEPT_UNKNOWN] : pendingFiles).catch(() => {});
-      const which = pendingUnknown !== undefined ? `바뀐 파일이 있는지 확인하지 못했습니다(${describe(pendingUnknown)})` : `바뀐 파일 ${pendingFiles.length}개: ${shownFiles(pendingFiles)}`;
-      emit(session, {
-        type: 'notice',
-        text: `샌드박스가 켜지는 중이거나 켜지지 못해 검증하지 못했고 변경을 되돌리지 않았습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다. ${which}`,
-        at: new Date().toISOString(),
-      });
-    },
-    build_finished: (kind) => {
-      switch (kind as RunSummary) {
-        case 'local_edits':
-          // 되돌리면 체크포인트로 남기지 못한 사람의 수정이 지워지므로 그대로 두고 끝낸다
-          notStarted = true;
-          finished = { status: 'error', summary: describe(thrown) };
-          return;
-        case 'preflight':
-          finished = { status: 'error', summary: preflightError ?? '' };
-          return;
-        case 'mismatch':
-          finished = { status: 'error', summary: mismatchSummary };
-          return;
-        case 'error':
-          finished = { status: 'error', summary: describe(thrown) };
-          return;
-        case 'cancelled':
-          cancelled = true;
-          // 되돌리기를 시도하지 않았다면 되돌릴 변경을 보지 못한 것이다(되돌리지 못했다고 쓰지 않는다)
-          finished = { status: 'cancelled', summary: stoppedSummary(run, session.snapshot.tokenLimit, revertAttempted ? reverted : [], revertError, keptDocs) };
-          return;
-        case 'cancelled_question':
-          cancelled = true;
-          finished = { status: 'cancelled', summary: stoppedQuestionSummary(run, session.snapshot.tokenLimit) };
-          return;
-        case 'cancelled_kept': {
-          cancelled = true;
-          const reason = run.stopReason === 'budget' ? `${limitReason(run, session.snapshot.tokenLimit)} 요청을 멈췄습니다` : '요청을 취소했습니다';
-          finished = { status: 'cancelled', summary: `${reason}. 샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다.` };
-          return;
-        }
-        case 'unverified': {
-          const files = reverted && reverted.length > 0 ? reverted : pendingFiles;
-          finished = {
-            status: 'error',
-            summary: reverted
-              ? `샌드박스를 켜지 않아 검증하지 못한 변경이 있어 체크포인트를 남기지 않고 되돌렸습니다: ${shownFiles(files)}`
-              : `샌드박스를 켜지 않아 검증하지 못한 변경이 있어 체크포인트를 남기지 않았지만 되돌리지 못했습니다: ${shownFiles(files)}`,
-          };
-          return;
-        }
-        default: {
-          const ran = result!;
-          finished = {
-            status: ran.status,
-            summary: ran.summary,
-            turns: ran.turns,
-            metrics: ran.metrics,
-            durationMs: Math.round(performance.now() - agentStarted),
-            ...(ran.verify === 'light' ? { verify: 'light' as const } : {}),
-            ...(ran.status === 'done' && ran.incomplete === 'max_turns' ? { incomplete: 'max_turns' as const } : {}),
-            // 에이전트가 알린 요청과 확인의 어긋남(#666). 판정과 체크포인트는 그대로 두고 화면이 "확인 필요"로 보인다
-            ...(ran.mismatches?.length ? { mismatches: ran.mismatches } : {}),
-            // 가볍게 확인이 건너뛴 단계를 함께 남긴다(프로젝트 토큰 보고서가 이 수를 센다)
-            ...(ran.skippedStages && ran.skippedStages.length > 0 ? { skippedStages: [...ran.skippedStages] } : {}),
-          };
-        }
-      }
-    },
-    settle: () => {
-      if (session.run === run) session.run = undefined;
-      // 데모 시나리오는 앞 단계의 파일을 전제로 하므로, 취소해 되돌린 요청은 다시 보낼 수 있게 남긴다.
-      // 되묻고 멈춘 경우는 아직 시나리오가 끝나지 않았으므로 다음 단계로 넘기지 않는다(답을 받아 이어서 실행한다)
-      if (session.snapshot.mode === 'demo' && !cancelled && !notStarted && !ask && finished?.status !== 'awaiting_input') {
-        session.demoIndex += 1;
-        session.snapshot.nextDemoRequest = demoScenarios(session.project)[session.demoIndex]?.request;
-        session.snapshot.nextDemoQuestion = demoScenarios(session.project)[session.demoIndex]?.question?.request;
-      }
-    },
-    // 코어가 이 실행의 표로 점유를 푼 뒤다(멈추기가 이미 비웠거나 다른 점유가 잡혀 있으면 코어가 아무것도 하지 않았다). 화면 거울을 맞춘다
-    announce_finished: (mode) => {
-      mirrorBusy(session);
-      // 실행이 끝났는데 러너가 꺼내 가지 않은 지시는 적용되지 못한 것이다. 화면에 다시 보내라고 알린다
-      const dropped = run.steering?.take() ?? [];
-      // 멈추는 중이면 끝났다는 알림만 건너뛴다(멈추기가 상태를 정리한다)
-      if (mode !== 'announce') return;
-      if (dropped.length > 0) emit(session, { type: 'steer_dropped', runId: run.id, texts: dropped });
-      if (finished) {
-        session.settledConversation = session.conversation.length;
-        emit(session, {
-          type: 'run_finished',
-          runId: run.id,
-          ...finished,
-          usage: hasTokens(run.tokens) ? run.tokens : undefined,
-          sessionTokens: session.snapshot.tokens,
-          nextDemoRequest: session.snapshot.nextDemoRequest,
-          nextDemoQuestion: session.snapshot.nextDemoQuestion,
-        });
-      }
-    },
-  };
-
-  await runRequest(session.life, ask, run.ticket, actions, {
-    signals: () => ({ cancelAborted: run.cancel.signal.aborted, stopAborted: session.stop.signal.aborted, booted: session.bootPromise !== undefined, local: session.snapshot.workspace === 'local' }),
-    isLocalEdits: (error) => error instanceof LocalEditsError,
-    onError: (error) => {
-      if (inException) return;
-      inException = true;
-      thrown = error;
-    },
-  });
-}
-
-/**
  * 세션·사람 토큰 한도에 이미 닿았으면 새 요청을 거절하는 글(요청 시작의 409와 터미널 시작 전 확인이 같은 글이다). 넘지 않았으면 undefined.
  * 사람별 사용량 파일을 읽을 수 없으면 던진다(한도가 조용히 꺼지지 않게)
  */
@@ -2959,84 +2327,6 @@ function noteLimitStages(session: Session, by: string | undefined, ledger: RunLe
   } catch (error) {
     console.error('[b-studio] 토큰 한도 단계 알림을 내지 못했습니다', describe(error));
   }
-}
-
-/**
- * 대화 실행의 한도 판정과 멈춤(`tokens` 이벤트와 `turn_usage` 이벤트가 같은 길로 부른다). 막는 쪽이다: 한도에 닿으면 실행을 멈추고 되돌린다.
- * extra는 아직 기록에 들어오지 않은 잠정 추가분이다. 판정에만 더하고 원장·세션 합계 자체는 바꾸지 않는다(복사본을 넘긴다)
- */
-function stopIfOverLimit(session: Session, run: ActiveRun, extra: number): void {
-  const limit = session.snapshot.tokenLimit;
-  const ledger = run.userLedger;
-  const verdict = judgeRunLimits({
-    sessionTokens: totalTokens(session.snapshot.tokens) + extra,
-    ...(limit !== undefined ? { sessionLimit: limit } : {}),
-    ...(run.by ? { by: run.by } : {}),
-    ...(extra > 0 ? { ledger: { accum: (ledger?.accum ?? 0) + extra, saved: ledger?.saved ?? 0 } } : ledger ? { ledger } : {}),
-  });
-  // 게이트 실패를 되풀이하는 요청이 한도를 넘어 계속 토큰을 쓰지 않도록, 넘는 순간 멈추고 되돌린다
-  if (verdict === 'ok' || run.cancel.signal.aborted) return;
-  run.stopReason = 'budget';
-  run.limitKind = verdict;
-  session.snapshot.cancelling = 'budget';
-  markRunCancelling(session, run);
-  emit(session, { type: 'run_cancelling', runId: run.id, reason: 'budget' });
-  run.cancel.abort(new DOMException(limitAbortMessage(verdict), 'AbortError'));
-}
-
-/** 실행 누적 사용량을 기록한다(`tokens` 이벤트와 끝 맞추기가 같은 길). 기록할 토큰이 없으면 false */
-function recordRunTokens(session: Session, run: ActiveRun, usage: AgentUsage): boolean {
-  run.tokens = usage;
-  // 스크립트 모델(데모 모드)은 토큰을 쓰지 않으므로 기록을 늘리지 않는다
-  if (!hasTokens(usage)) return false;
-  // 서버가 요청 도중에 멈춰도 그때까지 쓴 양이 세션 파일에 남도록 합계를 바로 바꾼다
-  session.snapshot.tokens = addTokens(run.baseTokens, usage);
-  emit(session, { type: 'tokens', runId: run.id, usage, sessionTokens: session.snapshot.tokens });
-  // 사람 몫에는 늘어난 만큼만 더한다. 세션이 여러 개여도 한 사람의 합계는 한 곳에 쌓인다
-  chargeUser(run, usage);
-  return true;
-}
-
-/**
- * 러너가 끝난 뒤(정상·실패·취소·예외 모두, 끝 알림과 저장보다 먼저) 한 번 맞춘다(#1272). 한도로 멈추거나 사람이 취소하면 CLI가 끝나 result 줄(`tokens`)이
- * 오지 않으므로, 그대로 두면 쓴 양이 기록에 없어 다음 요청이 시작 판정을 통과한다(열린 쪽으로 샌다). 턴 합계는 실제보다 작거나 같은 하한이므로
- * 실제 누적(`run.tokens`)이 이미 같거나 크면 하지 않고, 아니면 필드별로 큰 쪽을 실제 값처럼 기록한다(겹쳐 세지 않는다: 사람 몫은 `chargeUser`가 이미 낸 만큼을 뺀다)
- */
-function reconcileTurnUsage(session: Session, run: ActiveRun): void {
-  const turns = run.turnUsage;
-  if (!turns || totalTokens(turns) <= totalTokens(run.tokens)) return;
-  const merged: AgentUsage = {
-    inputTokens: Math.max(run.tokens.inputTokens, turns.inputTokens),
-    outputTokens: Math.max(run.tokens.outputTokens, turns.outputTokens),
-    cacheReadTokens: Math.max(run.tokens.cacheReadTokens, turns.cacheReadTokens),
-    cacheWriteTokens: Math.max(run.tokens.cacheWriteTokens, turns.cacheWriteTokens),
-  };
-  recordRunTokens(session, run, merged);
-}
-
-/** 턴 사용량 한 건의 네 값. 수가 아니거나 음수인 값은 0으로 센다(하한이므로 덜 세는 쪽이 안전하고, 실제 값은 tokens 이벤트가 판정한다) */
-function cleanTurnUsage(event: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }): AgentUsage {
-  const n = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
-  return { inputTokens: n(event.inputTokens), outputTokens: n(event.outputTokens), cacheReadTokens: n(event.cacheReadTokens), cacheWriteTokens: n(event.cacheWriteTokens) };
-}
-
-/** 턴 사용량으로 한도를 판정한다(#1272). 판정은 잠정 하한으로, 기록은 `tokens`의 실제 값이나 끝 맞추기로만 한다 */
-function judgeTurnUsageLimit(session: Session, run: ActiveRun, event: Parameters<typeof cleanTurnUsage>[0]): void {
-  run.turnUsage = addTokens(run.turnUsage, cleanTurnUsage(event));
-  // 실제 누적(tokens)이 턴 합계 이상이면 추가분이 없다. 늦게 온 턴 사용량이 같은 토큰을 겹쳐 세지 않는다
-  const extra = Math.max(0, totalTokens(run.turnUsage) - totalTokens(run.tokens));
-  if (extra === 0) return;
-  stopIfOverLimit(session, run, extra);
-  noteLimitStages(session, run.by, run.userLedger, extra);
-}
-
-/** 사람 몫에 늘어난 만큼만 더한다. 기록을 쓰지 못해도 요청은 계속한다(못 쓴 양은 이 실행의 원장에 남아 한도 판정이 센다) */
-function chargeUser(run: ActiveRun, usage: AgentUsage): void {
-  const setting = userLimitSetting(run.by);
-  if (!run.by || !setting) return;
-  const delta = subtractTokens(usage, run.charged);
-  run.charged = usage;
-  chargeUserUsage(run.by, delta, setting.window, (run.userLedger ??= newLedger()));
 }
 
 /**
@@ -3090,11 +2380,6 @@ function stoppedSummary(run: ActiveRun, limit: number | undefined, reverted: str
   }
   if (!reverted) return `요청을 취소했지만 변경을 되돌리지 못했습니다: ${describe(revertError)}`;
   return reverted.length > 0 ? `요청을 취소하고 ${revertedText(reverted, keptDocs)}` : `요청을 취소했습니다. ${revertedText(reverted, keptDocs)}`;
-}
-
-/** 질문은 되돌릴 변경이 없으므로 멈춘 이유만 알린다 */
-function stoppedQuestionSummary(run: ActiveRun, limit: number | undefined): string {
-  return run.stopReason === 'budget' ? `${limitReason(run, limit)} 질문을 멈췄습니다` : '질문을 취소했습니다';
 }
 
 /**
@@ -3160,292 +2445,6 @@ async function syncEvaluationAssetsFromCheckpoint(session: Session): Promise<voi
   const ref = session.snapshot.checkpoints[0]?.sha;
   if (!ref) throw new StudioError(502, '평가 자산을 꺼낼 마지막 체크포인트가 없습니다');
   await sandbox.syncEvaluationAssets(await evaluationAssetContents(session.checkpoints, declared, ref));
-}
-
-/** 샌드박스를 건드리기 전에 인증부터 확인하고, 모드에 맞는 에이전트로 요청을 처리한다 */
-async function runPlan(session: Session, run: ActiveRun, request: string, plan: RunPlan, signal: AbortSignal): Promise<AgentResult | { preflightError: string }> {
-  // 세션 상태(ready)만 보고 핵심 컨테이너가 실제로 있다고 가정하지 않는다(도그푸딩 마찰 130). 이 확인은
-  // 모델 호출·게이트보다 먼저다 — 실패하면 턴을 하나도 쓰지 않고 바로 알린다
-  const infra = await ensureReadySessionInfra(session, signal);
-  if (!infra.ok) return { preflightError: infra.reason };
-  // 컨테이너에 붙는 평가 자산은 작업 복사본이 아니라 b-studio가 가진 복사본이다(#745). 실행을 시작하기 전에
-  // 마지막 체크포인트에 커밋된 판으로 맞춘다 — 백그라운드가 작업 복사본에서 바꿔 둔 판이 기준이 되지 않는다
-  try {
-    await syncEvaluationAssetsFromCheckpoint(session);
-  } catch (error) {
-    return { preflightError: `평가 자산을 준비하지 못해 실행을 시작하지 않았습니다: ${describe(error)}` };
-  }
-
-  // 이번 요청 전부터 작업 트리에 있던 변경(보관본 되살리기, 사람이 편집기로 바꾼 것 등 출처를 가리지 않는다).
-  // 에이전트가 이번 실행에서 파일을 하나도 건드리지 않아도 게이트가 이 변경을 검증 대상으로 보게 한다(ADR-131:
-  // 게이트 없이 체크포인트가 생기던 사고 — session 5b640fd3, 체크포인트 15ba740).
-  const externalChanges = await session.checkpoints.pendingFiles();
-  // 게이트가 요구사항 문서의 검증 기록을 견줄 기준은 마지막 체크포인트에 커밋된 문서다(ADR-157). 작업 트리에는 앞선 실행이
-  // 체크포인트 없이 남긴 변경(질문으로 멈춘 실행, 되살린 보관본)이 있을 수 있어, 그것을 기준으로 삼으면 그 안의 기록이 통과한다.
-  // 화면에서 남긴 사람 확인은 그 자리에서 문서 체크포인트로 커밋되므로 여기에 들어 있다
-  // HEAD가 아니라 서버가 알고 있는 마지막 체크포인트의 sha로 읽는다. 저장소의 HEAD가 서버 모르게 옮겨져도(누군가 작업 복사본의
-  // 저장소에 직접 커밋해도) 기준이 따라가지 않는다. 그 sha를 읽지 못하면 문서가 없던 것으로 보아 닫히는 쪽으로 떨어진다
-  const lastCheckpointSha = session.snapshot.checkpoints[0]?.sha;
-  const requirementsBaseline = (lastCheckpointSha ? await session.checkpoints.fileAt(REQUIREMENTS_FILE, lastCheckpointSha) : undefined) ?? null;
-  const shared = {
-    project: session.project,
-    sandbox: session.sandbox,
-    externalChanges,
-    // b-studio 도구를 거치지 않고 바뀐 파일(CLI 내장 도구·서비스 안 명령)도 게이트가 검증하게 한다.
-    // 러너는 게이트를 통과하면 검증한 내용의 지문을 결과에 실어, 체크포인트를 남기기 전에 스테이징될 내용과 견주게 한다
-    outsideChanges: {
-      pendingFiles: () => changesOutsideTools(session),
-      fingerprint: (files: readonly string[]) => session.checkpoints.stagedFingerprints(files),
-      // 허용 없이 시험 파일을 지우거나 건너뛰기 표시를 더하면 리뷰 단계가 돌려보낸다(마지막 체크포인트와 작업 복사본의 차이로 본다)
-      testChanges: () => session.checkpoints.pendingTestChanges(),
-    },
-    requirementsBaseline,
-    // 선언한 시험이 실패하면 마지막 체크포인트 기준으로 같은 시험을 다시 돌려 "변경 전에도 실패인지" 피드백에 라벨을 붙인다(#1435). 라벨은 글에만 쓰이고 판정은 그대로다
-    baseline: baselineFromCheckpoints(session.checkpoints, () => session.snapshot.checkpoints[0]?.sha),
-    allowBreaking: plan.allowBreaking,
-    intent: plan.intent,
-    // "조사" 모드(ADR-094): 질문(ask)에서 웹으로 찾아 답하라는 뜻. claude-code 러너만 실제로 WebSearch·WebFetch를 연다
-    research: plan.research === true,
-    // 가볍게 확인(light)이면 게이트가 재시작·준비·계약만 돈다. 생략(full)이면 지금과 같다
-    verify: plan.verify,
-    // 확인 선언 변경 허용(ADR-164). 켜면 게이트가 이번 실행에서 바뀐 studio.yaml의 선언으로 검증한다
-    allowCheckChanges: plan.allowCheckChanges === true,
-    // 턴 상한(ADR-131). 요청 옵션이 studio.yaml(workflow.maxTurns)보다 우선하고, 둘 다 없으면 각 실행기 기본값(60)을 쓴다
-    ...(maxTurnsFor(session.project, plan.maxTurns) !== undefined ? { maxTurns: maxTurnsFor(session.project, plan.maxTurns) } : {}),
-    // 자가 확인 범위(B_STUDIO_SELF_CHECK). 기본 lean(게이트와 겹치는 확인을 줄이게 안내, ADR-064). full이면 이전 동작
-    selfCheck: selfCheckMode(),
-    // 쓰기 범위는 studio.yaml 정책에 더한다. 정책을 통째로 바꾸면 금지 명령·보호 경로가 빠진다
-    policy: scopedExecutionPolicy(session.project, plan.writableScope),
-    // 레인 조율 게시판. 없으면 도구 목록이 지금과 같다(기본값: 공유 없음)
-    board: plan.board,
-    // 화면 확인이 찍은 스크린샷은 세션 폴더에 남긴다
-    saveArtifact: (input: { name: string; data: Buffer; contentType: 'image/png' | 'image/jpeg' }) => saveSessionArtifact(session, run.id, input),
-    // 되묻기(ask_user) 도구는 사람이 있는 단일 세션 요청에만 넣는다
-    interactive: plan.interactive === true,
-    signal,
-    onEvent: (event: AgentEvent) => {
-      // 질문은 세션 기록에 따로 남겨 화면이 카드로 그린다(대화 흐름에 남는다)
-      if (event.type === 'question')
-        return emit(session, { type: 'question', runId: run.id, question: event.question, options: event.options, allowOther: event.allowOther, ...(event.proposal ? { proposal: event.proposal } : {}) });
-      if (event.type !== 'tokens') {
-        emit(session, { type: 'agent', runId: run.id, event });
-        // 턴 사용량은 result 줄(tokens)보다 먼저 온다. 그 전에 한도를 넘기지 않도록 하한으로 한 번 더 판정한다(#1272)
-        if (event.type === 'turn_usage') judgeTurnUsageLimit(session, run, event);
-        return;
-      }
-      if (!recordRunTokens(session, run, event.usage)) return;
-      stopIfOverLimit(session, run, 0);
-      noteLimitStages(session, run.by, run.userLedger);
-    },
-    onServiceStatus: (event: ServiceStatusEvent) => onServiceStatus(session, event),
-  };
-
-  // 지연 기동 세션은 러너에게 ensureSandbox를 넘겨, 첫 파일 변경·샌드박스 도구일 때 샌드박스를 켠다(게이트는 그 뒤에 만든다).
-  // API·데모(model)·CLI(claude-code·codex·commandcode·opencode) 경로가 같은 규칙을 쓴다
-  const lazyEnsureSandbox = session.lazy ? () => ensureBooted(session) : undefined;
-
-  // 세션의 AI 계정(#885). 기본 계정이면 비어 있고 지금처럼 process.env로 CLI를 띄운다
-  let account: SessionAccount;
-  try {
-    account = await sessionAccount(session.snapshot);
-  } catch (error) {
-    return { preflightError: describe(error) };
-  }
-
-  if (plan.kind === 'claude-code') {
-    const preflight = await preflightClaudeCode({ cwd: session.project.root, ...(account.env ? { env: account.env } : {}) });
-    if (!preflight.ok) return { preflightError: preflight.reason };
-
-    // 자동 모델 선택(ADR-091). 대화에 한 줄 안내를 남긴다(같은 'route' 이벤트를 api 라우터(ADR-047)와 공유한다 — auto:true만 다르다)
-    if (plan.autoRoute) {
-      shared.onEvent({
-        type: 'route',
-        selectedId: plan.autoRoute.tier,
-        reason: plan.autoRoute.reason,
-        complexity: plan.autoRoute.complexity,
-        risk: plan.autoRoute.risk,
-        candidates: CLI_TIERS.map((tier) => ({ id: tier, label: tierLabel(tier), eligible: tier === plan.autoRoute!.tier, score: 0 })),
-        auto: true,
-      });
-    }
-
-    const { claudeCode } = session;
-    // 관문 방식(이슈 #670, B_STUDIO_GATEWAY): 러너 대신 claude CLI를 그대로 띄우고 도구(MCP)와 게이트(Stop 훅)만 붙인다.
-    // 질문은 파일을 바꾸지 않아 관문이 할 일이 없으므로 러너가 맡는다. 결과의 꼴이 같아 체크포인트·되돌리기는 그대로다
-    const viaGateway = gatewayEnabled() && plan.intent !== 'ask';
-    const runClaude = viaGateway
-      ? (options: ClaudeCodeRunOptions) => runClaudeGatewayAgent({ ...options, pendingFiles: () => changesOutsideTools(session) })
-      : runClaudeCodeAgent;
-    const result = await runClaude({
-      ...shared,
-      ...(lazyEnsureSandbox ? { ensureSandbox: lazyEnsureSandbox } : {}),
-      ...(account.env ? { env: account.env } : {}),
-      request: [...claudeCode.notes, request].join('\n\n'),
-      resume: claudeCode.sessionId,
-      // 세션(레인)에서 고른 모델 → 자동 선택이 고른 단계 → 계획-실행 분리(ADR-075)의 실행 모델 → 환경 변수(계획 기본). 기록용 id는 무시한다
-      model: plan.autoRoute ? plan.autoRoute.tier : (cliModelOverride(session.snapshot.modelId) ?? plan.executeModel ?? (process.env.B_STUDIO_CLAUDE_CODE_MODEL?.trim() || undefined)),
-      // 세션에서 고른 노력 단계. 없으면 러너 기본값('high')을 그대로 쓴다
-      ...(session.snapshot.effort ? { effort: session.snapshot.effort } : {}),
-      // 실행 중 지시 큐. 없으면(레인·플릿) 지시를 받지 않는다
-      steering: run.steering,
-      // 설정하지 않으면 승격하지 않는다(지금 동작과 같다)
-      escalation: plan.escalation,
-      account: preflight.account,
-    });
-    // 예외로 끝나면 여기까지 오지 않으므로 이전 세션과 알림이 그대로 남아 다음 요청이 이어받는다
-    claudeCode.notes = [];
-    if (result.sessionId) claudeCode.sessionId = result.sessionId;
-    // 자동 모델 선택의 stickiness(ADR-091). 다음 요청도 이번에 실제로 쓴 단계부터 시작해 모델을 다시 낮췄다
-    // 올리는 캐시 재생성을 피한다(E8/E9). status가 'awaiting_input'(되묻고 멈춤)이면 아직 끝나지 않아 기억하지 않는다
-    if (plan.autoRoute && (result.status === 'done' || result.status === 'failed')) {
-      claudeCode.autoTier = nextAutoTier(claudeCode.autoTier, plan.autoRoute, {
-        intent: plan.intent,
-        status: result.status,
-        escalated: Boolean(result.metrics?.escalatedAt),
-      });
-    }
-    return result;
-  }
-
-  if (plan.kind === 'codex') {
-    const preflight = await preflightCodex(account.env ? { env: account.env } : undefined);
-    if (!preflight.ok) return { preflightError: preflight.reason };
-
-    // 러너가 대화를 이어받지 못하므로 전체 기록 대신 지난 요청의 요약을 짧게 붙인다
-    const { codex } = session;
-    const result = await runCodexAgent({
-      ...shared,
-      ...(lazyEnsureSandbox ? { ensureSandbox: lazyEnsureSandbox } : {}),
-      // 계정의 CODEX_HOME에서 로그인 파일만 빌려 온다(#885)
-      ...(account.configDir ? { authHome: account.configDir } : {}),
-      request: [...codex.notes, codexContextBlock(codex.recent), request].filter(Boolean).join('\n\n'),
-      // 세션(레인)에서 고른 모델이 있으면 그 값, 없으면 환경 변수를 쓴다. 기록용 id는 무시한다
-      model: cliModelOverride(session.snapshot.modelId) ?? (process.env.B_STUDIO_CODEX_MODEL?.trim() || undefined),
-      // 세션에서 고른 노력 단계. 없으면 넘기지 않는다(계정 기본값)
-      ...(session.snapshot.effort ? { effort: session.snapshot.effort } : {}),
-      // 실행 중 지시 큐. Codex는 턴 사이에만 넣는다
-      steering: run.steering,
-    });
-    // 예외로 끝나면 여기까지 오지 않으므로 알림과 이전 맥락이 그대로 남는다
-    codex.notes = [];
-    codex.recent = rememberCodexRun(codex.recent, { request, summary: result.summary, status: result.status });
-    return result;
-  }
-
-  if (plan.kind === 'commandcode') {
-    const preflight = await preflightCommandCode();
-    if (!preflight.ok) return { preflightError: preflight.reason };
-
-    // Command Code는 세션을 갈라(fork) 이어받으므로 Codex처럼 요약 블록을 붙이지 않는다.
-    // 이 러너는 아직 main이 새로 넣은 interactive(되묻기 ask_user)·board(레인 조율 게시판)·steering(실행 중 지시)을 받지 않는다.
-    // shared의 interactive·board는 CommandCodeRunOptions에서 쓰이지 않아 무시되고, steering은 넘기지 않는다.
-    // 실행 중 지시를 넣으면 main의 steer_dropped 안내가 실행 끝에 적용되지 못했다고 알린다(기능을 새로 만들지 않는다).
-    const { commandCode } = session;
-    const result = await runCommandCodeAgent({
-      ...shared,
-      ...(lazyEnsureSandbox ? { ensureSandbox: lazyEnsureSandbox } : {}),
-      request: [...commandCode.notes, request].join('\n\n'),
-      resume: commandCode.sessionId,
-      // cmd는 세션을 HOME과 cwd로 찾는다. 둘을 세션마다 고정해 다음 요청이 이어받게 한다(세션 기록·아티팩트와 같은 폴더 아래)
-      stateDir: commandCodeStateDirOf(session.snapshot),
-      // 세션에서 고른 모델 → B_STUDIO_CMD_MODEL → 없음(계정 기본)
-      model: resolveCommandCodeModel(session.snapshot.modelId, process.env.B_STUDIO_CMD_MODEL),
-      // 세션에서 고른 노력 단계. 없으면 넘기지 않는다(계정 기본값)
-      ...(session.snapshot.effort ? { effort: session.snapshot.effort } : {}),
-    });
-    // 예외로 끝나면 여기까지 오지 않으므로 이전 세션과 알림이 그대로 남아 다음 요청이 이어받는다
-    commandCode.notes = [];
-    if (result.sessionId) commandCode.sessionId = result.sessionId;
-    return result;
-  }
-
-  if (plan.kind === 'opencode') {
-    const preflight = await preflightOpenCode();
-    if (!preflight.ok) return { preflightError: preflight.reason };
-
-    // OpenCode는 세션을 갈라(fork) 이어받으므로 Codex처럼 요약 블록을 붙이지 않는다.
-    // 이 러너는 아직 main이 새로 넣은 interactive(되묻기 ask_user)·board(레인 조율 게시판)·steering(실행 중 지시)을 받지 않는다.
-    // shared의 interactive·board는 OpenCodeRunOptions에서 쓰이지 않아 무시되고, steering은 넘기지 않는다.
-    // 실행 중 지시를 넣으면 main의 steer_dropped 안내가 실행 끝에 적용되지 못했다고 알린다(기능을 새로 만들지 않는다).
-    const { openCode } = session;
-    const result = await runOpenCodeAgent({
-      ...shared,
-      ...(lazyEnsureSandbox ? { ensureSandbox: lazyEnsureSandbox } : {}),
-      request: [...openCode.notes, request].join('\n\n'),
-      resume: openCode.sessionId,
-      // opencode는 세션 DB를 HOME·XDG 아래에 둔다. 둘을 세션마다 고정해 다음 요청이 이어받게 한다(세션 기록·아티팩트와 같은 폴더 아래)
-      stateDir: openCodeStateDirOf(session.snapshot),
-      // 세션에서 고른 모델 → B_STUDIO_OPENCODE_MODEL → 없음(러너가 "모델을 골라야 합니다" 오류를 낸다)
-      model: resolveOpenCodeModel(session.snapshot.modelId, process.env.B_STUDIO_OPENCODE_MODEL),
-      // 세션에서 고른 노력 단계. 없으면 넘기지 않는다(`--variant`를 붙이지 않는다)
-      ...(session.snapshot.effort ? { effort: session.snapshot.effort } : {}),
-      // 무료 Zen 모델은 이 구성에서 거절되므로, 로그인 파일이 있으면 링크해 로그인한 제공자의 모델을 쓴다(없으면 링크하지 않는다)
-      linkAuth: true,
-    });
-    // 예외로 끝나면 여기까지 오지 않으므로 이전 세션과 알림이 그대로 남아 다음 요청이 이어받는다
-    openCode.notes = [];
-    if (result.sessionId) openCode.sessionId = result.sessionId;
-    return result;
-  }
-
-  if (plan.kind === 'gemini') {
-    const preflight = await preflightGemini();
-    if (!preflight.ok) return { preflightError: preflight.reason };
-
-    // Gemini CLI도 세션 id가 실리면(확인 못 함, gemini-cli-runner.ts 머리말 참고) 이어받으므로 opencode·commandcode처럼
-    // 요약 블록을 붙이지 않는다. 이 러너는 아직 main이 새로 넣은 interactive·board·steering을 받지 않는다(다른 CLI 러너와 같다).
-    const { gemini } = session;
-    const result = await runGeminiAgent({
-      ...shared,
-      ...(lazyEnsureSandbox ? { ensureSandbox: lazyEnsureSandbox } : {}),
-      request: [...gemini.notes, request].join('\n\n'),
-      resume: gemini.sessionId,
-      // Gemini CLI는 세션을 cwd 해시로 HOME 아래에 저장한다고 문서에 적혀 있다. 둘을 세션마다 고정해 다음 요청이 이어받게 한다
-      stateDir: geminiStateDirOf(session.snapshot),
-      // 세션에서 고른 모델 → B_STUDIO_GEMINI_MODEL → 없음(러너가 "모델을 골라야 합니다" 오류를 낸다)
-      model: resolveGeminiModel(session.snapshot.modelId, process.env.B_STUDIO_GEMINI_MODEL),
-      // 세션에서 고른 노력 단계가 있어도 그대로 넘긴다 — 지원 여부 판단은 러너가 한다(경고 이벤트로 알린다)
-      ...(session.snapshot.effort ? { effort: session.snapshot.effort } : {}),
-    });
-    // 예외로 끝나면 여기까지 오지 않으므로 이전 세션과 알림이 그대로 남아 다음 요청이 이어받는다
-    gemini.notes = [];
-    if (result.sessionId) gemini.sessionId = result.sessionId;
-    return result;
-  }
-
-  if (plan.route) {
-    shared.onEvent({
-      type: 'route',
-      selectedId: plan.route.selected.id,
-      reason: plan.route.reason,
-      complexity: plan.route.complexity,
-      risk: plan.route.risk,
-      candidates: plan.route.candidates.map((candidate) => ({
-        id: candidate.model.id,
-        label: candidate.model.label,
-        eligible: candidate.eligible,
-        score: candidate.score,
-        estimatedCostUsd: candidate.estimatedCostUsd,
-      })),
-    });
-  }
-  if (plan.client.preflight) {
-    const preflight = await plan.client.preflight();
-    if (!preflight.ok) return { preflightError: preflight.reason };
-  }
-  return runAgent({
-    ...shared,
-    request,
-    client: plan.client,
-    conversation: session.conversation,
-    maxVerifyAttempts: plan.maxVerifyAttempts,
-    // 실행 중 지시 큐. 없으면(레인·플릿·데모) 지시를 받지 않는다
-    steering: run.steering,
-    // 설정하지 않으면 승격하지 않는다(지금 동작과 같다)
-    escalation: plan.escalation,
-    // 지연 기동 세션이면 샌드박스 도구·첫 파일 변경 때 runAgent가 이걸로 켠다
-    ...(session.lazy ? { ensureSandbox: () => ensureBooted(session) } : {}),
-  });
 }
 
 /**
@@ -3691,20 +2690,6 @@ async function describeSpecRecoveryHint(checkpoints: CheckpointStore, projectRoo
   return `${workPath}을 위 항목에 맞게 직접 고친 뒤 다시 이어서 작업하세요.`;
 }
 
-/**
- * 되돌린 파일을 돌려준다. alsoRestart는 파일과 상관없이 다시 띄울 서비스다.
- *
- * DB 복원 기준점(ADR-018·ADR-131 실측): discardWorkingCopy가 문서를 지키려고 새 체크포인트(docsCheckpoint)를
- * 남기면 session.snapshot.checkpoints[0]이 그 문서 체크포인트로 바뀐다. 그 체크포인트는 saveDatabases를 부르지
- * 않아 DB 덤프가 없으므로, discardWorkingCopy **뒤**의 checkpoints[0]으로 복원하면 덤프를 찾지 못해(action:
- * 'missing') DB가 조용히 그대로 남는다 — 되돌린 파일(마이그레이션 SQL)과 실제 DB 스키마가 어긋나 다음 기동이
- * Flyway "적용된 마이그레이션 파일이 없다" 오류로 실패한 사고가 있었다(세션 5b640fd3, 체크포인트 57cced6).
- * 그래서 DB 복원 기준점은 discardWorkingCopy를 부르기 **전**의 checkpoints[0](실제로 덤프가 있는 체크포인트)으로 고정한다.
- */
-async function revertRun(session: Session, runId: string, options: { cancelled?: boolean; alsoRestart?: string[] } = {}): Promise<string[]> {
-  return (await revertRunDetailed(session, runId, options)).files;
-}
-
 /** revertRun과 같지만, 되돌리지 않고 문서 체크포인트로 남긴 파일(keptDocs)도 돌려준다. 결과 글이 그 파일을 "바뀐 파일 없음"으로 적지 않게 한다(이슈 #992) */
 async function revertRunDetailed(
   session: Session,
@@ -3810,9 +2795,6 @@ async function noticeIgnoredChanges(session: Session, since: string, text: strin
   const shown = files.slice(0, 20).join(', ');
   emit(session, { type: 'notice', text: `${text}: ${shown}${files.length > 20 ? ` 외 ${files.length - 20}개` : ''}`, at: new Date().toISOString() });
 }
-
-/** 요청 전에 로컬 폴더의 수정을 체크포인트로 남기지 못했다 */
-class LocalEditsError extends Error {}
 
 /**
  * 로컬 폴더 세션에서 스튜디오 밖(IDE 등)에서 바꾼 파일을 체크포인트로 남긴다.

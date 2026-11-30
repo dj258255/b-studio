@@ -102,7 +102,7 @@ vi.mock('./projects', () => ({
 
 vi.mock('./session-terminal', async () => (await import('./test-support/session-terminal-stub')).sessionTerminalStub());
 
-import { createSession, getSnapshot, sendMessage, sessionHistory, setTerminalCheckChanges, stopSession, subscribe } from './sessions';
+import { createSession, getSnapshot, sessionHistory, setTerminalCheckChanges, stopSession, subscribe } from './sessions';
 import { completeTerminalRun, driveTerminalSteps, type TerminalStep } from './test-support/terminal-run';
 import type { StudioEvent } from '@/lib/studio-events';
 
@@ -185,59 +185,18 @@ async function waitForReady(id: string, timeoutMs = 10_000): Promise<string> {
   }
 }
 
-/** 파일을 바꾸고 턴을 끝내는 대본. 게이트가 돌아야 완료로 인정된다 */
-const writeTurns = [
-  { toolCalls: [{ name: 'write_file', input: { path: 'api/src/Order.java', content: 'class Order { String memo; }\n' } }] },
-  { text: '메모 필드를 추가했습니다.' },
-];
-
-async function runWrite(id: string, verify: 'light' | undefined): Promise<void> {
-  const finished = new Promise<void>((resolve) => {
-    const unsubscribe = subscribe(id, (event) => {
-      if (event.type === 'run_finished') {
-        unsubscribe();
-        resolve();
-      }
-    });
-  });
-  sendMessage(id, '주문에 메모 필드 추가', { allowBreaking: false, ...(verify ? { verify } : {}), scriptedTurns: writeTurns });
-  await finished;
-}
-
 /** 터미널 경로로 같은 변경을 하고 게이트를 통과시켜 체크포인트를 남긴다(채팅 경로 없이) */
 async function runWriteInTerminal(id: string): Promise<void> {
   await completeTerminalRun(id, '주문에 메모 필드 추가', { 'api/src/Order.java': 'class Order { String memo; }\n' });
 }
 
-// `verify: 'light'`는 대화 창의 요청 옵션이고 세션 터미널 경로에는 없다(sessions.ts의 beginTerminalRun·게이트 생성은 verify를 받지 않는다).
-// 그래서 이 묶음은 채팅 경로와 함께 지워질 시험이다. 옮기면 light를 확인하지 못하고 전체 검증 대조만 남는다
-describe('가볍게 확인(verify light)', () => {
-  it('테스트 단계를 건너뛰고 계약까지만 확인해 체크포인트를 만든다(트레일러 표기 포함)', async () => {
+describe('전체 검증', () => {
+  it('테스트까지 돌고 가볍게 확인 표시가 남지 않는다', async () => {
     const created = (await createSession('verifyproj', 'kim', 'copy')).id;
     expect(await waitForReady(created)).toBe('ready');
     fake.execCalls = [];
 
-    await runWrite(created, 'light');
-
-    const snapshot = getSnapshot(created)!;
-    const checkpoint = snapshot.checkpoints[0]!;
-    // conventional commits(ADR-080)가 기본으로 켜져 있어, 고침 낱말이 없는 요청은 feat: 접두어가 붙는다
-    expect(checkpoint.message).toBe('feat: 주문에 메모 필드 추가');
-    // 통과한 단계는 run·contract_check뿐이고, 가볍게 확인 표시가 남는다
-    expect(checkpoint.passedStages).toEqual(['run', 'contract_check']);
-    expect(checkpoint.verify).toBe('light');
-    // 선언한 테스트(./gradlew test)는 돌지 않았다
-    expect(fake.execCalls).toEqual([]);
-
-    await stopSession(created).catch(() => {});
-  });
-
-  it('전체 검증(full)은 지금처럼 테스트까지 돌린다', async () => {
-    const created = (await createSession('verifyproj', 'kim', 'copy')).id;
-    expect(await waitForReady(created)).toBe('ready');
-    fake.execCalls = [];
-
-    await runWrite(created, undefined);
+    await runWriteInTerminal(created);
 
     const checkpoint = getSnapshot(created)!.checkpoints[0]!;
     expect(checkpoint.passedStages).toEqual(expect.arrayContaining(['run', 'contract_check', 'test', 'review']));

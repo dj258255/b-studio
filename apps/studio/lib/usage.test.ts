@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   describeWindow,
   formatTokenCount,
-  hasTokens,
   parseTokenLimit,
   parseUsageWindow,
   parseUserTokenLimit,
   periodKey,
-  subtractTokens,
   totalTokens,
 } from './usage';
 
@@ -21,17 +19,6 @@ describe('사람별 토큰 한도 설정', () => {
     expect(() => parseUserTokenLimit('많이')).toThrow('B_STUDIO_USER_TOKEN_LIMIT');
     // 세션 한도와 사람 한도는 틀린 값을 각자의 이름으로 알린다
     expect(() => parseTokenLimit('-1')).toThrow('B_STUDIO_SESSION_TOKEN_LIMIT');
-  });
-
-  it('사람 몫에는 늘어난 만큼만 더하고, 누적값이 줄어들면 음수를 더하지 않는다', () => {
-    const first = { inputTokens: 100, outputTokens: 20, cacheReadTokens: 5, cacheWriteTokens: 0 };
-    const second = { inputTokens: 180, outputTokens: 45, cacheReadTokens: 5, cacheWriteTokens: 7 };
-    expect(subtractTokens(first, undefined)).toEqual(first);
-    expect(subtractTokens(second, first)).toEqual({ inputTokens: 80, outputTokens: 25, cacheReadTokens: 0, cacheWriteTokens: 7 });
-    // 같은 값이 다시 오면 더할 것이 없다
-    expect(hasTokens(subtractTokens(second, second))).toBe(false);
-    // 누적값이 줄어들어도 빼지 않는다
-    expect(subtractTokens(first, second)).toEqual({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 });
   });
 
   it('다시 세는 주기는 day와 month만 받는다', () => {
