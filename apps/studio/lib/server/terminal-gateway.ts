@@ -78,10 +78,20 @@ export const UNREADABLE_PRE_TOOL_DENY = '[b-studio] 도구 호출의 본문을 �
 /** 본문을 읽지 못한 요청 시작 훅에 주는 거절 글 */
 export const UNREADABLE_PROMPT_BLOCK = '[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.';
 
+/** 요청 시작 처리가 던졌을 때 주는 거절 글(#1498). 판정(한도 등)을 끝까지 하지 못했으면 통과가 아니라 막는다. 까닭의 원문(경로가 들어 있을 수 있다)은 싣지 않고 서버 로그에만 남긴다 */
+export const FAILED_PROMPT_BLOCK = '[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.';
+/** 쓰기 직전 처리가 던졌을 때 주는 거절 글(#1498) */
+export const FAILED_PRE_TOOL_DENY = '[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.';
+
+/** 막는 판정을 하는 처리가 던진 것을 서버 로그에 남긴다. 훅의 답에는 싣지 않는다 */
+function logJudgeFailure(hook: string, error: unknown): void {
+  console.error(`[b-studio] ${hook} 훅의 처리가 실패해 막았습니다:`, error instanceof Error ? error.message : String(error));
+}
+
 /** 본문이 입력 객체로 읽혔는가. 메타가 없으면(훅 서버를 거치지 않은 부름) 읽힌 것으로 본다 */
 const readable = (meta: HookMeta | undefined): boolean => meta === undefined || meta.body === 'object';
 
-/** 훅 종류 → 처리. 핸들러가 던지면 훅 서버가 5xx로 답하고, 훅 스크립트는 CLI를 막지 않는다(판정은 호스트의 게이트가 한다) */
+/** 훅 종류 → 처리. 핸들러가 던지면 훅 서버가 5xx로 답하고, 훅 스크립트는 CLI를 막지 않는다(판정은 호스트의 게이트가 한다). 막는 판정을 하는 요청 시작·쓰기 직전만은 던지면 막는 답을 준다(#1498) */
 export function terminalHookRoutes(handlers: TerminalGatewayHandlers): Record<`/${AgentHookEvent | 'ping'}` | '/v1/logs' | '/startup-check', (input: HookInput, meta?: HookMeta) => Promise<Record<string, unknown>>> {
   const routes = hookRoutes(handlers);
   // CLI의 훅 입력에는 대화 id(session_id)가 실린다(Claude Code는 모든 훅, Codex도 같은 이름). 텔레메트리와 ping은 훅 입력이 아니다
@@ -119,16 +129,30 @@ function hookRoutes(handlers: TerminalGatewayHandlers): Record<`/${AgentHookEven
     '/prompt': async (input, meta) => {
       // 요청 글을 읽지 못하면 읽기만 요청인지 알 수 없다. 보통 요청으로 열면 읽기만 약속이 풀린다: 보내지 않는다
       if (!readable(meta)) return answer('block', UNREADABLE_PROMPT_BLOCK);
-      const { blocked, note } = await handlers.prompt(input);
-      if (blocked) return answer('block', blocked);
-      return answer('prompt_note', note);
+      // 처리가 던지면 훅 서버는 5xx로 답하고 훅 스크립트는 5xx에 CLI를 막지 않는다: 한도 확인 없이 요청이 시작된다(#1498). 판정을 못 했으면 막는다
+      let outcome: { blocked?: string; note?: string };
+      try {
+        outcome = await handlers.prompt(input);
+      } catch (error) {
+        logJudgeFailure('요청 시작', error);
+        return answer('block', FAILED_PROMPT_BLOCK);
+      }
+      if (outcome.blocked) return answer('block', outcome.blocked);
+      return answer('prompt_note', outcome.note);
     },
     '/pre-tool': async (input, meta) => {
       // 본문을 읽지 못한 도구 호출은 `{}`(도구 이름 없음)로 판정하면 읽기 도구도 아니고 경로도 없어 카드 쓰기 범위를 지나 허용이 된다: 막는다
       if (!readable(meta)) return answer('pre_tool_deny', UNREADABLE_PRE_TOOL_DENY);
-      const { deny, message } = await handlers.preTool(input);
-      if (deny) return answer('pre_tool_deny', deny);
-      return answer('message', message);
+      // 요청 시작과 같다: 쓰기 범위 판정이 던졌으면 허용이 아니라 거절이다(#1498)
+      let outcome: Awaited<ReturnType<TerminalGatewayHandlers['preTool']>>;
+      try {
+        outcome = await handlers.preTool(input);
+      } catch (error) {
+        logJudgeFailure('쓰기 직전', error);
+        return answer('pre_tool_deny', FAILED_PRE_TOOL_DENY);
+      }
+      if (outcome.deny) return answer('pre_tool_deny', outcome.deny);
+      return answer('message', outcome.message);
     },
     '/stop': async (input) => {
       const { feedback, message } = await handlers.stop(input);
