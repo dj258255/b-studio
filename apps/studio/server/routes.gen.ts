@@ -49,7 +49,6 @@ export const routes: RouteEntry[] = [
   { pattern: "/api/sessions/[id]/export", load: () => import("../app/api/sessions/[id]/export/route") },
   { pattern: "/api/sessions/[id]/export/preview", load: () => import("../app/api/sessions/[id]/export/preview/route") },
   { pattern: "/api/sessions/[id]/handoff", load: () => import("../app/api/sessions/[id]/handoff/route") },
-  { pattern: "/api/sessions/[id]/messages", load: () => import("../app/api/sessions/[id]/messages/route") },
   { pattern: "/api/sessions/[id]/model", load: () => import("../app/api/sessions/[id]/model/route") },
   { pattern: "/api/sessions/[id]/preview-access", load: () => import("../app/api/sessions/[id]/preview-access/route") },
   { pattern: "/api/sessions/[id]/requirements", load: () => import("../app/api/sessions/[id]/requirements/route") },

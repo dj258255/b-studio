@@ -140,6 +140,8 @@ pnpm studio read "$id" --lines 40                             # 터미널 화면
 
 모델 호출 없이 둘러보려면 `pnpm studio --mode demo`로 띄웁니다. CLI로 바로 요청하려면 `pnpm studio agent examples/orders "<요청>"`을 씁니다.
 
+휴대폰에서는 Expo 앱(`apps/mobile`)으로 같은 와이파이의 세션 카드·터미널을 보고 키를 보냅니다. 설치와 쓰는 법은 [휴대폰 앱](docs/phone-app.md)에 있습니다(실제 기기 확인 전).
+
 계약을 깨는 요청(`--allow-breaking`)과 인증 방식은 [시작하기](docs/getting-started.md)에 정리했습니다.
 
 ## 작동 방식

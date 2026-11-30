@@ -49,7 +49,7 @@ export function collectHumanResolvedFindings(review: ReviewStateView | undefined
   return resolved;
 }
 
-/** 고침 요청(sendMessage) 한 번의 결과. 검증을 통과하지 못했거나 시간 안에 끝나지 않았으면 ok:false */
+/** 고침 요청 한 번의 결과. 검증을 통과하지 못했거나 시간 안에 끝나지 않았으면 ok:false */
 export type ReviewFixResult = { ok: true; checkpoint?: { sha: string; shortSha: string } } | { ok: false; error: string };
 
 /** sessions.ts가 세션 상태에 연결해 주는 실제 동작. 이 인터페이스만 맞으면 세션 없이도 라운드 진행을 검증할 수 있다 */

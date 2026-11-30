@@ -156,7 +156,7 @@ import { sessionFile, stateDirOf } from './session-store';
 import { agentRows, restoreAgentLedger } from './terminal-agents';
 import { authenticateModelProxyToken } from './model-proxy';
 import { ensureModelProxyListener } from './model-proxy-listener';
-import { cancelRun, createSession, getSnapshot, setTerminalCheckChanges, rememberedGitForTest, restoreCheckpoint, resumeSession, sendMessage, sessionCapabilities, sessionHistory, sessionTerminalActivity, sessionTerminalAgents, sessionTerminalTarget, setGitMemoryForTest, setTerminalBoard, setTerminalTaskContext, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
+import { cancelRun, createSession, getSnapshot, setTerminalCheckChanges, rememberedGitForTest, restoreCheckpoint, resumeSession, sessionCapabilities, sessionHistory, sessionTerminalActivity, sessionTerminalAgents, sessionTerminalTarget, setGitMemoryForTest, setTerminalBoard, setTerminalTaskContext, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
 const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
 
@@ -520,36 +520,7 @@ describe('터미널에서 온 요청은 게이트를 지나야 체크포인트�
   }, 30_000);
 });
 
-describe('터미널의 실행과 대화 창의 요청은 겹치지 않는다', () => {
-  it('터미널의 실행이 열려 있는 동안 대화 창의 요청은 받지 않는다', async () => {
-    const session = await open();
-    await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
-    expect(() => sendMessage(session.id, '다른 요청', { allowBreaking: false })).toThrow('이전 요청을 처리하는 중입니다');
-    await session.gateway.stop({ last_assistant_message: '끝' });
-    await stopSession(session.id);
-  }, 30_000);
-
-  it('대화 창의 요청이 도는 동안 터미널의 요청은 막고, 쓰기 직전의 도구도 거절한다', async () => {
-    const session = await open();
-    let release = (): void => {};
-    fake.holdWord = 'hold';
-    fake.hold = new Promise<void>((resolve) => (release = resolve));
-    const finished = new Promise<void>((resolve) => subscribe(session.id, (event) => event.type === 'run_finished' && resolve()));
-    // 대화 창의 요청이 서비스 안 명령에서 오래 머문다: 그동안 대화 창의 실행이 열려 있다
-    sendMessage(session.id, '빌드해줘', { allowBreaking: false, scriptedTurns: [{ toolCalls: [{ name: 'run_in_service', input: { service: 'api', command: ['hold'] } }] }, { text: '끝났습니다.' }] });
-    while (!fake.execCalls.some((command) => command.includes('hold'))) await new Promise((resolve) => setTimeout(resolve, 10));
-    const blocked = await session.gateway.prompt({ prompt: '터미널에서 보낸 요청' });
-    expect(blocked.blocked).toContain('앞선 요청을 처리하는 중입니다');
-    expect((await session.gateway.preTool({ tool_name: 'Write', tool_input: {} })).deny).toContain('앞선 요청을 처리하는 중입니다');
-    expect((await session.gateway.runTool('run_in_service', { service: 'api', command: ['ls'] })).ok).toBe(false);
-    expect(fake.execCalls).toEqual([['hold']]);
-    // 터미널의 실행은 열리지 않았다
-    expect(session.ofType('run_started').filter((event) => event.via === 'terminal')).toEqual([]);
-    release();
-    await finished;
-    await stopSession(session.id);
-  }, 30_000);
-
+describe('취소와 되돌리기 동안의 요청', () => {
   it('화면에서 취소하면 CLI에 멈추라고 알리고, 대화 창의 취소처럼 이번 실행의 변경을 되돌린다', async () => {
     const session = await open();
     const before = getSnapshot(session.id)!.checkpoints.length;
@@ -557,26 +528,12 @@ describe('터미널의 실행과 대화 창의 요청은 겹치지 않는다', (
     await write(session, 'api/src/Order.java', 'class Order { String memo; }\n');
     const runId = session.ofType('run_started')[0]!.runId;
 
-    // 되돌린 직후, 실행이 닫혔다는 알림이 나가기 전의 순간에 대화 창에서 요청을 보내 본다
-    const duringRevert: string[] = [];
-    subscribe(session.id, (event) => {
-      if (event.type !== 'reverted') return;
-      try {
-        sendMessage(session.id, '끼어드는 요청', { allowBreaking: false, scriptedTurns: [{ text: '네' }] });
-        duringRevert.push('받았다');
-      } catch (error) {
-        duringRevert.push(error instanceof Error ? error.message : String(error));
-      }
-    });
-
     cancelRun(session.id, runId);
     expect(fake.interrupts).toEqual([session.id]);
     // 되돌리는 동안에는 실행이 걸려 있어 다른 요청이 끼어들지 못한다
-    expect(() => sendMessage(session.id, '다른 요청', { allowBreaking: false })).toThrow('이전 요청을 처리하는 중입니다');
     expect((await session.gateway.prompt({ prompt: '끼어드는 요청' })).blocked).toContain('앞선 요청을 처리하는 중입니다');
     const [finished] = await finishedRuns(session, 1);
     expect(finished).toMatchObject({ runId, status: 'cancelled', summary: '요청을 취소하고 바뀐 파일 1개를 되돌렸습니다' });
-    expect(duringRevert).toEqual(['이전 요청을 처리하는 중입니다']);
     expect(getSnapshot(session.id)!.running).toBe(false);
     expect(getSnapshot(session.id)!.checkpoints).toHaveLength(before);
     expect(await fileOf(session)).toBe(ORIGINAL);
@@ -584,8 +541,6 @@ describe('터미널의 실행과 대화 창의 요청은 겹치지 않는다', (
     // 닫힌 실행의 턴이 늦게 끝나도 체크포인트는 생기지 않는다
     expect(await session.gateway.stop({ last_assistant_message: '끝' })).toEqual({});
     expect(getSnapshot(session.id)!.checkpoints).toHaveLength(before);
-    // 대화 창은 다시 요청을 받는다
-    expect(() => sendMessage(session.id, '다른 요청', { allowBreaking: false, scriptedTurns: [{ text: '네' }] })).not.toThrow();
     await stopSession(session.id);
   }, 30_000);
 });
@@ -800,7 +755,7 @@ describe('통과하지 못한 실행의 변경은 남지 않는다 (다음 실�
     await stopSession(session.id);
   }, 60_000);
 
-  it('터미널에서 막힌 변경은 대화 창의 요청으로 넘어가지 않는다(남아 있지 않다)', async () => {
+  it('터미널에서 막힌 변경은 다음 요청으로 넘어가지 않는다(남아 있지 않다)', async () => {
     const session = await open();
     const before = getSnapshot(session.id)!.checkpoints.length;
     await session.gateway.prompt({ prompt: '주문 응답에서 memo를 빼줘' });
@@ -812,10 +767,10 @@ describe('통과하지 못한 실행의 변경은 남지 않는다 (다음 실�
     service.doc = contractWith(['id', 'memo']);
     expect(session.ofType('run_finished')).toMatchObject([{ status: 'failed' }]);
 
-    // 대화 창에서 아무 요청이나 보낸다. 남은 변경이 있었다면 "실행 전부터 있던 변경"으로 게이트에 들어가 체크포인트가 됐을 것이다
-    const finished = new Promise<Extract<StudioEvent, { type: 'run_finished' }>>((resolve) => subscribe(session.id, (event) => event.type === 'run_finished' && event.runId !== session.ofType('run_started')[0]!.runId && resolve(event)));
-    sendMessage(session.id, '마무리해줘', { allowBreaking: false, scriptedTurns: [{ text: '마무리했습니다.' }] });
-    expect((await finished).status).toBe('done');
+    // 다음 요청을 터미널로 보낸다. 남은 변경이 있었다면 "실행 전부터 있던 변경"으로 게이트에 들어가 체크포인트가 됐을 것이다
+    await session.gateway.prompt({ prompt: '마무리해줘' });
+    await session.gateway.stop({ last_assistant_message: '마무리했습니다.' });
+    expect(session.ofType('run_finished')).toMatchObject([{ status: 'failed' }, { status: 'done' }]);
     expect(getSnapshot(session.id)!.checkpoints).toHaveLength(before);
     expect(await git(session, 'log', '--oneline', '-S', 'memo 없음')).toBe('');
     await stopSession(session.id);

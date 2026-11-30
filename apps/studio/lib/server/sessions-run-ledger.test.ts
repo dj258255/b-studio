@@ -61,7 +61,9 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { createSession, getSnapshot, sendMessage, stopSession, subscribe } from './sessions';
+vi.mock('./session-terminal', async () => (await import('./test-support/session-terminal-stub')).sessionTerminalStub());
+
+import { createSession, getSnapshot, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
 let root: string;
 const saved = {
@@ -129,12 +131,12 @@ async function waitFor<T>(predicate: () => T | undefined, timeoutMs = 10_000): P
   }
 }
 
-const doneTurn = [{ text: '아무것도 바꾸지 않았습니다.' }];
-
 async function startedEvent(id: string, request: string): Promise<Extract<StudioEvent, { type: 'run_started' }>> {
   const events: StudioEvent[] = [];
   const unsubscribe = subscribe(id, (event) => events.push(event));
-  sendMessage(id, request, { allowBreaking: false, scriptedTurns: doneTurn });
+  const gateway = terminalGatewayHandlersForTest(id);
+  await gateway.prompt({ prompt: request });
+  await gateway.stop({ last_assistant_message: '아무것도 바꾸지 않았습니다.' });
   // 구독은 지난 기록부터 다시 보내므로 이 요청의 실행을 글로 찾는다
   const started = await waitFor(() => events.find((event): event is Extract<StudioEvent, { type: 'run_started' }> => event.type === 'run_started' && event.request === request));
   await waitFor(() => events.find((event) => event.type === 'run_finished' && event.runId === started.runId));
@@ -150,9 +152,7 @@ describe('실행 기록의 AI·작업 종류(#821)', () => {
     expect(await waitForReady(id)).toBe('ready');
 
     const plain = await startedEvent(id, '버튼 글자를 바꿔 줘');
-    expect(plain).toMatchObject({ backend: 'api', taskKind: { complexity: 'simple', risk: 'normal' } });
-    // 대본 실행은 실제 모델을 고르지 않는다. 모르는 모델을 지어내지 않는다
-    expect(plain.model).toBeUndefined();
+    expect(plain).toMatchObject({ backend: 'claude-code', taskKind: { complexity: 'simple', risk: 'normal' } });
 
     const risky = await startedEvent(id, '결제 완료 화면을 만들어 줘');
     expect(risky.taskKind).toEqual({ complexity: 'simple', risk: 'high' });

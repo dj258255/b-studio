@@ -122,6 +122,27 @@ describe('send: Enter 확인', () => {
     expect(session.inputs.filter((entry) => entry === '\r')).toHaveLength(2);
   });
 
+  it('첫 Enter 뒤 세션이 권한 창으로 넘어가면(이미 작업 중이었어도) 반응으로 치고 Enter를 다시 보내지 않는다', async () => {
+    studio.options.dropEnters = 1;
+    const session = studio.addSession({ state: 'working', workingSince: '2026-11-30T00:00:00.000Z' });
+    studio.options.onDroppedEnter = (target) => setTimeout(() => studio.touch(target.item.id, { terminal: { cli: 'up', waiting: 'permission' } }), 60);
+    const result = await run(['send', session.item.id, '진행해', '--json']);
+    expect(result.code).toBe(EXIT.ok);
+    expect(JSON.parse(result.out[0]!)).toMatchObject({ confirmed: true, retried: false });
+    expect(session.inputs.filter((entry) => entry === '\r')).toHaveLength(1);
+  });
+
+  it('첫 Enter에 반응이 없고 그 뒤 CLI가 사라졌으면 Enter를 다시 보내지 않고 이유와 함께 끝낸다', async () => {
+    studio.options.dropEnters = 1;
+    const session = studio.addSession();
+    studio.options.onDroppedEnter = (target) => setTimeout(() => studio.touch(target.item.id, { terminal: { cli: 'down' } }), 60);
+    const result = await run(['send', session.item.id, '다시', '--json']);
+    expect(result.code).toBe(EXIT.failed);
+    expect(JSON.parse(result.out[0]!)).toMatchObject({ ok: false, confirmed: false, retried: false });
+    expect(result.out.join('\n')).toContain('다시 보내지 않았습니다');
+    expect(session.inputs.filter((entry) => entry === '\r')).toHaveLength(1);
+  });
+
   it('글 안의 붙여넣기 표지와 ESC는 지워서 보낸다(붙여넣기를 일찍 끝내거나 키가 되지 못하게)', async () => {
     const session = studio.addSession();
     await run(['send', session.item.id, 'a\x1b[201~b\x1b[Dc']);

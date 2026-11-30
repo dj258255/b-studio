@@ -17,7 +17,6 @@ import { normalizer, type Normalizer } from './normalize';
  * 서버 주소(origin)만 바꾸면 같은 시나리오를 다른 서버(나중의 Rust 서버)에 돌릴 수 있도록, 서버를 띄우는 일(`Target`)과 시나리오를 모는 일(`Driver`)을 나눴다.
  */
 const execFileAsync = promisify(execFile);
-const FIXTURES = path.join(repoRoot, 'packages/agent/src/fixtures');
 
 export interface DockerRule {
   /** docker 인자(compose 공통 옵션을 뗀 하위 명령)의 부분열. 예: ['compose', 'up'] */
@@ -41,8 +40,6 @@ export interface DockerScenario {
 export interface WorldOptions {
   /** 프로젝트(git 저장소) 파일. 기본은 최소 프로젝트 하나 */
   files?: Record<string, string>;
-  /** 가짜 CLI 시나리오(packages/agent/src/fake-claude-cli.ts의 FakeCliScenario) */
-  claude?: Record<string, unknown>;
   docker?: DockerScenario;
   /** 세션 터미널(실험 기능) 경로: `claude`가 PTY 안에서 입력을 기다리는 가짜가 되고, 서버가 터미널을 열 수 있게 환경을 켠다 */
   terminal?: boolean;
@@ -220,9 +217,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
   if (options.agentCli) {
     await writeFile(path.join(binDir, 'claude-agent-script.json'), JSON.stringify(options.agentCli));
     await wrap('claude', path.join(import.meta.dirname, 'fake-claude-agent.mjs'), [path.join(binDir, 'claude-terminal.jsonl'), path.join(binDir, 'claude-agent.jsonl'), path.join(binDir, 'claude-agent-script.json')]);
-  } else if (options.terminal) await wrap('claude', path.join(import.meta.dirname, 'fake-claude-terminal.mjs'), [path.join(binDir, 'claude-terminal.jsonl')]);
-  else await wrap('claude', path.join(FIXTURES, 'fake-claude-cli.mjs'), [path.join(binDir, 'claude-scenario.json'), path.join(binDir, 'claude-log')]);
-  await writeFile(path.join(binDir, 'claude-scenario.json'), JSON.stringify(options.claude ?? {}));
+  } else await wrap('claude', path.join(import.meta.dirname, 'fake-claude-terminal.mjs'), [path.join(binDir, 'claude-terminal.jsonl')]);
 
   const ready = await startReadyServer();
   const writeDocker = (scenario: DockerScenario) => writeFile(path.join(binDir, 'docker-scenario.json'), JSON.stringify({ readyPort: ready.port, ...scenario }));

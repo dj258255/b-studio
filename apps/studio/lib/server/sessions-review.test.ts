@@ -343,7 +343,7 @@ describe('PR 자동 리뷰 라운드(ADR-074)', () => {
     const review = getSnapshot(id)!.review!;
     expect(review.rounds.map((round) => round.status)).toEqual(['fix_failed']);
     expect(review.rounds[0]!.error).toBe(fake.fixBlock);
-    // 터미널로 보내지 않았고, 채팅식 sendMessage 길도 없다
+    // 터미널로 보내지 않았고, 채팅식 길도 없다
     expect(fake.fixRequests).toHaveLength(0);
 
     await stopSession(id).catch(() => {});

@@ -201,7 +201,7 @@ const TERMINAL_STOPPED: &str = "[b-studio] 중지하는 중이거나 중지된 �
 const DELETE_BUSY: &str = "실행 중인 세션은 지울 수 없습니다. 먼저 샌드박스를 중지한 뒤 지우세요";
 
 impl SessionState {
-    /// 요청(대화 창)을 받을 수 있는가. 옛 `sendMessage`의 앞 세 검사와 같은 순서: 상태 → 바쁨 → 올리는 중. 그 뒤에 멈추는 중(새 검사)
+    /// 요청(대화 창)을 받을 수 있는가. 옛 채팅식 요청의 앞 세 검사와 같은 순서: 상태 → 바쁨 → 올리는 중. 그 뒤에 멈추는 중(새 검사)
     pub fn check_run(&self) -> Result<(), Fail> {
         run_check(&self.lock())
     }

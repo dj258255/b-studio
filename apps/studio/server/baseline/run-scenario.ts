@@ -65,12 +65,6 @@ export async function runScenario(scenario: Scenario, startTarget: (world: World
         // 커밋 id는 실행마다 달라 남기지 않는다(메시지와 개수만)
         live.observe(step, 'disk', { commits: disk.commits.map((commit) => commit.message), status: disk.status, files: disk.files });
       },
-      send: async (sessionId: string, text: string, extra: Record<string, unknown> = {}) => {
-        const sent = await live.call('메시지 보내기', 'POST', `/api/sessions/${sessionId}/messages`, { text, ...extra });
-        if (sent.status !== 202) throw new Error(`메시지를 보내지 못했습니다: ${sent.status} ${JSON.stringify(sent.body)}`);
-        const runId = (sent.body as { runId: string }).runId;
-        return live.waitFor('run_finished', (event) => event.type === 'run_finished' && event.runId === runId, 120_000);
-      },
     };
     await scenario.run(ctx);
     if (!session) throw new Error('시나리오가 세션을 만들지 않았습니다');

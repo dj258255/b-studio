@@ -68,7 +68,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { bootSession, createSession, getSnapshot, sendMessage, stopSession, subscribe } from './sessions';
+import { bootSession, createSession, getSnapshot, stopSession, subscribe } from './sessions';
 
 let root: string;
 const saved = { mode: process.env.B_STUDIO_MODE, backend: process.env.B_STUDIO_BACKENDS, sessions: process.env.B_STUDIO_SESSIONS_DIR };
@@ -191,48 +191,4 @@ describe('샌드박스 지연 기동', () => {
     await stopSession(created).catch(() => {});
   });
 
-  it('idle 세션에 읽기만 하는 요청을 보내면 샌드박스를 켜지 않고 끝난다', async () => {
-    const created = (await createSession('lazyproj', 'kim', 'copy', { boot: 'on-demand' })).id;
-    const finished = new Promise<string>((resolve) => {
-      const unsubscribe = subscribe(created, (event) => {
-        if (event.type === 'run_finished') {
-          unsubscribe();
-          resolve(event.status);
-        }
-      });
-    });
-
-    // 대본 모델로 도구 없이 답만 한다(파일도 샌드박스도 건드리지 않는다)
-    sendMessage(created, '이 프로젝트는 뭐야?', { allowBreaking: false, intent: 'ask', scriptedTurns: [{ text: '주문 API 프로젝트입니다.' }] });
-
-    expect(await finished).toBe('done');
-    expect(fake.startCalls).toBe(0);
-    expect(getSnapshot(created)?.status).toBe('idle');
-    await stopSession(created).catch(() => {});
-  });
-
-  it('만들기 요청이라도 파일을 바꾸지 않으면 샌드박스 없이 끝난다(체크포인트도 새로 만들지 않는다)', async () => {
-    const created = (await createSession('lazyproj', 'kim', 'copy', { boot: 'on-demand' })).id;
-    const finished = new Promise<string>((resolve) => {
-      const unsubscribe = subscribe(created, (event) => {
-        if (event.type === 'run_finished') {
-          unsubscribe();
-          resolve(event.status);
-        }
-      });
-    });
-
-    // 도구는 작업 공간만 읽고(read_file) 턴을 끝낸다 → 게이트도 샌드박스도 필요 없다
-    sendMessage(created, '구조만 훑어보고 알려줘', {
-      allowBreaking: false,
-      scriptedTurns: [{ toolCalls: [{ name: 'read_file', input: { path: 'api/src/Order.java' } }] }, { text: '구조를 확인했습니다.' }],
-    });
-
-    expect(await finished).toBe('done');
-    expect(fake.startCalls).toBe(0);
-    expect(getSnapshot(created)?.status).toBe('idle');
-    // 세션 시작 체크포인트 하나뿐이다(바뀐 것이 없어 체크포인트를 만들지 않았다)
-    expect(getSnapshot(created)?.checkpoints).toHaveLength(1);
-    await stopSession(created).catch(() => {});
-  });
 });

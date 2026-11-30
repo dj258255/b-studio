@@ -4,7 +4,7 @@ import { expect } from 'vitest';
 import { getSnapshot, openTerminalRunId, sessionTerminalTarget, subscribe, terminalGatewayHandlersForTest } from '../sessions';
 
 /**
- * 채팅 경로(`sendMessage`)를 쓰지 않고 체크포인트·실행 결과를 만드는 시험 도우미(이슈 #1392).
+ * 채팅 경로를 쓰지 않고 체크포인트·실행 결과를 만드는 시험 도우미(이슈 #1392).
  * 세션 터미널의 CLI가 하는 일은 훅을 부르는 것과 작업 복사본의 파일을 고치는 것이다. 이 도우미가 그 둘을 대신한다.
  * 작업 복사본·체크포인트·게이트·되돌리기는 실제 sessions.ts 코드가 돈다(시험 파일이 샌드박스와 `./session-terminal`만 가짜로 바꾼다).
  *
@@ -69,7 +69,7 @@ export async function completeTerminalRun(id: string, prompt: string, files: Rec
 export type TerminalStep = { write: Record<string, string> } | { stop: string };
 
 /**
- * 채팅 대본(`scriptedTurns`)이 하던 "파일을 쓰고, 끝냈다고 말하고, 게이트가 돌려보내면 다시 고친다"를 터미널 경로로 한다.
+ * 옛 채팅 대본이 하던 "파일을 쓰고, 끝냈다고 말하고, 게이트가 돌려보내면 다시 고친다"를 터미널 경로로 한다.
  * 요청을 보내고(prompt) 걸음을 차례로 한다. `stop` 걸음의 Stop 훅이 피드백 없이 답하면(통과) 실행이 끝난 것이므로 남은 걸음은 하지 않는다.
  * 쓰기는 PreToolUse 훅을 거친다(훅이 막은 쓰기는 시험이 잘못 짜인 것이므로 던진다)
  */

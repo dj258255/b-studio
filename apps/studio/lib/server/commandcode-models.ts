@@ -93,11 +93,6 @@ export function checkCommandCodeModelId(input: { modelId?: string; models?: read
   return { ok: true, modelId: id, warning: '모델 목록을 불러오지 못해 id 형식만 확인했습니다' };
 }
 
-/** 세션 모델 우선순위: 세션에서 고른 모델 → `B_STUDIO_CMD_MODEL` → 없음(계정 기본) */
-export function resolveCommandCodeModel(selected: string | undefined, envModel: string | undefined): string | undefined {
-  return selected?.trim() || envModel?.trim() || undefined;
-}
-
 /**
  * 라우트가 사용자 입력 `modelId`를 검증한다. 목록을 못 불러오면 형식만 보고 경고만 남긴다.
  * 검증에 실패하면 `StudioError(400)`을 던져 세션을 만들지 않는다.
