@@ -345,7 +345,6 @@ import { cachedRepositoryToken, localFolderAllowed, resolveRepositoryToken } fro
 import { commandCodeTerminalReason, geminiTerminalReason, openCodeTerminalReason, sessionTerminalAllowed, terminalClosedMessage, terminalHomeUser } from './terminal-allowed';
 import { noteModReloading, noteModStarted } from './session-terminal-mod';
 import { collectHumanResolvedFindings, runReviewRounds, type ReviewFixResult, type ReviewRoundDeps } from './review-round';
-import { SteeringQueue } from './steering';
 import { walkFiles } from './code-files';
 import { readServicePackageJson, serviceHasPomXml, walkServiceAndIncludedTestFiles } from './test-files';
 import { CONTAINER_WORKSPACE_ROOT } from './project-detect';
@@ -427,11 +426,6 @@ interface ActiveRun {
   answersQuestion?: boolean;
   /** 한도로 멈췄을 때 어느 한도인지. `usage_unreadable`은 사람별 사용량 파일을 읽을 수 없어 한도를 판정하지 못했다는 뜻이다 */
   limitKind?: 'session' | 'user' | 'usage_unreadable';
-  /**
-   * 실행 중 지시 큐. 사람이 보는 단일 세션이 이 실행을 시작했을 때만 있다(작업 분해 레인·플릿은 없다).
-   * 러너가 다음 모델 호출 직전에 꺼내 가고, 남은 지시는 실행이 끝날 때 버림으로 기록한다
-   */
-  steering?: SteeringQueue;
   /** 세션 터미널에서 시작한 실행이면 그 상태(#673). 러너가 아니라 CLI의 훅이 시작과 끝을 알린다 */
   terminal?: TerminalRunState;
   /**
@@ -1304,40 +1298,6 @@ export function cancelRun(id: string, runId: string): void {
   run.cancel.abort(new DOMException('요청을 취소했습니다', 'AbortError'));
   // 터미널에서 시작한 실행이면 CLI에도 멈추라고 알린다(Esc). 실행을 닫는 일은 중단 신호를 듣는 쪽이 한다
   if (run.terminal) interruptSessionTerminal(id);
-}
-
-/**
- * 에이전트의 제안(propose_mode)을 받아 요청을 나눠서 병렬·여러 명 비교로 넘겼다고 남긴다(ADR-068).
- * 넘기기 자체(비교·계획 만들기)는 화면이 기존 API로 하고, 여기서는 질문 카드를 치우고 대화에 넘긴 곳을 남긴다.
- * 제안이 없는 질문이거나 다른 질문이면 거부한다(늦게 온 요청이 새 질문을 치우지 않게)
- */
-export function recordHandoff(id: string, input: { runId: string; to: 'split' | 'fleet'; href: string }): SessionSnapshot {
-  const session = requireSession(id);
-  const pending = session.snapshot.pendingQuestion;
-  if (!pending?.proposal || pending.runId !== input.runId) throw new StudioError(409, '넘길 제안이 없습니다');
-  if (pending.proposal.mode !== input.to) throw new StudioError(409, '제안한 방식과 다릅니다');
-  if (!/^\/(fleets|task-plans)\?id=[\w%-]+$/.test(input.href)) throw new StudioError(400, '넘긴 곳 주소가 올바르지 않습니다');
-  session.snapshot.pendingQuestion = undefined;
-  emit(session, { type: 'question_dismissed', runId: input.runId, to: input.to, href: input.href });
-  return session.snapshot;
-}
-
-/**
- * 실행 중인 요청에 진행 중 지시를 넣는다. 러너가 다음 모델 호출(또는 다음 턴)에 대화로 넣는다.
- * 지금 하던 도구 호출을 끊지 않는다. 사람이 보는 단일 세션(steering 큐가 있는 실행)만 받는다.
- */
-export function steerRun(id: string, text: string): { runId: string } {
-  const session = requireSession(id);
-  if (session.snapshot.mode === 'demo') throw new StudioError(409, '이 모드는 실행 중 지시를 지원하지 않습니다');
-  const runId = session.life.claims.steerTarget();
-  const run = session.run;
-  if (!run || run.id !== runId) throw new StudioError(409, '실행 중이 아닙니다. 새 요청으로 보내세요');
-  if (!run.steering) throw new StudioError(409, '이 실행은 진행 중 지시를 받지 않습니다');
-  const directive = text.trim();
-  if (!directive) throw new StudioError(400, '지시 내용을 입력하세요');
-  run.steering.push(directive);
-  emit(session, { type: 'steer_queued', runId: run.id, text: directive });
-  return { runId: run.id };
 }
 
 export async function stopSession(id: string): Promise<SessionSnapshot> {

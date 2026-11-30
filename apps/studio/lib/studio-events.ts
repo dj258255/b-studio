@@ -342,7 +342,6 @@ export type StudioEvent =
   /** 에이전트가 만들기 전에 선택지로 되물었다. 실행은 이 질문을 남기고 끝난다. 사용자가 답을 다음 요청으로 보낸다 */
   | { type: 'question'; runId: string; question: string; options: string[]; allowOther: boolean; proposal?: { mode: 'split' | 'fleet'; request: string } }
   /** 사람이 제안을 받아 다른 방식으로 넘겼다. 대화를 이어 가지 않고 질문 카드만 치운다(ADR-068) */
-  | { type: 'question_dismissed'; runId: string; to: 'split' | 'fleet'; href: string }
   | { type: 'log'; service: string; text: string; at: string }
   /** 몇 초마다 온다. 기록에 쌓지 않고 스냅샷의 최신 값만 바꾼다 */
   | { type: 'usage'; at: string; services: ServiceUsage[] }
@@ -385,10 +384,6 @@ export type StudioEvent =
   /** 계획-실행 분리(ADR-075). 실행 전에 계획 모델이 쓴 짧은 계획. 화면은 "계획(모델명)" 접기 블록으로 보여준다 */
   | { type: 'plan_brief'; runId: string; model: string; text: string; usage: AgentUsage; durationMs: number }
   | { type: 'agent'; runId: string; event: Exclude<AgentEvent, { type: 'tokens' }> }
-  /** 실행 중 보낸 지시를 큐에 넣었다. 러너가 이어서 쓰면 agent 이벤트 steer_applied로 온다 */
-  | { type: 'steer_queued'; runId: string; text: string }
-  /** 실행이 끝났는데 적용되지 못한 지시. 화면에서 다시 보내라고 알린다 */
-  | { type: 'steer_dropped'; runId: string; texts: string[] }
   /** API 키 모드는 모델 응답마다, 로컬 로그인 계정 모드는 턴을 끝낼 때마다 온다. 세션 합계를 함께 보내 기록을 다시 재생해도 두 번 더하지 않는다 */
   | { type: 'tokens'; runId: string; usage: AgentUsage; sessionTokens: AgentUsage }
   /** reason이 없으면 사용자가 취소했다 */
