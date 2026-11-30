@@ -525,6 +525,12 @@ fn is_public_path(pathname: &str) -> bool {
     pathname.strip_prefix("/api/task-plans/").and_then(|rest| rest.strip_suffix("/board/mcp")).is_some_and(|plan| !plan.is_empty() && !plan.contains('/'))
 }
 
+/// 모델 프록시 경로(컨테이너의 자체 CLI가 부른다, apps/studio/lib/server/model-proxy-config.ts의 `MODEL_PROXY_PATH`). 사용자 로그인이 없는 컨테이너에서 오므로
+/// 이 경로 하나만, 운영자가 `B_STUDIO_MODEL_PROXY`를 정확히 `1`로 켠 서버에서만 통과시킨다. 인증은 Node 라우트가 세션 토큰으로 한다(TS의 `decideRequest`와 같은 규칙)
+fn is_model_proxy_path(pathname: &str, env: &Env) -> bool {
+    pathname == "/api/model-proxy/v1/messages" && env.get("B_STUDIO_MODEL_PROXY").map(js_trim) == Some("1")
+}
+
 /// Node의 `http.METHODS`에서 CONNECT·TRACE(`new Request`가 던진다)를 뺀 것. 나머지는 llhttp가 400으로 거절해 판단까지 오지 않는다
 const METHODS: [&str; 32] = [
     "ACL", "BIND", "CHECKOUT", "COPY", "DELETE", "GET", "HEAD", "LINK", "LOCK", "M-SEARCH", "MERGE", "MKACTIVITY", "MKCALENDAR", "MKCOL", "MOVE", "NOTIFY", "OPTIONS", "PATCH", "POST", "PROPFIND", "PROPPATCH", "PURGE", "PUT", "QUERY", "REBIND", "REPORT",
@@ -597,7 +603,7 @@ pub fn decide(request: &RequestView, env: &Env, now_ms: f64, load_revocations: &
         return reject(403, "다른 출처에서 보낸 요청은 받지 않습니다", api);
     }
 
-    if is_public_path(&pathname) {
+    if is_public_path(&pathname) || is_model_proxy_path(&pathname, env) {
         return Decision::Pass;
     }
 
@@ -837,6 +843,20 @@ mod tests {
     fn 호스트_이름은_포트와_대괄호를_정리한다() {
         for (host, expected) in [("Localhost:3000", "localhost"), ("[::1]:3000", "[::1]"), ("[::1", ""), ("a:1:2", "a:1"), ("a:", "a:"), ("a:x", "a:x"), ("  127.0.0.1 ", "127.0.0.1"), ("a:٣", "a:٣")] {
             assert_eq!(request_host_name(&headers(&[("host", host)])), expected, "{host:?}");
+        }
+    }
+
+    #[test]
+    fn 모델_프록시_경로는_스위치를_켠_서버에서_그_경로_하나만_받는다() {
+        let on = Env::from_pairs([("B_STUDIO_MODEL_PROXY", "1")]);
+        let off = Env::default();
+        assert!(is_model_proxy_path("/api/model-proxy/v1/messages", &on));
+        assert!(!is_model_proxy_path("/api/model-proxy/v1/messages", &off));
+        for value in ["true", "0", "yes", ""] {
+            assert!(!is_model_proxy_path("/api/model-proxy/v1/messages", &Env::from_pairs([("B_STUDIO_MODEL_PROXY", value)])), "{value:?}");
+        }
+        for path in ["/api/model-proxy/v1/messages/", "/api/model-proxy/v1", "/api/model-proxy/v1/models", "/api/model-proxy/v1/messages/x", "/api/model-proxy", "/api/sessions"] {
+            assert!(!is_model_proxy_path(path, &on), "{path}");
         }
     }
 

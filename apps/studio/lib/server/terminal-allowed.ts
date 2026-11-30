@@ -5,6 +5,7 @@
 import { experimentalEnabled } from '@b-studio/agent';
 import { authConfig } from './auth';
 import { StudioError } from './errors';
+import { modelProxyReady, modelProxyResolution } from './model-proxy-config';
 
 export type TerminalMode = 'container' | 'host';
 
@@ -77,11 +78,21 @@ export function terminalClosedMessage(env: Record<string, string | undefined> = 
 }
 
 /**
- * 컨테이너 방식 터미널이 띄울 수 있는 백엔드(허용 목록, ADR-245): claude-code(홈 볼륨에 설치)와 codex(에이전트 이미지)뿐이다.
- * api(자체 CLI)는 모델 키를 에이전트가 읽을 수 있는 자리에 둘 수밖에 없어 닫고, 모르는 이름도 거짓이다. 시험이 session-terminal을 통째로 가짜로 바꾸므로 이 모듈에 둔다
+ * 컨테이너 방식 터미널이 띄울 수 있는 백엔드(허용 목록, ADR-245): claude-code(홈 볼륨에 설치)와 codex(에이전트 이미지), 그리고 **모델 프록시가 설정됐을 때만** api(자체 CLI, 에이전트 이미지)다.
+ * api는 모델 키를 컨테이너에 두지 않는다: 컨테이너의 자체 CLI는 이 서버의 프록시(세션 토큰으로만 통한다)로 요청하고, 서버가 서버 설정의 키를 붙인다(model-proxy.ts).
+ * 프록시 설정(스위치·상류·키·모델 허용 목록·컨테이너 주소)이 하나라도 빠지거나 틀리면 닫고, 모르는 이름도 거짓이다. 인증을 켠 서버 방식과 개인 PC 컨테이너 방식(실험)에 같은 규칙이다.
+ * 시험이 session-terminal을 통째로 가짜로 바꾸므로 이 모듈에 둔다
  */
-export function containerRunnableBackend(backend: string): boolean {
+export function containerRunnableBackend(backend: string, env: Record<string, string | undefined> = process.env): boolean {
+  if (backend === 'api') return modelProxyReady(env);
   return backend === 'claude-code' || backend === 'codex';
+}
+
+/** 컨테이너 방식이 api 세션을 띄우지 못하는 까닭. 띄울 수 있으면 undefined다(`containerRunnableBackend('api')`와 같은 판정) */
+export function containerApiRefusal(env: Record<string, string | undefined> = process.env): string | undefined {
+  const resolution = modelProxyResolution(env);
+  if (resolution.ready) return undefined;
+  return `컨테이너 방식 터미널은 모델 프록시를 설정하기 전에는 api 세션을 띄우지 못합니다(${resolution.reason}). 운영자가 B_STUDIO_MODEL_PROXY=1과 상류 주소·키·모델 목록을 정하세요`;
 }
 
 /**

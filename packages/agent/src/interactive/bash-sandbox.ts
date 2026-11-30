@@ -23,6 +23,11 @@ export interface BashSandboxOptions {
   platform?: NodeJS.Platform;
   /** 시험이 바꾼다: 샌드박스를 끄면 true. 운영 코드는 쓰지 않는다 */
   disabled?: boolean;
+  /**
+   * Linux에서 bwrap을 쓸 수 없어 감싸지 못할 때 알릴 글(기본은 UNSANDBOXED_NOTICE). 컨테이너 안의 자체 CLI가 준다 —
+   * 컨테이너(읽기 전용 루트, 권한 없음)가 쓰기를 가두므로 "작업 폴더 밖에도 쓸 수 있다"는 기본 문구가 틀리기 때문이다. 알리는 글만 바꾼다: 감싸는 동작(macOS는 거절, bwrap이 되면 감싼다)은 그대로다
+   */
+  unsandboxedNotice?: string;
   /** 시험이 바꾼다: 계획을 직접 정한다(진짜 bwrap 없이 정리 동작을 시험한다). 운영 코드는 쓰지 않는다 */
   planOverride?: (command: string, cwd: string) => SandboxPlan;
 }
@@ -292,7 +297,7 @@ export function planSandbox(command: string, cwd: string, options: BashSandboxOp
       throw error;
     }
   }
-  return { kind: 'unsandboxed', notice: UNSANDBOXED_NOTICE };
+  return { kind: 'unsandboxed', notice: options.unsandboxedNotice ?? UNSANDBOXED_NOTICE };
 }
 
 /** 세션 시작 때 화면에 알릴 글(가둘 수 없는 환경이면). 가둘 수 있으면 null */

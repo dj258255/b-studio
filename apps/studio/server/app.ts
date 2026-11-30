@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { decideRequest, PROXY_SECRET_HEADER, SESSION_COOKIE, USER_HEADER } from '@/lib/server/auth';
 import { readRevocations } from '@/lib/server/auth-state';
 import { cookieValue } from '@/lib/server/cookies';
+import { MODEL_PROXY_MAX_REQUEST_BYTES, MODEL_PROXY_PATH } from '@/lib/server/model-proxy-config';
 import { BodyTooLargeError, toWebRequest, writeWebResponse } from './http';
 import { compileRoutes, matchRoute, type RouteEntry, type RouteModule } from './router';
 
@@ -28,6 +29,19 @@ export interface StudioHandlerOptions {
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return Response.json(body, { status, headers });
+}
+
+/**
+ * 요청 경로별 본문 한도. 모델 프록시 경로는 본문을 읽기 **전에** 더 작은 한도로 자른다(읽은 뒤에 보면 한도가 막아 주지 않는다).
+ * 경로를 읽지 못하면 기본 한도다 — 프록시 라우트가 같은 한도를 한 번 더 확인한다
+ */
+function bodyLimitFor(req: IncomingMessage, maxBodyBytes: number): number {
+  try {
+    const pathname = new URL(req.url ?? '/', `http://${req.headers.host ?? '127.0.0.1'}`).pathname;
+    return pathname === MODEL_PROXY_PATH ? Math.min(maxBodyBytes, MODEL_PROXY_MAX_REQUEST_BYTES) : maxBodyBytes;
+  } catch {
+    return maxBodyBytes;
+  }
 }
 
 function allowedMethods(module: RouteModule): string[] {
@@ -94,7 +108,7 @@ export function createStudioHandler(options: StudioHandlerOptions): (req: Incomi
   const respond = async (req: IncomingMessage, signal: AbortSignal): Promise<Response> => {
     let request: Request;
     try {
-      request = await toWebRequest(req, { maxBodyBytes, signal });
+      request = await toWebRequest(req, { maxBodyBytes: bodyLimitFor(req, maxBodyBytes), signal });
     } catch (error) {
       if (error instanceof BodyTooLargeError) return json(413, { error: '요청 본문이 너무 큽니다' });
       throw error;

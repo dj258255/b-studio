@@ -154,6 +154,7 @@ vi.mock('./session-terminal', () => ({
 
 import { sessionFile, stateDirOf } from './session-store';
 import { agentRows, restoreAgentLedger } from './terminal-agents';
+import { authenticateModelProxyToken } from './model-proxy';
 import { cancelRun, createSession, getSnapshot, setTerminalCheckChanges, rememberedGitForTest, restoreCheckpoint, resumeSession, sendMessage, sessionCapabilities, sessionHistory, sessionTerminalActivity, sessionTerminalAgents, sessionTerminalTarget, setGitMemoryForTest, setTerminalBoard, setTerminalTaskContext, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
 const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
@@ -2790,6 +2791,56 @@ describe('Codex 터미널(#825)', () => {
       expect(sessionTerminalTarget(session.id).selfAgent).toBeUndefined();
       await stopSession(session.id);
     }, 30_000);
+
+    describe('컨테이너 방식은 모델 프록시를 설정했을 때만 자체 CLI를 띄운다(키 없이, 세션 토큰으로)', () => {
+      const SERVER_KEY = 'sk-ant-api03-SERVER-ONLY-KEY-abcdef0123456789';
+      const PROXY_NAMES = ['B_STUDIO_MODEL_PROXY', 'B_STUDIO_MODEL_PROXY_UPSTREAM', 'B_STUDIO_MODEL_PROXY_API_KEY', 'B_STUDIO_MODEL_PROXY_MODELS', 'B_STUDIO_MODEL_PROXY_CONTAINER_URL'] as const;
+      const savedProxy = Object.fromEntries(PROXY_NAMES.map((name) => [name, process.env[name]]));
+      afterEach(() => {
+        for (const name of PROXY_NAMES) {
+          if (savedProxy[name] === undefined) delete process.env[name];
+          else process.env[name] = savedProxy[name];
+        }
+      });
+      const configure = (models: string) => {
+        Object.assign(process.env, {
+          B_STUDIO_MODEL_PROXY: '1',
+          B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
+          B_STUDIO_MODEL_PROXY_API_KEY: SERVER_KEY,
+          B_STUDIO_MODEL_PROXY_MODELS: models,
+          B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'http://host.docker.internal:4321',
+        });
+      };
+
+      it('프록시 주소와 세션 토큰을 건네고 키는 건네지 않으며, 세션을 멈추면 그 토큰은 거절된다', async () => {
+        process.env.ANTHROPIC_API_KEY = SERVER_KEY;
+        configure('claude-opus-5');
+        fake.terminalMode = 'container';
+        const session = await open();
+        const target = sessionTerminalTarget(session.id);
+        expect(target.selfAgent).toBeUndefined();
+        const proxy = await target.selfAgentProxy!();
+        expect(proxy.url).toBe('http://host.docker.internal:4321/api/model-proxy');
+        expect(proxy.profile.provider).toBe('anthropic');
+        expect(JSON.stringify(proxy)).not.toContain(SERVER_KEY);
+        expect(authenticateModelProxyToken(proxy.token)?.sessionId).toBe(session.id);
+        // 같은 세션에서 다시 열어도 같은 토큰이다(떠 있는 CLI가 쓰던 값이 바뀌지 않는다)
+        expect((await sessionTerminalTarget(session.id).selfAgentProxy!()).token).toBe(proxy.token);
+        await stopSession(session.id);
+        expect(authenticateModelProxyToken(proxy.token)).toBeUndefined();
+      }, 30_000);
+
+      it('운영자가 허용하지 않은 모델·프록시 설정 없음은 던진다(다른 모델·직접 연결로 바꾸지 않는다)', async () => {
+        process.env.ANTHROPIC_API_KEY = 'sk-registry-only-for-routing';
+        fake.terminalMode = 'container';
+        const session = await open();
+        // 프록시 설정이 없으면 자체 CLI 대상이 아니다(컨테이너 백엔드의 띄우기 전 검사가 api를 거절한다)
+        expect(sessionTerminalTarget(session.id).selfAgentProxy).toBeUndefined();
+        configure('some-other-model');
+        await expect(sessionTerminalTarget(session.id).selfAgentProxy!()).rejects.toThrow(/허용하지 않은 모델/);
+        await stopSession(session.id);
+      }, 30_000);
+    });
   });
 
   it('컨테이너 방식은 백엔드가 codex면 codex를 띄우고(이미지의 codex, ADR-245), api 세션은 claude로 보이되 컨테이너 백엔드가 띄우기 전에 거절한다', async () => {

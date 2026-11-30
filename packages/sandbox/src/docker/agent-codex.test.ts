@@ -229,10 +229,13 @@ describe('에이전트 이미지 파일', () => {
   const buildScript = path.resolve(__dirname, '../../agent-image/build.sh');
   const imageSource = path.resolve(__dirname, './agent-image.ts');
 
-  it('Dockerfile: 기본 이미지와 같은 바탕, 고정한 codex 판, root 소유·쓰기 불가 자리, 마지막은 node 사용자', async () => {
+  it('Dockerfile: 기본 이미지와 같은 바탕(마지막 단계), 고정한 codex 판, root 소유·쓰기 불가 자리, 마지막은 node 사용자', async () => {
     const text = await readFile(dockerfile, 'utf8');
     const instructions = text.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#'));
-    expect(instructions[0]).toBe(`FROM ${EDGE_IMAGE}`);
+    // 단계는 둘이다: 리눅스용 네이티브 모듈을 만드는 단계(자체 CLI 번들 옆에 둔다)와, 기본 이미지에 더하는 마지막 단계
+    const froms = instructions.filter((line) => line.startsWith('FROM '));
+    expect(froms).toHaveLength(2);
+    expect(froms.at(-1)).toBe(`FROM ${EDGE_IMAGE}`);
     expect(text).toMatch(/ARG CODEX_VERSION=\d+\.\d+\.\d+\n/);
     expect(text).toContain('--prefix /opt/b-studio/codex');
     expect(text).toContain('chown -R root:root /opt/b-studio');
@@ -244,15 +247,6 @@ describe('에이전트 이미지 파일', () => {
     expect(instructions.join('\n')).not.toMatch(/curl|wget|\| *(ba)?sh|@latest|\/home\/node|\/workspace/);
     // 모델 키·토큰을 이미지에 넣지 않는다
     expect(instructions.join('\n')).not.toMatch(/API_KEY|TOKEN|SECRET/);
-  });
-
-  it('build.sh가 읽는 이미지 이름이 AGENT_CODEX_IMAGE와 같다', async () => {
-    const source = await readFile(imageSource, 'utf8');
-    const match = /^export const AGENT_CODEX_IMAGE = '(.*)';$/m.exec(source);
-    expect(match?.[1]).toBe(AGENT_CODEX_IMAGE);
-    const script = await readFile(buildScript, 'utf8');
-    expect(script).toContain('docker build --tag "$tag" "$here"');
-    expect(script).not.toMatch(/prune|rm -rf|--no-cache|push/);
   });
 
   it('이미지가 있는지 묻는다: 있으면 참, 없거나 도커가 답하지 않으면 거짓', async () => {

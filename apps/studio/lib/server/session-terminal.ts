@@ -5,7 +5,9 @@ import path from 'node:path';
 import {
   AGENT_CODEX_IMAGE,
   AGENT_CODEX_TERMINAL_COMMAND,
+  AGENT_SELF_TERMINAL_COMMAND,
   agentCodexFiles,
+  agentSelfFiles,
   agentImageExists,
   checkHostGatewayConfig,
   clampTerminalSize,
@@ -38,6 +40,7 @@ import {
   writeAgentGatewayConfig,
   writeHostGatewayConfig,
   type AgentGatewayAddress,
+  type AgentSelfProxy,
   type AgentTerminal,
   type HostCli,
   type HostCliKind,
@@ -46,9 +49,10 @@ import {
   type TerminalSize,
 } from '@b-studio/sandbox';
 import { notifyAgentsChanged } from './agents-pulse';
+import { revokeModelProxyToken } from './model-proxy';
 import { StudioError } from './errors';
 import { localFolderAllowed } from './repo-token';
-import { commandCodeTerminalReason, containerRunnableBackend, geminiTerminalReason, openCodeTerminalReason, resolveTerminalMode, type TerminalMode } from './terminal-allowed';
+import { commandCodeTerminalReason, containerApiRefusal, containerRunnableBackend, geminiTerminalReason, openCodeTerminalReason, resolveTerminalMode, type TerminalMode } from './terminal-allowed';
 import { DraftKeeper, readDraftFile, settleDraftStops, writeDraftFile } from './session-terminal-draft';
 import { draftSealFor } from './session-terminal-draft-key';
 import { armModClock, disarmModClock } from './session-terminal-mod';
@@ -98,7 +102,7 @@ export function isTerminalRunnableBackend(backend: string, env: Record<string, s
   if (backend === 'commandcode') return commandCodeTerminalReason(sessionTerminalMode(env), env) === undefined;
   if (backend === 'gemini') return geminiTerminalReason(sessionTerminalMode(env), env) === undefined;
   if (backend === 'opencode') return openCodeTerminalReason(sessionTerminalMode(env), env) === undefined;
-  return containerRunnableBackend(backend) || (backend === 'api' && sessionTerminalMode(env) === 'host');
+  return containerRunnableBackend(backend, env) || (backend === 'api' && sessionTerminalMode(env) === 'host');
 }
 
 /**
@@ -209,6 +213,11 @@ export interface TerminalTarget {
    * 곧바로 끝나는 CLI를 띄워 놓고 화면에 아무 말도 하지 않는 것보다 터미널을 열지 않고 이유를 알린다. 컨테이너 방식은 받지 않는다
    */
   selfAgent?: () => Promise<SelfAgent['model']>;
+  /**
+   * 컨테이너 방식의 API 모드 세션이면 있다(ADR-247): 컨테이너의 자체 CLI가 쓸 모델 설정과 서버 프록시 주소·세션 토큰을 돌려준다. **모델 키는 돌려주지 않는다** —
+   * 컨테이너에는 키가 없고, 서버가 프록시에서 키를 붙인다. 설정이 맞지 않으면 던진다
+   */
+  selfAgentProxy?: () => Promise<AgentSelfProxy>;
   /** 이어 붙일 지난 CLI 대화 id(#872). 훅으로 받아 세션 기록에 남긴 것이다. 터미널을 열 때 한 번 묻는다 */
   resumeConversation?: () => string | undefined;
   /**
@@ -293,28 +302,38 @@ export async function removeContainerAndConfig(
 }
 
 /** 컨테이너 백엔드가 터미널을 열 때 openAgentTerminal에 넘길 값. 첫 요청은 호스트 방식과 같은 꼴(firstPromptArg)로 맞춘다 */
-export function containerOpenOptions(options: { id: string; size: TerminalSize; initialPrompt?: string }, cli?: HostCliKind): { id: string; size: TerminalSize; firstPrompt?: string; command?: string } {
+export function containerOpenOptions(
+  options: { id: string; size: TerminalSize; initialPrompt?: string },
+  cli?: HostCliKind,
+  backend?: string,
+): { id: string; size: TerminalSize; firstPrompt?: string; command?: string } {
   return {
     id: options.id,
     size: options.size,
     ...(options.initialPrompt !== undefined ? { firstPrompt: firstPromptArg(options.initialPrompt) } : {}),
-    // codex는 이미지의 codex를 감싸개로 띄우는 명령을 쓴다. 그 밖(claude)은 기본 명령이다
-    ...(cli === 'codex' ? { command: AGENT_CODEX_TERMINAL_COMMAND } : {}),
+    // api(자체 CLI)는 이미지의 번들을, codex는 이미지의 codex를 감싸개로 띄우는 명령을 쓴다. 그 밖(claude)은 기본 명령이다
+    ...(backend === 'api' ? { command: AGENT_SELF_TERMINAL_COMMAND } : cli === 'codex' ? { command: AGENT_CODEX_TERMINAL_COMMAND } : {}),
   };
 }
 
 /**
- * 컨테이너 방식에서 띄우기 전에 볼 것(ADR-245). codex는 이미지에 든 CLI를 쓰므로 그 이미지가 이 도커에 있어야 한다 — 없으면 `docker run`이 이름을 레지스트리에서 찾다가 알아보기 어려운 오류로 끝난다.
- * 까닭이 있으면 거절하고(409), 이미지 확인이 답하지 못한 것도 없는 것으로 본다(`agentImageExists`). claude는 이미지 확인이 없다(기본 이미지에 홈 볼륨 설치). 먼저 백엔드가 컨테이너가 띄울 수 있는 것인지 본다
+ * 컨테이너 방식에서 띄우기 전에 볼 것(ADR-245). codex·api(자체 CLI)는 이미지에 든 CLI를 쓰므로 그 이미지가 이 도커에 있어야 한다 — 없으면 `docker run`이 이름을 레지스트리에서 찾다가 알아보기 어려운 오류로 끝난다.
+ * 까닭이 있으면 거절하고(409), 이미지 확인이 답하지 못한 것도 없는 것으로 본다(`agentImageExists`). claude는 이미지 확인이 없다(기본 이미지에 홈 볼륨 설치). 먼저 백엔드가 컨테이너가 띄울 수 있는 것인지 본다.
+ * api는 모델 프록시가 설정됐을 때만 띄운다(ADR-247) — 설정이 없으면 까닭을 적어 거절한다
  */
-export async function containerPreflight(target: Pick<TerminalTarget, 'cli' | 'backend'>, imageExists: (image: string) => Promise<boolean> = agentImageExists): Promise<string | undefined> {
-  // 허용 목록: 백엔드를 모르거나 컨테이너가 띄울 수 없으면(api 등) claude로 대신 띄우지 않고 거절한다
-  if (target.backend === undefined || !containerRunnableBackend(target.backend)) {
-    return `컨테이너 방식 터미널은 ${target.backend ?? '알 수 없는'} 세션을 띄우지 못합니다(claude-code와 codex만 띄웁니다)`;
+export async function containerPreflight(
+  target: Pick<TerminalTarget, 'cli' | 'backend'>,
+  imageExists: (image: string) => Promise<boolean> = agentImageExists,
+  env: Record<string, string | undefined> = process.env,
+): Promise<string | undefined> {
+  // 허용 목록: 백엔드를 모르거나 컨테이너가 띄울 수 없으면 claude로 대신 띄우지 않고 거절한다
+  if (target.backend === undefined || !containerRunnableBackend(target.backend, env)) {
+    if (target.backend === 'api') return containerApiRefusal(env) ?? '컨테이너 방식 터미널이 api 세션을 띄우지 못합니다';
+    return `컨테이너 방식 터미널은 ${target.backend ?? '알 수 없는'} 세션을 띄우지 못합니다(claude-code, codex, 모델 프록시를 설정한 api만 띄웁니다)`;
   }
-  if (target.cli !== 'codex') return undefined;
+  if (target.cli !== 'codex' && target.backend !== 'api') return undefined;
   if (await imageExists(AGENT_CODEX_IMAGE)) return undefined;
-  return `codex용 에이전트 이미지(${AGENT_CODEX_IMAGE})가 이 도커에 없습니다. 운영자가 \`pnpm agent-image:build\`로 만든 뒤 다시 여세요`;
+  return `${target.backend === 'api' ? '자체 CLI' : 'codex'}용 에이전트 이미지(${AGENT_CODEX_IMAGE})가 이 도커에 없습니다. 운영자가 \`pnpm agent-image:build\`로 만든 뒤 다시 여세요`;
 }
 
 const DOCKER_BACKEND: TerminalBackend = {
@@ -322,19 +341,30 @@ const DOCKER_BACKEND: TerminalBackend = {
     // 컨테이너의 CLI 로그인은 컨테이너 홈 볼륨에 있다. 이 컴퓨터의 계정 폴더를 붙이지 않는다
     if (await target.accountDir?.()) throw new Error('컨테이너 방식 터미널은 기본 계정만 씁니다. 다른 계정은 이 컴퓨터 방식(B_STUDIO_TERMINAL=host)에서 씁니다');
     const codex = target.cli === 'codex';
+    const self = target.backend === 'api';
     // codex의 훅·도구·텔레메트리는 관문 폴더의 감싸개가 붙인다. 관문 없이는 띄우지 않고 claude로 대신하지도 않는다
     if (codex && !gateway) throw new StudioError(409, '컨테이너 방식 codex 터미널은 관문 없이 열 수 없습니다');
+    // 자체 CLI의 훅·프록시 설정은 관문 폴더에 있다. 관문·프록시 설정 없이는 띄우지 않고, claude로 대신하지도 않는다
+    // (띄우기 전 검사 containerPreflight가 같은 판정을 이미 했다 — 여기서 다시 막는다: 호출한 쪽이 달라져도 키 없는 컨테이너만 열린다)
+    let selfFiles: Record<string, string> = {};
+    if (self) {
+      if (!gateway) throw new StudioError(409, '컨테이너 방식 API 모드 터미널은 관문 없이 열 수 없습니다');
+      const refused = containerApiRefusal();
+      if (refused) throw new StudioError(409, refused);
+      if (!target.selfAgentProxy) throw new StudioError(409, '컨테이너 방식 API 모드 터미널의 모델 프록시 설정이 없어 열 수 없습니다');
+      selfFiles = agentSelfFiles(await target.selfAgentProxy());
+    }
     return ensureAgentContainer(target.sandboxId, target.root, {
       projectId: target.projectId,
       ...(target.homeUser !== undefined ? { userId: target.homeUser } : {}),
       ...(target.evaluationAssets ? { evaluationAssets: target.evaluationAssets } : {}),
-      ...(codex ? { image: AGENT_CODEX_IMAGE, codexEtc: true } : {}),
-      ...(gateway ? { gatewayDir: await writeAgentGatewayConfig(target.sandboxId, gateway, defaultAgentGatewayRoot(), codex ? agentCodexFiles(gateway) : {}) } : {}),
+      ...(codex ? { image: AGENT_CODEX_IMAGE, codexEtc: true } : self ? { image: AGENT_CODEX_IMAGE } : {}),
+      ...(gateway ? { gatewayDir: await writeAgentGatewayConfig(target.sandboxId, gateway, defaultAgentGatewayRoot(), codex ? agentCodexFiles(gateway) : selfFiles) } : {}),
     });
   },
   preflight: (target) => containerPreflight(target),
   // 첫 요청은 호스트 방식과 같은 꼴(firstPromptArg)로 맞춰 환경 변수로만 넘긴다. 컨테이너의 CLI 실행 인자로 쓰이지만 호스트의 인자 배열에는 들어가지 않는다
-  open: (place, options) => openAgentTerminal(place, containerOpenOptions(options, options.target.cli)),
+  open: (place, options) => openAgentTerminal(place, containerOpenOptions(options, options.target.cli, options.target.backend)),
   acceptsInitialPrompt: true,
   remove: (sandboxId) => removeContainerAndConfig(sandboxId),
   reachable: (place) => probeAgentGateway(place),
@@ -973,8 +1003,13 @@ function stopWatching(state: TerminalState): void {
   }
 }
 
-/** 터미널만 닫는다. 컨테이너는 남는다(다시 열면 바로 붙는다) */
+/**
+ * 터미널만 닫는다. 컨테이너는 남는다(다시 열면 바로 붙는다).
+ * 이 세션의 모델 프록시 토큰도 거둔다(ADR-247): 터미널이 닫힌 뒤 컨테이너에 남은 프로세스가 모델을 계속 부르지 못한다. 터미널을 다시 열면 새 토큰이 관문 폴더에 쓰인다.
+ * 터미널이 없어도 거둔다(열기가 실패했거나 이미 닫혔어도 남은 토큰이 없게 한다)
+ */
 export function closeSessionTerminal(sessionId: string): void {
+  revokeModelProxyToken(sessionId);
   const state = terminals.get(sessionId);
   if (!state?.terminal) return;
   const terminal = state.terminal;
