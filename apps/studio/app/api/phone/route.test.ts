@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOCAL_TOKEN_COOKIE, localToken } from '@/lib/server/local-token';
 import { phoneGateway, phoneListening, setPhoneDispatcher, stopPhoneListener } from '@/lib/server/phone/listener';
-import { addDevice, readSettings, resetPhoneState } from '@/lib/server/phone/state';
+import { addDevice, readSettings, resetPhoneState, writeSettings } from '@/lib/server/phone/state';
 import { DELETE as deleteDevice } from './devices/[id]/route';
 import { DELETE as cancelPairing, POST as newPairing } from './pairing/route';
 import { GET, POST } from './route';
@@ -27,6 +27,8 @@ beforeEach(() => {
   vi.stubEnv('B_STUDIO_LOCAL_TOKEN_FILE', path.join(dir, 'local-token'));
   vi.stubEnv('B_STUDIO_PHONE_HOSTS', '127.0.0.1');
   resetPhoneState();
+  // 고정 포트(38917)를 쓰면 앞 시험이 닫은 귀·다른 시험 파일·이 기계의 다른 프로그램과 겹쳐 켜기가 409로 흔들린다. 시험은 임시 포트로 연다
+  writeSettings({ port: 0 });
   (globalThis as { __bStudioLocalToken?: string }).__bStudioLocalToken = undefined;
   setPhoneDispatcher(async () => new Response('{}'));
 });

@@ -495,6 +495,8 @@ describe('세션과 요청: 암호·번호·끊기', () => {
     personalPc();
     const phone = await pairedPhone();
     await setPhoneEnabled(false);
+    // 다시 켤 때는 설정의 포트를 쓴다. 고정 포트(38917)는 병렬로 도는 다른 시험 파일과 겹치므로 임시 포트로 연다
+    writeSettings({ port: 0 });
     await setPhoneEnabled(true);
     const listening = phoneListening()!;
     const again = Object.assign(Object.create(Object.getPrototypeOf(phone)), phone, { base: `http://127.0.0.1:${listening.port}` }) as FakePhone;
