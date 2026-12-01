@@ -23,6 +23,8 @@ export interface FakeSession {
   requests: string[];
   /** 터미널을 못 여는 까닭(권한 없음 등). 있으면 터미널 통로가 닫힘으로만 답한다 */
   closed?: string;
+  /** 인증을 켠 서버로 시험할 때 이 세션을 만든 사람. 다른 사람이 터미널에 쓰려 하면 403 */
+  owner?: string;
 }
 
 export interface FakeOptions {
@@ -37,6 +39,15 @@ export interface FakeOptions {
   onDroppedEnter?: (session: FakeSession) => void;
   /** 로그인을 요구하는 서버(token 방식)인가. 켜면 이 쿠키 없이는 401 */
   requireCookie?: string;
+  /**
+   * 인증을 켠 서버(token 방식)처럼 군다: 이름·토큰으로 로그인하면 세션 쿠키를 주고, 쿠키 없는 요청은 401, 세션을 만든 사람이 아니면
+   * 터미널 쓰기는 403. users는 이름 → 접근 토큰, cookieMaxAge는 Set-Cookie의 Max-Age(초, 없으면 붙이지 않는다)
+   */
+  auth?: { users: Record<string, string>; cookieMaxAge?: number };
+  /** 로그인 응답의 Set-Cookie 줄을 그대로 바꾼다(이상한 쿠키 시험) */
+  loginSetCookie?: string[];
+  /** 이 주소로 보내는 302로 로그인과 다른 모든 요청에 답한다(리다이렉트 시험) */
+  redirectTo?: string;
 }
 
 export class FakeStudio {
@@ -44,6 +55,11 @@ export class FakeStudio {
   readonly calls: string[] = [];
   readonly startBodies: unknown[] = [];
   readonly cookies = new Set<string>();
+  /** 인증을 켠 모드에서 발급한 세션 쿠키 값 → 사용자 */
+  readonly sessionUsers = new Map<string, string>();
+  /** 로그아웃 요청의 기록(`logout:사용자`) */
+  readonly requestUsers: string[] = [];
+  #sessionCounter = 0;
   options: FakeOptions = { workMs: 150, gateMs: 150, gateResult: 'passed', dropEnters: 0 };
   readonly #server: Server;
   readonly #streams = new Set<ServerResponse>();
@@ -134,7 +150,17 @@ export class FakeStudio {
     if (session.item.terminal?.waiting === 'permission' && data === '1') this.touch(session.item.id, { state: 'idle', terminal: { cli: 'up', waiting: 'idle' } });
   }
 
+  /** 인증을 켠 모드에서 이 요청의 사용자. 쿠키가 없거나 모르는 값이면 없다 */
+  #sessionUser(req: IncomingMessage): string | undefined {
+    for (const part of (req.headers.cookie ?? '').split(';')) {
+      const [name, ...rest] = part.trim().split('=');
+      if (name === 'b_studio_session') return this.sessionUsers.get(rest.join('='));
+    }
+    return undefined;
+  }
+
   #authorized(req: IncomingMessage): boolean {
+    if (this.options.auth) return this.#sessionUser(req) !== undefined;
     const cookie = req.headers.cookie ?? '';
     const expected = this.options.requireCookie ?? `b_studio_local=${FAKE_TOKEN}`;
     return cookie.split(';').some((part) => part.trim() === expected);
@@ -154,13 +180,36 @@ export class FakeStudio {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(value));
     };
+    if (this.options.redirectTo) {
+      res.writeHead(302, { location: this.options.redirectTo });
+      return void res.end();
+    }
     if (req.method === 'POST' && url.pathname === '/api/auth/login') {
       const body = await this.#body(req);
-      if (body.name !== 'beomsu' || body.token !== 'secret-token') return json(401, { error: '이름이나 접근 토큰이 맞지 않습니다' });
-      res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'b_studio_session=signed.value; Path=/; HttpOnly' });
-      return void res.end(JSON.stringify({ user: 'beomsu' }));
+      const users = this.options.auth?.users ?? { beomsu: 'secret-token' };
+      if (typeof body.name !== 'string' || !Object.hasOwn(users, body.name) || users[body.name] !== body.token) return json(401, { error: '이름이나 접근 토큰이 맞지 않습니다' });
+      if (!this.options.auth) {
+        res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'b_studio_session=signed.value; Path=/; HttpOnly' });
+        return void res.end(JSON.stringify({ user: 'beomsu' }));
+      }
+      const value = `sess${++this.#sessionCounter}.sig${Math.random().toString(36).slice(2)}`;
+      this.sessionUsers.set(value, body.name);
+      const maxAge = this.options.auth.cookieMaxAge;
+      const lines = this.options.loginSetCookie ?? [`b_studio_session=${value}; Path=/; HttpOnly; SameSite=Lax${maxAge === undefined ? '' : `; Max-Age=${maxAge}`}`];
+      res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': lines });
+      return void res.end(JSON.stringify({ user: body.name }));
     }
-    if (!this.#authorized(req)) return json(403, { error: '터미널은 `pnpm studio launch`가 연 창에서 씁니다' });
+    if (req.method === 'POST' && url.pathname === '/api/auth/logout' && this.options.auth) {
+      const user = this.#sessionUser(req);
+      for (const part of (req.headers.cookie ?? '').split(';')) {
+        const [name, ...rest] = part.trim().split('=');
+        if (name === 'b_studio_session') this.sessionUsers.delete(rest.join('='));
+      }
+      this.requestUsers.push(`logout:${user ?? ''}`);
+      return json(200, { loggedOut: true });
+    }
+    if (!this.#authorized(req)) return this.options.auth ? json(401, { error: '로그인이 필요합니다' }) : json(403, { error: '터미널은 `pnpm studio launch`가 연 창에서 씁니다' });
+    const user = this.options.auth ? this.#sessionUser(req) : undefined;
 
     if (url.pathname === '/api/agents' && req.method === 'GET') return json(200, { items: [...this.sessions.values()].map((entry) => entry.item) });
     if (url.pathname === '/api/agents/stream') {
@@ -176,6 +225,7 @@ export class FakeStudio {
       this.startBodies.push(body);
       if (body.projectId !== 'p1') return json(404, { error: '프로젝트를 찾을 수 없습니다' });
       const session = this.addSession({ title: String(body.request).slice(0, 20), backend: body.backend ?? 'claude-code' });
+      if (user) session.owner = user;
       this.#submit(session, String(body.request));
       return json(201, { session: { id: session.item.id }, routing: { backend: body.backend ?? 'claude-code', matched: body.route === 'rules' ? '기본 규칙' : '직접' }, terminal: { opened: true, pasted: true } });
     }
@@ -192,6 +242,7 @@ export class FakeStudio {
       if (sub === '/changes') return json(200, { files: [{ file: 'src/b.ts', change: 'modified', added: 3, removed: 1 }], truncated: false });
       if (sub === '/terminal' && req.method === 'POST') {
         const body = await this.#body(req);
+        if (this.options.auth && (body.action === 'input' || body.action === 'resize') && session.owner !== undefined && session.owner !== user) return json(403, { error: '다른 사람이 만든 세션에는 쓸 수 없습니다' });
         if (body.action === 'input') this.#input(session, String(body.data));
         return json(200, { ok: true });
       }

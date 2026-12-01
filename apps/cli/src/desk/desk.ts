@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { StudioClient, StudioRequestError, findStudio, splitChoice } from './client';
+import { connectRemote } from './remote-desk';
 import { colorDepth, deskConfigDir, loadDeskConfig, loadDeskLayout, saveDeskConfig, saveDeskLayout, type DeskConfig, type DeskLayout, type DeskPrefix } from './config';
 import { createDraftStore, draftFits, MAX_DRAFT_BYTES, MAX_DRAFTS, type DeskDraftStore } from './drafts';
 import { BROWSING, SHELL_ID, SHELL_TAKEN, flushPending, handleInput, initialState, isShellId, openFolderScreen, pasteFor, promptProjects, reselect, sideAgentOf, toInnerKeys, type DeskState, type Effect, type SessionAction } from './keys';
@@ -227,6 +228,8 @@ export function browsable(url: string): boolean {
 
 export interface DeskOptions {
   port?: number;
+  /** 인증을 켠 원격 스튜디오의 주소(--url, B_STUDIO_URL). 주면 로그인하고 이 컴퓨터의 로컬 토큰은 쓰지 않는다 */
+  url?: string;
   /** false면 벨과 OS 알림을 내지 않는다(--no-notify). 설정 파일보다 앞선다. 사이드바 표시와 아래 줄 알림은 그대로다 */
   notify?: boolean;
   /** false면 마우스를 받지 않는다(--no-mouse). 설정 파일보다 앞선다 */
@@ -442,21 +445,37 @@ export async function desk(options: DeskOptions, env: NodeJS.ProcessEnv = proces
     console.error('studio desk는 터미널에서 실행합니다(입력과 출력이 터미널이어야 합니다)');
     return 2;
   }
-  const found = await findStudio(env, options);
-  if ('error' in found) {
-    console.error(found.error);
-    return 1;
-  }
-  const client = new StudioClient(found);
-  let first: DeskState['items'];
-  try {
-    first = (await client.agents()).items;
-  } catch (error) {
-    console.error(`스튜디오(${found.origin})에 닿지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
-    console.error('`pnpm studio launch`로 띄운 뒤 다시 실행하세요. 다른 포트면 --port를 주세요');
-    return 1;
-  }
   const dir = deskConfigDir(env);
+  const url = options.url ?? env.B_STUDIO_URL?.trim() ?? '';
+  let client: StudioClient;
+  let first: DeskState['items'];
+  if (url) {
+    if (options.port !== undefined) {
+      console.error('--port는 --url과 함께 쓰지 않습니다(주소에 포트가 들어 있습니다)');
+      return 2;
+    }
+    const remote = await connectRemote(url, { env, configDir: dir, say: (line) => console.error(line) });
+    if ('error' in remote) {
+      console.error(remote.error);
+      return remote.code;
+    }
+    client = remote.client;
+    first = remote.first.items;
+  } else {
+    const found = await findStudio(env, options);
+    if ('error' in found) {
+      console.error(found.error);
+      return 1;
+    }
+    client = new StudioClient(found);
+    try {
+      first = (await client.agents()).items;
+    } catch (error) {
+      console.error(`스튜디오(${found.origin})에 닿지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+      console.error('`pnpm studio launch`로 띄운 뒤 다시 실행하세요. 다른 포트면 --port를 주세요');
+      return 1;
+    }
+  }
   const { config, warnings } = loadDeskConfig(dir);
   // 카드 그림: 그림 폴더의 AI 이름별 그림과 default(#887), 그 밖에는 세션마다 그림 폴더에서 무작위(#902)
   const spriteSetting = config.sprites ?? 'random';
