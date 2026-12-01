@@ -26,6 +26,7 @@ use tokio::net::{TcpListener, UnixStream};
 use tokio::task::JoinHandle;
 
 use crate::auth::{self, Decision, Env, RequestView};
+use crate::engine::serve::{Access, EngineApp};
 use crate::routes;
 
 /// 헤더를 다 받기까지의 한도. Node(`server.headersTimeout`)와 같다. 요청 시간 한도는 없다(SSE)
@@ -61,14 +62,20 @@ impl AuthGate {
         AuthGate { env: None }
     }
 
-    /// 요청을 어떻게 처리할지 판단한다
-    fn judge(&self, method: &Method, uri: &Uri, headers: &HeaderMap) -> Verdict {
-        let Some(env) = self.env.as_ref() else { return Verdict::Forward };
+    /// 인증 판단의 결과. 판단을 끈 게이트는 None이다
+    fn decision(&self, method: &Method, uri: &Uri, headers: &HeaderMap) -> Option<Decision> {
+        let env = self.env.as_ref()?;
         let view = request_view(method, uri, headers);
         let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |elapsed| elapsed.as_millis() as f64);
         let mut loader = auth::file_loader(env);
         let mut token_loader = auth::local_token_loader(env);
-        match auth::decide(&view, env, now_ms, &mut loader, &mut token_loader) {
+        Some(auth::decide(&view, env, now_ms, &mut loader, &mut token_loader))
+    }
+
+    /// 요청을 어떻게 처리할지 판단한다
+    fn judge(&self, method: &Method, uri: &Uri, headers: &HeaderMap) -> Verdict {
+        let Some(env) = self.env.as_ref() else { return Verdict::Forward };
+        match self.decision(method, uri, headers).unwrap_or(Decision::Pass) {
             Decision::Reject { status, message, api } => Verdict::Answer(reject_response(status, &message, api)),
             // 직접 답하는 경로(ADR-195 4d)는 사용자를 확인한 요청(Allow)만 받는다. 통과(공개 경로)·넘김(Defer)은 Node가 판단하고 처리한다
             Decision::Allow { .. } => routes::try_direct(method, uri, headers, env).map_or(Verdict::Forward, Verdict::Answer),
@@ -106,6 +113,29 @@ fn reject_response(status: u16, message: &str, api: bool) -> Response {
 /// 모든 경로·메서드를 이 소켓의 Node로 넘기는 라우터. 넘기기 전에 인증을 판단한다(`gate`). 뒤 조각에서 경로를 옮기면 여기에 경로를 더한다(나머지는 fallback으로 계속 넘어간다)
 pub fn router(upstream: impl Into<PathBuf>, gate: AuthGate) -> Router {
     Router::new().fallback(forward).with_state(Upstream { socket: Arc::new(upstream.into()), gate: Arc::new(gate) })
+}
+
+/// `--engine rust`의 라우터: Node 없이 앞단이 직접 답한다. 인증 판단은 같다(`gate`): 거절은 지금처럼 앞단이 답하고,
+/// 사용자를 확인한 요청(Allow)과 로그인 없이 여는 경로(Pass)만 엔진에 넘긴다. 판단을 끄거나 Node가 판단하던 요청(Defer)은 엔진이 세션 데이터를 주지 않는다
+pub fn engine_router(app: Arc<EngineApp>, gate: AuthGate) -> Router {
+    Router::new().fallback(engine_forward).with_state(EngineState { app, gate: Arc::new(gate) })
+}
+
+#[derive(Clone)]
+struct EngineState {
+    app: Arc<EngineApp>,
+    gate: Arc<AuthGate>,
+}
+
+async fn engine_forward(State(state): State<EngineState>, request: Request) -> Response {
+    let access = match state.gate.decision(request.method(), request.uri(), request.headers()) {
+        Some(Decision::Reject { status, message, api }) => return reject_response(status, &message, api),
+        Some(Decision::Allow { .. }) => Access::Allowed,
+        Some(Decision::Pass) => Access::Public,
+        Some(Decision::Defer(_)) => Access::Deferred,
+        None => Access::NotJudged,
+    };
+    state.app.handle(access, request.method(), request.uri(), request.headers()).await
 }
 
 /// 공개 포트에서 듣는다. `shutdown`이 끝나면 새 연결을 받지 않는다

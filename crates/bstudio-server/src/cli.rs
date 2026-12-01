@@ -1,8 +1,16 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+/// 요청을 처리하는 엔진. 기본은 Node(앞단은 요청을 넘긴다)다. `rust`는 시험용이다: Node를 띄우지 않고 앞단이 읽기 라우트를 직접 답하며 나머지는 501이다
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EngineKind {
+    Node,
+    Rust,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Config {
+    pub engine: EngineKind,
     pub port: u16,
     pub hostname: String,
     /// 소켓을 둘 폴더(권한 0700)
@@ -27,6 +35,7 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
     let mut run_dir: Option<PathBuf> = None;
     let mut ready_secs: Option<String> = None;
     let mut upstream_socket: Option<PathBuf> = None;
+    let mut engine_name: Option<String> = None;
     let mut iter = own.iter();
     while let Some(arg) = iter.next() {
         let mut value = |name: &str| iter.next().cloned().ok_or_else(|| format!("{name} 값이 없습니다"));
@@ -36,7 +45,26 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
             "--run-dir" => run_dir = Some(PathBuf::from(value(arg)?)),
             "--ready-timeout-secs" => ready_secs = Some(value(arg)?),
             "--upstream-socket" => upstream_socket = Some(PathBuf::from(value(arg)?)),
+            "--engine" => engine_name = Some(value(arg)?),
             other => return Err(format!("알 수 없는 인자입니다: {other}")),
+        }
+    }
+
+    let engine = match engine_name.as_deref() {
+        None | Some("node") => EngineKind::Node,
+        Some("rust") => EngineKind::Rust,
+        Some(other) => return Err(format!("알 수 없는 엔진입니다: {other} (node나 rust)")),
+    };
+    // rust 엔진은 Node를 띄우지도 붙이지도 않는다. 모르는 조합을 조용히 넘기지 않고 거절한다(Node 명령이나 소켓이 있는데 쓰이지 않으면 사용자는 Node가 처리한다고 믿는다)
+    if engine == EngineKind::Rust {
+        if !node_command.is_empty() {
+            return Err("--engine rust에는 `-- <Node 명령>`을 함께 쓸 수 없습니다: 이 엔진은 Node를 띄우지 않습니다".to_string());
+        }
+        if upstream_socket.is_some() {
+            return Err("--engine rust에는 --upstream-socket을 함께 쓸 수 없습니다: 이 엔진은 Node에 붙지 않습니다".to_string());
+        }
+        if run_dir.is_some() || ready_secs.is_some() {
+            return Err("--engine rust에는 --run-dir·--ready-timeout-secs를 함께 쓸 수 없습니다: 소켓도 Node도 없습니다".to_string());
         }
     }
 
@@ -49,6 +77,8 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
     };
     let run_dir = match run_dir {
         Some(dir) => dir,
+        // rust 엔진은 소켓 폴더를 쓰지 않는다
+        None if engine == EngineKind::Rust => PathBuf::new(),
         None => {
             match env("HOME").filter(|h| !h.is_empty()) {
                 Some(home) => PathBuf::from(home).join(".cache/b-studio/launch/run"),
@@ -58,10 +88,10 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
             }
         }
     };
-    if node_command.is_empty() && upstream_socket.is_none() {
+    if engine == EngineKind::Node && node_command.is_empty() && upstream_socket.is_none() {
         return Err("Node를 띄울 명령이 없습니다: `-- <명령> [인자...]`로 적으세요".to_string());
     }
-    Ok(Config { port, hostname, run_dir, ready_timeout, upstream_socket, node_command })
+    Ok(Config { engine, port, hostname, run_dir, ready_timeout, upstream_socket, node_command })
 }
 
 #[cfg(test)]
@@ -106,6 +136,29 @@ mod tests {
         assert!(parse(&args(&["--run-dir", "/r", "--upstream-socket", "/s"]), &no_env).is_ok());
         // 알 수 없는 인자는 조용히 넘기지 않는다
         assert!(parse(&args(&["--nope", "--", "n"]), &no_env).is_err());
+    }
+
+    #[test]
+    fn 엔진은_기본이_node이고_rust는_node_명령과_소켓과_함께_쓰지_못한다() {
+        let c = parse(&args(&["--", "n"]), &|k| (k == "HOME").then(|| "/h".to_string())).unwrap();
+        assert_eq!(c.engine, EngineKind::Node);
+        let c = parse(&args(&["--engine", "node", "--", "n"]), &|k| (k == "HOME").then(|| "/h".to_string())).unwrap();
+        assert_eq!(c.engine, EngineKind::Node);
+        // rust: Node 명령도 소켓도 소켓 폴더도 필요 없다. HOME이 없어도 된다
+        let c = parse(&args(&["--engine", "rust", "--port", "0"]), &no_env).unwrap();
+        assert_eq!(c.engine, EngineKind::Rust);
+        assert!(c.node_command.is_empty() && c.upstream_socket.is_none());
+        // 함께 오면 거절한다
+        assert!(parse(&args(&["--engine", "rust", "--", "node", "main.js"]), &no_env).is_err());
+        assert!(parse(&args(&["--engine", "rust", "--upstream-socket", "/s"]), &no_env).is_err());
+        assert!(parse(&args(&["--engine", "rust", "--run-dir", "/r"]), &no_env).is_err());
+        assert!(parse(&args(&["--engine", "rust", "--ready-timeout-secs", "5"]), &no_env).is_err());
+        // 모르는 엔진 이름과 값 없음
+        assert!(parse(&args(&["--engine", "go", "--", "n"]), &no_env).is_err());
+        assert!(parse(&args(&["--engine", "Rust", "--", "n"]), &no_env).is_err());
+        assert!(parse(&args(&["--engine"]), &no_env).is_err());
+        // node인데 명령이 없으면 지금처럼 거절한다
+        assert!(parse(&args(&["--engine", "node", "--run-dir", "/r"]), &no_env).is_err());
     }
 
     #[test]

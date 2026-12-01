@@ -281,6 +281,16 @@ export async function startFrontTarget(world: World): Promise<Target> {
   return { origin: front.origin, stop: front.stop };
 }
 
+/**
+ * 앞단을 `--engine rust`로 띄운다. Node는 띄우지 않는다(ADR-255): 세션 폴더를 앞단이 직접 읽어 읽기 라우트를 답하고 나머지는 501이다.
+ * 바이너리를 빌드하지 못하면 던진다(건너뛰지 않는다)
+ */
+export async function startRustTarget(world: World): Promise<Target> {
+  const binary = await buildFront();
+  const front = await startFront(binary, ['--engine', 'rust', '--port', '0', '--hostname', '127.0.0.1'], world.env, 60_000);
+  return { origin: front.origin, stop: front.stop };
+}
+
 /** 앞단 없이 Node 서버만 띄운다(앞단이 결과를 바꾸지 않는지 견주는 용도) */
 export async function startNodeTarget(world: World): Promise<Target> {
   const node = await startNodeDirect(world.env);
@@ -570,6 +580,15 @@ export function sortedKeys(value: unknown): unknown {
       .sort()
       .map((key) => [key, sortedKeys((value as Record<string, unknown>)[key])]),
   );
+}
+
+/**
+ * 사진 파일에 쓰는 글자. HTTP 본문과 이벤트도 키를 이름순으로 다시 쌓는다(#1514): 객체의 키 순서는 값을 대입한 순서일 뿐이라,
+ * 다른 구현(Rust 엔진, #1300)이 같은 값을 다른 순서로 내도 같은 사진이어야 한다. 배열의 순서와 값은 그대로 고정한다.
+ * 디스크의 session.json은 읽을 때 이미 정렬한다(readDisk). docker 호출 기록은 가짜 docker가 본 인자라 손대지 않는다
+ */
+export function photoText(snapshot: BaselineSnapshot): string {
+  return `${JSON.stringify({ ...snapshot, http: sortedKeys(snapshot.http), events: sortedKeys(snapshot.events) }, null, 2)}\n`;
 }
 
 /** 작업 복사본의 git 기록과 파일 상태를 읽는다. 내 폴더(local) 방식은 git 저장소가 세션 폴더(stateDir)에 있고 작업 트리는 프로젝트 폴더다 */

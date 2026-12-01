@@ -13718,3 +13718,76 @@ QR 그리기: 의존성 `qrcode-generator@2.0.4`(MIT, 의존성 없음, 순수 J
 - **"알려진 차이"가 달라진 것**: `snapshot.id`가 글자가 아닌 세션은 Node도 건너뛰므로 차이가 아니다(벡터에 넣었다). "글자가 아닌 `savedAt`이 둘 이상 사이에 있을 때 Node가 던질지"도 없어졌다(둘 다 건너뛴다). `savedAt`이 글자가 아닌 세션 하나는 예전에는 Node가 그대로 목록에 냈지만 이제 건너뛴다. 비 ASCII `savedAt`을 정렬하는 차이(ICU, `rustMayRefuse` 1개)는 그대로다.
 - **벡터**: 생성기가 `aborted` 대신 `malformed`(Node 로그에서 읽은 건너뛴 세션 폴더)를 적는다. 사례 63개(고정 39, 무작위 24, 씨앗 1508), 모양이 틀려 건너뛴 세션 24개(22개 사례). 새 기대값은 진짜 TS가 낸 것이다. Rust 시험은 Node가 건너뛴 폴더와 Rust가 `Malformed`로 건너뛴 폴더가 같음을 견주고 하한(`malformed >= 16`)을 둔다. 모양 확인 항목을 하나씩 지운 변이는 Rust 쪽 단위 시험과 벡터가, Node 쪽은 `sessions-recover-malformed.test.ts`가 잡는다(`snapshot.id`·`sandbox.id`는 뒤의 방어 건너뛰기가 같은 결과를 내므로 Rust 쪽 변이가 통과하는 동등 변이다).
 - 돌리지 않은 것: 기준 사진(복구 순서와 로그 글이 사진에 닿는지는 코드를 읽어 판단만 했다), 실제 서버로 `GET /api/sessions` 확인.
+
+### 덧붙임(2026-12-01, #1514): 기준 사진도 HTTP 본문과 이벤트의 키를 정렬해 담는다
+
+- **결정(사람, 2026-12-01)**: 기준 사진(`apps/studio/server/baseline/__baselines__`, 38개)의 `http`와 `events`도 키를 이름순으로 다시 쌓아 적는다. 벡터가 쓰는 규칙("키를 정렬한 뒤 같음")을 사진에도 쓴다. 디스크의 `session.json`은 이미 그랬다(#1175).
+- **왜**: 객체의 키 순서는 JS가 값을 대입한 순서일 뿐이다. 그대로 두면 Rust 엔진이 같은 사진을 통과하려고 그 대입 순서를 따라 해야 한다. 배열의 순서와 값은 그대로 고정된다.
+- **한 것**: 하네스의 `photoText`가 사진 글자를 만든다(시험만 바뀐다). 사진 38개는 스크립트로 다시 썼다. 스크립트는 (1) 읽고 그대로 다시 쓴 것이 원문과 바이트까지 같은지 (2) 정렬 전후의 내용(키 집합·값·배열 순서)이 같은지 (3) 줄 수가 같은지 확인하고, 두 번째 실행에서 바뀐 파일이 0개였다.
+- **변이**: `photoText`에서 정렬을 빼면 새 단위 시험이 실패한다.
+- **손대지 않은 것**: 가짜 docker의 호출 기록(`docker`)은 인자 배열이라 정렬할 키가 없다. 시나리오의 `check`는 사진 글자가 아니라 값을 보므로 그대로다.
+- 돌리지 않은 것: 기준 사진 시험 자체(이 기계에서 돌리지 못해 CI로 확인한다).
+
+## ADR-255 시험용 Rust 엔진은 Node 없이 읽기 라우트만 답하고 나머지는 501로 답한다: 세션 데이터는 사용자를 확인한 요청에만, 치울 것이 있는 폴더는 통째로 501, 사진은 Node와 Rust가 같은 파일과 같아야 한다
+
+상태: 채택(#1515, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 ⑤b). 시험용 인자다: 기본(`--engine node`)은 지금 그대로다
+관련: ADR-254(읽기 엔진 모델), ADR-195(Rust 앞단·인증 판단 4c), ADR-203(세션 기록·영속), ADR-204(세션 폴더)
+
+### 맥락
+- ADR-254가 읽기 엔진 모델(`engine`)을 넣었지만 어디에도 연결하지 않았다. 이 조각은 그것을 앞단에 연결한다. 연결은 시험용 인자 뒤에 두어 제품 동작을 바꾸지 않는다.
+- 두 엔진이 같은 세션 폴더를 복구하면 안 된다(Node의 복구는 끼어든 세션의 샌드박스를 치우고 저장 파일을 다시 쓴다). 그래서 Rust 엔진은 Node를 띄우지 않고, 아직 없는 라우트를 Node로 넘기지도 않는다(사람이 정했다).
+
+### 결정
+1. **인자**: `--engine node|rust`(기본 node). rust에서는 `-- <Node 명령>`, `--upstream-socket`, `--run-dir`, `--ready-timeout-secs`를 함께 쓰면 뜨기 전에 거절한다(쓰이지 않는 인자를 조용히 넘기면 사용자는 Node가 처리한다고 믿는다). 모르는 엔진 이름도 거절한다(`Rust`처럼 대소문자가 다른 것도).
+2. **세션 폴더**: Node의 `sessionsRoot()`(`path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`)와 같은 규칙이다(`HOME` → passwd는 `auth::home_dir`, 정리는 `path_resolve`). 결과가 상대 경로이면 거절하고 뜨지 않는다: Node는 자기 작업 폴더(`apps/studio`) 기준이라 같은 폴더를 가리킨다고 확신할 수 없다. 빈 `B_STUDIO_SESSIONS_DIR`와 빈 `HOME`도 상대 경로다(트러블슈팅 363).
+3. **복구**: 첫 세션 요청 때 한 번만, 동시에 온 첫 요청들은 같은 복구를 기다린다(`tokio::sync::OnceCell`). `/api/health`와 501 경로는 복구를 시작하지 않는다. 복구한 뒤에 생긴 세션은 보이지 않는다(Node도 프로세스마다 한 번 읽는다). 건너뛴 세션은 Node와 같은 글로 로그를 남긴다(모양이 틀린 세션, 기록을 읽지 못한 세션). Node가 로그 없이 건너뛰는 것(주인이 살아 있음, 같은 id, JSON이 아님)은 조용히 건너뛴다.
+4. **라우트**(정확히 맞을 때만): `GET /api/sessions`(쿼리 `projectId`·`limit`은 `URLSearchParams`와 같이 읽고 `list_recent`가 `Number(...)` 규칙으로 거른다), `GET /api/sessions/:id`(스냅샷 또는 404 `{"error":"세션을 찾을 수 없습니다"}`), `GET /api/sessions/:id/events`(SSE: `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-transform`, `Connection: keep-alive`, `X-Accel-Buffering: no`, `replay`의 이벤트를 `data: <json>\n\n`로 보낸 뒤 연결을 열어 두고 15초마다 `: ping\n\n`), `GET /api/health`. 그 밖의 모든 경로·메서드는 501 JSON(`HEAD`·`OPTIONS`도: Node는 GET 핸들러로 `HEAD`에 답하지만 이 엔진은 받지 않는다). 없는 세션의 이벤트는 404 JSON이다: Node의 `subscribe`가 던지는 `StudioError(404)`는 `ReadableStream` 생성자가 그대로 던지고 `errorResponse`가 JSON으로 답한다(Node 대상 사진으로 확인).
+5. **경로 맞추기는 여는 쪽이라 좁게 맞춘다**: `uri.path()` 원문이 `/api/sessions`·`/api/sessions/<id>`·`/api/sessions/<id>/events`와 정확히 같아야 한다. `<id>`는 `[A-Za-z0-9._~-]`만 받고 점으로만 된 구간은 받지 않는다. 퍼센트 인코딩·`%2e`·역슬래시·겹친 슬래시·끝 슬래시·점 구간·대소문자·본문이 있는 GET은 501이다. 인증 판단(`auth::decide`)은 경로를 정규화해 읽으므로 같은 요청을 둘이 다르게 읽을 수 있고(`/api/sessions/./a`는 Allow가 되지만 라우터는 `/api/sessions/a`로 맞춘다), 그 틈으로 정규화된 id를 엔진이 읽지 않게 원문이 맞을 때만 답한다.
+6. **인증은 허용 목록이다**: 세션 데이터(목록·스냅샷·이벤트)는 `auth::decide`가 `Allow`일 때만 답한다.
+
+| 인증 판단 | 이 엔진 | Node의 `requireUser`가 답했을 것 |
+|---|---|---|
+| `Reject` | 지금처럼 앞단이 거절 | (Node까지 가지 않음) |
+| `Allow` | 답한다 | 인증 없음 모드는 로컬 사용자로, 그 밖에는 앞단이 넣은 사용자 헤더로 통과 |
+| `Pass`(공개 경로) | 세션 데이터는 501, `/api/health`만 답한다 | 세션 경로는 공개 경로가 아니라 오지 않는다 |
+| `Defer`(Node가 판단) | 501 | Allow일 수도 거절일 수도 있다 |
+| 판단을 끈 게이트(시험용) | 세션 데이터는 501, `/api/health`는 답한다 | — |
+
+   `Defer`와 판단을 끈 경우를 401로 답하지 않는 까닭: Node는 그 요청을 허용했을 수도 있어 401이 거짓일 수 있다. 확신할 수 없으면 501이다.
+7. **정리할 것이 있는 폴더는 세션 라우트 전부를 501로 답한다(막는 쪽)**: Node의 복구(`recoverOne`)는 상태가 `stopped`가 아닌 세션에서 세션 터미널 찌꺼기를 치우고(`cleanupTerminalLeftovers`), `stopped`·`idle`이 아닌 세션에서는 샌드박스를 치운 뒤 저장 파일을 다시 쓴다(`cleanupSandbox`, `owner.pid`·`savedAt`·`error`가 바뀐다). Rust 엔진은 이것을 하지 못한다. `recover_dir`가 `Cleanup`을 하나라도 돌려주면 세션 라우트(존재하지 않는 id의 404도)를 모두 501로 답하고 까닭을 본문과 로그에 남긴다. 조용히 읽기만 답하지 않는다: 그러면 같은 폴더의 사진(응답과 디스크)이 Node와 갈린다. 읽기만으로 디스크에 쓰는 것은 이 경우뿐이다: `stopped` 세션만 있는 폴더는 Node도 아무것도 쓰지 않고(사진의 `disk.changed`가 모두 비어 있다), Rust는 쓰지 않는다. 같은 쓰기를 구현하는 쪽은 고르지 않았다(샌드박스·터미널을 치우는 코드가 같이 와야 하고 docker 실측이 필요하다).
+8. **`/api/health`**: 로그인 없이 열린다(Node의 공개 경로). 본문은 Node와 같은 키 순서의 `{"status":"ok","app":"b-studio","terminal":…,"experimental":…,"apiVersion":1}`이다. `experimental`은 `B_STUDIO_EXPERIMENTAL`을 자르고 소문자로 바꿔 `1`·`true`·`on`일 때, `terminal`은 `resolveTerminalMode`와 같은 허용 목록(인증 없음: 비었거나 host면 열고 container는 실험 기능 필요, 오타는 닫음. token·proxy: `B_STUDIO_SERVER_TERMINAL=1`·`B_STUDIO_TERMINAL=container`를 적음·실험 기능이 모두 맞을 때만, 인증 설정이 틀리면 닫음)이다. 이 엔진은 터미널을 열지 못한다. 이 값은 같은 글자를 내기 위한 표시다. 환경 변수 읽기 목록(`ENV_KEYS`)에 `B_STUDIO_SESSIONS_DIR`·`B_STUDIO_EXPERIMENTAL`·`B_STUDIO_TERMINAL`·`B_STUDIO_SERVER_TERMINAL`을 더했다.
+9. **주인 pid**: `libc::kill(pid, 0)`이 성공하거나 `EPERM`이면 살아 있다(`isProcessAlive`와 같다). pid가 1 이상 `i32::MAX` 이하가 아니면(0은 프로세스 그룹이다, 음수·아주 큰 값) Node가 어떻게 답할지 확신할 수 없어 살아 있는 것으로 세고 그 세션을 건너뛴다(닫는 쪽).
+10. **기준 사진**: 읽기 시나리오 네 개(`read-sessions-list`·`read-session-snapshot`·`read-session-events`·`read-empty-sessions-dir`)가 저장된 세션 폴더로 시작해 읽기 요청만 보낸다. 폴더 고정물은 진짜 TS 코드(`writeSession`)가 쓴다. 사진 파일은 Node 대상(앞단 + Node)이 낸 값을 고정하고, 같은 시나리오를 Rust 엔진(`startRustTarget`, Node 없이 `--engine rust`)에 돌린 `photoText`가 **같은 사진 파일과 글자까지 같아야** 한다(`read-baseline.test.ts`). 빌드하지 못하거나 뜨지 못하면 시험이 실패하고 건너뛰는 길이 없다.
+
+### 버린 선택지
+- **모르는 라우트를 Node로 넘기는 혼합 엔진**: 같은 세션 폴더를 두 엔진이 복구하게 된다(사람이 정했다).
+- **`Defer`·판단을 끈 경우를 401로 답한다**: Node가 허용했을 요청에 거짓 401을 준다.
+- **정리할 것이 있는 폴더에서 읽기만 답한다**: Node는 그 폴더의 저장 파일을 다시 쓰고 `error`를 바꾸므로 두 엔진의 답이 갈린다. 읽기만 답하는 것이 "작동하는 것처럼" 보이는 쪽이 더 위험하다.
+- **비교 규칙을 사진 일부로 좁힌다**: 읽기만 하는 Node는 docker를 부르지 않고 디스크에 쓰지 않는다(네 시나리오 모두 `docker`가 비고 `disk.changed`가 비었다). 좁힐 이유가 없어 사진 전체를 견준다.
+- **id에서 퍼센트 디코드·정규화를 따라 한다**: 엔진이 Node와 같은 id를 읽는다는 확신이 없는 채로 여는 쪽을 넓힌다.
+
+### 시험(재어 본 것)
+- Rust(`tests/engine_front.rs`, 임시 폴더와 실제 소켓, 13개): 목록(정렬·`projectId`·`limit`·퍼센트 디코드·첫 값), 스냅샷 200·404, 이벤트(순서·헤더·ping이 되감기 뒤에 계속 옴), 인증을 켠 서버(거절은 복구도 시작하지 않음, 프록시가 확인한 사용자만 답함), 판단을 끈 게이트와 `Defer`(Host 없는 HTTP/1.0)와 모르는 Host의 세션 데이터 없음, `/api/health`의 본문·키 순서·`terminal`·`experimental` 조합, 정리할 것이 있는 폴더(`ready`·`running`·`idle`)의 세션 라우트 501, 모양이 틀린 세션·주인이 살아 있는 세션 건너뛰기, 모르는 경로·메서드 501과 원문이 정확히 맞지 않는 경로 16개, 동시 요청 16개에도 복구 한 번, 복구 뒤에 생긴 세션 안 보임, 빈 폴더와 없는 폴더. `tests/engine_binary.rs`: `--engine rust`가 PATH 없이(Node 없이) 뜨고 신호로 끝나며, Node 명령·소켓·모르는 엔진은 뜨지 않는다.
+- **변이 확인**(고친 줄을 바꾸고 시험을 돌렸다. 17개 모두 실패):
+
+| 바꾼 것 | 처음 실패한 시험 |
+|---|---|
+| Allow가 아니어도 세션 데이터를 준다(`access != Allowed` 검사 제거) | 사용자를 확인하지 못한 요청과 판단을 끈 게이트 |
+| 판단을 끈 게이트를 Allow로 센다 / `Defer`를 Allow로 센다 | 같은 시험 |
+| `Reject`를 거절하지 않고 엔진에 넘긴다 | 인증을 켜면 사용자를 확인한 요청에만 |
+| 정리 효과가 있어도 세션을 답한다 | 정리할 것이 있는 폴더는 501 |
+| id 글자를 가리지 않는다 / 퍼센트를 받는다 / 점 구간을 받는다 | 경로는 원문이 정확히 맞을 때만(단위)·아직 없는 경로와 메서드는 501(소켓) |
+| GET 본문 검사를 뺀다 / 메서드 검사를 뺀다 | 아직 없는 경로와 메서드는 501 |
+| 복구를 요청마다 한다 / `/api/health`가 복구를 시작한다 | 복구는 한 번만 / health는 세션 폴더를 읽지 않는다 |
+| rust에 Node 명령·`--upstream-socket`을 허용한다 | 엔진 인자 시험 |
+| 되감기 뒤 연결을 닫는다 / SSE `Cache-Control`을 뺀다 | 연결을 열어 두고 ping / 이벤트 헤더 |
+| 상대 경로 세션 폴더를 받는다 | 세션 폴더는 Node와 같은 규칙 |
+
+- 기준 사진(`__baselines__/read-*.json` 4개): 네 시나리오 모두 Node 대상의 사진을 만들고 같은 시나리오를 Rust 엔진에 돌려 사진이 같음을 확인했다. 사진이 고정하는 것: 목록 9가지 쿼리, 스냅샷(끝난 세션·끝나지 못한 요청이 든 세션·모르는 필드가 든 세션), 없는 id와 모양이 틀려 건너뛴 세션과 주인이 살아 있는 세션의 404, 이벤트 되감기(끝나지 못한 요청은 `샌드박스를 중지해 끝내지 못했습니다`로 닫힘), 헤더, 빈 폴더의 `/api/health`. 네 시나리오 모두 `docker` 호출 없음, `disk.changed` 없음.
+
+### 알려진 한계·돌리지 않은 것
+- 정리할 것이 있는 폴더(상태가 `stopped`가 아닌 세션이 하나라도 있는 폴더)는 이 엔진으로 쓸 수 없다. Node로 한 번 복구해 `stopped`로 만들어야 한다.
+- 모르는 라우트가 501이므로 이 엔진으로는 세션을 만들 수도, 지울 수도, 터미널을 열 수도 없다. `studio desk`·`launch`는 이 엔진에 붙지 않는다(`/api/health`만 같다).
+- `HEAD`는 501이다(Node는 GET 핸들러로 답한다). id가 안전한 글자 밖이면 있는 세션도 501이다.
+- 복구 뒤에 Node가 같은 폴더에 쓴 세션은 이 엔진이 다시 읽지 않는다.
+- 15초 ping은 간격을 80ms로 줄여서만 확인했다(실제 15초를 재지 않았다). `projectId`·`limit` 쿼리의 퍼센트 디코드는 Rust 쪽 시험(`url` 크레이트의 `form_urlencoded`)으로만 확인했고 Node의 `URLSearchParams`와 견주지 않았다(두 구현은 같은 규격의 파서다). 기준 사진 시험(`read-baseline.test.ts`)은 이 기계에서 vitest로 돌리지 못해 CI로 확인한다. 같은 시나리오 코드는 일회용 `tsx` 스크립트로 Node 대상과 Rust 대상에 각각 돌려 사진을 만들고 견줬다. `cargo clippy`와 `cargo test --workspace`는 돌리지 않았다.

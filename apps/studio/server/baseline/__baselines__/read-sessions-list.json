@@ -1,0 +1,447 @@
+{
+  "http": [
+    {
+      "body": [
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "delta",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "other",
+          "projectName": "other",
+          "status": "stopped",
+          "updatedAt": "2026-11-04T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "accountId": "acct-1",
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "label": "두 번째 세션",
+          "lastRequest": "끝나지 못한 요청",
+          "mode": "claude-code",
+          "owner": "dev",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-03T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "charlie",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "echo",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "other",
+          "projectName": "other",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "alpha",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-01T10:00:00.000Z",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200,
+      "step": "전체 목록"
+    },
+    {
+      "body": [
+        {
+          "accountId": "acct-1",
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "label": "두 번째 세션",
+          "lastRequest": "끝나지 못한 요청",
+          "mode": "claude-code",
+          "owner": "dev",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-03T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "charlie",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "alpha",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-01T10:00:00.000Z",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions?projectId=demo",
+      "status": 200,
+      "step": "프로젝트로 거르기"
+    },
+    {
+      "body": [
+        {
+          "accountId": "acct-1",
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "label": "두 번째 세션",
+          "lastRequest": "끝나지 못한 요청",
+          "mode": "claude-code",
+          "owner": "dev",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-03T10:00:00.000Z",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions?projectId=demo&limit=1",
+      "status": 200,
+      "step": "limit으로 자르기"
+    },
+    {
+      "body": [
+        {
+          "accountId": "acct-1",
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "label": "두 번째 세션",
+          "lastRequest": "끝나지 못한 요청",
+          "mode": "claude-code",
+          "owner": "dev",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-03T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "charlie",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions?projectId=demo&limit=2.9",
+      "status": 200,
+      "step": "소수 limit은 버린다"
+    },
+    {
+      "body": [
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "delta",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "other",
+          "projectName": "other",
+          "status": "stopped",
+          "updatedAt": "2026-11-04T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "echo",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "other",
+          "projectName": "other",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions?projectId=other&limit=0",
+      "status": 200,
+      "step": "limit 0은 기본값"
+    },
+    {
+      "body": [
+        {
+          "accountId": "acct-1",
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "label": "두 번째 세션",
+          "lastRequest": "끝나지 못한 요청",
+          "mode": "claude-code",
+          "owner": "dev",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-03T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "charlie",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "alpha",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-01T10:00:00.000Z",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions?projectId=demo&limit=abc",
+      "status": 200,
+      "step": "limit이 글자면 기본값"
+    },
+    {
+      "body": [
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "delta",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "other",
+          "projectName": "other",
+          "status": "stopped",
+          "updatedAt": "2026-11-04T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "accountId": "acct-1",
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "label": "두 번째 세션",
+          "lastRequest": "끝나지 못한 요청",
+          "mode": "claude-code",
+          "owner": "dev",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-03T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "charlie",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "echo",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "other",
+          "projectName": "other",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "alpha",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-01T10:00:00.000Z",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions?limit=1",
+      "status": 200,
+      "step": "projectId 없이 limit만"
+    },
+    {
+      "body": [
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "delta",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "other",
+          "projectName": "other",
+          "status": "stopped",
+          "updatedAt": "2026-11-04T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "accountId": "acct-1",
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "label": "두 번째 세션",
+          "lastRequest": "끝나지 못한 요청",
+          "mode": "claude-code",
+          "owner": "dev",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-03T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "charlie",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "echo",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "other",
+          "projectName": "other",
+          "status": "stopped",
+          "updatedAt": "2026-11-02T10:00:00.000Z",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "alpha",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "2026-11-01T10:00:00.000Z",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions?projectId=",
+      "status": 200,
+      "step": "빈 projectId는 거르지 않는다"
+    },
+    {
+      "body": [],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions?projectId=none",
+      "status": 200,
+      "step": "없는 프로젝트"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [
+      "README.txt",
+      "demo-alpha/.git/b-studio/session.json",
+      "demo-bravo/.git/b-studio/session.json",
+      "demo-charlie/.git/b-studio/session.json",
+      "other-delta/.git/b-studio/session.json",
+      "other-echo/.git/b-studio/session.json",
+      "zz-broken/.git/b-studio/session.json"
+    ],
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

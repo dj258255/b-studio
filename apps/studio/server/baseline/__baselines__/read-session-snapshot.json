@@ -1,0 +1,213 @@
+{
+  "http": [
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "2026-11-01T00:00:00.000Z",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "1111111111111111111111111111111111111111",
+            "shortSha": "1111111"
+          }
+        ],
+        "externals": [],
+        "id": "alpha",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-alpha",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-alpha",
+        "workspace": "copy"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 200,
+      "step": "끝난 세션"
+    },
+    {
+      "body": {
+        "accountId": "acct-1",
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "2026-11-01T00:00:00.000Z",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "1111111111111111111111111111111111111111",
+            "shortSha": "1111111"
+          }
+        ],
+        "externals": [],
+        "id": "bravo",
+        "label": "두 번째 세션",
+        "mode": "claude-code",
+        "owner": "dev",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-bravo",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-bravo",
+        "workspace": "copy"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/bravo",
+      "status": 200,
+      "step": "끝나지 못한 요청이 든 세션"
+    },
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "2026-11-01T00:00:00.000Z",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "1111111111111111111111111111111111111111",
+            "shortSha": "1111111"
+          }
+        ],
+        "externals": [],
+        "futureField": {
+          "모르는": [
+            "필드",
+            1
+          ]
+        },
+        "id": "delta",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "other",
+        "projectName": "other",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/other-delta",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/other",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/other-delta",
+        "workspace": "copy"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/delta",
+      "status": 200,
+      "step": "모르는 필드가 든 세션"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/nope",
+      "status": 404,
+      "step": "없는 id"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/broken",
+      "status": 404,
+      "step": "모양이 틀려 건너뛴 세션"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/owned",
+      "status": 404,
+      "step": "주인이 살아 있는 세션"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [
+      "demo-alpha/.git/b-studio/session.json",
+      "demo-bravo/.git/b-studio/session.json",
+      "demo-charlie/.git/b-studio/session.json",
+      "other-delta/.git/b-studio/session.json",
+      "other-echo/.git/b-studio/session.json",
+      "owned/.git/b-studio/session.json",
+      "zz-broken/.git/b-studio/session.json"
+    ],
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

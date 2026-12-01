@@ -13,6 +13,7 @@
 pub mod json_out;
 pub mod read;
 pub mod recover;
+pub mod serve;
 pub mod snapshot;
 pub mod table;
 
