@@ -45,17 +45,17 @@ pub enum TerminalMode {
 #[derive(Debug, Clone)]
 pub struct CleanupConfig {
     /// docker 실행 파일. Node는 `PATH`에서 `docker`를 찾는다. 시험만 가짜 실행 파일로 바꾼다(`EngineApp::with_docker_bin`)
-    docker_bin: String,
+    pub(super) docker_bin: String,
     /// 관문 설정 폴더들의 상위(`defaultAgentGatewayRoot()`)
-    gateway_root: PathBuf,
+    pub(super) gateway_root: PathBuf,
     /// 평가 자산 복사본의 상위(`defaultEvaluationAssetRoot()`)
-    asset_root: String,
+    pub(super) asset_root: String,
     /// docker를 부르는 작업 폴더(`os.tmpdir()`)
-    tmp_dir: String,
+    pub(super) tmp_dir: String,
     /// `providerFromEnv()`가 던지는 글(틀린 설정이면). 없으면 로컬 Docker다
-    provider_error: Option<String>,
+    pub(super) provider_error: Option<String>,
     /// `sessionTerminalMode()`. 모르는 값(B_STUDIO_TERMINAL 오타)이면 Node는 던지고 `disposeSessionTerminal` 단계를 건너뛴다
-    terminal_mode: Option<TerminalMode>,
+    pub(super) terminal_mode: Option<TerminalMode>,
 }
 
 /// Node의 `os.tmpdir()`(POSIX): `TMPDIR || TMP || TEMP`(libuv는 `TEMPDIR`도 보지만 Node는 JS에서 앞 셋만 본다) 아니면 `/tmp`, 끝의 `/` 하나는 뗀다
@@ -189,7 +189,7 @@ fn iso_from_millis(millis: i64) -> String {
 // ───────────────────────── 터미널 찌꺼기 ─────────────────────────
 
 /// 에이전트 컨테이너 이름(`agentContainerName`)
-fn agent_container_name(sandbox_id: &str) -> String {
+pub(super) fn agent_container_name(sandbox_id: &str) -> String {
     let safe: String = sandbox_id.encode_utf16().map(|unit| char::from_u32(u32::from(unit)).filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-')).unwrap_or('-')).collect();
     format!("{safe}-agent")
 }
