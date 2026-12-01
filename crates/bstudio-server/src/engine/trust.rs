@@ -17,7 +17,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::auth::{self, Env};
 
 /// 설정 파일을 읽는 상한. 넘으면 읽지 않고 걸린 것으로 센다
-const MAX_CONFIG_BYTES: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_CONFIG_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Trust {
@@ -32,12 +32,18 @@ fn blocked(public: &'static str, log: impl Into<String>) -> Trust {
 }
 
 /// `claudeConfigFile(configDir, env, home)`: `path.join(configDir || B_STUDIO_CLAUDE_CONFIG_DIR?.trim() || (B_STUDIO_TERMINAL_ENV에 CLAUDE_CONFIG_DIR이 적혔을 때만) CLAUDE_CONFIG_DIR?.trim() || home, '.claude.json')`.
-/// 이 엔진은 계정별 `configDir`을 모른다(`config_dir`는 늘 없다). 상대 경로면 Node의 작업 폴더에 달려 있어 같은 파일이라고 확신할 수 없다
+/// 이 확인은 계정별 `configDir`을 모른다(`config_dir`는 늘 없다). 상대 경로면 Node의 작업 폴더에 달려 있어 같은 파일이라고 확신할 수 없다
 pub fn claude_config_file(env: &Env) -> Result<PathBuf, String> {
+    claude_config_file_in(None, env)
+}
+
+/// 같은 규칙에 계정의 설정 폴더(`configDir`)를 앞에 둔다. 빈 글자는 `||`처럼 없는 것으로 본다(`trim`하지 않는다: Node는 계정 값을 그대로 쓴다).
+/// 쓰기 모듈(`trust_write`, ADR-262)이 쓴다: 읽는 쪽과 쓰는 쪽이 같은 파일을 가리키게 위치를 정하는 곳은 여기 한 곳이다
+pub fn claude_config_file_in(config_dir: Option<&str>, env: &Env) -> Result<PathBuf, String> {
     let trimmed = |name: &str| env.get(name).map(|value| auth::js_trim(value).to_owned()).filter(|value| !value.is_empty());
     let passed = env.get("B_STUDIO_TERMINAL_ENV").unwrap_or("").split(',').any(|name| auth::js_trim(name) == "CLAUDE_CONFIG_DIR");
     let from_env = if passed { trimmed("CLAUDE_CONFIG_DIR") } else { None };
-    let dir = match trimmed("B_STUDIO_CLAUDE_CONFIG_DIR").or(from_env) {
+    let dir = match config_dir.filter(|dir| !dir.is_empty()).map(str::to_owned).or_else(|| trimmed("B_STUDIO_CLAUDE_CONFIG_DIR")).or(from_env) {
         Some(dir) => dir,
         None => auth::home_dir(env).ok_or("홈 폴더를 알 수 없습니다")?,
     };
