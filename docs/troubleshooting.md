@@ -9517,3 +9517,31 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 ### 고친 것
 
 - 변이 확인은 `--no-fail-fast`로 돌린다. 변이 표의 "실패한 시험" 열은 모든 시험 바이너리의 결과다.
+
+## 380. 벡터 생성기가 아무 오류 없이 끝났다 — 기다리는 자식을 `unref`했더니 이벤트 루프가 비어 최상위 `await`가 풀리지 않았다(#1531)
+
+### 현상
+
+- 종료 정리의 Node 쪽 기대값을 만들려고 `registerCleanup`의 반복을 생성기에 옮겼다. 실제 코드처럼 자식을 `detached`로 띄우고 `child.unref()`를 부른 뒤 `exit` 이벤트를 `await`했다. 실행하면 오류도 출력도 없이 종료 코드 13으로 끝났고 벡터 파일은 만들어지지 않았다. 마지막 줄에 `Warning: Detected unsettled top-level await`만 있었다.
+
+### 원인
+
+- `unref`한 자식은 이벤트 루프를 붙잡지 않는다. 그 자식의 종료만 기다리는 약속은 루프에 다른 일이 없으면 영원히 풀리지 않고, Node는 최상위 `await`가 풀리지 않은 채 끝낸다.
+
+### 고친 것
+
+- 생성기에서는 `unref`를 부르지 않고(끝나기를 기다려야 하므로) 주석으로 실제 코드와 다른 한 줄임을 적었다. 띄우는 방식(`detached`·stdio 무시·임시 폴더)과 명령을 만드는 두 함수는 실제 코드 그대로다.
+
+### 남은 일
+
+- 생성기의 종료 정리는 `registerCleanup` 안의 반복을 옮긴 것이라 그 함수가 바뀌면 같이 손봐야 한다(그 함수는 세션 저장소 안에 있어 따로 부를 수 없다).
+
+## 381. 벡터 생성기가 `crates/` 아래에서 `@b-studio/spec`를 찾지 못했다 — 패키지 이름이 아니라 소스 경로로 가져온다(#1531)
+
+### 현상
+
+- 새 생성기를 `crates/bstudio-server/tests/vectors/`에 두고 `await import('@b-studio/spec')`로 프로젝트 읽기를 가져왔더니 `ERR_MODULE_NOT_FOUND`로 멈췄다(`Did you mean "file:///…/packages/spec/src/index.ts"?`). `tsx --tsconfig apps/studio/tsconfig.json`은 그 tsconfig의 경로 별칭을 쓰지만, 실행 파일이 있는 폴더 위로 `node_modules`의 작업 공간 링크가 없으면 패키지 이름은 풀리지 않는다.
+
+### 고친 것
+
+- `../../../../packages/spec/src/index`처럼 소스 경로로 가져온다(같은 폴더의 다른 생성기도 `apps/studio/lib/server/…`를 상대 경로로 가져온다).

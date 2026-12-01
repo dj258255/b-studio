@@ -14079,3 +14079,72 @@ QR 그리기: 의존성 `qrcode-generator@2.0.4`(MIT, 의존성 없음, 순수 J
 - 터미널 접근 검사의 로컬 토큰(3b)은 앞단이 판정한 것에 기댄다: 앞단이 모든 요청에 쿠키를 요구하므로 이 엔진의 3b 자리는 닿지 않는다. 앞단의 거절 글은 Node의 3b 글과 다르다(Node 앞에 앞단을 둔 기존 구성도 같다).
 - 프로젝트 읽기(`loadProject`)는 읽기만 하지만 파일 시스템 접근이 있어 느린 볼륨에서는 요청이 느리다(Node도 같다). 프로젝트가 아주 많은 폴더에서 목록을 읽는 비용은 재지 않았다: 이 엔진은 id와 이름이 같은 폴더 하나만 읽는다(Node는 모든 프로젝트를 읽는다. 찾는 결과는 같다).
 - 실제 docker·실제 CLI·실제 모델·실제 GitHub·3000번 포트의 서버는 쓰지 않았다. `cargo test --workspace`·전체 `pnpm test`·baseline vitest 전체·`cargo clippy`는 돌리지 않았다(이 기계에서 멈추거나 느리다). 사진은 일회용 `tsx` 스크립트로 시나리오를 Node 대상과 Rust 대상에 한 번에 하나씩 돌려 만들고 글자까지 견줬다.
+
+## ADR-260 Rust 엔진이 세션의 샌드박스 만들기·실패 때의 되돌리기·서버 종료 때의 정리를 Node와 같은 호출·디스크로 하는 모듈을 더하되 만들기 흐름에는 잇지 않고, 종료 정리는 idle을 건너뛰고 컨테이너 방식 터미널만 지운다
+
+상태: 채택(#1531, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 ⑤d-3). 시험용 인자(`--engine rust`) 안의 변경이고 어디에도 연결하지 않는다: `POST /api/sessions`의 성공 길(`create.rs`의 501)과 서버의 종료 신호 처리는 그대로다. 번호 259는 다른 조각이 쓴다
+관련: ADR-258(세션 만들기의 거절 갈래), ADR-256(복구의 정리 실행, 설정을 확신하지 못하면 실행하지 않는 규칙), ADR-195(`bstudio-io`), ADR-206(수명 코어), ADR-200(지원 범위: 컨테이너 방식은 실험)
+
+### 맥락
+- Rust 엔진은 세션 만들기의 거절 갈래까지만 답하고 시작될 자리에서 501이다. 그 뒤 "샌드박스 만들기 → 실패하면 되돌리기, 서버가 끝나면 치우기"를 Rust로 하려면 Node가 무엇을 하는지 먼저 표로 적어야 한다. 아래 표는 코드를 읽어 만들었고(2026-12-01), 마지막 두 열은 이 조각이 옮긴 것과 이미 Rust(napi가 부르는 같은 함수)였던 것이다.
+- **지연 기동은 `create`와 관계가 없다.** `LocalDockerProvider.create`는 어떤 세션이든 컨테이너를 띄우지 않고 작업 폴더·복사본·override만 만든다. 지연 기동 여부(`boot === 'on-demand'`, `sessions.ts` `lazy`)는 만든 뒤 스냅샷 상태를 `idle`로 둘지(`startBoot`를 부르지 않는다)만 정한다. 그래서 이 조각의 "idle 세션의 샌드박스 만들기"는 모든 세션의 만들기와 같다. 켜기(`up`)는 ⑤e다.
+
+### Node가 하는 일(`createSession` → `provider.create`)과 옮긴 곳
+| 단계 | Node(파일) | 하는 일·디스크·명령 | 이미 Rust | 이 조각 |
+|---|---|---|---|---|
+| 제공자 고르기 | `provider.ts` `providerFromEnv` | `B_STUDIO_CONTAINER_RUNTIME`이 있으면, `B_STUDIO_SANDBOX_PROVIDER`가 `docker`(빈 값 기본)가 아니면 던진다. 만들기 전에 한다 | `engine/cleanup.rs`의 `provider_error`(ADR-256) | 그대로 부른다(`SandboxConfig::provider_error`) |
+| 샌드박스 id | `compose-provider.ts` `create` | `studio-<spec.name>-<랜덤 3바이트 16진>`. 꼴 확인은 하지 않는다(스키마가 이름 꼴을 지킨다) | `is_sandbox_id` | TS에만 있었다 → `random_hex6`, 꼴이 아니면 만들지 않는다 |
+| 작업 폴더 | `createWorkDir` → napi `makeWorkDir` | 임시 폴더 아래 `b-studio-<6자>`, 권한 0700 | `lifecycle_io::make_work_dir` | 그대로 부른다 |
+| 에지 스크립트 | `readFile(edge.mjs)` | `packages/sandbox/edge/edge.mjs`를 읽는다 | — | `include_str!`(빌드 때 같은 파일) |
+| 공개 주소 포트 | `preallocatePublicUrlPorts` | `publicUrlRefs`의 대상 서비스(중복 없이 나온 순서)마다 빈 호스트 포트 하나 | `host_port::find_free_host_port` | 조립만(`preallocate_ports`) |
+| 평가 자산 복사본 | `prepareEvaluationAssetCopies` | `<자산 루트>/<id>` 폴더, 선언마다 `<경로의 sha256 앞 32자>` 자리(종류는 넘긴 판이 정함, 없으면 폴더), 실제 위치가 폴더 안인지 `realpath` 확인, 첫 내용 채우기(폴더는 가지치기·파일 쓰기 후 `chmod` 755/644). 자산 루트는 `~/.cache/b-studio/evaluation-assets` | 자리 하나 준비 `safe_fs::prepare_slot`(napi `prepareEvaluationAssetSlot`) | 나머지가 TS에만 있었다 → `engine/sandbox_assets.rs` |
+| docker 환경 | `composeEnvironment(secrets)` | 허용 목록의 환경 변수 + 선언한 시크릿 | `guard::compose_env` | 그대로 부른다 |
+| 마스크 계산 | `loadGitMask` → napi | `docker compose --project-name <id> --profile * --project-directory <프로젝트> --file <compose> config --format json`(작업 폴더는 프로세스 것, 환경은 위). `.git`·평가 자산 마스크 계산, `.git/b-studio-empty`를 프로젝트 폴더에 미리 만든다 | `up_loop::load_git_mask` | 그대로 부른다 |
+| override 입력 | `overrideInputJson`(`nativeProject`) | `managed`(이름·포트)·`composeServices`·`secrets`(이름·서비스)·`external`(이름·baseUrl·policy)·`egress`·`resources`·`publicUrlRefs`·`sandboxId`·`edgeScript`·`hostPorts` | — | TS에만 있었다 → `override_input`(값이 없는 필드는 `undefined`처럼 빠지고 배열 안은 `null`) |
+| override 쓰기 | `writeComposeOverride` → napi | `<작업 폴더>/compose.override.yaml`, 임시 파일(`create_new`) 후 `rename`, 권한은 기본(0644), 내용은 YAML 안전 JSON | `up_loop::write_override` | 그대로 부른다 |
+| 만들기 실패 | `catch` → `abortCreate` | 이 호출이 만든 작업 폴더와 `<자산 루트>/<id>`만 지운다(링크는 링크만), 지우다 실패해도 원래 오류를 던진다 | `lifecycle_io::abort_create` | 그대로 부른다 |
+| 뒷단계 실패 | `createSession`의 `destroy_sandbox` → `sandbox.destroy()` | `compose … down --volumes --remove-orphans --rmi local`(compose 파일과 override를 가리킨다) → 이 샌드박스의 이미지 → 작업 폴더 → 복사본 폴더 | `lifecycle_io::destroy_sandbox` | `destroy_created`가 부른다 |
+| 서버 종료 | `sessions.ts` `registerCleanup` | 신호마다 한 번. `stopped`가 아닌 세션(idle 포함)마다 `providerFromEnv().cleanupCommand(id)`(`compose --project-name <id> down --volumes --remove-orphans --rmi local`)와, 세션 터미널을 열 수 있는 서버면 `docker rm --force <id>-agent`를 **새 프로세스 그룹으로 띄우고(`detached`, stdio 무시, 작업 폴더 임시 폴더) 기다리지 않는다**. 시간 제한 없음. 세션 하나가 던져도 다음으로 간다 | `guard::compose_args::sandbox_cleanup_args`, `cleanup.rs`의 `agent_container_name` | TS에만 있었다 → `engine/shutdown.rs` |
+
+이 컴퓨터 방식(지원)과 컨테이너 방식(실험)이 갈리는 자리는 한 곳이다: 세션 터미널의 컨테이너(`<id>-agent`)는 컨테이너 방식에만 있다. 만들기 자체는 두 방식이 같다.
+
+### 결정
+1. **새 모듈 세 개, 어디에도 연결하지 않는다.** `engine/sandbox_create.rs`(`SandboxConfig`, `create_sandbox`, `destroy_created`), `engine/sandbox_assets.rs`(`prepare_asset_copies`, `sync_asset_copies`), `engine/shutdown.rs`(`Shutdown`, `shutdown_cleanup`). 기존 파일은 `mod.rs`의 `mod` 줄과 `cleanup.rs`의 필드 공개 범위(`pub(super)`) 뿐이다. 엔진에는 살아 있는 세션이 없으므로 종료 정리는 서버의 신호 처리에 걸지 않았다(걸어도 바뀌는 것이 없지만 걸 대상이 없다): ⑤d-4가 세션을 표에 올릴 때 건다.
+2. **⑤d-4가 부르는 모양**: `SandboxConfig::from_env(&Env, process_env())`가 `Err`면(상대 경로·홈을 모름·작업 폴더를 모름) 만들기도 종료 정리도 하지 않고 501로 닫는다. `create_sandbox(&config, &project(load_project가 돌려준 값), &secrets, &assets)`는 `CreatedSandbox`(id·provider·work_dir·override_path·host_ports·git_mask·evaluation_assets) 또는 `CreateError`(`message`는 Node의 `error.message`와 같은 글, `platform`, `rollback_failures`)를 돌려준다. 시크릿(`resolveSecrets`)과 평가 자산의 내용(`evaluationAssetContents`, 체크포인트 읽기)은 부르는 쪽이 정한다: 둘은 아직 TS에만 있다. 뒷단계가 실패하면 `destroy_created`. 종료 때는 `Shutdown::run(&config, &[ShutdownSession])`.
+3. **같은 일을 하는 코드를 새로 만들지 않았다.** 위 표의 "그대로 부른다"는 모두 napi가 부르는 같은 Rust 함수다. 새로 쓴 것은 id·포트 조립·override 입력·복사본 자리의 폴더 만들기와 내용 채우기·종료 정리의 반복·순서 엮기다.
+4. **지우는 코드의 안전 조건**(AGENTS.md "지우는 코드"). 모두 거부 목록처럼 동작한다(모르면 지우지 않는다): 지우는 모든 길이 `is_sandbox_id`를 스스로 다시 본다(`abort_create`·`destroy_sandbox`는 코어에서, `shutdown`은 이 모듈에서). 작업 폴더는 이름이 `b-studio-<6자>`가 아니거나 절대 경로가 아니면 지우지 않고, 링크는 링크 자리만 지운다(`safe_fs::remove_sandbox_dir`). 이름은 늘 id에서 파생하고 `prune`·넓은 필터를 쓰지 않으며 명령은 인자 배열이다. 여러 번 불려도 같다(없는 것은 무시, `Shutdown`은 한 번만). 설정이 Node와 같은 자리를 가리킨다고 확신할 수 없으면 `SandboxConfig`를 만들지 못한다.
+5. **Node와 견주는 방법: 벡터.** 기준 사진(`apps/studio/server/baseline`)이 아니라 벡터(`tests/vectors/gen-sandbox-create-vectors.ts`가 Node 결과를 얼려 두고 Rust 시험이 읽는다)를 골랐다. 까닭: (1) 사진 틀은 서버 전체(HTTP)를 두 대상에 돌리는데 이 모듈은 서버에 연결하지 않아 돌릴 대상이 없다. (2) 견줄 것이 docker 호출·디스크·오류 글이라 함수 단위로 같은 입력을 주면 된다. (3) 사진의 vitest는 이 기계에서 멈춘다. 생성기는 진짜 `LocalDockerProvider.create`·`sandbox.destroy`를 가짜 docker(`tests/vectors/sandbox-fake-docker.sh`, 작업 폴더·인자·환경을 기록)로 돌려 사례 10개(서비스 하나, `.git`+상태 폴더, 공개 주소 포트+시크릿, 평가 자산 복사본, 선언만 있는 자산, `compose config` 실패 셋(시크릿 가림·빈 stderr·평가 자산 되돌리기), JSON이 아닌 출력, 없는 실행 파일)의 호출·디스크(종류·권한·내용)·오류를 적고, 종료 정리는 `registerCleanup` 안의 반복을 옮겨 돌린다(그 함수는 세션 저장소 안에 있어 따로 부를 수 없다. 명령을 만드는 두 함수와 띄우는 방식은 실제 코드다). 흔들리는 값(id·작업 폴더 이름·임시 경로·프로세스 작업 폴더·미리 잡은 포트·에지 스크립트 본문)은 같은 규칙으로 자리표시자로 바꾼다. Rust 시험은 같은 파일로 같은 사례를 돌리고, 사례 수가 줄거나 만든·실패·되돌린·지운 사례가 하나라도 없으면 실패한다(조용히 빠지는 길이 없다). 결과: 사례 10개와 종료 정리 2개가 호출·디스크·오류 글까지 같다.
+6. **Node와 다르게 한 것**
+   - **`compose config`에 제한 시간(기본 120초)을 둔다.** Node는 끝없이 기다린다. 넘으면 `platform` 오류로 멈추고 만든 것을 지운다. 120초는 재서 정한 값이 아니다.
+   - **복사본에 쓰는 파일은 링크를 따라가지 않는다**(`O_NOFOLLOW`, 연 뒤 일반 파일인지 다시 봄). 옛 TS의 `writeFile`은 따라갔다. 앞의 "자리가 그대로인지" 확인이 일반 경로를 막으므로 이 차이는 확인과 쓰기 사이의 바꿔치기만 막는다(변이 표 참고).
+   - **종료 정리: idle 세션에는 `compose down`을 부르지 않는다.** 한 번도 켜지 않은 세션은 지울 compose 프로젝트가 없다(Node의 복구도 같은 규칙으로 idle의 샌드박스 정리를 건너뛴다). 만들어진 적 없는 것을 지우려는 호출이라 옮기지 않았다.
+   - **종료 정리: `docker rm --force <id>-agent`는 컨테이너 방식(`B_STUDIO_TERMINAL=container`)일 때만 부른다.** Node는 세션 터미널을 열 수 있는 서버면(이 컴퓨터 방식 포함) 부르고, 실험 기능 스위치가 꺼진 컨테이너 방식에서는 부르지 않는다. 이 컴퓨터 방식은 컨테이너를 만들지 않아 헛호출이고, 컨테이너 방식은 자기 id 이름의 컨테이너만 지우므로 스위치를 다시 읽지 않았다(더 지워도 해가 없다). 이 엔진은 인증·실험 기능 판정을 따로 읽지 않는다.
+   - 종료 정리의 `spawn`은 설정이 쥔 환경(프로세스 환경)을 넘긴다(Node의 환경 상속과 같다). 시험이 바꿔 끼울 수 있다.
+7. **막는 쪽/여는 쪽**: 이 조각에 여는 쪽(허용 목록)은 복사본 자리의 내용 쓰기뿐이다. 선언 경로 안의 상대 경로만 받고(`..`·빈 이름 거절), 실제 위치가 복사본 폴더 밖이면 멈추며, 만들 때와 종류·device·inode가 다른 자리는 고치지 않고 멈춘다. 나머지(지우기)는 모두 막는 쪽이다.
+
+### 시험
+- `cargo test -p bstudio-server --locked --test engine_sandbox_create`: 벡터 차등 둘(만들기·되돌리기·destroy, 종료 정리), 제한 시간, 되돌리기 대상(작업 폴더·복사본 폴더)이 링크로 바뀐 경우(너머가 그대로), 설정을 확신할 수 없는 경우(상대 경로·빈 홈·틀린 제공자: 호출 없음, 디스크 변화 없음), destroy를 두 번 부르기와 꼴이 아닌 id(호출 없음), 복사본 자리(링크·바뀐 자리·`..`).
+- 고치기 전 실패: 새 모듈이라 "고치기 전"은 모듈이 없어 컴파일이 되지 않는다. 대신 아래 변이가 시험의 힘을 보인다. 만들기 전 엔진은 만들기가 시작될 자리에서 501이었다(ADR-258).
+
+### 변이 표(파일 복사본으로 바꾸고 되돌림, `--test engine_sandbox_create`)
+| 변이 | 실패한 시험 |
+|---|---|
+| 종료 정리: id 꼴 확인 빼기 | 종료 정리 벡터(잘못된 id `bad id; rm -rf`로 docker를 부른다) |
+| 종료 정리: 한 세션의 실패가 나머지를 멈추게 함 | 종료 정리 벡터(뒤 세션의 호출이 빠진다) |
+| 만들기 실패 때 되돌리기 빼기 | 만들기 벡터, 링크 되돌리기, 제한 시간(만든 것이 남는다) |
+| 만들기: 제공자 설정 확인 빼기 | 설정을 확신할 수 없는 경우 |
+| 설정: 상대 경로 허용(`CleanupConfig::from_env`) | 설정을 확신할 수 없는 경우 |
+| 종료 정리를 두 번 하게 함 | 종료 정리 벡터 |
+| idle에도 `compose down` / 이 컴퓨터 방식에도 `agent rm` | 종료 정리 벡터(Node와의 차이가 문서에 적은 것만이어야 한다) |
+| `compose config` 제한 시간 빼기 | 제한 시간 시험 |
+| 되돌리기가 링크를 따라가 지우게 함(`remove_work_dir`, 코어의 복사본) | 링크 되돌리기, destroy 시험 |
+| `destroy_sandbox`의 id 확인 빼기(코어의 복사본) | destroy 시험 |
+| 복사본: "바뀐 자리" 확인 빼기 | 복사본 자리 시험 |
+| **살아남음**: 복사본 쓰기의 `O_NOFOLLOW` 빼기 | 잡지 못했다. 앞의 "자리가 그대로인지"(lstat)와 가지치기가 링크를 먼저 치워 이 쓰기에 링크가 닿는 경우는 확인과 쓰기 사이의 바꿔치기뿐이라 시험에서 만들 수 없다. 겹쳐 둔 안전장치라 두었다(코드를 읽어 정한 것이고 경쟁 상태는 재 보지 않았다) |
+
+### 알려진 한계·돌리지 않은 것
+- 종료 정리를 서버의 종료 신호에 걸지 않았다(⑤d-4). 신호에 걸었을 때 `next dev`가 신호를 넘긴 자식을 100ms 뒤 죽이는 경우(Node 주석)와 Rust 서버의 종료 순서가 어떻게 만나는지는 재지 않았다.
+- 컨테이너 방식·실험 기능 판정(인증 모드·`B_STUDIO_EXPERIMENTAL`)을 다시 읽지 않았다(위 6).
+- 파일 시스템 오류 글(`ENOENT: …` 대 Rust의 `os error`)은 Node와 같지 않다. 벡터는 docker·디스크 결과와 `SandboxError`로 만든 글만 견준다.
+- 시크릿(`resolveSecrets`)과 평가 자산 내용(`evaluationAssetContents`)을 읽는 TS는 옮기지 않았다. 프로세스 환경 변수·`process.cwd()` 대신 설정이 쥔 값을 쓴다.
+- 실제 docker·실제 CLI·실제 모델·실제 GitHub·3000번 포트의 서버는 쓰지 않았다. `cargo test --workspace`·전체 `pnpm test`·`packages/sandbox` 전체·baseline vitest·`cargo clippy`는 돌리지 않았다. 컨테이너를 띄우는 경로는 이 조각에 없다.
