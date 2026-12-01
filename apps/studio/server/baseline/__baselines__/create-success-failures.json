@@ -1,0 +1,296 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "로컬 Claude Code를 쓸 수 없습니다: Claude Code에 로그인돼 있지 않습니다. 터미널에서 `claude`를 실행해 /login으로 로그인하세요."
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\"}",
+      "status": 409,
+      "step": "로그인 안 됨"
+    },
+    {
+      "body": {
+        "mutatingDockerCalls": 0,
+        "sandboxWorkDirs": 0,
+        "sessions": []
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "world",
+      "status": 0,
+      "step": "로그인 안 됨 뒤"
+    },
+    {
+      "body": {
+        "error": "compose 설정을 읽지 못해 서비스 컨테이너의 .git 보호를 정할 수 없습니다\nconfig 실패"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\"}",
+      "status": 500,
+      "step": "compose 설정을 못 읽음"
+    },
+    {
+      "body": {
+        "mutatingDockerCalls": 0,
+        "sandboxWorkDirs": 0,
+        "sessions": []
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "world",
+      "status": 0,
+      "step": "compose 설정 실패 뒤"
+    },
+    {
+      "body": {
+        "error": "작업 복사본의 Git 설정이 b-studio가 커밋하거나 내보내는 내용을 바꿀 수 있어 멈췄습니다:\n- 저장소 설정에 core.sshcommand이(가) 있습니다\n사람이 직접 고친 것이면 되돌린 뒤 다시 시도하세요."
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\"}",
+      "status": 400,
+      "step": "위험한 저장소 설정(원본의 core.sshCommand)"
+    },
+    {
+      "body": {
+        "mutatingDockerCalls": 0,
+        "sandboxWorkDirs": 0,
+        "sessions": []
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "world",
+      "status": 0,
+      "step": "위험한 설정 뒤"
+    },
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "<createdAt>",
+            "files": [
+              "app/hello.txt",
+              "app/readme.txt",
+              "compose.yaml",
+              "studio.yaml"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
+          }
+        ],
+        "experimental": false,
+        "externals": [],
+        "id": "<ok>",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-<ok>",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "idle",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-<ok>",
+        "workspace": "copy"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\"}",
+      "status": 201,
+      "step": "고친 뒤 다시 만들면 성공한다"
+    },
+    {
+      "body": [
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "<ok>",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "idle",
+          "updatedAt": "<updatedAt>",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200,
+      "step": "목록: 성공한 하나뿐"
+    },
+    {
+      "body": {
+        "mutatingDockerCalls": 0,
+        "sandboxWorkDirs": 1,
+        "sessions": [
+          "demo-<ok>"
+        ]
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "world",
+      "status": 0,
+      "step": "끝난 뒤 세계"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "sessions": {
+      "<ok>": {
+        "commits": [
+          {
+            "sha": "<sha:1>",
+            "message": "데모 프로젝트"
+          }
+        ],
+        "refs": [
+          {
+            "name": "refs/heads/b-studio/demo-<ok>",
+            "sha": "<sha:1>"
+          },
+          {
+            "name": "refs/heads/main",
+            "sha": "<sha:1>"
+          },
+          {
+            "name": "refs/remotes/origin/HEAD",
+            "sha": "<sha:1>"
+          },
+          {
+            "name": "refs/remotes/origin/main",
+            "sha": "<sha:1>"
+          }
+        ],
+        "status": [],
+        "files": [
+          "app",
+          "app/hello.txt",
+          "app/readme.txt",
+          "compose.yaml",
+          "studio.yaml"
+        ],
+        "sessionJson": {
+          "demoIndex": 0,
+          "git": {
+            "branch": "b-studio/demo-<ok>",
+            "lastCheckpoint": "<sha:1>",
+            "originUrl": "<root>/projects/demo"
+          },
+          "history": [],
+          "owner": {
+            "pid": "<pid>"
+          },
+          "previewToken": "<previewToken>",
+          "sandbox": {
+            "id": "<sandbox>",
+            "provider": "local-docker"
+          },
+          "savedAt": "<savedAt>",
+          "snapshot": {
+            "backend": "claude-code",
+            "checkpoints": [
+              {
+                "createdAt": "<createdAt>",
+                "files": [
+                  "app/hello.txt",
+                  "app/readme.txt",
+                  "compose.yaml",
+                  "studio.yaml"
+                ],
+                "message": "세션 시작 (main 브랜치)",
+                "sha": "<sha:1>",
+                "shortSha": "<sha:1>"
+              }
+            ],
+            "experimental": false,
+            "externals": [],
+            "id": "<ok>",
+            "mode": "claude-code",
+            "owner": "local",
+            "projectId": "demo",
+            "projectName": "demo",
+            "repository": {
+              "base": "main",
+              "branch": "b-studio/demo-<ok>",
+              "canCreatePullRequest": false,
+              "kind": "local",
+              "remote": "<root>/projects/demo",
+              "sourceDirtyFiles": 0
+            },
+            "running": false,
+            "services": [
+              {
+                "hasContract": false,
+                "name": "app",
+                "preview": "browser",
+                "state": "stopped",
+                "template": "nextjs"
+              }
+            ],
+            "status": "idle",
+            "terminal": true,
+            "terminalMode": "host",
+            "workDir": "<root>/sessions/demo-<ok>",
+            "workspace": "copy"
+          },
+          "sourceDirtyFiles": 0,
+          "version": 1
+        }
+      }
+    },
+    "claudeConfig": null,
+    "leftovers": {
+      "sessions": [
+        "demo-<ok>"
+      ],
+      "sandboxWorkDirs": [
+        {
+          "files": [
+            "compose.override.yaml"
+          ],
+          "overrideDigest": "ab3b6327"
+        }
+      ]
+    }
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [
+      "compose down --volumes --remove-orphans --rmi local",
+      "rm --force <sandbox>-agent"
+    ],
+    "readKinds": [
+      "compose config"
+    ],
+    "unknown": []
+  }
+}

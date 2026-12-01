@@ -71,9 +71,12 @@ fn from_files(failure: FileFailure) -> WorkdirFailure {
     }
 }
 
+/// 체크포인트 저장소의 실패. `CheckpointError`는 Node의 `errorResponse`가 400으로 답하고(`errors.ts`), 파일 입출력 오류(`Io`)는 일반 오류라 500이다.
+/// 기준 사진(`create-success-failures`)이 처음 드러냈다: 위험한 저장소 설정으로 멈추면 Node는 400이다(ADR-263)
 fn from_git(fail: Fail) -> WorkdirFailure {
     match fail {
-        Fail::Checkpoint(message) | Fail::Io(message) => WorkdirFailure::failed(500, message),
+        Fail::Checkpoint(message) => WorkdirFailure::failed(400, message),
+        Fail::Io(message) => WorkdirFailure::failed(500, message),
         other => WorkdirFailure::failed(500, format!("작업 복사본을 준비하지 못했습니다: {other:?}")),
     }
 }
