@@ -1,15 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import type { Sandbox, StartOptions } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
 import type { Effort } from './anthropic-client';
-import type { BrowserRunner } from './browser-check';
-import type { ContextClearingPolicy } from './context-clearing';
-import type { EscalationPolicy } from './escalation';
-import type { GateOptions, PageFetcher, VerifyMode } from './gate';
-import type { ExecutionPolicy } from './policy';
-import type { SelfCheckMode } from './tool-output';
-import type { AskUserQuestion, BoardAccess, RequestMismatch, ToolContext } from './tools';
-import type { ContractFetcher, VerificationReport } from './verify';
+import type { VerifyMode } from './gate';
+import type { RequestMismatch } from './tools';
+import type { VerificationReport } from './verify';
 import type { WorkflowCheck } from './workflow';
 
 type BetaMessage = Anthropic.Beta.BetaMessage;
@@ -38,22 +31,6 @@ export interface ModelClient {
   readonly info?: ModelClientInfo;
   preflight?(): Promise<ModelPreflight>;
   createMessage(request: AgentRequest, signal?: AbortSignal): Promise<BetaMessage>;
-}
-
-/**
- * 실행 중 지시 큐. 스튜디오가 채우고 러너가 꺼내 간다. 꺼내는 시점은 러너마다 다르다
- * (API 루프·Codex는 다음 모델 호출 직전, 로컬 Claude는 입력 큐에 들어올 때).
- * 어떤 러너든 도구 호출 도중에 끼어들지 않고, 지금 하던 도구 호출이 끝난 뒤에만 반영한다.
- */
-export interface Steering {
-  /** 쌓인 지시를 꺼내 비운다 */
-  take(): string[];
-  /**
-   * 지시가 들어올 때 알린다(선택). 모델 호출 지점을 직접 잡을 수 없는 로컬 Claude 러너가
-   * 입력 큐에 대기 없이 넣는 데 쓴다. 없으면 러너가 짧은 주기로 take()를 부른다.
-   * 돌려준 함수로 구독을 해제한다.
-   */
-  onPush?(listener: () => void): () => void;
 }
 
 export interface AgentUsage {
@@ -101,8 +78,6 @@ export interface AgentResult {
   gateOutcome?: 'pass' | 'retry' | 'exhausted';
   summary: string;
   changedFiles: string[];
-  /** awaiting_input이면 사용자의 답을 기다리는 질문 */
-  question?: AskUserQuestion;
   /** 마지막 검증 게이트 결과 */
   report?: VerificationReport;
   /** 마지막 검증에서 플랫폼이 실행한 화면 확인·테스트·리뷰 */
@@ -140,8 +115,8 @@ export interface AgentResult {
    */
   incomplete?: 'max_turns';
   /**
-   * 에이전트가 report_mismatch로 알린 요청과 확인의 어긋남(#666, ADR-182). 있으면 호출자는 done이어도 "확인 필요"로 보인다.
-   * 게이트 판정과 체크포인트는 바꾸지 않는다(상태를 낮추기만 한다). 보고가 없으면 필드가 없다
+   * 옛 기록의 요청과 확인의 어긋남(#666, ADR-182). 알리는 도구는 지웠으므로 새로 남지 않는다. 있으면 호출자는 done이어도 "확인 필요"로 보인다.
+   * 게이트 판정과 체크포인트는 바꾸지 않는다(상태를 낮추기만 한다)
    */
   mismatches?: RequestMismatch[];
 }
@@ -187,13 +162,7 @@ export type AgentEvent =
   /** chars: 모델에 간 글자 수(자르기·반복 대체 뒤). rawChars: 자르기 전 원래 글자 수. 토큰 탭이 이 둘로 낭비를 찾는다 */
   | { type: 'tool_result'; name: string; ok: boolean; content: string; chars?: number; rawChars?: number }
   | { type: 'policy'; tool: string; decision: 'allow' | 'deny'; reason?: string }
-  /** ask_user가 남긴 질문. 실행은 이 턴 뒤에 끝난다 */
-  | { type: 'question'; question: string; options: string[]; allowOther: boolean; proposal?: import('./tools').ModeProposal }
-  /** report_mismatch가 남긴 어긋남(#666). 실행은 이어 간다 */
-  | ({ type: 'mismatch' } & RequestMismatch)
   | { type: 'stage'; stage: import('@b-studio/spec').WorkflowStage; source: 'platform' | 'agent' }
-  /** 진행 중 지시를 다음 모델 호출 전에 대화에 넣었다 */
-  | { type: 'steer_applied'; count: number }
   /** 게이트의 실패 서명이 같은 값으로 반복돼 더 비싼 모델로 올렸다 */
   | { type: 'model_escalated'; from: string; to: string; attempt: number; signature: string; sameSignatureTimes: number }
   /**
@@ -213,101 +182,3 @@ export type AgentEvent =
   | { type: 'gate_done'; ok: boolean }
   | { type: 'done'; result: AgentResult }
   | { type: 'failed'; result: AgentResult };
-
-export interface RunAgentOptions {
-  request: string;
-  /**
-   * 요구사항 문서의 기준 내용: 마지막 체크포인트에 커밋된 docs/requirements.md(그때 문서가 없었으면 null).
-   * 넘기면 게이트가 "실행을 시작할 때의 디스크"가 아니라 이것과 견준다(ADR-157). 실행을 시작할 때의 디스크에는 앞선 실행이
-   * 체크포인트 없이 남긴 변경이 들어 있을 수 있다 — 사람 확인을 써넣고 질문으로 멈춘 실행의 다음 실행이 그 예다.
-   * 넘기지 않으면(체크포인트를 모르는 호출자) 실행을 시작할 때의 디스크를 기준으로 쓴다
-   */
-  requirementsBaseline?: string | null;
-  /**
-   * 이전 요청부터 이어지는 대화 기록. 넘기면 이번 실행의 메시지가 여기에 이어 붙는다.
-   * 실행 중 예외가 나면 이번 실행분은 되돌려 다음 요청이 깨진 대화로 시작하지 않게 한다.
-   */
-  conversation?: BetaMessageParam[];
-  /**
-   * 실행 도중 들어온 지시를 꺼내는 큐. 주면 다음 모델 호출 직전에 take()해 대화에 넣는다.
-   * 도구 호출 도중에는 끼어들지 않고, 도구 결과가 대화에 들어간 뒤 다음 호출 전에만 반영한다.
-   */
-  steering?: Steering;
-  project: LoadedProject;
-  sandbox: Sandbox;
-  client: ModelClient;
-  /**
-   * 게이트 실패 서명이 `sameSignatureTimes`번 반복되면 이후 호출을 `client`로 바꾼다.
-   * 주지 않으면 지금처럼 한 모델로 끝까지 돈다(승격 없음). 한 번 올리면 다시 올리지 않는다.
-   */
-  escalation?: EscalationPolicy & { client: ModelClient };
-  /** 요청이 필드·엔드포인트 삭제나 타입 변경을 명시할 때만 true */
-  allowBreaking?: boolean;
-  /** ask: 질문 모드. 파일을 바꾸는 도구를 거부하고, 바뀐 파일이 없으므로 검증 게이트를 돌리지 않는다 */
-  intent?: 'build' | 'ask';
-  /**
-   * "조사" 모드(intent가 ask일 때만 뜻이 있다). 이 직접 만든 루프(모델은 api 백엔드)는 웹 도구가 없으므로
-   * 요청 앞에 "웹 검색을 지원하지 않아 모델 지식으로 답한다"는 안내만 한 번 더 붙인다(claude-code 러너만 실제로 연다)
-   */
-  research?: boolean;
-  maxTurns?: number;
-  /** 검증 게이트 실패를 몇 번까지 모델에게 돌려줄지 */
-  maxVerifyAttempts?: number;
-  signal?: AbortSignal;
-  onEvent?: (event: AgentEvent) => void;
-  /** 검증 게이트나 도구가 서비스를 재시작할 때의 상태. 재시작하면 호스트 포트가 바뀌므로 미리보기가 따라가야 한다 */
-  onServiceStatus?: StartOptions['onStatus'];
-  fetcher?: ContractFetcher;
-  pageFetcher?: PageFetcher;
-  browserRunner?: BrowserRunner;
-  /** 화면 확인 스크린샷을 저장하고 식별자를 돌려준다. 저장은 호출자가 한다 (agent는 파일 위치를 모른다) */
-  saveArtifact?: GateOptions['saveArtifact'];
-  /** true면 ask_user 도구를 넣는다. 단일 세션의 사용자 요청에만 켠다(레인·벤치·CLI는 기본 false) */
-  interactive?: boolean;
-  /** 도구 호출을 실행기에서 통제하는 정책 */
-  policy?: ExecutionPolicy;
-  /**
-   * 컨텍스트가 커졌을 때 오래된 도구 결과를 묶어서 비우는 정책. **기본은 끔**(효과를 재기 전).
-   * `B_STUDIO_CONTEXT_CLEARING=on`이면 기본 정책으로 켠다. `false`로 넘기면 환경 변수보다 우선해 끈다.
-   * Claude Code·Codex 러너는 대화를 직접 다루지 않는다(각 CLI가 자체 압축을 한다). 이 옵션은 쓰지 않는다.
-   */
-  contextClearing?: ContextClearingPolicy | false;
-  approvalToken?: string;
-  requestApproval?: ToolContext['requestApproval'];
-  /** 레인 조율 게시판. 주면 read_notes·(모델이 쓰는 전략이면) post_note 도구가 목록에 오른다 */
-  board?: BoardAccess;
-  /**
-   * 이번 실행이 시작되기 전에 이미 작업 트리에 있던 변경(프로젝트 루트 기준 경로, 보관본 되살리기·사람의 직접
-   * 수정 등 — 출처를 가리지 않는다). 에이전트 도구가 이번 실행에서 손대지 않아도 게이트가 검증 대상으로 보게
-   * workspace에 동기화한다(ADR-131 되살리기 미검증 체크포인트 사고 재발 방지). 호출하는 쪽이 세션의 실제
-   * git 작업 트리 상태(checkpoints.pendingFiles())로 채운다
-   */
-  externalChanges?: readonly string[];
-  /**
-   * 도구를 거치지 않고 바뀐 파일(CLI 내장 도구·서비스 안 명령 등)을 게이트가 보게 한다. 주면 게이트가 check()마다
-   * 이 목록을 작업 공간으로 옮기고, 통과한 결과에 검증한 내용의 지문(verifiedFingerprints)을 싣는다
-   */
-  outsideChanges?: GateOptions['outsideChanges'];
-  /**
-   * 선언한 시험이 실패했을 때 변경 전 기준(마지막 체크포인트)에서 같은 시험을 다시 돌려 피드백에 라벨을 붙이는 기준(이슈 #1435).
-   * 주지 않으면 라벨은 "변경 전 결과 모름"이다. 통과·실패 판정은 이 값과 무관하다
-   */
-  baseline?: GateOptions['baseline'];
-  /**
-   * 샌드박스를 지금 켠다(지연 기동 세션). 주면 게이트를 실행 시작 때 만들지 않고, 첫 파일 변경·샌드박스 도구 때
-   * 그때 켠 뒤에 만든다 — 계약 기준을 샌드박스가 켜진 뒤, 변경 전에 잡기 위해서다. 없으면 지금처럼 시작할 때 만든다
-   */
-  ensureSandbox?: () => Promise<void>;
-  /**
-   * 검증 범위(기본 full). light(가볍게 확인)면 게이트가 서비스 재시작·준비 판정·계약만 돌리고
-   * 테스트·화면 확인·동시 요청·리뷰는 건너뛴다. 건너뛴 단계는 결과의 skippedStages로 남는다
-   */
-  verify?: VerifyMode;
-  /** 사용자가 이 요청에서 확인 선언의 변경을 허용했다(ADR-164). 켜면 게이트가 바뀐 선언으로 검증한다. 사람이 보낸 요청에서만 켠다 */
-  allowCheckChanges?: boolean;
-  /**
-   * 자가 확인 범위(기본 full). lean이면 프롬프트가 게이트와 겹치는 확인(전체 빌드·테스트, 끝난 변경의 재시작·HTTP 확인)을
-   * 하지 말라고 안내하고, 성공한 run_in_service 출력을 짧게 돌려준다
-   */
-  selfCheck?: SelfCheckMode;
-}

@@ -5072,7 +5072,6 @@ export async function getSessionStatus(id: string): Promise<ProjectStatusView> {
       status: requirement.status,
       ...(requirement.issue !== undefined ? { issue: requirement.issue } : {}),
     })),
-    openQuestion: snapshot.pendingQuestion?.question,
     manualSteps: requirementsSnapshot.manualSteps,
     checkpoints: snapshot.checkpoints.slice(0, 5).map((checkpoint) => ({ shortSha: checkpoint.shortSha, message: checkpoint.message, createdAt: checkpoint.createdAt })),
     pullRequestUrl: snapshot.repository?.pullRequestUrl,
@@ -5883,7 +5882,7 @@ export async function runSessionTests(
 }
 
 /**
- * 검증 게이트가 test 단계를 돌린 뒤(runAgent 결과에 checks가 있을 때) 다시 실행하지 않고 같은 보고서 파일을 모아 본다.
+ * 검증 게이트가 test 단계를 돌린 뒤(게이트 결과에 checks가 있을 때) 다시 실행하지 않고 같은 보고서 파일을 모아 본다.
  * 사람이 지금 그 서비스의 테스트를 돌리고 있으면 건드리지 않는다. 무엇을 모으든 실패해도 요청 결과에 영향이 없다(최선만 한다)
  */
 /** 서비스 폴더에 빌드 도구 래퍼(gradlew·mvnw)가 있는지. 없으면 테스트도 이미지의 gradle·mvn으로 돌린다 */
@@ -7497,7 +7496,6 @@ async function beginTerminalRun(
     if (allowCheckChanges) session.snapshot.allowCheckChangesNext = undefined;
     session.runsStarted = (session.runsStarted ?? 0) + 1;
     mirrorBusy(session);
-    session.snapshot.pendingQuestion = undefined;
     // 터미널에서 도는 CLI로 남긴다(#821, #825). 세션의 백엔드가 아니라 실제로 띄운 CLI다
     // 서버가 연 실행(applyServerChanges)은 CLI가 아니라 서버가 쓴다. 화면과 터미널 레인이 CLI의 실행으로 읽지 않게 via를 달리 하고, 백엔드는 대화 실행과 같이 세션의 것을 남긴다
     emit(session, {
@@ -7763,8 +7761,8 @@ function terminalVerification(session: Session, run: ActiveRun & { terminal: Ter
   if (state.verification) return state.verification;
   const signal = AbortSignal.any([session.stop.signal, run.cancel.signal, state.deadline.signal]);
   const onEvent = (event: AgentEvent): void => {
-    // 토큰과 질문은 러너만 낸다(세션 이벤트의 agent 꼴에도 없다). 게이트와 도구가 내는 것만 옮긴다
-    if (event.type !== 'tokens' && event.type !== 'question') emit(session, { type: 'agent', runId: run.id, event });
+    // 토큰은 러너만 낸다(세션 이벤트의 agent 꼴에도 없다). 게이트와 도구가 내는 것만 옮긴다
+    if (event.type !== 'tokens') emit(session, { type: 'agent', runId: run.id, event });
   };
   const prepared = (async (): Promise<TerminalVerification> => {
     signal.throwIfAborted();
@@ -8673,8 +8671,8 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
   }
 
   const onEvent = (event: AgentEvent): void => {
-    // 토큰과 질문은 러너만 낸다(세션 이벤트의 agent 꼴에도 없다). 게이트와 도구가 내는 것만 옮긴다
-    if (event.type !== 'tokens' && event.type !== 'question') emit(session, { type: 'agent', runId: run.id, event });
+    // 토큰은 러너만 낸다(세션 이벤트의 agent 꼴에도 없다). 게이트와 도구가 내는 것만 옮긴다
+    if (event.type !== 'tokens') emit(session, { type: 'agent', runId: run.id, event });
   };
   if (text) onEvent({ type: 'text', text: clipText(text, TERMINAL_REQUEST_LIMIT) });
   // 샌드박스 켜기·게이트·완료 검사가 모두 이 상한 안에 끝나야 한다(ADR-217, N8). 넘으면 통과로 남기지 않고 실패로 닫는다

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { encodeLoneSurrogates, native } from '@b-studio/sandbox';
 import { describe, expect, it } from 'vitest';
 import { Gen, readEnvNumber } from './differential-kit';
-import { createMismatchLog, httpOriginError, serviceName, serviceOrAddonName } from './tools';
+import { httpOriginError, serviceName, serviceOrAddonName } from './tools';
 import { mentionsDeletedFile } from './verify';
 
 /**
@@ -77,15 +77,6 @@ describe('짝 없는 서로게이트가 든 이름의 같음·포함 비교', ()
     expect(same('http://a\ud800', 'http://a\udc00')).toBe(false);
     expect(same('http://a\ud800', 'http://a�')).toBe(false);
     expect(httpOriginError(new URL('/x', 'http://a.test'), 'http://a.test')).toBeUndefined();
-  });
-
-  it('어긋남 기록: 서로 다른 짝 없는 서로게이트는 다른 기록이다', () => {
-    const m = (requestValue: string) => ({ requestValue, checkValue: 'c', followed: 'request' as const, note: 'n' });
-    const log = createMismatchLog();
-    expect(log.add(m('a\ud800'))).toBe(true);
-    expect(log.add(m('a\udc00'))).toBe(true);
-    expect(log.add(m('a�'))).toBe(true);
-    expect(log.add(m('a\ud800'))).toBe(false);
   });
 
   it('지운 파일 이름: 옛 구현이 없다는 쌍을 새 구현이 있다고 하지 않는다', () => {

@@ -3273,7 +3273,7 @@ describe('확인 선언의 변경은 사용자가 허용한 요청에서만 그 
     // 시작할 때의 명령으로 돌았다
     expect(commands).toEqual([['./gradlew', 'test']]);
     expect(outcome.kind === 'retry' && outcome.feedback).toContain('이번 실행에서 studio.yaml의 확인 선언을 바꿨지만(변경: 테스트 unit) 이 검증은 실행을 시작할 때의 선언으로 돌았습니다');
-    expect(outcome.kind === 'retry' && outcome.feedback).toContain("'확인 선언 변경 허용'을 켜고 답해 달라");
+    expect(outcome.kind === 'retry' && outcome.feedback).toContain("'확인 선언 변경 허용'을 켜고 다시 요청해 달라");
     expect(gate.checks.some((check) => check.name === 'declared-checks')).toBe(false);
   });
 
@@ -3402,7 +3402,7 @@ workflow:
     expect(check).toMatchObject({ stage: 'review', ok: false, attempts: 1 });
     expect(check?.detail).toContain('삭제: 평가 자산 tests/acceptance');
     expect(check?.detail).toContain('되돌리세요');
-    expect(check?.detail).toContain("'확인 선언 변경 허용'을 켜고 답해 달라");
+    expect(check?.detail).toContain("'확인 선언 변경 허용'을 켜고 다시 요청해 달라");
   });
 
   it('허용 없이 테스트 선언 하나를 지우면 약해진 선언으로 리뷰 단계가 실패한다(#767)', async () => {

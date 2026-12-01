@@ -70,16 +70,6 @@ export interface ExternalApiView {
   authenticated: boolean;
 }
 
-/** 에이전트가 되물은 질문. 사용자가 답을 보내면 지운다 */
-export interface PendingQuestion {
-  runId: string;
-  question: string;
-  options: string[];
-  allowOther: boolean;
-  /** 에이전트가 다른 방식(나눠서 병렬·여러 명 비교)을 제안했으면 그 방식과 넘길 요청(ADR-068) */
-  proposal?: { mode: 'split' | 'fleet'; request: string };
-}
-
 export interface SessionSnapshot {
   id: string;
   projectId: string;
@@ -133,8 +123,6 @@ export interface SessionSnapshot {
   terminal?: boolean;
   /** 터미널을 여는 방식(B_STUDIO_TERMINAL): container는 에이전트 컨테이너 안의 CLI, host는 이 컴퓨터의 CLI. terminal을 쓸 수 있을 때만 있다 */
   terminalMode?: 'container' | 'host';
-  /** 마지막 실행이 되묻고 멈췄을 때 남긴 질문. 다음 요청을 보내면 지운다 */
-  pendingQuestion?: PendingQuestion;
   /**
    * 터미널의 CLI가 사람을 기다린다(B7): 권한 확인 창·되묻기·입력 대기에서 멈춰 있다. 없으면 기다리는 중이 아니다.
    * kind는 CLI가 알린 notification_type, message는 그 창이 보여 준 글, at은 건 시각(ISO)이다
@@ -339,9 +327,6 @@ export type StudioEvent =
   | { type: 'model'; modelId?: string; effort?: Effort }
   /** 사람이 세션 이름을 바꿨다(#875). label이 없으면 이름을 지웠다 */
   | { type: 'label'; label?: string }
-  /** 에이전트가 만들기 전에 선택지로 되물었다. 실행은 이 질문을 남기고 끝난다. 사용자가 답을 다음 요청으로 보낸다 */
-  | { type: 'question'; runId: string; question: string; options: string[]; allowOther: boolean; proposal?: { mode: 'split' | 'fleet'; request: string } }
-  /** 사람이 제안을 받아 다른 방식으로 넘겼다. 대화를 이어 가지 않고 질문 카드만 치운다(ADR-068) */
   | { type: 'log'; service: string; text: string; at: string }
   /** 몇 초마다 온다. 기록에 쌓지 않고 스냅샷의 최신 값만 바꾼다 */
   | { type: 'usage'; at: string; services: ServiceUsage[] }

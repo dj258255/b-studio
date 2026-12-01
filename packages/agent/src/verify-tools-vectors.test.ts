@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { native } from '@b-studio/sandbox';
 import { describe, expect, it } from 'vitest';
-import { asRecord, boolean, clamp, createMismatchLog, httpOriginError, httpPathError, integer, optionalStringArray, serviceName, serviceOrAddonName, string, stringArray, summarizeApproval } from './tools';
+import { asRecord, boolean, clamp, httpOriginError, httpPathError, integer, optionalStringArray, serviceName, serviceOrAddonName, string, stringArray, summarizeApproval } from './tools';
 import { formatVerificationReport, mentionsDeletedFile, platformFailureOf } from './verify';
 
 /**
@@ -130,34 +130,6 @@ describe('서비스 허용 목록: 거의 같은 거부 입력', () => {
     expect(() => serviceOrAddonName({ project: noCompose } as never, { service: 'db' })).toThrow('Unknown service: db');
     const empty = { managed: [['api', {}]], composeServices: [] } as never;
     expect(() => serviceOrAddonName({ project: empty } as never, { service: 'api' })).toThrow('Unknown service: api');
-  });
-});
-
-describe('어긋남 기록: 상한과 같은 기록', () => {
-  const m = (requestValue: string, checkValue: string, followed: 'request' | 'check' | 'neither' = 'request') => ({ requestValue, checkValue, followed, note: 'n' });
-  it('다섯 번째까지 받고 여섯 번째는 버린다(경계 ±1)', () => {
-    const log = createMismatchLog();
-    const results = [1, 2, 3, 4, 5, 6].map((n) => log.add(m(`r${n}`, 'c')));
-    expect(results).toEqual([true, true, true, true, true, false]);
-    expect(log.list).toHaveLength(5);
-  });
-  it('세 값이 모두 같을 때만 같은 기록이다(하나만 달라도 새 기록)', () => {
-    const log = createMismatchLog();
-    expect(log.add(m('a', 'b'))).toBe(true);
-    expect(log.add(m('a', 'b'))).toBe(false);
-    expect(log.add(m('a', 'b', 'check'))).toBe(true);
-    expect(log.add(m('a2', 'b'))).toBe(true);
-    expect(log.add(m('a', 'b2'))).toBe(true);
-    expect(log.add(m('A', 'b'))).toBe(true);
-    expect(log.add(m('a ', 'b'))).toBe(false); // 상한 5 도달
-  });
-  it('상한 앞에서도 같은 기록 판정은 정확하다(prefix·대소문자·빈 글자)', () => {
-    const log = createMismatchLog();
-    expect(log.add(m('abc', 'x'))).toBe(true);
-    expect(log.add(m('ab', 'x'))).toBe(true);
-    expect(log.add(m('ABC', 'x'))).toBe(true);
-    expect(log.add(m('', 'x'))).toBe(true);
-    expect(log.add(m('', 'x'))).toBe(false);
   });
 });
 
