@@ -145,13 +145,24 @@ fn 토큰_파일_자리의_링크는_따라가지_않는다() {
 fn 토큰_폴더가_링크이거나_자리를_정할_수_없거나_쓸_수_없으면_뜨지_않는다() {
     let dir = tempfile::Builder::new().prefix("bs").tempdir_in("/tmp").unwrap();
     put(dir.path());
-    let run = |token_env: Option<&str>| {
+    // 뜨지 않아야 하는 경우다. 떠 버리면(시험이 잡아야 할 결함) 영원히 도는 프로세스가 되므로 10초 안에 안 끝나면 죽이고 실패로 센다
+    let run = |token_env: Option<&str>| -> std::process::Output {
         let mut command = Command::new(BIN);
         command.args(["--engine", "rust", "--port", "0", "--hostname", "127.0.0.1"]).env_clear().env("HOME", dir.path()).env("B_STUDIO_SESSIONS_DIR", dir.path());
         if let Some(value) = token_env {
             command.env("B_STUDIO_LOCAL_TOKEN_FILE", value);
         }
-        command.output().unwrap()
+        let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while child.try_wait().unwrap().is_none() {
+            if std::time::Instant::now() > deadline {
+                child.kill().unwrap();
+                let output = child.wait_with_output().unwrap();
+                panic!("뜨지 않아야 하는데 10초 넘게 떠 있었다: {}", String::from_utf8_lossy(&output.stdout));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        child.wait_with_output().unwrap()
     };
     // 폴더가 링크다
     let real = dir.path().join("real");

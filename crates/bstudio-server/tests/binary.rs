@@ -210,7 +210,7 @@ fn 기본_엔진에서는_앞단이_로컬_토큰_파일을_만들지_않는다(
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let lines = BufReader::new(child.stdout.take().unwrap()).lines();
     let ready = lines.map_while(Result::ok).find(|line| line.starts_with("b-studio 서버가 떴습니다"));
     assert!(ready.is_some(), "준비 줄이 없다");
     let existed = token_file.exists() || token_file.parent().unwrap().exists();
