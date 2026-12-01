@@ -42,26 +42,14 @@ pnpm studio --mode demo
 
 `pnpm studio launch`는 스튜디오 서버만 백그라운드로 켭니다(브라우저는 열지 않고, `pnpm studio stop`으로 끕니다). 이미 떠 있는 스튜디오에 터미널 작업대만 붙이려면 `pnpm studio desk`를 씁니다.
 
-## CLI 에이전트
+## 스크립트에서 요청하기
+
+터미널 없이 한 번 돌리고 끝나던 `studio agent` 명령은 없어졌습니다. 요청은 세션 터미널로 보내고, 스크립트는 스크립트 제어 명령을 씁니다.
 
 ```bash
-# Anthropic API
-ANTHROPIC_API_KEY=... pnpm studio agent examples/orders \
-  "주문 목록에 상태 필터를 추가해 줘"
-
-# Claude Code 로그인
-pnpm studio agent examples/orders \
-  "주문 목록에 상태 필터를 추가해 줘" \
-  --backend claude-code
+id=$(pnpm studio new orders "주문 목록에 상태 필터를 추가해 줘")   # 규칙으로 AI를 골라 세션 터미널로 보낸다
+pnpm studio wait "$id" --for idle --timeout 900               # 0이면 쉬는 중이고 게이트 통과, 1이면 게이트 실패
+pnpm studio read "$id" --lines 40                             # 터미널 화면의 마지막 40줄
 ```
-
-| 옵션 | 설명 |
-|---|---|
-| `--backend api\|claude-code\|codex\|commandcode\|opencode` | 모델 실행 방식(기본 `api`) |
-| `--model <id>` | 모델 지정 |
-| `--effort <level>` | `low`부터 `max`까지 추론 노력 지정 |
-| `--logs` | 서비스 로그 함께 출력 |
-| `--allow-breaking` | 명시적으로 요청한 API 호환성 파괴 허용 |
-| `--keep` | 종료 뒤 샌드박스 유지 |
 
 다음 단계는 [[프로젝트 설정|Project-Configuration]]입니다. 더 자세한 로컬 실행 설명은 [저장소 시작 가이드](https://github.com/dj258255/b-studio/blob/main/docs/getting-started.md)를 참고하세요.

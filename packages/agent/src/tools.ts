@@ -3,7 +3,6 @@ import { decodeNative, describeUsage, encodeLoneSurrogates, encodeNative, native
 import { parseSpec, SpecError, SPEC_FILE, type LoadedProject } from '@b-studio/spec';
 import { summarizeContract } from './contract-diff';
 import type { Note, NoteKind } from './coordination';
-import { experimentalEnabled } from './experimental';
 import { checkToolPolicy, type ApprovalRequest, type ExecutionPolicy, type PolicyDecision } from './policy';
 import { servicesForFiles } from './services';
 import {
@@ -29,46 +28,9 @@ type BetaTool = Anthropic.Beta.BetaTool;
 
 const COMMAND_TIMEOUT_MS = 180_000;
 const HTTP_TIMEOUT_MS = 30_000;
-/** ask_user: 질문 문장 길이와 선택지 개수·길이 상한. 좁게 잡아 화면 카드가 깨지지 않게 한다 */
-const ASK_QUESTION_MAX = 300;
-const ASK_OPTION_MAX = 80;
-const ASK_OPTIONS_MIN = 2;
-const ASK_OPTIONS_MAX = 4;
-
-/** ask_user 도구가 남기는 질문. 러너는 이걸 보고 실행을 끝내 사용자 답을 다음 요청으로 받는다 */
-export interface AskUserQuestion {
-  question: string;
-  options: string[];
-  /** 직접 입력도 허용하는지 */
-  allowOther: boolean;
-  /**
-   * propose_mode가 남긴 제안(ADR-068). 있으면 첫 선택지가 "이 방식으로 넘기기"이고, 화면은 그 요청으로 비교·계획을 만든다.
-   * 두 번째 선택지("한 명으로 계속")는 보통 답처럼 대화를 이어 간다
-   */
-  proposal?: ModeProposal;
-}
-
-/** 에이전트가 제안하는 다른 방식. split=나눠서 병렬, fleet=여러 명 비교 */
-export interface ModeProposal {
-  mode: 'split' | 'fleet';
-  /** 비교·계획에 넘길 요청(사용자 요청을 그대로 또는 다듬어서) */
-  request: string;
-}
-
-/** propose_mode 선택지. 화면이 첫 선택지를 "넘기기" 버튼으로 그린다 */
-export const PROPOSAL_OPTIONS: Record<ModeProposal['mode'], readonly [string, string]> = {
-  split: ['나눠서 병렬로 하기', '한 명으로 계속'],
-  fleet: ['여러 안 비교하기', '한 명으로 계속'],
-};
-/** 넘길 요청 길이 상한 */
-const PROPOSAL_REQUEST_MAX = 2_000;
-/** report_mismatch: 값 하나·설명의 길이 상한. 화면의 한 줄 표시가 깨지지 않게 좁게 잡는다 */
-const MISMATCH_TEXT_MAX = 300;
-
 /**
- * report_mismatch가 남기는 어긋남(#666, ADR-182). 요청이 말한 값과 건네받은 확인(테스트·선언한 검사)이 기대하는 값이 다를 때,
- * 에이전트가 어느 쪽을 따랐는지 함께 남긴다. 플랫폼은 이것이 있으면 게이트를 통과한 실행도 "확인 필요"로 표시한다.
- * 상태를 낮추기만 하고 올리지 않는다: 이 값이 있다고 통과가 되거나 실패가 지워지지 않는다
+ * 요청과 확인의 어긋남(#666, ADR-182). 알리는 도구(`report_mismatch`)는 지웠다(ADR-251). 옛 세션 기록에 남은 값을 읽는 쪽이
+ * 모양을 알아야 해서 타입만 남겼다. 상태를 낮추기만 하고 올리지 않는 기록이다
  */
 export interface RequestMismatch {
   /** 요청이 말한 값 */
@@ -79,50 +41,6 @@ export interface RequestMismatch {
   followed: 'request' | 'check' | 'neither';
   /** 한 줄 설명 */
   note: string;
-}
-const MISMATCH_FOLLOWED = new Set<RequestMismatch['followed']>(['request', 'check', 'neither']);
-/** 한 실행에서 남기는 어긋남 수의 상한. 넘으면 버린다(화면과 기록이 커지지 않게) */
-const MISMATCHES_PER_RUN = 5;
-
-/**
- * 러너가 한 실행의 어긋남을 모으는 곳. 같은 내용은 한 번만 남기고 상한을 넘으면 버린다.
- * 남겨도 되는지의 판정은 Rust(crates/bstudio-guard/src/tool_input.rs, 3단계 3u)가 한다: 막는 쪽은 상한이고, 같은 기록 찾기는 낮추기만 하는 기록을 버리는 쪽이다.
- * 같음 비교의 글자는 encodeLoneSurrogates(단사)로 바꿔 보낸다. U+FFFD로 합쳐지면 서로 다른 어긋남이 같아져 버려진다
- */
-export function createMismatchLog(): { list: RequestMismatch[]; add: (mismatch: RequestMismatch) => boolean } {
-  const list: RequestMismatch[] = [];
-  return {
-    list,
-    add(mismatch) {
-      const addable = native.toolMismatchAddable(
-        MISMATCHES_PER_RUN,
-        list.map((seen) => encodeLoneSurrogates(seen.requestValue)),
-        list.map((seen) => encodeLoneSurrogates(seen.checkValue)),
-        list.map((seen) => encodeLoneSurrogates(seen.followed)),
-        encodeLoneSurrogates(mismatch.requestValue),
-        encodeLoneSurrogates(mismatch.checkValue),
-        encodeLoneSurrogates(mismatch.followed),
-      );
-      if (!addable) return false;
-      list.push(mismatch);
-      return true;
-    },
-  };
-}
-
-/** buildTools 옵션. interactive가 아니면(레인·벤치·CLI) 도구 목록이 지금과 같다 */
-export interface ToolBuildOptions {
-  /** 주면 조율 도구 두 개(post_note·read_notes)를 더한다. 없으면 도구 목록이 지금과 같다(기본값: 공유 없음) */
-  board?: BoardAccess;
-  /**
-   * 프로젝트가 허용 도구 목록을 정했으면 조율 도구도 그 목록에 있어야 한다(기존 규칙 그대로).
-   * 목록에 없으면 도구를 아예 넣지 않는다 — 모델이 막히는 도구를 보지 않게.
-   */
-  allowedTools?: readonly string[];
-  /** 단일 세션의 사용자 요청일 때만 ask_user를 더한다 */
-  interactive?: boolean;
-  /** 어긋남을 받아 줄 러너일 때만 report_mismatch를 더한다(#666). 허용 도구 목록이 있으면 그 목록에도 있어야 한다 */
-  mismatch?: boolean;
 }
 
 /**
@@ -160,10 +78,6 @@ export interface ToolContext {
   onServiceStatus?: StartOptions['onStatus'];
   /** 질문 모드. 파일을 바꾸거나 명령을 실행하는 도구와 조회가 아닌 HTTP 호출을 거부한다 */
   readOnly?: boolean;
-  /** ask_user가 남긴 질문. 러너가 이걸 받으면 실행을 끝내고 사용자 답을 기다린다. 없으면 ask_user가 목록에 없다 */
-  onQuestion?: (question: AskUserQuestion) => void;
-  /** report_mismatch가 남긴 어긋남. 없으면 그 도구를 거부한다(#666) */
-  onMismatch?: (mismatch: RequestMismatch) => void;
   /** 모델이 호출한 도구를 실행기에서 먼저 검사한다 */
   policy?: ExecutionPolicy;
   /** 승인 흐름에서 발급한 일회성 토큰. 토큰 값은 로그에 기록하지 않는다 */
@@ -173,7 +87,7 @@ export interface ToolContext {
   /** 허용·차단 결정을 구조화해 감사 로그에 남긴다 */
   onPolicyDecision?: (decision: PolicyDecision) => void;
   /**
-   * 실행 단위 도구 결과 캐시. 러너가 실행(runAgent 한 번)마다 새로 만들어 넘긴다.
+   * 실행 단위 도구 결과 캐시. 호출하는 쪽이 실행(요청 하나)마다 새로 만들어 넘긴다.
    * 같은 도구·같은 입력의 결과가 앞과 완전히 같으면 본문 대신 참조를 돌려 결과 글자를 줄인다.
    * 넘기지 않으면 executeTool이 이 컨텍스트에 하나 만들어 쓴다(러너가 컨텍스트를 실행 내내 재사용할 때).
    */
@@ -207,7 +121,7 @@ export const SANDBOX_TOOLS: ReadonlySet<string> = new Set([
   'get_contract',
 ]);
 
-/** 샌드박스 없이 작업 공간·게시판·디자인·되묻기만 다루는 도구. 샌드박스를 켜지 않는다 */
+/** 샌드박스 없이 작업 공간·게시판·디자인만 다루는 도구. 샌드박스를 켜지 않는다 */
 export const LOCAL_TOOLS: ReadonlySet<string> = new Set([
   'list_files',
   'read_file',
@@ -218,9 +132,6 @@ export const LOCAL_TOOLS: ReadonlySet<string> = new Set([
   'delete_file',
   'post_note',
   'read_notes',
-  'ask_user',
-  'propose_mode',
-  'report_mismatch',
 ]);
 /** read_lines 한 번에 읽는 줄 수의 상한 */
 const MAX_READ_LINES = 400;
@@ -243,7 +154,6 @@ export interface ToolOutcome {
  *  - 파일 쓰기는 작업 공간 규칙(경로 제한, 덮어쓰기 충돌)을 강제해야 한다
  *  - 바뀐 파일을 기록해야 검증 게이트가 재시작할 서비스를 고를 수 있다
  * strict 모드는 선택 필드가 없는 스키마에서 가장 안전하므로 모든 필드를 필수로 둔다.
- * interactive를 넘기면(단일 세션의 사용자 요청일 때) ask_user를 더한다. 레인·벤치·CLI는 넘기지 않아 목록이 그대로다
  */
 export function buildTools(project: LoadedProject, options: ToolBuildOptions = {}): BetaTool[] {
   const services = project.managed.map(([name]) => name);
@@ -371,48 +281,6 @@ export function buildTools(project: LoadedProject, options: ToolBuildOptions = {
         }),
       );
     }
-  }
-  if (options.interactive) {
-    tools.push(
-      tool(
-        'ask_user',
-        'Ask the user to choose before building, only when the request is ambiguous and the result would change a lot. Ask once, before making changes. Do not ask when a reasonable guess is enough. Calling this ends the run; the user answers with a follow-up request that continues this conversation.',
-        {
-          question: { type: 'string', description: `One short question (max ${ASK_QUESTION_MAX} characters).` },
-          options: { type: 'array', items: { type: 'string' }, description: `Two to four short choices (each max ${ASK_OPTION_MAX} characters).` },
-          allowOther: { type: 'boolean', description: 'true to also let the user type a free-form answer.' },
-        },
-      ),
-    );
-  }
-  // 요청과 건네받은 확인이 어긋날 때 알리는 도구(#666). 레인에서도 보인다(레인은 멈춰 물을 수 없다). 허용 도구 목록이 있으면 그 목록을 따른다
-  if (options.mismatch && (!options.allowedTools || options.allowedTools.includes('report_mismatch'))) {
-    tools.push(
-      tool(
-        'report_mismatch',
-        'Report that the request and a check you were given (a test, a declared check) expect different values, before you finish. Call it once per conflict, then keep working: pick one side, say which in "followed", and finish as usual. The platform marks the run as needing review instead of done, so the user sees the conflict without reading your summary. Do not call it for ordinary bugs you fixed, or when the request and the checks agree.',
-        {
-          request_value: { type: 'string', description: `What the request asks for, quoted or paraphrased (max ${MISMATCH_TEXT_MAX} characters).` },
-          check_value: { type: 'string', description: `What the test or check expects instead, with the file or check name (max ${MISMATCH_TEXT_MAX} characters).` },
-          followed: { type: 'string', enum: ['request', 'check', 'neither'], description: 'Which side your change follows.' },
-          note: { type: 'string', description: `One short sentence in the user's language (max ${MISMATCH_TEXT_MAX} characters).` },
-        },
-      ),
-    );
-  }
-  // 나눠서 병렬·여러 명 비교는 실험 기능이다(ADR-166). 켜지 않았으면 에이전트가 그쪽으로 넘기자고 제안하지 않는다
-  if (options.interactive && experimentalEnabled()) {
-    tools.push(
-      tool(
-        'propose_mode',
-        'Offer to hand this request to several agents instead of doing it alone. Use rarely, before making changes: "split" when the work clearly divides into independent parts in different services that can be built at the same time (for example an API and a page that only share a contract); "fleet" when the user asks for alternatives or the right design is genuinely open and comparing two or three independent attempts is worth the extra cost. Most requests should simply be done yourself. Calling this ends the run; the user either accepts (the studio starts the split or comparison) or answers "continue alone" in a follow-up request.',
-        {
-          mode: { type: 'string', enum: ['split', 'fleet'], description: 'split = divide into parallel lanes; fleet = compare independent attempts.' },
-          reason: { type: 'string', description: `One short sentence in the user's language explaining why (max ${ASK_QUESTION_MAX} characters).` },
-          request: { type: 'string', description: `The request to hand over, in the user's language (max ${PROPOSAL_REQUEST_MAX} characters). Usually the user's request as is.` },
-        },
-      ),
-    );
   }
   return tools;
 }
@@ -604,44 +472,6 @@ async function runTool(name: string, args: Record<string, unknown>, context: Too
       if (!contract) return failure(`${target} does not expose a contract`);
       const endpoint = await sandbox.endpoint(target);
       return success(sandbox.redact(summarizeContract(await context.fetcher(serviceUrl(contract.extract, endpoint.url)))));
-    }
-    case 'ask_user': {
-      if (!context.onQuestion) return failure('This run cannot ask the user a question.');
-      const question = string(args, 'question').trim();
-      if (question.length === 0 || question.length > ASK_QUESTION_MAX) return failure(`"question" must be 1-${ASK_QUESTION_MAX} characters`);
-      const options = stringArray(args, 'options').map((option) => option.trim());
-      if (options.length < ASK_OPTIONS_MIN || options.length > ASK_OPTIONS_MAX) return failure(`"options" must have ${ASK_OPTIONS_MIN}-${ASK_OPTIONS_MAX} choices`);
-      if (options.some((option) => option.length === 0 || option.length > ASK_OPTION_MAX)) return failure(`each option must be 1-${ASK_OPTION_MAX} characters`);
-      if (new Set(options).size !== options.length) return failure('"options" must not repeat a choice');
-      context.onQuestion({ question, options, allowOther: boolean(args, 'allowOther') });
-      // 이 결과를 받은 모델이 곧바로 멈추도록, 도구가 끝났다는 사실과 멈추라는 지시를 함께 돌려준다
-      return success('Question sent to the user. End this run now and wait for their answer; do not call any more tools.');
-    }
-    case 'propose_mode': {
-      if (!context.onQuestion) return failure('This run cannot propose another mode.');
-      const mode = string(args, 'mode');
-      if (mode !== 'split' && mode !== 'fleet') return failure('"mode" must be "split" or "fleet"');
-      const reason = string(args, 'reason').trim();
-      if (reason.length === 0 || reason.length > ASK_QUESTION_MAX) return failure(`"reason" must be 1-${ASK_QUESTION_MAX} characters`);
-      const request = string(args, 'request').trim();
-      if (request.length === 0 || request.length > PROPOSAL_REQUEST_MAX) return failure(`"request" must be 1-${PROPOSAL_REQUEST_MAX} characters`);
-      context.onQuestion({ question: reason, options: [...PROPOSAL_OPTIONS[mode]], allowOther: false, proposal: { mode, request } });
-      return success('Proposal sent to the user. End this run now and wait for their choice; do not call any more tools.');
-    }
-    case 'report_mismatch': {
-      if (!context.onMismatch) return failure('This run cannot report a mismatch.');
-      const text = (key: string): string | undefined => {
-        const value = string(args, key).trim();
-        return value.length === 0 || value.length > MISMATCH_TEXT_MAX ? undefined : value;
-      };
-      const requestValue = text('request_value');
-      const checkValue = text('check_value');
-      const note = text('note');
-      if (!requestValue || !checkValue || !note) return failure(`"request_value", "check_value" and "note" must be 1-${MISMATCH_TEXT_MAX} characters`);
-      const followed = string(args, 'followed') as RequestMismatch['followed'];
-      if (!MISMATCH_FOLLOWED.has(followed)) return failure('"followed" must be "request", "check" or "neither"');
-      context.onMismatch({ requestValue, checkValue, followed, note });
-      return success('Recorded. The run will be marked as needs review. Keep working and finish as usual; do not call this again for the same conflict.');
     }
     case 'post_note': {
       const board = context.board;

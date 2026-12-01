@@ -66,7 +66,7 @@ export function isRepeatNote(text: string): boolean {
 }
 
 /**
- * 실행 단위 도구 결과 캐시. 한 실행(runAgent 한 번) 안에서 같은 도구·같은 입력의 결과가 앞과 완전히 같으면
+ * 실행 단위 도구 결과 캐시. 한 실행(요청 하나) 안에서 같은 도구·같은 입력의 결과가 앞과 완전히 같으면
  * 본문 대신 "(앞의 N번째 호출 결과와 같습니다)"를 돌려 결과 글자를 줄인다. 러너가 실행마다 새로 만든다.
  */
 export interface ToolResultCache {

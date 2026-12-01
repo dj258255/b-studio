@@ -56,15 +56,11 @@ describe('state 판정', () => {
 });
 
 describe('attention 판정', () => {
-  it('되묻기(pendingQuestion)가 있으면 question', () => {
-    const withQuestion = snapshot({ pendingQuestion: { runId: 'r0', question: '어느 쪽으로 할까요?', options: ['표', '카드'], allowOther: false } });
-    const { items } = overview({ sessions: [source({ snapshot: withQuestion })] });
-    expect(items[0]!.attention).toBe('question');
-  });
-
-  it('pendingQuestion 필드가 없는 스냅샷은 question이 아니다', () => {
+  it('개입이 필요한 일이 없는 스냅샷은 attention이 없다. 옛 기록의 pendingQuestion 필드는 읽기에 영향이 없다', () => {
     const { items } = overview({ sessions: [source({ snapshot: snapshot({ running: true }) })] });
     expect(items[0]!.attention).toBeUndefined();
+    const legacy = { ...snapshot({ running: true }), pendingQuestion: { runId: 'r0', question: '어느 쪽으로 할까요?', options: ['표', '카드'], allowOther: false } } as unknown as SessionSnapshot;
+    expect(overview({ sessions: [source({ snapshot: legacy })] }).items[0]!.attention).toBeUndefined();
   });
 
   it('승인 대기 계획은 approval이고, 승인 전에는 레인 세션이 아직 없다', () => {
@@ -117,11 +113,11 @@ describe('attention 판정', () => {
     expect(user.items[0]!.attention).toBeUndefined();
   });
 
-  it('여러 사유가 겹치면 우선순위가 높은 하나만 남긴다(question > approval > gate_failed > error > budget)', () => {
-    const withQuestion = snapshot({ status: 'failed', error: '오류', pendingQuestion: { runId: 'r0', question: '어느 쪽으로 할까요?', options: ['표', '카드'], allowOther: false } });
-    const { items } = overview({ sessions: [source({ snapshot: withQuestion, recent: [cancelling('r1', 'budget'), finished('r1', 'failed')] })] });
-    // question이 이기고, gate_failed·error·budget은 남지 않는다
-    expect(items[0]!.attention).toBe('question');
+  it('여러 사유가 겹치면 우선순위가 높은 하나만 남긴다(approval > gate_failed > error > budget)', () => {
+    const failedAndBudget = snapshot({ status: 'failed', error: '오류' });
+    const { items } = overview({ sessions: [source({ snapshot: failedAndBudget, recent: [cancelling('r1', 'budget'), finished('r1', 'failed')] })] });
+    // gate_failed가 이기고, error·budget은 남지 않는다
+    expect(items[0]!.attention).toBe('gate_failed');
 
     const gateAndError = overview({ sessions: [source({ snapshot: snapshot({ status: 'failed', error: '오류' }), recent: [finished('r1', 'failed')] })] });
     expect(gateAndError.items[0]!.attention).toBe('gate_failed');

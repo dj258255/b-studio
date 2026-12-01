@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isTransientNetworkFailure, resolveCompactWindow } from './claude-code-runner';
 import { ClaudeCodeUsageTracker, describeResultFailure, mcpSetupFailure, noResultMessage } from './claude-code-shared';
 import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
 
@@ -11,12 +10,10 @@ import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
  */
 
 /**
- * `resolveCompactWindow` 등 아래 값 표의 기대값은 옛 TS가 같은 입력에 낸 값이다. `claude-code-runner-judge-frozen.json`에 얼렸다
+ * 아래 값 표의 기대값은 옛 TS가 같은 입력에 낸 값이다. `claude-code-runner-judge-frozen.json`에 얼렸다
  * (입력 목록과 같은 순서. 글자 비교는 JSON 글자 그대로, 숫자는 `-0`·`NaN`을 가리도록 `enc`로 적었다).
  */
 const FROZEN = JSON.parse(readFileSync(new URL('./claude-code-runner-judge-frozen.json', import.meta.url), 'utf8')) as {
-  compact: Array<string | null>;
-  transient: boolean[];
   noResult: string[];
   usage: Array<{ usage: string; byModel: string; input: string }>;
   api: string[];
@@ -120,26 +117,6 @@ check(
   ],
   (message) => mcpSetupFailure(message),
 );
-
-describe('resolveCompactWindow', () => {
-  const raws: Array<string | undefined> = [undefined, '', '  ', '0', 'off', 'OFF', 'Off', ' off ', 'of', 'offf', '49999', '50000', '50001', '200000', '9007199254740991', '9007199254740992', '99999999999999999999999999999999999999999', '0050000', '00', '000', '1e5', '5e4', '+50000', '-50000', '50000.0', '5０000', '５００００', '50_000', '0x10000', 'ſ', '\u0085 60000 \u0085', '﻿60000', 'abc', '١٢٣٤٥٦'];
-  it('얼린 기대값 수가 입력 수와 같다', () => expect(FROZEN.compact).toHaveLength(raws.length));
-  raws.forEach((raw, index) => {
-    it(`${JSON.stringify(raw)}`, () => {
-      expect(JSON.stringify(resolveCompactWindow(raw))).toBe(FROZEN.compact[index]);
-    });
-  });
-});
-
-describe('isTransientNetworkFailure', () => {
-  const messages = ['getaddrinfo ENOTFOUND api.anthropic.com', 'read ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', "Can't reach the API server", "can't reach the api server", 'Can’t reach the API server', 'overloaded_error', 'API is overloaded', 'overloaded', 'Overloaded.', 'overloadedx', 'xoverloaded', '_overloaded', 'overloaded_', 'overloaded1', '1overloaded', 'enotfound', 'ENOTFOUNDx', 'ENOT FOUND', 'enotfounD', 'ſ', 'ENOTFOUND'.replace('O', 'Ο'), 'K', '401 invalid x-api-key', 'rate_limit_error', '', 'overloadedoverloaded', 'overloaded overloaded', 'xoverloaded overloaded'];
-  it('얼린 기대값 수가 입력 수와 같다', () => expect(FROZEN.transient).toHaveLength(messages.length));
-  messages.forEach((message, index) => {
-    it(JSON.stringify(message), () => {
-      expect(isTransientNetworkFailure(message)).toBe(FROZEN.transient[index]);
-    });
-  });
-});
 
 describe('noResultMessage', () => {
   const exits: Array<Parameters<typeof noResultMessage>[0]> = [

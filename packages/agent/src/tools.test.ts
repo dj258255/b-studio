@@ -209,137 +209,17 @@ describe('질문 모드', () => {
   });
 });
 
-describe('되묻기 도구(ask_user)', () => {
-  it('interactive를 넘길 때만 도구 목록에 넣고, 없으면 목록이 그대로다', () => {
-    expect(buildTools(project).map((candidate) => candidate.name)).not.toContain('ask_user');
-    expect(buildTools(project, { interactive: true }).map((candidate) => candidate.name)).toContain('ask_user');
-  });
-
-  it('질문과 선택지를 좁게 검증하고, 통과하면 onQuestion으로 넘긴다', async () => {
-    const asked: Array<{ question: string; options: string[]; allowOther: boolean }> = [];
-    const askContext: ToolContext = { ...context, onQuestion: (question) => asked.push(question) };
-
-    const outcome = await executeTool('ask_user', { question: '어떤 형태로 만들까요?', options: ['표', '카드 목록'], allowOther: true }, askContext);
-    expect(outcome.ok).toBe(true);
-    expect(outcome.content).toContain('End this run');
-    expect(asked).toEqual([{ question: '어떤 형태로 만들까요?', options: ['표', '카드 목록'], allowOther: true }]);
-  });
-
-  it('질문 길이·선택지 개수·길이·중복을 거부한다', async () => {
-    let asked = 0;
-    const askContext: ToolContext = { ...context, onQuestion: () => (asked += 1) };
-    const invalid = [
-      { question: '', options: ['a', 'b'], allowOther: false },
-      { question: 'q', options: ['a'], allowOther: false },
-      { question: 'q', options: ['a', 'b', 'c', 'd', 'e'], allowOther: false },
-      { question: 'q', options: ['a', 'a'], allowOther: false },
-      { question: 'q'.repeat(301), options: ['a', 'b'], allowOther: false },
-      { question: 'q', options: ['a'.repeat(81), 'b'], allowOther: false },
-      { question: 'q', options: ['a', 'b'], allowOther: 'yes' },
-    ];
-    for (const input of invalid) expect((await executeTool('ask_user', input, askContext)).ok).toBe(false);
-    expect(asked).toBe(0);
-  });
-
-  it('onQuestion이 없는 실행에서는 거부한다', async () => {
-    const outcome = await executeTool('ask_user', { question: 'q', options: ['a', 'b'], allowOther: false }, context);
-    expect(outcome).toMatchObject({ ok: false });
-    expect(outcome.content).toContain('cannot ask the user');
-  });
-});
-
-describe('어긋남 보고 도구(report_mismatch, #666)', () => {
-  const input = { request_value: '배송비 3,000원', check_value: '테스트는 2,500원을 기대', followed: 'check', note: '테스트를 맞췄고 요청 값과 다릅니다' };
-
-  it('mismatch를 넘길 때만 목록에 넣고, 허용 도구 목록이 있으면 그 목록에 있어야 넣는다', () => {
-    expect(buildTools(project).map((candidate) => candidate.name)).not.toContain('report_mismatch');
-    expect(buildTools(project, { mismatch: true }).map((candidate) => candidate.name)).toContain('report_mismatch');
-    expect(buildTools(project, { mismatch: true, allowedTools: ['read_file'] }).map((candidate) => candidate.name)).not.toContain('report_mismatch');
-    expect(buildTools(project, { mismatch: true, allowedTools: ['report_mismatch'] }).map((candidate) => candidate.name)).toContain('report_mismatch');
-  });
-
-  it('값을 다듬어 onMismatch로 넘기고, 실행을 멈추지 않고 이어 가라고 돌려준다', async () => {
-    const reported: unknown[] = [];
-    const outcome = await executeTool('report_mismatch', { ...input, note: '  테스트를 맞췄고 요청 값과 다릅니다 ' }, { ...context, onMismatch: (mismatch) => reported.push(mismatch) });
-    expect(outcome.ok).toBe(true);
-    expect(outcome.content).toContain('needs review');
-    expect(reported).toEqual([{ requestValue: '배송비 3,000원', checkValue: '테스트는 2,500원을 기대', followed: 'check', note: '테스트를 맞췄고 요청 값과 다릅니다' }]);
-  });
-
-  it('빈 값·긴 값·모르는 followed를 거부한다', async () => {
-    let reported = 0;
-    const reportContext: ToolContext = { ...context, onMismatch: () => (reported += 1) };
-    const invalid = [
-      { ...input, request_value: '' },
-      { ...input, check_value: ' ' },
-      { ...input, followed: 'both' },
-      { ...input, note: 'n'.repeat(301) },
-      { ...input, request_value: 'v'.repeat(301) },
-    ];
-    for (const candidate of invalid) expect((await executeTool('report_mismatch', candidate, reportContext)).ok).toBe(false);
-    expect(reported).toBe(0);
-  });
-
-  it('onMismatch가 없는 실행에서는 거부한다', async () => {
-    const outcome = await executeTool('report_mismatch', input, context);
-    expect(outcome.ok).toBe(false);
-    expect(outcome.content).toContain('cannot report');
-  });
-
-  it('질문 모드에서도 상태를 바꾸지 않으므로 받는다', async () => {
-    const reported: unknown[] = [];
-    expect((await executeTool('report_mismatch', input, { ...context, readOnly: true, onMismatch: (mismatch) => reported.push(mismatch) })).ok).toBe(true);
-    expect(reported).toHaveLength(1);
-  });
-});
-
-describe('방식 제안 도구(propose_mode)', () => {
-  it('interactive이고 실험 기능을 켰을 때만 목록에 넣는다 (ADR-166)', () => {
-    vi.stubEnv('B_STUDIO_EXPERIMENTAL', '1');
-    expect(buildTools(project).map((candidate) => candidate.name)).not.toContain('propose_mode');
-    expect(buildTools(project, { interactive: true }).map((candidate) => candidate.name)).toContain('propose_mode');
-    vi.unstubAllEnvs();
-  });
-
-  it('실험 기능을 켜지 않았으면 넘기자고 제안하지 않는다. 되묻기는 그대로다 (ADR-166)', () => {
-    vi.stubEnv('B_STUDIO_EXPERIMENTAL', '');
-    const names = buildTools(project, { interactive: true }).map((candidate) => candidate.name);
-    expect(names).not.toContain('propose_mode');
-    expect(names).toContain('ask_user');
-    vi.unstubAllEnvs();
-  });
-
-  it('제안을 질문으로 넘긴다. 첫 선택지는 넘기기, 둘째는 한 명으로 계속이다', async () => {
-    const asked: unknown[] = [];
-    const askContext: ToolContext = { ...context, onQuestion: (question) => asked.push(question) };
-
-    const outcome = await executeTool('propose_mode', { mode: 'split', reason: 'API와 화면이 계약만 공유해 동시에 만들 수 있습니다', request: '주문 API와 화면을 만들어줘' }, askContext);
-
-    expect(outcome.ok).toBe(true);
-    expect(outcome.content).toContain('End this run');
-    expect(asked).toEqual([
-      {
-        question: 'API와 화면이 계약만 공유해 동시에 만들 수 있습니다',
-        options: ['나눠서 병렬로 하기', '한 명으로 계속'],
-        allowOther: false,
-        proposal: { mode: 'split', request: '주문 API와 화면을 만들어줘' },
-      },
-    ]);
-  });
-
-  it('방식·이유·요청을 검증하고, onQuestion이 없는 실행은 거부한다', async () => {
-    let asked = 0;
-    const askContext: ToolContext = { ...context, onQuestion: () => (asked += 1) };
-    const invalid = [
-      { mode: 'solo', reason: 'r', request: 'q' },
-      { mode: 'fleet', reason: '', request: 'q' },
-      { mode: 'fleet', reason: 'r'.repeat(301), request: 'q' },
-      { mode: 'fleet', reason: 'r', request: '' },
-      { mode: 'fleet', reason: 'r', request: 'q'.repeat(2_001) },
-    ];
-    for (const input of invalid) expect((await executeTool('propose_mode', input, askContext)).ok).toBe(false);
-    expect(asked).toBe(0);
-    expect((await executeTool('propose_mode', { mode: 'fleet', reason: 'r', request: 'q' }, context)).ok).toBe(false);
+describe('지운 도구', () => {
+  it('되묻기·어긋남 보고·방식 제안 도구는 어떤 옵션으로도 목록에 없고 실행도 거부한다(터미널의 CLI가 사용자에게 직접 묻는다)', async () => {
+    const full = { board: { modelWrites: true } as unknown as BoardAccess };
+    for (const names of [buildTools(project).map((candidate) => candidate.name), buildTools(project, full).map((candidate) => candidate.name)]) {
+      for (const removed of ['ask_user', 'propose_mode', 'report_mismatch']) expect(names).not.toContain(removed);
+    }
+    for (const removed of ['ask_user', 'propose_mode', 'report_mismatch']) {
+      const outcome = await executeTool(removed, { question: 'q', options: ['a', 'b'], allowOther: false }, context);
+      expect(outcome).toMatchObject({ ok: false });
+      expect(outcome.content).toContain('Unknown tool');
+    }
   });
 });
 
@@ -673,16 +553,13 @@ describe('조율 도구', () => {
 
 describe('도구 분류 (샌드박스 필요 여부)', () => {
   it('모든 도구가 SANDBOX_TOOLS나 LOCAL_TOOLS 중 하나에 들어 있다 (새 도구를 빠뜨리지 않게)', () => {
-    // 모든 조건부 도구(외부 API·계약·게시판·되묻기)를 켠 프로젝트로 도구 목록을 만든다
+    // 모든 조건부 도구(외부 API·계약·게시판)를 켠 프로젝트로 도구 목록을 만든다
     const full = {
       ...project,
       managed: [['api', { source: 'managed', template: 'spring-boot', path: 'api', port: 8080, preview: 'openapi', contract: { extract: '/v3/api-docs' } }]],
       external: [['users', { source: 'external', baseUrl: 'https://users.example.com', policy: { mask: [], maskPatterns: [] } }]],
     } as unknown as LoadedProject;
-    // 실험 기능에 묶인 도구(propose_mode)도 켠다
-    vi.stubEnv('B_STUDIO_EXPERIMENTAL', '1');
-    const names = buildTools(full, { board: { modelWrites: true } as unknown as BoardAccess, interactive: true, mismatch: true }).map((candidate) => candidate.name);
-    vi.unstubAllEnvs();
+    const names = buildTools(full, { board: { modelWrites: true } as unknown as BoardAccess }).map((candidate) => candidate.name);
 
     for (const name of names) {
       expect(SANDBOX_TOOLS.has(name) || LOCAL_TOOLS.has(name), `분류가 없는 도구: ${name}`).toBe(true);

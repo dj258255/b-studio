@@ -61,6 +61,26 @@ describe('startToolServer', () => {
     ]);
   });
 
+  it('도구 호출은 요청이 오는 대로 실행한다(순서를 기다리거나 서로 막지 않는다)', async () => {
+    let concurrent = 0;
+    let maxConcurrent = 0;
+    const server = await start(async (name) => {
+      concurrent += 1;
+      maxConcurrent = Math.max(maxConcurrent, concurrent);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      concurrent -= 1;
+      return { ok: true, content: name };
+    });
+    const client = await connect(server);
+    const results = await Promise.all([
+      client.callTool({ name: 'read_file', arguments: { path: 'api/src/Order.java' } }),
+      client.callTool({ name: 'read_file', arguments: { path: 'api/src/Order.java' } }),
+      client.callTool({ name: 'list_files', arguments: { path: '.', depth: 1 } }),
+    ]);
+    expect(results.map((result) => (result.content as Array<{ text: string }>)[0]!.text)).toEqual(['read_file', 'read_file', 'list_files']);
+    expect(maxConcurrent).toBeGreaterThan(1);
+  });
+
   it('토큰이 없거나 다르면 401로 거부한다', async () => {
     const server = await start(async () => ({ ok: true, content: 'ok' }));
 
