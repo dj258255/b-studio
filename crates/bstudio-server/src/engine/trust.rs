@@ -17,7 +17,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::auth::{self, Env};
 
 /// 설정 파일을 읽는 상한. 넘으면 읽지 않고 걸린 것으로 센다
-const MAX_CONFIG_BYTES: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_CONFIG_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Trust {
