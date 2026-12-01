@@ -351,7 +351,7 @@ async fn 지울_수_없는_세션은_500이고_폴더는_그대로이며_표에�
 }
 
 #[tokio::test]
-async fn 폴더_지우기가_실패하면_표에서는_빠지고_폴더는_남는다_링크_너머는_지우지_않는다() {
+async fn 폴더가_링크로_바뀌었으면_판정이_거절해_500이고_링크_너머는_지우지_않으며_표에_남는다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     let home = world.session("p1-aaaa", "stopped", dead_pid(), "");
