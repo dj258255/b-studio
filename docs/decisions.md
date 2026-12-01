@@ -14266,6 +14266,157 @@ git_author(name, email) -> Option<Author>
 - 시크릿(`resolveSecrets`)과 평가 자산 내용(`evaluationAssetContents`)을 읽는 TS는 옮기지 않았다. 프로세스 환경 변수·`process.cwd()` 대신 설정이 쥔 값을 쓴다.
 - 실제 docker·실제 CLI·실제 모델·실제 GitHub·3000번 포트의 서버는 쓰지 않았다. `cargo test --workspace`·전체 `pnpm test`·`packages/sandbox` 전체·baseline vitest·`cargo clippy`는 돌리지 않았다. 컨테이너를 띄우는 경로는 이 조각에 없다.
 
+## ADR-261 Rust 엔진이 세션 만들기의 읽기 단계(모델·노력 기본값, 서비스 선택, CLI 로그인 확인, 저장소 설명, git 기억, 스냅샷, 저장 파일 본문)를 Node와 같은 값으로 옮기되 만들기 흐름에는 잇지 않고, 같게 읽는다고 확신할 수 없는 입력은 기본값으로 가지 않고 모른다고 답한다
+
+상태: 채택(#1536, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 ⑤d-4a). 시험용 인자(`--engine rust`) 안의 변경이고 **어디에도 연결하지 않았다**: `POST /api/sessions`의 성공 길(`create.rs`의 `check_plain` 끝)은 그대로 501이고 새 함수를 부르지 않는다. 번호 262는 다른 조각이 쓴다
+관련: ADR-258(만들기의 거절 갈래), ADR-259(작업 복사본 준비), ADR-260(샌드박스 만들기), ADR-254(읽기 엔진의 JSON 비교 방식: 키를 정렬한 뒤 같음), ADR-195(`bstudio-io`), ADR-206(만들기 순서와 되돌리기 코어), ADR-218(원격 주소를 읽지 못했으면 기억하지 않음), ADR-107(gh 로그인 토큰 대체), ADR-083·ADR-146(서비스 선택), ADR-200(지원 범위)
+
+### 맥락
+- ADR-259가 세션 폴더와 작업 복사본을, ADR-260이 샌드박스를 옮겼다. 남은 "읽기만 하는" 단계(모델 기본값, CLI 로그인 확인, 저장소 설명, 서비스 선택, 스냅샷)를 이 조각이 옮긴다. 쓰는 단계(점유·폴더 신뢰·종료 신호·미리보기 관문·저장 파일 쓰기)는 ⑤d-4b·c다.
+- 이 단계들은 **조용히 틀리기 쉽다**: 파일이 없으면 기본값으로 가는 갈래가 많아 "읽지 못해서 기본값"과 "정말 없어서 기본값"을 섞으면 Node와 다른 세션이 만들어진다. 그래서 규칙을 하나로 정했다: **같게 읽는다고 확신할 수 없는 입력은 기본값으로 가지 않고 `ReadFailure::Unknown`(부르는 쪽이 501로 닫는다)을 돌려준다.** Node가 오류를 삼켜 기본값으로 가는 자리(모델 기본값 파일, 서비스 선택 파일)도 Node가 "읽지 못함"으로 보는 입력만 같게 기본값으로 가고, 읽는 방식이 갈릴 수 있는 입력은 모른다.
+
+### Node가 하는 일의 표(코드를 읽고 일회용 생성기로 확인했다)
+"있던 것"=이미 Rust(napi도 부른다), "옮김"=이 조각.
+
+| # | Node(`apps/studio/lib/server/`) | 읽는 것 | 있던 것 | 옮김(`engine/`) |
+|---|---|---|---|---|
+| 1 | `findProject` → `startSession`의 `source` | 프로젝트 폴더(예제·등록부) | `projects::find`가 `Found`만 알림, 읽은 값을 버림 | `Find::Found(Box<FoundProject{dir, project}>)`(동작은 그대로, `load_project`가 돌려준 값을 돌려줌) |
+| 2 | `new-session.ts` `newSessionModel`, `model-defaults.ts` | `B_STUDIO_MODEL_DEFAULTS_FILE` 또는 `~/.cache/b-studio/model-defaults.json` | — | `create_reads::new_session_model` |
+| 3 | `sessions.ts` `check_backend_ready` → `assertBackendReady` → `claude-code-shared.ts` `preflightClaudeCode`·`runToCompletion`, `claude-cli-process.ts` `resolveCliCommand`·`childEnv` | `PATH`·환경·`claude auth status`의 출력 | `cli_command::{resolve_cli_command, child_path}` | `backend_ready::{assert_backend_ready, preflight_claude_code}`(띄우기·제한 시간·종료 신호·JSON 읽기) |
+| 4 | `describeRepository`, `repository.ts` `parseRemote`·`compareUrl`·`canCreatePullRequest`, `repo-token.ts` | 작업 복사본의 git(base·branch·origin), 환경의 토큰 | `Repo::repository`, `guard::repository::{parse_remote, compare_url, can_create_pull_request}` | `describe_repository`·`repository_view`(`new URL`·`decodeURIComponent` 자리는 `url` 크레이트와 엄격한 퍼센트 풀기) |
+| 5 | `initialGitMemory` | HEAD·브랜치·origin | `Repo::{head_state_value, remote_url_value}`, `git_realign::decide_initial_memory` | `initial_git_memory` |
+| 6 | `resolveServiceSelection`·`serviceSelectionFor`·`computeOffServices` | `<상태 폴더>/<프로젝트>/services.json` | `guard::service_selection::{default_selection, newly_added}` | `resolve_service_selection`(읽기 갈래만) |
+| 7 | `register_session`의 스냅샷 객체, `projectViews` | 환경(터미널·실험 기능), 프로젝트 값 | `create.rs`의 `resolve_terminal`, `serve.rs`의 `experimental_enabled` | `new_session_snapshot`(판정 함수는 공개 범위만 넓혀 다시 씀) |
+| 8 | `persistedBody`, `session-store.ts` `splitPersisted` | — | `session::store::build_session_bytes` | `persisted_session_bytes`(바이트만 만들고 쓰지 않음) |
+| 9 | `randomBytes(16).toString('hex')`, `parseTokenLimit` | `/dev/urandom`, `B_STUDIO_SESSION_TOKEN_LIMIT` | `create.rs`의 `check_token_limit`(검사만) | `new_preview_token`, `token_limit` |
+
+### 결정
+1. **새 모듈 둘, 어디에도 연결하지 않는다.** `engine/create_reads.rs`(2·4~9)와 `engine/backend_ready.rs`(3). 기존 파일은 `projects.rs`(`Found`가 값을 돌려줌, `read_capped`를 `pub(super)`로, 큰 파일 오류 글을 일반화), `create.rs`(`resolve_terminal`·`Terminal`·`TerminalMode`의 공개 범위), `auth.rs`(`Env`가 읽는 환경 변수 여섯 개 추가: 모델 기본값 파일, 서비스 선택 상태 폴더, 저장소 토큰 셋, 호스트 종류), `mod.rs`뿐이다. 같은 판정을 두 벌 만들지 않았다.
+2. **파일을 쓰지 않는다.** 읽는 파일은 모델 기본값 파일, 서비스 선택 파일, git 저장소(읽는 하위 명령 `config`·`rev-parse`·`symbolic-ref`·`remote get-url`)뿐이다(시험이 호출 기록과 디스크 모양 전후를 견준다). 실행하는 프로그램은 git과 `claude auth status`뿐이고 **`gh`는 실행하지 않는다**: 원격이 github이고 환경 변수 토큰이 없고 인증을 끈 개인 PC면 Node는 `gh auth token`을 부르는데, 그 자리는 "모름"이다(없다고 가정하면 `canCreatePullRequest`가 거짓이 되어 Node와 다른 화면이 된다).
+3. **CLI 로그인 확인은 Node와 같은 순서·글로**: 실행 파일은 `resolve_cli_command`가 돌려준 글자 하나이고 그대로 띄운다(프로젝트 폴더 안·상대 항목은 버림), 자식 `PATH`는 `child_path`로 거른다, 표준 입력은 비워 두고 프로젝트 폴더에서 띄운다, 종료 코드는 보지 않는다(로그인하지 않았으면 JSON과 종료 코드 1이 함께 온다), 표준 출력은 앞 64,000 글자 표준 오류는 끝 2,000 글자, 제한 시간(기본 60초)을 넘기면 기다리지 않고 실패를 알리고 자식에게 `SIGTERM`, 2초 뒤에도 살아 있으면 `SIGKILL`. 오류 글(`spawn claude ENOENT: …`, `spawn <경로> ENOENT`·`EACCES`, `<N>초 안에 응답하지 않았습니다`, `인증 상태를 읽지 못했습니다: <끝 두 줄>`, 409 `로컬 Claude Code를 쓸 수 없습니다: …`)와 `api`·`demo`는 확인하지 않는 규칙도 Node와 같다. 인자는 배열이고 셸을 거치지 않는다. 실행 파일·`PATH`·환경·제한 시간은 인자다.
+4. **서비스 선택은 읽기 갈래만**: 저장된 선택이 없거나 읽지 못하거나 깨졌거나 `selected`가 배열이 아니거나 걸러진 뒤 비면 기본 선택(`defaultServiceSelection`)과 꺼 둘 서비스(`computeOffServices`)를 돌려준다. 저장된 선택이 남아 Node가 `writeServiceSelection`으로 파일을 다시 쓰는 갈래는 쓰지 않고 모른다.
+5. **저장소 설명의 토큰**: 환경 변수 토큰(앞뒤 공백을 뗀 값)이 있으면 그것, 없으면(github만) 인증을 끈 개인 PC에서 `gh`(모름), 그 밖은 없음. `canCreatePullRequest`의 환경 변수 후보는 공백을 떼지 않은 값 그대로다(Node와 같다: 공백뿐인 토큰이 있으면 인증 서버 방식에서 `true`다).
+6. **모델 기본값**: Node가 읽는 규칙을 그대로 옮겼다. 요청이 모델을 따로 고르지 않았으면(`undefined`) 이 프로젝트·백엔드에서 마지막으로 고른 모델, 요청이 빈 글자면 기억으로 돌아가지 않고 "없음", 빈 기억은 "없음", 노력 단계는 기억한 값만. 문자열이 아닌 값은 버리고 깨졌거나 객체가 아닌 파일은 빈 표다. Command Code·OpenCode는 모델 목록을 읽어(CLI를 실행할 수 있다) 검사하므로 모른다.
+7. **스냅샷과 저장 본문은 좁은 대상만**: 작업 복사본 방식, 지연 기동(`status: idle`, 서비스 `stopped`, 꺼 둔 관리형 서비스는 `off`), 기본 계정, `claude-code`, 데모 아님. `undefined`인 필드는 키째 빠지고 키 순서는 Node의 객체와 같다(저장 파일의 맨 위 키 순서도 벡터가 견준다). 값은 `JsValue`로 들고 `json_out`으로 쓴다(ADR-254). 저장 본문은 `build_session_bytes`로 바이트까지만 만든다.
+8. **Node와 견주는 방법: 벡터.** 생성기(`tests/vectors/gen-create-reads-vectors.ts`)가 진짜 TS를 임시 폴더에서 돌려 결과를 얼린다: `newSessionModel`(사례 22), `serviceSelectionFor`·`computeOffServices`(15), `describeRepository`(저장소 정보를 흉내 낸 가짜 저장소로 37, 진짜 `CheckpointStore.clone`으로 만든 작업 복사본에서 8), `projectViews`·스냅샷 객체·`persistedBody`·`splitPersisted`(13), `assertBackendReady`·`preflightClaudeCode`(가짜 `claude` 스크립트로 36). `sessions.ts` 안에 있어 따로 부를 수 없는 `describeRepository`·`repositoryPullRequestToken`·`initialGitMemory`·`projectViews`·스냅샷 객체·`persistedBody`는 그 줄을 생성기에 옮기고, 시작할 때 핵심 줄 32개가 `sessions.ts`에 글자 그대로 있는지 확인해 아니면 멈춘다(`DRIFT_GUARD`). 진짜 `gh`·`claude`·docker가 PATH에 없는지 시작할 때 확인한다.
+   - 자리표시자로 바꾼 것: 임시 경로(`<ROOT>`·`<BIN>`·`<WORLD>`), 40자리 sha(`<SHA>`). 시각·pid·세션 id·미리보기 토큰·작업 폴더 이름은 입력으로 고정한다(조립은 입력의 순수 함수다). 대소문자만 다른 이름·유니코드 정규화에 기대는 사례는 쓰지 않았고, `git init`이 파일 시스템을 보고 적는 설정은 이 벡터가 적지 않는다(트러블슈팅 378).
+   - Rust가 "모름"을 돌려주는 사례는 벡터가 `rustUnknown`으로 미리 정한 것뿐이다(모델 3, 서비스 선택은 저장된 선택이 남는 4, 저장소 6, CLI 확인 2). 정한 사례가 아닌 곳에서 "모름"이 나오면 시험이 실패한다(조용히 빠지는 길 금지). 사례 수 하한을 단언한다.
+9. **막는 쪽/여는 쪽**: 이 조각의 판정은 거의 읽어서 값을 정하는 것이다. 열리는 쪽은 둘: ① 서비스 선택의 "저장된 선택 없음 → 기본 선택"(Node와 같게 읽지 못함·깨짐·빈 파일만 "없음"으로 보고, 읽는 방식이 갈릴 수 있으면 모른다), ② 저장소 토큰의 `gh` 대체(실행하지 않고 모른다). CLI 확인은 막는 쪽이다: 프로젝트 폴더 안의 실행 파일과 자식 `PATH`의 프로젝트 안·상대 항목을 거른다(확인한 경로와 띄우는 경로가 같은 글자 하나).
+10. **같은 일을 하는 코드를 새로 만들지 않았다.** `load_project`·`resolve_cli_command`·`child_path`·`Repo`·`parse_remote`·`compare_url`·`can_create_pull_request`·`default_selection`·`newly_added`·`decide_initial_memory`·`build_session_bytes`·`resolve_terminal`·`experimental_enabled`는 모두 Node가 napi로 부르는 같은 함수이거나 `create.rs`의 기존 판정이다. 새로 쓴 것은 읽는 파일의 자리·JSON 읽기 규칙, `new URL` 자리, 프로세스 띄우기와 종료 신호, 스냅샷 조립, 값 엮기다.
+
+### Node와 다르게 남긴 것
+1. **모델 기본값을 부를 때마다 파일에서 읽는다.** Node는 프로세스에서 한 번 읽고 캐시한다(같은 프로세스가 쓴 값은 캐시에 있고, 다른 프로세스가 고친 파일은 다음 시작까지 보지 못한다). 이 엔진은 쓰는 쪽이 아직 없어 캐시가 틀릴 일이 없고, 부를 때마다 읽으면 "마지막으로 고른 모델"이 파일과 어긋나지 않는다. 쓰는 쪽(`rememberProjectModelDefault`)을 옮길 때(⑤e 이후) 다시 정한다.
+2. **`gh auth token`을 실행하지 않는다**(위 결정 2). Node는 실행하고 결과로 `canCreatePullRequest`를 정한다. 그 자리는 모른다.
+3. **서비스 선택 파일을 다시 쓰지 않는다**(위 결정 4). 저장된 선택이 남은 프로젝트는 모른다. 파일을 쓰는 단계(⑤d-4c)가 같은 규칙으로 쓰기 전에는 이 자리에서 만들기가 시작되지 않는다.
+4. **CLI 확인의 출력은 읽기 전에 상한을 본다**: 표준 출력이 64,000바이트를 넘으면 Node는 앞 64,000 글자만 남겨 읽지만(JSON이 앞에 있으면 읽힌다) 이 엔진은 글자 수를 확신할 수 없어 모른다.
+5. **일반 오류의 글**: git·파일을 읽다 난 오류의 글(`ENOENT: …` 대 Rust의 `os error`)은 같지 않다. 오류를 글로 싣는 자리는 CLI 확인의 `spawn … ENOENT/EACCES`뿐이고 그 글은 Node와 같다.
+6. **중첩 객체의 키 순서**: 스냅샷·저장 파일의 맨 위 키 순서와 `undefined` 필드의 빠짐은 Node와 같지만, 체크포인트·저장소 값 안쪽 객체의 키 순서는 `serde_json`이 정한 순서다(비교는 키를 정렬한 뒤 같음, ADR-254).
+7. **미리보기 토큰은 `/dev/urandom`**(Unix만, ADR-259의 세션 id와 같다).
+8. **계정 환경은 넘기지 않는다.** Node의 `assertBackendReady(backend, project.root)`도 계정의 환경(`env`)을 넘기지 않는다(`createSession`이 계정을 확인한 뒤에도). 같은 동작이고 "넘겨야 맞다"가 아니다: 계정을 쓰는 세션의 로그인 확인이 기본 설정 폴더로 가는 것은 Node의 현재 동작이다.
+
+### 독립 보안 검토 뒤에 고친 것(2026-12-02, PR #1540, 트러블슈팅 386)
+- **기다리던 쪽이 그만두면 자식도 끝낸다**: 제한 시간과 종료 신호는 확인 호출 안에 있어, 요청이 끊겨 핸들러가 버려지면 함께 사라지고 `claude auth status` 자식과 따로 띄운 읽기 둘이 남았다. `kill_on_drop(true)`를 주고 읽기를 호출 안에서 함께 돌린다(따로 띄우지 않는다). Node는 타이머가 요청과 별개라 이 틈이 없었다. 제한 시간 길의 SIGTERM → 2초 뒤 SIGKILL 순서는 그대로다.
+- **`PreflightRequest`와 `Env`의 디버그 출력은 환경 값을 찍지 않는다**(이름만). 자식에게 줄 환경과 `Env`에 저장소 호스트 토큰이 들어간다.
+- 고치지 않고 남긴 것(Node와 같다): 원격 주소에 든 자격 증명(`https://user:token@host/…`)이 저장 파일의 `git.originUrl`에 그대로 남는다(나중의 원격 비교가 원문을 기대해 비교용·저장용 값을 나눠야 한다). 실행 파일 경로와 표준 오류 끝 두 줄이 409 본문에 실린다. 손자 프로세스가 파이프를 쥐면 제한 시간까지 기다리고 손자는 남는다(프로세스 그룹을 쓰지 않는다).
+- ⑤d-4c가 알아야 할 것: `Env`가 읽는 이름에 `PATH`·`HOME`이 없다. `PreflightRequest.env`는 `Env`가 아니라 프로세스의 환경에서 만들어야 `claude`를 찾는다.
+
+### "모름"을 돌려주는 입력(부르는 쪽이 501로 닫는다)
+| 단계 | 입력 |
+|---|---|
+| 모델 기본값 | Command Code·OpenCode 백엔드(모델 목록을 읽는다). 파일 위치가 상대 경로(`B_STUDIO_MODEL_DEFAULTS_FILE`의 빈 글자 포함, 홈이 상대·없음). 파일이 4MiB 초과. JSON 중첩이 2,000단계 초과. 기억한 모델·노력 값에 짝 없는 서로게이트 |
+| 서비스 선택 | 프로젝트 id가 `[a-z0-9-]` 꼴이 아님. 상태 폴더가 상대 경로·홈을 모름. 파일이 4MiB 초과·너무 깊음. 프로젝트 값에서 `managed`·`composeServices`·`dependsOn`을 읽지 못함. **저장된 선택이 있어 Node가 파일을 다시 쓰는 갈래** |
+| 저장소 설명 | 저장소 정보에 `remoteUrl`·`base`·`branch`가 없거나 글자가 아님. 글자에 U+FFFD·예약 글자(짝 없는 서로게이트). 스킴이 있는 원격 주소가 ASCII가 아님·`new URL`로 읽지 못함·`decodeURIComponent`가 던짐(Node는 던진다). github 원격에 환경 변수 토큰이 없고 인증을 끈 개인 PC이거나 인증 설정을 읽지 못함(`gh`). `Repo::repository`가 오류를 돌려줌(Node는 던진다) |
+| git 기억 | HEAD·브랜치·원격 주소에 U+FFFD·예약 글자 |
+| 스냅샷·저장 본문 | 백엔드가 `claude-code`가 아님·서버 모드 `demo`. 프로젝트 값에 U+FFFD·예약 글자. `spec.name`이 없음. `managed`·`external` 항목의 모양이 다름·`allow` 규칙이 글자 배열이 아님. 터미널을 열 수 있는데 방식을 모름. 토큰 한도가 양의 정수가 아님(`create.rs`가 먼저 500으로 거절)·2^53 초과. 저장 본문의 글자에 U+FFFD·예약 글자 |
+| CLI 로그인 확인 | `claude-code`·`api`·`demo` 말고 다른 백엔드(codex·commandcode·opencode·gemini). `ENOENT`·`EACCES` 말고 다른 까닭의 띄우기 실패. 표준 출력이 64,000바이트 초과. 표준 출력의 JSON이 이 읽기는 못 읽고 JS는 읽음(NUL로 시작하는 키)·너무 깊음. 표준 오류의 끝 2,000 단위가 글자 가운데에서 잘림·U+FFFD·예약 글자(JSON을 못 읽어 표준 오류를 글에 실을 때만) |
+
+### 시험(재어 본 것)
+- `cargo test -p bstudio-server --locked --test engine_create_reads`(19개): 벡터 차등 6개(위 결정 8)와 그 밖의 시험: 읽기만 하는가(디스크 모양 전후), git은 읽는 하위 명령만 부르는가(껍데기 스크립트로 기록), 프로젝트 값 돌려주기, 설정 위치를 모를 때, 4MiB 초과·너무 깊은 JSON, 좁은 대상 밖(다른 백엔드·데모), 분리된 HEAD는 기억 없음, 자식의 표준 입력, 종료 신호의 순서(`SIGTERM`을 받아 끝내는 스크립트에는 `SIGTERM`이 먼저 가고 표시가 남는다 / 무시하는 스크립트는 1초 뒤에도 살아 있고 2초 뒤 `SIGKILL`로 끝난다).
+- 고치기 전 실패: 새 모듈이라 "고치기 전"은 모듈이 없어 시험이 컴파일되지 않는다(`error[E0432]: unresolved import bstudio_server::engine::backend_ready`·`…::create_reads`, 모듈 두 줄만 빼고 `--no-run`으로 확인). 아래 변이가 시험의 힘을 보인다.
+
+### 변이 표(파일 복사본으로 바꾸고 되돌림, `git stash` 안 씀, `cargo test -p bstudio-server --locked --test engine_create_reads`)
+| 바꾼 것 | 실패한 시험 |
+|---|---|
+| 모델: 기억한 값을 쓰지 않음 | 벡터: 모델 기본값 |
+| 모델: 빈 요청이 기억으로 되돌아감 | 벡터: 모델 기본값 |
+| 모델: 노력 키가 모델 키 | 벡터: 모델 기본값 |
+| 모델: 상대 경로를 / 기준으로 받음 | 모델 기본값 파일의 자리를 모르면, 서비스 선택의 자리·프로젝트 값 |
+| 모델: 예약 글자 확인 뺌 | 벡터: 모델 기본값 |
+| JSON 읽기: parse_lone_encoded 대신 parse | 모델 기본값 파일의 자리를 모르면, 벡터: 모델 기본값 |
+| 서비스: 저장된 선택이 있어도 기본값(모름 안 함) | 벡터: 서비스 선택 |
+| 서비스: known 이후 새 서비스 무시 | 벡터: 서비스 선택 |
+| 서비스: 프로젝트 id 꼴 확인 뺌 | 서비스 선택의 자리·프로젝트 값 |
+| 서비스: 꺼 둘 서비스가 선택된 것 | 벡터: 서비스 선택 |
+| 서비스: 선택 글자가 아닌 항목을 버리지 않음(배열이 아니면 빈 배열) | 벡터: 서비스 선택 |
+| 저장소: gh를 부를 조건에서 토큰 없음으로 감 | 벡터: 저장소 설명, gh를 부를 조건은 모름 |
+| 저장소: 환경 변수 토큰의 공백을 떼지 않음 | 벡터: 저장소 설명 |
+| 저장소: canCreate에 환경 변수 후보를 넘기지 않음 | 벡터: 저장소 설명 |
+| 저장소: 작성 주소가 PR 대상 대신 기준 | 벡터: 저장소 설명 |
+| 저장소: ASCII 아닌 주소 확인 뺌 | 벡터: 저장소 설명 |
+| 저장소: 퍼센트 풀기가 잘못된 UTF-8을 받음 | (lib 단위 시험) 퍼센트 풀기 |
+| 저장소: 호스트에서 포트를 뺌 | 벡터: 저장소 설명 |
+| 저장소: 원격 주소 읽기를 건너뜀 | 벡터: 작업 복사본의 저장소 설명·git 기억 |
+| git 기억: 브랜치 없는 HEAD도 기억 | 분리된 HEAD는 기억 없음 |
+| 스냅샷: 상태가 starting | 벡터: 스냅샷·저장 본문 |
+| 스냅샷: 꺼 둔 서비스를 off로 안 함 | 벡터: 스냅샷·저장 본문 |
+| 스냅샷: 실험 기능을 늘 거짓 | 벡터: 스냅샷·저장 본문 |
+| 스냅샷: terminalMode를 싣지 않음 | 벡터: 스냅샷·저장 본문 |
+| 스냅샷: 계약 여부를 늘 거짓 | 벡터: 스냅샷·저장 본문 |
+| 스냅샷: 외부 서비스 허용 규칙을 늘 기본 글로 | 벡터: 스냅샷·저장 본문 |
+| 스냅샷: 외부 서비스 인증 여부를 늘 거짓 | 벡터: 스냅샷·저장 본문 |
+| 스냅샷: 토큰 한도를 싣지 않음 | 벡터: 스냅샷·저장 본문 |
+| 저장 본문: git 기억을 싣지 않음 | 벡터: 스냅샷·저장 본문 |
+| 저장 본문: 원격 주소(originUrl)를 싣지 않음 | 벡터: 스냅샷·저장 본문, 벡터: 작업 복사본의 저장소 설명·git 기억 |
+| 저장 본문: demoIndex를 싣지 않음 | 벡터: 스냅샷·저장 본문 |
+| 저장 본문: 소유 pid를 0으로 | 벡터: 스냅샷·저장 본문 |
+| 토큰 한도: 밑줄을 지우지 않음 | 스냅샷 조립의 좁은 대상·토큰 한도 |
+| 확인: 종료 코드와 상관없이 로그인으로 봄 | 벡터: CLI 로그인 확인 |
+| 확인: 프로젝트 안 실행 파일을 거르지 않음 | 벡터: CLI 로그인 확인 |
+| 확인: 띄우는 폴더를 프로젝트로 안 함 | 벡터: CLI 로그인 확인 |
+| 확인: 환경을 넘기지 않음 | 벡터: CLI 로그인 확인 |
+| 확인: 자식 PATH를 거르지 않음 | 벡터: CLI 로그인 확인 |
+| 확인: 표준 입력을 상속 | 자식의 표준 입력 |
+| 확인: 처음부터 SIGKILL | 2초 뒤 SIGKILL, SIGTERM이 먼저 |
+| 확인: 2초 뒤 SIGKILL을 안 보냄 | 2초 뒤 SIGKILL |
+| 확인: 제한 시간 글이 정수 초 | SIGTERM이 먼저, 벡터: CLI 로그인 확인 |
+| 확인: 출력 상한 확인 뺌 | 벡터: CLI 로그인 확인 |
+| 확인: 표준 오류의 앞 두 줄 | 벡터: CLI 로그인 확인 |
+| 확인: 표준 오류를 trim하지 않음 | 벡터: CLI 로그인 확인 |
+| 확인: spawn EACCES를 ENOENT로 | 벡터: CLI 로그인 확인 |
+| 확인: api·데모도 확인 | api·데모·다른 CLI |
+
+변이 47개를 모두 잡았다. 처음 돌렸을 때 **셋이 살아남았다**: ① 퍼센트 풀기가 잘못된 UTF-8을 받게 한 것은 통합 시험에서는 잡히지 않았다(뒤의 U+FFFD 확인이 같은 결과로 막아, 그 사례는 어느 쪽이든 "모름"이다). 풀기 함수의 단위 시험(lib)이 잡는다. ② 분리된 HEAD도 기억하게 한 것은 벡터에 분리된 복사본이 없어서(분리된 원본은 Node가 거절한다) 못 잡았다: 만든 뒤 HEAD를 분리하는 시험을 더하자 잡았다. ③ 자식이 표준 입력을 상속하게 한 것은 시험 프로세스의 표준 입력이 비어 있어 못 잡았다: 표준 입력에 글자를 넣고 부르는 시험을 더하자 잡았다.
+
+"변이"는 코드 한 줄을 바꾸거나 지우고(`create_reads.rs`·`backend_ready.rs`는 파일 복사본을 두고 되돌렸다) `cargo test -p bstudio-server --locked --test engine_create_reads`를 돌려 실패하는 시험을 본 것이다. 표에 없는 판정(예: 환경 변수 여섯 개 추가, `read_capped`의 공개 범위)은 변이를 하지 않았다.
+
+### 알려진 한계·돌리지 않은 것
+- 어디에도 이어지지 않아 **서버 요청으로 부른 적이 없다**. 만들기 흐름의 순서(작업 복사본 → 프로젝트 읽기 → CLI 확인 → 저장소 설명 → 서비스 선택 → 샌드박스 → 스냅샷 → git 기억)와 읽기 단계의 "모름"이 났을 때 이미 만든 것을 되돌리는 일은 ⑤d-4c가 한다.
+- **진짜 `claude`를 부르지 않았다.** `claude auth status`가 실제로 어떤 JSON을 내는지는 이 저장소가 읽는 규칙(`loggedIn`이 참/거짓)대로만 견줬다. 가짜 스크립트로 종료 코드·표준 오류·시간 초과·신호를 견줬고, 실제 CLI의 출력 모양은 재지 않았다.
+- 벡터는 한 기계(macOS, git 2.48, Node 22.17)에서 만들었다. 리눅스에서의 Rust 시험은 이 기계에서 돌려 보지 못했다(CI가 처음 돌린다). 종료 신호 시험은 시간에 기대므로 부하가 큰 기계에서 흔들릴 수 있다(트러블슈팅 384: 제한 시간을 넉넉히 잡고 스크립트가 덫을 걸었는지 먼저 확인한다).
+- `url` 크레이트(`new URL` 자리)와 Node의 WHATWG 구현이 갈리는 입력은 벡터 37개와 8개에서만 견줬다. ASCII가 아닌 주소는 모름으로 닫았고, 특이한 스킴·호스트(IDNA, IPv4 숫자 꼴 등)는 재지 않았다.
+- `describe_repository`는 git을 실행하지 못하거나 저장소가 아니면 "저장소 없음"(`None`)으로 답한다(코어의 `get_meta`가 읽기 실패를 없음으로 본다: Node도 같다). 그 동작이 맞는지는 이 조각이 바꾸지 않았다.
+- 서비스 선택에서 같은 프로젝트로 레인 둘이 동시에 만드는 경우, 모델 기본값을 다른 프로세스가 고치는 경우는 재지 않았다.
+- 확인하지 않은 실험 경로: Command Code·OpenCode·Gemini·Codex의 모델·로그인 확인(모름으로 닫음), 컨테이너 방식 터미널의 스냅샷(`terminal`·`terminalMode` 값은 벡터가 견줬지만 컨테이너 방식으로 세션을 띄워 보지 않았다), 작업 분해(`seed`)·내 폴더 방식·데모 모드.
+- 실제 docker·실제 모델·실제 GitHub·3000번 포트의 서버·실제 `gh`는 쓰지 않았다. `cargo test --workspace`·전체 `pnpm test`·`packages/sandbox` 전체·baseline vitest·`cargo fmt`·`cargo clippy`는 돌리지 않았다.
+
+### ⑤d-4c가 부르는 법
+```rust
+// engine::projects
+find(&Env, id) -> Find::Found(Box<FoundProject { dir, project: JsValue }>) | NotFound | Unknown(reason)   // project는 load_project의 값. 작업 복사본의 프로젝트는 만든 뒤 load_project(prepared.project_root)로 다시 읽는다
+// engine::create_reads  (Err는 ReadFailure::Unknown(reason) → 501 | Failed { status, message } → 그 상태·글)
+new_session_model(&Env, project_id, backend, requested: Option<&str>) -> ModelDefaults { model_id, effort }
+token_limit(&Env) -> Option<f64>
+resolve_service_selection(&Env, &project, project_id) -> ServiceSelection { selected, off_services }
+describe_repository(&Env, &RepoPlace { root: work_dir, git_bin }, source_dirty_files) -> Option<JsValue>     // repository_view(&Env, &info, dirty)는 git을 읽지 않는 뒷부분
+initial_git_memory(&RepoPlace) -> Option<GitMemory { branch, last_checkpoint, origin_url }>
+new_preview_token() -> String
+new_session_snapshot(&Env, &SnapshotInput { id, project_id, project, work_dir, mode, backend, model, token_limit, owner, off_services, first_checkpoint, repository }) -> JsValue
+persisted_session_bytes(&PersistedInput { snapshot, saved_at, pid, source_dirty_files, sandbox_id, provider, preview_token, git }) -> Vec<u8>   // 쓰지 않는다
+// engine::backend_ready
+assert_backend_ready(backend, &PreflightRequest { command: "claude", command_args: [], cwd: project.root, env: process_env(), timeout: DEFAULT_PREFLIGHT_TIMEOUT }) -> Result<(), ReadFailure>   // 409
+```
+호출 순서(Node의 `startSession`과 같다): `validate_start` → `prepare_workdir`(ADR-259) → 작업 복사본의 프로젝트 읽기(`load_project`) → `assert_backend_ready`(cwd는 작업 복사본의 `project.root`) → `describe_repository` → `resolve_service_selection` → 샌드박스(ADR-260) → `new_session_snapshot`·`new_preview_token` → `initial_git_memory` → (쓰기 단계) `persisted_session_bytes`. 어느 단계가 "모름"이면 이미 만든 것을 `remove_workdir`·`destroy_created`로 되돌리고 501로 닫는다. 라우트의 `new_session_model`은 `createSession` 앞(백엔드를 정한 뒤)이다.
+
 ## ADR-262 Rust 엔진이 세션 폴더를 claude 폴더 신뢰 기록에 적고 이 호출이 적은 것만 거두는 모듈을 더하되 만들기 흐름에는 잇지 않고 설정 파일을 같은 글자로 다시 쓴다고 확신하지 못하면 쓰지 않는다
 
 상태: 채택(#1537, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 ⑤d-4b). 시험용 인자(`--engine rust`) 안의 변경이고 **어디에도 잇지 않았다**: `POST /api/sessions`의 성공 길은 여전히 501이다(⑤d-4c가 세션 등록과 함께 잇는다). 기본(`--engine node`)은 지금 그대로다. 번호 261은 다른 조각이 같은 때 더한다

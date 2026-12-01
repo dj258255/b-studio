@@ -31,7 +31,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 33] = [
+const ENV_KEYS: [&str; 39] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -70,12 +70,28 @@ const ENV_KEYS: [&str; 33] = [
     "B_STUDIO_PREVIEW_DOMAIN",
     "B_STUDIO_PREVIEW_PORT",
     "B_STUDIO_SESSION_TOKEN_LIMIT",
+    // 세션 만들기의 읽기 단계(ADR-261)가 읽는다: 모델·노력 기본값 파일, 서비스 선택을 두는 상태 폴더, 저장소 호스트 토큰과 호스트 종류
+    "B_STUDIO_MODEL_DEFAULTS_FILE",
+    "B_STUDIO_PROJECTS_STATE_DIR",
+    "B_STUDIO_GITHUB_TOKEN",
+    "B_STUDIO_GITEA_TOKEN",
+    "B_STUDIO_GITLAB_TOKEN",
+    "B_STUDIO_GIT_PROVIDER",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Env {
     vars: HashMap<String, String>,
+}
+
+/// 값은 찍지 않는다: 저장소 호스트 토큰 같은 비밀이 들어 있다(ADR-261). 어떤 이름이 있는지만 보인다
+impl std::fmt::Debug for Env {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut names: Vec<&str> = self.vars.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        f.debug_struct("Env").field("names", &names).finish()
+    }
 }
 
 impl Env {
@@ -854,6 +870,14 @@ pub fn parse_revocations(text: &str, file: &str) -> Result<Revocations, LoadErro
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn 환경의_값은_디버그_출력에_나오지_않는다() {
+        let env = super::Env::from_pairs([("B_STUDIO_GITHUB_TOKEN", "ghp_secret_value")]);
+        let shown = format!("{env:?}");
+        assert!(shown.contains("B_STUDIO_GITHUB_TOKEN"), "{shown}");
+        assert!(!shown.contains("ghp_secret_value"), "{shown}");
+    }
+
     use super::*;
 
     #[test]

@@ -233,22 +233,22 @@ fn check_preview(env: &Env) -> Check<()> {
 // ───────────────────────── 세션 터미널 판정 ─────────────────────────
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum TerminalMode {
+pub(super) enum TerminalMode {
     Container,
     Host,
 }
 
 /// `resolveTerminalMode(env)`의 결과
-struct Terminal {
-    allowed: bool,
-    mode: Option<TerminalMode>,
-    reason: String,
+pub(super) struct Terminal {
+    pub(super) allowed: bool,
+    pub(super) mode: Option<TerminalMode>,
+    pub(super) reason: String,
     /// 인증을 켠 서버 방식이 닫힌 까닭이다(`terminalClosedMessage`가 이 까닭을 그대로 보인다)
-    server: bool,
+    pub(super) server: bool,
 }
 
 /// `resolveTerminalMode(env)`(`lib/server/terminal-allowed.ts`)를 같은 순서로 옮겼다. 허용 목록이다: 아래에 적은 조합만 열고 모르는 값·틀린 설정은 닫는다
-fn resolve_terminal(env: &Env) -> Terminal {
+pub(super) fn resolve_terminal(env: &Env) -> Terminal {
     let value = env.get("B_STUDIO_TERMINAL").map(auth::js_trim).unwrap_or("");
     let mode = match value {
         "" | "host" => TerminalMode::Host,
@@ -336,7 +336,7 @@ fn terminal_backend_reason(env: &Env, mode: TerminalMode, backend: &str) -> Opti
 /// `findProject(id)`가 `undefined`면 404. 읽는 방식을 확신할 수 없으면 501
 async fn require_project(env: &Env, project_id: &str) -> Check<()> {
     match projects::find(env, project_id).await {
-        Find::Found => Ok(()),
+        Find::Found(_) => Ok(()),
         Find::NotFound => Err(bad(404, "프로젝트를 찾을 수 없습니다")),
         Find::Unknown(reason) => {
             // 서버의 경로는 응답에 싣지 않고 로그에만 남긴다

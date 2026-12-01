@@ -26,11 +26,20 @@ use crate::auth::{self, Env};
 /// 등록부 파일을 읽는 상한. 정상 파일은 등록한 폴더 수 × 수백 바이트다. 넘으면 읽은 것을 쓰지 않고 모른다
 const MAX_REGISTRY_BYTES: u64 = 4 * 1024 * 1024;
 
+/// 찾은 프로젝트: Node의 `findProject`가 돌려주는 `LoadedProject`(마지막에 읽은 값)와 읽은 폴더
+#[derive(Debug, PartialEq)]
+pub struct FoundProject {
+    /// 읽은 폴더(`projectDir(id)`: 예제 폴더 아래 `<id>` 또는 등록부에 적은 경로). `LoadedProject.root`와 같은 자리를 가리킨다
+    pub dir: String,
+    /// `load_project`가 돌려준 값(`root`·`spec`·`managed`·`composeServices`·`dependsOn`·`secrets` …). Node가 napi로 받는 값과 같다
+    pub project: JsValue,
+}
+
 /// 프로젝트 찾기의 결과
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub enum Find {
     /// Node의 `findProject`가 프로젝트를 돌려준다
-    Found,
+    Found(Box<FoundProject>),
     /// Node가 `undefined`를 돌려준다(404)
     NotFound,
     /// Node와 같게 읽는다고 확신할 수 없다(501). 까닭은 서버 로그용이다
@@ -106,13 +115,13 @@ async fn read_registry(file: &str) -> Result<Vec<Registered>, String> {
         .collect())
 }
 
-/// 파일을 상한까지만 읽는다. 읽지 못하면(없음·폴더·권한) Node의 `readFile(...).catch(() => undefined)`처럼 `None`. 상한을 넘으면 `Err`
-async fn read_capped(file: &Path) -> Result<Option<Vec<u8>>, String> {
+/// 파일을 상한까지만 읽는다(세션 만들기가 읽는 작은 설정 파일들이 함께 쓴다). 읽지 못하면(없음·폴더·권한) Node의 `readFile(...).catch(() => undefined)`처럼 `None`. 상한을 넘으면 `Err`
+pub(super) async fn read_capped(file: &Path) -> Result<Option<Vec<u8>>, String> {
     let Ok(handle) = tokio::fs::File::open(file).await else { return Ok(None) };
     let mut bytes = Vec::new();
     let Ok(_) = handle.take(MAX_REGISTRY_BYTES + 1).read_to_end(&mut bytes).await else { return Ok(None) };
     if bytes.len() as u64 > MAX_REGISTRY_BYTES {
-        return Err("프로젝트 등록부가 너무 커서 읽지 않았습니다".to_string());
+        return Err("읽을 파일이 너무 커서 읽지 않았습니다(상한 4MiB)".to_string());
     }
     Ok(Some(bytes))
 }
@@ -199,7 +208,7 @@ pub async fn find(env: &Env, id: &str) -> Find {
 
     // 3) 찾은 뒤 한 번 더 읽는다. 첫 번째와 다르게 실패하면 Node는 오류를 던진다(상태 코드는 오류 종류에 달렸다): 모른다
     match load_project(&dir).await {
-        Ok(_) => Find::Found,
+        Ok(project) => Find::Found(Box::new(FoundProject { dir, project })),
         Err(failure) => Find::Unknown(format!("프로젝트를 한 번 읽은 뒤 다시 읽는 데 실패했습니다: {}", failure.message)),
     }
 }
