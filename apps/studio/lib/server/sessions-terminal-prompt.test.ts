@@ -227,7 +227,7 @@ async function settledWithin<T>(work: Promise<T>, ms: number): Promise<T | 'pend
 
 
 /** 세션 저장소(전역). 시험이 실행·점유를 직접 붙잡는 자리다 */
-const sessionOf = (id: string) => (globalThis as unknown as { __bStudio: { sessions: Map<string, { life: { claims: { beginRun(runId: string): number | { busy: string }; release(ticket: number): boolean } }; relaying: Promise<void> }> } }).__bStudio.sessions.get(id)!;
+const sessionOf = (id: string) => (globalThis as unknown as { __bStudio: { sessions: Map<string, { life: { claims: { beginTerminalRun(runId: string): number | { busy: string }; release(ticket: number): boolean } }; relaying: Promise<void> }> } }).__bStudio.sessions.get(id)!;
 
 const otlp = (records: Array<Record<string, unknown>>): unknown => ({ resourceLogs: [{ scopeLogs: [{ logRecords: records }] }] });
 const modelCall = (requestId: string): Record<string, unknown> => ({
@@ -320,9 +320,9 @@ describe('P2: 점유를 먼저 잡고 준비한다(내 폴더 세션)', () => {
     sessionOf(session.id).relaying = new Promise<void>((resolve) => (release = resolve));
     const waiting = session.gateway.prompt({ prompt: '주문 설명을 고쳐줘' });
     await sleep(50);
-    // 그 사이 대화 창의 요청 같은 다른 실행이 점유를 잡으려 한다. 옛 코드는 점유가 비어 있어 잡혔고, 준비가 끝난 뒤 이 요청이 바쁨으로 거절됐다
+    // 그 사이 다른 실행이 점유를 잡으려 한다. 옛 코드는 점유가 비어 있어 잡혔고, 준비가 끝난 뒤 이 요청이 바쁨으로 거절됐다
     // (그 사이에 사람의 수정이 남의 실행 도중에 커밋됐다). 이제는 점유가 이미 이 요청의 것이라 다른 실행이 거절된다
-    expect(() => sessionOf(session.id).life.claims.beginRun('chat-run')).toThrow();
+    expect(sessionOf(session.id).life.claims.beginTerminalRun('other-run')).toHaveProperty('busy');
     release();
     expect(await waiting).toEqual({});
     // 이 요청이 점유한 채 수정을 저장했고 그 실행이 열렸다

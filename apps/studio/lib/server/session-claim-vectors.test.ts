@@ -6,7 +6,7 @@ import { SessionLife } from './session-status';
 import { frozenModule, loadTable } from './frozen-vectors';
 
 const FROZEN = loadTable(new URL('./session-claim-vectors.json', import.meta.url));
-const { legacyBusyOpVerdict, legacyCancelVerdict, legacyCatchUpVerdict, legacyDeleteVerdict, legacyExportVerdict, legacyRequestVerdict, legacyTaskVerdict, legacyTerminalVerdict } = frozenModule(FROZEN, 'session-claim-legacy:');
+const { legacyBusyOpVerdict, legacyCancelVerdict, legacyCatchUpVerdict, legacyDeleteVerdict, legacyExportVerdict, legacyTaskVerdict, legacyTerminalVerdict } = frozenModule(FROZEN, 'session-claim-legacy:');
 interface LegacyBusy {
   status: SessionStatus;
   /** 옛 `snapshot.running` */
@@ -30,8 +30,8 @@ const counts = { cells: 0, comparisons: 0, intended: 0, walks: 0, walkSteps: 0, 
 afterAll(() => console.log(`[session-claim 벡터] ${JSON.stringify(counts)}`));
 
 const STATUSES: SessionStatus[] = ['idle', 'starting', 'ready', 'failed', 'stopped'];
-type Claim = 'none' | 'run' | 'run-cancelling' | 'run-saving' | 'terminal' | 'terminal-cancelling' | 'restore' | 'restore_backup' | 'sync_remote' | 'reverify' | 'catch_up' | 'export' | 'catch_up+export';
-const CLAIMS: Claim[] = ['none', 'run', 'run-cancelling', 'run-saving', 'terminal', 'terminal-cancelling', 'restore', 'restore_backup', 'sync_remote', 'reverify', 'catch_up', 'export', 'catch_up+export'];
+type Claim = 'none' | 'terminal' | 'terminal-cancelling' | 'terminal-saving' | 'restore' | 'restore_backup' | 'sync_remote' | 'reverify' | 'catch_up' | 'export' | 'catch_up+export';
+const CLAIMS: Claim[] = ['none', 'terminal', 'terminal-cancelling', 'terminal-saving', 'restore', 'restore_backup', 'sync_remote', 'reverify', 'catch_up', 'export', 'catch_up+export'];
 const TASKS: TaskKind[] = ['restore', 'restore_backup', 'sync_remote', 'reverify'];
 const BUSY_OPS: BusyOp[] = ['set_model', 'save_requirements', 'manual_verify', 'manual_clear', 'write_requirements_doc'];
 
@@ -50,8 +50,8 @@ function constructible(cell: Cell): boolean {
   if (stopping && status === 'stopped') return false;
   if (status === 'stopped' && slotClaim(claim)) return false; // 멈추면 점유가 비워진다
   if (['restore', 'restore_backup', 'sync_remote', 'reverify'].includes(claim) && status !== 'ready') return false; // 보조 작업은 ready에서만 시작한다
-  if (claim === 'run' || claim === 'run-cancelling' || claim === 'run-saving') {
-    // 요청은 ready·idle에서 시작하고, idle에서 시작한 뒤 켜지는 사이에 starting·ready·failed가 된다
+  if (claim === 'terminal' || claim === 'terminal-cancelling' || claim === 'terminal-saving') {
+    // 터미널 실행은 idle·ready에서 시작하고, idle에서 시작한 뒤 켜지는 사이에 starting·ready·failed가 된다
     return status !== 'stopped';
   }
   return true;
@@ -61,11 +61,6 @@ async function build(cell: Cell): Promise<SessionLife> {
   const life = new SessionLife('idle');
   const slotAt = (): void => {
     switch (cell.claim) {
-      case 'run':
-      case 'run-cancelling':
-      case 'run-saving':
-        life.claims.beginRun('r');
-        break;
       case 'terminal':
       case 'terminal-cancelling':
         life.claims.beginTerminalRun('r');
@@ -79,10 +74,7 @@ async function build(cell: Cell): Promise<SessionLife> {
     }
   };
   const phaseTicketless = (): void => {
-    if (cell.claim === 'run-cancelling' || cell.claim === 'terminal-cancelling') life.claims.cancelRun('r');
-    if (cell.claim === 'run-saving') {
-      // 표는 보관하지 않으므로 단계는 cancel이 아닌 set_phase로 바꾼다: 새로 표를 얻어야 하므로 아래에서 따로 한다
-    }
+    if (cell.claim === 'terminal-cancelling') life.claims.cancelRun('r');
   };
   const moveTo = (status: SessionStatus): void => {
     if (status === 'idle') return;
@@ -95,9 +87,10 @@ async function build(cell: Cell): Promise<SessionLife> {
   if (['restore', 'restore_backup', 'sync_remote', 'reverify'].includes(cell.claim)) {
     moveTo('ready');
     life.claims.beginTask(cell.claim as TaskKind);
-  } else if (cell.claim === 'run-saving') {
-    // 표가 필요하다: 요청을 열고 그 표로 저장 중으로 바꾼다
-    const ticket = life.claims.beginRun('r');
+  } else if (cell.claim === 'terminal-saving') {
+    // 표가 필요하다: 터미널 실행을 열고 그 표로 저장 중으로 바꾼다
+    const ticket = life.claims.beginTerminalRun('r');
+    if (typeof ticket !== 'number') throw new Error('터미널 실행을 열어야 합니다');
     life.claims.setPhase(ticket, 'saving');
     moveTo(cell.status === 'stopped' ? 'ready' : cell.status);
   } else {
@@ -119,12 +112,12 @@ async function build(cell: Cell): Promise<SessionLife> {
 /** 칸의 옛 사실(`running`·`run`·`exporting`). 멈춘 세션은 옛 `mark_services_stopped`가 `running`을 풀었다 */
 function legacyFacts(cell: Cell): LegacyBusy {
   const slot = slotClaim(cell.claim) && cell.status !== 'stopped';
-  const runLike = ['run', 'run-cancelling', 'terminal', 'terminal-cancelling'].includes(cell.claim);
+  const runLike = ['terminal', 'terminal-cancelling'].includes(cell.claim);
   return {
     status: cell.status,
     running: slot,
     exporting: hasExport(cell.claim),
-    ...(runLike ? { run: { id: 'r', aborted: cell.claim.endsWith('cancelling'), steering: true, terminal: cell.claim.startsWith('terminal') } } : {}),
+    ...(runLike ? { run: { id: 'r', aborted: cell.claim.endsWith('cancelling'), steering: true, terminal: true } } : {}),
   };
 }
 
@@ -143,8 +136,6 @@ const DELETE = '409:실행 중인 세션은 지울 수 없습니다. 먼저 샌�
 const TERMINAL_STOPPED = '409:[b-studio] 중지하는 중이거나 중지된 세션이라 요청을 받지 않습니다.';
 
 type Event =
-  | { kind: 'request' }
-  | { kind: 'begin_run' }
   | { kind: 'cancel'; runId: string }
   | { kind: 'task_check'; task: LegacyTask }
   | { kind: 'task_begin'; task: LegacyTask }
@@ -156,8 +147,6 @@ type Event =
   | { kind: 'terminal_begin' };
 
 const EVENTS: Event[] = [
-  { kind: 'request' },
-  { kind: 'begin_run' },
   { kind: 'cancel', runId: 'r' },
   { kind: 'cancel', runId: 'other' },
   ...TASKS.flatMap((task): Event[] => [{ kind: 'task_check', task }, { kind: 'task_begin', task }]),
@@ -173,10 +162,6 @@ const EVENTS: Event[] = [
 function newVerdict(life: SessionLife, status: SessionStatus, event: Event): Verdict {
   const claims = life.claims;
   switch (event.kind) {
-    case 'request':
-      return verdictOf(() => claims.checkRun());
-    case 'begin_run':
-      return verdictOf(() => claims.beginRun('new'));
     case 'cancel': {
       let outcome: 'started' | 'already' | undefined;
       const verdict = verdictOf(() => {
@@ -212,9 +197,6 @@ function newVerdict(life: SessionLife, status: SessionStatus, event: Event): Ver
 
 function legacyVerdict(facts: LegacyBusy, event: Event): Verdict {
   switch (event.kind) {
-    case 'request':
-    case 'begin_run':
-      return legacyRequestVerdict(facts);
     case 'cancel':
       return legacyCancelVerdict(facts, event.runId);
     case 'task_check':
@@ -241,11 +223,9 @@ function intended(cell: Cell, event: Event, legacy: Verdict): Verdict | undefine
   const passes = legacy === 'ok' || legacy === 'go';
   const stopping = cell.stopping && cell.status !== 'stopped';
   switch (event.kind) {
-    case 'request':
-    case 'begin_run':
     case 'task_check':
     case 'task_begin':
-      // 결함 2: 멈추는 중이면 요청·보조 작업을 시작하지 않는다
+      // 결함 2: 멈추는 중이면 보조 작업을 시작하지 않는다
       return stopping && passes ? STOP : undefined;
     case 'catch_up':
       // 결함 2의 곁: 멈추는 중이거나 멈춘 세션의 따라잡기는 건너뛴다
@@ -295,11 +275,13 @@ describe('바쁨 판정 벡터(상태 × 멈추는 중 × 점유 × 사건)', ()
     expect(differing.length).toBe(counts.intended);
     expect(counts.intended).toBe(EXPECTED_INTENDED);
     const kinds = new Set(differing.map((line) => line.split(' ')[0]!.split(':')[0]));
-    expect([...kinds].sort()).toEqual(['begin_run', 'catch_up', 'delete', 'request', 'task_begin', 'task_check', 'terminal', 'terminal_begin']);
+    expect([...kinds].sort()).toEqual(['catch_up', 'delete', 'task_begin', 'task_check', 'terminal', 'terminal_begin']);
   });
 });
 
-const EXPECTED_INTENDED = 49;
+// 49 → 41(채팅식 요청 점유 삭제, #1505): `request`·`begin_run` 사건(멈추는 중 × ready·idle × 점유 없음, 둘 다 2칸씩 4칸)과
+// `run`·`run-cancelling` 점유 칸의 `delete`(idle × 멈추는 중 여부 × 점유 둘, 4칸)가 빠졌다. 나머지 41칸은 터미널 점유의 같은 판정이다
+const EXPECTED_INTENDED = 41;
 
 function prng(seedStart: number): () => number {
   let seed = seedStart;
@@ -309,7 +291,6 @@ function prng(seedStart: number): () => number {
 const NOOP_STOP = Object.fromEntries(['clear_violation', 'clear_terminal_attention', 'settle_terminal_run', 'abort_log_follower', 'clear_usage_timer', 'stop_stall_watch', 'close_file_watcher', 'dispose_terminal', 'close_gateway', 'destroy_sandbox', 'close_preview_proxies', 'mark_services_stopped', 'apply_status', 'clear_sandbox_link', 'flush_persist'].map((name) => [name, () => {}])) as never;
 
 const CHECKS: Event[] = [
-  { kind: 'request' },
   { kind: 'cancel', runId: 'zzz' },
   ...TASKS.map((task): Event => ({ kind: 'task_check', task })),
   ...BUSY_OPS.map((op): Event => ({ kind: 'busy_op', op })),
@@ -323,7 +304,7 @@ describe('바쁨 점유의 무작위 열(표·단계·멈추기)', () => {
       const next = prng(7_000 + walk);
       const life = new SessionLife('idle');
       const facts: LegacyBusy = { status: 'idle', running: false, exporting: false };
-      let slot: { ticket: number; kind: 'run' | 'terminal' | 'task' | 'catch_up'; runId?: string } | undefined;
+      let slot: { ticket: number; kind: 'terminal' | 'task' | 'catch_up'; runId?: string } | undefined;
       let exportTicket: number | undefined;
       const stale: number[] = [];
       let runCounter = 0;
@@ -337,7 +318,7 @@ describe('바쁨 점유의 무작위 열(표·단계·멈추기)', () => {
           const cell: Cell = {
             status: facts.status,
             stopping: life.stopping,
-            claim: facts.running ? (facts.exporting ? 'catch_up+export' : 'run') : facts.exporting ? 'export' : 'none',
+            claim: facts.running ? (facts.exporting ? 'catch_up+export' : 'terminal') : facts.exporting ? 'export' : 'none',
           };
           const expected = intended(cell, event, legacy);
           counts.walkSteps += 1;
@@ -353,55 +334,49 @@ describe('바쁨 점유의 무작위 열(표·단계·멈추기)', () => {
       };
 
       for (let step = 0; step < 24; step += 1) {
-        const pick = next() % 14;
+        const pick = next() % 13;
         const label = `walk ${walk} step ${step} pick ${pick}`;
         if (pick === 0) {
-          const verdict = verdictOf(() => {
-            const ticket = life.claims.beginRun(`r${(runCounter += 1)}`);
-            slot = { ticket, kind: 'run', runId: `r${runCounter}` };
-          });
-          if (verdict === 'ok') Object.assign(facts, { running: true, run: { id: `r${runCounter}`, aborted: false, steering: true, terminal: false } });
-        } else if (pick === 1) {
           const result = life.claims.beginTerminalRun(`t${(runCounter += 1)}`);
           if (typeof result === 'number') {
             slot = { ticket: result, kind: 'terminal', runId: `t${runCounter}` };
             Object.assign(facts, { running: true, run: { id: `t${runCounter}`, aborted: false, steering: true, terminal: true } });
           }
-        } else if (pick === 2) {
+        } else if (pick === 1) {
           const kind = TASKS[next() % TASKS.length]!;
           const verdict = verdictOf(() => {
             slot = { ticket: life.claims.beginTask(kind), kind: 'task' };
           });
           if (verdict === 'ok') facts.running = true;
-        } else if (pick === 3) {
+        } else if (pick === 2) {
           const ticket = life.claims.beginCatchUp();
           if (ticket !== undefined) {
             slot = { ticket, kind: 'catch_up' };
             facts.running = true;
           }
-        } else if (pick === 4) {
+        } else if (pick === 3) {
           const verdict = verdictOf(() => {
             exportTicket = life.claims.beginExport();
           });
           if (verdict === 'ok') facts.exporting = true;
-        } else if (pick === 5 && slot) {
+        } else if (pick === 4 && slot) {
           expect(life.claims.release(slot.ticket), label).toBe(true);
           stale.push(slot.ticket);
           slot = undefined;
           facts.running = false;
           delete facts.run;
-        } else if (pick === 6 && exportTicket !== undefined) {
+        } else if (pick === 5 && exportTicket !== undefined) {
           expect(life.claims.releaseExport(exportTicket), label).toBe(true);
           exportTicket = undefined;
           facts.exporting = false;
-        } else if (pick === 7) {
+        } else if (pick === 6) {
           // 낡은 표·엉뚱한 표로는 아무것도 풀리지 않는다
           const before = { busy: life.claims.busy, exporting: life.claims.exporting };
           const wrong = stale.length > 0 && next() % 2 === 0 ? stale[next() % stale.length]! : 1_000_000 + (next() % 10);
           expect(life.claims.release(wrong), label).toBe(false);
           expect(life.claims.releaseExport(wrong), label).toBe(false);
           expect({ busy: life.claims.busy, exporting: life.claims.exporting }, label).toEqual(before);
-        } else if (pick === 8 && slot?.runId) {
+        } else if (pick === 7 && slot?.runId) {
           const id = next() % 3 === 0 ? 'other' : slot.runId;
           const legacy = legacyCancelVerdict(facts, id);
           let outcome: string | undefined;
@@ -411,19 +386,19 @@ describe('바쁨 점유의 무작위 열(표·단계·멈추기)', () => {
           const actual = result === 'ok' ? outcome! : result;
           expect(actual, label).toBe(legacy);
           if (actual === 'started' && facts.run) facts.run.aborted = true;
-        } else if (pick === 9 && slot?.runId) {
+        } else if (pick === 8 && slot?.runId) {
           // 저장 중: 옛 코드는 `session.run`만 지웠다
           const moved = life.claims.setPhase(slot.ticket, 'saving');
           if (moved) delete facts.run;
-        } else if (pick === 10) {
+        } else if (pick === 9) {
           const request = life.requestBoot();
           if (request.action === 'start') {
             if (next() % 2 === 0) life.bootFinished(request.generation, { ok: true });
             else if (next() % 2 === 0) life.bootFinished(request.generation, { ok: false, error: '실패' });
           }
-        } else if (pick === 11 && next() % 3 === 0) {
+        } else if (pick === 10 && next() % 3 === 0) {
           life.beginStop();
-        } else if (pick === 12 && life.stopping) {
+        } else if (pick === 11 && life.stopping) {
           await life.runStop(NOOP_STOP);
           // 멈추기가 끝나면 점유가 비워진다(옛 `mark_services_stopped`의 `running=false`와 같다)
           Object.assign(facts, { running: false });

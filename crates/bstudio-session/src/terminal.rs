@@ -280,7 +280,7 @@ impl Runs {
 }
 
 fn is_open(inner: &Inner, ticket: Ticket) -> bool {
-    let held = matches!(&inner.claims.slot, Some(Slot { ticket: held, holder: Holder::Run { terminal: true, phase: Phase::Running, .. } }) if *held == ticket);
+    let held = matches!(&inner.claims.slot, Some(Slot { ticket: held, holder: Holder::Run { phase: Phase::Running, .. } }) if *held == ticket);
     held && inner.claims.terminal.runs.get(&ticket).is_some_and(|flags| !flags.closed)
 }
 
