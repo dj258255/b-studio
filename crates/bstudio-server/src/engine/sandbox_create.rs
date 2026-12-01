@@ -97,6 +97,16 @@ impl SandboxConfig {
         &self.base_env
     }
 
+    /// 프로세스의 작업 폴더(켜기 모듈이 읽는다, ADR-264)
+    pub(super) fn process_cwd(&self) -> &str {
+        &self.process_cwd
+    }
+
+    /// 에지 스크립트(켜기 모듈이 override를 다시 쓸 때 읽는다, ADR-264)
+    pub(super) fn edge_script(&self) -> &str {
+        &self.edge_script
+    }
+
     /// 세션 터미널을 열 수 있는 서버인가(`sessionTerminalAllowed()`)
     pub fn terminal_allowed(&self) -> bool {
         self.terminal_allowed
@@ -130,7 +140,8 @@ pub struct CreatedSandbox {
 }
 
 impl CreatedSandbox {
-    fn compose_ref(&self, docker_bin: &str) -> ComposeRef {
+    /// docker를 부를 대상(켜기 모듈이 읽는다, ADR-264)
+    pub(super) fn compose_ref(&self, docker_bin: &str) -> ComposeRef {
         ComposeRef {
             docker_bin: docker_bin.to_owned(),
             env: Some(self.docker_env.clone()),
@@ -150,7 +161,7 @@ pub struct CreateError {
     pub rollback_failures: Vec<String>,
 }
 
-fn error(message: impl Into<String>, detail: Option<&str>, platform: bool) -> CreateError {
+pub(super) fn error(message: impl Into<String>, detail: Option<&str>, platform: bool) -> CreateError {
     let message = message.into();
     let message = match detail.filter(|d| !d.is_empty()) {
         Some(detail) => format!("{message}\n{}", js::trim(detail)),
@@ -208,7 +219,7 @@ fn map_pairs(project: &JsValue, key: &str, value_of: impl Fn(&JsValue) -> JsValu
 }
 
 /// `overrideInputJson`: `{ ...nativeProject(project), sandboxId, edgeScript, hostPorts }`. 값이 없는 필드는 JS의 `undefined`처럼 빠지고, 배열 안의 없는 값은 `null`이다
-fn override_input(project: &JsValue, sandbox_id: &str, edge_script: &str, host_ports: &[(String, u16)]) -> JsValue {
+pub(super) fn override_input(project: &JsValue, sandbox_id: &str, edge_script: &str, host_ports: &[(String, u16)]) -> JsValue {
     let mut out = JsObject::new();
     if let Some(managed) = map_pairs(project, "managed", |service| service.prop("port").cloned().unwrap_or(JsValue::Null)) {
         out.set("managed", managed);
@@ -247,7 +258,7 @@ fn override_input(project: &JsValue, sandbox_id: &str, edge_script: &str, host_p
 }
 
 /// `compose config`를 읽지 못한 결과를 Node의 `loadProblemError`와 같은 글로 바꾼다
-fn load_problem_error(problem: LoadProblem, redact: &Redactor) -> CreateError {
+pub(super) fn load_problem_error(problem: LoadProblem, redact: &Redactor) -> CreateError {
     match problem {
         LoadProblem::ConfigFailed(stderr) => {
             let shown = if js::trim(&stderr).is_empty() { "docker 실행 실패".to_owned() } else { stderr };
