@@ -1,0 +1,488 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "status": 400,
+      "step": "본문 없음"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{",
+      "status": 400,
+      "step": "깨진 JSON은 {}로 본다"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "",
+      "status": 400,
+      "step": "빈 글자"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{}",
+      "status": 400,
+      "step": "빈 객체"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "[]",
+      "status": 400,
+      "step": "배열"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "5",
+      "status": 400,
+      "step": "숫자"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "\"demo\"",
+      "status": 400,
+      "step": "글자 하나"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "true",
+      "status": 400,
+      "step": "참"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "﻿{\"projectId\":\"no-such\"}",
+      "status": 404,
+      "step": "BOM이 앞에 붙은 본문은 읽는다"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":5}",
+      "status": 400,
+      "step": "projectId가 숫자"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":null}",
+      "status": 400,
+      "step": "projectId가 null"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":{\"id\":\"demo\"}}",
+      "status": 400,
+      "step": "projectId가 객체"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":5,\"projectId\":\"no-such\"}",
+      "status": 404,
+      "step": "같은 키가 둘이면 뒤가 이긴다"
+    },
+    {
+      "body": {
+        "error": "accountId는 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":5}",
+      "status": 400,
+      "step": "accountId가 숫자"
+    },
+    {
+      "body": {
+        "error": "accountId는 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":null}",
+      "status": 400,
+      "step": "accountId가 null"
+    },
+    {
+      "body": {
+        "error": "workspace는 copy나 local이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":\"remote\"}",
+      "status": 400,
+      "step": "workspace가 모르는 글자"
+    },
+    {
+      "body": {
+        "error": "workspace는 copy나 local이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":5}",
+      "status": 400,
+      "step": "workspace가 숫자"
+    },
+    {
+      "body": {
+        "error": "workspace는 copy나 local이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":false}",
+      "status": 400,
+      "step": "workspace가 false"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":null}",
+      "status": 404,
+      "step": "workspace가 null이면 copy다(프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":\"copy\"}",
+      "status": 404,
+      "step": "workspace가 copy"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":\"local\"}",
+      "status": 404,
+      "step": "workspace가 local(인증을 끈 개인 PC라 프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "accountId는 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":5,\"workspace\":\"remote\"}",
+      "status": 400,
+      "step": "accountId가 workspace보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"accountId\":5,\"workspace\":\"remote\"}",
+      "status": 400,
+      "step": "projectId가 accountId보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "terminal은 route(rules·direct)와 함께만 받습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"terminal\":false}",
+      "status": 400,
+      "step": "terminal만 보내면(route 없음)"
+    },
+    {
+      "body": {
+        "error": "terminal은 route(rules·direct)와 함께만 받습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"terminal\":null}",
+      "status": 400,
+      "step": "terminal이 null이어도 거절"
+    },
+    {
+      "body": {
+        "error": "terminal은 route(rules·direct)와 함께만 받습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"terminal\":\"yes\"}",
+      "status": 400,
+      "step": "terminal이 글자"
+    },
+    {
+      "body": {
+        "error": "model은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"model\":5}",
+      "status": 400,
+      "step": "model이 숫자"
+    },
+    {
+      "body": {
+        "error": "model은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"modelId\":5}",
+      "status": 400,
+      "step": "modelId가 숫자"
+    },
+    {
+      "body": {
+        "error": "model은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"model\":null,\"modelId\":5}",
+      "status": 400,
+      "step": "model이 null이고 modelId가 숫자"
+    },
+    {
+      "body": {
+        "error": "model은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"model\":null,\"modelId\":null}",
+      "status": 400,
+      "step": "model과 modelId가 모두 null"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"model\":null}",
+      "status": 404,
+      "step": "model만 null이면 통과(프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"model\":\"sonnet\",\"modelId\":5}",
+      "status": 404,
+      "step": "model이 글자면 modelId는 보지 않는다"
+    },
+    {
+      "body": {
+        "error": "model은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"model\":5,\"modelId\":\"sonnet\"}",
+      "status": 400,
+      "step": "model이 앞선다: model이 숫자면 modelId가 글자여도 거절"
+    },
+    {
+      "body": {
+        "error": "backend는 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":5}",
+      "status": 400,
+      "step": "backend가 숫자"
+    },
+    {
+      "body": {
+        "error": "backend는 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":null}",
+      "status": 400,
+      "step": "backend가 null"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: gemini (쓸 수 있는 백엔드: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"gemini\"}",
+      "status": 400,
+      "step": "허용 목록 밖 백엔드"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: kontainer (쓸 수 있는 백엔드: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"kontainer\"}",
+      "status": 400,
+      "step": "모르는 백엔드"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: demo (쓸 수 있는 백엔드: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"demo\"}",
+      "status": 400,
+      "step": "demo는 서버 모드가 아니라 거절"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"\"}",
+      "status": 404,
+      "step": "빈 backend는 서버 모드(프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"claude-code\"}",
+      "status": 404,
+      "step": "서버 모드와 같은 backend(프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "model은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"model\":5,\"backend\":5}",
+      "status": 400,
+      "step": "model 검사가 backend 검사보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: gemini (쓸 수 있는 백엔드: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"gemini\",\"accountId\":\"nope\"}",
+      "status": 400,
+      "step": "백엔드 거절이 계정 거절보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"extra\":[1,2],\"request\":3,\"intent\":\"plan\",\"allowCheckChanges\":\"yes\"}",
+      "status": 404,
+      "step": "모르는 키는 무시한다(프로젝트 404까지 간다)"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

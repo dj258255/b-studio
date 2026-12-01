@@ -44,6 +44,52 @@ pub fn get(env: &Env) -> Option<Response> {
     Some(json_response(200, body(&list(&stored, &backends))))
 }
 
+/// 계정 목록 파일을 읽는 상한(1MiB). 계정은 32개까지라 정상 파일은 수 KB다. 넘으면 읽은 것을 쓰지 않고 모른다(None)
+const MAX_ACCOUNTS_FILE_BYTES: u64 = 1024 * 1024;
+
+/// 세션 만들기가 찾은 계정(`resolveSessionAccount`가 보는 것)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundAccount {
+    pub name: String,
+    pub backend: &'static str,
+}
+
+/// `findAiAccount(id, env)`(ADR-258). `Some(None)`은 Node가 `undefined`를 돌려주는 입력(꼴이 틀린 id, 목록에 없음)이다.
+/// `None`은 Node와 같은 답을 확신할 수 없는 입력(홈·설정 폴더를 모름, 파일을 읽지 못함·너무 큼·꼴이 틀림: Node는 500)이다.
+/// 파일은 읽기만 한다. 꼴이 틀린 id는 파일을 읽지 않는다(Node도 읽기 전에 돌려준다)
+pub fn find(env: &Env, id: &str) -> Option<Option<FoundAccount>> {
+    if !valid_id(id) {
+        return Some(None);
+    }
+    let file = accounts_file(env)?;
+    let stored = match read_capped(&file) {
+        Ok(Some(bytes)) => parse_stored(std::str::from_utf8(&bytes).ok()?)?,
+        Ok(None) => Vec::new(),
+        Err(()) => return None,
+    };
+    // 기본 계정(CLI 이름과 같은 id)은 파일에 없어도 목록에 늘 있다
+    let found = stored.iter().find(|account| account.id == id).map(|account| FoundAccount { name: account.name.clone(), backend: account.backend }).or_else(|| {
+        CLI_ACCOUNT_BACKENDS.iter().find(|backend| **backend == id).map(|backend| FoundAccount { name: "기본".to_string(), backend })
+    });
+    Some(found)
+}
+
+/// 파일을 상한까지만 읽는다. 없으면 `Ok(None)`, 읽지 못하거나 상한을 넘으면 `Err`
+fn read_capped(file: &std::path::Path) -> Result<Option<Vec<u8>>, ()> {
+    use std::io::Read;
+    let handle = match std::fs::File::open(file) {
+        Ok(handle) => handle,
+        Err(error) if error.raw_os_error() == Some(libc::ENOENT) => return Ok(None),
+        Err(_) => return Err(()),
+    };
+    let mut bytes = Vec::new();
+    handle.take(MAX_ACCOUNTS_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(|_| ())?;
+    if bytes.len() as u64 > MAX_ACCOUNTS_FILE_BYTES {
+        return Err(());
+    }
+    Ok(Some(bytes))
+}
+
 /// `allowedAccountBackends()`: `sessionMode()`와 `B_STUDIO_BACKENDS`(없는 값이면 Node가 500이라 None) 중 계정이 있는 CLI
 fn allowed_backends(env: &Env) -> Option<Vec<&'static str>> {
     let mode = env.get("B_STUDIO_MODE").map(auth::js_trim).filter(|v| !v.is_empty()).unwrap_or("api");
