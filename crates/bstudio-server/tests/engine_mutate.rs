@@ -51,6 +51,7 @@ impl World {
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
+            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
         ];
         pairs.extend(extra.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
         pairs
@@ -85,13 +86,19 @@ fn dead_pid() -> u32 {
 
 struct Engine {
     port: u16,
+    /// 로컬 토큰(인증을 끈 모드는 상태 확인 말고는 모든 요청에 쿠키로 요구한다)
+    token: String,
     app: Arc<EngineApp>,
     _stop: oneshot::Sender<()>,
 }
 
 async fn start_with(world: &World, extra_env: &[(&str, &str)], gate: Option<AuthGate>) -> Engine {
     let pairs = world.env(extra_env);
-    let app = Arc::new(EngineApp::new(world.sessions.clone(), Env::from_pairs(pairs.clone())).with_docker_bin(world.docker.to_str().unwrap()));
+    let env = Env::from_pairs(pairs.clone());
+    // 엔진이 시작할 때 만드는 것과 같은 코드로 토큰 파일을 만든다
+    let token_file = bstudio_server::engine::local_token::create(&env).unwrap();
+    let token = std::fs::read_to_string(token_file).unwrap().trim_end().to_string();
+    let app = Arc::new(EngineApp::new(world.sessions.clone(), env).with_docker_bin(world.docker.to_str().unwrap()));
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (stop, stopped) = oneshot::channel::<()>();
@@ -102,7 +109,7 @@ async fn start_with(world: &World, extra_env: &[(&str, &str)], gate: Option<Auth
         })
         .await;
     });
-    Engine { port, app, _stop: stop }
+    Engine { port, token, app, _stop: stop }
 }
 
 async fn start(world: &World) -> Engine {
@@ -115,7 +122,7 @@ async fn start_proxy(world: &World) -> Engine {
 }
 
 async fn send(engine: &Engine, method: &str, target: &str, headers: &[(&str, &str)], body: Option<&str>) -> RawResponse {
-    let mut head = format!("{method} {target} HTTP/1.1\r\nHost: localhost:3000\r\nConnection: close\r\n");
+    let mut head = format!("{method} {target} HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={}\r\nConnection: close\r\n", engine.token);
     for (name, value) in headers {
         head.push_str(&format!("{name}: {value}\r\n"));
     }
@@ -496,10 +503,10 @@ async fn 지우는_동안에도_다른_읽기_요청이_막히지_않는다() {
     }
     let engine = start(&world).await;
     assert_eq!(get(&engine, "/api/sessions").await.status(), 200);
-    let port = engine.port;
+    let (port, token) = (engine.port, engine.token.clone());
     let deleting = tokio::spawn(async move {
         for id in ["aaaa", "bbbb", "cccc", "dddd"] {
-            let r = raw_request(port, &format!("POST /api/sessions/{id}/delete HTTP/1.1\r\nHost: localhost:3000\r\nConnection: close\r\n\r\n")).await;
+            let r = raw_request(port, &format!("POST /api/sessions/{id}/delete HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={token}\r\nConnection: close\r\n\r\n")).await;
             assert_eq!(r.status(), 200);
         }
     });
@@ -524,16 +531,16 @@ async fn 큰_길이를_선언하면_본문을_읽기_전에_413이고_세션_폴
     let engine = start(&world).await;
     for (method, target) in [("PATCH", "/api/sessions/aaaa"), ("DELETE", "/api/sessions/aaaa"), ("POST", "/api/sessions/aaaa/delete")] {
         // 본문은 보내지 않는다: 선언한 길이만으로 답해야 한다
-        let r = raw_request(engine.port, &format!("{method} {target} HTTP/1.1\r\nHost: localhost:3000\r\nContent-Length: 10485761\r\nConnection: close\r\n\r\n")).await;
+        let r = raw_request(engine.port, &format!("{method} {target} HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={}\r\nContent-Length: 10485761\r\nConnection: close\r\n\r\n", engine.token)).await;
         assert_eq!((r.status(), error_of(&r).as_str()), (413, "요청 본문이 너무 큽니다"), "{method}");
     }
     assert_eq!(engine.app.recover_runs(), 0, "413은 라우트보다 앞이다");
     assert!(world.dir("p1-aaaa").exists());
     // 선언은 상한 안인데 읽다가 넘는 것(chunked)도 413이다
     let mut stream = TcpStream::connect(("127.0.0.1", engine.port)).await.unwrap();
-    stream.write_all(b"PATCH /api/sessions/aaaa HTTP/1.1\r\nHost: localhost:3000\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n").await.unwrap();
+    stream.write_all(format!("PATCH /api/sessions/aaaa HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", engine.token).as_bytes()).await.unwrap();
     let chunk = vec![b'a'; 1024 * 1024];
-    let writer = async {
+    let write_all = async {
         for _ in 0..11 {
             if stream.write_all(format!("{:x}\r\n", chunk.len()).as_bytes()).await.is_err() || stream.write_all(&chunk).await.is_err() || stream.write_all(b"\r\n").await.is_err() {
                 return;
@@ -541,9 +548,11 @@ async fn 큰_길이를_선언하면_본문을_읽기_전에_413이고_세션_폴
         }
         let _ = stream.write_all(b"0\r\n\r\n").await;
     };
+    // 엔진은 한도를 넘는 순간 413으로 답한다(응답은 소켓 버퍼에 남는다). 쓰기가 끊겨도 괜찮다
+    let _ = tokio::time::timeout(Duration::from_secs(10), write_all).await;
     let mut head = Vec::new();
-    let reader = async {
-        let mut buf = [0u8; 4096];
+    let mut buf = [0u8; 4096];
+    let _ = tokio::time::timeout(Duration::from_secs(5), async {
         loop {
             match stream.read(&mut buf).await {
                 Ok(0) | Err(_) => break,
@@ -553,9 +562,23 @@ async fn 큰_길이를_선언하면_본문을_읽기_전에_413이고_세션_폴
                 break;
             }
         }
-    };
-    // 쓰기와 읽기를 한 스트림에서 번갈아 할 수 없어 쓰기를 먼저 끝낸 뒤 읽는다(응답이 먼저 와도 소켓 버퍼에 남는다)
-    let _ = tokio::time::timeout(Duration::from_secs(10), writer).await;
-    let _ = tokio::time::timeout(Duration::from_secs(5), reader).await;
+    })
+    .await;
     assert!(String::from_utf8_lossy(&head).starts_with("HTTP/1.1 413"), "{}", String::from_utf8_lossy(&head));
+}
+
+#[tokio::test]
+async fn 로컬_토큰_쿠키가_없는_변경_요청은_앞단이_403으로_거절하고_세션을_건드리지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    world.session("p1-aaaa", "stopped", dead_pid(), "");
+    let engine = start(&world).await;
+    for (method, target) in [("PATCH", "/api/sessions/aaaa"), ("DELETE", "/api/sessions/aaaa"), ("POST", "/api/sessions/aaaa/delete")] {
+        for cookie in ["", "Cookie: b_studio_local=wrong\r\n"] {
+            let r = raw_request(engine.port, &format!("{method} {target} HTTP/1.1\r\nHost: localhost:3000\r\n{cookie}Content-Length: 0\r\nConnection: close\r\n\r\n")).await;
+            assert_eq!(r.status(), 403, "{method} {cookie:?}");
+        }
+    }
+    assert!(world.dir("p1-aaaa").exists());
+    assert_eq!(engine.app.recover_runs(), 0);
 }
