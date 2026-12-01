@@ -404,6 +404,8 @@ async fn 신뢰_기록이_있거나_모르면_501이고_아무것도_지우지_�
         let r = delete().await;
         assert_eq!(r.status(), 501, "{label}: {}", String::from_utf8_lossy(&r.body));
         assert!(error_of(&r).contains("신뢰 기록"), "{label}");
+        let text = String::from_utf8_lossy(&r.body);
+        assert!(!text.contains(world.root.to_str().unwrap()) && !text.contains(".claude.json"), "{label}: 응답에 서버의 절대 경로가 들어 있다: {text}");
         assert!(home.exists(), "{label}: 폴더는 그대로");
         assert_eq!(std::fs::read(&file).unwrap(), before, "{label}: 사용자의 설정 파일은 읽기만 한다");
         assert_eq!(get(&engine, "/api/sessions/aaaa").await.status(), 200, "{label}: 표에서도 빠지지 않는다");
@@ -457,12 +459,16 @@ async fn ai_계정_세션이거나_설정_폴더가_상대_경로면_모르므�
     // 계정 id가 거짓(빈 글자)이면 계정이 없다
     world.session("p1-cccc", "stopped", pid, r#""accountId":"""#);
     let engine = start(&world).await;
-    assert_eq!(send(&engine, "POST", "/api/sessions/aaaa/delete", &[], None).await.status(), 501);
+    let r = send(&engine, "POST", "/api/sessions/aaaa/delete", &[], None).await;
+    assert_eq!(r.status(), 501);
+    assert!(!String::from_utf8_lossy(&r.body).contains(world.root.to_str().unwrap()));
     assert!(world.dir("p1-aaaa").exists());
     assert_eq!(send(&engine, "POST", "/api/sessions/cccc/delete", &[], None).await.status(), 200);
     drop(engine);
     let relative = start_with(&world, &[("B_STUDIO_CLAUDE_CONFIG_DIR", "relative/dir")], None).await;
-    assert_eq!(send(&relative, "POST", "/api/sessions/bbbb/delete", &[], None).await.status(), 501);
+    let r = send(&relative, "POST", "/api/sessions/bbbb/delete", &[], None).await;
+    assert_eq!(r.status(), 501);
+    assert!(!String::from_utf8_lossy(&r.body).contains("relative/dir"), "{}", String::from_utf8_lossy(&r.body));
     assert!(world.dir("p1-bbbb").exists());
 }
 
@@ -584,4 +590,70 @@ async fn 로컬_토큰_쿠키가_없는_변경_요청은_앞단이_403으로_거
     }
     assert!(world.dir("p1-aaaa").exists());
     assert_eq!(engine.app.recover_runs(), 0);
+}
+
+// ───────────────────────── 보안 검토 지적(#1521) ─────────────────────────
+
+/// 서로 다른 키가 아주 많은 JSON 본문(`JsObject::set`이 키마다 훑어 O(n²)이 되는 입력)
+fn many_keys(bytes: usize) -> String {
+    let mut body = String::from("{\"label\":\"a\"");
+    let mut n = 0u64;
+    while body.len() < bytes {
+        body.push_str(&format!(",\"k{n}\":0"));
+        n += 1;
+    }
+    body.push('}');
+    body
+}
+
+#[tokio::test]
+async fn 큰_이름_바꾸기_본문은_파싱하지_않고_빨리_501이며_그_동안_다른_읽기가_막히지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    world.session("p1-aaaa", "stopped", dead_pid(), "");
+    let engine = start(&world).await;
+    assert_eq!(get(&engine, "/api/sessions").await.status(), 200);
+    let body = many_keys(2 * 1024 * 1024);
+    let (port, token) = (engine.port, engine.token.clone());
+    let started = std::time::Instant::now();
+    // 없는 id(권한은 지나고 본문을 읽는 길)와 있는 id 둘 다
+    let patching = tokio::spawn(async move {
+        for id in ["nope", "aaaa"] {
+            let request = format!("PATCH /api/sessions/{id} HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            let r = raw_request(port, &request).await;
+            assert_eq!(r.status(), 501, "{id}: {}", String::from_utf8_lossy(&r.body));
+        }
+    });
+    let mut slowest = Duration::ZERO;
+    while !patching.is_finished() {
+        let one = std::time::Instant::now();
+        assert_eq!(get(&engine, "/api/sessions").await.status(), 200);
+        slowest = slowest.max(one.elapsed());
+    }
+    patching.await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(2), "큰 본문을 파싱했다: {:?}", started.elapsed());
+    assert!(slowest < Duration::from_millis(150), "읽기 요청이 이름 바꾸기에 막혔다: {slowest:?}");
+}
+
+#[tokio::test]
+async fn 이름_바꾸기_본문_상한_바로_아래의_올바른_본문은_전과_같이_답하고_넘으면_501이다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    world.session("p1-aaaa", "stopped", dead_pid(), "");
+    let engine = start(&world).await;
+    let sized = |total: usize| {
+        let base = r#"{"label":"a","pad":""#.len() + 2;
+        format!(r#"{{"label":"a","pad":"{}"}}"#, "x".repeat(total - base))
+    };
+    for (len, want) in [(64 * 1024, 409), (64 * 1024 + 1, 501)] {
+        let body = sized(len);
+        assert_eq!(body.len(), len);
+        assert_eq!(send(&engine, "PATCH", "/api/sessions/aaaa", &[], Some(&body)).await.status(), want, "{len}");
+    }
+    // 같은 길이라도 label이 틀리면 상한 안에서는 400이다
+    let bad = format!(r#"{{"label":5,"pad":"{}"}}"#, "x".repeat(60_000));
+    assert_eq!(send(&engine, "PATCH", "/api/sessions/aaaa", &[], Some(&bad)).await.status(), 400);
+    // 1000글자 label을 모두 `\uXXXX`로 적어도(6000바이트) 상한 안이다. 이모지를 서로게이트 쌍으로 적어도(1000글자 × 12바이트)
+    let escaped: String = (0..1000).map(|_| "\\ud83d\\ude00").collect();
+    assert_eq!(send(&engine, "PATCH", "/api/sessions/aaaa", &[], Some(&format!(r#"{{"label":"{escaped}"}}"#))).await.status(), 409);
 }

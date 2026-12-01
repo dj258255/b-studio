@@ -29,6 +29,12 @@ use crate::auth::{self, Env, ManagePolicy};
 /// 본문 상한 10MB(`DEFAULT_MAX_BODY_BYTES`, `server/app.ts`)
 pub const MAX_BODY_BYTES: usize = 10 * 1024 * 1024;
 
+/// 이름 바꾸기(PATCH) 본문을 **파싱하는** 상한: 64KiB. `label`은 1000글자 이하여야 하고, 모두 `\uXXXX`(6바이트)로 적어도 6,000바이트,
+/// 서로게이트 쌍으로 적은 이모지(12바이트)여도 12,000바이트다. 글자·키·공백 여유를 두어도 64KiB면 넉넉하다. 이보다 큰 본문은 정상 요청이 아니다.
+/// 파서의 `JsObject::set`이 키마다 선형으로 훑어 서로 다른 키가 수십만 개인 본문에서 O(n²)이 되므로(보안 검토 #1521), 넘으면 파싱하지 않고 모른다(501)로 닫는다.
+/// 10MB 상한의 413(`MAX_BODY_BYTES`)은 이보다 앞이다
+pub const MAX_LABEL_BODY_BYTES: usize = 64 * 1024;
+
 const STOPPED: &str = "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다";
 const LABEL_NOT_STRING: &str = "label은 문자열이어야 합니다";
 
@@ -101,19 +107,27 @@ pub fn stop(shared: &Shared, id: &str, user: &str, policy: &ManagePolicy) -> Res
     require_session_error(&engine, id)
 }
 
-/// `PATCH /api/sessions/:id`(`patchSchema` → `setSessionLabel`): 권한 → 본문 → 세션. **본문 검사가 세션 찾기보다 앞이다**(없는 id라도 본문이 틀리면 400)
-pub fn rename(shared: &Shared, id: &str, user: &str, policy: &ManagePolicy, body: &[u8]) -> Response {
-    let engine = locked(shared);
-    if let Err(response) = authorize(&engine, id, user, policy) {
-        return response;
+/// `PATCH /api/sessions/:id`(`patchSchema` → `setSessionLabel`): 권한 → 본문 → 세션. **본문 검사가 세션 찾기보다 앞이다**(없는 id라도 본문이 틀리면 400).
+/// 표 전체의 잠금은 권한 판정과 마지막 세션 확인에서만 짧게 든다: 본문 파싱은 잠금 밖의 `spawn_blocking`에서 한다(큰 본문이 표를 막지 않게)
+pub async fn rename(shared: &Shared, id: &str, user: &str, policy: &ManagePolicy, body: Bytes) -> Response {
+    {
+        let engine = locked(shared);
+        if let Err(response) = authorize(&engine, id, user, policy) {
+            return response;
+        }
     }
-    match label_body(body) {
+    let checked = if body.len() > MAX_LABEL_BODY_BYTES {
+        Label::Unknown
+    } else {
+        tokio::task::spawn_blocking(move || label_body(&body)).await.unwrap_or(Label::Unknown)
+    };
+    match checked {
         Label::Ok => {}
         Label::Bad => return error_json(400, LABEL_NOT_STRING),
         Label::Unknown => return not_implemented("요청 본문을 Node와 같게 읽는다고 확신할 수 없어 답하지 않습니다"),
     }
-    // 보관 세션은 길이 검사(`sessionLabelProblem`)보다 먼저 409다(`requireSession`이 앞이다)
-    require_session_error(&engine, id)
+    // 보관 세션은 길이 검사(`sessionLabelProblem`)보다 먼저 409다(`requireSession`이 앞이다). 본문을 읽는 사이 세션이 지워졌을 수 있어 다시 본다
+    require_session_error(&locked(shared), id)
 }
 
 enum Label {
@@ -167,7 +181,7 @@ fn optional_text(value: Option<&JsValue>) -> Result<Option<String>, ()> {
 }
 
 fn plan(entry: &Entry) -> Result<Plan, Response> {
-    let unknown = || not_implemented("저장된 세션의 경로 값이 글자가 아니어서 Node와 같은 답을 확신할 수 없어 지우지 않았습니다");
+    let unknown = || not_implemented("저장된 세션의 상태·경로 값이 글자가 아니어서 Node와 같은 답을 확신할 수 없어 지우지 않았습니다");
     let view = entry.view().ok_or_else(unknown)?;
     let home = entry.home().ok_or_else(unknown)?.to_path_buf();
     let workspace = optional_text(view.workspace()).map_err(|()| unknown())?;
@@ -177,7 +191,12 @@ fn plan(entry: &Entry) -> Result<Plan, Response> {
         _ => return Err(unknown()),
     };
     let local = workspace.as_deref() == Some("local");
-    Ok(Plan { home, status: view.status_text(), workspace, work_dir, state_dir, local, has_account: view.account_id().is_some_and(JsValue::truthy) })
+    // `String(snapshot.status)`로 바꿔 읽으면 `["stopped"]`도 "stopped"가 되어 멈춤 검사를 지난다(JS의 `!==`는 지나지 않는다). 글자일 때만 받는다
+    let status = match view.status() {
+        Some(JsValue::Str(text)) => text.clone(),
+        _ => return Err(unknown()),
+    };
+    Ok(Plan { home, status, workspace, work_dir, state_dir, local, has_account: view.account_id().is_some_and(JsValue::truthy) })
 }
 
 /// `POST /api/sessions/:id/delete`(`deleteSession`)
@@ -223,7 +242,11 @@ pub async fn delete(shared: &Shared, env: &Env, root: &Path, id: &str, user: &st
             // 신뢰 기록은 폴더가 있을 때 확인해야 실제 경로로 맞출 수 있다(Node도 폴더보다 먼저 한다)
             match trust::check(&env, Path::new(&root), &home, local, has_account) {
                 Trust::Clear => Ok(()),
-                Trust::Blocked(reason) => Err(not_implemented(&format!("claude 설정 파일의 신뢰 기록을 Node와 같게 지울 수 없어 이 세션을 지우지 않았습니다: {reason}"))),
+                Trust::Blocked { public, log } => {
+                    // 서버의 절대 경로는 응답에 싣지 않고 로그에만 남긴다
+                    eprintln!("[b-studio] 세션 {id}를 지우지 않았습니다(claude 설정 파일의 신뢰 기록을 Node와 같게 지울 수 없음): {log}");
+                    Err(not_implemented(&format!("claude 설정 파일의 신뢰 기록을 Node와 같게 지울 수 없어 이 세션을 지우지 않았습니다: {public}")))
+                }
             }
         })
         .await
@@ -308,5 +331,19 @@ mod tests {
         assert!(!declared_too_large(&headers(&["10485760"])));
         assert!(declared_too_large(&headers(&["10485761"])));
         assert!(declared_too_large(&headers(&["99999999999999999999999999999999999999999999"])));
+    }
+
+    /// 저장된 `status`가 글자가 아니면(`["stopped"]` 같은 배열) JS의 `!==`는 멈춤 검사를 지나지 않는다. 글자로 바꿔 읽어 지나지 않게 닫는다
+    #[test]
+    fn 글자가_아닌_status는_지우기_판정에_넣지_않고_닫는다() {
+        let entry = |status: &str| {
+            let snapshot = js_json::parse(&format!(r#"{{"id":"a","status":{status},"workDir":"/s/p-a","services":[],"checkpoints":[]}}"#)).unwrap();
+            Entry::archived("a".to_owned(), std::path::PathBuf::from("/s/p-a"), snapshot, js_json::parse("{}").unwrap(), None, bstudio_session::SessionRecord::new(false))
+        };
+        assert!(plan(&entry(r#""stopped""#)).is_ok());
+        for odd in [r#"["stopped"]"#, "null", "7", "true", r#"{"a":1}"#] {
+            let refused = plan(&entry(odd)).err().unwrap_or_else(|| panic!("{odd}는 닫아야 한다"));
+            assert_eq!(refused.status().as_u16(), 501, "{odd}");
+        }
     }
 }

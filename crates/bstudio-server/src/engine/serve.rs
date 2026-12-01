@@ -292,7 +292,7 @@ impl EngineApp {
                     return not_implemented("인증 설정을 읽지 못해 이 요청의 권한을 판정할 수 없어 답하지 않습니다");
                 };
                 match route {
-                    Route::Rename(id) => mutate::rename(shared, id, user, &policy, &body),
+                    Route::Rename(id) => mutate::rename(shared, id, user, &policy, body).await,
                     Route::Stop(id) => mutate::stop(shared, id, user, &policy),
                     Route::Delete(id) => mutate::delete(shared, &self.env, &self.sessions_dir, id, user, &policy).await,
                     _ => unreachable!(),
