@@ -1,0 +1,157 @@
+{
+  "http": [
+    {
+      "body": {
+        "names": [
+          "demo-alpha",
+          "demo-bravo"
+        ]
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "sessions-dir",
+      "status": 0,
+      "step": "지우기 전의 세션 폴더"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/alpha/delete",
+      "status": 200,
+      "step": "지우기"
+    },
+    {
+      "body": {
+        "names": [
+          "demo-bravo"
+        ]
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "sessions-dir",
+      "status": 0,
+      "step": "지운 뒤의 세션 폴더"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 404,
+      "step": "지운 세션의 스냅샷"
+    },
+    {
+      "body": [
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "<updatedAt>",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200,
+      "step": "목록에서 빠진다"
+    },
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "<createdAt>",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
+          }
+        ],
+        "externals": [],
+        "id": "bravo",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-bravo",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-bravo",
+        "workspace": "copy"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/bravo",
+      "status": 200,
+      "step": "다른 세션은 그대로"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/alpha/delete",
+      "status": 404,
+      "step": "다시 지우면 404"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/nope/delete",
+      "status": 404,
+      "step": "없는 id는 404"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [
+      "demo-bravo/.git/b-studio/session.json"
+    ],
+    "changed": [
+      "demo-alpha/.git/b-studio/session.json"
+    ]
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

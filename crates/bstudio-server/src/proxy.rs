@@ -128,14 +128,15 @@ struct EngineState {
 }
 
 async fn engine_forward(State(state): State<EngineState>, request: Request) -> Response {
-    let access = match state.gate.decision(request.method(), request.uri(), request.headers()) {
+    let (parts, body) = request.into_parts();
+    let access = match state.gate.decision(&parts.method, &parts.uri, &parts.headers) {
         Some(Decision::Reject { status, message, api }) => return reject_response(status, &message, api),
-        Some(Decision::Allow { .. }) => Access::Allowed,
+        Some(Decision::Allow { user }) => Access::Allowed { user },
         Some(Decision::Pass) => Access::Public,
         Some(Decision::Defer(_)) => Access::Deferred,
         None => Access::NotJudged,
     };
-    state.app.handle(access, request.method(), request.uri(), request.headers()).await
+    state.app.handle(access, &parts.method, &parts.uri, &parts.headers, body).await
 }
 
 /// 공개 포트에서 듣는다. `shutdown`이 끝나면 새 연결을 받지 않는다

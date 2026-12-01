@@ -9,16 +9,19 @@
 //! - `cleanup`: 그 "치울 것"을 Node와 같은 순서·조건으로 실행한다(샌드박스 → 터미널 찌꺼기, 성공했을 때만 저장 파일 다시 쓰기, ADR-256)
 //! - `read`: 목록·스냅샷·되감기 열
 //! - `snapshot`: 스냅샷을 JSON 값으로 들고 엔진이 읽는 필드를 보기로 꺼낸다. 보관 스냅샷(`archivedSnapshot`)
+//! - `mutate`·`trust`: 보관 세션 이름 바꾸기·멈추기·지우기와 claude 신뢰 기록 확인(ADR-257)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod cleanup;
 pub mod json_out;
 pub mod local_token;
+pub mod mutate;
 pub mod read;
 pub mod recover;
 pub mod serve;
 pub mod snapshot;
 pub mod table;
+pub mod trust;
 
 pub use read::{to_json, ListQuery, ReadError, ReplayError};
 pub use recover::{Cleanup, RecoverEnv, Recovery, SkipReason};
