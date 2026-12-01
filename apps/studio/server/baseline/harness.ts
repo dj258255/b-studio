@@ -570,6 +570,15 @@ export function sortedKeys(value: unknown): unknown {
   );
 }
 
+/**
+ * 사진 파일에 쓰는 글자. HTTP 본문과 이벤트도 키를 이름순으로 다시 쌓는다(#1514): 객체의 키 순서는 값을 대입한 순서일 뿐이라,
+ * 다른 구현(Rust 엔진, #1300)이 같은 값을 다른 순서로 내도 같은 사진이어야 한다. 배열의 순서와 값은 그대로 고정한다.
+ * 디스크의 session.json은 읽을 때 이미 정렬한다(readDisk). docker 호출 기록은 가짜 docker가 본 인자라 손대지 않는다
+ */
+export function photoText(snapshot: BaselineSnapshot): string {
+  return `${JSON.stringify({ ...snapshot, http: sortedKeys(snapshot.http), events: sortedKeys(snapshot.events) }, null, 2)}\n`;
+}
+
 /** 작업 복사본의 git 기록과 파일 상태를 읽는다. 내 폴더(local) 방식은 git 저장소가 세션 폴더(stateDir)에 있고 작업 트리는 프로젝트 폴더다 */
 export async function readDisk(session: { workDir: string; stateDir?: string }, files: string[] = []): Promise<DiskState> {
   const gitDir = path.join(session.stateDir ?? session.workDir, '.git');
