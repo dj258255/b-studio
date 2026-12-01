@@ -13,15 +13,38 @@
 //! 의도한 차이: 중첩이 `MAX_DEPTH`를 넘으면 읽지 않는다(JS는 훨씬 깊어도 읽는다). 짝 없는 서로게이트 이스케이프(`\ud800`)는
 //! U+FFFD로 읽는다(Rust 문자열은 짝 없는 서로게이트를 담지 못하고, Node로 넘어올 때 어차피 U+FFFD가 된다).
 
+use std::collections::HashMap;
+
 use crate::js;
 
 const MAX_DEPTH: usize = 2000;
 /// `NaN`·`Infinity`를 Node와 주고받는 키
 pub const NONFINITE_KEY: &str = "\u{0}nf";
 
-#[derive(Clone, Debug, PartialEq, Default)]
+/// 항목 수가 이 값에 이르면 키 → 자리 색인을 만든다. 작은 객체(대부분)는 선형 탐색이 해시보다 싸고 메모리도 덜 쓴다
+const INDEX_THRESHOLD: usize = 24;
+
+/// 넣은 순서를 지키는 JS 객체. 항목 수가 `INDEX_THRESHOLD`에 이르면 키 → 자리 색인을 함께 들고, 읽기·넣기가 키 수에 상관없이 일정하다
+/// (서로 다른 키 n개를 읽는 비용이 n²이던 것을 n으로, #1522). 색인은 std의 `HashMap`(SipHash, 무작위 씨앗)이라 남이 정한 키로 충돌을 만들 수 없다.
+/// 색인은 `entries`에서 언제나 다시 만들 수 있는 사본이다: 같은지 견주거나 보일 때는 항목만 본다
+#[derive(Clone, Default)]
 pub struct JsObject {
     entries: Vec<(String, JsValue)>,
+    /// `entries.len() >= INDEX_THRESHOLD`일 때만 `Some`. 키 → `entries`의 자리.
+    /// `Box`로 둔다: `HashMap`을 그대로 두면 값 하나가 커져, 깊은 중첩을 재귀로 읽고 지우는 쪽의 스택이 모자란다(`너무_깊은_json은_모른다고_답한다`가 넘쳤다)
+    index: Option<Box<HashMap<String, usize>>>,
+}
+
+impl PartialEq for JsObject {
+    fn eq(&self, other: &Self) -> bool {
+        self.entries == other.entries
+    }
+}
+
+impl std::fmt::Debug for JsObject {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JsObject").field("entries", &self.entries).finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -39,30 +62,54 @@ impl JsObject {
         Self::default()
     }
 
+    /// 키의 자리. 색인이 있으면 해시로, 없으면(작은 객체) 훑어서 찾는다
+    fn position(&self, key: &str) -> Option<usize> {
+        match &self.index {
+            Some(index) => index.get(key).copied(),
+            None => self.entries.iter().position(|(k, _)| k == key),
+        }
+    }
+
+    /// 항목 수에 맞게 색인을 만들거나 버린다(문턱 아래로 내려오면 버린다)
+    fn rebuild_index(&mut self) {
+        self.index = (self.entries.len() >= INDEX_THRESHOLD).then(|| Box::new(self.entries.iter().enumerate().map(|(i, (k, _))| (k.clone(), i)).collect()));
+    }
+
     /// 같은 키가 있으면 값만 바꾸고 자리를 지킨다(JS 객체의 대입)
     pub fn set(&mut self, key: &str, value: JsValue) {
-        if let Some(slot) = self.entries.iter_mut().find(|(k, _)| k == key) {
-            slot.1 = value;
-        } else {
-            self.entries.push((key.to_owned(), value));
+        if let Some(i) = self.position(key) {
+            self.entries[i].1 = value;
+            return;
+        }
+        self.entries.push((key.to_owned(), value));
+        let at = self.entries.len() - 1;
+        match &mut self.index {
+            Some(index) => {
+                index.insert(key.to_owned(), at);
+            }
+            None if self.entries.len() >= INDEX_THRESHOLD => self.rebuild_index(),
+            None => {}
         }
     }
 
     pub fn get(&self, key: &str) -> Option<&JsValue> {
-        self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+        self.position(key).map(|i| &self.entries[i].1)
     }
 
     pub fn get_mut(&mut self, key: &str) -> Option<&mut JsValue> {
-        self.entries.iter_mut().find(|(k, _)| k == key).map(|(_, v)| v)
+        self.position(key).map(|i| &mut self.entries[i].1)
     }
 
-    /// `delete obj[key]`
+    /// `delete obj[key]`. 뒤 항목의 자리가 당겨지므로 색인을 다시 만든다(지우기는 어차피 항목 수에 비례하고 드물다)
     pub fn remove(&mut self, key: &str) {
-        self.entries.retain(|(k, _)| k != key);
+        if let Some(i) = self.position(key) {
+            self.entries.remove(i);
+            self.rebuild_index();
+        }
     }
 
     pub fn contains_key(&self, key: &str) -> bool {
-        self.get(key).is_some()
+        self.position(key).is_some()
     }
 
     /// 넣은 순서
@@ -244,8 +291,8 @@ pub fn parse_schema_input(text: &str) -> Result<JsValue, String> {
 fn unescape_nul_keys(value: &mut JsValue) {
     match value {
         JsValue::Obj(o) => {
-            let entries = std::mem::take(&mut o.entries);
-            for (key, mut item) in entries {
+            let old = std::mem::take(o);
+            for (key, mut item) in old.entries {
                 unescape_nul_keys(&mut item);
                 let key = key.strip_prefix('\u{0}').map(str::to_owned).unwrap_or(key);
                 o.set(&key, item);
@@ -264,8 +311,8 @@ fn unescape_nul_keys(value: &mut JsValue) {
 pub fn escape_nul_keys(value: &mut JsValue) {
     match value {
         JsValue::Obj(o) => {
-            let entries = std::mem::take(&mut o.entries);
-            for (key, mut item) in entries {
+            let old = std::mem::take(o);
+            for (key, mut item) in old.entries {
                 escape_nul_keys(&mut item);
                 let key = if key.starts_with('\u{0}') { format!("\u{0}{key}") } else { key };
                 o.set(&key, item);
@@ -767,5 +814,314 @@ mod stringify_tests {
         let v = parse(r#"{"b":1,"2":[null,true,-0.0,1e21,1e-7,"a\"\\\n/ \u007f"],"1":{}}"#).unwrap();
         assert_eq!(stringify(&v), "{\"1\":{},\"2\":[null,true,0,1e+21,1e-7,\"a\\\"\\\\\\n/\u{2028}\u{7f}\"],\"b\":1}");
         assert_eq!(stringify(&JsValue::Arr(vec![JsValue::Num(f64::NAN), JsValue::Num(f64::INFINITY)])), "[null,null]");
+    }
+}
+
+#[cfg(test)]
+mod object_tests {
+    use super::*;
+    use std::time::Instant;
+
+    /// 문턱(`INDEX_THRESHOLD`)을 모르는 시험도 아래·위를 모두 지나도록 고른 크기
+    const SIZES: [usize; 11] = [0, 1, 2, 3, 15, 23, 24, 25, 33, 40, 200];
+
+    fn pairs(o: &JsObject) -> Vec<(String, JsValue)> {
+        o.entries().to_vec()
+    }
+
+    fn distinct_keys_text(n: usize) -> String {
+        let mut text = String::with_capacity(n * 14);
+        text.push('{');
+        for i in 0..n {
+            if i > 0 {
+                text.push(',');
+            }
+            text.push_str(&format!("\"k{i:07}\":0"));
+        }
+        text.push('}');
+        text
+    }
+
+    fn best_of(runs: usize, mut f: impl FnMut()) -> f64 {
+        (0..runs)
+            .map(|_| {
+                let start = Instant::now();
+                f();
+                start.elapsed().as_secs_f64()
+            })
+            .fold(f64::MAX, f64::min)
+    }
+
+    #[test]
+    fn 서로_다른_키_수만큼만_늘어나는_비용으로_읽는다() {
+        let (small, large) = (distinct_keys_text(20_000), distinct_keys_text(80_000));
+        let t_small = best_of(3, || {
+            parse(&small).unwrap();
+        });
+        let t_large = best_of(3, || {
+            parse(&large).unwrap();
+        });
+        let ratio = t_large / t_small;
+        eprintln!("키 2만 개 {t_small:.4}s, 8만 개 {t_large:.4}s, 비율 {ratio:.1} (선형이면 약 4, 제곱이면 약 16)");
+        // 여유를 넉넉히 둔다: 선형이면 4 안팎, 제곱이면 16 안팎
+        assert!(ratio < 9.0, "비율 {ratio:.1}");
+    }
+
+    #[test]
+    fn 이스케이프_해제와_표시_모두_키_수에_비례한다() {
+        let build = |n: usize| {
+            let mut text = String::from("{");
+            for i in 0..n {
+                if i > 0 {
+                    text.push(',');
+                }
+                text.push_str(&format!("\"\\u0000k{i:07}\":0"));
+            }
+            text.push('}');
+            text
+        };
+        let (small, large) = (build(20_000), build(80_000));
+        let run = |text: &str| {
+            let mut v = parse_schema_input(text).unwrap();
+            escape_nul_keys(&mut v);
+        };
+        let t_small = best_of(3, || run(&small));
+        let t_large = best_of(3, || run(&large));
+        let ratio = t_large / t_small;
+        eprintln!("NUL 키 2만 개 {t_small:.4}s, 8만 개 {t_large:.4}s, 비율 {ratio:.1}");
+        assert!(ratio < 9.0, "비율 {ratio:.1}");
+    }
+
+    #[test]
+    fn 문턱_아래_위에서_순서와_중복_키를_지킨다() {
+        for n in SIZES {
+            let mut o = JsObject::new();
+            for i in 0..n {
+                o.set(&format!("k{i}"), JsValue::Num(i as f64));
+            }
+            // 처음 키와 마지막 키, 가운데 키를 다시 넣는다: 값만 바뀌고 자리는 그대로
+            for &i in &[0, n / 2, n.saturating_sub(1)] {
+                if i < n {
+                    o.set(&format!("k{i}"), JsValue::str("바뀜"));
+                }
+            }
+            assert_eq!(o.entries().len(), n, "n={n}");
+            for (pos, (k, _)) in o.entries().iter().enumerate() {
+                assert_eq!(k, &format!("k{pos}"), "n={n}");
+            }
+            for i in 0..n {
+                let changed = i == 0 || i == n / 2 || i == n - 1;
+                let expect = if changed { JsValue::str("바뀜") } else { JsValue::Num(i as f64) };
+                assert_eq!(o.get(&format!("k{i}")), Some(&expect), "n={n} i={i}");
+                assert!(o.contains_key(&format!("k{i}")));
+            }
+            assert_eq!(o.get("없는 키"), None);
+            assert!(!o.contains_key("없는 키"));
+        }
+    }
+
+    #[test]
+    fn 파서도_한참_위에서_중복_키의_마지막_값과_처음_자리를_지킨다() {
+        let mut text = String::from("{\"first\":0");
+        for i in 0..500 {
+            text.push_str(&format!(",\"k{i}\":{i}"));
+        }
+        text.push_str(",\"first\":\"last\",\"k3\":\"again\"}");
+        let JsValue::Obj(o) = parse(&text).unwrap() else { panic!() };
+        assert_eq!(o.entries().len(), 501);
+        assert_eq!(o.entries()[0], ("first".to_owned(), JsValue::str("last")));
+        assert_eq!(o.entries()[4], ("k3".to_owned(), JsValue::str("again")));
+        assert_eq!(o.get("k499"), Some(&JsValue::Num(499.0)));
+    }
+
+    #[test]
+    fn remove_뒤_순서와_set_get이_맞다() {
+        for n in SIZES {
+            let mut o = JsObject::new();
+            for i in 0..n {
+                o.set(&format!("k{i}"), JsValue::Num(i as f64));
+            }
+            o.remove("없는 키");
+            assert_eq!(o.entries().len(), n);
+            if n >= 3 {
+                o.remove("k1");
+                o.remove("k0");
+                assert_eq!(o.get("k1"), None, "n={n}");
+                assert!(!o.contains_key("k0"));
+                assert_eq!(o.get("k2"), Some(&JsValue::Num(2.0)), "n={n}");
+                assert_eq!(o.get(&format!("k{}", n - 1)), Some(&JsValue::Num((n - 1) as f64)), "n={n}");
+                assert_eq!(o.entries()[0].0, "k2");
+                // 지운 키를 다시 넣으면 맨 뒤에 온다
+                o.set("k0", JsValue::Bool(true));
+                assert_eq!(o.entries().last().unwrap().0, "k0", "n={n}");
+                assert_eq!(o.get("k0"), Some(&JsValue::Bool(true)));
+                // 뒤에 남은 키의 자리도 맞아야 한다(자리가 당겨진 뒤의 색인)
+                o.set(&format!("k{}", n - 1), JsValue::Null);
+                assert_eq!(o.get(&format!("k{}", n - 1)), Some(&JsValue::Null), "n={n}");
+                assert_eq!(o.entries().len(), n - 1, "n={n}");
+            }
+        }
+    }
+
+    #[test]
+    fn get_mut으로_바꾼_값이_읽힌다() {
+        for n in SIZES {
+            let mut o = JsObject::new();
+            for i in 0..n {
+                o.set(&format!("k{i}"), JsValue::Num(i as f64));
+            }
+            if n > 0 {
+                *o.get_mut(&format!("k{}", n - 1)).unwrap() = JsValue::str("x");
+                *o.get_mut("k0").unwrap() = JsValue::str("y");
+                assert_eq!(o.get(&format!("k{}", n - 1)), Some(&if n == 1 { JsValue::str("y") } else { JsValue::str("x") }));
+                assert_eq!(o.entries()[0].1, JsValue::str("y"));
+            }
+            assert!(o.get_mut("없는 키").is_none());
+        }
+    }
+
+    #[test]
+    fn 큰_객체에서도_정수_꼴_키의_js_순서가_맞다() {
+        let mut o = JsObject::new();
+        for i in (0..60).rev() {
+            o.set(&format!("s{i}"), JsValue::Num(0.0));
+            o.set(&format!("{i}"), JsValue::Num(0.0));
+        }
+        o.set("01", JsValue::Null);
+        let keys: Vec<&str> = o.entries_js_order().into_iter().map(|(k, _)| k).collect();
+        let mut expect: Vec<String> = (0..60).map(|i| i.to_string()).collect();
+        expect.extend((0..60).rev().map(|i| format!("s{i}")));
+        expect.push("01".to_owned());
+        assert_eq!(keys, expect);
+    }
+
+    #[test]
+    fn 항목이_같으면_색인이_있어도_없어도_같다() {
+        let mut big = JsObject::new();
+        for i in 0..40 {
+            big.set(&format!("k{i}"), JsValue::Num(i as f64));
+        }
+        // 지워서 문턱 아래로 내려온 것과 처음부터 작게 만든 것
+        let mut shrunk = big.clone();
+        for i in 3..40 {
+            shrunk.remove(&format!("k{i}"));
+        }
+        let mut small = JsObject::new();
+        for i in 0..3 {
+            small.set(&format!("k{i}"), JsValue::Num(i as f64));
+        }
+        assert_eq!(shrunk, small);
+        assert_eq!(small, shrunk);
+        // 같은 항목을 다른 길로 만든 큰 것
+        let mut other = JsObject::new();
+        for i in (0..40).rev() {
+            other.set(&format!("k{i}"), JsValue::Num(i as f64));
+        }
+        assert_ne!(big, other, "순서가 다르면 다르다");
+        let mut again = JsObject::new();
+        for i in 0..40 {
+            again.set(&format!("k{i}"), JsValue::Num(0.0));
+            again.set(&format!("k{i}"), JsValue::Num(i as f64));
+        }
+        assert_eq!(big, again);
+        assert_ne!(big, shrunk);
+    }
+
+    #[test]
+    fn 값_하나의_크기가_색인_때문에_커지지_않는다() {
+        // 깊은 중첩을 재귀로 읽고 지우는 코드의 스택 사용량이 값의 크기에 비례한다(고치기 전 32바이트, 색인을 `Box`로 둬 40바이트)
+        assert!(std::mem::size_of::<JsValue>() <= 40, "{}", std::mem::size_of::<JsValue>());
+    }
+
+    #[test]
+    fn 복제한_뒤에는_서로_독립이다() {
+        let mut a = JsObject::new();
+        for i in 0..50 {
+            a.set(&format!("k{i}"), JsValue::Num(i as f64));
+        }
+        let mut b = a.clone();
+        assert_eq!(a, b);
+        b.set("k0", JsValue::str("b만"));
+        b.set("새 키", JsValue::Null);
+        b.remove("k10");
+        assert_eq!(a.get("k0"), Some(&JsValue::Num(0.0)));
+        assert_eq!(a.get("새 키"), None);
+        assert!(a.contains_key("k10"));
+        assert_eq!(a.entries().len(), 50);
+        assert_eq!(b.get("k0"), Some(&JsValue::str("b만")));
+        assert_eq!(b.get("k10"), None);
+        assert_eq!(b.get("새 키"), Some(&JsValue::Null));
+        a.set("a만", JsValue::Null);
+        assert_eq!(b.get("a만"), None);
+    }
+
+    #[test]
+    fn 디버그_모양은_항목만_보인다() {
+        let mut o = JsObject::new();
+        for i in 0..40 {
+            o.set(&format!("k{i}"), JsValue::Null);
+        }
+        let text = format!("{o:?}");
+        assert!(text.starts_with("JsObject { entries: [(\"k0\", Null)"), "{}", &text[..60]);
+        assert_eq!(text, format!("JsObject {{ entries: {:?} }}", o.entries()));
+        assert_eq!(format!("{:?}", JsObject::default()), "JsObject { entries: [] }");
+    }
+
+    /// 단순한 Vec 구현(고치기 전 동작)과 무작위 연산 열을 견준다
+    #[derive(Default)]
+    struct Naive(Vec<(String, JsValue)>);
+
+    impl Naive {
+        fn set(&mut self, key: &str, value: JsValue) {
+            if let Some(slot) = self.0.iter_mut().find(|(k, _)| k == key) {
+                slot.1 = value;
+            } else {
+                self.0.push((key.to_owned(), value));
+            }
+        }
+        fn remove(&mut self, key: &str) {
+            self.0.retain(|(k, _)| k != key);
+        }
+    }
+
+    #[test]
+    fn 무작위_연산_열이_단순한_구현과_같다() {
+        let mut seed: u64 = 0x5eed_1522;
+        let mut next = move |bound: u64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) % bound
+        };
+        for round in 0..30 {
+            let key_space = [4, 12, 20, 40, 120][round % 5];
+            let mut real = JsObject::new();
+            let mut naive = Naive::default();
+            for step in 0..600 {
+                let key = format!("{}", next(key_space) * if next(3) == 0 { 1 } else { 7 });
+                match next(10) {
+                    0..=5 => {
+                        let value = JsValue::Num(step as f64);
+                        real.set(&key, value.clone());
+                        naive.set(&key, value);
+                    }
+                    6 | 7 => {
+                        real.remove(&key);
+                        naive.remove(&key);
+                    }
+                    8 => {
+                        if let Some(v) = real.get_mut(&key) {
+                            *v = JsValue::str("m");
+                        }
+                        if let Some(slot) = naive.0.iter_mut().find(|(k, _)| *k == key) {
+                            slot.1 = JsValue::str("m");
+                        }
+                    }
+                    _ => {}
+                }
+                let probe = format!("{}", next(key_space) * 7);
+                assert_eq!(real.get(&probe), naive.0.iter().find(|(k, _)| *k == probe).map(|(_, v)| v), "round={round} step={step}");
+                assert_eq!(real.contains_key(&probe), naive.0.iter().any(|(k, _)| *k == probe));
+                assert_eq!(pairs(&real), naive.0, "round={round} step={step}");
+            }
+        }
     }
 }
