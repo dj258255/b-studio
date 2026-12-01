@@ -492,33 +492,36 @@ async fn 지우는_동안에도_다른_읽기_요청이_막히지_않는다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     let pid = dead_pid();
-    for id in ["aaaa", "bbbb", "cccc", "dddd"] {
-        let home = world.session(&format!("p1-{id}"), "stopped", pid, "");
-        // 파일이 많은 폴더
-        for n in 0..1500 {
-            let dir = home.join(format!("d{}", n % 30));
-            std::fs::create_dir_all(&dir).unwrap();
+    world.session("p1-keep", "stopped", pid, "");
+    // 파일이 아주 많은 폴더: 지우는 데 수백 밀리초가 걸린다
+    let home = world.session("p1-aaaa", "stopped", pid, "");
+    for dir_no in 0..200 {
+        let dir = home.join(format!("d{dir_no}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        for n in 0..100 {
             std::fs::write(dir.join(format!("f{n}")), "x").unwrap();
         }
     }
     let engine = start(&world).await;
     assert_eq!(get(&engine, "/api/sessions").await.status(), 200);
     let (port, token) = (engine.port, engine.token.clone());
+    let started = std::time::Instant::now();
     let deleting = tokio::spawn(async move {
-        for id in ["aaaa", "bbbb", "cccc", "dddd"] {
-            let r = raw_request(port, &format!("POST /api/sessions/{id}/delete HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={token}\r\nConnection: close\r\n\r\n")).await;
-            assert_eq!(r.status(), 200);
-        }
+        let r = raw_request(port, &format!("POST /api/sessions/aaaa/delete HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={token}\r\nConnection: close\r\n\r\n")).await;
+        assert_eq!(r.status(), 200);
     });
+    // 표를 읽는 요청(목록)이 지우는 동안에도 바로 답해야 한다. 표 잠금을 든 채 지우면 지우기가 끝날 때까지 기다린다
     let mut slowest = Duration::ZERO;
+    let mut during = 0;
     while !deleting.is_finished() {
-        let started = std::time::Instant::now();
-        assert_eq!(get(&engine, "/api/health").await.status(), 200);
+        let one = std::time::Instant::now();
         assert_eq!(get(&engine, "/api/sessions").await.status(), 200);
-        slowest = slowest.max(started.elapsed());
+        slowest = slowest.max(one.elapsed());
+        during += 1;
     }
     deleting.await.unwrap();
-    assert!(slowest < Duration::from_millis(500), "읽기 요청이 지우기에 막혔다: {slowest:?}");
+    eprintln!("지우기 {:?}, 그 사이 읽기 {during}번, 가장 느린 읽기 {slowest:?}", started.elapsed());
+    assert!(slowest < Duration::from_millis(150), "읽기 요청이 지우기에 막혔다: {slowest:?}");
 }
 
 // ───────────────────────── 본문 상한 ─────────────────────────
