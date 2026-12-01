@@ -11,6 +11,7 @@
 
 ### 고침
 - 세션 저장 파일 하나의 모양이 틀려도(`snapshot.services`·`snapshot.checkpoints`가 배열이 아니다, `snapshot.id`·`sandbox.id`·`savedAt`이 글자가 아니다) 그 세션만 건너뛰고 나머지 세션은 복구되어 목록에 나옵니다(#1510, ADR-254 덧붙임, 트러블슈팅 359·360). 전에는 복구가 그 자리에서 멈춰 뒤 세션이 서버를 다시 띄울 때까지 없었고, `checkpoints`가 없는 세션 하나가 `GET /api/sessions` 전체를 오류로 만들었습니다. 건너뛴 세션은 세션 폴더와 까닭을 로그에 남기고, 저장 파일은 고치지도 지우지도 않으며, 그 파일의 id로 샌드박스·터미널을 치우지도 않습니다. Rust 읽기 엔진 모델도 같은 확인으로 건너뜁니다.
+- 채팅식 경로 삭제 4단계(#1512, ADR-251 덧붙임): 터미널 없이 한 번 돌리고 끝나던 `studio agent` 명령과 그 러너(직접 만든 루프, Claude Code·Codex·Command Code·OpenCode의 stream-json·SDK 러너)를 지웠습니다. 요청은 세션 터미널로 보냅니다(`studio` desk, 스크립트는 `studio new`·`wait`·`read`). 에이전트의 되묻기 `ask_user`·방식 제안 `propose_mode`·어긋남 알림 `report_mismatch`와 진행 중 지시(`Steering`), desk의 질문 표시(`pendingQuestion`)도 함께 지웠습니다. 터미널의 CLI가 사용자에게 직접 묻습니다. 옛 `session.json`에 `pendingQuestion`이 있어도 읽기는 실패하지 않습니다. 게이트가 확인 선언을 약하게 바꾼 실행을 돌려보내는 글은 터미널에서 맞는 말(사용자에게 직접 묻고 '확인 선언 변경 허용'을 켜고 다시 요청)로 고쳤습니다. 판정 조건은 바뀌지 않습니다. 대화형 자체 CLI(API 모드), 세션 터미널, 관문의 훅·MCP 서버는 그대로입니다.
 - Rust 서버(`bstudio-server`)가 세션 크레이트를 링크하고, 저장된 세션을 읽어 목록·스냅샷·되감기 열을 만드는 읽기 엔진 모델(`engine`)을 더했습니다(#1508, ADR-254). 어디에도 연결하지 않아 동작은 바뀌지 않습니다. 같은 세션 폴더에서 진짜 TS의 답과 키를 정렬한 뒤 바이트까지 같음을 벡터(사례 55개)로 확인했습니다.
 - 채팅식 경로 삭제 3단계(#1493, ADR-251 덧붙임): 채팅 실행만 쓰던 점유 판정(`check_run`·`begin_run`)을 지우고, 그 시험을 터미널 점유로 옮겼습니다. 동작은 바뀌지 않습니다.
 - 채팅식 경로 삭제 2단계(#1493, ADR-251 덧붙임): 늘 거절만 하던 `/steer`·`/handoff` 라우트와 진행 중 지시 큐, 쓰기만 하던 `session.json`의 채팅 대화 상태 필드(`conversation`·`claudeCode`·`codex`·`commandCode`·`openCode`·`gemini`)를 지웠습니다. 옛 `session.json`은 그대로 읽히고 다시 저장하면 이 필드가 빠집니다.

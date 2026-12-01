@@ -1,7 +1,5 @@
 import { parseArgs } from 'node:util';
-import type { Effort } from '@b-studio/agent';
 import { loadProject, SpecError } from '@b-studio/spec';
-import { agent, BACKENDS, type Backend } from './commands/agent';
 import { authToken } from './commands/auth';
 import { bootProbe } from './commands/boot-probe';
 import { deskConfigDir } from './desk/config';
@@ -16,8 +14,6 @@ import { verify } from './commands/verify';
 import { workflow } from './commands/workflow';
 import { CTL_COMMANDS, CTL_USAGE, ctlMain } from './ctl/main';
 
-const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
-
 const USAGE = `사용법:
   studio [--mode local|demo|commandcode|codex] [--port <n>] [--no-notify] [--no-mouse]
   studio up <프로젝트 경로> [--keep]
@@ -27,7 +23,6 @@ const USAGE = `사용법:
   studio desk [--port <n> | --url <주소>] [--no-notify] [--no-mouse]
   studio desk logout --url <주소>
   studio boot-probe <프로젝트 경로> [--json]
-  studio agent <프로젝트 경로> "<요청>" [옵션]
   studio workflow <프로젝트 경로> [--pi-env]
   studio verify <프로젝트 경로> [--allow-breaking] [--keep] [--logs]
   studio auth token <이름>
@@ -100,19 +95,6 @@ sandbox:
 공통 옵션:
   --keep             끝나거나 실패해도 컨테이너를 지우지 않는다 (디버깅용)
 
-agent 옵션:
-  --backend <name>   api | claude-code | codex | commandcode | opencode (기본: api)
-                     claude-code는 이 PC의 claude CLI에 로그인한 계정으로 실행한다 (API 키 불필요, 개인 PC 전용)
-                     codex는 이 PC의 Codex CLI에 ChatGPT로 로그인한 계정으로 실행한다 (API 키 불필요, 개인 PC 전용)
-                     codex는 대화를 이어받지 않는다. 요청 하나를 한 번에 처리하고 끝낸다
-                     commandcode는 이 PC에 로그인한 Command Code로 실행한다. 모델을 고를 수 있고 기본은 계정 기본 모델이다
-                     opencode는 이 PC에 설치된 OpenCode CLI로 실행한다. --model이 필수다(무료 Zen 모델은 내장 도구를 끈 b-studio 구성에서 거절된다)
-  --allow-breaking   요청이 필드·엔드포인트 삭제나 타입 변경을 원할 때 호환 깨짐을 허용한다
-  --effort <level>   low | medium | high | xhigh | max (기본: high)
-  --model <id>       api 기본: claude-opus-5, claude-code·codex·commandcode 기본: 로그인한 계정의 기본 모델, opencode 필수: 로그인한 제공자의 모델('opencode models'로 확인)
-  --free-only        commandcode·opencode에서 무료 모델만 쓴다. 무료가 아니거나 쓸 수 없는 --model이면 오류
-  --logs             서비스 로그를 함께 출력한다
-
 ${CTL_USAGE}`;
 
 /** --mode·--port를 검사한다. 잘못됐으면 안내를 찍고 종료 코드 2 */
@@ -149,10 +131,6 @@ async function main(argv: string[]): Promise<number> {
       keep: { type: 'boolean', default: false },
       logs: { type: 'boolean', default: false },
       'allow-breaking': { type: 'boolean', default: false },
-      backend: { type: 'string', default: 'api' },
-      effort: { type: 'string' },
-      model: { type: 'string' },
-      'free-only': { type: 'boolean', default: false },
       'pi-env': { type: 'boolean', default: false },
       'dry-run': { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
@@ -269,25 +247,9 @@ async function main(argv: string[]): Promise<number> {
     return sandboxPrune({ dryRun: values['dry-run'] });
   }
 
-  if (command === 'agent' && dir && request) {
-    const effort = values.effort;
-    if (effort !== undefined && !EFFORTS.includes(effort as Effort)) {
-      console.error(`--effort는 ${EFFORTS.join(', ')} 중 하나여야 합니다`);
-      return 2;
-    }
-    if (!BACKENDS.includes(values.backend as Backend)) {
-      console.error(`--backend는 ${BACKENDS.join(', ')} 중 하나여야 합니다`);
-      return 2;
-    }
-    return agent(await loadProject(dir), request, {
-      keep: values.keep,
-      logs: values.logs,
-      allowBreaking: values['allow-breaking'],
-      backend: values.backend as Backend,
-      model: values.model,
-      effort: effort as Effort | undefined,
-      freeOnly: values['free-only'],
-    });
+  if (command === 'agent') {
+    console.error('studio agent(터미널 없이 한 번 돌리고 끝나는 명령)는 없어졌습니다. 세션 터미널을 쓰세요: studio(desk) 또는 studio new·send·wait(스크립트 제어)');
+    return 2;
   }
 
   console.error(USAGE);

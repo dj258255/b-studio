@@ -1,8 +1,15 @@
 import { spawn } from 'node:child_process';
 import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
 import { childEnv, resolveCliCommand, type CliMessage } from './claude-cli-process';
-import { emptyUsage } from './loop';
 import type { AgentUsage } from './agent-types';
+import type { Effort } from './anthropic-client';
+
+function emptyUsage(): AgentUsage {
+  return { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+}
+
+/** claude-code에서 세션이 노력 단계를 고르지 않았을 때 쓰는 값(화면의 노력 단계 선택지가 기본으로 보여 준다) */
+export const DEFAULT_CLAUDE_CODE_EFFORT: Effort = 'high';
 
 /** b-studio 도구 서버의 MCP 이름. 러너와 사전 확인이 같은 이름을 쓴다 */
 export const SERVER = 'b-studio';

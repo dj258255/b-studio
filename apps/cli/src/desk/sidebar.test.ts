@@ -12,7 +12,6 @@ describe('사이드바 상태', () => {
 
   it('작업 중, 답 기다림, CLI 대기, 쉼, 오류를 가른다', () => {
     expect(agentStatus({ ...base, state: 'working' }).label).toBe('작업 중');
-    expect(agentStatus({ ...base, attention: 'question' }).label).toBe('답 기다림');
     expect(agentStatus({ ...base, terminal: { cli: 'up' } }).label).toBe('CLI 대기');
     expect(agentStatus({ ...base, terminal: { cli: 'down' } }).label).toBe('쉼');
     expect(agentStatus({ ...base, state: 'error' })).toEqual({ label: '오류', tone: 'fail' });

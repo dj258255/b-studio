@@ -689,7 +689,7 @@ pub fn review_test_changes(changes: &[Change], allowed: bool, incomplete: Option
         name: CHECK_NAME.to_owned(),
         ok: false,
         detail: Some(format!(
-            "시험을 약하게 만드는 변경이 있습니다: {}. 되돌리세요. 바꾸는 것이 사용자의 요청이면 되묻기 도구(ask_user)로 '확인 선언 변경 허용'을 켜고 답해 달라고 알리세요(그 허용은 시험 파일의 삭제·건너뛰기 표시, 시험 설정·test 스크립트·단언의 변경도 받아들입니다).",
+            "시험을 약하게 만드는 변경이 있습니다: {}. 되돌리세요. 바꾸는 것이 사용자의 요청이면 사용자에게 직접 물어 '확인 선언 변경 허용'을 켜고 다시 요청해 달라고 알리세요(그 허용은 시험 파일의 삭제·건너뛰기 표시, 시험 설정·test 스크립트·단언의 변경도 받아들입니다).",
             summary(&found, true)
         )),
     })

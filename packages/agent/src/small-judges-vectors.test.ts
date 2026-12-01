@@ -3,7 +3,6 @@ import { native } from '@b-studio/sandbox';
 import { describe, expect, it } from 'vitest';
 import { pickStaleTemp, restoreDatabaseName } from './database-branches';
 import { summarizeJsonContent } from './json-summary';
-import { appendUserText, formatSteering } from './loop';
 import { validateTaskGraph, type TaskNode } from './task-graph';
 
 /**
@@ -197,55 +196,6 @@ describe('작업 그래프 벡터', () => {
     expect(() => native.agentTaskGraphError('[{"id":"a","dependsOn":[1]}]')).toThrow();
     expect(() => native.agentTaskGraphError('[{"id":"a","dependsOn":"a"}]')).toThrow();
     expect(() => native.agentTaskGraphError('not json')).toThrow();
-  });
-});
-
-// ── 진행 중 지시 ──────────────────────────────────────────────────────────────────────────────────
-describe('진행 중 지시 벡터', () => {
-  const cases: Array<[string[], string]> = [
-    [['a'], '[진행 중 지시] a'],
-    [['a', 'b'], '[진행 중 지시] a\nb'],
-    [[], '[진행 중 지시] '],
-    [['', ''], '[진행 중 지시] \n'],
-    [['\ud800', '\udc00'], '[진행 중 지시] \ud800\n\udc00'],
-    [['\ue010\ue008\ue003\ue00d'], '[진행 중 지시] \ue010\ue008\ue003\ue00d'],
-    [['x\ny'], '[진행 중 지시] x\ny'],
-  ];
-  for (const [texts, expected] of cases) {
-    it(JSON.stringify(texts), () => {
-      expect(formatSteering(texts)).toBe(expected);
-    });
-  }
-
-  it('appendUserText: 마지막 메시지의 종류별', () => {
-    type M = Parameters<typeof appendUserText>[0];
-    const apply = (messages: M, text: string, fn: typeof appendUserText) => {
-      fn(messages, text);
-      return JSON.stringify(messages);
-    };
-    const inputs: Array<[string, () => M, string]> = [
-      ['빈 배열', () => [], '[{"role":"user","content":"t"}]'],
-      ['마지막이 assistant(글)', () => [{ role: 'assistant', content: 'a' }], '[{"role":"assistant","content":"a"},{"role":"user","content":"t"}]'],
-      ['마지막이 assistant(배열)', () => [{ role: 'assistant', content: [{ type: 'text', text: 'a' }] }], '[{"role":"assistant","content":[{"type":"text","text":"a"}]},{"role":"user","content":"t"}]'],
-      ['마지막이 user(글)', () => [{ role: 'user', content: 'a' }], '[{"role":"user","content":"a\\n\\nt"}]'],
-      ['마지막이 user(빈 글)', () => [{ role: 'user', content: '' }], '[{"role":"user","content":"\\n\\nt"}]'],
-      ['마지막이 user(도구 결과 배열)', () => [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: 'x', content: 'r' }] }], '[{"role":"user","content":[{"type":"tool_result","tool_use_id":"x","content":"r"},{"type":"text","text":"t"}]}]'],
-      ['마지막이 user(빈 배열)', () => [{ role: 'user', content: [] }], '[{"role":"user","content":[{"type":"text","text":"t"}]}]'],
-      ['마지막이 user(내용 없음)', () => [{ role: 'user', content: undefined as unknown as string }], '[{"role":"user"},{"role":"user","content":"t"}]'],
-      ['마지막이 user(null)', () => [{ role: 'user', content: null as unknown as string }], '[{"role":"user","content":null},{"role":"user","content":"t"}]'],
-    ];
-    for (const [name, make, expected] of inputs) {
-      expect(apply(make(), 't', appendUserText), name).toBe(expected);
-    }
-  });
-
-  it('native 계획 값', () => {
-    expect(native.agentAppendUserPlan('user', 'string')).toBe('concat');
-    expect(native.agentAppendUserPlan('user', 'array')).toBe('push');
-    expect(native.agentAppendUserPlan('user', 'other')).toBe('new');
-    expect(native.agentAppendUserPlan('assistant', 'string')).toBe('new');
-    expect(native.agentAppendUserPlan(undefined, 'string')).toBe('new');
-    expect(native.agentAppendUserPlan('User', 'string')).toBe('new');
   });
 });
 

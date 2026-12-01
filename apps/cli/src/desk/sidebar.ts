@@ -210,7 +210,6 @@ export function deskSpaces(items: readonly DeskItem[], unseen: ReadonlySet<strin
 /** 터미널 CLI가 사람을 부른 까닭. terminal.waiting(#920), 옛 서버의 개입 사유 문자열 차례로 본다 */
 export function attentionKind(item: DeskItem): 'permission' | 'question' | 'input' | 'approval' | 'idle' | undefined {
   if (item.terminal?.waiting) return item.terminal.waiting;
-  if (item.attention === 'question') return 'question';
   if (item.attention === 'approval') return 'approval';
   return undefined;
 }

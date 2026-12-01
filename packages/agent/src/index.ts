@@ -1,4 +1,3 @@
-export { runAgent } from './loop';
 export type {
   AgentEvent,
   AgentRequest,
@@ -7,9 +6,7 @@ export type {
   ModelClient,
   ModelClientInfo,
   ModelPreflight,
-  RunAgentOptions,
   RunMetrics,
-  Steering,
 } from './agent-types';
 export { apiKeyEnvName, clientForProfile } from './client-for-profile';
 export { keylessLocal } from './model-key';
@@ -18,6 +15,7 @@ export { DEFAULT_SAME_SIGNATURE_TIMES, shouldEscalate, signatureSetKey, type Esc
 export {
   ClaudeCodeUsageTracker,
   CLAUDE_CODE_MODELS_UNSUPPORTED,
+  DEFAULT_CLAUDE_CODE_EFFORT,
   describeAccount,
   describeResultFailure,
   fetchClaudeCodeModels,
@@ -26,31 +24,10 @@ export {
   type ClaudeCodeAccount,
   type ModelInfo,
 } from './claude-code-shared';
-export {
-  DEFAULT_CLAUDE_CODE_EFFORT,
-  runClaudeCodeAgent,
-  type ClaudeCodeResult,
-  type ClaudeCodeRunOptions,
-} from './claude-code-runner';
 export { spawnClaudeCli, type CliMessage, type CliStopOptions, type ClaudeCliProcess } from './claude-cli-process';
 export { cliPreflightFailure, describeCliError, type CliPreflightFailure } from './cli-failure';
 export { preflightCodex } from './codex-auth';
-export {
-  runCodexAgent,
-  type CodexConfig,
-  type CodexRunOptions,
-  type CodexRunResult,
-  type CodexSdk,
-  type CodexThread,
-} from './codex-runner';
 export { listCommandCodeModels, parseCommandCodeModels, preflightCommandCode, type CommandCodeModel } from './commandcode-auth';
-export {
-  runCommandCodeAgent,
-  type CommandCodeProcess,
-  type CommandCodeProcessResult,
-  type CommandCodeRunOptions,
-  type CommandCodeRunResult,
-} from './commandcode-runner';
 export {
   listOpenCodeModels,
   OPENCODE_FREE_UNUSABLE_REASON,
@@ -59,14 +36,6 @@ export {
   preflightOpenCode,
   type OpenCodeModel,
 } from './opencode-auth';
-export {
-  OPENCODE_PROVIDER_GATE_MESSAGE,
-  runOpenCodeAgent,
-  type OpenCodeProcess,
-  type OpenCodeProcessResult,
-  type OpenCodeRunOptions,
-  type OpenCodeRunResult,
-} from './opencode-runner';
 export { preflightGemini } from './gemini-auth';
 export { hostAllowed, startToolServer, tokenMatches, type ToolServer, type ToolServerOptions } from './mcp-http-server';
 export { readHookBody, startHookServer, type HookBodyKind, type HookHandler, type HookInput, type HookMeta, type HookServer, type HookServerOptions } from './hook-server';
@@ -320,7 +289,7 @@ export {
   type TamperedRecord,
   type VerificationRecordDiff,
 } from './requirement-integrity';
-export { buildTools, createMismatchLog, executeTool, PROPOSAL_OPTIONS, type AskUserQuestion, type BoardAccess, type ModeProposal, type RequestMismatch, type ToolBuildOptions, type ToolContext, type ToolOutcome } from './tools';
+export { buildTools, executeTool, type BoardAccess, type RequestMismatch, type ToolBuildOptions, type ToolContext, type ToolOutcome } from './tools';
 export {
   Board,
   canRead,
@@ -409,7 +378,7 @@ export {
   type WorkflowStepCheck,
 } from './workflow';
 export { runTaskGraph, TaskGraphError, type TaskEvent, type TaskGraphOptions, type TaskNode, type TaskResult, type TaskStatus } from './task-graph';
-export { AGENT_LANGUAGE_INSTRUCTION, AGENT_LANGUAGE_REMINDER, buildAskRequest, buildSystemPrompt, withLanguageReminder } from './prompts';
+export { AGENT_LANGUAGE_INSTRUCTION } from './prompts';
 export { readProjectFileSync, readRegularFileSync, Workspace, WorkspaceError, type RegularFileRead } from './workspace';
 // CLI의 내장 파일 도구를 프로젝트 안으로 가두는 경로 검사. 벤치의 기준선 팔(P0)도 같은 규칙을 쓴다(#671)
 export { guardBuiltinTool } from './gateway-tools';
@@ -665,7 +634,6 @@ export {
   type ProjectStatusRequirementRef,
   type ProjectStatusView,
 } from './project-status';
-export { projectGuideSection } from './prompts';
 export {
   buildDesignPipelineDocTemplate,
   buildDesignPipelineRequestPrompt,

@@ -138,7 +138,7 @@ pnpm studio wait "$id" --for idle --timeout 900               # 0이면 쉬는 �
 pnpm studio read "$id" --lines 40                             # 터미널 화면의 마지막 40줄
 ```
 
-모델 호출 없이 둘러보려면 `pnpm studio --mode demo`로 띄웁니다. CLI로 바로 요청하려면 `pnpm studio agent examples/orders "<요청>"`을 씁니다.
+모델 호출 없이 둘러보려면 `pnpm studio --mode demo`로 띄웁니다. 스크립트에서 바로 요청하려면 위의 `pnpm studio new`·`wait`·`read`를 씁니다.
 
 휴대폰에서는 Expo 앱(`apps/mobile`)으로 같은 와이파이의 세션 카드·터미널을 보고 키를 보냅니다. 설치와 쓰는 법은 [휴대폰 앱](docs/phone-app.md)에 있습니다(실제 기기 확인 전).
 
@@ -194,7 +194,6 @@ flowchart LR
 | `pnpm studio desk` | 띄워 둔 스튜디오의 세션 터미널을 터미널 하나에서 나란히 쓴다 |
 | `pnpm studio ls` · `new` · `send` · `keys` · `wait` · `read` · `status` · `events` | 스크립트에서 세션을 만들고 보내고 기다리고 읽는다(`--json`, 종료 코드) |
 | `pnpm studio stop --session <id>` | 세션 하나를 멈춘다(옵션 없는 `stop`은 스튜디오 끄기) |
-| `pnpm studio agent <path> "<request>"` | 에이전트에게 변경 요청 |
 | `pnpm studio verify <path>` | 편집기로 바꾼 지금 변경을 같은 게이트로 확인(체크포인트는 만들지 않음) |
 | `pnpm studio workflow <path>` | `studio.yaml`이 강제하는 단계·테스트·화면 확인·보호 경로를 보여 준다 |
 | `pnpm studio boot-probe <path>` | 샌드박스를 띄워 기동 시간과 서비스별 전송량을 재고 내린다 |

@@ -3,7 +3,7 @@
 //! `httpRequest`의 경로·origin 확인. 도구 실행과 `executeTool`의 흐름은 TS에 남는다.
 //!
 //! **호출 자리마다 막는 쪽인지 여는 쪽인지가 다르다.**
-//!  - 막는 쪽(입력 거부. 틀려도 더 막을 뿐): `input_error`(모든 종류), `http_path_ok`, `mismatch_addable`의 상한
+//!  - 막는 쪽(입력 거부. 틀려도 더 막을 뿐): `input_error`(모든 종류), `http_path_ok`
 //!  - 여는 쪽(넓히면 허용 밖이 허용 안이 된다): `service_allowed`·`service_or_addon_allowed`(서비스 허용 목록), `same_origin`(같은 호스트만)
 //!  - 한계를 정하는 쪽: `clamp`(결과가 [min, max] 밖으로 나가면 상한이 풀린다)
 //!
@@ -99,19 +99,6 @@ pub fn summarize_approval(name: &str, input_json: Option<&str>) -> String {
     name.to_owned()
 }
 
-/// 어긋남 기록(`report_mismatch`)을 남겨도 되는지. 이미 `max`개면 안 되고, 요청 값·확인 값·따른 쪽이 모두 같은 기록이 이미 있으면 안 된다.
-/// 기록은 상태를 낮추기만 하고 올리지 않는다. 같음 비교의 두 글자는 껍데기가 단사로 바꿔 보낸다
-pub fn mismatch_addable(max: usize, seen_requests: &[String], seen_checks: &[String], seen_followed: &[String], request: &str, check: &str, followed: &str) -> bool {
-    let count = seen_requests.len();
-    if count != seen_checks.len() || count != seen_followed.len() {
-        return false;
-    }
-    if count >= max {
-        return false;
-    }
-    !(0..count).any(|i| seen_requests[i] == request && seen_checks[i] == check && seen_followed[i] == followed)
-}
-
 /// 막는 쪽. `http_request`의 경로는 `/`로 시작해야 한다
 pub fn http_path_ok(path: &str) -> bool {
     path.starts_with('/')
@@ -205,18 +192,6 @@ mod tests {
         assert_eq!(summarize_approval("write_file", Some(r#"{"path":"a.txt"}"#)), "write_file a.txt");
         assert_eq!(summarize_approval("delete_file", Some(r#"{"path":1}"#)), "delete_file a file");
         assert_eq!(summarize_approval("read_file", Some(r#"{"path":"a"}"#)), "read_file");
-    }
-
-    #[test]
-    fn 어긋남은_상한과_같은_기록에서_막힌다() {
-        let v = |items: &[&str]| items.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-        assert!(mismatch_addable(5, &v(&["a"]), &v(&["b"]), &v(&["request"]), "a", "b", "check"));
-        assert!(mismatch_addable(5, &v(&["a"]), &v(&["b"]), &v(&["request"]), "a2", "b", "request"));
-        assert!(mismatch_addable(5, &v(&["a"]), &v(&["b"]), &v(&["request"]), "a", "b2", "request"));
-        assert!(!mismatch_addable(5, &v(&["a"]), &v(&["b"]), &v(&["request"]), "a", "b", "request"));
-        assert!(!mismatch_addable(1, &v(&["a"]), &v(&["b"]), &v(&["request"]), "x", "y", "neither"));
-        assert!(mismatch_addable(2, &v(&["a"]), &v(&["b"]), &v(&["request"]), "x", "y", "neither"));
-        assert!(!mismatch_addable(5, &v(&["a"]), &v(&[]), &v(&["request"]), "x", "y", "neither"));
     }
 
     #[test]
