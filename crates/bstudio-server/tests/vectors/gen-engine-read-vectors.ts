@@ -203,7 +203,8 @@ interface Case {
   /** 세션 저장 폴더 안의 상대 경로 → 글자 */
   files: Record<string, string>;
   archivedIds: unknown[];
-  aborted: boolean;
+  /** 저장 모양이 틀려 복구가 건너뛴 세션 폴더(세션 저장 폴더 안의 상대 경로, 이름순). 파일은 그대로 두고 그 세션만 표에 오르지 않는다(#1510) */
+  malformed: string[];
   list: { ok: string } | { error: string };
   /** `GET /api/sessions`의 쿼리를 거친 목록 */
   queries: { projectId: string | null; limit: string | null; result: { ok: string } | { error: string } }[];
@@ -235,7 +236,12 @@ async function run(name: string, files: Record<string, string>, options: { rustM
   errors.length = 0;
 
   await recoverSessions();
-  const aborted = errors.some((line) => line.includes('이전 세션을 읽지 못했습니다'));
+  // 복구가 던져 멈추는 일은 없어야 한다(#1510): 로그에 "읽지 못했습니다"가 없고, 예상 밖으로 던져 건너뛴 세션("복구하지 못해")도 없다
+  if (errors.some((line) => line.includes('이전 세션을 읽지 못했습니다') || line.includes('복구하지 못해'))) throw new Error(`복구가 예상 밖으로 던졌습니다: ${name}\n${errors.join('\n')}`);
+  const malformed = errors.flatMap((line) => {
+    const found = /^\[b-studio\] 세션 폴더 (.*)의 저장 모양이 맞지 않아 복구하지 않았습니다: /.exec(line);
+    return found ? [path.relative(dir, found[1]!)] : [];
+  });
   const archivedIds = [...store.archived.keys()];
 
   const call = async <T>(fn: () => Promise<T>): Promise<{ ok: string } | { error: string }> => {
@@ -277,7 +283,7 @@ async function run(name: string, files: Record<string, string>, options: { rustM
       replays[id] = null;
     }
   }
-  cases.push({ name, selfPid: SELF_PID, alivePids: [...alive], files, archivedIds, aborted, list, queries, snapshots, replays, ...(options.rustMayRefuse ? { rustMayRefuse: options.rustMayRefuse } : {}) });
+  cases.push({ name, selfPid: SELF_PID, alivePids: [...alive], files, archivedIds, malformed, list, queries, snapshots, replays, ...(options.rustMayRefuse ? { rustMayRefuse: options.rustMayRefuse } : {}) });
 }
 
 const dirName = (project: string, id: string) => `${project}-${id}`;
@@ -369,26 +375,47 @@ await run('세션이 아닌 항목', { 'README.txt': '세션 저장소가 아닌
   await run('같은 id', files, { queryProjects: ['aaa', 'bbb'] });
 }
 
-// 9. services가 없는 저장 파일: Node의 복구가 던져 뒤 세션을 읽지 않는다
+// 9. 저장 모양이 틀린 파일 하나는 그 세션만 건너뛴다(#1510): 앞뒤의 멀쩡한 세션은 표에 오른다
 {
-  const files: Record<string, string> = {};
-  put(files, { project: 'abort', id: 'ab000001', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(10), nEvents: 2 });
-  put(files, { project: 'abort', id: 'ab000002', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(11), snapshot: (snapshot) => void delete snapshot.services });
-  put(files, { project: 'abort', id: 'ab000003', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(12), nEvents: 2 });
-  await run('복구가 도중에 멈춘다(services 없음)', files, { queryProjects: ['abort'], extraIds: ['ab000001', 'ab000002', 'ab000003'] });
+  const variants: [string, string, Partial<SessionSpec>][] = [
+    ['services 없음', 'ab000002', { snapshot: (snapshot) => void delete snapshot.services }],
+    ['services가 글자', 'as000002', { snapshot: (snapshot) => void (snapshot.services = 'ab') }],
+    ['services가 객체', 'ao000002', { snapshot: (snapshot) => void (snapshot.services = { map: 1 }) }],
+    ['sandbox.id가 수', 'an000002', { sandboxId: 5 }],
+    ['sandbox.id가 null', 'al000002', { sandboxId: null }],
+    ['checkpoints 없음', 'ck000006', { snapshot: (snapshot) => void delete snapshot.checkpoints }],
+    ['checkpoints가 null', 'ck000007', { snapshot: (snapshot) => void (snapshot.checkpoints = null) }],
+    ['snapshot.id가 수', 'ni000002', { snapshot: (snapshot) => void (snapshot.id = 12) }],
+    ['savedAt이 수', 'sa000002', { savedAt: 5 }],
+    ['savedAt이 null', 'sb000002', { savedAt: null }],
+    ['savedAt 없음', 'sc000002', { top: (top) => void delete top.savedAt }],
+  ];
+  for (const [label, id, change] of variants) {
+    const files: Record<string, string> = {};
+    const first = id.slice(0, 2) + '000001';
+    const third = id.slice(0, 2) + '000003';
+    put(files, { project: 'abort', id: first, status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(10), nEvents: 2 });
+    put(files, { project: 'abort', id, status: 'ready', ownerPid: DEAD_PID, savedAt: TS(11), ...change });
+    put(files, { project: 'abort', id: third, status: 'ready', ownerPid: DEAD_PID, savedAt: TS(12), nEvents: 2 });
+    await run(`모양이 틀린 세션만 건너뛴다(${label})`, files, { queryProjects: ['abort'], extraIds: [first, id, third] });
+  }
 }
 {
+  // 틀린 세션이 여럿이어도(savedAt이 글자가 아닌 세션 둘 이상) 목록은 던지지 않고 멀쩡한 세션이 나온다
   const files: Record<string, string> = {};
-  put(files, { project: 'abort', id: 'as000001', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(10), snapshot: (snapshot) => void (snapshot.services = 'ab') });
-  put(files, { project: 'abort', id: 'as000002', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(11), nEvents: 2 });
-  await run('복구가 도중에 멈춘다(services가 글자)', files, { extraIds: ['as000001', 'as000002'] });
+  put(files, { project: 'multi', id: 'mu000001', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(10), nEvents: 1 });
+  put(files, { project: 'multi', id: 'mu000002', status: 'stopped', ownerPid: DEAD_PID, savedAt: 5, nEvents: 1 });
+  put(files, { project: 'multi', id: 'mu000003', status: 'stopped', ownerPid: DEAD_PID, savedAt: null, nEvents: 1 });
+  put(files, { project: 'multi', id: 'mu000004', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(12), snapshot: (snapshot) => void delete snapshot.checkpoints });
+  put(files, { project: 'multi', id: 'mu000005', status: 'ready', ownerPid: DEAD_PID, savedAt: TS(13), nEvents: 1 });
+  await run('모양이 틀린 세션이 여럿', files, { queryProjects: ['multi'], extraIds: ['mu000001', 'mu000002', 'mu000003', 'mu000004', 'mu000005'] });
 }
 {
+  // 주인이 살아 있는 세션도 모양을 먼저 본다(틀리면 모양 때문에 건너뛴다. 어느 쪽이든 표에는 없다)
   const files: Record<string, string> = {};
-  put(files, { project: 'abort', id: 'an000001', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(10), nEvents: 2 });
-  put(files, { project: 'abort', id: 'an000002', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(11), sandboxId: 5, nEvents: 2 });
-  put(files, { project: 'abort', id: 'an000003', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(12), nEvents: 2 });
-  await run('복구가 도중에 멈춘다(sandbox.id가 수)', files, { extraIds: ['an000001', 'an000002', 'an000003'] });
+  put(files, { project: 'own', id: 'ow000001', status: 'ready', ownerPid: ALIVE_OTHER, savedAt: TS(10), snapshot: (snapshot) => void delete snapshot.services });
+  put(files, { project: 'own', id: 'ow000002', status: 'ready', ownerPid: DEAD_PID, savedAt: TS(11), nEvents: 1 });
+  await run('주인이 살아 있고 모양이 틀린 세션', files, { extraIds: ['ow000001', 'ow000002'] });
 }
 
 // 10. 서비스 항목의 모양이 여러 가지
@@ -503,17 +530,8 @@ await run('세션이 아닌 항목', { 'README.txt': '세션 저장소가 아닌
     put(files, { project: 'ck', id, status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(1), snapshot: change, nEvents: 1 });
     await run(`checkpoints 모양 ${id}`, files, { extraIds: [id] });
   }
-  for (const [id, change] of [
-    ['ck000006', (snapshot: Record<string, unknown>) => void delete snapshot.checkpoints],
-    ['ck000007', (snapshot: Record<string, unknown>) => void (snapshot.checkpoints = null)],
-  ] as const) {
-    const files: Record<string, string> = {};
-    put(files, { project: 'ck', id, status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(1), snapshot: change, nEvents: 1 });
-    put(files, { project: 'ok', id: `${id}b`, status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(2), nEvents: 1 });
-    await run(`checkpoints가 없다 ${id}(목록이 던진다)`, files, { extraIds: [id] });
-  }
 }
-// 세션이 하나뿐이면 정렬이 비교를 부르지 않는다: 글자가 아닌 savedAt도 그대로 나온다
+// savedAt이 글자가 아니면 세션 하나여도 건너뛴다(예전에는 하나뿐이면 그대로 나왔다). 글자면 한글이어도 나온다
 for (const [n, savedAt] of ([5, null, { a: 1 }, '한글 시각'] as unknown[]).entries()) {
   const files: Record<string, string> = {};
   put(files, { project: 'one', id: `on00000${n}`, status: 'stopped', ownerPid: DEAD_PID, savedAt, nEvents: 1 });
@@ -542,7 +560,7 @@ for (const [n, savedAt] of ([5, null, { a: 1 }, '한글 시각'] as unknown[]).e
   const files: Record<string, string> = {};
   put(files, { project: 'ns', id: 'ns000001', status: 'stopped', ownerPid: DEAD_PID, savedAt: 5, nEvents: 1 });
   put(files, { project: 'ns', id: 'ns000002', status: 'stopped', ownerPid: DEAD_PID, savedAt: TS(1), nEvents: 1 });
-  await run('글자가 아닌 시각이 둘 이상 사이에 있다', files, { rustMayRefuse: 'updatedAt이 글자가 아니다(Node가 던질지는 정렬 안에서 비교하는 순서에 달렸다)' });
+  await run('글자가 아닌 시각이 둘 이상 사이에 있다', files);
 }
 
 // 16. 필터: 프로젝트 셋, 스물 개를 넘는 세션(기본 limit 20)

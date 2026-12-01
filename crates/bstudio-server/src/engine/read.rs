@@ -15,9 +15,8 @@ pub const DEFAULT_LIMIT: f64 = 20.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadError {
-    /// Node가 던지는 자리(요약이 읽는 필드가 없다, 비교할 수 없는 `updatedAt`)
-    NodeThrows(String),
-    /// Node는 답하지만 같은 답을 확신할 수 없다(ICU 정렬을 따라 하지 못하는 글자, 읽는 깊이를 넘은 이벤트)
+    /// 같은 답을 확신할 수 없다(ICU 정렬을 따라 하지 못하는 글자, 읽는 깊이를 넘은 이벤트). 표에 `checkpoints`·`savedAt`의 모양이 틀린 세션은 없다
+    /// (복구가 건너뛴다, #1510)고 보지만, 표에 올릴 때 확인하지 않은 길(살아 있는 세션)로 들어오면 답을 꾸미지 않고 여기로 거절한다. 예전의 `NodeThrows`(Node가 던지는 자리)를 대신한다
     Unknown(String),
 }
 
@@ -41,10 +40,10 @@ fn nullish<'a>(value: Option<&'a JsValue>) -> Option<&'a JsValue> {
     }
 }
 
-/// `value.length`. 배열은 길이, 글자는 UTF-16 길이, `null`·없는 값은 던지고, 수·불리언은 `undefined`, 객체는 `length` 속성이다
+/// `value.length`. 배열은 길이, 글자는 UTF-16 길이, `null`·없는 값은 모양이 틀린 것이라 거절하고(복구가 이런 세션을 건너뛰므로 보통 오지 않는다), 수·불리언은 `undefined`, 객체는 `length` 속성이다
 fn js_length(value: Option<&JsValue>) -> Result<Option<JsValue>, ReadError> {
     Ok(match value {
-        None | Some(JsValue::Null) => return Err(ReadError::NodeThrows("checkpoints가 없어 length를 읽지 못했습니다".to_owned())),
+        None | Some(JsValue::Null) => return Err(ReadError::Unknown("checkpoints가 없어 length를 읽지 못했습니다".to_owned())),
         Some(JsValue::Arr(items)) => Some(JsValue::Num(items.len() as f64)),
         Some(JsValue::Str(text)) => Some(JsValue::Num(json_out::js_length(text) as f64)),
         Some(JsValue::Obj(object)) => object.get("length").cloned(),
@@ -93,12 +92,12 @@ fn summarize(entry: &Entry) -> Result<JsValue, ReadError> {
 }
 
 /// 정렬에 쓰는 `updatedAt`. 두 개 이상을 견줄 때 `b.updatedAt.localeCompare(a.updatedAt)`가 던지지 않고 같은 답이 나온다고 확신하는 글자만 받는다:
-/// 글자여야 하고(아니면 Node가 던진다), 보이는 ASCII여야 한다(`locale_compare`는 그 범위만 ICU 기본 정렬과 같다)
+/// 글자여야 하고(아니면 모양이 틀린 것이다. 복구가 건너뛰므로 보통 오지 않는다), 보이는 ASCII여야 한다(`locale_compare`는 그 범위만 ICU 기본 정렬과 같다)
 fn sortable(value: Option<&JsValue>) -> Result<&str, ReadError> {
     match value {
         Some(JsValue::Str(text)) if text.chars().all(|c| (' '..='~').contains(&c)) => Ok(text),
         Some(JsValue::Str(_)) => Err(ReadError::Unknown("updatedAt에 보이는 ASCII가 아닌 글자가 있어 Node의 정렬(ICU)과 같은 순서를 확신할 수 없습니다".to_owned())),
-        _ => Err(ReadError::NodeThrows("updatedAt이 글자가 아니라 localeCompare를 부르지 못할 수 있습니다".to_owned())),
+        _ => Err(ReadError::Unknown("updatedAt이 글자가 아니라 정렬하지 않았습니다".to_owned())),
     }
 }
 

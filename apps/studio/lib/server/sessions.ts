@@ -383,6 +383,7 @@ import {
   archivedSnapshot,
   closeUnfinished,
   readStoredSessions,
+  storedShapeError,
   sessionFile,
   splitPersisted,
   stateDirOf,
@@ -390,6 +391,7 @@ import {
   writeStoredSession,
   type PersistedBody,
   type RememberedGit,
+  type StoredSession,
 } from './session-store';
 
 type Listener = (event: StudioEvent) => void;
@@ -1544,39 +1546,55 @@ export function recoverSessions(): Promise<void> {
 
 async function recover(): Promise<void> {
   for (const stored of await readStoredSessions(sessionsRoot())) {
-    const { data } = stored;
-    const { id } = data.snapshot;
-    if (store.sessions.has(id) || archived.has(id)) continue;
-    // 판정(Rust)은 `planRecovery`가 한다. 같은 세션 폴더를 쓰는 다른 스튜디오 프로세스가 실행 중이면 그 세션은 건드리지 않는다
-    const plan = planRecovery(data.snapshot.status, data.owner.pid, data.sandbox.id);
-    if (plan.skip) continue;
-
-    // idle은 샌드박스를 한 번도 켜지 않은 세션이라 정리할 컨테이너가 없다. 끼어든 요청도 없다
-    const { interrupted } = plan;
-    // 저장한 기록을 세션 기록(Rust)에 올리지 못하거나(없거나 배열이 아니거나 JSON 문법 밖이거나 너무 깊다) 끝나지 못한 요청을 닫지 못하면
-    // (예: null 이벤트) 그 세션만 건너뛴다. 파일은 그대로 두고, 다른 세션의 복구는 이어간다
-    const { record } = stored;
+    // 한 세션이 예상 밖으로 던져도 그 세션만 건너뛴다. 복구는 프로세스마다 한 번이라, 여기서 멈추면 뒤 세션이 서버를 다시 띄울 때까지 없다.
+    // 삼키지 않는다: 세션 폴더와 까닭을 로그에 남기고, 파일은 그대로 둔다
     try {
-      if (stored.historyError) throw new Error(stored.historyError);
-      record.closeUnfinished(interrupted ? INTERRUPTED_BY_RESTART : INTERRUPTED_BY_STOP);
+      recoverOne(stored);
     } catch (error) {
-      console.error(`[b-studio] 세션 ${id}의 저장한 기록을 읽지 못해 복구하지 않았습니다`, describe(error));
-      continue;
+      console.error(`[b-studio] 세션 폴더 ${stored.home}를 복구하지 못해 건너뜁니다`, describe(error));
     }
-    const entry: ArchivedSession = {
-      home: stored.home,
-      data,
-      snapshot: archivedSnapshot(data, interrupted ? '스튜디오 서버가 다시 시작돼 이전 샌드박스를 정리하는 중입니다.' : undefined),
-      record,
-      listeners: new Set(),
-      cleanup: Promise.resolve(),
-    };
-    archived.set(id, entry);
-    if (interrupted) entry.cleanup = cleanupSandbox(entry);
-    // 세션 터미널의 컨테이너는 샌드박스(compose 프로젝트) 밖에 있어 위의 정리로 지워지지 않는다. 샌드박스를 켜지 않은(idle) 세션에도
-    // 있을 수 있다 — 터미널은 샌드박스 없이 열린다. 멈춘 세션은 멈출 때 이미 지웠다
-    if (plan.cleanupTerminal) entry.cleanup = entry.cleanup.then(() => cleanupTerminalLeftovers(id, data.sandbox.id, plan.sandboxIdOk));
   }
+}
+
+function recoverOne(stored: StoredSession): void {
+  const { data } = stored;
+  // 저장 모양이 복구·목록이 읽는 자리와 맞지 않으면 그 세션만 건너뛴다. 기본값으로 채워 올리지 않고, 틀린 파일의 id로 샌드박스·터미널을 치우지도 않는다
+  const shapeError = storedShapeError(data);
+  if (shapeError) {
+    console.error(`[b-studio] 세션 폴더 ${stored.home}의 저장 모양이 맞지 않아 복구하지 않았습니다: ${shapeError}`);
+    return;
+  }
+  const { id } = data.snapshot;
+  if (store.sessions.has(id) || archived.has(id)) return;
+  // 판정(Rust)은 `planRecovery`가 한다. 같은 세션 폴더를 쓰는 다른 스튜디오 프로세스가 실행 중이면 그 세션은 건드리지 않는다
+  const plan = planRecovery(data.snapshot.status, data.owner.pid, data.sandbox.id);
+  if (plan.skip) return;
+
+  // idle은 샌드박스를 한 번도 켜지 않은 세션이라 정리할 컨테이너가 없다. 끼어든 요청도 없다
+  const { interrupted } = plan;
+  // 저장한 기록을 세션 기록(Rust)에 올리지 못하거나(없거나 배열이 아니거나 JSON 문법 밖이거나 너무 깊다) 끝나지 못한 요청을 닫지 못하면
+  // (예: null 이벤트) 그 세션만 건너뛴다. 파일은 그대로 두고, 다른 세션의 복구는 이어간다
+  const { record } = stored;
+  try {
+    if (stored.historyError) throw new Error(stored.historyError);
+    record.closeUnfinished(interrupted ? INTERRUPTED_BY_RESTART : INTERRUPTED_BY_STOP);
+  } catch (error) {
+    console.error(`[b-studio] 세션 ${id}의 저장한 기록을 읽지 못해 복구하지 않았습니다`, describe(error));
+    return;
+  }
+  const entry: ArchivedSession = {
+    home: stored.home,
+    data,
+    snapshot: archivedSnapshot(data, interrupted ? '스튜디오 서버가 다시 시작돼 이전 샌드박스를 정리하는 중입니다.' : undefined),
+    record,
+    listeners: new Set(),
+    cleanup: Promise.resolve(),
+  };
+  archived.set(id, entry);
+  if (interrupted) entry.cleanup = cleanupSandbox(entry);
+  // 세션 터미널의 컨테이너는 샌드박스(compose 프로젝트) 밖에 있어 위의 정리로 지워지지 않는다. 샌드박스를 켜지 않은(idle) 세션에도
+  // 있을 수 있다 — 터미널은 샌드박스 없이 열린다. 멈춘 세션은 멈출 때 이미 지웠다
+  if (plan.cleanupTerminal) entry.cleanup = entry.cleanup.then(() => cleanupTerminalLeftovers(id, data.sandbox.id, plan.sandboxIdOk));
 }
 
 /**
