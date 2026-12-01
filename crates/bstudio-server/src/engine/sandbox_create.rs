@@ -46,6 +46,8 @@ pub struct SandboxConfig {
     process_cwd: String,
     edge_script: String,
     config_timeout: Duration,
+    /// `sessionTerminalAllowed()`: 종료 정리가 세션 터미널의 컨테이너(`<id>-agent`)도 지울지(Node와 같다)
+    terminal_allowed: bool,
 }
 
 /// 이 프로세스의 환경(UTF-8이 아닌 값은 U+FFFD로 바꾼다)
@@ -61,7 +63,8 @@ impl SandboxConfig {
         if !process_cwd.starts_with('/') {
             return Err(format!("프로세스의 작업 폴더가 절대 경로가 아닙니다({process_cwd})"));
         }
-        Ok(Self { cleanup, base_env: process_env, process_cwd, edge_script: EDGE_SCRIPT.to_owned(), config_timeout: DEFAULT_CONFIG_TIMEOUT })
+        let terminal_allowed = super::create::resolve_terminal(env).allowed;
+        Ok(Self { cleanup, base_env: process_env, process_cwd, edge_script: EDGE_SCRIPT.to_owned(), config_timeout: DEFAULT_CONFIG_TIMEOUT, terminal_allowed })
     }
 
     /// 시험용: 진짜 docker 대신 부를 실행 파일
@@ -92,6 +95,11 @@ impl SandboxConfig {
     /// docker를 띄울 때 넘기는 환경(프로세스의 환경. 종료 정리의 `spawn`이 환경을 물려주는 것과 같다)
     pub(super) fn base_env(&self) -> &[(String, String)] {
         &self.base_env
+    }
+
+    /// 세션 터미널을 열 수 있는 서버인가(`sessionTerminalAllowed()`)
+    pub fn terminal_allowed(&self) -> bool {
+        self.terminal_allowed
     }
 
     pub fn tmp_dir(&self) -> &str {

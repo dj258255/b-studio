@@ -1,6 +1,7 @@
-//! 세션 만들기(`POST /api/sessions`)의 **앞부분**(ADR-258, #1525). 요청을 거절하는 모든 갈래(400·403·404·500)를 Node와 같은 순서·같은 글로 답하고,
-//! 만들기가 실제로 시작될 자리(디스크·git·docker를 처음 건드리거나 이 엔진이 Node와 같게 할 수 없는 단계)에 닿으면 501로 답한다.
-//! **디스크와 docker에 아무것도 쓰지 않는다**: 읽는 것은 환경 변수, 프로젝트 폴더(`studio.yaml`·compose 파일), 프로젝트 등록부, 계정 목록 파일뿐이다.
+//! 세션 만들기(`POST /api/sessions`)의 **앞부분**(ADR-258, #1525). 요청을 거절하는 모든 갈래(400·403·404·500)를 Node와 같은 순서·같은 글로 답한다.
+//! 이 앞부분은 **디스크와 docker에 아무것도 쓰지 않는다**: 읽는 것은 환경 변수, 프로젝트 폴더(`studio.yaml`·compose 파일), 프로젝트 등록부, 계정 목록 파일뿐이다.
+//! 거절 갈래를 모두 지난 요청 가운데 **좁은 대상**(작업 복사본 방식 + 기본 계정 + `claude-code` + 데모 아님, 라우트는 늘 지연 기동)만 만든다(`create_run`, ADR-263).
+//! 그 밖의 요청은 만들기가 시작될 자리에서 **아무것도 만들기 전에** 501로 답한다. 좁은 대상이라도 이 엔진이 Node와 같게 할 수 없는 입력(`create_run::plan`이 만들기 전에 거른다)은 501이다.
 //!
 //! 판정 순서(Node: `app/api/sessions/route.ts` → `lib/server/{access,terminal-access,routed-session,sessions,ai-accounts,projects}.ts`)는 ADR-258의 표에 있다.
 //! 이 모듈의 단계 번호는 그 표의 번호다. **뒤의 판정을 앞당겨 Node와 다른 답을 내지 않는다**: 순서 중간에 옮길 수 없는 판정(CLI 로그인 확인, Command Code·OpenCode 모델 목록 읽기)이
@@ -12,12 +13,15 @@
 //! - 백엔드·계정·프로젝트·workspace 검사: **막는 쪽**. 목록(`allowedBackends`)·계정 파일·프로젝트 폴더에 없으면 거절한다. 모르는 입력은 거절이 아니라 501(열지 않는다)이다.
 //! - 프로젝트 찾기(`projects::find`): **여는 쪽(허용 목록)**. 폴더 이름은 id의 꼴(`[a-z0-9-]`)과 `read_dir` 이름이 정확히 같을 때만 연다.
 //! - 파싱 상한(`MAX_CREATE_BODY_BYTES`)·알 수 없는 본문: 501(열지 않는다).
+use std::sync::Arc;
+
 use axum::http::header::HeaderMap;
 use axum::response::Response;
 use bstudio_guard::js_json::{self, JsObject, JsValue, LoneParseError};
 use hyper::body::Bytes;
 
-use super::projects::{self, Find};
+use super::create_run::{self, Plan};
+use super::projects::{self, Find, FoundProject};
 use super::serve::{error_json, experimental_enabled, not_implemented, EngineApp};
 use crate::auth::{self, Env};
 use crate::routes::ai_accounts;
@@ -27,18 +31,18 @@ use crate::routes::ai_accounts;
 /// 10MB 상한의 413(`MAX_BODY_BYTES`)은 이보다 앞이다. 64KiB를 넘는 첫 요청은 이 엔진에서 501이다(Node는 받는다)
 pub const MAX_CREATE_BODY_BYTES: usize = 64 * 1024;
 
-/// 만들기가 실제로 시작될 자리에 닿았을 때의 501 글(서버 경로는 싣지 않는다)
-const REACHED_CREATE: &str = "세션을 만드는 단계(작업 복사본·샌드박스)에 닿았습니다. 이 엔진은 아직 세션을 만들지 않아 아무것도 만들지 않았습니다";
+/// 만들기가 실제로 시작될 자리에 닿았으나 좁은 대상이 아닐 때의 501 글(서버 경로는 싣지 않는다)
+const REACHED_CREATE: &str = "세션을 만드는 단계(작업 복사본·샌드박스)에 닿았습니다. 이 엔진은 작업 복사본 방식·기본 계정·Claude Code 세션만 만들고 이 요청은 아직 만들지 않아 아무것도 만들지 않았습니다";
 
 /// 판정의 결과: 거절·모름은 `Err`(응답), 만들기가 시작될 자리까지 오면 `Ok`
-type Check<T> = Result<T, Response>;
+pub(super) type Check<T> = Result<T, Response>;
 
 /// 이 모듈이 판정할 수 없는 입력(501)
-fn unknown(reason: &str) -> Response {
+pub(super) fn unknown(reason: &str) -> Response {
     not_implemented(&format!("Node와 같은 답을 확신할 수 없어 답하지 않습니다: {reason}"))
 }
 
-fn bad(status: u16, message: &str) -> Response {
+pub(super) fn bad(status: u16, message: &str) -> Response {
     error_json(status, message)
 }
 
@@ -50,15 +54,15 @@ fn echoable(text: &str) -> Check<&str> {
     Ok(text)
 }
 
-/// `POST /api/sessions`. 판정 순서는 ADR-258의 표다
-pub async fn handle(app: &EngineApp, headers: &HeaderMap, raw: Bytes) -> Response {
+/// `POST /api/sessions`. 판정 순서는 ADR-258의 표다. 거절 갈래를 모두 지난 좁은 대상만 만든다(ADR-263). `user`는 인증 판단이 확인한 사용자(세션의 만든 사람)
+pub async fn handle(app: &Arc<EngineApp>, headers: &HeaderMap, raw: Bytes, user: &str) -> Response {
     match check(app, headers, raw).await {
-        Ok(()) => not_implemented(REACHED_CREATE),
+        Ok(plan) => create_run::execute(app, plan, user).await,
         Err(response) => response,
     }
 }
 
-async fn check(app: &EngineApp, headers: &HeaderMap, raw: Bytes) -> Check<()> {
+async fn check(app: &EngineApp, headers: &HeaderMap, raw: Bytes) -> Check<Plan> {
     let env = app.env();
     // 1) 본문: `(await request.json().catch(() => ({})))`
     let body = parse_body(raw).await?;
@@ -92,7 +96,7 @@ async fn check(app: &EngineApp, headers: &HeaderMap, raw: Bytes) -> Check<()> {
     if let Some(route) = field("route") {
         return check_routed(env, &body, route, project_id, account_id, terminal_requested).await;
     }
-    check_plain(env, &body, project_id, account_id, local).await
+    check_plain(app, &body, project_id, account_id, local).await
 }
 
 // ───────────────────────── 본문 ─────────────────────────
@@ -334,9 +338,9 @@ fn terminal_backend_reason(env: &Env, mode: TerminalMode, backend: &str) -> Opti
 // ───────────────────────── 프로젝트·계정 ─────────────────────────
 
 /// `findProject(id)`가 `undefined`면 404. 읽는 방식을 확신할 수 없으면 501
-async fn require_project(env: &Env, project_id: &str) -> Check<()> {
+async fn require_project(env: &Env, project_id: &str) -> Check<Box<FoundProject>> {
     match projects::find(env, project_id).await {
-        Find::Found(_) => Ok(()),
+        Find::Found(found) => Ok(found),
         Find::NotFound => Err(bad(404, "프로젝트를 찾을 수 없습니다")),
         Find::Unknown(reason) => {
             // 서버의 경로는 응답에 싣지 않고 로그에만 남긴다
@@ -361,8 +365,10 @@ async fn resolve_account(env: &Env, account_id: Option<&str>, backend: &str) -> 
 
 // ───────────────────────── route 없이: 일반 세션 만들기 ─────────────────────────
 
-/// `route`가 없는 요청: 라우트의 나머지 검사 → `newSessionModel` → `createSession`의 거절 갈래. `findProject`가 성공한 자리에서 `Ok`(만들기가 시작될 자리)
-async fn check_plain(env: &Env, body: &JsValue, project_id: &str, account_id: Option<&str>, local: bool) -> Check<()> {
+/// `route`가 없는 요청: 라우트의 나머지 검사 → `newSessionModel` → `createSession`의 거절 갈래. `findProject`가 성공한 자리가 만들기가 시작될 자리다:
+/// 좁은 대상이면 `create_run::plan`이 만들 수 있는지 아무것도 만들기 전에 마저 거른 뒤 `Plan`을 돌려주고, 아니면 501이다
+async fn check_plain(app: &EngineApp, body: &JsValue, project_id: &str, account_id: Option<&str>, local: bool) -> Check<Plan> {
+    let env = app.env();
     // 7) `terminal`은 route와 함께만(terminal: true는 위 2)에서 접근 검사를 이미 지났다)
     if body.prop("terminal").is_some() {
         return Err(bad(400, "terminal은 route(rules·direct)와 함께만 받습니다"));
@@ -394,15 +400,25 @@ async fn check_plain(env: &Env, body: &JsValue, project_id: &str, account_id: Op
     if local && !matches!(auth::auth_is_none(env), Some(true)) {
         return Err(bad(403, "내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(B_STUDIO_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요"));
     }
-    require_project(env, project_id).await?;
-    // 13) 여기부터 `recoverSessions`·폴더 점유(`claimFolder`)·`startSession`(폴더 만들기, 작업 복사본, 샌드박스)이다: 시작하지 않고 501
-    Ok(())
+    let found = require_project(env, project_id).await?;
+    // 13) 여기부터 `recoverSessions`·폴더 점유(`claimFolder`)·`startSession`(폴더 만들기, 작업 복사본, 샌드박스)이다.
+    //     좁은 대상(작업 복사본 방식, 계정을 고르지 않음, `claude-code`)만 만든다. 계정을 고른 요청은 기본 계정(CLI 이름과 같은 id)이어도 만들지 않는다:
+    //     목록 파일의 같은 id 항목이 설정 폴더를 가질 수 있어 Node가 계정을 붙이는지 이 엔진이 확신할 수 없다. 그 밖은 아무것도 만들기 전에 501
+    let narrow = backend == "claude-code" && !local && account_id.filter(|id| !id.is_empty()).is_none();
+    if !narrow {
+        return Err(not_implemented(REACHED_CREATE));
+    }
+    let requested = match requested_model {
+        Some(JsValue::Str(text)) => Some(text.as_str()),
+        _ => None,
+    };
+    create_run::plan(app, project_id, session_mode(env)?, requested, *found).await
 }
 
 // ───────────────────────── route가 있으면: 규칙·직접 고름 ─────────────────────────
 
 /// `route`가 있는 요청. 라우트의 검사 → `startRoutedSession`(터미널로만) → `findProject`. 그 뒤 규칙 읽기와 CLI 로그인 확인(`chooseBackend`·`chooseDirect`의 `ready`)은 옮기지 않는다
-async fn check_routed(env: &Env, body: &JsValue, route: &JsValue, project_id: &str, account_id: Option<&str>, terminal_requested: bool) -> Check<()> {
+async fn check_routed(env: &Env, body: &JsValue, route: &JsValue, project_id: &str, account_id: Option<&str>, terminal_requested: bool) -> Check<Plan> {
     let rules = match route {
         JsValue::Str(value) if value == "rules" => true,
         JsValue::Str(value) if value == "direct" => false,
@@ -473,9 +489,9 @@ mod tests {
         Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())))
     }
 
-    fn status_of(result: Check<()>) -> u16 {
+    fn status_of<T>(result: Check<T>) -> u16 {
         match result {
-            Ok(()) => 0,
+            Ok(_) => 0,
             Err(response) => response.status().as_u16(),
         }
     }

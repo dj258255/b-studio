@@ -28,17 +28,53 @@ pub struct Entry {
     /// 세션별 잠금(ADR-257). 저장 파일을 쓰는 쪽(정리의 늦은 저장)과 세션을 지우는 쪽(표에서 빼기 + 폴더 지우기)이 같은 잠금을 잡는다.
     /// 표 전체의 잠금과 다르다: 이 잠금은 파일 작업을 하는 동안 들고 있을 수 있고, 표를 읽는 다른 요청을 막지 않는다
     session_lock: Arc<tokio::sync::Mutex<()>>,
+    /// 이 프로세스가 만든 살아 있는 세션만 있다(ADR-263). 종료 정리가 쓴다
+    live: Option<LiveMeta>,
+}
+
+/// 이 프로세스가 만든 세션의 정리에 필요한 값
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveMeta {
+    /// 샌드박스 id(`studio-<프로젝트>-<6자>`)
+    pub sandbox_id: String,
 }
 
 impl Entry {
     /// 살아 있는 세션. 스냅샷은 객체이고 `id`가 글자여야 한다
     pub fn live(snapshot: JsValue, record: SessionRecord, updated_at: String) -> Option<Self> {
         let id = SnapshotView::new(&snapshot)?.id()?.to_owned();
-        Some(Self { id, home: None, snapshot, updated_at: Some(JsValue::Str(updated_at)), record, data: None, listeners: Vec::new(), session_lock: Arc::default() })
+        Some(Self { id, home: None, snapshot, updated_at: Some(JsValue::Str(updated_at)), record, data: None, listeners: Vec::new(), session_lock: Arc::default(), live: None })
+    }
+
+    /// 이 프로세스가 만든 세션(`createSession`이 맵에 넣는 것). 샌드박스 id를 쥔다
+    pub fn created(snapshot: JsValue, record: SessionRecord, updated_at: String, sandbox_id: String) -> Option<Self> {
+        let mut entry = Self::live(snapshot, record, updated_at)?;
+        entry.live = Some(LiveMeta { sandbox_id });
+        Some(entry)
+    }
+
+    /// 이 프로세스가 만든 세션인가(보관 세션이 아니다). 바꾸는 라우트는 이 세션을 옮기지 않았다
+    pub fn is_created_here(&self) -> bool {
+        self.live.is_some()
+    }
+
+    pub fn live_meta(&self) -> Option<&LiveMeta> {
+        self.live.as_ref()
+    }
+
+    /// `emit(session, event)`: 기록에 쌓고 `updatedAt`을 바꾸고 듣는 쪽에 보낸다. `event`는 `JSON.stringify(event)` 글자다. 기록에 쌓지 못하면(JSON이 아님) 알린다
+    pub fn emit_event(&mut self, event: &JsValue, at: String) -> Result<(), String> {
+        let text = json_out::stringify(event);
+        let outcome = self.record.push(text.clone())?;
+        if outcome.schedule {
+            self.updated_at = Some(JsValue::Str(at));
+        }
+        self.listeners.retain(|listener| listener.send(text.clone()).is_ok());
+        Ok(())
     }
 
     pub(super) fn archived(id: String, home: PathBuf, snapshot: JsValue, data: JsValue, updated_at: Option<JsValue>, record: SessionRecord) -> Self {
-        Self { id, home: Some(home), snapshot, updated_at, record, data: Some(data), listeners: Vec::new(), session_lock: Arc::default() }
+        Self { id, home: Some(home), snapshot, updated_at, record, data: Some(data), listeners: Vec::new(), session_lock: Arc::default(), live: None }
     }
 
     pub fn id(&self) -> &str {

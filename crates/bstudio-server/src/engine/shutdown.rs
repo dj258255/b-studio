@@ -1,15 +1,16 @@
-//! 서버가 종료 신호(SIGTERM·SIGINT)를 받을 때 남은 세션의 샌드박스를 치우는 명령을 띄운다(`registerCleanup`, `apps/studio/lib/server/sessions.ts`, ADR-260, #1531).
-//! 어디에도 연결하지 않는다: 엔진에는 살아 있는 세션이 아직 없다(보관 세션뿐). 함수와 시험까지 만든다.
+//! 서버가 종료 신호(SIGTERM·SIGINT)를 받을 때 남은 세션의 샌드박스를 치우는 명령을 띄운다(`registerCleanup`, `apps/studio/lib/server/sessions.ts`, ADR-260·ADR-263, #1531·#1541).
+//! 이 프로세스가 만든 살아 있는 세션이 있을 때만 일이 있다(`EngineApp::shutdown`이 종료 신호에서 부른다).
 //!
 //! Node가 하는 일: 종료 신호마다 한 번만(`cleaning`), 상태가 `stopped`가 아닌 세션마다(idle 포함) 차례로
 //!  1. `providerFromEnv()`(틀린 설정이면 던진다) → `cleanupCommand(id)`(id 꼴이 아니면 던진다): `docker compose --project-name <id> down --volumes --remove-orphans --rmi local`
-//!  2. 세션 터미널이 열 수 있는 서버면 `docker rm --force <id>-agent`
+//!  2. 세션 터미널이 열 수 있는 서버(`sessionTerminalAllowed()`)면 `docker rm --force <id>-agent`
 //!  각 명령을 새 프로세스 그룹으로 띄우고(`detached`, stdio 무시, 작업 폴더는 임시 폴더) 기다리지 않는다. 시간 제한은 없다. 한 세션이 던져도(`try/catch`) 다음 세션을 한다.
 //!
+//! **Node와 같다**(ADR-263이 ADR-260의 두 차이를 없앴다): idle 세션에도 `compose down`을 부르고, 터미널을 열 수 있는 서버면 컨테이너 방식이 아니어도 `docker rm --force <id>-agent`를 부른다.
+//! 한 번도 켜지 않은 세션에는 지울 compose 프로젝트가 없어 이 호출은 헛일이지만, 스위치를 넘기기 전의 `--engine rust`는 지금 지원하는 Node와 같은 동작이어야 한다는 원칙이다
+//! (필요 없는 docker 호출이 남는 것이 값이다).
+//!
 //! 지우는 코드다. 이 모듈이 Node와 다르게 하는 것(안전한 쪽):
-//!  - **idle 세션은 `compose down`을 부르지 않는다.** 한 번도 켜지 않은 세션은 지울 compose 프로젝트가 없다(Node 복구도 같은 규칙: "idle은 정리할 컨테이너가 없다"). 만들어진 적 없는 것을 지우려 하지 않는다.
-//!  - **`docker rm --force <id>-agent`는 컨테이너 방식 터미널(`B_STUDIO_TERMINAL=container`)일 때만** 부른다. Node는 이 컴퓨터 방식에서도(컨테이너를 만들지 않는데) 부르고, 실험 기능 스위치가 꺼진 컨테이너 방식에서는 부르지 않는다.
-//!    이 엔진은 인증·실험 기능 판정을 다시 읽지 않는다. 컨테이너 방식이면 자기 id 이름의 컨테이너를 지우는 것뿐이라 더 지워도 해가 없다.
 //!  - 지금 제공자 설정이 틀리면(`provider_error`) 그 세션은 아무것도 하지 않는다(Node와 같다). id 꼴이 아니면 그 세션만 건너뛰고 다음으로 간다.
 //!  - 부르는 쪽이 `Shutdown`을 하나 들고 있으면 두 번째 호출은 아무것도 하지 않는다(Node의 `cleaning`).
 //!
@@ -22,7 +23,6 @@ use bstudio_guard::compose_args::sandbox_cleanup_args;
 use bstudio_io::lifecycle_io::is_sandbox_id;
 use std::os::unix::process::CommandExt;
 
-use super::cleanup::TerminalMode;
 use super::sandbox_create::SandboxConfig;
 
 /// 종료 때 치울 세션 하나
@@ -109,11 +109,8 @@ pub fn shutdown_cleanup(config: &SandboxConfig, sessions: &[ShutdownSession]) ->
             report.skipped.push((session.session_id.clone(), format!("b-studio가 만든 샌드박스 id가 아닙니다: {}", session.sandbox_id)));
             continue;
         }
-        let mut commands: Vec<Vec<String>> = Vec::new();
-        if session.status != "idle" {
-            commands.push(sandbox_cleanup_args(&session.sandbox_id));
-        }
-        if config.cleanup.terminal_mode == Some(TerminalMode::Container) {
+        let mut commands: Vec<Vec<String>> = vec![sandbox_cleanup_args(&session.sandbox_id)];
+        if config.terminal_allowed() {
             commands.push(vec!["rm".to_owned(), "--force".to_owned(), super::cleanup::agent_container_name(&session.sandbox_id)]);
         }
         for args in commands {

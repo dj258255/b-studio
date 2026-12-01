@@ -291,17 +291,17 @@ async fn 진짜_ts와_같은_호출_디스크_오류를_낸다() {
     assert!(failures.is_empty(), "Node와 다릅니다:\n{}", failures.join("\n"));
 }
 
-/// 종료 정리: Node가 띄운 명령(벡터)과 같되, 문서에 적은 두 가지만 다르다(idle은 `compose down`을 부르지 않고, 이 컴퓨터 방식은 `rm --force <id>-agent`를 부르지 않는다)
+/// 종료 정리: Node가 띄운 명령(벡터)과 **같다**(ADR-263이 ADR-260의 두 차이를 없앴다): idle 세션에도 `compose down`을 부르고, 세션 터미널을 열 수 있는 서버면 이 컴퓨터 방식에서도 `rm --force <id>-agent`를 부른다
 #[tokio::test]
-async fn 종료_정리는_node의_명령에서_문서에_적은_차이만_다르다() {
+async fn 종료_정리는_node의_명령과_같다() {
     let _guard = SERIAL.lock().await;
     let file: Value = serde_json::from_str(VECTORS).unwrap();
     let lab = Lab::new(file["baseEnv"].as_object().unwrap());
-    let (mut dropped_down, mut dropped_agent, mut kept) = (0, 0, 0);
+    let (mut idle_down, mut host_agent, mut total) = (0, 0, 0);
     for case in file["shutdowns"].as_array().unwrap() {
         let terminal = case["terminal"].as_str().unwrap();
         lab.set_process_env(&[("B_STUDIO_TERMINAL", terminal), ("B_STUDIO_EXPERIMENTAL", "1")]);
-        let config = lab.config(&[("B_STUDIO_TERMINAL", terminal)]).unwrap();
+        let config = lab.config(&[("B_STUDIO_TERMINAL", terminal), ("B_STUDIO_EXPERIMENTAL", "1")]).unwrap();
         let sessions: Vec<ShutdownSession> = case["sessions"]
             .as_array()
             .unwrap()
@@ -321,22 +321,20 @@ async fn 종료_정리는_node의_명령에서_문서에_적은_차이만_다르
         let mut have: Vec<String> = std::fs::read_dir(lab.bin.join("calls.d")).unwrap().map(|e| lab.normalize(&std::fs::read_to_string(e.unwrap().path()).unwrap(), false, false)).collect();
         have.sort();
 
-        // Node의 호출에서 문서에 적은 차이만 뺀 것이 기대값이다
-        let mut want: Vec<String> = Vec::new();
-        for record in case["calls"].as_array().unwrap() {
-            let record = record.as_str().unwrap();
+        // Node가 띄운 호출 그대로가 기대값이다
+        let mut want: Vec<String> = case["calls"].as_array().unwrap().iter().map(|record| record.as_str().unwrap().to_owned()).collect();
+        for record in &want {
             let args = record.lines().find_map(|line| line.strip_prefix("ARGS=")).unwrap();
             let is_down = args.starts_with("compose --project-name ") && args.contains(" down ");
             let id = if is_down { args.split(' ').nth(2).unwrap() } else { args.split(' ').nth(2).unwrap().trim_end_matches("-agent") };
             let status = case["sessions"].as_array().unwrap().iter().find(|s| s["sandboxId"] == id).unwrap()["status"].as_str().unwrap();
             if is_down && status == "idle" {
-                dropped_down += 1;
-            } else if !is_down && terminal == "host" {
-                dropped_agent += 1;
-            } else {
-                kept += 1;
-                want.push(record.to_owned());
+                idle_down += 1;
             }
+            if !is_down && terminal == "host" {
+                host_agent += 1;
+            }
+            total += 1;
         }
         want.sort();
         assert_eq!(want, have, "[{}] 종료 정리의 호출이 다릅니다", case["name"]);
@@ -344,7 +342,7 @@ async fn 종료_정리는_node의_명령에서_문서에_적은_차이만_다르
         let bad: Vec<_> = sessions.iter().filter(|s| !bstudio_io::lifecycle_io::is_sandbox_id(&s.sandbox_id)).collect();
         assert_eq!(report_skipped_ids(&again_free_report(&config, &sessions)), bad.iter().map(|s| s.session_id.clone()).collect::<Vec<_>>());
     }
-    assert!(dropped_down > 0 && dropped_agent > 0 && kept > 0, "문서에 적은 차이가 벡터에서 실제로 나타나지 않았습니다(내려놓은 down {dropped_down}, agent {dropped_agent}, 같은 것 {kept})");
+    assert!(idle_down > 0 && host_agent > 0 && total > 0, "Node와 같아진 두 갈래가 벡터에서 실제로 나타나지 않았습니다(idle의 down {idle_down}, 이 컴퓨터 방식의 agent {host_agent}, 전체 {total})");
 }
 
 fn again_free_report(config: &SandboxConfig, sessions: &[ShutdownSession]) -> Vec<(String, String)> {

@@ -128,7 +128,7 @@ async fn run_rust(config: &cli::Config) -> Result<ExitCode, String> {
     println!("b-studio 서버가 떴습니다: http://{}:{}", config.hostname, port);
     let app = std::sync::Arc::new(bstudio_server::engine::serve::EngineApp::new(sessions_dir, env));
     let (stop_serving, stopped) = tokio::sync::oneshot::channel::<()>();
-    let server = tokio::spawn(proxy::serve(listener, proxy::engine_router(app, proxy::AuthGate::from_process_env()), async {
+    let server = tokio::spawn(proxy::serve(listener, proxy::engine_router(app.clone(), proxy::AuthGate::from_process_env()), async {
         let _ = stopped.await;
     }));
     let name = tokio::select! {
@@ -136,6 +136,8 @@ async fn run_rust(config: &cli::Config) -> Result<ExitCode, String> {
         _ = sigint.recv() => "SIGINT",
     };
     log(&format!("{name} 신호를 받아 닫습니다"));
+    // 이 프로세스가 만든 세션의 샌드박스를 치우는 명령을 따로 띄운다(Node의 `registerCleanup`, 기다리지 않는다)
+    app.shutdown();
     let _ = stop_serving.send(());
     server.abort();
     Ok(ExitCode::SUCCESS)

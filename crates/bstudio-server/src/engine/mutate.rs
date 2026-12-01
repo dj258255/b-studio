@@ -1,7 +1,8 @@
 //! 보관 세션을 바꾸는 라우트(ADR-257, #1520): 이름 바꾸기(`PATCH /api/sessions/:id`), 멈추기(`DELETE /api/sessions/:id`), 지우기(`POST /api/sessions/:id/delete`).
 //!
-//! 이 엔진의 세션은 모두 복구로 올린 보관 세션이다(살아 있는 세션이 없다). 그래서 이름 바꾸기와 멈추기는 Node도 409(보관 세션) 또는 404(없는 세션)만 답한다: 성공 길(200)이 없다.
-//! 지우기만 디스크를 바꾼다. 순서와 글은 Node(`app/api/sessions/[id]/**/route.ts`, `lib/server/{access,sessions}.ts`)와 같다.
+//! 복구로 올린 보관 세션은 이름 바꾸기와 멈추기에 Node도 409(보관 세션) 또는 404(없는 세션)만 답한다: 성공 길(200)이 없다. 지우기만 디스크를 바꾼다.
+//! **이 프로세스가 만든 살아 있는 세션**(`POST /api/sessions`, ADR-263)의 이름 바꾸기·멈추기·지우기는 Node가 200(또는 지우기의 409)을 답하는데 이 엔진은 옮기지 않았다:
+//! 권한(403)과 이름 바꾸기의 본문 검사(400)까지는 Node와 같고, 그 뒤 **아무것도 바꾸지 않고 501**로 답한다(켜기·멈추기·지우기는 뒤 조각이 옮긴다). 순서와 글은 Node(`app/api/sessions/[id]/**/route.ts`, `lib/server/{access,sessions}.ts`)와 같다.
 //!
 //! 막는 검사다. 판정마다 "막는 쪽인지 여는 쪽인지"를 적는다.
 //! - 권한(`authorize`, `auth::can_manage`): **여는 쪽(허용 목록)**. 사용자 이름이 만든 사람과 정확히 같거나 관리자일 때만, 또는 인증을 끈 모드에서만 연다. 설정을 읽지 못하면 닫는다(501).
@@ -89,12 +90,15 @@ fn authorize(engine: &Engine, id: &str, user: &str, policy: &ManagePolicy) -> Re
     Err(error_json(403, &message))
 }
 
-/// `requireSession(id)`가 던지는 오류: 보관 세션은 409, 없으면 404. 이 엔진에는 살아 있는 세션이 없으므로 성공이 없다
+/// 이 프로세스가 만든 살아 있는 세션을 바꾸는 요청의 501 글(아무것도 바꾸지 않았다)
+const LIVE_NOT_MOVED: &str = "이 프로세스가 만든 세션의 이름 바꾸기·멈추기·지우기는 이 엔진이 아직 옮기지 않아 아무것도 바꾸지 않았습니다";
+
+/// `requireSession(id)`가 던지는 오류: 보관 세션은 409, 없으면 404. 이 프로세스가 만든 살아 있는 세션은 Node가 성공(200)하는 자리라 501이다(바꾸지 않는다)
 fn require_session_error(engine: &Engine, id: &str) -> Response {
-    if engine.contains(id) {
-        error_json(409, STOPPED)
-    } else {
-        error_json(404, NOT_FOUND)
+    match engine.get(id) {
+        Some(entry) if entry.is_created_here() => not_implemented(LIVE_NOT_MOVED),
+        Some(_) => error_json(409, STOPPED),
+        None => error_json(404, NOT_FOUND),
     }
 }
 
@@ -207,6 +211,8 @@ pub async fn delete(shared: &Shared, env: &Env, root: &Path, id: &str, user: &st
             return response;
         }
         match engine.get(id) {
+            // 살아 있는 세션을 지우거나 멈추는 일은 옮기지 않았다(Node는 멈춰야 지우므로 409로 답할 수 있는 자리라 어느 쪽이든 모른다)
+            Some(entry) if entry.is_created_here() => return not_implemented(LIVE_NOT_MOVED),
             Some(entry) => entry.session_lock(),
             None => return error_json(404, NOT_FOUND),
         }

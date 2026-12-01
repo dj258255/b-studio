@@ -12,6 +12,7 @@
 //! - `mutate`·`trust`: 보관 세션 이름 바꾸기·멈추기·지우기와 claude 신뢰 기록 확인(ADR-257)
 //! - `trust_write`: 세션 폴더를 claude 폴더 신뢰에 적고 이 호출이 적은 것만 거두는 모듈. 어디에도 잇지 않는다(ADR-262)
 //! - `create`·`projects`: 세션 만들기(`POST /api/sessions`)의 거절 갈래와 프로젝트 찾기. 만들기가 시작될 자리에서 501(ADR-258)
+//! - `create_run`: 세션 만들기의 성공 길(좁은 대상만, 단계·되돌리기는 `bstudio_session::create::run_create`, ADR-263)
 //! - `workdir`·`workdir_files`: 세션 폴더 만들기와 작업 복사본 준비, 그 되돌리기. 어디에도 잇지 않는다(ADR-259)
 //! - `create_reads`·`backend_ready`: 세션 만들기의 읽기만 하는 단계(모델 기본값·서비스 선택·저장소 설명·git 기억·스냅샷·저장 본문)와 `claude auth status` 확인. 어디에도 잇지 않는다(ADR-261)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
@@ -20,6 +21,7 @@ pub mod backend_ready;
 pub mod cleanup;
 pub mod create;
 pub mod create_reads;
+pub mod create_run;
 pub mod json_out;
 pub mod local_token;
 pub mod mutate;

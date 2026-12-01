@@ -21,12 +21,15 @@ use axum::body::Body;
 use axum::http::header::{HeaderMap, CACHE_CONTROL, CONNECTION, CONTENT_TYPE};
 use axum::http::{HeaderName, HeaderValue, Method, Uri};
 use axum::response::Response;
+use bstudio_session::registry::Registry;
 use hyper::body::{Body as HttpBody, Bytes, Frame};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::sync::OnceCell;
 use tokio::time::{interval_at, Instant, Interval, MissedTickBehavior};
 
 use super::cleanup::{self, CleanupConfig};
+use super::sandbox_create::{process_env, SandboxConfig};
+use super::shutdown::{Shutdown, ShutdownSession};
 use super::{create, mutate};
 use super::{to_json, Cleanup, Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
 use crate::auth::{self, Env};
@@ -51,7 +54,7 @@ const PING_EVERY: Duration = Duration::from_secs(15);
 /// 표는 정리 작업이 뒤에서 고친다(스냅샷의 `error`, 저장 상태). 잠금은 짧게만 잡고 잠금을 든 채 기다리지 않는다
 pub(super) type Shared = Arc<Mutex<Engine>>;
 
-enum State {
+pub(super) enum State {
     Ready(Shared),
     /// 정리를 실행할 수 없어 세션 라우트를 답하지 않는다. 본문에 실을 까닭
     Refused(String),
@@ -71,6 +74,14 @@ pub struct EngineApp {
     ping_every: Duration,
     /// 시험용: 정리가 부르는 docker 실행 파일(없으면 `PATH`의 `docker`)
     docker_bin: Option<String>,
+    /// 시험용: git 실행 파일(없으면 `PATH`의 `git`)
+    git_bin: Option<String>,
+    /// 시험용: 자식 프로세스(claude·docker·git)가 보는 프로세스 환경(없으면 이 프로세스의 환경). `Env`가 읽는 이름에 `PATH`·`HOME`이 없어 따로 둔다
+    process_env: Option<Vec<(String, String)>>,
+    /// 이 프로세스가 만든 살아 있는 세션의 등록(`registerSession`, ADR-263). 폴더 점유·이어받기 판정이 읽는다
+    registry: Arc<Registry>,
+    /// 종료 정리를 한 번만 하게 하는 손잡이(Node의 `cleaning`)
+    shutdown: Shutdown,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -191,7 +202,19 @@ fn recover(dir: &Path, env: &Env) -> Recovered {
 
 impl EngineApp {
     pub fn new(sessions_dir: PathBuf, env: Env) -> Self {
-        EngineApp { sessions_dir, env, state: OnceCell::new(), recoveries: AtomicUsize::new(0), cleanup_tasks: Mutex::new(Vec::new()), ping_every: PING_EVERY, docker_bin: None }
+        EngineApp {
+            sessions_dir,
+            env,
+            state: OnceCell::new(),
+            recoveries: AtomicUsize::new(0),
+            cleanup_tasks: Mutex::new(Vec::new()),
+            ping_every: PING_EVERY,
+            docker_bin: None,
+            git_bin: None,
+            process_env: None,
+            registry: Arc::new(Registry::new()),
+            shutdown: Shutdown::new(),
+        }
     }
 
     /// 시험용: 연결을 열어 두는 동안 주석 줄을 보내는 간격
@@ -204,6 +227,74 @@ impl EngineApp {
     pub fn with_docker_bin(mut self, docker_bin: &str) -> Self {
         self.docker_bin = Some(docker_bin.to_owned());
         self
+    }
+
+    /// 시험용: git 실행 파일
+    pub fn with_git_bin(mut self, git_bin: &str) -> Self {
+        self.git_bin = Some(git_bin.to_owned());
+        self
+    }
+
+    /// 시험용: 자식 프로세스가 보는 프로세스 환경. 시험이 진짜 `claude`·docker·git을 찾지 못하게 `PATH`를 정한다
+    pub fn with_process_env(mut self, pairs: Vec<(String, String)>) -> Self {
+        self.process_env = Some(pairs);
+        self
+    }
+
+    pub(super) fn git_bin(&self) -> &str {
+        self.git_bin.as_deref().unwrap_or("git")
+    }
+
+    /// 자식 프로세스가 보는 프로세스 환경(`process.env`)
+    pub(super) fn process_env(&self) -> Vec<(String, String)> {
+        self.process_env.clone().unwrap_or_else(process_env)
+    }
+
+    pub(super) fn sessions_dir(&self) -> &Path {
+        &self.sessions_dir
+    }
+
+    pub(super) fn registry(&self) -> &Arc<Registry> {
+        &self.registry
+    }
+
+    /// 샌드박스 만들기·되돌리기·종료 정리가 읽는 설정. Node와 같은 자리를 가리킨다고 확신할 수 없으면 까닭을 돌려준다(만들지도 치우지도 않는다)
+    pub(super) fn sandbox_config(&self) -> Result<SandboxConfig, String> {
+        let config = SandboxConfig::from_env(&self.env, self.process_env())?;
+        Ok(match &self.docker_bin {
+            Some(docker_bin) => config.with_docker_bin(docker_bin),
+            None => config,
+        })
+    }
+
+    /// 서버가 종료 신호를 받았을 때(`registerCleanup`): 이 프로세스가 만든 세션의 샌드박스를 치우는 명령을 띄운다(기다리지 않는다, ADR-263).
+    /// 세션 저장은 만들 때 끝났고 그 뒤 바뀐 것이 없어(바꾸는 라우트는 501이다) 저장 파일을 다시 쓰지 않는다.
+    /// 한 번만 한다(두 번째 신호는 아무것도 하지 않는다). 아직 한 번도 세션을 만들지 않았으면 할 일이 없다
+    pub fn shutdown(&self) {
+        let Some(state) = self.state.get() else { return };
+        let State::Ready(shared) = &**state else { return };
+        let sessions: Vec<ShutdownSession> = locked(shared)
+            .entries()
+            .filter_map(|entry| {
+                let meta = entry.live_meta()?;
+                let status = entry.view()?.status().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default();
+                Some(ShutdownSession { session_id: entry.id().to_owned(), sandbox_id: meta.sandbox_id.clone(), status })
+            })
+            .collect();
+        if sessions.is_empty() {
+            return;
+        }
+        let config = match self.sandbox_config() {
+            Ok(config) => config,
+            Err(reason) => {
+                eprintln!("[b-studio] 종료 신호를 받았으나 샌드박스를 치우는 설정을 Node와 같게 읽을 수 없어 치우지 않았습니다: {reason}");
+                return;
+            }
+        };
+        let report = self.shutdown.run(&config, &sessions);
+        for (id, reason) in &report.skipped {
+            eprintln!("[b-studio] 종료할 때 세션을 정리하지 못했습니다 {id}: {reason}");
+        }
     }
 
     /// 지금까지 저장 폴더를 읽어 복구한 횟수(시험용). 첫 세션 요청 때 한 번만이어야 한다
@@ -221,7 +312,7 @@ impl EngineApp {
 
     /// 복구는 프로세스마다 한 번이다(`recoverSessions`의 `store.recovery ??=`). 동시에 온 첫 요청들은 같은 복구를 기다린다.
     /// 치울 것은 표에 올린 뒤 따로 걸고 기다리지 않는다: 첫 응답은 정리가 끝나기 전의 모습("정리하는 중")일 수 있다
-    async fn state(&self) -> Arc<State> {
+    pub(super) async fn state(&self) -> Arc<State> {
         self.state
             .get_or_init(|| async {
                 self.recoveries.fetch_add(1, Ordering::SeqCst);
@@ -250,7 +341,7 @@ impl EngineApp {
         }
     }
 
-    pub async fn handle(&self, access: Access, method: &Method, uri: &Uri, headers: &HeaderMap, body: Body) -> Response {
+    pub async fn handle(self: &Arc<Self>, access: Access, method: &Method, uri: &Uri, headers: &HeaderMap, body: Body) -> Response {
         // 읽기 라우트는 GET뿐이고 본문이 있을 수 있는 요청은 받지 않는다(Node는 GET 본문을 읽지 않아 연결을 다르게 다룬다).
         // 바꾸는 라우트는 본문을 상한까지 읽는다(Node도 본문을 쓰지 않는 DELETE·POST에서 읽는다)
         let route = match classify(method, uri.path()) {
@@ -302,7 +393,7 @@ impl EngineApp {
                 }
             }
             Route::Create => {
-                let _user = match Self::open_for(&access) {
+                let user = match Self::open_for(&access) {
                     Ok(user) => user,
                     Err(response) => return response,
                 };
@@ -311,7 +402,7 @@ impl EngineApp {
                     Ok(body) => body,
                     Err(response) => return response,
                 };
-                create::handle(self, headers, body).await
+                create::handle(self, headers, body, user).await
             }
             Route::Other => not_implemented("이 엔진은 아직 이 경로나 메서드를 처리하지 않습니다"),
         }

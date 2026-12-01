@@ -237,6 +237,18 @@ fn check_request(request: &WorkdirRequest) -> Result<(String, Option<String>), W
     }
 }
 
+/// 아무것도 만들기 전에 이 요청을 Node와 같게 할 수 있는지만 본다(디스크를 읽기만 한다). 세션 폴더 자리를 돌려준다. 아니면 `Unknown`(만들지 않았다)
+pub fn precheck(request: &WorkdirRequest<'_>) -> Result<String, WorkdirFailure> {
+    check_request(request).map(|(home, _)| home)
+}
+
+/// 세션 폴더가 **이미 만들어진 뒤**(`bstudio_session::create::run_create`의 `make_home`)의 작업 복사본 준비. 세션 폴더를 만들지도 지우지도 않는다:
+/// 실패하면 부르는 쪽(`run_create`)이 이 호출이 만든 세션 폴더를 되돌린다. 입력 확인(`precheck`)은 여기서도 다시 한다
+pub async fn prepare_in_made_home(request: &WorkdirRequest<'_>) -> Result<Prepared, WorkdirFailure> {
+    let (home, _) = check_request(request)?;
+    prepare_inside(request, &home).await
+}
+
 /// 세션 폴더를 만들고 작업 복사본을 준비한다. 실패하면 이 호출이 만든 세션 폴더를 지우고 원래 오류를 돌려준다.
 /// 세션 폴더가 이미 있으면(다른 세션의 폴더일 수 있다) 만들지 않고 건드리지 않는다(500)
 pub async fn prepare_workdir(request: WorkdirRequest<'_>) -> Result<Prepared, WorkdirFailure> {
