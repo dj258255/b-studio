@@ -30,7 +30,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 13] = [
+const ENV_KEYS: [&str; 17] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -45,6 +45,11 @@ const ENV_KEYS: [&str; 13] = [
     "XDG_CONFIG_HOME",
     "B_STUDIO_MODE",
     "B_STUDIO_BACKENDS",
+    // 엔진 모드(--engine rust)가 읽는다: 세션 저장 폴더, /api/health의 terminal·experimental
+    "B_STUDIO_SESSIONS_DIR",
+    "B_STUDIO_EXPERIMENTAL",
+    "B_STUDIO_TERMINAL",
+    "B_STUDIO_SERVER_TERMINAL",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
@@ -300,6 +305,15 @@ fn config_error(message: impl Into<String>) -> ConfigError {
 /// 인증을 끈 모드(`authConfig().mode === 'none'`, 곧 `localFolderAllowed()`)인가. 설정이 틀렸거나 판단할 수 없으면 None
 pub fn auth_is_none(env: &Env) -> Option<bool> {
     auth_config(env).ok().map(|config| config.mode == Mode::None)
+}
+
+/// 인증 방식 이름("none"·"token"·"proxy"). 설정이 틀려 `authConfig`가 던지는 입력이면 None(Node의 `/api/health`가 `authMode = undefined`로 읽는 자리)
+pub fn auth_mode_name(env: &Env) -> Option<&'static str> {
+    auth_config(env).ok().map(|config| match config.mode {
+        Mode::None => "none",
+        Mode::Token => "token",
+        Mode::Proxy => "proxy",
+    })
 }
 
 /// `authConfig(env)`. 설정이 틀리면 인증이 조용히 꺼지지 않도록 오류를 돌려준다
@@ -670,7 +684,7 @@ pub fn path_resolve(input: &str, cwd: &str) -> String {
     format!("/{}", stack.join("/"))
 }
 
-fn home_dir(env: &Env) -> Option<String> {
+pub(crate) fn home_dir(env: &Env) -> Option<String> {
     // libuv의 uv_os_homedir: HOME이 있으면(빈 값이어도) 그것, 없으면 passwd
     if let Some(home) = env.get("HOME") {
         return Some(home.to_string());
