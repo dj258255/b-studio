@@ -1,0 +1,104 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "세션 터미널은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 화면에서만 씁니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"terminal\":true}",
+      "status": 403,
+      "step": "허용한 다른 이름으로 온 터미널 요청: 403(본문이 틀려도 접근이 앞이다)"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 화면에서만 씁니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"x\",\"terminal\":true}",
+      "status": 403,
+      "step": "허용한 다른 이름으로 온 터미널 요청(올바른 본문): 403"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{}",
+      "status": 400,
+      "step": "허용한 다른 이름이어도 터미널이 아니면 접근 검사를 하지 않는다(본문 400)"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"terminal\":true}",
+      "status": 400,
+      "step": "이 컴퓨터 주소의 터미널 요청: 본문 검사로 간다"
+    },
+    {
+      "body": {
+        "error": "터미널로 보낼 수 없는 서버입니다. 세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"x\",\"terminal\":true}",
+      "status": 400,
+      "step": "컨테이너 방식인데 실험 기능이 꺼져 있다: route 형식이 맞으면 400"
+    },
+    {
+      "body": {
+        "error": "규칙이나 직접 고름으로 보낼 때는 request(첫 요청)가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"\",\"terminal\":true}",
+      "status": 400,
+      "step": "형식 검사가 터미널을 쓸 수 있는지보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "터미널로 보낼 수 없는 서버입니다. 세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"x\",\"terminal\":true}",
+      "status": 400,
+      "step": "터미널을 쓸 수 있는지가 프로젝트 찾기보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "첫 요청은 세션 터미널로만 보냅니다(terminal: true를 함께 보내세요). 채팅식 실행은 지원하지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"x\"}",
+      "status": 400,
+      "step": "route는 있고 terminal이 없다"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

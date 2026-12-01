@@ -1,0 +1,500 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "route는 rules나 direct여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"random\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "route가 모르는 글자"
+    },
+    {
+      "body": {
+        "error": "route는 rules나 direct여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":null,\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "route가 null"
+    },
+    {
+      "body": {
+        "error": "route는 rules나 direct여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":5,\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "route가 숫자"
+    },
+    {
+      "body": {
+        "error": "규칙으로 고를 때는 backend·model·accountId를 함께 보내지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"rules\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "규칙과 backend를 함께"
+    },
+    {
+      "body": {
+        "error": "규칙으로 고를 때는 backend·model·accountId를 함께 보내지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"rules\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"model\":\"sonnet\"}",
+      "status": 400,
+      "step": "규칙과 model을 함께"
+    },
+    {
+      "body": {
+        "error": "규칙으로 고를 때는 backend·model·accountId를 함께 보내지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"rules\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"modelId\":\"sonnet\"}",
+      "status": 400,
+      "step": "규칙과 modelId를 함께"
+    },
+    {
+      "body": {
+        "error": "규칙으로 고를 때는 backend·model·accountId를 함께 보내지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"rules\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"accountId\":\"claude-code\"}",
+      "status": 400,
+      "step": "규칙과 accountId를 함께"
+    },
+    {
+      "body": {
+        "error": "규칙으로 고를 때는 backend·model·accountId를 함께 보내지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"rules\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"model\":null}",
+      "status": 400,
+      "step": "규칙과 model:null도 함께로 센다"
+    },
+    {
+      "body": {
+        "error": "직접 고를 때는 backend가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "직접 고르는데 backend 없음"
+    },
+    {
+      "body": {
+        "error": "직접 고를 때는 backend가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "직접 고르는데 backend가 빈 글자"
+    },
+    {
+      "body": {
+        "error": "직접 고를 때는 backend가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":5,\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "직접 고르는데 backend가 숫자"
+    },
+    {
+      "body": {
+        "error": "model은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"model\":5}",
+      "status": 400,
+      "step": "직접 고르는데 model이 숫자"
+    },
+    {
+      "body": {
+        "error": "model은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"model\":null}",
+      "status": 400,
+      "step": "직접 고르는데 model이 null"
+    },
+    {
+      "body": {
+        "error": "직접 고를 때는 modelId 대신 model을 씁니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"modelId\":\"sonnet\"}",
+      "status": 400,
+      "step": "직접 고르는데 modelId를 보냄"
+    },
+    {
+      "body": {
+        "error": "규칙이나 직접 고름으로 보낼 때는 request(첫 요청)가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"terminal\":true}",
+      "status": 400,
+      "step": "request가 없음"
+    },
+    {
+      "body": {
+        "error": "규칙이나 직접 고름으로 보낼 때는 request(첫 요청)가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"\",\"terminal\":true}",
+      "status": 400,
+      "step": "request가 빈 글자"
+    },
+    {
+      "body": {
+        "error": "규칙이나 직접 고름으로 보낼 때는 request(첫 요청)가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\" \\t\\n  ﻿\",\"terminal\":true}",
+      "status": 400,
+      "step": "request가 공백뿐"
+    },
+    {
+      "body": {
+        "error": "규칙이나 직접 고름으로 보낼 때는 request(첫 요청)가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":5,\"terminal\":true}",
+      "status": 400,
+      "step": "request가 숫자"
+    },
+    {
+      "body": {
+        "error": "intent는 build나 ask여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"intent\":\"plan\"}",
+      "status": 400,
+      "step": "intent가 모르는 글자"
+    },
+    {
+      "body": {
+        "error": "intent는 build나 ask여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"intent\":5}",
+      "status": 400,
+      "step": "intent가 숫자"
+    },
+    {
+      "body": {
+        "error": "terminal은 true만 받습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":false}",
+      "status": 400,
+      "step": "terminal이 false"
+    },
+    {
+      "body": {
+        "error": "terminal은 true만 받습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":null}",
+      "status": 400,
+      "step": "terminal이 null"
+    },
+    {
+      "body": {
+        "error": "terminal은 true만 받습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":\"true\"}",
+      "status": 400,
+      "step": "terminal이 글자"
+    },
+    {
+      "body": {
+        "error": "allowCheckChanges는 true나 false여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"allowCheckChanges\":\"yes\"}",
+      "status": 400,
+      "step": "allowCheckChanges가 글자"
+    },
+    {
+      "body": {
+        "error": "allowCheckChanges는 true나 false여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"allowCheckChanges\":null}",
+      "status": 400,
+      "step": "allowCheckChanges가 null"
+    },
+    {
+      "body": {
+        "error": "allowCheckChanges는 true나 false여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"allowCheckChanges\":1}",
+      "status": 400,
+      "step": "allowCheckChanges가 숫자"
+    },
+    {
+      "body": {
+        "error": "첫 요청은 세션 터미널로만 보냅니다(terminal: true를 함께 보내세요). 채팅식 실행은 지원하지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\"}",
+      "status": 400,
+      "step": "terminal이 없음(route는 터미널로만 보낸다)"
+    },
+    {
+      "body": {
+        "error": "allowCheckChanges는 true나 false여야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"allowCheckChanges\":\"yes\"}",
+      "status": 400,
+      "step": "terminal이 없고 allowCheckChanges도 틀림: 형식이 앞이다"
+    },
+    {
+      "body": {
+        "error": "규칙이나 직접 고름으로 보낼 때는 request(첫 요청)가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"\",\"terminal\":true,\"intent\":\"plan\"}",
+      "status": 400,
+      "step": "request 검사가 intent 검사보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":5,\"route\":\"random\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "projectId 검사가 route 검사보다 앞이다(projectId가 숫자)"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":5,\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "projectId가 숫자"
+    },
+    {
+      "body": {
+        "error": "accountId는 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"accountId\":5}",
+      "status": 400,
+      "step": "accountId가 숫자"
+    },
+    {
+      "body": {
+        "error": "workspace는 copy나 local이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true,\"workspace\":\"remote\"}",
+      "status": 400,
+      "step": "workspace가 틀림"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 404,
+      "step": "없는 프로젝트(직접)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"route\":\"rules\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 404,
+      "step": "없는 프로젝트(규칙)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 404,
+      "step": "없는 프로젝트와 허용하지 않는 백엔드: 프로젝트가 앞이다"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "찾은 프로젝트 + 허용 목록 밖 백엔드"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): nope"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"nope\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "찾은 프로젝트 + 모르는 백엔드"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): demo"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"demo\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "찾은 프로젝트 + demo"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): Claude-Code"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"Claude-Code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "찾은 프로젝트 + 대소문자가 다른 백엔드"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS):  claude-code"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\" claude-code\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "찾은 프로젝트 + 앞뒤 공백이 있는 백엔드"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): \"\\\u0001"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"\\\"\\\\\\u0001\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "글에 싣는 백엔드: 따옴표·역슬래시·제어 글자"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): 백엔드😀"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"백엔드😀\",\"request\":\"버튼을 만들어 주세요\",\"terminal\":true}",
+      "status": 400,
+      "step": "글에 싣는 백엔드: 한글과 이모지"
+    },
+    {
+      "body": {
+        "error": "terminal은 route(rules·direct)와 함께만 받습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"terminal\":true}",
+      "status": 400,
+      "step": "route도 없고 terminal만 true"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

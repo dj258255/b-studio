@@ -27,7 +27,7 @@ use tokio::sync::OnceCell;
 use tokio::time::{interval_at, Instant, Interval, MissedTickBehavior};
 
 use super::cleanup::{self, CleanupConfig};
-use super::mutate;
+use super::{create, mutate};
 use super::{to_json, Cleanup, Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
 use crate::auth::{self, Env};
 use crate::routes::has_body;
@@ -103,6 +103,8 @@ enum Route<'a> {
     Stop(&'a str),
     /// `POST /api/sessions/:id/delete`
     Delete(&'a str),
+    /// `POST /api/sessions`(세션 만들기, ADR-258): 거절하는 갈래만 답하고 만들기가 시작될 자리에서 501
+    Create,
     Other,
 }
 
@@ -117,6 +119,7 @@ fn classify<'a>(method: &Method, path: &'a str) -> Route<'a> {
         return match (method, path) {
             (&Method::GET, "/api/health") => Route::Health,
             (&Method::GET, "/api/sessions") => Route::List,
+            (&Method::POST, "/api/sessions") => Route::Create,
             _ => Route::Other,
         };
     };
@@ -298,7 +301,32 @@ impl EngineApp {
                     _ => unreachable!(),
                 }
             }
+            Route::Create => {
+                let _user = match Self::open_for(&access) {
+                    Ok(user) => user,
+                    Err(response) => return response,
+                };
+                // 413은 라우트보다 앞이다(앞단의 거절 → 413 → 라우트). 선언한 길이는 읽기 전에 본다
+                let body = match mutate::read_body(headers, body).await {
+                    Ok(body) => body,
+                    Err(response) => return response,
+                };
+                create::handle(self, headers, body).await
+            }
             Route::Other => not_implemented("이 엔진은 아직 이 경로나 메서드를 처리하지 않습니다"),
+        }
+    }
+
+    /// 요청이 읽는 환경 변수(`create`가 쓴다)
+    pub(super) fn env(&self) -> &Env {
+        &self.env
+    }
+
+    /// 복구한 결과 정리를 실행할 수 없어 세션 라우트를 답하지 않는 상태면 그 까닭. 복구가 아직이면 이 호출이 복구한다(`recoverSessions`를 부르는 자리)
+    pub(super) async fn refusal(&self) -> Option<String> {
+        match &*self.state().await {
+            State::Refused(reason) => Some(reason.clone()),
+            State::Ready(_) => None,
         }
     }
 
@@ -395,7 +423,7 @@ impl HttpBody for EventStream {
 // ───────────────────────── /api/health의 terminal·experimental ─────────────────────────
 
 /// `experimentalEnabled(env)`: `B_STUDIO_EXPERIMENTAL`을 자르고 소문자로 바꿔 1·true·on이면 켠다
-fn experimental_enabled(env: &Env) -> bool {
+pub(super) fn experimental_enabled(env: &Env) -> bool {
     matches!(env.get("B_STUDIO_EXPERIMENTAL").map(|v| auth::js_trim(v).to_lowercase()).as_deref(), Some("1" | "true" | "on"))
 }
 

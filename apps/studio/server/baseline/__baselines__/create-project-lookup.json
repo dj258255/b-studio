@@ -1,0 +1,588 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "기본 프로젝트(demo)"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid-two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "예제 폴더의 다른 프로젝트"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "없는 프로젝트"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"noyaml\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "studio.yaml이 없는 폴더"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"broken\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "문법이 틀린 studio.yaml"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"badshape\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "스키마가 틀린 studio.yaml"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"nocompose\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "compose 파일이 없는 폴더(목록에 들지 않는다)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"mixed\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "폴더 이름의 대소문자가 id와 다르다"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"Mixed\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "대문자 id"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"linked\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "링크인 폴더"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"afile\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "파일"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"reg-good\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "등록부의 프로젝트"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"reg-bad\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "등록부의 읽히지 않는 프로젝트"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"reg-empty\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "등록부의 빈 폴더"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"reg-missing\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "등록부의 없는 폴더"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"reg-dup-bad-first\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "같은 id가 둘이고 첫 항목이 읽히지 않는다"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"reg-dup-good-first\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "같은 id가 둘이고 첫 항목이 읽힌다"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"noyaml\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "예제 폴더가 프로젝트가 아니면 등록부가 쓰인다"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"broken\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "예제 폴더에 읽히지 않는 설정이 있으면 등록부도 건너뛴다"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"linked\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "링크인 예제 폴더 대신 등록부가 쓰인다"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"Reg-Upper\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "꼴이 틀린 등록부 항목(대문자 id)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"reg-nopath\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "꼴이 틀린 등록부 항목(경로 없음)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"../valid-two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"../valid-two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid-two/\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid-two/\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"/valid-two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"/valid-two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"./valid-two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"./valid-two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid-two/..\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid-two/..\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"..\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"..\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\".\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \".\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\" \",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \" \""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid-two \",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid-two \""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\" valid-two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \" valid-two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"VALID-TWO\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"VALID-TWO\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"-valid\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"-valid\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid\\ntwo\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid\\ntwo\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid-two\\n\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid-two\\n\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid\\u0000two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid\\u0000two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"%76alid-two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"%76alid-two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid%2Ftwo\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid%2Ftwo\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid\\\\two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid\\\\two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"가\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"가\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid-two​\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid-two​\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"ｖalid-two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"ｖalid-two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"/tmp/projects/valid-two\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"/tmp/projects/valid-two\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"~\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"~\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid-two#\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid-two#\""
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"valid-two?x=1\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "id 꼴: \"valid-two?x=1\""
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":5,\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "id가 숫자"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\"}",
+      "status": 404,
+      "step": "일반 세션 만들기도 같은 404(없는 프로젝트)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"../valid-two\"}",
+      "status": 404,
+      "step": "일반 세션 만들기: 경로를 가리키는 id"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"broken\"}",
+      "status": 404,
+      "step": "일반 세션 만들기: 읽히지 않는 프로젝트"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

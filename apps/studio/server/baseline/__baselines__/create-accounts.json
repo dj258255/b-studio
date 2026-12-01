@@ -1,0 +1,225 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"acct-11111111\",\"backend\":\"codex\"}",
+      "status": 404,
+      "step": "codex 계정을 codex로(프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "업무 \"A\" 계정은 codex의 계정입니다(고른 AI: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"acct-11111111\"}",
+      "status": 400,
+      "step": "codex 계정을 서버 모드(claude-code)로: 다른 CLI"
+    },
+    {
+      "body": {
+        "error": "개인 계정은 claude-code의 계정입니다(고른 AI: codex)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"acct-22222222\",\"backend\":\"codex\"}",
+      "status": 400,
+      "step": "claude-code 계정을 codex로: 다른 CLI"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"acct-22222222\",\"backend\":\"claude-code\"}",
+      "status": 404,
+      "step": "claude-code 계정을 claude-code로"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"claude-code\"}",
+      "status": 404,
+      "step": "이름을 붙인 기본 계정을 claude-code로"
+    },
+    {
+      "body": {
+        "error": "내 Claude 계정은 claude-code의 계정입니다(고른 AI: codex)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"claude-code\",\"backend\":\"codex\"}",
+      "status": 400,
+      "step": "이름을 붙인 기본 계정을 codex로: 글에 붙인 이름"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"codex\",\"backend\":\"codex\"}",
+      "status": 404,
+      "step": "파일에 없는 기본 계정 codex를 codex로"
+    },
+    {
+      "body": {
+        "error": "기본 계정은 codex의 계정입니다(고른 AI: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"codex\"}",
+      "status": 400,
+      "step": "파일에 없는 기본 계정 codex를 claude-code로: 글에 기본"
+    },
+    {
+      "body": {
+        "error": "기본 계정은 gemini의 계정입니다(고른 AI: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"gemini\"}",
+      "status": 400,
+      "step": "기본 계정 gemini(허용하지 않는 백엔드지만 계정은 있다)를 claude-code로"
+    },
+    {
+      "body": {
+        "error": "계정이 목록에 없습니다: acct-99999999"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"acct-99999999\"}",
+      "status": 400,
+      "step": "목록에 없는 계정"
+    },
+    {
+      "body": {
+        "error": "계정이 목록에 없습니다: Bad ID"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"Bad ID\"}",
+      "status": 400,
+      "step": "꼴이 틀린 id(공백·대문자)"
+    },
+    {
+      "body": {
+        "error": "계정이 목록에 없습니다: abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+      "status": 400,
+      "step": "꼴이 틀린 id(41자)"
+    },
+    {
+      "body": {
+        "error": "계정이 목록에 없습니다: abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+      "status": 400,
+      "step": "꼴이 맞는 id(40자)는 목록에 없을 뿐"
+    },
+    {
+      "body": {
+        "error": "계정이 목록에 없습니다: \"\\\u0001"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"\\\"\\\\\\u0001\"}",
+      "status": 400,
+      "step": "글에 싣는 id: 따옴표·역슬래시·제어 글자"
+    },
+    {
+      "body": {
+        "error": "계정이 목록에 없습니다: 계정😀"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"계정😀\"}",
+      "status": 400,
+      "step": "글에 싣는 id: 한글과 이모지"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"\"}",
+      "status": 404,
+      "step": "빈 id는 넘기지 않은 것과 같다(프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "accountId는 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":null}",
+      "status": 400,
+      "step": "null이면 거절"
+    },
+    {
+      "body": {
+        "error": "계정이 목록에 없습니다: acct-99999999"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"acct-99999999\"}",
+      "status": 400,
+      "step": "계정 거절이 프로젝트 404보다 앞이다(찾는 프로젝트가 없어도)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"route\":\"direct\",\"backend\":\"codex\",\"accountId\":\"acct-99999999\",\"request\":\"x\",\"terminal\":true}",
+      "status": 404,
+      "step": "규칙으로 고르는 요청에서는 프로젝트가 먼저다(계정은 AI 로그인 확인 때 본다)"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

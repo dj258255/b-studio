@@ -1,0 +1,82 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "gemini: Gemini 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "Gemini는 실험 기능이 필요하다"
+    },
+    {
+      "body": {
+        "error": "opencode: OpenCode 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"opencode\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "OpenCode는 실험 기능이 필요하다"
+    },
+    {
+      "body": {
+        "error": "commandcode: Command Code 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"commandcode\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "Command Code는 실험 기능이 필요하다"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): demo"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"demo\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "허용 목록 밖: demo"
+    },
+    {
+      "body": {
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): api"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"api\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 400,
+      "step": "허용 목록 밖: api"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"route\":\"direct\",\"backend\":\"gemini\",\"request\":\"확인\",\"terminal\":true}",
+      "status": 404,
+      "step": "없는 프로젝트가 먼저다"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

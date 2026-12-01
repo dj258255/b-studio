@@ -1,0 +1,93 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: api (쓸 수 있는 백엔드: claude-code, codex, gemini)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"api\"}",
+      "status": 400,
+      "step": "허용 목록 밖 백엔드(글에 허용 목록)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"codex\"}",
+      "status": 404,
+      "step": "허용한 codex(프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"gemini\"}",
+      "status": 404,
+      "step": "허용한 gemini"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"claude-code\"}",
+      "status": 404,
+      "step": "서버 모드"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: demo (쓸 수 있는 백엔드: claude-code, codex, gemini)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"demo\"}",
+      "status": 400,
+      "step": "demo는 거절"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: Codex (쓸 수 있는 백엔드: claude-code, codex, gemini)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"Codex\"}",
+      "status": 400,
+      "step": "대소문자가 다르면 거절"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다:  codex (쓸 수 있는 백엔드: claude-code, codex, gemini)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\" codex\"}",
+      "status": 400,
+      "step": "앞뒤 공백이 있으면 거절"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

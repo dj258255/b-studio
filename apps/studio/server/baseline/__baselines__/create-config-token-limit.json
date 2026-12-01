@@ -1,0 +1,49 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "B_STUDIO_SESSION_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값:  0_0 )"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\"}",
+      "status": 500,
+      "step": "한도 설정이 틀림(프로젝트가 없어도 500)"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: gemini (쓸 수 있는 백엔드: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"backend\":\"gemini\"}",
+      "status": 400,
+      "step": "백엔드 거절이 설정 거절보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{}",
+      "status": 400,
+      "step": "본문 거절이 설정 거절보다 앞이다"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}
