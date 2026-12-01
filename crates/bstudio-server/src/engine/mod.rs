@@ -6,10 +6,12 @@
 //! 구성
 //! - `table`: 세션 표(살아 있는 세션과 보관 세션)
 //! - `recover`: 저장 폴더를 읽어 표를 채우는 복구의 순수 부분. 샌드박스·터미널 치우기는 하지 않고 "치울 것 목록"으로 돌려준다
+//! - `cleanup`: 그 "치울 것"을 Node와 같은 순서·조건으로 실행한다(샌드박스 → 터미널 찌꺼기, 성공했을 때만 저장 파일 다시 쓰기, ADR-256)
 //! - `read`: 목록·스냅샷·되감기 열
 //! - `snapshot`: 스냅샷을 JSON 값으로 들고 엔진이 읽는 필드를 보기로 꺼낸다. 보관 스냅샷(`archivedSnapshot`)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
+pub mod cleanup;
 pub mod json_out;
 pub mod local_token;
 pub mod read;

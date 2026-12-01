@@ -2,10 +2,13 @@
 //!
 //! 두 표는 `Map`처럼 넣은 순서를 지킨다(목록은 살아 있는 세션 다음에 보관 세션이고, 같은 `updatedAt`이면 이 순서가 남는다).
 
-use bstudio_guard::js_json::JsValue;
+use bstudio_guard::js_json::{JsObject, JsValue};
+use bstudio_session::store::{build_session_bytes, session_file};
 use bstudio_session::SessionRecord;
 use std::path::{Path, PathBuf};
+use tokio::sync::mpsc::UnboundedSender;
 
+use super::json_out;
 use super::snapshot::SnapshotView;
 
 /// 표의 세션 하나
@@ -19,17 +22,19 @@ pub struct Entry {
     record: SessionRecord,
     /// 보관 세션이 읽은 저장 상태에서 `history`를 뺀 것(`entry.data`). 뒤 조각(이어받기·지우기·저장)이 쓴다
     data: Option<JsValue>,
+    /// 이벤트를 듣는 쪽(`listeners`). 되감기 뒤에 생기는 이벤트를 `JSON.stringify(event)` 글자로 받는다
+    listeners: Vec<UnboundedSender<String>>,
 }
 
 impl Entry {
     /// 살아 있는 세션. 스냅샷은 객체이고 `id`가 글자여야 한다
     pub fn live(snapshot: JsValue, record: SessionRecord, updated_at: String) -> Option<Self> {
         let id = SnapshotView::new(&snapshot)?.id()?.to_owned();
-        Some(Self { id, home: None, snapshot, updated_at: Some(JsValue::Str(updated_at)), record, data: None })
+        Some(Self { id, home: None, snapshot, updated_at: Some(JsValue::Str(updated_at)), record, data: None, listeners: Vec::new() })
     }
 
     pub(super) fn archived(id: String, home: PathBuf, snapshot: JsValue, data: JsValue, updated_at: Option<JsValue>, record: SessionRecord) -> Self {
-        Self { id, home: Some(home), snapshot, updated_at, record, data: Some(data) }
+        Self { id, home: Some(home), snapshot, updated_at, record, data: Some(data), listeners: Vec::new() }
     }
 
     pub fn id(&self) -> &str {
@@ -59,6 +64,61 @@ impl Entry {
 
     pub fn data(&self) -> Option<&JsValue> {
         self.data.as_ref()
+    }
+
+    /// 이벤트를 듣는 쪽을 더한다(`listeners.add`). 되감기 열을 읽은 같은 잠금 안에서 불러야 사이의 이벤트를 놓치지 않는다
+    pub fn add_listener(&mut self, listener: UnboundedSender<String>) {
+        self.listeners.push(listener);
+    }
+
+    /// 듣는 쪽 모두에게 이벤트를 보낸다. 끊긴 쪽은 뺀다
+    fn emit(&mut self, event: &JsValue) {
+        let text = json_out::stringify(event);
+        self.listeners.retain(|listener| listener.send(text.clone()).is_ok());
+    }
+
+    /// 샌드박스 정리가 끝났을 때의 표 갱신(`cleanupSandbox`의 끝): 스냅샷의 `error`를 바꾸고 듣는 쪽에 `status` 이벤트를 보낸다.
+    /// `saved`가 있으면(정리가 성공했을 때만 준다) 저장 상태(`entry.data`)의 `savedAt`·`owner`·`snapshot`도 바꾼다(목록의 `updatedAt`이 `savedAt`이다)
+    pub(super) fn finish_sandbox_cleanup(&mut self, error: &str, saved: Option<(&str, f64)>) {
+        if let JsValue::Obj(object) = &mut self.snapshot {
+            object.set("error", JsValue::str(error));
+        }
+        let mut event = JsObject::new();
+        event.set("type", JsValue::str("status"));
+        event.set("status", JsValue::str("stopped"));
+        event.set("error", JsValue::str(error));
+        self.emit(&JsValue::Obj(event));
+        let Some((saved_at, pid)) = saved else { return };
+        if let Some(JsValue::Obj(data)) = &mut self.data {
+            data.set("savedAt", JsValue::str(saved_at));
+            let mut owner = JsObject::new();
+            owner.set("pid", JsValue::Num(pid));
+            data.set("owner", JsValue::Obj(owner));
+            data.set("snapshot", self.snapshot.clone());
+        }
+        self.updated_at = Some(JsValue::str(saved_at));
+    }
+
+    /// 저장 파일의 자리와 바이트(`writeStoredSession`): 쓰는 곳은 저장 파일의 경로 글자가 아니라 이 세션을 읽어 온 폴더다. 바이트는 이 호출 안에서 만든다(같은 순간의 기록).
+    /// `splitPersisted`처럼 `version`·`savedAt`·`owner`·`snapshot`이 앞(head)에 그 순서로 오고(없는 키는 빠진다) 나머지는 history 뒤(tail)에 JS 객체의 순서로 온다. history는 전체를 쓴다
+    pub fn stored_file(&self) -> Result<(PathBuf, Vec<u8>), String> {
+        let home = self.home.as_ref().ok_or("읽어 온 폴더가 없어 저장할 자리를 모릅니다")?;
+        let Some(JsValue::Obj(data)) = &self.data else { return Err("저장 상태가 객체가 아닙니다".to_owned()) };
+        let mut head = JsObject::new();
+        let mut tail = JsObject::new();
+        for (key, value) in data.entries_js_order() {
+            match key {
+                "version" | "savedAt" | "owner" | "snapshot" => {}
+                _ => tail.set(key, value.clone()),
+            }
+        }
+        for key in ["version", "savedAt", "owner", "snapshot"] {
+            if let Some(value) = data.get(key) {
+                head.set(key, value.clone());
+            }
+        }
+        let bytes = build_session_bytes(&self.record, &json_out::stringify(&JsValue::Obj(head)), &json_out::stringify(&JsValue::Obj(tail)), false)?;
+        Ok((session_file(home), bytes))
     }
 }
 
@@ -108,6 +168,14 @@ impl Engine {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// 표의 세션 하나를 바꿀 수 있게 꺼낸다(`get`과 같은 순서)
+    pub fn entry_mut(&mut self, id: &str) -> Option<&mut Entry> {
+        if let Some(at) = self.live.iter().position(|entry| entry.id() == id) {
+            return self.live.get_mut(at);
+        }
+        self.archived.iter_mut().find(|entry| entry.id() == id)
     }
 
     pub fn archived_len(&self) -> usize {

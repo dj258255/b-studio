@@ -152,6 +152,7 @@ dependencies = [
  "axum",
  "base64",
  "bstudio-guard",
+ "bstudio-io",
  "bstudio-session",
  "hmac",
  "http-body-util",
