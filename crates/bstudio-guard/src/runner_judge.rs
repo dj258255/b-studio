@@ -1,12 +1,10 @@
 //! 로컬 CLI 러너의 판정과 사용량 계산(ADR-191 3단계 3ac). 옮기기 전 TS는 `packages/agent/src/claude-code-runner.ts`의 `describeResultFailure`·
-//! `mcpSetupFailure`·`noResultMessage`·`isTransientNetworkFailure`·`resolveCompactWindow`와 사용량 도우미(`setUsage`·`addUsageInto`·`usageByModelOf`·
+//! `mcpSetupFailure`·`noResultMessage`와 사용량 도우미(`setUsage`·`addUsageInto`·`usageByModelOf`·
 //! `mergeUsageByModel`·`apiDurationOf`)였다. 입력은 CLI가 준 JSON을 `JSON.parse`한 값이라 모양이 어긋날 수 있고, JS는 그것을 조용히 읽거나 던졌다.
 //!
 //! 호출부마다 막는 쪽인지 여는 쪽인지가 다르다.
 //! - 닫는 쪽("실패"로 이어진다): `describe_result_failure`, `mcp_setup_failure`. 모르는 모양은 실패로 본다. 옛 "실패"가 새 "성공(`None`)"이 되면 안 된다
 //! - 글만 만든다: `no_result_message`(표시용이라 짝 없는 서로게이트는 U+FFFD가 되어도 된다)
-//! - 다시 시도하는 쪽: `is_transient_network_failure`(맞으면 같은 세션을 이어받아 재시도한다. 통과·허용이 아니다)
-//! - 설정 읽기: `resolve_compact_window`
 //! - 계산: 사용량. 판정이 아니라 합산이다
 //!
 //! 의도한 차이:
@@ -20,63 +18,6 @@
 
 use crate::js;
 use crate::js_json::{self, JsObject, JsValue};
-
-pub const DEFAULT_COMPACT_WINDOW: u64 = 200_000;
-pub const MIN_COMPACT_WINDOW: u64 = 50_000;
-const COMPACT_WINDOW_ENV: &str = "B_STUDIO_CLAUDE_CODE_COMPACT_WINDOW";
-/// `Number.MAX_SAFE_INTEGER`
-const MAX_SAFE_INTEGER: u128 = 9_007_199_254_740_991;
-
-/// `{ window, ignored? }`. `window`가 `None`이면 CLI 기본 동작을 쓴다
-pub struct CompactWindow {
-    pub window: Option<u64>,
-    pub ignored: Option<String>,
-}
-
-/// `B_STUDIO_CLAUDE_CODE_COMPACT_WINDOW` 값을 해석한다. 비면 기본값, `0`·`off`(대소문자 무시)면 끄기, 숫자가 아니거나 최소 창 미만이면 기본값과 이유
-pub fn resolve_compact_window(raw: Option<&str>) -> CompactWindow {
-    let text = js::trim(raw.unwrap_or(""));
-    if text.is_empty() {
-        return CompactWindow { window: Some(DEFAULT_COMPACT_WINDOW), ignored: None };
-    }
-    if text == "0" || text.eq_ignore_ascii_case("off") {
-        return CompactWindow { window: None, ignored: None };
-    }
-    // JS의 `/^\d+$/`는 ASCII 숫자만이다. 앞의 0은 `Number`가 무시한다. 안전한 정수(2^53-1 이하)가 아니면 쓰지 않는다
-    if text.bytes().all(|b| b.is_ascii_digit()) {
-        let digits = text.trim_start_matches('0');
-        let value = if digits.is_empty() { Some(0) } else { digits.parse::<u128>().ok() };
-        if let Some(value) = value.filter(|value| (u128::from(MIN_COMPACT_WINDOW)..=MAX_SAFE_INTEGER).contains(value)) {
-            return CompactWindow { window: Some(value as u64), ignored: None };
-        }
-    }
-    CompactWindow {
-        window: Some(DEFAULT_COMPACT_WINDOW),
-        ignored: Some(format!("{COMPACT_WINDOW_ENV}={text} 값을 무시하고 기본값 200,000 토큰을 씁니다 (50,000 이상의 정수, 끄려면 0 또는 off)")),
-    }
-}
-
-/// 메시지에 일시적 네트워크 오류의 근거가 있는 패턴이 있는가. JS `/.../i`는 유니코드 플래그 없이 ASCII만 대소문자를 접는다(`ſ`는 `s`가 아니다)
-pub fn is_transient_network_failure(message: &str) -> bool {
-    let lower = message.to_ascii_lowercase();
-    const LITERALS: [&str; 6] = ["enotfound", "econnreset", "etimedout", "eai_again", "can't reach the api server", "overloaded_error"];
-    if LITERALS.iter().any(|literal| lower.contains(literal)) {
-        return true;
-    }
-    // `\boverloaded\b`: 앞뒤가 단어 글자(ASCII 영숫자·`_`)가 아니어야 한다
-    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let bytes = lower.as_bytes();
-    let mut from = 0;
-    while let Some(at) = lower[from..].find("overloaded") {
-        let start = from + at;
-        let end = start + "overloaded".len();
-        if (start == 0 || !word(bytes[start - 1])) && (end == bytes.len() || !word(bytes[end])) {
-            return true;
-        }
-        from = start + 1;
-    }
-    false
-}
 
 fn text_of(value: Option<&JsValue>) -> String {
     match value {
@@ -300,30 +241,6 @@ mod tests {
 
     fn json(text: &str) -> JsValue {
         js_json::parse(text).unwrap()
-    }
-
-    #[test]
-    fn 압축_창은_경계를_정확히_읽는다() {
-        assert_eq!(resolve_compact_window(Some("50000")).window, Some(50_000));
-        assert_eq!(resolve_compact_window(Some("49999")).window, Some(DEFAULT_COMPACT_WINDOW));
-        assert!(resolve_compact_window(Some("49999")).ignored.is_some());
-        assert_eq!(resolve_compact_window(Some("9007199254740991")).window, Some(9_007_199_254_740_991));
-        assert_eq!(resolve_compact_window(Some("9007199254740992")).window, Some(DEFAULT_COMPACT_WINDOW));
-        assert_eq!(resolve_compact_window(Some(" OFF ")).window, None);
-        assert_eq!(resolve_compact_window(Some("0050000")).window, Some(50_000));
-        assert_eq!(resolve_compact_window(Some("")).window, Some(DEFAULT_COMPACT_WINDOW));
-        assert_eq!(resolve_compact_window(Some("５００００")).window, Some(DEFAULT_COMPACT_WINDOW));
-    }
-
-    #[test]
-    fn 네트워크_오류는_근거_있는_패턴만() {
-        assert!(is_transient_network_failure("getaddrinfo ENOTFOUND x"));
-        assert!(is_transient_network_failure("the API is overloaded."));
-        assert!(!is_transient_network_failure("overloadedx"));
-        assert!(!is_transient_network_failure("_overloaded"));
-        assert!(!is_transient_network_failure("401 unauthorized"));
-        assert!(is_transient_network_failure("x overloaded_error"));
-        assert!(!is_transient_network_failure("ſ"));
     }
 
     #[test]

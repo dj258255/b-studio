@@ -16,21 +16,14 @@ export interface BytesResult {
  * 불러오지 못하면 던진다. TS로 대신 판정하는 길을 두지 않는다 — 두 구현이 함께 있으면 같은 입력을 다르게 읽는 자리가 생긴다
  */
 interface NativeGuard {
-  assertReadonlyDockerArgs(args: string[]): string | null | undefined;
-  readonlyDockerSubcommands(): string[];
   findPolicyViolations(containerJson: string, projectName: string, sandboxNetwork: string, egressNetwork: string, edgeService: string, studioCaller: string): string[];
   isSensitiveHostPath(source: string): boolean;
   parseDotenv(text: string): string[][];
   NativeRedactor: new (names: string[], values: string[]) => NativeRedactor;
   planGitMask(mountsJson: string, entriesJson: string, cwd: string): string;
   planEvaluationAssetMask(mountsJson: string, projectRoot: string, assetsJson: string, cwd: string): string;
-  nestedAssetMountError(composeMountsJson: string, mountsJson: string, projectRoot: string, assetsJson: string, cwd: string): string | null | undefined;
   collectHostMounts(configJson: string, cwd: string): string;
-  composeMountSpecs(configJson: string, cwd: string): string;
   boundDevice(volumeJson: string): string | null | undefined;
-  mergeMasks(plansJson: string): string;
-  dockerDesktopHostPath(source: string): string | null | undefined;
-  isInsideHostPath(cwd: string, parent: string, target: string): boolean;
   isInsidePosix(parent: string, target: string): boolean;
   // ── 출력 해석 함수(2단계 2b-1). 큰 구조는 JSON 문자열. NaN·Infinity는 표시 객체로 오간다(encodeNative·decodeNative)
   parseDockerBytes(text: string): number | null | undefined;
@@ -48,17 +41,6 @@ interface NativeGuard {
   crashLogExcerpt(lines: string[], max: number): string[];
   formatBytes(bytes: number | undefined): string;
   describeUsage(usageJson: string): string;
-  classifyOwnership(labelKeys: string[]): string;
-  parseHostContainers(stdout: string): string;
-  matchesProjectRoot(workingDir: string | undefined, projectRoot: string, cwd: string): boolean;
-  discoverUserContainers(containersJson: string, projectRoot: string, cwd: string): string;
-  mergeHostContainerStats(namesJson: string, statsStdout: string): string;
-  isForwarderProcess(command: string): boolean;
-  parseLsofListening(output: string): string;
-  parseSsListening(output: string): string;
-  matchDeclaredPorts(pids: number[], commands: string[], ports: number[], declaredPorts: number[], excludePids: number[]): number[];
-  parsePsRow(output: string): string | null | undefined;
-  classifyActuatorProbe(healthOk: boolean, logfileStatus: number | undefined): string;
   snapshotName(project: string, service: string, volume: string, paths: string[], present: boolean[], contents: Buffer[]): string;
   snapshotSlot(project: string, service: string, volume: string): string;
   composeVolumeName(composeProject: string, volume: string): string;
@@ -178,10 +160,7 @@ interface NativeGuard {
     signal: AbortSignal | undefined | null,
   ) => AsyncIterableIterator<string>;
   // ── I/O 조율: git-mask의 파일 시스템 I/O(2단계 2c-6). 판정은 위의 planGitMask 등이 하고 여기는 사실을 읽고 가림 자리를 준비한다.
-  // realPath는 링크를 풀고 못 풀면 path.resolve와 같다. prepareStateMasks는 던지지 않고 failure로 돌려준다
-  realPath(target: string, cwd: string): Promise<string>;
   detectGitEntries(projectRoot: string, mountSources: string[], cwd: string): Promise<NativeGitEntry[]>;
-  prepareStateMasks(entries: NativeGitEntry[]): Promise<{ entries: NativeGitEntry[]; failure?: { state: string; detail: string } | null }>;
   // 컨테이너 사후 확인과 확인한 컨테이너 시작(ADR-195 4f A4b). verifyContainers는 던지지 않고 결과로 돌려준다
   verifyContainers(input: NativeVerifyInput): Promise<NativeVerifyResult>;
   startVerifiedContainers(input: NativeStartInput, signal: AbortSignal | undefined | null): Promise<NativeStartResult>;
@@ -275,8 +254,6 @@ interface NativeGuard {
   resumeSessionCheck(home: string, workspace: string | null | undefined, workDir: string, stateDir?: string | null): NativeLifecycleFail | null;
   /** 복구할 때 세션 하나를 어떻게 할지. `ownerAlive`는 `isProcessAlive(owner.pid)`의 결과다 */
   recoverSessionPlan(status: string, ownerPid: number, selfPid: number, ownerAlive: boolean, sandboxId: string): NativeRecoverPlan;
-  /** 저장된 샌드박스 id가 b-studio가 만든 id의 꼴인가(`SANDBOX_ID`) */
-  isSandboxId(id: string): boolean;
   // ── 세션 상태 전이·멈추기·이어받기 판정·폴더 점유(ADR-205, 4f B2b) ──
   /** 세션 하나의 상태(`idle`·`starting`·`ready`·`failed`·`stopped`)와 멈추는 중 여부·켜기 세대. `initial`은 `idle` 또는 `starting`이다(아니면 던진다) */
   SessionState: new (initial: string) => NativeSessionState;
@@ -607,8 +584,6 @@ interface NativeGuard {
   // ── agent: requirements(3단계 3j). 객체는 JSON 문자열(encodeNative·decodeNative). 모양이 어긋난 입력은 던진다. 인덱스를 돌려주는 함수는 껍데기가 원래 객체를 골라 담는다
   reqCoreRequirementsFile(): string;
   reqCoreMergeThresholds(): number[];
-  reqCoreWeakWordsKo(): string[];
-  reqCoreWeakWordsEn(): string[];
   reqCoreFindMentionedIds(text: string): string[];
   reqCoreMentionsRequirementId(text: string, id: string): boolean;
   reqCoreImplementsTrailers(text: string): string;
@@ -756,7 +731,6 @@ interface NativeGuard {
   ): string;
   // ── agent: checkpoint git 출력 판정(3단계 3s). git 출력은 문자열 그대로 보낸다. 기대 쪽 경로·값과 비교할 이메일은 encodeLoneSurrogates한 글자를 보내고
   // (짝 없는 서로게이트가 경계에서 U+FFFD로 합쳐져 다른 경로가 같아지는 것을 막는다), 결과의 경로는 같은 인코딩이라 TS가 되돌린다. 형식을 읽지 못한 설정은 null
-  checkpointSplitNul(output: string): string[];
   checkpointDangerousLocalConfig(output: string, separateGitDir: boolean): string[] | null | undefined;
   checkpointInfoAttributes(text: string): string[];
   checkpointStagedMismatch(lsFiles: string, stagedNames: string, subdir: string, expectedKeys: string[], expectedValues: string[]): string[];
@@ -784,7 +758,6 @@ interface NativeGuard {
   // 구조가 있는 입력은 encodeNative한 JSON 문자열. connAuthorize는 통과하면 null, 막으면 `{status,message}` JSON
   connAuthorize(host: string | undefined | null, authorization: string | undefined | null, token: string, allowedHosts: string[]): string | null | undefined;
   connHostAllowed(host: string | undefined | null, allowedHosts: string[]): boolean;
-  connHostnameOf(host: string | undefined | null): string;
   connTokenMatches(authorization: string | undefined | null, token: string): boolean;
   connIsAllowedRequest(protocol: string, origin: string, allowedOrigins: string[]): boolean;
   connIsAutomaticFaviconPath(pathname: string): boolean;
@@ -915,9 +888,6 @@ interface NativeGuard {
   // 판정 입력은 encodeNative한 JSON이다. runnerDescribeResultFailure는 `{subtype,is_error,result,stop_reason,errors}`, runnerMcpSetupFailure는 `{mcp_servers,mcp_server_errors}`. 실패가 아니면(연결됐으면) null.
   cliResolveCommand(command: string, pathValue: string | undefined | null, forbiddenRoot: string | undefined | null): string;
   cliChildPath(value: string, forbiddenRoot: string | undefined | null): string;
-  // `{ window: number | null, ignored?: string }`
-  runnerResolveCompactWindow(raw: string | undefined | null): string;
-  runnerIsTransientNetworkFailure(message: string): boolean;
   runnerDescribeResultFailure(messageJson: string): string | null | undefined;
   runnerMcpSetupFailure(messageJson: string, server: string): string | null | undefined;
   runnerNoResultMessage(hasExit: boolean, errorMessage: string | undefined | null, signal: string | undefined | null, code: number | undefined | null, stderr: string): string;

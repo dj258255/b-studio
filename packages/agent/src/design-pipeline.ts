@@ -148,9 +148,6 @@ export function reviewIndependence(implementer: ModelFamily, reviewer: ModelFami
   return native.designPipelineReviewIndependence(implementer, reviewer) as ReviewIndependence;
 }
 
-export const SAME_FAMILY_REVIEW_LABEL = '같은 계열 검토(독립성 낮음)';
-export const REVIEW_NOT_RUN_LABEL = '검토 못 함';
-
 // ---------------------------------------------------------------------------
 // 파이프라인 단계 판정 — "완료"(구현이 끝났다)와 "성공"(독립 검토 + 검증 재실행 통과)을 나눈다
 // ---------------------------------------------------------------------------

@@ -16,8 +16,6 @@ const BACKSLASH_SEP = path.sep === '\\';
  */
 export const MAX_PLAN_TASKS = 6;
 export const MAX_PLAN_LANES = 3;
-/** 설정으로 올릴 수 있는 절대 상한. 이 위는 스키마도 검증도 받지 않는다 */
-export const MAX_PLAN_LANES_CAP = 8;
 export const MAX_PLAN_TASKS_CAP = 16;
 
 /** 계획 상한. 기본값은 위 상수와 같고, 실행기(studio)·벤치가 설정에서 읽어 넘긴다 */

@@ -67,7 +67,7 @@ import { cachedRepositoryToken, localFolderAllowed } from './repo-token';
 import { allowedBackends, applyServerChanges, seedServerChanges, commitPendingWorkingCopyDocs, createSession, getSnapshot, resolveSessionBackend, sessionTerminalAllowed, setTerminalBoard, stopAndDeleteSession, stopSession, subscribe } from './sessions';
 import { isTerminalRunnableBackend, sessionTerminalMode } from './session-terminal';
 import { terminalClosedMessage } from './terminal-allowed';
-import { runTerminalTask, terminalLaneDriver, type TerminalTaskDeps } from './terminal-lane';
+import { runTerminalTask, terminalLaneDriver } from './terminal-lane';
 import { cardsToPlan, type TaskCardDone } from './task-cards';
 import { findAiAccount } from './ai-accounts';
 
@@ -1028,7 +1028,7 @@ async function runLane(plan: TaskPlanView, lane: TaskPlanLaneView): Promise<void
       boardAttachedTo = snapshot.id;
     }
     // 터미널 레인은 세션 터미널을 연다 — 그 안의 CLI에 요청을 붙여 넣어 돌린다(화면 없는 실행기 대신)
-    await (terminalLaneDeps?.driver ?? terminalLaneDriver).open(snapshot.id);
+    await terminalLaneDriver.open(snapshot.id);
     lane.status = 'running';
     persist(plan);
 
@@ -1053,7 +1053,6 @@ async function runLane(plan: TaskPlanView, lane: TaskPlanLaneView): Promise<void
               persist(plan);
             },
           },
-          terminalLaneDeps,
         );
       } finally {
         stopTracePosting?.();
@@ -1202,8 +1201,8 @@ async function integrate(plan: TaskPlanView): Promise<void> {
     if (applied.status !== 'done' && plan.coordination?.strategy === 'S4') {
       const before = new Set((getSnapshot(snapshot.id)?.checkpoints ?? []).map((checkpoint) => checkpoint.sha));
       await seedServerChanges(snapshot.id, { writes, deletes: removable, writableScope });
-      await (terminalLaneDeps?.driver ?? terminalLaneDriver).open(snapshot.id);
-      const repair = await runTerminalTask(snapshot.id, repairRequest(plan, applied.summary), { writableScope, doneTests }, terminalLaneDeps);
+      await terminalLaneDriver.open(snapshot.id);
+      const repair = await runTerminalTask(snapshot.id, repairRequest(plan, applied.summary), { writableScope, doneTests });
       let repairStatus = repair.status;
       let repairSummary = repair.summary;
       if (repair.status === 'done') {
@@ -1384,12 +1383,6 @@ function integrationDoneTests(plan: TaskPlanView): TaskCardDone[] {
 function cardRequest(cardData: ReturnType<typeof cardsToPlan>): string {
   const text = `작업 카드: ${cardData.plan.tasks.map((task) => task.title).join(' · ')}`;
   return text.length > 200 ? `${text.slice(0, 200)}…` : text;
-}
-
-/** 테스트가 터미널 레인의 driver·이벤트 통로·시계를 바꿔 끼우는 자리. undefined면 실제 값(terminal-lane.ts)을 쓴다 */
-let terminalLaneDeps: Partial<TerminalTaskDeps> | undefined;
-export function setTerminalLaneDepsForTest(deps: Partial<TerminalTaskDeps> | undefined): void {
-  terminalLaneDeps = deps;
 }
 
 function coordinationGuidance(strategy: TaskPlanStrategy | undefined): string | undefined {
