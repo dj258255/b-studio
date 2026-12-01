@@ -311,6 +311,20 @@ export interface SseEvent {
   event: Record<string, unknown>;
 }
 
+/**
+ * 로컬 토큰을 파일에서 읽는다. 서버가 시작할 때 파일에 쓰므로 생길 때까지 잠깐 기다린다(Node 서버·Rust 엔진 모두 같다).
+ * 터미널 작업대(desk)가 같은 파일을 읽어 쿠키로 싣는 것과 같다
+ */
+export async function readLocalToken(world: World): Promise<string> {
+  const file = world.env.B_STUDIO_LOCAL_TOKEN_FILE!;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const text = await readFile(file, 'utf8').catch(() => '');
+    if (text.trim()) return text.trim();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('로컬 토큰 파일이 없습니다');
+}
+
 export class Driver {
   readonly exchanges: Exchange[] = [];
   readonly events: SseEvent[] = [];
@@ -504,13 +518,7 @@ export class Driver {
 
   /** 터미널 통로가 요구하는 로컬 토큰(서버가 시작할 때 파일에 쓴다. 터미널 작업대가 같은 파일을 읽어 쿠키로 싣는다) */
   async #localToken(): Promise<string> {
-    const file = this.world.env.B_STUDIO_LOCAL_TOKEN_FILE!;
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const text = await readFile(file, 'utf8').catch(() => '');
-      if (text.trim()) return text.trim();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    throw new Error('로컬 토큰 파일이 없습니다');
+    return readLocalToken(this.world);
   }
 
   /** `/api/sessions/[id]/events`를 열어 이벤트를 모은다(snapshot부터 온다) */
