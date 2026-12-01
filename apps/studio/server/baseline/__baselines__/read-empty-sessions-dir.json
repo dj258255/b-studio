@@ -1,0 +1,59 @@
+{
+  "http": [
+    {
+      "body": [],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200,
+      "step": "빈 목록"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 404,
+      "step": "없는 세션"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha/events",
+      "status": 404,
+      "step": "없는 세션의 이벤트"
+    },
+    {
+      "body": {
+        "apiVersion": 1,
+        "app": "b-studio",
+        "experimental": false,
+        "status": "ok",
+        "terminal": true
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "step": "health"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [],
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}
