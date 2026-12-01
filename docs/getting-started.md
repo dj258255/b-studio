@@ -83,6 +83,8 @@ desk 없이 서버만 띄우려면 `launch`를 씁니다. Docker가 꺼져 있�
 pnpm studio launch                      # 이 PC의 Claude Code로 (기본)
 pnpm studio launch --mode codex --port 3100
 pnpm studio desk --port 3100            # 띄워 둔 서버에 붙기
+pnpm studio desk --url https://서버:포트  # 인증을 켠 원격 서버에 로그인해 붙기(실험). 이름·토큰은 B_STUDIO_USER·B_STUDIO_TOKEN 또는 물어봄
+pnpm studio desk logout --url https://서버:포트   # 서버 세션을 끝내고 저장된 로그인 지우기
 pnpm studio stop
 ```
 

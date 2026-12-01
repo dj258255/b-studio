@@ -4,7 +4,9 @@ import { loadProject, SpecError } from '@b-studio/spec';
 import { agent, BACKENDS, type Backend } from './commands/agent';
 import { authToken } from './commands/auth';
 import { bootProbe } from './commands/boot-probe';
+import { deskConfigDir } from './desk/config';
 import { desk } from './desk/desk';
+import { logoutRemote } from './desk/remote-desk';
 import { launch, LAUNCH_MODES, type LaunchMode } from './commands/launch';
 import { sandboxPrune } from './commands/sandbox';
 import { studio } from './commands/start';
@@ -22,7 +24,8 @@ const USAGE = `사용법:
   studio launch [--mode local|demo|commandcode|codex] [--port <n>]
   studio stop [--json]
   studio ls|new|send|keys|wait|read|status|events ... · studio stop --session <세션>  (스크립트로 세션 제어, 아래)
-  studio desk [--port <n>] [--no-notify] [--no-mouse]
+  studio desk [--port <n> | --url <주소>] [--no-notify] [--no-mouse]
+  studio desk logout --url <주소>
   studio boot-probe <프로젝트 경로> [--json]
   studio agent <프로젝트 경로> "<요청>" [옵션]
   studio workflow <프로젝트 경로> [--pi-env]
@@ -65,6 +68,12 @@ desk:
   마우스로 칸·사이드바를 고르고 휠로 지난 출력을 본다. 칸 배치는 나갈 때 기억해 다음에 되살린다
   설정은 ~/.config/b-studio/desk.json({"prefix":"C-a","notify":false,"mouse":false,"color":"256"}). 인자가 설정보다 앞선다
   --port      스튜디오 포트(기본: launch가 남긴 포트, 없으면 3000)
+  --url       인증을 켠 원격 스튜디오(token 방식)의 주소(http(s)://주소:포트, 또는 B_STUDIO_URL). 이 컴퓨터의 로컬 토큰 대신 로그인한다
+              이름·접근 토큰은 B_STUDIO_USER·B_STUDIO_TOKEN이 있으면 그것을, 없으면 묻는다(토큰은 화면에 찍지 않는다). 토큰을 인자로 받지 않는다
+              받은 세션 쿠키만 설정 폴더(~/.config/b-studio/remote/)에 서버별로 저장해 다음에 다시 쓴다. 접근 토큰은 저장하지 않는다
+              세션 목록·세션 터미널(보기·쓰기)·닫기를 쓴다. 쓰기는 세션을 만든 사람만 되고, 서버가 거절하면 그 글이 그대로 보인다
+              암호화하지 않은 http 주소(이 컴퓨터가 아닌 곳)는 토큰이 평문으로 나간다고 먼저 알린다
+  logout      studio desk logout --url <주소>: 서버의 세션을 끝내고 저장된 쿠키를 지운다
   --no-notify 벨과 OS 알림을 내지 않는다(사이드바 표시와 아래 줄 알림은 그대로)
   --no-mouse  마우스를 받지 않는다(터미널의 글 고르기를 그대로 쓴다)
 
@@ -149,6 +158,7 @@ async function main(argv: string[]): Promise<number> {
       json: { type: 'boolean', default: false },
       mode: { type: 'string' },
       port: { type: 'string' },
+      url: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
       'no-notify': { type: 'boolean', default: false },
       'no-mouse': { type: 'boolean', default: false },
@@ -188,6 +198,15 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === 'desk') {
+    // `studio desk logout --url <주소>`: 원격 서버의 로그인을 끝내고 저장된 쿠키를 지운다
+    if (dir === 'logout' && request === undefined) {
+      const url = values.url ?? process.env.B_STUDIO_URL?.trim();
+      if (!url) {
+        console.error('로그아웃할 서버를 --url <http(s)://주소:포트> 또는 B_STUDIO_URL로 주세요');
+        return 2;
+      }
+      return logoutRemote(url, { env: process.env, configDir: deskConfigDir(process.env), say: (line) => console.error(line) });
+    }
     if (dir !== undefined) {
       console.error(USAGE);
       return 2;
@@ -200,6 +219,7 @@ async function main(argv: string[]): Promise<number> {
     // 인자로 끈 것만 넘긴다. 넘기지 않으면 설정 파일(desk.json)을 따른다
     const code = await desk({
       ...(port === undefined ? {} : { port }),
+      ...(values.url === undefined ? {} : { url: values.url }),
       ...(values['no-notify'] ? { notify: false } : {}),
       ...(values['no-mouse'] ? { mouse: false } : {}),
     });
