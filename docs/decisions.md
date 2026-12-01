@@ -13502,6 +13502,16 @@ QR 그리기: 의존성 `qrcode-generator@2.0.4`(MIT, 의존성 없음, 순수 J
 - **남긴 것**: `pendingQuestion`(desk의 질문 표시 `agents-overview`가 읽는다. 쓰는 곳은 이제 없으므로 옛 기록 외에는 비어 있다), `ask_user`·`report_mismatch` 도구와 `Steering`·`steer_applied`(`apps/cli agent`의 헤드리스 러너가 쓴다, 사람 결정 대기), 게이트의 `verify: 'light'` 갈래(작업 분해 레인·토큰 보고·체크포인트 기록이 읽는다), Rust `check_run`·`begin_run`(점유 시험 고정물과 차등 시험이 널리 쓴다: 터미널 점유로 옮기는 일은 따로).
 - 돌리지 않은 것: `.node` 재빌드(napi 내보내기 삭제는 `cargo check`로만 확인), 기준 사진, 실제 Docker·PTY·모델.
 
+### 덧붙임(2026-12-01, 3단계 #1505)
+채팅 실행만 쓰던 점유 판정을 지우고, 그 시험이 확인하던 판정을 터미널 점유로 옮겼다.
+- **지운 것**: Rust `check_run`·`begin_run`과 `run_check`, napi `checkRun`·`beginRun`, TS `SessionClaims.checkRun`·`beginRun`. `Holder::Run`의 `terminal` 표시와 `ClaimView.terminal`(채팅 실행만 `false`였으므로 이제 늘 참이다). 터미널 실행의 열림 판정(`terminal_run_open`)은 점유가 실행이고 단계가 `진행`이며 닫히지 않았는지만 본다.
+- **부르는 곳**: 실행 코드에는 없었다. 시험 고정물만 썼다(Rust `claim/tests.rs` 약 20곳, `terminal/tests.rs` 1곳, TS 차등 시험·터미널 시험 2개).
+- **옮긴 판정**(터미널 점유 `begin_terminal_run`·`terminal_busy`로 같은 것을 확인한다): 표로만 풀기, 단계 전이, 취소, 열린 실행, 보조 작업과 서로 막기(양쪽), 올리는 중 → 바쁨 → 멈추는 중 순서와 글, 저장 중(`Saving`)에도 점유 유지, 멈추는 중·멈춘 세션 거절, 지우기 거절, 요청 겹침 거절. 새로 쓴 시험: `terminal_check_keeps_the_order_export_then_busy_then_stopping`, `a_saving_run_still_holds_the_claim_against_other_runs_and_tasks`, `terminal_runs_and_tasks_exclude_each_other_both_ways`.
+- **확인 대상이 없어져 지운 판정**: 채팅 요청의 "샌드박스가 준비된 뒤에 요청할 수 있습니다"(상태가 `ready`·`idle`이 아니면 거절)와 그 글. 터미널 점유는 처음부터 이 상태 검사를 하지 않는다(옛 `terminalBusy`도 같았다). 터미널 실행이 `starting`·`failed`에서 받아지는 것은 이 PR이 바꾼 동작이 아니다. 채팅 요청과 터미널 실행이 서로 막던 시험(상대가 없어졌다), 채팅 실행은 터미널의 열린 실행이 아니라는 시험.
+- **차등 시험**: `request`·`begin_run` 사건과 `run`·`run-cancelling` 점유 칸을 뺐다. `run-saving`은 `terminal-saving`으로 옮겼다. 의도한 차이 칸 수는 49에서 41이다(빠진 8칸: 두 사건 × 멈추는 중 여부 × ready·idle 4칸, `delete` × 채팅 점유 2칸 × 멈추는 중 여부 4칸). 무작위 열은 채팅 실행을 잡는 갈래를 뺐다. 열이 달라져 고정 표에 없던 입력 155개는 #1347 이전의 옛 TS 판정(`session-claim-legacy.ts`, git 이력)으로 다시 만들었고, 겹치는 기존 값은 모두 같았다. 쓰이지 않게 된 입력은 표에서 뺐다.
+- **변이 확인**: 터미널 점유 판정에서 바쁨 거절, 멈추는 중 거절, 올리는 중 거절을 각각 지우면 `cargo test -p bstudio-session claim`이 5개·2개·3개 실패한다.
+- **남긴 것**: 터미널 바쁨 글 "(대화 창에서 보낸 요청이거나 검증 결과를 저장하는 중)"의 "대화 창" 표현(고정 표가 글을 비교하고 사용자 눈에 보이는 글이라 따로 고친다). 돌리지 않은 것: 기준 사진(점유 값이 찍혀 있는지 확인하지 못했다).
+
 ## ADR-252 인증 없는 개인 PC 서버는 상태 확인 둘을 빼고 모든 요청에 로컬 토큰 쿠키를 요구하고, Node와 Rust 앞단이 같은 규칙으로 읽는다
 
 상태: 채택(#1497). 사람 결정 없음(#1494 조사 중 드러난 틈을 막는 변경)

@@ -106,11 +106,6 @@ fn retry_goes_to_feedback_unless_the_cli_already_ended() {
 #[test]
 fn a_run_is_open_only_while_running_and_not_closing() {
     let state = ready();
-    // 대화 창의 요청은 터미널의 열린 실행이 아니다
-    let chat = state.begin_run("c").unwrap();
-    assert!(!state.terminal_run_open(chat));
-    state.release(chat);
-
     let ticket = state.begin_terminal_run("t").unwrap();
     assert!(state.terminal_run_open(ticket));
     assert!(!state.terminal_run_open(ticket + 1));

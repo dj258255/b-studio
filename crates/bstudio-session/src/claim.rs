@@ -3,7 +3,7 @@
 //! 상태·멈추는 중 여부를 확인하고 잡는 일이 한 번에 된다.
 //!
 //! **점유는 자리 하나(`slot`)와 올리기 하나(`export`)다.**
-//! - `slot`: 실행(대화 창의 요청이나 터미널의 실행. `run_id`와 단계 `진행`·`취소 중`·`체크포인트 저장 중`) 또는 보조 작업(되돌리기·백업 되살리기·원격 가져오기·다시 검증·기준 브랜치 따라잡기).
+//! - `slot`: 실행(터미널의 실행. `run_id`와 단계 `진행`·`취소 중`·`체크포인트 저장 중`) 또는 보조 작업(되돌리기·백업 되살리기·원격 가져오기·다시 검증·기준 브랜치 따라잡기).
 //!   옛 `running`이 참인 때와 같다. 둘이 한 자리를 나누므로 서로 겹치지 않는다
 //! - `export`: 원격 저장소 올리기. 옛 `exporting`이다. 올리기가 도는 동안 기준 브랜치 따라잡기가 `slot`을 잡을 수 있어 둘은 따로다
 //!
@@ -136,7 +136,7 @@ impl BusyOp {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Holder {
-    Run { run_id: String, phase: Phase, terminal: bool },
+    Run { run_id: String, phase: Phase },
     Task(TaskKind),
 }
 
@@ -187,7 +187,6 @@ pub struct ClaimView {
     pub kind: Option<String>,
     pub run_id: Option<String>,
     pub phase: Option<Phase>,
-    pub terminal: bool,
     pub exporting: bool,
 }
 
@@ -201,20 +200,6 @@ const TERMINAL_STOPPED: &str = "[b-studio] 중지하는 중이거나 중지된 �
 const DELETE_BUSY: &str = "실행 중인 세션은 지울 수 없습니다. 먼저 샌드박스를 중지한 뒤 지우세요";
 
 impl SessionState {
-    /// 요청(대화 창)을 받을 수 있는가. 옛 채팅식 요청의 앞 세 검사와 같은 순서: 상태 → 바쁨 → 올리는 중. 그 뒤에 멈추는 중(새 검사)
-    pub fn check_run(&self) -> Result<(), Fail> {
-        run_check(&self.lock())
-    }
-
-    /// 요청 하나를 연다. `check_run`을 다시 하고 통과하면 `slot`을 잡아 표를 돌려준다
-    pub fn begin_run(&self, run_id: &str) -> Result<Ticket, Fail> {
-        let mut inner = self.lock();
-        run_check(&inner)?;
-        let ticket = inner.claims.issue();
-        inner.claims.slot = Some(Slot { ticket, holder: Holder::Run { run_id: run_id.to_owned(), phase: Phase::Running, terminal: false } });
-        Ok(ticket)
-    }
-
     /// 터미널의 실행을 받을 수 없으면 그 이유(글)를 돌려준다. 순서는 옛 `terminalBusy`와 같다: 올리는 중 → 바쁨. 그 뒤에 멈추는 중·멈춘 세션(새 검사)
     pub fn terminal_busy(&self) -> Option<String> {
         terminal_check(&self.lock()).err()
@@ -225,7 +210,7 @@ impl SessionState {
         let mut inner = self.lock();
         terminal_check(&inner)?;
         let ticket = inner.claims.issue();
-        inner.claims.slot = Some(Slot { ticket, holder: Holder::Run { run_id: run_id.to_owned(), phase: Phase::Running, terminal: true } });
+        inner.claims.slot = Some(Slot { ticket, holder: Holder::Run { run_id: run_id.to_owned(), phase: Phase::Running } });
         inner.claims.terminal.begin(ticket);
         Ok(ticket)
     }
@@ -359,33 +344,17 @@ impl SessionState {
 
     pub fn claim_view(&self) -> ClaimView {
         let inner = self.lock();
-        let (kind, run_id, phase, terminal) = match &inner.claims.slot {
-            None => (None, None, None, false),
-            Some(Slot { holder: Holder::Run { run_id, phase, terminal }, .. }) => (Some("run".to_owned()), Some(run_id.clone()), Some(*phase), *terminal),
-            Some(Slot { holder: Holder::Task(kind), .. }) => (Some(kind.as_str().to_owned()), None, None, false),
+        let (kind, run_id, phase) = match &inner.claims.slot {
+            None => (None, None, None),
+            Some(Slot { holder: Holder::Run { run_id, phase }, .. }) => (Some("run".to_owned()), Some(run_id.clone()), Some(*phase)),
+            Some(Slot { holder: Holder::Task(kind), .. }) => (Some(kind.as_str().to_owned()), None, None),
         };
-        ClaimView { kind, run_id, phase, terminal, exporting: inner.claims.export.is_some() }
+        ClaimView { kind, run_id, phase, exporting: inner.claims.export.is_some() }
     }
 }
 
 fn no_run_to_cancel() -> Fail {
     fail("취소할 수 있는 요청이 없습니다. 이미 끝났거나 결과를 저장하는 중입니다")
-}
-
-fn run_check(inner: &crate::status::Inner) -> Result<(), Fail> {
-    if inner.status != SessionStatus::Ready && inner.status != SessionStatus::Idle {
-        return Err(fail("샌드박스가 준비된 뒤에 요청할 수 있습니다"));
-    }
-    if inner.claims.busy() {
-        return Err(fail("이전 요청을 처리하는 중입니다"));
-    }
-    if inner.claims.export.is_some() {
-        return Err(fail("원격 저장소에 올리는 중입니다"));
-    }
-    if inner.stopping {
-        return Err(fail(STOPPING_MESSAGE));
-    }
-    Ok(())
 }
 
 fn task_check(inner: &crate::status::Inner, kind: TaskKind) -> Result<(), Fail> {
