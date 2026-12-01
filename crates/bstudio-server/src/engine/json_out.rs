@@ -44,7 +44,7 @@ pub fn js_length(text: &str) -> usize {
 }
 
 /// `JSON.stringify(문자열)`. 인코딩한 짝 없는 서로게이트는 `\ud800` 꼴로, 글자 그대로의 예약 글자(U+E000..U+E01F)는 그 글자로 쓴다
-fn write_str(text: &str, out: &mut String) {
+pub(crate) fn write_str(text: &str, out: &mut String) {
     out.push('"');
     let chars: Vec<char> = text.chars().collect();
     let mut at = 0;
