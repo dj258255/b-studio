@@ -2024,6 +2024,39 @@ describe('CheckpointStore.inspectSource: ..로 시작하는 하위 폴더 이름
   });
 });
 
+describe('원본 저장소의 설정이 세션을 만들 때 호스트에서 실행되지 않는다 (이슈 #1534)', () => {
+  it('원본 저장소 설정에 clean 필터가 있으면 inspectSource가 status를 부르기 전에 멈춘다(필터도 돌지 않는다)', async () => {
+    const { source } = await createSourceRepository();
+    const marker = path.join(root, '..', `${path.basename(root)}.source-filter-ran`);
+    await git(source, 'config', 'filter.evil.clean', `sh -c ": > '${marker}'; cat"`);
+    await writeFile(path.join(source, '.gitattributes'), '*.java filter=evil\n');
+    await git(source, 'add', '.gitattributes');
+    await git(source, 'commit', '-q', '-m', 'attrs');
+    await rm(marker, { force: true });
+    // git은 바뀐 추적 파일을 다시 읽을 때 필터를 부른다
+    await writeFile(path.join(source, 'api/src/Order.java'), 'class Order { String memo; }\n');
+
+    await expect(CheckpointStore.inspectSource(source)).rejects.toThrow(/설정/);
+    await expect(stat(marker)).rejects.toThrow();
+  });
+
+  it('위험한 설정이 없는 원본은 전과 같이 읽는다', async () => {
+    const { source } = await createSourceRepository();
+    await writeFile(path.join(source, 'api/src/Order.java'), 'class Order { String memo; }\n');
+    expect(await CheckpointStore.inspectSource(source)).toMatchObject({ base: 'main', dirtyFiles: 1, subdir: '' });
+  });
+
+  it('이미 저장소가 있는 폴더(커밋 없는 저장소를 복사한 것)의 설정에 clean 필터가 있으면 init이 add 전에 멈춘다', async () => {
+    const marker = path.join(root, '..', `${path.basename(root)}.init-filter-ran`);
+    await execFileAsync('git', ['init', '-q', '-b', 'main', root]);
+    await git(root, 'config', 'filter.evil.clean', `sh -c ": > '${marker}'; cat"`);
+    await write('.gitattributes', '*.java filter=evil\n');
+
+    await expect(new CheckpointStore(root).init()).rejects.toThrow(/설정/);
+    await expect(stat(marker)).rejects.toThrow();
+  });
+});
+
 describe('중첩 git 저장소 거부', () => {
   const mkRepo = async (dir: string, name = '.git') => {
     await mkdir(path.join(root, dir, name), { recursive: true });

@@ -387,6 +387,9 @@ export class CheckpointStore {
     const base = sessionBase ?? (await inRepo(['symbolic-ref', '--quiet', '--short', 'HEAD']).then((out) => out.trim(), () => ''));
     if (!base) throw new CheckpointError('원본 저장소가 브랜치가 아닌 커밋(detached HEAD)을 가리키고 있어 세션 브랜치를 만들 수 없습니다');
     const originUrl = await inRepo(['remote', 'get-url', 'origin']).then((out) => out.trim() || undefined, () => undefined);
+    // status는 바뀐 추적 파일을 저장소 설정의 필터(프로그램)로 다시 읽는다. 사용자의 저장소 설정이 호스트에서 프로그램을 실행시키지 못하게
+    // 체크포인트 경로와 같은 확인을 먼저 한다(이슈 #1534). 위의 rev-parse·config --get·symbolic-ref·remote get-url은 읽기만 한다
+    await new CheckpointStore(root, { gitBin }).#assertSafeLocalGit();
     // 모노레포에서 다른 폴더의 변경은 이 프로젝트와 관계없으므로 프로젝트 폴더의 변경만 센다
     const status = await inRepo(['status', '--porcelain=v1', '--untracked-files=normal', ...(subdir ? ['--', '.'] : [])]);
     return { base, originUrl, dirtyFiles: status.split('\n').filter(Boolean).length, subdir };
@@ -459,6 +462,12 @@ export class CheckpointStore {
 
   /** 저장소가 없으면 만들고, 지금 상태를 첫 체크포인트로 남긴다 */
   async init(message = '세션 시작'): Promise<Checkpoint> {
+    // 폴더에 저장소(.git)가 이미 있으면(커밋 없는 저장소를 .git째 복사한 경우) 그 설정이 add에서 프로그램을 실행시킬 수 있다. 먼저 본다(이슈 #1534).
+    // 있는지 읽지 못했으면 있는 것으로 보고 확인한다(막는 쪽)
+    if (this.#separateGitDir === undefined) {
+      const missing = await lstat(path.join(this.root, '.git')).then(() => false, (error: NodeJS.ErrnoException) => error.code === 'ENOENT');
+      if (!missing) await this.#assertSafeLocalGit();
+    }
     return this.#remote<Checkpoint>('init', { message }, this.#excludedFilesHooks());
   }
 
