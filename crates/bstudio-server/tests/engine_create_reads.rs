@@ -725,3 +725,40 @@ async fn sigterm을_무시하면_2초_뒤에_sigkill로_끝낸다() {
     assert!(dead, "SIGKILL이 오지 않았습니다");
     assert!(returned.elapsed() >= Duration::from_millis(1800), "{:?}", returned.elapsed());
 }
+
+// ── 독립 보안 검토의 지적(트러블슈팅 386) ───────────────────────────
+
+/// 확인을 기다리던 쪽이 그만두면(요청이 끊겨 핸들러가 버려짐) 자식도 끝난다. 제한 시간은 버려진 쪽 안에 있어 더는 오지 않는다
+#[tokio::test]
+async fn 확인을_기다리던_쪽이_그만두면_자식도_끝난다() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = real(temp.path());
+    let pid_file = root.join("pid");
+    let script = format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 30\n", pid_file.display());
+    let request = signal_request(&root, &script, 60_000);
+    let task = tokio::spawn(async move { preflight_claude_code(&request).await });
+    let pid: i32 = wait_for(&pid_file, Duration::from_secs(10)).await.expect("가짜 CLI가 뜨지 않았습니다").parse().unwrap();
+    assert!(pid_alive(pid));
+    task.abort();
+    let _ = task.await;
+    let start = Instant::now();
+    while pid_alive(pid) && start.elapsed() < Duration::from_secs(5) {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let alive = pid_alive(pid);
+    if alive {
+        // 시험이 남긴 자식을 치운다(이 시험이 띄운 pid 하나)
+        unsafe { libc::kill(pid, libc::SIGKILL) };
+    }
+    assert!(!alive, "기다리던 쪽이 그만둔 뒤에도 자식이 살아 있습니다");
+}
+
+#[test]
+fn 요청의_디버그_출력은_환경_값을_찍지_않는다() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut request = signal_request(&real(temp.path()), "#!/bin/sh\n", 1_000);
+    request.env.push(("B_STUDIO_GITHUB_TOKEN".to_owned(), "ghp_secret_value".to_owned()));
+    let shown = format!("{request:?}");
+    assert!(shown.contains("B_STUDIO_GITHUB_TOKEN"), "{shown}");
+    assert!(!shown.contains("ghp_secret_value"), "{shown}");
+}

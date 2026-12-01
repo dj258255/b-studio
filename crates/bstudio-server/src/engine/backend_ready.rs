@@ -34,7 +34,7 @@ const STDERR_TAIL_BYTES: usize = 8 * 1024;
 const STDERR_TAIL_UNITS: usize = 2_000;
 
 /// `claude auth status`를 부르는 요청
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PreflightRequest {
     /// 실행 파일(Node: `claude`). 경로가 들었으면 절대 경로만 받는다
     pub command: String,
@@ -45,6 +45,20 @@ pub struct PreflightRequest {
     /// 자식에게 줄 환경(Node: `process.env`). `PATH`는 `child_path`로 거른다
     pub env: Vec<(String, String)>,
     pub timeout: Duration,
+}
+
+/// 환경의 값은 찍지 않는다(이름만): 자식에게 줄 환경에는 저장소 호스트 토큰 같은 비밀이 들어 있다
+impl std::fmt::Debug for PreflightRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<&str> = self.env.iter().map(|(key, _)| key.as_str()).collect();
+        f.debug_struct("PreflightRequest")
+            .field("command", &self.command)
+            .field("command_args", &self.command_args)
+            .field("cwd", &self.cwd)
+            .field("env_names", &names)
+            .field("timeout", &self.timeout)
+            .finish()
+    }
 }
 
 /// 확인의 결과(`{ ok: true } | { ok: false; reason }`)
@@ -142,6 +156,9 @@ async fn run_to_completion(request: &PreflightRequest) -> Result<Result<Output, 
     args.extend(["auth".to_owned(), "status".to_owned()]);
     let mut command = Command::new(&resolved);
     command.args(&args).current_dir(&request.cwd).env_clear().envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    // 이 확인을 기다리던 쪽이 그만두면(요청이 끊겨 핸들러가 버려진다) 제한 시간도 함께 사라진다: 자식 손잡이가 버려질 때 자식을 끝낸다.
+    // 제한 시간 길에서는 `terminate`가 손잡이를 가져가 SIGTERM → 2초 뒤 SIGKILL 순서를 지킨다
+    command.kill_on_drop(true);
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -155,16 +172,12 @@ async fn run_to_completion(request: &PreflightRequest) -> Result<Result<Output, 
     let pid = child.id();
     let stdout = child.stdout.take().expect("stdout은 piped다");
     let stderr = child.stderr.take().expect("stderr은 piped다");
-    // 둘을 동시에 읽는다(한쪽만 읽으면 파이프가 차서 자식이 멈춘다). 상한을 넘는 부분은 버리되 끝까지 읽는다
-    let out_task = tokio::spawn(read_head(stdout, STDOUT_LIMIT + 1));
-    let err_task = tokio::spawn(read_tail(stderr, STDERR_TAIL_BYTES));
-    let out_abort = out_task.abort_handle();
-    let err_abort = err_task.abort_handle();
-
+    // 둘을 동시에 읽는다(한쪽만 읽으면 파이프가 차서 자식이 멈춘다). 상한을 넘는 부분은 버리되 끝까지 읽는다.
+    // 읽기를 따로 띄우지 않고 이 호출 안에서 함께 돌린다: 이 호출이 버려지면 읽기도 파이프도 함께 닫힌다
     let finished = {
         let done = async {
-            let _ = child.wait().await;
-            (out_task.await, err_task.await)
+            let (out, err, _) = tokio::join!(read_head(stdout, STDOUT_LIMIT + 1), read_tail(stderr, STDERR_TAIL_BYTES), child.wait());
+            (out, err)
         };
         tokio::pin!(done);
         tokio::select! {
@@ -172,16 +185,11 @@ async fn run_to_completion(request: &PreflightRequest) -> Result<Result<Output, 
             _ = tokio::time::sleep(request.timeout) => None,
         }
     };
-    let Some((out, err)) = finished else {
+    let Some((stdout, stderr)) = finished else {
         // 제한 시간: 기다리지 않고 실패로 알리고, 자식에게는 SIGTERM, 2초 뒤에도 살아 있으면 SIGKILL
-        out_abort.abort();
-        err_abort.abort();
         terminate(child, pid);
         let seconds = request.timeout.as_millis() as f64 / 1000.0;
         return Ok(Err(format!("{}초 안에 응답하지 않았습니다", js::number_to_string(seconds))));
-    };
-    let (Ok(stdout), Ok(stderr)) = (out, err) else {
-        return Err(ReadFailure::Unknown("CLI의 출력을 읽는 중 오류가 났습니다".to_owned()));
     };
     if stdout.len() > STDOUT_LIMIT {
         return Err(ReadFailure::Unknown("인증 상태 출력이 상한(64,000)을 넘어 Node와 같은 글자 수로 자른다고 확신할 수 없습니다".to_owned()));
