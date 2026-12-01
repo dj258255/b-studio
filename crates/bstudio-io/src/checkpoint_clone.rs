@@ -112,7 +112,9 @@ pub async fn inspect_source(git_bin: &str, source: &str, allow_subfolder: bool) 
     }
     let origin_url = probe.git(vec!["remote".into(), "get-url".into(), "origin".into()]).await.ok().map(|out| js::trim(&out).to_owned()).filter(|text| !text.is_empty());
     // 모노레포에서 다른 폴더의 변경은 이 프로젝트와 관계없으므로 프로젝트 폴더의 변경만 센다
-    let mut status_args: Vec<String> = vec!["status".into(), "--porcelain=v1".into(), "--untracked-files=normal".into()];
+    // 서브모듈 안으로는 들어가지 않는다(`--ignore-submodules=all`): 들어가면 서브모듈의 저장소 설정(필터)으로 `status`가 도는데, 아래의 확인은 상위 저장소 설정만 본다.
+    // 그래서 서브모듈 안의 변경은 이 수에 들지 않는다(복제에도 서브모듈 내용은 따라오지 않는다). 옛 TS는 이 인자 없이 불렀다(#1534가 같게 고친다)
+    let mut status_args: Vec<String> = vec!["status".into(), "--porcelain=v1".into(), "--untracked-files=normal".into(), "--ignore-submodules=all".into()];
     if !subdir.is_empty() {
         status_args.extend(["--".to_owned(), ".".to_owned()]);
     }

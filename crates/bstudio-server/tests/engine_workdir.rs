@@ -472,6 +472,40 @@ async fn 사용자_저장소의_설정이_호스트에서_프로그램을_실행
 }
 
 #[tokio::test]
+async fn 서브모듈의_저장소_설정도_호스트에서_프로그램을_실행시키지_못한다() {
+    world_home();
+    let dir = tempfile::tempdir().unwrap();
+    let lib = dir.path().join("srcs").join("lib");
+    std::fs::create_dir_all(&lib).unwrap();
+    std::fs::write(lib.join("a.txt"), "one\n").unwrap();
+    std::fs::write(lib.join(".gitattributes"), "* filter=x\n").unwrap();
+    git(&lib, &["init", "-q", "-b", "main"]).unwrap();
+    git(&lib, &["add", "-A"]).unwrap();
+    git(&lib, &["commit", "-q", "-m", "lib"]).unwrap();
+    let project = dir.path().join("srcs").join("with-submodule");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("top.txt"), "top\n").unwrap();
+    git(&project, &["init", "-q", "-b", "main"]).unwrap();
+    git(&project, &["add", "-A"]).unwrap();
+    git(&project, &["commit", "-q", "-m", "first"]).unwrap();
+    git(&project, &["-c", "protocol.file.allow=always", "submodule", "add", "-q", s(&lib), "vendor/lib"]).unwrap();
+    git(&project, &["commit", "-q", "-m", "submodule"]).unwrap();
+    // 서브모듈의 설정은 상위 저장소의 설정 목록에 나오지 않는다. 상위 저장소의 `status`가 서브모듈 안으로 들어가면 이 필터가 돈다
+    let marker = dir.path().join("MARKER");
+    let sub = project.join("vendor").join("lib");
+    git(&sub, &["config", "--local", "filter.x.clean", &format!("sh -c 'touch {}; cat'", s(&marker))]).unwrap();
+    // 크기가 같고 내용만 다르게: git은 크기가 같으면 필터로 다시 읽어 견준다
+    std::fs::write(sub.join("a.txt"), "two\n").unwrap();
+
+    let root = dir.path().join("sessions");
+    let registry = Registry::new();
+    let result = run(&root, &project, false, false, "git", &registry).await;
+    assert!(!marker.exists(), "서브모듈의 저장소 설정이 호스트에서 실행됐습니다");
+    let prepared = result.unwrap();
+    assert_eq!(prepared.source_dirty_files, 0, "서브모듈 안의 변경은 세지 않는다");
+}
+
+#[tokio::test]
 async fn 커밋_없는_사용자_저장소를_복사한_뒤_첫_커밋도_설정을_실행시키지_못한다() {
     world_home();
     let dir = tempfile::tempdir().unwrap();
