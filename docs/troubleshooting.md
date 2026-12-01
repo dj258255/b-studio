@@ -9324,3 +9324,48 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 ### 남은 일
 
 - 같은 틀의 시험(열어 두는 연결을 읽는 시험)을 더 쓸 때는 시한을 전체에 건다.
+
+## 367. Rust 엔진의 정리 설정이 빈 `HOME`에서 `/.cache/…`로 정해졌음 — 관문 폴더·평가 자산 폴더도 상대 경로로 보고 정리를 실행하지 않는다(#1518)
+
+### 현상
+
+- 정리가 읽는 관문 폴더(`~/.cache/b-studio/agent-gateway`)와 평가 자산 폴더(`~/.cache/b-studio/evaluation-assets`)를 `format!("{home}/.cache/…")`로 만들면 `HOME`이 빈 글자일 때 `/.cache/…`(절대 경로)가 된다. Node는 `path.join('', '.cache/…')`이 상대 경로이고 `path.resolve`가 자기 작업 폴더(`apps/studio`) 기준으로 풀어 다른 폴더를 지운다.
+
+### 조사
+
+- 설정을 옮긴 단위 시험(`engine::cleanup::tests::설정은_절대_경로일_때만_읽는다`)에 `HOME=""` 사례를 넣어 처음 돌렸을 때 실패했다(`from_env`가 `Ok`를 돌려줬다). 제품에 나가기 전에 잡았다. 세션 폴더에서 같은 문제를 겪고(트러블슈팅 363) 정리 설정에는 같은 처리를 옮기지 않았던 것이다.
+- 이 값은 지울 폴더를 정하는 입력이라 틀리면 엉뚱한 곳(`/.cache/b-studio/…`)을 지운다. 지우는 코드에서는 읽는 폴더보다 더 나쁘다.
+
+### 고친 것
+
+- 홈이 빈 글자면 `.cache/…`(상대)로 두고, 결과가 `/`로 시작하지 않으면 정리를 실행하지 않는다(세션 라우트 501, 까닭을 본문과 로그에 남긴다). 임시 폴더(`TMPDIR`)와 `B_STUDIO_AGENT_GATEWAY_DIR`도 같다.
+
+### 검증
+
+- 단위 시험(빈 `HOME`·상대 `HOME`·상대 `B_STUDIO_AGENT_GATEWAY_DIR`·빈 `B_STUDIO_AGENT_GATEWAY_DIR`·상대 `TMPDIR`), 소켓 시험(상대 `TMPDIR`이면 docker를 부르지 않고 저장 파일 그대로, 상대 관문 폴더면 세션 라우트 501).
+- 변이: 관문 폴더·임시 폴더의 상대 경로 확인을 각각 끄면 위 시험이 실패한다.
+
+### 남은 일
+
+- 상대 경로 설정으로 띄운 Node와 같은 폴더를 이 엔진이 지울 수는 없다. 절대 경로로 적어야 한다.
+
+## 368. 옛 TS의 컨테이너 방식 관문 설정 지우기가 링크로 된 관문 폴더 너머의 파일을 지움 — Rust 쪽은 링크 자리만 지우고, TS는 이번 PR에서 고치지 않았다(#1518)
+
+### 현상
+
+- `removeAgentGatewayConfig`(`packages/sandbox/src/docker/agent-terminal.ts`)는 관문 폴더 아래의 이름 목록을 `rm(path.join(dir, name), { force: true })`로 지운다. `dir`이 심볼릭 링크이면 `path.join`이 링크를 지나 그 너머의 같은 이름 파일을 지운다(링크 자체는 남는다). `rmdir(dir)`은 링크에서 실패하고 삼킨다.
+
+### 조사 (임시 폴더에서 재었다)
+
+- 관문 루트에 링크 `studio-demo-abc123` → 바깥 폴더를 만들고 바깥 폴더에 `b-studio-gateway.json`·`codex.env`·`keep.txt`를 두어 `removeAgentGatewayConfig('studio-demo-abc123', root)`를 불렀다. 결과: 바깥 폴더에는 `keep.txt`만 남았다(`b-studio-gateway.json`·`codex.env`가 지워졌다). 링크 자리는 그대로였다.
+- 이 컴퓨터 방식(`remove_gateway_config`, Rust)은 같은 상황에서 링크 자리만 지우고 너머를 건드리지 않는다(AGENTS.md "지우는 코드"). 두 방식이 같은 폴더에 대해 다르게 움직인다.
+- 닿으려면 사용자의 관문 루트(`~/.cache/b-studio/agent-gateway`)에 링크를 만들 수 있어야 한다. 그리고 지워지는 것은 정해진 이름 목록의 파일뿐이다. 그래도 링크 너머의 같은 이름 파일을 지우는 것은 지우는 코드의 규칙을 어긴다.
+
+### 고친 것
+
+- `--engine rust`의 컨테이너 방식 관문 지우기(`engine::cleanup::remove_container_gateway_config`)는 Rust 판에서 링크를 따라가지 않게 썼다: 관문 폴더가 링크면 링크 자리만 지우고, 하위 폴더(`codex-etc`)가 링크면 안으로 들어가지 않고, 이름이 링크면 링크 자리만 지운다. 시험이 각 경우에 링크 너머의 파일이 그대로인지 본다.
+- **TS는 고치지 않았다**: 이 조각은 Node 쪽 동작을 바꾸지 않는다(범위 밖). Node 쪽이 링크를 따라가는 것은 그대로다.
+
+### 남은 일
+
+- `removeAgentGatewayConfig`가 `lstat`으로 폴더가 링크인지 먼저 보고 링크 자리만 지우게 고친다(별도 이슈 거리). 컨테이너 방식 터미널을 Rust로 옮길 때 이 Rust 판으로 대체된다.

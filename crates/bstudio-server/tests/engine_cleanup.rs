@@ -417,6 +417,20 @@ async fn 컨테이너_방식이면_지우기가_두_번_불리고_링크_너머�
 }
 
 #[tokio::test]
+async fn 터미널_방식을_읽지_못하면_지금_방식_지우기만_건너뛰고_두_방식_지우기는_한다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    put(&world.sessions, "p1-a", &stored("a", "idle", dead_pid(), Path::new("/w/a"), SANDBOX));
+    plant_gateway(&world, "studio-p1-abc123");
+    // B_STUDIO_TERMINAL 오타: Node의 `disposeSessionTerminal`은 방식을 읽다 던져 첫 단계를 건너뛰고, `removeTerminalLeftovers`는 두 방식을 모두 치운다(컨테이너는 한 번만 지운다)
+    let engine = start(&world, &[("B_STUDIO_TERMINAL", "kontainer")]).await;
+    assert_eq!(get(&engine, "/api/sessions/a").await.status(), 200);
+    engine.app.wait_cleanups().await;
+    assert_eq!(world.args(), ["rm --force studio-p1-abc123-agent"]);
+    assert!(!world.gateway.join("studio-p1-abc123").exists());
+}
+
+#[tokio::test]
 async fn 이_컴퓨터_방식_관문_설정은_링크_안의_링크도_따라가지_않는다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
@@ -430,9 +444,12 @@ async fn 이_컴퓨터_방식_관문_설정은_링크_안의_링크도_따라가
     // 하위 폴더 bin이 링크, 목록의 파일 이름이 링크
     std::os::unix::fs::symlink(&outside, dir.join("bin")).unwrap();
     std::os::unix::fs::symlink(outside.join("b-studio-gateway.json"), dir.join("b-studio-hook.mjs")).unwrap();
+    // 이 코드가 쓰지 않는 이름의 파일(사용자가 둔 것)은 지우지 않는다: 폴더째 지우면 이것까지 지워진다
+    std::fs::write(dir.join("내가_둔_파일.txt"), "사용자의 파일").unwrap();
     let engine = start(&world, &[]).await;
     assert_eq!(get(&engine, "/api/sessions/a").await.status(), 200);
     engine.app.wait_cleanups().await;
+    assert_eq!(std::fs::read_to_string(dir.join("내가_둔_파일.txt")).unwrap(), "사용자의 파일");
     assert_eq!(std::fs::read_to_string(outside.join("claude")).unwrap(), "남의 파일");
     assert_eq!(std::fs::read_to_string(outside.join("b-studio-gateway.json")).unwrap(), "남의 파일");
     assert!(std::fs::symlink_metadata(dir.join("b-studio-hook.mjs")).is_err());
