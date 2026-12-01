@@ -27,15 +27,16 @@ use tokio::sync::OnceCell;
 use tokio::time::{interval_at, Instant, Interval, MissedTickBehavior};
 
 use super::cleanup::{self, CleanupConfig};
+use super::mutate;
 use super::{to_json, Cleanup, Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
 use crate::auth::{self, Env};
 use crate::routes::has_body;
 
 /// 인증 판단이 이 요청에 대해 알려 준 것
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Access {
-    /// 사용자를 확인했다(`Decision::Allow`)
-    Allowed,
+    /// 사용자를 확인했다(`Decision::Allow`). `user`는 인증 판단이 확인한 이름이다(권한 판정이 쓴다)
+    Allowed { user: String },
     /// 로그인 없이 여는 경로다(`Decision::Pass`)
     Public,
     /// 판단하지 않았다(판단을 끈 시험용 게이트)
@@ -48,7 +49,7 @@ pub enum Access {
 const PING_EVERY: Duration = Duration::from_secs(15);
 
 /// 표는 정리 작업이 뒤에서 고친다(스냅샷의 `error`, 저장 상태). 잠금은 짧게만 잡고 잠금을 든 채 기다리지 않는다
-type Shared = Arc<Mutex<Engine>>;
+pub(super) type Shared = Arc<Mutex<Engine>>;
 
 enum State {
     Ready(Shared),
@@ -56,7 +57,7 @@ enum State {
     Refused(String),
 }
 
-fn locked(shared: &Shared) -> std::sync::MutexGuard<'_, Engine> {
+pub(super) fn locked(shared: &Shared) -> std::sync::MutexGuard<'_, Engine> {
     shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -96,6 +97,12 @@ enum Route<'a> {
     List,
     Snapshot(&'a str),
     Events(&'a str),
+    /// `PATCH /api/sessions/:id`
+    Rename(&'a str),
+    /// `DELETE /api/sessions/:id`
+    Stop(&'a str),
+    /// `POST /api/sessions/:id/delete`
+    Delete(&'a str),
     Other,
 }
 
@@ -105,30 +112,33 @@ fn plain_id(segment: &str) -> bool {
     !segment.is_empty() && !segment.bytes().all(|b| b == b'.') && segment.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
 }
 
-fn classify(path: &str) -> Route<'_> {
-    match path {
-        "/api/health" => Route::Health,
-        "/api/sessions" => Route::List,
-        _ => {
-            let Some(rest) = path.strip_prefix("/api/sessions/") else { return Route::Other };
-            match rest.split_once('/') {
-                None if plain_id(rest) => Route::Snapshot(rest),
-                Some((id, "events")) if plain_id(id) => Route::Events(id),
-                _ => Route::Other,
-            }
-        }
+fn classify<'a>(method: &Method, path: &'a str) -> Route<'a> {
+    let Some(rest) = path.strip_prefix("/api/sessions/") else {
+        return match (method, path) {
+            (&Method::GET, "/api/health") => Route::Health,
+            (&Method::GET, "/api/sessions") => Route::List,
+            _ => Route::Other,
+        };
+    };
+    match (method, rest.split_once('/')) {
+        (&Method::GET, None) if plain_id(rest) => Route::Snapshot(rest),
+        (&Method::GET, Some((id, "events"))) if plain_id(id) => Route::Events(id),
+        (&Method::PATCH, None) if plain_id(rest) => Route::Rename(rest),
+        (&Method::DELETE, None) if plain_id(rest) => Route::Stop(rest),
+        (&Method::POST, Some((id, "delete"))) if plain_id(id) => Route::Delete(id),
+        _ => Route::Other,
     }
 }
 
-fn json_body(status: u16, body: String) -> Response {
+pub(super) fn json_body(status: u16, body: String) -> Response {
     crate::routes::json_response(status, body)
 }
 
-fn error_json(status: u16, message: &str) -> Response {
+pub(super) fn error_json(status: u16, message: &str) -> Response {
     json_body(status, serde_json::json!({ "error": message }).to_string())
 }
 
-fn not_implemented(message: &str) -> Response {
+pub(super) fn not_implemented(message: &str) -> Response {
     error_json(501, message)
 }
 
@@ -229,15 +239,26 @@ impl EngineApp {
             .clone()
     }
 
-    pub async fn handle(&self, access: Access, method: &Method, uri: &Uri, headers: &HeaderMap) -> Response {
-        // 직접 처리하는 메서드는 GET뿐이다. 본문이 있을 수 있는 요청은 Node가 연결을 다르게 다루므로 받지 않는다
-        let route = if method == Method::GET && !has_body(headers) { classify(uri.path()) } else { Route::Other };
+    /// 세션 데이터를 여는 조건은 이 한 자리다(여는 쪽): 인증 판단이 사용자를 확인한 요청만. 그 사용자 이름을 돌려준다
+    fn open_for(access: &Access) -> Result<&str, Response> {
+        match access {
+            Access::Allowed { user } => Ok(user),
+            _ => Err(not_implemented("이 엔진은 사용자를 확인한 요청에만 세션을 답합니다. 이 요청은 앞단이 사용자를 확인하지 못했고 확인할 Node가 없습니다")),
+        }
+    }
+
+    pub async fn handle(&self, access: Access, method: &Method, uri: &Uri, headers: &HeaderMap, body: Body) -> Response {
+        // 읽기 라우트는 GET뿐이고 본문이 있을 수 있는 요청은 받지 않는다(Node는 GET 본문을 읽지 않아 연결을 다르게 다룬다).
+        // 바꾸는 라우트는 본문을 상한까지 읽는다(Node도 본문을 쓰지 않는 DELETE·POST에서 읽는다)
+        let route = match classify(method, uri.path()) {
+            Route::Health | Route::List | Route::Snapshot(_) | Route::Events(_) if has_body(headers) => Route::Other,
+            route => route,
+        };
         match route {
             Route::Health => self.health(),
             Route::List | Route::Snapshot(_) | Route::Events(_) => {
-                // 여는 쪽: 사용자를 확인한 요청만
-                if access != Access::Allowed {
-                    return not_implemented("이 엔진은 사용자를 확인한 요청에만 세션을 답합니다. 이 요청은 앞단이 사용자를 확인하지 못했고 확인할 Node가 없습니다");
+                if let Err(response) = Self::open_for(&access) {
+                    return response;
                 }
                 let state = self.state().await;
                 let shared = match &*state {
@@ -248,6 +269,32 @@ impl EngineApp {
                     Route::List => self.list(&locked(shared), uri),
                     Route::Snapshot(id) => snapshot(&locked(shared), id),
                     Route::Events(id) => self.events(shared, id),
+                    _ => unreachable!(),
+                }
+            }
+            Route::Rename(_) | Route::Stop(_) | Route::Delete(_) => {
+                let user = match Self::open_for(&access) {
+                    Ok(user) => user,
+                    Err(response) => return response,
+                };
+                // 413은 라우트보다 앞이다(앞단의 거절 → 413 → 라우트). 선언한 길이는 읽기 전에 본다
+                let body = match mutate::read_body(headers, body).await {
+                    Ok(body) => body,
+                    Err(response) => return response,
+                };
+                let state = self.state().await;
+                let shared = match &*state {
+                    State::Ready(shared) => shared,
+                    State::Refused(reason) => return not_implemented(reason),
+                };
+                // 설정을 읽지 못하면 누가 바꿀 수 있는지 모른다: 닫는다
+                let Some(policy) = auth::manage_policy(&self.env) else {
+                    return not_implemented("인증 설정을 읽지 못해 이 요청의 권한을 판정할 수 없어 답하지 않습니다");
+                };
+                match route {
+                    Route::Rename(id) => mutate::rename(shared, id, user, &policy, &body),
+                    Route::Stop(id) => mutate::stop(shared, id, user, &policy),
+                    Route::Delete(id) => mutate::delete(shared, &self.env, &self.sessions_dir, id, user, &policy).await,
                     _ => unreachable!(),
                 }
             }
@@ -309,7 +356,7 @@ impl EngineApp {
     }
 }
 
-const NOT_FOUND: &str = "세션을 찾을 수 없습니다";
+pub(super) const NOT_FOUND: &str = "세션을 찾을 수 없습니다";
 
 /// `GET /api/sessions/:id`: 스냅샷 또는 404
 fn snapshot(engine: &Engine, id: &str) -> Response {
@@ -379,16 +426,20 @@ mod tests {
 
     #[test]
     fn 경로는_원문이_정확히_맞을_때만_받는다() {
-        assert_eq!(classify("/api/sessions"), Route::List);
-        assert_eq!(classify("/api/health"), Route::Health);
-        assert_eq!(classify("/api/sessions/s-1_a.b~c"), Route::Snapshot("s-1_a.b~c"));
-        assert_eq!(classify("/api/sessions/abc/events"), Route::Events("abc"));
-        assert_eq!(classify("/api/sessions/events"), Route::Snapshot("events"));
+        let get = Method::GET;
+        assert_eq!(classify(&get, "/api/sessions"), Route::List);
+        assert_eq!(classify(&get, "/api/health"), Route::Health);
+        assert_eq!(classify(&get, "/api/sessions/s-1_a.b~c"), Route::Snapshot("s-1_a.b~c"));
+        assert_eq!(classify(&get, "/api/sessions/abc/events"), Route::Events("abc"));
+        assert_eq!(classify(&get, "/api/sessions/events"), Route::Snapshot("events"));
         for other in [
             "/", "/api/sessions/", "//api/sessions", "/api/sessions//a", "/api/sessions/a/", "/api/sessions/./a", "/api/sessions/a/./events", "/api/sessions/%61", "/api/sessions/a%2Fb", "/api/sessions/.", "/api/sessions/..", "/api/sessions/...",
             "/api/sessions/a\\b", "/api/sessions/a b", "/api/sessions/a:b", "/api/sessions/가", "/api/sessions/a/events/", "/api/sessions/a/event", "/api/sessions/a/events/x", "/API/sessions", "/api/health/", "/api/health/routes",
         ] {
-            assert_eq!(classify(other), Route::Other, "{other}");
+            assert_eq!(classify(&get, other), Route::Other, "{other}");
+            for method in [Method::PATCH, Method::DELETE, Method::POST] {
+                assert_eq!(classify(&method, other), Route::Other, "{method} {other}");
+            }
         }
     }
 

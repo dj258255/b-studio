@@ -6,6 +6,7 @@ use bstudio_guard::js_json::{JsObject, JsValue};
 use bstudio_session::store::{build_session_bytes, session_file};
 use bstudio_session::SessionRecord;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::json_out;
@@ -24,21 +25,29 @@ pub struct Entry {
     data: Option<JsValue>,
     /// 이벤트를 듣는 쪽(`listeners`). 되감기 뒤에 생기는 이벤트를 `JSON.stringify(event)` 글자로 받는다
     listeners: Vec<UnboundedSender<String>>,
+    /// 세션별 잠금(ADR-257). 저장 파일을 쓰는 쪽(정리의 늦은 저장)과 세션을 지우는 쪽(표에서 빼기 + 폴더 지우기)이 같은 잠금을 잡는다.
+    /// 표 전체의 잠금과 다르다: 이 잠금은 파일 작업을 하는 동안 들고 있을 수 있고, 표를 읽는 다른 요청을 막지 않는다
+    session_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Entry {
     /// 살아 있는 세션. 스냅샷은 객체이고 `id`가 글자여야 한다
     pub fn live(snapshot: JsValue, record: SessionRecord, updated_at: String) -> Option<Self> {
         let id = SnapshotView::new(&snapshot)?.id()?.to_owned();
-        Some(Self { id, home: None, snapshot, updated_at: Some(JsValue::Str(updated_at)), record, data: None, listeners: Vec::new() })
+        Some(Self { id, home: None, snapshot, updated_at: Some(JsValue::Str(updated_at)), record, data: None, listeners: Vec::new(), session_lock: Arc::default() })
     }
 
     pub(super) fn archived(id: String, home: PathBuf, snapshot: JsValue, data: JsValue, updated_at: Option<JsValue>, record: SessionRecord) -> Self {
-        Self { id, home: Some(home), snapshot, updated_at, record, data: Some(data), listeners: Vec::new() }
+        Self { id, home: Some(home), snapshot, updated_at, record, data: Some(data), listeners: Vec::new(), session_lock: Arc::default() }
     }
 
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    /// 세션별 잠금을 건네받는다(표의 잠금을 놓은 뒤에 `lock_owned`로 기다린다)
+    pub fn session_lock(&self) -> Arc<tokio::sync::Mutex<()>> {
+        self.session_lock.clone()
     }
 
     pub fn home(&self) -> Option<&Path> {
@@ -176,6 +185,15 @@ impl Engine {
             return self.live.get_mut(at);
         }
         self.archived.iter_mut().find(|entry| entry.id() == id)
+    }
+
+    /// 표에서 세션 하나를 뺀다(`store.sessions.delete(id)`·`archived.delete(id)`). 빠진 세션을 돌려준다
+    pub fn remove(&mut self, id: &str) -> Option<Entry> {
+        if let Some(at) = self.live.iter().position(|entry| entry.id() == id) {
+            return Some(self.live.remove(at));
+        }
+        let at = self.archived.iter().position(|entry| entry.id() == id)?;
+        Some(self.archived.remove(at))
     }
 
     pub fn archived_len(&self) -> usize {

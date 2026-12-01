@@ -312,10 +312,21 @@ async fn run_one(shared: Arc<Mutex<Engine>>, config: Arc<CleanupConfig>, cleanup
     }
 }
 
-/// 표를 고치고 듣는 쪽에 알린 뒤, 성공했을 때만 저장 파일을 다시 쓴다. 쓰기가 실패해도 정리는 이미 끝났다(Node도 로그만 남긴다)
+/// 표를 고치고 듣는 쪽에 알린 뒤, 성공했을 때만 저장 파일을 다시 쓴다. 쓰기가 실패해도 정리는 이미 끝났다(Node도 로그만 남긴다).
+///
+/// **세션별 잠금**(ADR-257): 표를 고치는 것부터 저장 파일을 쓰는 것까지를 그 세션의 잠금 안에서 한다. 세션을 지우는 쪽(`mutate::delete_session`)이 같은 잠금을 잡고
+/// 표에서 빼고 폴더를 지우므로, 이 쓰기가 지운 폴더를 되살리지 못한다: 잠금을 얻은 뒤 세션이 표에 없으면 아무것도 쓰지 않는다. (Node에는 이 틈이 있다는 것이 코드를 읽은 추정이고, 이 엔진은 막는다.)
+/// 표 전체의 잠금(`shared`)은 파일 작업을 하는 동안 들지 않는다
 async fn record_sandbox_outcome(shared: &Arc<Mutex<Engine>>, session_id: &str, outcome: &SandboxOutcome) {
+    let session_lock = {
+        let engine = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(entry) = engine.get(session_id) else { return };
+        entry.session_lock()
+    };
+    let _session = session_lock.lock_owned().await;
     let write = {
         let mut engine = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        // 잠금을 기다리는 사이 지워졌으면(세션이 표에 없다) 쓰지 않는다
         let Some(entry) = engine.entry_mut(session_id) else { return };
         let saved_at = iso_now();
         entry.finish_sandbox_cleanup(&outcome.error, outcome.cleaned.then_some((saved_at.as_str(), f64::from(std::process::id()))));
