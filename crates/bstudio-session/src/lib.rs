@@ -22,7 +22,7 @@ mod close;
 pub mod claim;
 pub mod create;
 pub mod git_realign;
-mod json_text;
+pub mod json_text;
 pub mod lifecycle;
 pub mod limits;
 pub mod outcome;
