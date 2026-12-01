@@ -236,7 +236,7 @@ async function settledWithin<T>(work: Promise<T>, ms: number): Promise<T | 'pend
 /** 세션 저장소(전역). 시험이 실행·점유를 직접 붙잡는 자리다 */
 /** 세션 저장소(전역). 시험이 점유·준비·지문 읽기를 직접 붙잡는 자리다 */
 interface SessionInternals {
-  life: { claims: { beginRun(runId: string): number | { busy: string }; release(token: number): boolean; holds(token: number): boolean } };
+  life: { claims: { beginTerminalRun(runId: string): number | { busy: string }; release(token: number): boolean; holds(token: number): boolean } };
   relaying: Promise<void>;
   checkpoints: { pendingFingerprint(): Promise<string> };
 }
