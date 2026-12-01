@@ -14673,3 +14673,58 @@ Node 서버(앞단 + Node)가 낸 사진으로 고정하고 같은 시나리오�
 
 ### Node 쪽에서 찾은 틈
 - 새로 찾은 것은 없다. 위 5번의 상태 차이는 Node가 아니라 이 엔진의 틀린 기대였다.
+
+## ADR-264 Rust 엔진이 만든 샌드박스를 Node와 같은 순서·docker 호출·알림·오류 글로 켜는 모듈을 더하되 어디에도 잇지 않고, 같게 켠다고 확신할 수 없는 프로젝트 모양은 켜기 전에 거르며, 실패하거나 취소돼도 샌드박스를 내리지 않는다
+
+상태: 채택(#1544, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 ⑤e-1). 시험용 인자(`--engine rust`) 안의 변경이고 아직 어디에도 잇지 않아 사용자에게 보이는 동작은 바뀌지 않는다. 기본(`--engine node`)과 기존 기준 사진은 바뀌지 않는다
+관련: ADR-260(샌드박스 만들기·종료 정리), ADR-263(세션 만들기 성공 길), ADR-195(`bstudio-io`), ADR-083·ADR-146(서비스 선택), ADR-200(지원 범위), ADR-254(읽기 엔진의 비교 방식)
+
+### 맥락
+- ADR-263으로 `--engine rust`가 만든 세션은 늘 `idle`이고 켜는 길이 없다. 컨테이너 쪽 I/O 조각(`up_loop`·`port_retry`·`readiness_io`·`snapshot_io`)은 Rust에 있지만, 그것을 Node의 `LocalDockerSandbox.start`와 같은 순서로 엮는 곳이 엔진에 없었다.
+- Node의 켜기는 상태·이벤트·저장·감시와 컨테이너 일이 한데 엮여 있다. 이 조각은 **컨테이너 일을 엮는 순서만** 만든다(부작용은 docker 호출 한 종류). 세션 표·저장 파일·이벤트 기록·라우트는 건드리지 않고 값은 콜백으로만 내보낸다.
+
+### 결정
+1. **모듈 `engine/sandbox_boot.rs`**: `boot_sandbox(config, created, project, request, options, cancel, sink)`. 순서는 Node와 같다: 서비스 상태 알림(선택에서 빠진 managed는 `off`) → `compose build <선택 서비스>`(선택이 비면 부르지 않음. 인자 없는 build는 "전부 빌드"라서) → 포트 충돌 재시도가 있는 `up`(`--no-start` 만들기 → 확인 → 시작 → 확인, 충돌이면 미리 고른 포트를 전부 다시 뽑아 override를 다시 쓰고 `rm --stop --force --volumes` 뒤 다시, 3회) → 서비스별 준비 확인(동시) → 프로세스 기준선 → `stats`로 부팅 네트워크(실패해도 계속).
+2. **판정을 새로 짜지 않는다**: `up_with_git_mask`·`up_with_port_retry`·`await_ready_once`·`scan_processes`·`read_stats`와 `bstudio_guard`의 인자·글 함수는 Node가 napi로 부르는 것과 같은 함수를 같은 인자로 부른다. 새로 쓴 것은 순서 엮기, 결과를 Node의 `SandboxError`와 같은 글로 바꾸기(`upResultToExec`·`verifyError`·`upWithPortRetry`·`awaitReady`의 오류 갈래·`isDockerUnreachable`), 서비스 동시 확인, 거름, 취소다.
+3. **서비스 동시 확인과 "하나가 실패하면 나머지 중단"**: 서비스별 확인은 작업을 따로 띄우지 않고 한 Future 안에서 번갈아 돌린다(호출이 버려지면 모두 버려진다). 한 서비스가 실패하면 그 오류가 나머지 확인의 취소 이유가 되고(Node의 `giveUp.abort(error)`), 멈춘 서비스의 `failed` 알림에는 원인 서비스를 알리는 글이 붙는다(사용자가 직접 취소했으면 붙이지 않는다). 확인 중 패닉(알림을 받는 쪽 포함)은 잡아 그 서비스의 실패로 다룬다. `up`은 한 번에 하나(`#upQueue`)로 직렬화하고, 마지막으로 쓴 마스크·배정한 포트는 실패해도 `CreatedSandbox`에 맞춰 둔다.
+4. **일시 오류 재생성**: 첫 시도가 일시 오류(ETXTBSY 등)로 죽었으면 한 번만 `up --detach --build --force-recreate --no-deps <서비스>`로 다시 만들고(그 `up`도 줄·마스크를 지난다) 다시 확인한다.
+5. **취소**: `Cancel`을 받는다. build·`up`·준비 확인 어디서 걸리든 Node가 돌려주는 그 단계의 오류와 같다(build 도중이면 "docker compose build 실패"에 "The operation was aborted", 준비 확인 도중이면 `AbortError`, 트러블슈팅 397). **실패하거나 취소돼도 샌드박스를 내리지 않는다**(Node와 같다). 만든 컨테이너·작업 폴더는 남고 지우는 것은 호출자의 몫(`destroy_created`)이다.
+6. **켜기 전 거름(`screen_project`)** — 부작용 없음, docker를 한 번도 부르지 않는다. 같게 켠다고 확신할 수 없는 모양은 `BootErrorKind::Unsupported`(모름)로 닫는다. 막는 쪽/여는 쪽: 켜기를 허용하는 판정이라 **여는 쪽**이다. 필드가 없거나 타입이 다르면 닫는다.
+
+| 닫는 모양 | 까닭 |
+|---|---|
+| 서비스의 `snapshots` 선언(빈 배열 제외) | 채우기·저장·정리와 `captured`·`seeded` 알림을 옮기지 않았다 |
+| 공유 볼륨(`external` 볼륨) | `ensureSharedVolumes`(docker volume 만들기)를 옮기지 않았다 |
+| `databases` 선언(프로젝트·studio.yaml 둘 다) | 데이터베이스 브랜치와 준비 순서를 견주지 않았다 |
+| 시크릿 선언 | 값을 읽는 TS를 옮기지 않았다(ADR-260). 이 모듈의 가리기·환경 허용 목록은 시크릿이 없다고 가정한다 |
+| 평가 자산 선언 | 복사본 sync와 마스크 확인을 견주지 않았다 |
+| 모양을 읽을 수 없는 프로젝트 값(managed·composeServices·sharedVolumes·databases·secrets 목록이 배열이 아님, 포트가 숫자가 아님, `ready.path`가 글이 아님, `publicUrlRefs`의 `targetService`가 글이 아님) | 모르는 입력은 닫는다 |
+| 프로젝트에 없는 서비스를 고른 요청 | Node는 compose에 맡겨 docker가 실패한다. 어떤 글이 되는지 견주지 않았다 |
+
+7. **무엇이 순서가 정해진 것인가(벡터 정규화)**: Node 코드를 읽어 정했다. 정해진 것: 알림 시작 → build → up(재시도 포함) → 서비스별 준비 확인 → 기준선 → stats는 `await`로 이어져 앞이 뒤보다 먼저 끝나고, 한 서비스의 준비 확인 호출은 그 서비스 안에서 순서가 있다. 정해지지 않은 것: 서비스 사이의 준비 확인 호출·알림, 서비스 사이의 기준선 `exec`(`Promise.all`). 그래서 서비스 이름이 붙는 호출(`port`·`ps --format`·`logs`·`exec -T`)이 이어진 구간은 (구간 종류, 서비스 순서)로 안정 정렬하고, 알림은 처음의 `starting`·`off` 묶음 뒤를 서비스 순서로 안정 정렬하며 확인 시각(`at`)을 뺀다. "하나가 실패하면 나머지 중단" 사례는 실패하는 서비스의 상태 확인을 다른 서비스의 첫 확인이 시작될 때까지 가짜 docker가 붙잡아 두어 경합을 없앴다(정규화가 아니라 시나리오로 정함).
+
+### 검증
+- **벡터 차등 시험**(`tests/engine_sandbox_boot.rs`, 생성기 `tests/vectors/gen-sandbox-boot-vectors.ts`, 가짜 docker `boot-fake-docker.sh`): 진짜 `LocalDockerProvider.create` → `start`가 같은 가짜 docker에서 낸 호출 열(인자 배열)·docker에 넘긴 환경·서비스 상태 열·성공/실패(글·플랫폼 표시·`AbortError`)·부팅 네트워크·작업 폴더가 남았는지·override를 다시 썼는지를 사례 18개로 견준다: 성공(서비스 1·2개, 선택 없음·있음), 선택에서 빠진 서비스(`off`), 선택이 빔, build 실패, docker 데몬 불가, 컨테이너 정책 위반(`rm --force`, 시작 안 함), 준비 시간 초과, 죽은 컨테이너(앱 로그·egress 기록), 일시 오류 재생성, 포트 충돌 재시도와 3회 포기, 하나 실패 시 나머지 중단, 취소 3가지(build 도중·준비 확인 도중·이미 취소됨), stats 실패. 벡터에는 기계에 달린 값이 없다(임시 경로·샌드박스 id·작업 폴더 이름·시험 서버 포트는 자리표시자, 시각은 뺌). 같은 생성기를 두 번 돌려 바이트가 같은 것을 확인했다.
+- Rust 시험: 거름에 걸리는 모양 5가지(스냅샷·공유 볼륨·databases·시크릿·평가 자산)에서 알림 0개·docker 호출 0, 모르는 서비스를 고른 요청, `isDockerUnreachable`, 호출이 버려질 때 build 자식이 남지 않고 `down`·작업 폴더 삭제가 없음, 알림을 받는 쪽이 패닉해도 실패로 돌려주고 `down`이 없음.
+- 변이 확인(파일 복사본으로 되돌림, `git stash` 없음): 포트 재시도 빼기·일시 오류 재생성 건너뛰기·하나 실패 시 나머지 중단 빼기·확인 실패(정책 위반)를 통과로 읽기·거름 빼기·선택이 비어도 build 부르기·`isDockerUnreachable`(플랫폼 표시) 빼기·`off` 알림 빼기·부팅 네트워크 건너뛰기·멈춘 서비스의 이유 바꾸기 빼기·사용자 취소를 준비 확인에 전하지 않기·기준선 읽기 건너뛰기·실패하면 `down` 부르기 13개를 모두 시험이 잡았다(살아남은 변이 없음). 고치기 전(껍데기 모듈)에는 시험 6개 중 5개가 실패했다.
+
+### Node와 다르게 남긴 것
+- `stats`를 알림을 받는 쪽이 없어도 부른다(Node는 `onBootNetwork`가 없으면 부르지 않는다). 알림을 받는 쪽이 던져도 삼킨다(Node와 같다).
+- 이미 취소된 채로 시작하면 docker를 한 번도 부르지 않는다(Node는 build 자식을 띄웠다 죽일 수 있다, 트러블슈팅 395). 취소 이유는 기본 하나뿐이다(Node는 호출자가 이유를 줄 수 있다).
+- 서비스 하나가 실패하면 나머지 확인이 멈출 때까지 기다린 뒤 돌려준다(Node는 첫 실패를 바로 돌려주고 나머지는 뒤에서 멈춘다). 돌려주는 오류와 알림의 내용은 같다.
+- docker에 넘기는 환경은 만들 때 정한 것이다(Node는 호출마다 프로세스 환경으로 다시 만든다). `B_STUDIO_SANDBOX_BUILD_NO_CACHE`도 설정을 만들 때의 값이다.
+- 준비 정책·의존 서비스 대기·stats 상한은 `BootOptions`다(Node는 제공자 옵션). 기본값은 같다.
+- 오류는 값(`BootError`: 글·플랫폼 표시·종류)이다. `error.name`은 취소(`Cancelled` = `AbortError`)와 그 밖으로만 가른다(`ReadinessError`와 `SandboxError`의 구분은 글에서 읽을 수 없다. 플랫폼 표시는 같다).
+- 준비된 서비스의 프로세스 기준선은 성공 값(`BootSuccess.baselines`)으로 돌려준다(Node는 샌드박스 안의 표에 둔다). 읽지 못한 서비스는 목록에 없다.
+
+### 재지 않은 것
+- 진짜 docker·colima·실제 포트 충돌·실제 이미지 빌드. 가짜 docker의 답은 Node와 같은 형식이라고 읽었을 뿐이다.
+- 서비스가 셋 이상일 때의 동시성, `depends_on`의 `service_healthy`를 기다리는 시작(그 부분은 `bstudio_io`의 단위 시험이 덮는다), `up` 도중 취소, 큰 로그, 느린 docker 응답에서의 호출 순서는 벡터에 없다. 동시성 사례는 세 번 돌려 모두 같았지만 부하 아래에서는 재지 않았다.
+- 리눅스 CI에서의 실행(이 기계는 macOS다). 기계에 달린 값은 벡터에 넣지 않았지만 CI에서 돌려 보기 전에는 모른다.
+- 파일 감시·로그·사용량 감시·훅 입구·멈추기·지우기·resume·reverify는 이 조각의 일이 아니다.
+
+### 다음 조각(⑤e-2)이 알아야 할 것
+- 세션이 값을 쥐고 상태·이벤트·저장을 잇는 자리에서: `BootError.kind`가 `Unsupported`면 아무것도 바꾸지 않고 501이고, `Cancelled`는 사용자 취소다(`Failed`의 build 실패 글만 보고 취소를 가르지 않는다. 트러블슈팅 397). 실패해도 샌드박스는 그대로이므로 세션을 `error`로 두고 지우는 길은 호출자가 정한다.
+- ADR-263의 가정("종료 때 저장하지 않는다")이 켜기에서 깨진다. 켠 세션은 상태가 바뀌므로 종료 때 저장이 필요하다.
+- `created`의 마스크·포트는 이 함수가 맞춘다. 준비된 서비스의 기준선은 반환값에 있다.
+- 거름에 걸린 프로젝트는 만들기(ADR-263)는 되는데 켜기는 모름이다. 세션 만들기 단계에서 같은 거름을 미리 돌릴지는 그 조각이 정한다.

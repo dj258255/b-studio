@@ -9884,3 +9884,57 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 3은 고치지 않았다(ADR-263의 한계). Node도 같아 보이지만 재지 않았다.
 - 실제로 패닉을 내는 입력은 찾지 못했다. `되돌리기가_패닉해도…` 시험은 고치기 전 코드에서 따로 돌려 보지 않았다.
 - 2의 "중단" 갈래와 짝 방어 갈래는 닿는 입력을 만들지 못해 시험이 없다.
+
+## 395. 이미 취소된 채로 켜기를 시작하면 Node는 build 자식을 띄웠다 죽이고 AbortError를 던진다(#1544)
+
+### 현상
+
+- 샌드박스 켜기 벡터(ADR-264)를 처음 만들 때 "이미 취소된 채로 시작" 사례에서 진짜 `LocalDockerSandbox.start`가 `AbortError`("This operation was aborted")를 던졌는데, 가짜 docker에는 `compose build` 호출이 한 줄 기록돼 있었다. 취소한 뒤에도 자식을 띄웠다는 뜻이다.
+
+### 원인
+
+- 읽은 것은 `#docker`(`runCommand`)가 취소된 신호를 napi 경계에서 거절로 바꾸는 것과, 자식을 띄우는 일이 그보다 먼저 시작될 수 있다는 것까지다. 자식이 실제로 뜨는지는 경합이라 실행마다 다를 수 있다(확인하지 못했다).
+
+### 고친 것
+
+- Node는 고치지 않았다. Rust 켜기 모듈은 취소를 docker를 부르기 전에 확인해 한 번도 부르지 않는다(Node와 다르게 남긴 것, ADR-264). 벡터는 이 사례의 호출 열을 견주지 않고(`ignoreCalls`) 오류 이름·글만 견준다.
+
+### 남긴 것
+
+- Node 쪽 경합은 재지 않았다. 호출자가 취소 신호를 먼저 보면 생기지 않는다.
+
+## 396. 벡터의 가짜 docker 답이 샌드박스 id를 몰라 성공 사례가 모두 정책 위반으로 끝났다(#1544)
+
+### 현상
+
+- 켜기 벡터를 처음 만들었더니 성공이어야 할 사례가 모두 "컨테이너에 샌드박스 격리를 벗어나는 설정이 있어 시작하지 않았습니다 … networks: _b-studio-sandbox"로 끝났다. 진짜 TS가 만든 값이라 어느 쪽 코드도 틀리지 않았고, 기대값 만들기가 틀렸다.
+
+### 원인
+
+- 가짜 `docker inspect`의 답에 넣을 네트워크 이름은 `<샌드박스 id>_b-studio-sandbox`인데, `docker inspect`에는 `--project-name` 인자가 없어 가짜 스크립트가 id를 읽을 곳이 없었다. 확인 단계가 "이 프로젝트의 샌드박스 네트워크에 붙지 않은 컨테이너"를 막는 쪽으로 잘 일했다.
+
+### 고친 것
+
+- 시험 도구가 만든 id를 `sandbox.id` 파일에 적고 가짜 스크립트가 거기서 읽는다(`@ID@`). Rust 시험에 "성공 사례 6개 이상, 실패 사례 10개 이상" 확인을 둬서 벡터가 조용히 전부 실패로 바뀌어도 통과하지 못하게 했다.
+
+### 남긴 것
+
+- 없다.
+
+## 397. Node에서 build 도중 취소하면 "docker compose build 실패"로 읽힌다(#1544)
+
+### 현상
+
+- 켜기 도중(build 중) 취소하면 `start()`가 `AbortError`가 아니라 `SandboxError`("docker compose build 실패 (<id>)\nThe operation was aborted", platform 아님)를 던진다. 준비 확인 도중 취소하면 `AbortError`("The operation was aborted")다. 취소가 어디서 걸렸는지에 따라 오류의 종류가 다르다.
+
+### 원인
+
+- `#docker`가 취소를 거절하지 않고 종료 코드 1과 "The operation was aborted"를 돌려주도록 만들어(#1043, stats가 시간 초과를 가려내려고) `#composeOrThrow`가 그것을 명령 실패로 읽는다.
+
+### 고친 것
+
+- Node는 고치지 않았다. Rust 모듈은 같은 글·같은 종류로 돌려주고(벡터 사례), `BootErrorKind::Cancelled`는 `AbortError`일 때만 쓴다.
+
+### 남긴 것
+
+- 호출자(다음 조각)는 오류 글이 아니라 자기 취소 신호를 먼저 봐야 "사용자가 취소함"과 "build 실패"를 가를 수 있다.
