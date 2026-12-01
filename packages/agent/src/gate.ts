@@ -609,7 +609,7 @@ export class VerificationGate {
       if (changed) this.#unadoptedChange = summary;
       if (weakened.length > 0) {
         const detail = this.#options.sandbox.redact(
-          `${SPEC_FILE}의 확인·보호 선언을 약하게 바꿨습니다: ${weakened.join(' · ')}. 되돌리세요. 바꾸는 것이 사용자의 요청이면 되묻기 도구(ask_user)로 '확인 선언 변경 허용'을 켜고 답해 달라고 알리세요.`,
+          `${SPEC_FILE}의 확인·보호 선언을 약하게 바꿨습니다: ${weakened.join(' · ')}. 되돌리세요. 바꾸는 것이 사용자의 요청이면 사용자에게 직접 물어 '확인 선언 변경 허용'을 켜고 다시 요청해 달라고 알리세요.`,
         );
         return [{ stage: 'review', name: 'weakened-declarations', ok: false, attempts: 1, detail }];
       }

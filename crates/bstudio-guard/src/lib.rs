@@ -66,7 +66,6 @@ pub mod secrets;
 pub mod services;
 pub mod snapshots;
 pub mod static_shadow;
-pub mod steering;
 pub mod stray_processes;
 pub mod stuck_loading;
 pub mod sync_relay;

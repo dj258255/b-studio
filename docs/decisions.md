@@ -2318,6 +2318,8 @@ orders 예제를 독립 Git 저장소로 만들고, 로컬 bare 저장소를 원
 
 ## ADR-056 에이전트의 되묻기: 실행을 붙잡지 않고 질문하고 멈춘다
 
+> **지금 상태(2026-12-01): 지나감.** `ask_user` 도구와 `awaiting_input`으로 끝내는 흐름을 채팅식 경로 삭제 4단계에서 지움(ADR-251, #1512). 터미널의 CLI가 사용자에게 직접 묻는다. [ADR 지도](adr-map.md#바뀌었거나-지나간-adr)
+
 상태: 채택
 
 ### 맥락
@@ -5829,6 +5831,8 @@ C·D는 서로 겹치지 않는 약점을 메운다 — C는 재발 자체를 �
 
 ## ADR-142 claude-code 러너가 일시적 네트워크 오류에서 바로 실패하지 않고, 같은 세션을 resume으로 이어받아 재시도한다
 
+> **지금 상태(2026-12-01): 지나감.** Claude Code 러너(`runClaudeCodeAgent`)와 그 Rust 코어를 채팅식 경로 삭제 4단계에서 지움(ADR-251, #1512). 터미널의 CLI는 자기 방식으로 재시도한다. [ADR 지도](adr-map.md#바뀌었거나-지나간-adr)
+
 상태: 채택
 관련: ADR-131, ADR-091
 
@@ -8253,6 +8257,8 @@ compose CLI 환경은 허용 목록(`PATH`, `HOME`, `USER`, `TMPDIR`, `LANG`, `S
 - 실제 프로젝트(Docker 서비스)로는 돌리지 않았다. 가짜 샌드박스와 진짜 git·게이트로 테스트만 했다.
 
 ## ADR-182 에이전트가 요청과 건넨 확인의 어긋남을 도구로 알리면, 게이트를 통과한 실행도 "확인 필요"로 보인다
+
+> **지금 상태(2026-12-01): 지나감.** `report_mismatch` 도구를 채팅식 경로 삭제 4단계에서 지움(ADR-251, #1512). 옛 기록의 "확인 필요" 표시는 읽기만 한다. [ADR 지도](adr-map.md#바뀌었거나-지나간-adr)
 
 상태: 채택(재측정 대기)
 관련: 실험 E15, ADR-056(되묻기), ADR-131(턴 상한 표시), ADR-179(AI별 결과), 이슈 [#666](https://github.com/dj258255/b-studio/issues/666)
@@ -10775,6 +10781,8 @@ F0의 사진은 터미널 시나리오가 7개뿐이라, desk가 실제로 부�
 - Linux·Windows에서는 돌려 보지 않았다.
 
 ## ADR-202 지원 러너의 메시지 루프와 실행 상태는 Rust가 쥐고 게이트·결과·도구 실행은 TS 콜백에 둔다: 도구 순서 장부도 Rust 객체로 MCP 서버와 나눠 쥔다
+
+> **지금 상태(2026-12-01): 지나감.** 러너 코어(`cli_runner.rs`)와 도구 순서 장부(`tool_ledger.rs`), napi `RunnerCore`·`ToolLedger`를 채팅식 경로 삭제 4단계에서 지움(ADR-251, #1512). 관문의 MCP 서버는 요청이 오는 대로 도구를 실행한다. [ADR 지도](adr-map.md#바뀌었거나-지나간-adr)
 
 상태: 채택(4f A8b)
 관련: 이슈 [#1246](https://github.com/dj258255/b-studio/issues/1246), 추적 [#1243](https://github.com/dj258255/b-studio/issues/1243), ADR-131(턴 상한 재확인), ADR-142(네트워크 재시도), ADR-194(CLI 직접), ADR-195(4f), ADR-201(경계), 트러블슈팅 131·206·207
@@ -13511,6 +13519,20 @@ QR 그리기: 의존성 `qrcode-generator@2.0.4`(MIT, 의존성 없음, 순수 J
 - **차등 시험**: `request`·`begin_run` 사건과 `run`·`run-cancelling` 점유 칸을 뺐다. `run-saving`은 `terminal-saving`으로 옮겼다. 의도한 차이 칸 수는 49에서 41이다(빠진 8칸: 두 사건 × 멈추는 중 여부 × ready·idle 4칸, `delete` × 채팅 점유 2칸 × 멈추는 중 여부 4칸). 무작위 열은 채팅 실행을 잡는 갈래를 뺐다. 열이 달라져 고정 표에 없던 입력 155개는 #1347 이전의 옛 TS 판정(`session-claim-legacy.ts`, git 이력)으로 다시 만들었고, 겹치는 기존 값은 모두 같았다. 쓰이지 않게 된 입력은 표에서 뺐다.
 - **변이 확인**: 터미널 점유 판정에서 바쁨 거절, 멈추는 중 거절, 올리는 중 거절을 각각 지우면 `cargo test -p bstudio-session claim`이 5개·2개·3개 실패한다.
 - **남긴 것**: 터미널 바쁨 글 "(대화 창에서 보낸 요청이거나 검증 결과를 저장하는 중)"의 "대화 창" 표현(고정 표가 글을 비교하고 사용자 눈에 보이는 글이라 따로 고친다). 돌리지 않은 것: 기준 사진(점유 값이 찍혀 있는지 확인하지 못했다).
+
+### 덧붙임(2026-12-01, 4단계 #1512)
+사람 결정(2026-12-01): `apps/cli agent`의 헤드리스 방식(터미널 없이 한 번 돌리고 끝나는 명령)과 그 러너를 지우고, desk의 질문 표시도 함께 지운다. 대화형 CLI(API 모드가 세션 터미널에서 훅으로 띄우는 `apps/cli/src/agent-tty.ts`와 `packages/agent/src/interactive/`)는 남긴다. 조사 방법은 부르는 곳과 읽는 곳을 코드 전체(`apps`·`packages`·`crates`·`scripts`·e2e·벤치·문서)에서 찾는 것이다.
+- **지운 것(TS)**: `studio agent` 명령(`apps/cli/src/commands/agent.ts`, `main.ts`의 분기·도움말·`--backend`·`--effort`·`--model`·`--free-only`). `studio agent`는 이제 "없어졌다, 세션 터미널을 쓰라"는 안내와 종료 코드 2다. 직접 만든 루프 `runAgent`(`loop.ts`)와 로컬 Claude Code(stream-json)·Codex(SDK)·Command Code·OpenCode 러너(`claude-code-runner.ts`·`codex-runner.ts`·`commandcode-runner.ts`·`opencode-runner.ts`). 도구 `ask_user`·`propose_mode`·`report_mismatch`(`buildTools`·`executeTool`)와 `AskUserQuestion`·`ModeProposal`·`createMismatchLog`, 진행 중 지시 `Steering`, `RunAgentOptions`, 이벤트 `question`·`mismatch`·`steer_applied`, 러너의 시스템 프롬프트 `buildSystemPrompt`·`buildAskRequest`·`withLanguageReminder`. 예제 `examples/orders/studio.yaml`의 `allowedTools`에서 세 도구 이름을 뺐다(옛 파일에 이름이 있어도 오류는 아니다).
+- **지운 것(Rust·napi)**: 러너 코어 `cli_runner.rs`(napi `RunnerCore`·`runnerParseLine`), 도구 순서 장부 `tool_ledger.rs`(napi `ToolLedger`와 MCP 서버의 선택 인자 `ledger`: 관문의 MCP 서버는 장부 없이 요청이 오는 대로 실행하고 있었다), 진행 중 지시 판정 `steering.rs`(napi `agentFormatSteering`·`agentAppendUserPlan`), 어긋남 기록 판정 `mismatch_addable`(napi `toolMismatchAddable`).
+- **지운 것(desk·스냅샷)**: 스냅샷의 `pendingQuestion`·`PendingQuestion` 타입, 세션 이벤트 `question`, 개입 사유 `question`(`agents-overview`)과 desk 사이드바의 옛 서버 개입 사유 읽기, 프로젝트 현황의 되묻기 입력(`session` → `openQuestion` 전달). 터미널의 CLI가 사람의 답을 기다리는 표시(`terminal.waiting: 'question'`, 훅이 알린 `elicitation_dialog`)는 다른 것이라 그대로다. 휴대폰 클라이언트(`packages/phone-client`, `apps/mobile`)에는 `pendingQuestion`이 없었다.
+- **저장 형식 호환**: 옛 `session.json`에 `pendingQuestion`이나 `question` 이벤트가 있어도 읽기가 실패하지 않는다(`session-store.test.ts`의 옛 형식 시험에 더했다). 기록은 모르는 필드를 무시하고 다시 저장하면 빠진다.
+- **남긴 것과 까닭**: 대화형 CLI(`agent-tty.ts`, `interactive/`)와 그것이 쓰는 `ScriptedModelClient`·`clientForProfile`·`AnthropicModelClient`·`gateway-tools`. 관문의 훅·MCP 서버(`gatewayToolSpecs`·`terminalGatewayNote`·`guardBuiltinTool`)와 `buildTools`·`executeTool`(관문의 MCP 서버가 쓴다). 로그인 확인·모델 목록(`preflightClaudeCode`·`preflightCodex`·`preflightCommandCode`·`preflightOpenCode`·`list*Models`)은 세션 터미널을 열기 전 확인과 모델 고르기가 쓴다. `claude-code-shared.ts`(`ClaudeCodeUsageTracker`·`describeResultFailure` 등)와 `claude-cli-process`는 탐색형 QA(`explore-qa-claude-code`)가 쓴다. `verify: 'light'`·`demoIndex`·`terminalConversation`·작업 분해·Fleet·게시판·컨테이너 방식 터미널·다른 백엔드의 터미널판은 사람이 지우지 말라고 한 것이다. `RequestMismatch` 타입과 `mismatches` 읽기(옛 기록의 "확인 필요" 표시)는 옛 기록을 읽어야 해서 남겼다.
+- **옮긴 시험**: 러너 시험 파일에 같이 들어 있던 것 중 지금도 쓰는 코드를 확인하는 것을 옮겼다. `preflightClaudeCode`(로그인 확인 7개)·`fetchClaudeCodeModels`는 `claude-code-shared.test.ts`로, `zodShape`(관문 MCP 서버의 인자 검사)는 `tool-schema.test.ts`로, `parseCommandCodeModels`·`parseOpenCodeModels`는 `cli-preflight.test.ts`로, "장부 없이 요청이 오는 대로 실행한다"는 `mcp-http-server.test.ts`로 옮겼다. 확인 선언을 약하게 바꾼 실행을 돌려보내는 게이트 시험(`gate.test.ts`)은 지우지 않고 글 기대값만 바꿨다.
+- **확인 대상이 없어져 지운 판정**: 러너의 메시지 루프·턴 상한·사용량·승격·네트워크 재시도·자동 압축 창·되묻기 멈춤·진행 중 지시·지연 기동·프로젝트 지침 주입(`loop`·`claude-code-runner`·`claude-code-runner-scenarios`·`claude-code-runner-compact`·`codex-runner`·`commandcode-runner`·`opencode-runner`·`loop-lazy` 시험). 러너 코어의 줄 읽기 차등 시험(`claude-code-runner-json-differential`: 읽는 쪽 `runnerParseLine`이 없어졌다)과 장부와 도구 서버를 잇는 시험(`tool-ledger`). 어긋남 기록의 상한·같은 기록 판정(`verify-tools-vectors`·`verify-tools-surrogates`의 해당 칸), 진행 중 지시 판정(`small-judges-vectors`의 해당 절), 러너 시스템 프롬프트 시험(`prompts.test.ts`), 러너 판정 벡터 중 `resolveCompactWindow`·`isTransientNetworkFailure`(`claude-code-runner-judge-vectors`와 얼린 값 파일에서 해당 칸만 뺐고 `noResultMessage`·`describeResultFailure`·사용량 칸은 그대로다). 도구 시험(`tools.test.ts`)의 `ask_user`·`report_mismatch`·`propose_mode` 시험 세 묶음은 "지운 도구는 목록에도 실행에도 없다"는 시험 하나로 바꿨다. 터미널 길(훅·게이트·체크포인트)의 판정을 확인하던 시험은 지우지 않았다.
+- **게이트 글**: 확인 선언·시험을 약하게 바꾼 실행을 돌려보내는 글 세 곳(`gate.ts`의 `weakened-declarations`, Rust `test_weakening.rs`, Rust `gate_check.rs`의 "[참고]")이 터미널에 없는 `ask_user`를 안내했다. "사용자에게 직접 물어 '확인 선언 변경 허용'을 켜고 다시 요청해 달라고 알리세요"로 고쳤다. 글만 바뀌고 판정 조건은 바뀌지 않았다. 기준 사진 `desk-check-changes-first-request.json`의 이 글 세 곳(3줄)을 같이 바꿨다.
+- **모르면 멈추고 묻는 것은 터미널에서 어떻게 되나**: 러너 시절에는 `ask_user`가 질문을 남기고 실행을 `awaiting_input`으로 끝내 다음 요청이 답이 됐다. 터미널의 CLI(Claude Code·Codex 등)는 자기 방식으로 사용자에게 직접 묻고, 사용자가 같은 화면에서 답한다. 스튜디오는 되묻는 창이 떠 있는 것을 훅(`elicitation_dialog`)으로 알아 desk의 "답 기다림" 표시로 보일 뿐 질문 내용을 저장하거나 이어 가지 않는다. 확인 선언 변경처럼 "사용자만 정할 수 있는 것"은 게이트 글이 CLI에게 사용자에게 직접 묻도록 안내한다.
+- **돌리지 않은 것**: 기준 사진(`session-baseline`)은 이 기계에서 돌리지 않았다(CI). 실제 Docker·PTY·모델과 실제 `claude`로 대화형 CLI를 띄운 것은 확인하지 않았다. Rust 이전 문서의 벡터·실측 기록(`docs/experiments/`)은 지운 러너를 적은 과거 기록이라 고치지 않았다.
+- **지울지 물을 것**: 지금은 부르는 곳이 없지만 크기와 Rust 대응이 있어 이 단위에서 지우지 않았다. 컨텍스트 비우기(`context-clearing.ts`·Rust `context_clearing.rs`·벡터, 벤치 `--context-clearing`), 모델 승격(`escalation.ts`·Rust `escalation.rs`·`EscalationPolicy`·이벤트 `model_escalated`, `sessions.ts`의 승격 타입), 프로젝트 지침 읽기(`project-guide.ts`), 계획 요약(`plan-brief.ts`), `recheckGateOnMaxTurns`와 러너의 `runner_judge`(Rust), 벤치 조율 하네스의 `openai` 백엔드(지운 루프를 가정한다).
 
 ## ADR-252 인증 없는 개인 PC 서버는 상태 확인 둘을 빼고 모든 요청에 로컬 토큰 쿠키를 요구하고, Node와 Rust 앞단이 같은 규칙으로 읽는다
 

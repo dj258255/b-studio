@@ -20,22 +20,14 @@ b-studio는 모델에게 `DB를 지우지 마`라고 부탁하는 것만으로 �
 
 ## 추가 정책
 
-API를 직접 호출하는 실행자는 `RunAgentOptions.policy`로 허용 도구와 추가 차단 규칙을 정할 수 있습니다.
+허용 도구와 추가 차단 규칙은 `studio.yaml`의 `workflow`에 적습니다(아래 "프로젝트별 워크플로 강제"). 코드로 직접 부르던 직접 만든 루프(`runAgent`)와 로컬 Claude Code 러너(`runClaudeCodeAgent`)는 채팅식 경로와 함께 지웠습니다(ADR-251 덧붙임 4단계). 지금은 세션 터미널의 훅과 관문의 MCP 서버가 같은 판정 코드(`checkToolPolicy`)를 부릅니다.
 
-```ts
-await runAgent({
-  request,
-  project,
-  sandbox,
-  client,
-  policy: {
-    allowedTools: ['list_files', 'read_file', 'write_file', 'edit_file', 'run_in_service', 'service_logs', 'service_stats'],
-    deniedCommands: ['npm publish', 'make release'],
-    requireApprovalFor: ['write_file', 'edit_file', 'restart_service'],
-    protectedPaths: ['.env', '.github/workflows', 'infra', 'migrations'],
-  },
-  requestApproval: async ({ tool, summary }) => approvalService.confirm({ tool, summary }),
-});
+```yaml
+workflow:
+  allowedTools: [list_files, read_file, write_file, edit_file, run_in_service, service_logs, service_stats]
+  deniedCommands: [npm publish, make release]
+  requireApprovalFor: [write_file, edit_file, restart_service]
+  protectedPaths: [.env, .github/workflows, infra, migrations]
 ```
 
 승인 콜백이 없거나 승인이 거부되면 해당 호출은 실행되지 않습니다. 승인 토큰을 사용하는 통합에서는 `approvalToken`을 전달할 수 있으며, 토큰 값 자체는 이벤트나 결과에 기록하지 않습니다.
@@ -50,7 +42,7 @@ await runAgent({
 
 ## 프로젝트별 워크플로 강제
 
-`studio.yaml`에 워크플로 정책을 선언하면 CLI·스튜디오 서버·Pi·Claude 실행 경로가 같은 기준을 공유합니다.
+`studio.yaml`에 워크플로 정책을 선언하면 스튜디오 서버(세션 터미널)·Pi가 같은 기준을 공유합니다.
 
 ```yaml
 workflow:
@@ -75,7 +67,7 @@ workflow:
 | 보호 경로·변경 크기 (사후) | 게이트의 `review` 단계 | 도구 게이트를 거치지 않은 변경도 체크포인트 직전에 잡습니다 |
 | 필수 단계 대조 | 게이트 마지막 | 어떤 경로로든 필수 검증 단계가 돌지 않았다면 완료로 인정하지 않습니다 |
 
-직접 만든 루프(`runAgent`)와 로컬 Claude Code 러너(`runClaudeCodeAgent`)는 모두 `options.policy`가 없으면 `studio.yaml`의 워크플로 정책을 씁니다.
+세션 터미널은 `studio.yaml`의 워크플로 정책을 씁니다.
 
 ## Pi 연결
 

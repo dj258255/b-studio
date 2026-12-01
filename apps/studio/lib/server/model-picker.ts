@@ -405,7 +405,7 @@ export async function isSelectableEffort(backend: SessionMode, modelId: string |
   return { ok: true };
 }
 
-/** claude-code에서 세션이 노력 단계를 고르지 않았을 때 실제로 쓰이는 값(runClaudeCodeAgent의 기본 인자와 같다) */
+/** claude-code에서 세션이 노력 단계를 고르지 않았을 때 실제로 쓰이는 값(`DEFAULT_CLAUDE_CODE_EFFORT`) */
 const CLAUDE_CODE_DEFAULT_EFFORT_LEVEL = asEffortLevel(DEFAULT_CLAUDE_CODE_EFFORT);
 
 /**

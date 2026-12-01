@@ -9273,3 +9273,33 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 
 - 359와 같다(건너뛴 세션을 화면에 알리는 일).
 
+## 361. 러너 시험 파일을 지우면 러너가 아닌 코드의 시험도 같이 사라진다 — 지우기 전에 파일 안의 시험을 대상별로 갈랐다
+
+### 현상
+
+- 채팅식 경로 삭제 4단계(#1512)에서 헤드리스 러너의 시험 파일을 통째로 지우려 했다. 그 안에는 러너와 상관없이 지금도 쓰는 코드의 시험이 섞여 있었다.
+
+### 원인
+
+- 시험 파일이 "그 파일을 처음 만든 기능"으로 묶여 있어, 같은 파일에 나중에 더한 시험이 대상이 다른 채로 들어 있었다: `claude-code-runner.test.ts`의 `preflightClaudeCode`(세션 터미널을 열기 전 로그인 확인)·`fetchClaudeCodeModels`·`zodShape`(관문 MCP 서버의 인자 검사), `commandcode-runner.test.ts`의 `parseCommandCodeModels`, `opencode-runner.test.ts`의 `parseOpenCodeModels`, 도구 순서 장부 시험의 "장부 없이 요청이 오는 대로 실행한다"(관문의 MCP 서버가 실제로 쓰는 쪽), `claude-code-runner-judge-vectors`의 `noResultMessage`·`describeResultFailure`·사용량(탐색형 QA가 쓴다).
+
+### 고침
+
+- 지우기 전에 파일마다 `describe`를 대상(import하는 모듈)별로 갈라, 남은 코드가 쓰는 것은 그 코드의 시험 파일로 옮겼다(`claude-code-shared.test.ts`·`tool-schema.test.ts`·`cli-preflight.test.ts`·`mcp-http-server.test.ts`). 러너 판정 벡터 파일은 지운 함수의 칸만 빼고 남은 칸을 그대로 뒀다.
+- 확인한 방법: 지운 시험 파일마다 `git show HEAD:<파일>`로 import 목록을 보고, 러너 모듈이 아닌 것을 import하는 `describe`를 찾았다. 옮긴 시험이 통과하는 것을 확인했다(옮긴 파일 넷과 함께 건드린 시험 파일 여섯, 모두 10개 파일 592개 시험).
+
+## 362. 게이트 글을 세 곳 고쳤는데 기준 사진에서는 한 곳을 놓쳐 CI가 실패했다 — 사진은 글을 내는 코드마다 따로 찾는다
+
+### 현상
+
+- 헤드리스 러너를 지우며(#1512) 터미널에 없는 `ask_user`를 안내하던 게이트 글 세 곳(`gate.ts`, `test_weakening.rs`, `gate_check.rs`)을 고쳤다. 기준 사진 `desk-check-changes-first-request.json`은 손으로 3줄을 바꿨는데, CI에서 그 사진 하나가 어긋났다(나머지 17,955건은 통과).
+
+### 원인
+
+- 사진의 한 줄(훅의 `reason`)에 두 코드의 글이 이어 붙어 있었다: `gate.ts`의 "약하게 바꿨습니다…"와 `gate_check.rs`의 "[참고] …같은 수정을 되풀이하지 말고…". 앞의 글만 바꾸고 뒤의 글은 옛 글로 남았다. 기준 사진 시험은 이 기계에서 돌릴 수 없어 올리기 전에 드러나지 않았다.
+- "사진에 `ask_user`가 없다"는 확인은 grep을 고치기 전의 문구로만 해서 남은 한 곳을 놓쳤다.
+
+### 고침
+
+- 남은 한 곳을 스크립트로 바꿨다(바꿀 자리가 정확히 하나인지 세고, 바꾼 뒤 JSON으로 읽히는지 확인). 바꾼 뒤 문구는 CI가 낸 실제 값과 글자까지 같다.
+- 글을 바꿀 때는 그 글을 내는 코드마다 사진·벡터를 따로 grep하고, 바꾼 뒤에 옛 이름(`ask_user`)이 사진 폴더 전체에 0건인지 센다.
