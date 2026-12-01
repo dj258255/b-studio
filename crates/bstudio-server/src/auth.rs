@@ -31,7 +31,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 33] = [
+const ENV_KEYS: [&str; 39] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -70,6 +70,13 @@ const ENV_KEYS: [&str; 33] = [
     "B_STUDIO_PREVIEW_DOMAIN",
     "B_STUDIO_PREVIEW_PORT",
     "B_STUDIO_SESSION_TOKEN_LIMIT",
+    // 세션 만들기의 읽기 단계(ADR-261)가 읽는다: 모델·노력 기본값 파일, 서비스 선택을 두는 상태 폴더, 저장소 호스트 토큰과 호스트 종류
+    "B_STUDIO_MODEL_DEFAULTS_FILE",
+    "B_STUDIO_PROJECTS_STATE_DIR",
+    "B_STUDIO_GITHUB_TOKEN",
+    "B_STUDIO_GITEA_TOKEN",
+    "B_STUDIO_GITLAB_TOKEN",
+    "B_STUDIO_GIT_PROVIDER",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
