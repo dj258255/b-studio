@@ -1754,16 +1754,6 @@ pub fn req_core_merge_thresholds() -> Vec<f64> {
 }
 
 #[napi]
-pub fn req_core_weak_words_ko() -> Vec<String> {
-    rq::WEAK_WORDS_KO.iter().map(|w| (*w).to_owned()).collect()
-}
-
-#[napi]
-pub fn req_core_weak_words_en() -> Vec<String> {
-    rq::WEAK_WORDS_EN.iter().map(|w| (*w).to_owned()).collect()
-}
-
-#[napi]
 pub fn req_core_find_mentioned_ids(text: String) -> Vec<String> {
     rq::find_mentioned_ids(&text)
 }
@@ -7445,16 +7435,6 @@ pub fn compose_is_prod_compose_file(file_name: String) -> bool {
 #[napi]
 pub fn compose_import_supporting_services(compose_text: String, source_file: String) -> String {
     out(&compose_import::import_supporting_services(&compose_text, &source_file))
-}
-
-#[napi]
-pub fn compose_sanitize_service_name(value: String) -> String {
-    compose_import::sanitize_service_name(&value)
-}
-
-#[napi]
-pub fn compose_sanitize_sql_identifier(value: String) -> String {
-    compose_import::sanitize_sql_identifier(&value)
 }
 
 #[napi]

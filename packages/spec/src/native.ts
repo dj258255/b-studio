@@ -30,8 +30,6 @@ export interface NativeSpec {
   composeEngineOfImage(image: string): string | null;
   composeIsProdComposeFile(fileName: string): boolean;
   composeImportSupportingServices(composeText: string, sourceFile: string): string;
-  composeSanitizeServiceName(value: string): string;
-  composeSanitizeSqlIdentifier(value: string): string;
   composeProposePostgresService(database: string, reason: string, serviceName: string): string;
   composeSuggestsPostgresNeed(template: string, dependencyText: string): boolean;
   composeDetectEnvReferences(configText: string): string;

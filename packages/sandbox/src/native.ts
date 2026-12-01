@@ -584,8 +584,6 @@ interface NativeGuard {
   // ── agent: requirements(3단계 3j). 객체는 JSON 문자열(encodeNative·decodeNative). 모양이 어긋난 입력은 던진다. 인덱스를 돌려주는 함수는 껍데기가 원래 객체를 골라 담는다
   reqCoreRequirementsFile(): string;
   reqCoreMergeThresholds(): number[];
-  reqCoreWeakWordsKo(): string[];
-  reqCoreWeakWordsEn(): string[];
   reqCoreFindMentionedIds(text: string): string[];
   reqCoreMentionsRequirementId(text: string, id: string): boolean;
   reqCoreImplementsTrailers(text: string): string;

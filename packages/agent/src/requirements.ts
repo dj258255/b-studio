@@ -1006,11 +1006,6 @@ export function buildAllMustHavesPrefill(requirements: readonly Requirement[]): 
 // 모델 호출 없이 문자열만 본다 — 추출 모델이 프롬프트 규칙을 놓쳐도 화면에서 바로 잡아낼 안전망이다.
 // ---------------------------------------------------------------------------
 
-/** 한국어 약한 표현(QVscribe의 "weak words" 개념을 국문 관용구로 옮겼다). 목록은 Rust가 가진다 */
-export const WEAK_WORDS_KO: readonly string[] = native.reqCoreWeakWordsKo();
-/** 영어 약한 표현 */
-export const WEAK_WORDS_EN: readonly string[] = native.reqCoreWeakWordsEn();
-
 export interface RequirementLintWarning {
   /** 기계가 구분하는 코드(테스트·화면이 분기에 쓴다) */
   code: 'weak-word' | 'no-scenario' | 'nfr-missing' | 'multiple-must-statements' | 'not-ears-shaped';
@@ -1063,11 +1058,9 @@ export function requirementSimilarity(a: Requirement, b: Requirement): number {
   return native.reqCoreRequirementSimilarity(encodeNative(a), encodeNative(b));
 }
 
-const [MATCH_THRESHOLD, SPLIT_HINT_THRESHOLD] = native.reqCoreMergeThresholds() as [number, number];
+const [MATCH_THRESHOLD] = native.reqCoreMergeThresholds() as [number, number];
 /** 이 유사도 이상이면 "같은 요구사항"으로 짝짓는다(재추출 병합) */
 export const MERGE_MATCH_THRESHOLD = MATCH_THRESHOLD;
-/** 이 유사도 이상이면(하지만 주 짝짓기 문턱보다는 낮으면) "분할 힌트"로 본다(trace.supersedes를 자동으로 채운다) */
-export const MERGE_SPLIT_HINT_THRESHOLD = SPLIT_HINT_THRESHOLD;
 
 export type RequirementDiffStatus = 'added' | 'changed' | 'unchanged' | 'removed';
 

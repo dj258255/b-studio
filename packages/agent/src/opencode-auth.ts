@@ -6,8 +6,6 @@ export const COMMAND = 'opencode';
 
 /** `listOpenCodeModels`가 무료 Zen 모델에 붙이는 쓸 수 없음 이유 */
 export const OPENCODE_FREE_UNUSABLE_REASON = '무료 Zen 티어는 b-studio 구성(내장 도구 끔)을 거절합니다';
-/** 모델을 고르지 않았을 때의 오류. 기본 모델을 추측하지 않는다(무료 Zen 모델을 기본값으로 두지 않는다) */
-export const OPENCODE_MODEL_REQUIRED = 'OpenCode 모델을 골라야 합니다. -m <provider/model> 또는 B_STUDIO_OPENCODE_MODEL로 지정하세요';
 
 /**
  * 샌드박스를 띄우기 전에 이 PC의 OpenCode CLI가 있는지 확인한다.
