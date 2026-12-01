@@ -116,6 +116,9 @@ pub async fn inspect_source(git_bin: &str, source: &str, allow_subfolder: bool) 
     if !subdir.is_empty() {
         status_args.extend(["--".to_owned(), ".".to_owned()]);
     }
+    // 사용자의 저장소 설정(`filter.*.clean`·`core.fsmonitor`·`diff.*.textconv` 등)이 호스트에서 프로그램을 실행시킬 수 있는 명령(`status`는 바뀐 파일을 필터로 다시 읽는다) 앞에서
+    // 체크포인트 경로와 같은 확인(`assert_safe_local_git`)을 한다. 옛 TS는 이 확인 없이 불렀다(ADR-259: 더 막는 쪽으로 다르다)
+    probe.assert_safe_local_git().await?;
     let status = probe.git(status_args).await?;
     let dirty_files = status.split('\n').filter(|line| !line.is_empty()).count();
     Ok(Some(SourceRepository { base, origin_url, dirty_files, subdir }))
@@ -163,7 +166,8 @@ pub async fn clone_source(source: &str, root: &str, options: &CloneOptions<'_>, 
 
     let mut store = repo(git_bin, &root, None, options.author, options.has_excluded_files, hook);
     if let Some(origin) = &info.origin_url {
-        store.git(vec!["remote".into(), "set-url".into(), "origin".into(), origin.clone()]).await?;
+        // `Repo::git`은 `remote`를 원격에 닿는 명령으로 막는다. `set-url`은 주소를 적을 뿐이라 `exec_git`으로 직접 부른다(옛 TS와 같다)
+        exec_git(git_bin, vec!["-C".into(), root.clone(), "remote".into(), "set-url".into(), "origin".into(), dec(origin)], None, &[]).await?;
     }
     store.git(vec!["checkout".into(), "-q".into(), "-b".into(), cg::encode_reserved(options.branch)]).await?;
     run_local(&mut store, "configure", json!({})).await?;
@@ -192,6 +196,10 @@ pub async fn init_checkpoint(git_bin: &str, root: &str, git_dir: Option<&str>, a
     let root = node_path::resolve(&cwd(), &[root]);
     let git_dir = git_dir.map(|dir| node_path::resolve(&cwd(), &[dir]));
     let mut store = repo(git_bin, &root, git_dir.as_deref(), author, has_excluded_files, hook);
+    // 복사본에 사용자의 저장소(`.git`)가 그대로 들어 있으면(커밋 없는 저장소를 복사한 경우) 그 설정이 `git add -A`에서 프로그램을 실행시킬 수 있다. 먼저 본다
+    if git_dir.is_none() && tokio::fs::symlink_metadata(node_path::join(&[&root, ".git"])).await.is_ok() {
+        store.assert_safe_local_git().await?;
+    }
     run_local(&mut store, "init", json!({ "message": message })).await
 }
 
