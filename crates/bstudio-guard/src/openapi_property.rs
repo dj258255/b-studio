@@ -929,10 +929,6 @@ impl Tally {
         self.server_errors.len() + self.mismatches.len() + self.undocumented.len() + self.failures.len()
     }
 
-    pub fn failure_count(&self) -> usize {
-        self.failures.len()
-    }
-
     /// 알림 글. `stopped`는 시간·연속 실패로 멈춘 이유다
     pub fn report(&self, planned: &Planned, limits: &Limits, stopped: Option<&str>) -> String {
         let mut lines: Vec<String> = Vec::new();

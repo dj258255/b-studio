@@ -76,10 +76,6 @@ impl FrameManager {
         self.frames.contains_key(id)
     }
 
-    pub fn frame_url(&self, id: &str) -> Option<&str> {
-        self.frames.get(id).map(|frame| frame.url.as_str())
-    }
-
     /// 메인 프레임에서 `name` 생명주기가 지금 들어 있거나, 기록 `from` 이후에 일어난 적이 있는가
     pub fn main_has_lifecycle(&self, name: &str, from: usize) -> bool {
         let fired = self.main.as_ref().and_then(|id| self.frames.get(id)).is_some_and(|frame| frame.fired.contains(name));

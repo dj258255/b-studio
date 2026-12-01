@@ -1,20 +1,9 @@
 //! bstudio-guard를 Node에 붙이는 napi 층. 형 변환만 하고 판정은 하지 않는다.
 //! TS 쪽 껍데기는 `packages/sandbox/src/native.ts`다.
 
-use bstudio_guard::{container_policy, docs, js, readonly_docker, secrets};
+use bstudio_guard::{container_policy, docs, js, secrets};
 use napi::{Error, Result};
 use napi_derive::napi;
-
-/// 위반이면 이유, 아니면 null
-#[napi]
-pub fn assert_readonly_docker_args(args: Vec<String>) -> Option<String> {
-    readonly_docker::violation(&args)
-}
-
-#[napi]
-pub fn readonly_docker_subcommands() -> Vec<String> {
-    readonly_docker::SUBCOMMANDS.iter().map(|s| (*s).to_owned()).collect()
-}
 
 /// `container_json`은 TS가 `JSON.stringify`로 만든 `docker inspect` 한 항목. 읽지 못하면 던진다(시작하지 않는 쪽)
 #[napi]
@@ -76,7 +65,7 @@ impl NativeRedactor {
 
 // ── git-mask(ADR-191 2단계 첫 묶음). 큰 구조는 JSON 문자열로 주고받는다. TS 껍데기: packages/sandbox/src/docker/git-mask.ts
 
-use bstudio_guard::{git_mask, node_path};
+use bstudio_guard::git_mask;
 
 fn parse<T: serde::de::DeserializeOwned>(json: &str, what: &str) -> Result<T> {
     serde_json::from_str(json).map_err(|e| Error::from_reason(format!("{what}을(를) 읽지 못했습니다: {e}")))
@@ -100,27 +89,12 @@ pub fn plan_evaluation_asset_mask(mounts_json: String, project_root: String, ass
     Ok(record_json(&git_mask::plan_evaluation_asset_mask(&cwd, &mounts, &project_root, &assets)))
 }
 
-#[napi]
-pub fn nested_asset_mount_error(compose_mounts_json: String, mounts_json: String, project_root: String, assets_json: String, cwd: String) -> Result<Option<String>> {
-    let compose: Vec<git_mask::ComposeMount> = parse(&compose_mounts_json, "compose 마운트 목록")?;
-    let mounts: Vec<git_mask::Mount> = parse(&mounts_json, "마운트 목록")?;
-    let assets: Vec<git_mask::AssetCopy> = parse(&assets_json, "평가 자산 목록")?;
-    Ok(git_mask::nested_asset_mount_error(&cwd, &compose, &mounts, &project_root, &assets))
-}
-
 /// 모양을 모르는 compose 설정이면 던진다(TS가 SandboxError로 바꾼다)
 #[napi]
 pub fn collect_host_mounts(config_json: String, cwd: String) -> Result<String> {
     let config: serde_json::Value = parse(&config_json, "compose 설정")?;
     let mounts = git_mask::collect_host_mounts(&cwd, &config).map_err(Error::from_reason)?;
     Ok(serde_json::to_string(&mounts).expect("직렬화"))
-}
-
-#[napi]
-pub fn compose_mount_specs(config_json: String, cwd: String) -> Result<String> {
-    let config: serde_json::Value = parse(&config_json, "compose 설정")?;
-    let specs = git_mask::compose_mount_specs(&cwd, &config).map_err(Error::from_reason)?;
-    Ok(serde_json::to_string(&specs).expect("직렬화"))
 }
 
 /// `volume_json`이 `undefined`면 TS가 `null`을 넘긴다
@@ -131,32 +105,15 @@ pub fn bound_device(volume_json: String) -> Result<Option<String>> {
 }
 
 #[napi]
-pub fn merge_masks(plans_json: String) -> Result<String> {
-    let plans: Vec<serde_json::Value> = parse(&plans_json, "마스크 계획 목록")?;
-    let plans = plans.iter().map(git_mask::record_from_json).collect::<std::result::Result<Vec<_>, _>>().map_err(Error::from_reason)?;
-    Ok(record_json(&git_mask::merge_masks(plans)))
-}
-
-#[napi]
-pub fn docker_desktop_host_path(source: String) -> Option<String> {
-    git_mask::docker_desktop_host_path(&source)
-}
-
-#[napi]
-pub fn is_inside_host_path(cwd: String, parent: String, target: String) -> bool {
-    node_path::is_inside(&cwd, &parent, &target)
-}
-
-#[napi]
 pub fn is_inside_posix(parent: String, target: String) -> bool {
     git_mask::is_inside_posix(&parent, &target)
 }
 
 // ── 출력 해석 함수(ADR-191 2단계 2b-1). 큰 구조는 JSON 문자열로 주고받는다. `NaN`·`Infinity`는 JSON으로 쓸 수 없어 표시 객체로
-// 오간다(js_json 모듈). TS 껍데기: packages/sandbox/src/docker/{usage,host-containers,host-processes,snapshots,stray-processes,format}.ts
+// 오간다(js_json 모듈). TS 껍데기: packages/sandbox/src/docker/{usage,snapshots,stray-processes,format}.ts
 
 use bstudio_guard::js_json::{self, JsValue};
-use bstudio_guard::{docker_format, host_containers, host_processes, snapshots, stray_processes, usage};
+use bstudio_guard::{docker_format, snapshots, stray_processes, usage};
 use napi::bindgen_prelude::{Buffer, Function};
 
 fn out(value: &JsValue) -> String {
@@ -206,71 +163,6 @@ pub fn format_bytes(bytes: Option<f64>) -> String {
 #[napi]
 pub fn describe_usage(usage_json: String) -> Result<String> {
     fail(usage::describe_usage(&input(&usage_json, "사용량")?))
-}
-
-#[napi]
-pub fn classify_ownership(label_keys: Vec<String>) -> String {
-    host_containers::classify_ownership(&label_keys).to_owned()
-}
-
-#[napi]
-pub fn parse_host_containers(stdout: String) -> Result<String> {
-    Ok(out(&fail(host_containers::parse_host_containers(&stdout))?))
-}
-
-#[napi]
-pub fn matches_project_root(working_dir: Option<String>, project_root: String, cwd: String) -> bool {
-    host_containers::matches_project_root(working_dir.as_deref(), &project_root, &cwd)
-}
-
-#[napi]
-pub fn discover_user_containers(containers_json: String, project_root: String, cwd: String) -> Result<String> {
-    Ok(out(&fail(host_containers::discover_user_containers(&input(&containers_json, "컨테이너 목록")?, &project_root, &cwd))?))
-}
-
-#[napi]
-pub fn merge_host_container_stats(names_json: String, stats_stdout: String) -> Result<String> {
-    let JsValue::Arr(names) = input(&names_json, "컨테이너 이름")? else { return Err(Error::from_reason("컨테이너 이름은 배열이어야 합니다")) };
-    Ok(out(&fail(host_containers::merge_host_container_stats(&names, &stats_stdout))?))
-}
-
-#[napi]
-pub fn is_forwarder_process(command: String) -> bool {
-    host_processes::is_forwarder_process(&command)
-}
-
-fn processes(rows: Vec<host_processes::ListeningProcess>) -> String {
-    out(&JsValue::Arr(rows.iter().map(host_processes::ListeningProcess::to_value).collect()))
-}
-
-#[napi]
-pub fn parse_lsof_listening(output: String) -> String {
-    processes(host_processes::parse_lsof_listening(&output))
-}
-
-#[napi]
-pub fn parse_ss_listening(output: String) -> String {
-    processes(host_processes::parse_ss_listening(&output))
-}
-
-/// 남길 행의 인덱스. 행은 `pids[i]`·`commands[i]`·`ports[i]`가 한 쌍이다
-#[napi]
-pub fn match_declared_ports(pids: Vec<f64>, commands: Vec<String>, ports: Vec<f64>, declared_ports: Vec<f64>, exclude_pids: Vec<f64>) -> Result<Vec<u32>> {
-    if pids.len() != commands.len() || pids.len() != ports.len() {
-        return Err(Error::from_reason("pid·명령·포트의 개수가 다릅니다"));
-    }
-    let rows: Vec<_> = pids.into_iter().zip(commands).zip(ports).map(|((pid, command), port)| host_processes::ListeningProcess { pid, command, port }).collect();
-    Ok(host_processes::match_declared_ports(&rows, &declared_ports, &exclude_pids).into_iter().map(|i| i as u32).collect())
-}
-
-#[napi]
-pub fn parse_ps_row(output: String) -> Option<String> {
-    host_processes::parse_ps_row(&output).map(|v| out(&v))
-}
-
-#[napi]
-pub fn classify_actuator_probe(health_ok: bool, logfile_status: Option<f64>) -> String {
-    out(&host_processes::classify_actuator_probe(health_ok, logfile_status))
 }
 
 /// `present[i]`가 거짓이면 파일이 없는 것이다(`contents[i]`는 자리만 채운 빈 버퍼)
@@ -719,43 +611,12 @@ impl From<bstudio_io::git_mask_fs::GitEntry> for GitEntryJs {
     }
 }
 
-/// 상태 폴더 준비가 실패한 자리. 던지지 않고 값으로 돌려 TS가 `SandboxError`로 바꾼다
-#[napi(object)]
-pub struct MaskFailureJs {
-    pub state: String,
-    pub detail: String,
-}
-
-#[napi(object)]
-pub struct PreparedMasks {
-    pub entries: Vec<GitEntryJs>,
-    pub failure: Option<MaskFailureJs>,
-}
-
-/// 링크를 푼 실제 경로. 풀지 못하면 `path.resolve`와 같이 `cwd` 기준 절대 경로
-#[napi]
-pub fn real_path(env: Env, target: String, cwd: String) -> Result<AsyncBlock<String>> {
-    AsyncBlockBuilder::new(async move { Ok(bstudio_io::git_mask_fs::real_path(&target, &cwd).await) }).build(&env)
-}
-
 /// 프로젝트 폴더에서 위로 올라가며 `.git`이 든 폴더를 찾는다
 #[napi]
 pub fn detect_git_entries(env: Env, project_root: String, mount_sources: Vec<String>, cwd: String) -> Result<AsyncBlock<Vec<GitEntryJs>>> {
     AsyncBlockBuilder::new(async move {
         let entries = bstudio_io::git_mask_fs::detect_git_entries(&project_root, &mount_sources, &cwd).await;
         Ok(entries.into_iter().map(GitEntryJs::from).collect())
-    })
-    .build(&env)
-}
-
-/// b-studio 저장소의 상태 폴더와 그 위에 얹을 빈 폴더를 미리 만든다. 실패하면 거기서 멈추고 `failure`를 채운다
-#[napi]
-pub fn prepare_state_masks(env: Env, entries: Vec<GitEntryJs>) -> Result<AsyncBlock<PreparedMasks>> {
-    AsyncBlockBuilder::new(async move {
-        let mut inner: Vec<bstudio_io::git_mask_fs::GitEntry> =
-            entries.into_iter().map(|e| bstudio_io::git_mask_fs::GitEntry { dir: e.dir, kind: e.kind, has_state: e.has_state, aliases: e.aliases }).collect();
-        let failure = bstudio_io::git_mask_fs::prepare_state_masks(&mut inner).await.err().map(|f| MaskFailureJs { state: f.state, detail: f.detail });
-        Ok(PreparedMasks { entries: inner.into_iter().map(GitEntryJs::from).collect(), failure })
     })
     .build(&env)
 }
@@ -2552,11 +2413,6 @@ pub fn check_tool_policy(
 
 use bstudio_guard::checkpoint_git as cg;
 
-#[napi]
-pub fn checkpoint_split_nul(output: String) -> Vec<String> {
-    cg::split_nul(&output)
-}
-
 /// 형식을 읽지 못하면 null(부르는 쪽이 던진다)
 #[napi]
 pub fn checkpoint_dangerous_local_config(output: String, separate_git_dir: bool) -> Option<Vec<String>> {
@@ -2695,11 +2551,6 @@ pub fn conn_authorize(host: Option<String>, authorization: Option<String>, token
 #[napi]
 pub fn conn_host_allowed(host: Option<String>, allowed_hosts: Vec<String>) -> bool {
     connection_judge::host_allowed(host.as_deref(), &allowed_hosts)
-}
-
-#[napi]
-pub fn conn_hostname_of(host: Option<String>) -> String {
-    connection_judge::hostname_of(host.as_deref())
 }
 
 #[napi]
@@ -3278,21 +3129,6 @@ pub fn cli_resolve_command(command: String, path_value: Option<String>, forbidde
 #[napi]
 pub fn cli_child_path(value: String, forbidden_root: Option<String>) -> String {
     cli_cmd::child_path(&value, forbidden_root.as_deref())
-}
-
-/// `{ window: number | null, ignored?: string }`
-#[napi]
-pub fn runner_resolve_compact_window(raw: Option<String>) -> String {
-    let setting = rj::resolve_compact_window(raw.as_deref());
-    out(&js_json::object(vec![
-        ("window", Some(setting.window.map_or(JsValue::Null, |window| JsValue::Num(window as f64)))),
-        ("ignored", setting.ignored.map(JsValue::str)),
-    ]))
-}
-
-#[napi]
-pub fn runner_is_transient_network_failure(message: String) -> bool {
-    rj::is_transient_network_failure(&message)
 }
 
 /// 입력은 result 메시지의 `{ subtype, is_error, result, stop_reason, errors }`(encodeNative한 JSON). 실패가 아니면 null
@@ -5716,12 +5552,6 @@ pub fn recover_session_plan(status: String, owner_pid: f64, self_pid: f64, owner
     RecoverPlanJs { skip: plan.skip, interrupted: plan.interrupted, cleanup_terminal: plan.cleanup_terminal, sandbox_id_ok: plan.sandbox_id_ok }
 }
 
-/// 저장된 샌드박스 id가 b-studio가 만든 id의 꼴인가(`SANDBOX_ID`)
-#[napi]
-pub fn is_sandbox_id(id: String) -> bool {
-    bstudio_session::lifecycle::is_sandbox_id(&id)
-}
-
 // ── 세션 상태 전이·멈추기·이어받기 판정·폴더 점유(ADR-205, 4f B2b) ──
 // 판정은 bstudio-session(status·registry)이 한다. 부수 효과(샌드박스·터미널·관문·감시·저장)는 TS가 쥐고, 멈추기는 단계마다 `hook`으로 TS를 부른다.
 // TS 껍데기: apps/studio/lib/server/session-status.ts
@@ -7721,11 +7551,6 @@ pub fn compose_cors_environment_from(environment_json: String) -> Result<String>
     Ok(out(&compose_import::cors_environment_from(&environment)))
 }
 
-#[napi]
-pub fn compose_frontend_backend_env_name(name: String) -> bool {
-    compose_import::frontend_backend_env_name(&name)
-}
-
 // ── 이 컴퓨터 방식 터미널의 관문 글과 폴더(4f C1 5단계). 글은 `bstudio-session::terminal::gateway`, 파일 syscall은 `bstudio-io::host_gateway` ──
 
 /// 검증 함수가 돌려주는 꼴. 실패는 `SandboxError`의 제목·상세 두 글자다(옛 TS가 그 두 글자로 다시 만든다)
@@ -8028,31 +7853,6 @@ pub fn session_landed_plan(committed_sha: Option<String>, listed: bool, latest_s
 // ── spec 스키마 검증(3단계 (b)). `packages/spec/src/schema.ts`의 Zod를 Rust로 옮긴 것.
 // 결과는 `{ ok, issues: [{ path, message }], value }`(encodeNative·decodeNative). 이름은 TS가 내보내는 스키마 이름이다
 use bstudio_guard::spec_schema;
-
-#[napi]
-pub fn spec_validate(schema: String, value_json: String) -> Result<String> {
-    let value = input(&value_json, "검증할 값")?;
-    let outcome = spec_schema::validate(&schema, Some(&value));
-    let mut result = JsObject::new();
-    if outcome.issues.is_empty() {
-        result.set("ok", JsValue::Bool(true));
-        result.set("value", outcome.value.unwrap_or(JsValue::Null));
-    } else {
-        result.set("ok", JsValue::Bool(false));
-        let issues: Vec<JsValue> = outcome
-            .issues
-            .into_iter()
-            .map(|issue| {
-                let mut o = JsObject::new();
-                o.set("path", JsValue::Arr(issue.path.into_iter().map(|seg| seg.into_value()).collect()));
-                o.set("message", JsValue::Str(issue.message));
-                JsValue::Obj(o)
-            })
-            .collect();
-        result.set("issues", JsValue::Arr(issues));
-    }
-    Ok(out(&JsValue::Obj(result)))
-}
 
 /// 스키마 이름으로 검증한다. `value_json`이 없으면 JS `undefined`다(JSON으로 undefined를 담을 수 없다)
 #[napi]

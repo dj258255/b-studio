@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { findPolicyViolations, isSensitiveHostPath } from './docker/container-policy';
-import { assertReadonlyDockerArgs } from './docker/readonly-exec';
 import { parseDotenv, Redactor } from './secrets';
 
 /**
@@ -103,12 +102,5 @@ describe('컨테이너 정책: 모양을 모르는 값은 걸린 것으로 센�
   it('네트워크 이름은 JS 객체 순서(정수 같은 이름 먼저)로 적는다', () => {
     const container = { Id: 'x', Config: { Labels: { 'com.docker.compose.service': 'api' } }, NetworkSettings: { Networks: { b: {}, '10': {}, '2': {} } } };
     expect(findPolicyViolations(container, OPTIONS)).toEqual(['networks: 2, 10, b']);
-  });
-});
-
-describe('읽기 전용 docker', () => {
-  it('이름이 정확히 같아야 한다', () => {
-    for (const sub of ['PS', 'ps ', ' ps', 'inspect\0', '']) expect(() => assertReadonlyDockerArgs([sub])).toThrow(/허용하지 않습니다/);
-    expect(() => assertReadonlyDockerArgs(['ps', '-a'])).not.toThrow();
   });
 });

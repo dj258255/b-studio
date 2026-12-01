@@ -195,8 +195,4 @@ impl Engine {
         let at = self.archived.iter().position(|entry| entry.id() == id)?;
         Some(self.archived.remove(at))
     }
-
-    pub fn archived_len(&self) -> usize {
-        self.archived.len()
-    }
 }

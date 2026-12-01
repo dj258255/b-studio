@@ -49,7 +49,6 @@ export interface NativeSpec {
   composeEnvironmentFromComposeText(composeText: string, serviceName: string): string | null;
   composeOriginalComposeServiceFor(composeText: string, servicePath: string, serviceName: string): string | null;
   composeCorsEnvironmentFrom(environmentJson: string): string;
-  composeFrontendBackendEnvName(name: string): boolean;
 }
 
 function load(): NativeSpec {
