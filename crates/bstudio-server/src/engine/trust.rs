@@ -212,7 +212,18 @@ mod tests {
         assert!(over.contains("너무 커서"), "{over}");
         assert!(read_config_limited(&dir.path().join("none.json"), 10).unwrap().is_none());
         // 크기를 본 뒤 커진 파일: 읽는 안쪽 함수에 "본 크기"를 속여 줄 수 있다(상한 + 1바이트까지만 읽고 막는다)
-        assert!(read_bounded(std::io::Cursor::new(vec![b'x'; 100]), 10).is_err());
+        // 얼마나 읽었는지 센다: 100만 바이트짜리 원본에서 상한(10) + 1바이트만 읽고 멈춰야 한다(결과만 보면 다 읽고 나서 막아도 같다)
+        struct Counting<'a>(std::io::Cursor<Vec<u8>>, &'a std::cell::Cell<u64>);
+        impl std::io::Read for Counting<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                let n = self.0.read(buf)?;
+                self.1.set(self.1.get() + n as u64);
+                Ok(n)
+            }
+        }
+        let served = std::cell::Cell::new(0);
+        assert!(read_bounded(Counting(std::io::Cursor::new(vec![b'x'; 1_000_000]), &served), 10).is_err());
+        assert_eq!(served.get(), 11, "상한 + 1바이트까지만 읽는다");
         assert_eq!(read_bounded(std::io::Cursor::new(vec![b'x'; 10]), 10).unwrap().len(), 10);
     }
 }
