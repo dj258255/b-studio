@@ -2033,11 +2033,33 @@ describe('원본 저장소의 설정이 세션을 만들 때 호스트에서 실
     await git(source, 'add', '.gitattributes');
     await git(source, 'commit', '-q', '-m', 'attrs');
     await rm(marker, { force: true });
-    // git은 바뀐 추적 파일을 다시 읽을 때 필터를 부른다
-    await writeFile(path.join(source, 'api/src/Order.java'), 'class Order { String memo; }\n');
+    // git은 크기가 같고 시각만 달라진 추적 파일을 필터로 다시 읽어 견준다
+    await writeFile(path.join(source, 'api/src/Order.java'), 'class Ordex {}\n');
 
     await expect(CheckpointStore.inspectSource(source)).rejects.toThrow(/설정/);
     await expect(stat(marker)).rejects.toThrow();
+  });
+
+  it('서브모듈의 저장소 설정에 clean 필터가 있어도 inspectSource에서 돌지 않는다(status가 서브모듈 안으로 들어가지 않는다)', async () => {
+    const { source } = await createSourceRepository();
+    const lib = path.join(root, 'remote-test', 'lib');
+    await mkdir(lib, { recursive: true });
+    await execFileAsync('git', ['init', '-q', '-b', 'main', lib]);
+    await writeFile(path.join(lib, 'a.java'), 'class A {}\n');
+    await writeFile(path.join(lib, '.gitattributes'), '*.java filter=evil\n');
+    await git(lib, 'add', '-A');
+    await git(lib, 'commit', '-q', '-m', 'lib');
+    await execFileAsync('git', ['-C', source, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'vendor/lib']);
+    await git(source, 'commit', '-q', '-m', 'submodule');
+    const marker = path.join(root, '..', `${path.basename(root)}.submodule-filter-ran`);
+    // 서브모듈의 설정은 상위 저장소의 설정 목록에 나오지 않는다
+    await git(path.join(source, 'vendor/lib'), 'config', 'filter.evil.clean', `sh -c ": > '${marker}'; cat"`);
+    // 크기가 같고 내용만 다르게 고친다: git은 크기가 다르면 내용을 읽지 않고 바뀌었다고 보지만, 크기가 같으면 필터로 다시 읽어 견준다
+    await writeFile(path.join(source, 'vendor/lib/a.java'), 'class B {}\n');
+
+    const info = await CheckpointStore.inspectSource(source);
+    await expect(stat(marker)).rejects.toThrow();
+    expect(info).toMatchObject({ base: 'main' });
   });
 
   it('위험한 설정이 없는 원본은 전과 같이 읽는다', async () => {

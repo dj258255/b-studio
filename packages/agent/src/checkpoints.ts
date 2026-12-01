@@ -391,7 +391,9 @@ export class CheckpointStore {
     // 체크포인트 경로와 같은 확인을 먼저 한다(이슈 #1534). 위의 rev-parse·config --get·symbolic-ref·remote get-url은 읽기만 한다
     await new CheckpointStore(root, { gitBin }).#assertSafeLocalGit();
     // 모노레포에서 다른 폴더의 변경은 이 프로젝트와 관계없으므로 프로젝트 폴더의 변경만 센다
-    const status = await inRepo(['status', '--porcelain=v1', '--untracked-files=normal', ...(subdir ? ['--', '.'] : [])]);
+    // 서브모듈 안으로는 들어가지 않는다(--ignore-submodules=all): 들어가면 서브모듈의 저장소 설정으로 status가 돌고, 위의 확인은 상위 저장소 설정만 본다.
+    // 그래서 서브모듈 안의 변경은 이 수에 들지 않는다(복제에도 서브모듈 내용은 따라오지 않는다)
+    const status = await inRepo(['status', '--porcelain=v1', '--untracked-files=normal', '--ignore-submodules=all', ...(subdir ? ['--', '.'] : [])]);
     return { base, originUrl, dirtyFiles: status.split('\n').filter(Boolean).length, subdir };
   }
 
