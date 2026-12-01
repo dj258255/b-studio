@@ -80,9 +80,18 @@ const ENV_KEYS: [&str; 39] = [
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Env {
     vars: HashMap<String, String>,
+}
+
+/// 값은 찍지 않는다: 저장소 호스트 토큰 같은 비밀이 들어 있다(ADR-261). 어떤 이름이 있는지만 보인다
+impl std::fmt::Debug for Env {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut names: Vec<&str> = self.vars.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        f.debug_struct("Env").field("names", &names).finish()
+    }
 }
 
 impl Env {
@@ -861,6 +870,14 @@ pub fn parse_revocations(text: &str, file: &str) -> Result<Revocations, LoadErro
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn 환경의_값은_디버그_출력에_나오지_않는다() {
+        let env = super::Env::from_pairs([("B_STUDIO_GITHUB_TOKEN", "ghp_secret_value")]);
+        let shown = format!("{env:?}");
+        assert!(shown.contains("B_STUDIO_GITHUB_TOKEN"), "{shown}");
+        assert!(!shown.contains("ghp_secret_value"), "{shown}");
+    }
+
     use super::*;
 
     #[test]
