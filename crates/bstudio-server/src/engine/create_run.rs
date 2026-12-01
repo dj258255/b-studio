@@ -154,6 +154,24 @@ pub(super) async fn execute(app: &Arc<EngineApp>, plan: Plan, user: &str) -> Res
 
 // ───────────────────────── 단계 ─────────────────────────
 
+/// 안쪽 일이 패닉하면 `Err(())`로 끝나는 껍데기(패닉한 일은 다시 깨우지 않고 버린다)
+struct CatchPanic<F> {
+    inner: std::pin::Pin<Box<F>>,
+}
+
+impl<F: std::future::Future> std::future::Future for CatchPanic<F> {
+    type Output = Result<F::Output, ()>;
+
+    fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Self::Output> {
+        let inner = self.inner.as_mut();
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| inner.poll(cx))) {
+            Ok(std::task::Poll::Ready(value)) => std::task::Poll::Ready(Ok(value)),
+            Ok(std::task::Poll::Pending) => std::task::Poll::Pending,
+            Err(_) => std::task::Poll::Ready(Err(())),
+        }
+    }
+}
+
 /// 단계가 실패한 까닭. `run_create`는 글만 돌려주므로 응답에 쓸 상태는 여기에 둔다
 #[derive(Debug, Clone)]
 enum Fail {
@@ -177,6 +195,8 @@ struct Slots {
     in_table: bool,
     in_registry: bool,
     trust_attempted: bool,
+    /// 폴더 신뢰를 적는 일이 끝을 알리지 못하고 중단됐다: 무엇을 적었는지 몰라 거둘 목록이 없다
+    trust_interrupted: bool,
     trust_undo: Vec<Undo>,
     git: Option<Option<GitMemory>>,
 }
@@ -287,7 +307,22 @@ impl Run {
         }
     }
 
+    /// 단계 하나. 단계가 패닉하면 실패(모름)로 바꾼다: 패닉이 `run_create`를 뚫고 나가면 거꾸로 되돌리기가 돌지 않아 만든 것(세션 폴더·샌드박스 작업 폴더·표·폴더 신뢰)이 모두 남는다.
+    /// 되돌리는 단계의 패닉도 실패로 바꿔 나머지 되돌리기가 계속되게 한다. 잠금은 망가진 채로도 읽는다(`PoisonError::into_inner`)
     async fn step(&self, name: &'static str) -> Result<(), String> {
+        match (CatchPanic { inner: Box::pin(self.step_inner(name)) }).await {
+            Ok(result) => result,
+            Err(()) => {
+                eprintln!("[b-studio] 세션 만들기의 {name} 단계가 비정상으로 끝났습니다(패닉)");
+                Err(self.unknown_fail(format!("{name} 단계가 비정상으로 끝났습니다")))
+            }
+        }
+    }
+
+    async fn step_inner(&self, name: &'static str) -> Result<(), String> {
+        if self.app.step_panic() == Some(name) {
+            panic!("시험이 시킨 패닉: {name}");
+        }
         match name {
             "validate_start" => self.validate_start(),
             "prepare_workdir" => self.prepare_workdir().await,
@@ -412,12 +447,19 @@ impl Run {
     }
 
     /// 폴더 신뢰를 적을 (작업 폴더, 원본) 짝: `[workDir, 원본 저장소 루트]`, `[project.root, 원본 폴더]`(`sessions.ts` `register_session`)
-    fn trust_pairs(&self) -> Vec<(String, String)> {
+    /// 프로젝트 루트가 작업 폴더 아래가 아니면(빈 값, 밖) 짝을 만들지 않는다: 위로 올라가는 계산이 원본의 엉뚱한 조상을 가리킨다(Node는 그대로 계산한다)
+    fn trust_pairs(&self) -> Option<Vec<(String, String)>> {
         let work_dir = self.slots().prepared.as_ref().map(|prepared| prepared.work_dir.clone()).unwrap_or_default();
         let project_root = self.project().prop("root").and_then(JsValue::as_str).map(str::to_owned).unwrap_or_default();
         let source = self.plan.source.dir.clone();
         // `path.relative(workDir, project.root)`만큼 원본에서 위로 올라간 폴더가 원본 저장소 루트다(모노레포 하위 폴더 프로젝트)
+        if work_dir.is_empty() || project_root.is_empty() {
+            return None;
+        }
         let up = node_path::relative("/", &work_dir, &project_root);
+        if up == ".." || up.starts_with("../") || up.starts_with('/') {
+            return None;
+        }
         let source_top = if up.is_empty() {
             source.clone()
         } else {
@@ -426,7 +468,7 @@ impl Run {
             parts.extend(ups);
             node_path::resolve("/", &parts)
         };
-        vec![(work_dir, source_top), (project_root, source)]
+        Some(vec![(work_dir, source_top), (project_root, source)])
     }
 
     // register_session: 스냅샷을 만들어 표·등록에 올리고 폴더 신뢰를 적는다. 일부만 하고 실패할 수 있어 자신이 실패해도 치운다(`unregister_session`)
@@ -491,15 +533,19 @@ impl Run {
             self.slots().in_registry = true;
         }
         // 복사 방식 세션 폴더를 claude의 폴더 신뢰에 적는다(ADR-222). 모르면 쓰지 않고 만들기를 닫는다. 적었으면 거둘 목록을 남긴다
+        let Some(pairs) = self.trust_pairs() else { return Err(self.unknown_fail("프로젝트 루트가 작업 폴더 아래가 아니라 폴더 신뢰를 적을 짝을 정하지 못했습니다")) };
         self.slots().trust_attempted = true;
-        let (env, root, pairs) = (env.clone(), self.root.clone(), self.trust_pairs());
+        let (env, root) = (env.clone(), self.root.clone());
         let outcome = tokio::task::spawn_blocking(move || {
             let terminal = resolve_terminal(&env);
             let gate = terminal_gate(terminal.allowed, terminal.mode == Some(TerminalMode::Host), "claude-code", experimental_enabled(&env), false);
             record_folder_trust(&RecordRequest { env: &env, sessions_root: &root, gate, seeded: false, account: Account::Default, pairs: &pairs }, &Options::default())
         })
         .await
-        .map_err(|error| self.unknown_fail(format!("폴더 신뢰를 적는 작업이 중단됐습니다: {error}")))?;
+        .map_err(|error| {
+            self.slots().trust_interrupted = true;
+            self.unknown_fail(format!("폴더 신뢰를 적는 작업이 중단됐습니다: {error}"))
+        })?;
         self.slots().trust_undo = outcome.undo.clone();
         if let Some(reason) = outcome.unknown {
             return Err(self.unknown_fail(format!("폴더 신뢰 기록을 Node와 같게 적는다고 확신하지 못했습니다: {reason}")));
@@ -580,11 +626,12 @@ impl Run {
     // unregister_session(되돌리기): 적은 폴더 신뢰를 거두고, 이 호출이 올린 표·등록 항목만 뺀다(같은 id의 다른 세션을 빼지 않는다)
     async fn unregister_session(&self) -> Result<(), String> {
         let id = self.id();
-        let (attempted, undo, in_table, in_registry) = {
+        let (attempted, interrupted, undo, in_table, in_registry) = {
             let slots = self.slots();
-            (slots.trust_attempted, slots.trust_undo.clone(), slots.in_table, slots.in_registry)
+            (slots.trust_attempted, slots.trust_interrupted, slots.trust_undo.clone(), slots.in_table, slots.in_registry)
         };
-        let mut problem: Option<String> = None;
+        // 적는 일이 중단돼 무엇을 적었는지 모르면 거둘 수 없다: 되돌리지 못한 것으로 알린다(조용히 넘기지 않는다)
+        let mut problem: Option<String> = interrupted.then(|| "폴더 신뢰를 적는 일이 중단돼 적은 것이 있는지 모릅니다(claude 설정 파일의 projects에서 이 세션 폴더를 확인하세요)".to_owned());
         if attempted && !undo.is_empty() {
             let env = self.app.env().clone();
             let outcome = tokio::task::spawn_blocking(move || forget_folder_trust(&env, &Account::Default, false, &undo, &Options::default())).await;

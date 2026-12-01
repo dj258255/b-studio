@@ -84,6 +84,8 @@ pub struct EngineApp {
     shutdown: Shutdown,
     /// 시험용: 다음 세션 id들(앞에서부터 쓴다). 비면 `new_session_id()`가 무작위로 만든다
     session_ids: Mutex<VecDeque<String>>,
+    /// 시험용: 이 이름의 만들기 단계에서 패닉한다
+    step_panic: Option<&'static str>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -217,6 +219,7 @@ impl EngineApp {
             registry: Arc::new(Registry::new()),
             shutdown: Shutdown::new(),
             session_ids: Mutex::new(VecDeque::new()),
+            step_panic: None,
         }
     }
 
@@ -248,6 +251,16 @@ impl EngineApp {
     pub fn with_session_ids(self, ids: &[&str]) -> Self {
         *self.session_ids.lock().unwrap_or_else(PoisonError::into_inner) = ids.iter().map(|id| (*id).to_owned()).collect();
         self
+    }
+
+    /// 시험용: 이 이름의 만들기 단계가 패닉하게 한다(단계가 패닉해도 되돌리는지 본다)
+    pub fn with_step_panic(mut self, step: &'static str) -> Self {
+        self.step_panic = Some(step);
+        self
+    }
+
+    pub(super) fn step_panic(&self) -> Option<&'static str> {
+        self.step_panic
     }
 
     /// 새 세션 id: 시험이 정해 둔 것이 있으면 그것, 아니면 `randomUUID().slice(0, 8)`

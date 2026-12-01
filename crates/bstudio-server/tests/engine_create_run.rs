@@ -175,6 +175,10 @@ async fn start_with_git(world: &World, extra_env: &[(&str, &str)], git_bin: Opti
 }
 
 async fn start_full(world: &World, extra_env: &[(&str, &str)], git_bin: Option<&Path>, session_ids: &[&str]) -> Engine {
+    start_custom(world, extra_env, git_bin, session_ids, None).await
+}
+
+async fn start_custom(world: &World, extra_env: &[(&str, &str)], git_bin: Option<&Path>, session_ids: &[&str], panic_at: Option<&'static str>) -> Engine {
     // 샌드박스 작업 폴더는 `os.tmpdir()`처럼 이 프로세스의 `TMPDIR` 아래에 만든다(시험은 한 번에 하나씩 돈다): 이 시험의 임시 폴더로 돌린다
     std::env::set_var("TMPDIR", world.root.join("tmp"));
     let pairs = world.env(extra_env);
@@ -184,6 +188,9 @@ async fn start_full(world: &World, extra_env: &[(&str, &str)], git_bin: Option<&
     let mut app = EngineApp::new(world.sessions.clone(), env).with_docker_bin(world.docker.to_str().unwrap()).with_process_env(world.process_env());
     if let Some(git_bin) = git_bin {
         app = app.with_git_bin(git_bin.to_str().unwrap());
+    }
+    if let Some(step) = panic_at {
+        app = app.with_step_panic(step);
     }
     let app = Arc::new(app.with_session_ids(session_ids));
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -706,4 +713,45 @@ async fn 만들지_않은_서버의_종료는_아무것도_부르지_않는다()
     engine.app.shutdown();
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(world.docker_calls(), "");
+}
+
+// ── 독립 보안 검토의 지적(트러블슈팅 394) ───────────────────────────
+
+/// 단계가 패닉해도 만든 것을 되돌린다: 폴더 신뢰까지 적은 뒤(`remember_git`)에 패닉시킨다
+#[tokio::test]
+async fn 단계가_패닉해도_적은_폴더_신뢰를_거두고_만든_것을_모두_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let file = write_trust_file(&world, "");
+    let before = std::fs::read(&file).unwrap();
+    let engine = start_custom(&world, &[], None, &[], Some("remember_git")).await;
+    let r = create(&engine, r#"{"projectId":"demo"}"#).await;
+    assert_eq!(r.status(), 501, "{}", String::from_utf8_lossy(&r.body));
+    assert!(error_of(&r).contains("만든 것은 모두 되돌렸습니다"), "{}", error_of(&r));
+    assert_nothing_left(&world, &engine, "단계 패닉").await;
+    assert_eq!(std::fs::read(&file).unwrap(), before, "적은 폴더 신뢰를 거두지 못했다");
+    assert!(world.docker_calls().contains(" down "), "{}", world.docker_calls());
+    // 서버는 살아 있고 다음 만들기는 된다(잠금이 망가지지 않았다)
+    let engine2 = start(&world, &[]).await;
+    assert_eq!(create(&engine2, r#"{"projectId":"demo"}"#).await.status(), 201);
+}
+
+/// 되돌리는 단계가 패닉해도 나머지 되돌리기는 계속한다
+#[tokio::test]
+async fn 되돌리기가_패닉해도_나머지를_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    // 폴더 신뢰를 모르는 설정 파일: 등록 단계가 스스로 실패해 `unregister_session`(패닉) → `destroy_sandbox` → 세션 폴더 순서로 되돌린다
+    let file = write_trust_file(&world, "");
+    let mut bytes = std::fs::read(&file).unwrap();
+    bytes.truncate(bytes.len() - 2);
+    bytes.extend_from_slice(b",\n  \"note\": \"\xff\xfe\"\n}\n");
+    std::fs::write(&file, &bytes).unwrap();
+    let engine = start_custom(&world, &[], None, &[], Some("unregister_session")).await;
+    let r = create(&engine, r#"{"projectId":"demo"}"#).await;
+    assert_eq!(r.status(), 501, "{}", String::from_utf8_lossy(&r.body));
+    assert!(error_of(&r).contains("모두 되돌리지는 못했습니다"), "{}", error_of(&r));
+    assert!(world.docker_calls().contains(" down "), "{}", world.docker_calls());
+    assert!(world.session_dirs().is_empty(), "{:?}", world.session_dirs());
+    assert!(world.sandbox_work_dirs().is_empty(), "{:?}", world.sandbox_work_dirs());
 }
