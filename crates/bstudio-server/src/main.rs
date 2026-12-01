@@ -29,6 +29,9 @@ async fn main() -> ExitCode {
 async fn run() -> Result<ExitCode, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let config = cli::parse(&args, &|key| std::env::var(key).ok())?;
+    if config.engine == cli::EngineKind::Rust {
+        return run_rust(&config).await;
+    }
 
     // 1. 소켓 준비(Node를 띄우기 전에 모두 확인한다). 경로 길이는 폴더를 만들기 전에 본다
     let mut node: Option<Child> = None;
@@ -109,6 +112,31 @@ async fn run() -> Result<ExitCode, String> {
     server.abort();
     cleanup_socket(&socket, config.upstream_socket.is_none());
     Ok(code)
+}
+
+/// `--engine rust`: Node를 띄우지 않는다. 세션 저장 폴더를 정하고(Node와 같은 규칙) 공개 포트를 열어 앞단이 직접 답한다
+async fn run_rust(config: &cli::Config) -> Result<ExitCode, String> {
+    let env = bstudio_server::auth::Env::from_process();
+    let sessions_dir = bstudio_server::engine::serve::sessions_root(&env)?;
+    let mut sigterm = signal(SignalKind::terminate()).map_err(|e| format!("SIGTERM 처리를 켜지 못했습니다: {e}"))?;
+    let mut sigint = signal(SignalKind::interrupt()).map_err(|e| format!("SIGINT 처리를 켜지 못했습니다: {e}"))?;
+    let listener = TcpListener::bind((config.hostname.as_str(), config.port)).await.map_err(|error| format!("공개 포트를 열지 못했습니다({}:{}): {error}", config.hostname, config.port))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    log(&format!("Rust 엔진으로 답합니다(Node 없음). 세션 폴더: {}", sessions_dir.display()));
+    println!("b-studio 서버가 떴습니다: http://{}:{}", config.hostname, port);
+    let app = std::sync::Arc::new(bstudio_server::engine::serve::EngineApp::new(sessions_dir, env));
+    let (stop_serving, stopped) = tokio::sync::oneshot::channel::<()>();
+    let server = tokio::spawn(proxy::serve(listener, proxy::engine_router(app, proxy::AuthGate::from_process_env()), async {
+        let _ = stopped.await;
+    }));
+    let name = tokio::select! {
+        _ = sigterm.recv() => "SIGTERM",
+        _ = sigint.recv() => "SIGINT",
+    };
+    log(&format!("{name} 신호를 받아 닫습니다"));
+    let _ = stop_serving.send(());
+    server.abort();
+    Ok(ExitCode::SUCCESS)
 }
 
 async fn wait_node(node: &mut Option<Child>) -> Option<std::process::ExitStatus> {

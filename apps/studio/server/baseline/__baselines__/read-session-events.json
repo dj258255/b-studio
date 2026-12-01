@@ -1,0 +1,328 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/nope/events",
+      "status": 404,
+      "step": "없는 세션"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/broken/events",
+      "status": 404,
+      "step": "건너뛴 세션"
+    }
+  ],
+  "events": {
+    "streams": [
+      {
+        "frames": [
+          {
+            "snapshot": {
+              "backend": "claude-code",
+              "checkpoints": [
+                {
+                  "createdAt": "2026-11-01T00:00:00.000Z",
+                  "files": [
+                    "app/hello.txt"
+                  ],
+                  "message": "세션 시작 (main 브랜치)",
+                  "sha": "1111111111111111111111111111111111111111",
+                  "shortSha": "1111111"
+                }
+              ],
+              "externals": [],
+              "id": "alpha",
+              "mode": "claude-code",
+              "owner": "local",
+              "projectId": "demo",
+              "projectName": "demo",
+              "repository": {
+                "base": "main",
+                "branch": "b-studio/demo-alpha",
+                "canCreatePullRequest": false,
+                "kind": "local",
+                "remote": "<root>/projects/demo",
+                "sourceDirtyFiles": 0
+              },
+              "running": false,
+              "services": [
+                {
+                  "hasContract": false,
+                  "name": "app",
+                  "preview": "browser",
+                  "state": "stopped",
+                  "template": "nextjs"
+                }
+              ],
+              "status": "stopped",
+              "terminal": true,
+              "terminalMode": "host",
+              "workDir": "<root>/sessions/demo-alpha",
+              "workspace": "copy"
+            },
+            "type": "snapshot"
+          },
+          {
+            "at": "2026-11-01T00:00:01.000Z",
+            "text": "세션을 시작했습니다",
+            "type": "notice"
+          },
+          {
+            "at": "2026-11-01T00:00:02.000Z",
+            "backend": "claude-code",
+            "by": "local",
+            "request": "버튼을 만들어 주세요",
+            "runId": "run-1",
+            "type": "run_started",
+            "via": "terminal"
+          },
+          {
+            "model": "fake-model",
+            "runId": "run-1",
+            "status": "done",
+            "summary": "버튼을 만들었습니다.",
+            "type": "run_finished"
+          },
+          {
+            "checkpoints": [
+              {
+                "createdAt": "2026-11-01T00:00:00.000Z",
+                "files": [
+                  "app/hello.txt"
+                ],
+                "message": "세션 시작 (main 브랜치)",
+                "sha": "1111111111111111111111111111111111111111",
+                "shortSha": "1111111"
+              }
+            ],
+            "repository": {
+              "base": "main",
+              "branch": "b-studio/demo-alpha",
+              "canCreatePullRequest": false,
+              "kind": "local",
+              "remote": "<root>/projects/demo",
+              "sourceDirtyFiles": 0
+            },
+            "type": "snapshot_sync"
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/sessions/alpha/events",
+        "status": 200,
+        "step": "끝난 세션 되감기"
+      },
+      {
+        "frames": [
+          {
+            "snapshot": {
+              "accountId": "acct-1",
+              "backend": "claude-code",
+              "checkpoints": [
+                {
+                  "createdAt": "2026-11-01T00:00:00.000Z",
+                  "files": [
+                    "app/hello.txt"
+                  ],
+                  "message": "세션 시작 (main 브랜치)",
+                  "sha": "1111111111111111111111111111111111111111",
+                  "shortSha": "1111111"
+                }
+              ],
+              "externals": [],
+              "id": "bravo",
+              "label": "두 번째 세션",
+              "mode": "claude-code",
+              "owner": "dev",
+              "projectId": "demo",
+              "projectName": "demo",
+              "repository": {
+                "base": "main",
+                "branch": "b-studio/demo-bravo",
+                "canCreatePullRequest": false,
+                "kind": "local",
+                "remote": "<root>/projects/demo",
+                "sourceDirtyFiles": 0
+              },
+              "running": false,
+              "services": [
+                {
+                  "hasContract": false,
+                  "name": "app",
+                  "preview": "browser",
+                  "state": "stopped",
+                  "template": "nextjs"
+                }
+              ],
+              "status": "stopped",
+              "terminal": true,
+              "terminalMode": "host",
+              "workDir": "<root>/sessions/demo-bravo",
+              "workspace": "copy"
+            },
+            "type": "snapshot"
+          },
+          {
+            "at": "2026-11-02T00:00:02.000Z",
+            "backend": "claude-code",
+            "by": "local",
+            "request": "끝나지 못한 요청",
+            "runId": "run-9",
+            "type": "run_started",
+            "via": "terminal"
+          },
+          {
+            "at": "2026-11-02T00:00:03.000Z",
+            "text": "작업 중입니다",
+            "type": "notice"
+          },
+          {
+            "runId": "run-9",
+            "status": "error",
+            "summary": "샌드박스를 중지해 끝내지 못했습니다",
+            "type": "run_finished"
+          },
+          {
+            "checkpoints": [
+              {
+                "createdAt": "2026-11-01T00:00:00.000Z",
+                "files": [
+                  "app/hello.txt"
+                ],
+                "message": "세션 시작 (main 브랜치)",
+                "sha": "1111111111111111111111111111111111111111",
+                "shortSha": "1111111"
+              }
+            ],
+            "repository": {
+              "base": "main",
+              "branch": "b-studio/demo-bravo",
+              "canCreatePullRequest": false,
+              "kind": "local",
+              "remote": "<root>/projects/demo",
+              "sourceDirtyFiles": 0
+            },
+            "type": "snapshot_sync"
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/sessions/bravo/events",
+        "status": 200,
+        "step": "끝나지 못한 요청이 든 세션 되감기"
+      },
+      {
+        "frames": [
+          {
+            "snapshot": {
+              "backend": "claude-code",
+              "checkpoints": [
+                {
+                  "createdAt": "2026-11-01T00:00:00.000Z",
+                  "files": [
+                    "app/hello.txt"
+                  ],
+                  "message": "세션 시작 (main 브랜치)",
+                  "sha": "1111111111111111111111111111111111111111",
+                  "shortSha": "1111111"
+                }
+              ],
+              "externals": [],
+              "id": "charlie",
+              "mode": "claude-code",
+              "owner": "local",
+              "projectId": "demo",
+              "projectName": "demo",
+              "repository": {
+                "base": "main",
+                "branch": "b-studio/demo-charlie",
+                "canCreatePullRequest": false,
+                "kind": "local",
+                "remote": "<root>/projects/demo",
+                "sourceDirtyFiles": 0
+              },
+              "running": false,
+              "services": [
+                {
+                  "hasContract": false,
+                  "name": "app",
+                  "preview": "browser",
+                  "state": "stopped",
+                  "template": "nextjs"
+                }
+              ],
+              "status": "stopped",
+              "terminal": true,
+              "terminalMode": "host",
+              "workDir": "<root>/sessions/demo-charlie",
+              "workspace": "copy"
+            },
+            "type": "snapshot"
+          },
+          {
+            "checkpoints": [
+              {
+                "createdAt": "2026-11-01T00:00:00.000Z",
+                "files": [
+                  "app/hello.txt"
+                ],
+                "message": "세션 시작 (main 브랜치)",
+                "sha": "1111111111111111111111111111111111111111",
+                "shortSha": "1111111"
+              }
+            ],
+            "repository": {
+              "base": "main",
+              "branch": "b-studio/demo-charlie",
+              "canCreatePullRequest": false,
+              "kind": "local",
+              "remote": "<root>/projects/demo",
+              "sourceDirtyFiles": 0
+            },
+            "type": "snapshot_sync"
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/sessions/charlie/events",
+        "status": 200,
+        "step": "기록이 없는 세션 되감기"
+      }
+    ]
+  },
+  "disk": {
+    "files": [
+      "demo-alpha/.git/b-studio/session.json",
+      "demo-bravo/.git/b-studio/session.json",
+      "demo-charlie/.git/b-studio/session.json",
+      "other-delta/.git/b-studio/session.json",
+      "other-echo/.git/b-studio/session.json",
+      "zz-broken/.git/b-studio/session.json"
+    ],
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

@@ -25,7 +25,7 @@ pub fn try_direct(method: &Method, uri: &Uri, headers: &HeaderMap, env: &Env) ->
 }
 
 /// 본문이 있을 수 있는 요청인가(Node는 GET 본문을 읽지 않는다. 그 경우의 연결 처리까지 같게 하려고 넘긴다)
-fn has_body(headers: &HeaderMap) -> bool {
+pub(crate) fn has_body(headers: &HeaderMap) -> bool {
     headers.contains_key(TRANSFER_ENCODING) || headers.get_all(CONTENT_LENGTH).iter().any(|value| value.as_bytes() != b"0")
 }
 

@@ -1,0 +1,357 @@
+//! 앞단이 Rust 엔진으로 답하는 읽기 라우트(ADR-255, `--engine rust`, 시험용).
+//!
+//! Node를 띄우지 않는다. 저장된 세션 폴더를 첫 세션 요청 때 한 번 읽어(복구, `engine::recover`) 표를 만들고, 아래 라우트만 답한다.
+//! 나머지 경로·메서드는 Node로 넘기지 않고 501로 답한다(같은 세션 폴더를 두 엔진이 복구하지 않게).
+//!
+//! 막는 검사다. 이 모듈의 판정마다 "막는 쪽인지 여는 쪽인지"를 적는다.
+//! - 세션 데이터를 여는 조건(`Access::Allowed`): **여는 쪽(허용 목록)**. 인증 판단(`auth::decide`)이 사용자를 확인한 요청만 연다. 모르는 입력(판단을 끔, 넘김, 공개 경로)은 닫는다.
+//! - 경로 맞추기(`classify`): **여는 쪽(허용 목록)**. 원문이 정확히 맞고 id가 안전한 글자뿐일 때만 연다. 정규화·퍼센트 디코드로 맞는 것은 Node가 같은 id로 읽는다고 확신할 수 없어 닫는다(501).
+//! - 정리할 것이 있는 폴더(`State::Refused`): **막는 쪽**. 이 엔진은 샌드박스·터미널을 치우지 못하므로 Node와 같게 다루지 못한다. 세션 라우트 전부를 501로 답한다.
+use std::collections::VecDeque;
+use std::convert::Infallible;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::task::{Context, Poll};
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::http::header::{HeaderMap, CACHE_CONTROL, CONNECTION, CONTENT_TYPE};
+use axum::http::{HeaderName, HeaderValue, Method, Uri};
+use axum::response::Response;
+use hyper::body::{Body as HttpBody, Bytes, Frame};
+use tokio::sync::OnceCell;
+use tokio::time::{interval_at, Instant, Interval, MissedTickBehavior};
+
+use super::{to_json, Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
+use crate::auth::{self, Env};
+use crate::routes::has_body;
+
+/// 인증 판단이 이 요청에 대해 알려 준 것
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    /// 사용자를 확인했다(`Decision::Allow`)
+    Allowed,
+    /// 로그인 없이 여는 경로다(`Decision::Pass`)
+    Public,
+    /// 판단하지 않았다(판단을 끈 시험용 게이트)
+    NotJudged,
+    /// 앞단이 판단하지 않고 Node가 판단하던 요청이다(`Decision::Defer`). 이 엔진에는 Node가 없다
+    Deferred,
+}
+
+/// 15초마다 주석 줄을 보낸다(`app/api/sessions/[id]/events/route.ts`의 heartbeat)
+const PING_EVERY: Duration = Duration::from_secs(15);
+
+enum State {
+    Ready(Engine),
+    /// 정리할 것이 있어 세션 라우트를 답하지 않는다. 본문에 실을 까닭
+    Refused(String),
+}
+
+pub struct EngineApp {
+    sessions_dir: PathBuf,
+    env: Env,
+    state: OnceCell<Arc<State>>,
+    recoveries: AtomicUsize,
+    ping_every: Duration,
+}
+
+/// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
+/// Node는 상대 경로를 자기 작업 폴더(`apps/studio`) 기준으로 읽으므로, 상대 경로는 같은 폴더를 가리킨다고 확신할 수 없다. 거절한다
+pub fn sessions_root(env: &Env) -> Result<PathBuf, String> {
+    let raw = match env.get("B_STUDIO_SESSIONS_DIR") {
+        Some(dir) => dir.to_string(),
+        None => {
+            let home = crate::auth::home_dir(env).ok_or("세션 폴더를 정할 수 없습니다: 홈 폴더를 알 수 없습니다")?;
+            // `path.join('', '.cache/…')`은 앞 `/` 없이 상대 경로가 된다
+            if home.is_empty() { ".cache/b-studio/sessions".to_string() } else { format!("{home}/.cache/b-studio/sessions") }
+        }
+    };
+    if !raw.starts_with('/') {
+        return Err(format!("세션 폴더가 상대 경로입니다({raw}): Node는 작업 폴더가 달라 같은 폴더를 가리킨다고 확신할 수 없습니다. 절대 경로로 적으세요"));
+    }
+    Ok(PathBuf::from(crate::auth::path_resolve(&raw, "/")))
+}
+
+/// 라우트. 원문이 정확히 맞는 것만 있다
+#[derive(Debug, PartialEq, Eq)]
+enum Route<'a> {
+    Health,
+    List,
+    Snapshot(&'a str),
+    Events(&'a str),
+    Other,
+}
+
+/// 세션 id로 받는 글자. Node의 라우터는 구간을 퍼센트 디코드해 `[id]`로 넘기고 `new URL`이 점 구간을 정규화한다.
+/// 퍼센트·역슬래시·점 구간이 없는 안전한 글자만 받으면 Node가 넘기는 id와 원문이 같다. 그 밖은 같은 id라고 확신할 수 없어 받지 않는다(여는 쪽이라 좁게 맞춘다)
+fn plain_id(segment: &str) -> bool {
+    !segment.is_empty() && !segment.bytes().all(|b| b == b'.') && segment.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
+}
+
+fn classify(path: &str) -> Route<'_> {
+    match path {
+        "/api/health" => Route::Health,
+        "/api/sessions" => Route::List,
+        _ => {
+            let Some(rest) = path.strip_prefix("/api/sessions/") else { return Route::Other };
+            match rest.split_once('/') {
+                None if plain_id(rest) => Route::Snapshot(rest),
+                Some((id, "events")) if plain_id(id) => Route::Events(id),
+                _ => Route::Other,
+            }
+        }
+    }
+}
+
+fn json_body(status: u16, body: String) -> Response {
+    crate::routes::json_response(status, body)
+}
+
+fn error_json(status: u16, message: &str) -> Response {
+    json_body(status, serde_json::json!({ "error": message }).to_string())
+}
+
+fn not_implemented(message: &str) -> Response {
+    error_json(501, message)
+}
+
+/// 주인 프로세스가 살아 있는지(`isProcessAlive`): 신호 0으로 존재만 본다. 다른 사용자의 프로세스(EPERM)도 살아 있는 것으로 센다.
+/// pid가 1..=i32::MAX 밖이면(0·음수·아주 큰 값) Node가 어떻게 답할지 확신할 수 없다(0은 프로세스 그룹이다). 살아 있는 것으로 세어 그 세션을 건너뛴다(닫는 쪽)
+fn owner_alive(pid: f64) -> bool {
+    if !(pid.is_finite() && pid >= 1.0 && pid <= f64::from(i32::MAX)) {
+        return true;
+    }
+    let result = unsafe { libc::kill(pid as i32, 0) };
+    result == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+}
+
+/// 저장 폴더를 읽어 표를 만든다(`recoverSessions`). 건너뛴 세션은 Node와 같은 글로 로그에 남긴다(Node가 조용히 건너뛰는 것은 조용히 건너뛴다)
+fn recover(dir: &Path) -> State {
+    let mut engine = Engine::new();
+    let report = engine.recover_dir(dir, &RecoverEnv { self_pid: f64::from(std::process::id()), owner_alive: &owner_alive });
+    for skipped in &report.skipped {
+        match &skipped.reason {
+            SkipReason::Malformed(reason) => eprintln!("[b-studio] 세션 폴더 {}의 저장 모양이 맞지 않아 복구하지 않았습니다: {reason}", skipped.home.display()),
+            SkipReason::History(reason) => eprintln!("[b-studio] 세션 {}의 저장한 기록을 읽지 못해 복구하지 않았습니다 {reason}", skipped.session_id.as_deref().unwrap_or("?")),
+            // Node의 `readStoredSessions`·`recoverOne`도 로그 없이 건너뛴다
+            SkipReason::Unreadable(_) | SkipReason::Duplicate | SkipReason::OwnerAlive(_) => {}
+        }
+    }
+    if !report.cleanups.is_empty() {
+        let ids: Vec<&str> = report.cleanups.iter().map(|cleanup| cleanup.session_id.as_str()).collect();
+        let message = format!(
+            "이 엔진은 아직 이전 서버가 남긴 샌드박스와 세션 터미널을 치우지 못해 세션을 답하지 않습니다(치울 것이 있는 세션 {}개). 기본 엔진(Node)으로 먼저 복구하세요",
+            ids.len()
+        );
+        eprintln!("[b-studio 앞단] 세션 폴더 {}에 치울 것이 있는 세션이 있어 세션 라우트를 501로 답합니다: {}", dir.display(), ids.join(", "));
+        return State::Refused(message);
+    }
+    State::Ready(engine)
+}
+
+impl EngineApp {
+    pub fn new(sessions_dir: PathBuf, env: Env) -> Self {
+        EngineApp { sessions_dir, env, state: OnceCell::new(), recoveries: AtomicUsize::new(0), ping_every: PING_EVERY }
+    }
+
+    /// 시험용: 연결을 열어 두는 동안 주석 줄을 보내는 간격
+    pub fn with_ping_every(mut self, every: Duration) -> Self {
+        self.ping_every = every;
+        self
+    }
+
+    /// 지금까지 저장 폴더를 읽어 복구한 횟수(시험용). 첫 세션 요청 때 한 번만이어야 한다
+    pub fn recover_runs(&self) -> usize {
+        self.recoveries.load(Ordering::SeqCst)
+    }
+
+    /// 복구는 프로세스마다 한 번이다(`recoverSessions`의 `store.recovery ??=`). 동시에 온 첫 요청들은 같은 복구를 기다린다
+    async fn state(&self) -> Arc<State> {
+        self.state
+            .get_or_init(|| async {
+                self.recoveries.fetch_add(1, Ordering::SeqCst);
+                let dir = self.sessions_dir.clone();
+                // 파일을 읽는 일이라 실행 스레드를 막지 않게 따로 돌린다. 실패(패닉)는 "모른다"로 닫는다
+                let state = tokio::task::spawn_blocking(move || recover(&dir)).await.unwrap_or_else(|_| State::Refused("세션 폴더를 읽는 중 오류가 났습니다".to_string()));
+                Arc::new(state)
+            })
+            .await
+            .clone()
+    }
+
+    pub async fn handle(&self, access: Access, method: &Method, uri: &Uri, headers: &HeaderMap) -> Response {
+        // 직접 처리하는 메서드는 GET뿐이다. 본문이 있을 수 있는 요청은 Node가 연결을 다르게 다루므로 받지 않는다
+        let route = if method == Method::GET && !has_body(headers) { classify(uri.path()) } else { Route::Other };
+        match route {
+            Route::Health => self.health(),
+            Route::List | Route::Snapshot(_) | Route::Events(_) => {
+                // 여는 쪽: 사용자를 확인한 요청만
+                if access != Access::Allowed {
+                    return not_implemented("이 엔진은 사용자를 확인한 요청에만 세션을 답합니다. 이 요청은 앞단이 사용자를 확인하지 못했고 확인할 Node가 없습니다");
+                }
+                let state = self.state().await;
+                let engine = match &*state {
+                    State::Ready(engine) => engine,
+                    State::Refused(reason) => return not_implemented(reason),
+                };
+                match route {
+                    Route::List => self.list(engine, uri),
+                    Route::Snapshot(id) => snapshot(engine, id),
+                    Route::Events(id) => self.events(engine, id),
+                    _ => unreachable!(),
+                }
+            }
+            Route::Other => not_implemented("이 엔진은 아직 이 경로나 메서드를 처리하지 않습니다"),
+        }
+    }
+
+    /// `GET /api/health`(`app/api/health/route.ts`): 로그인 없이 열린다. 세션 폴더를 읽지 않는다
+    fn health(&self) -> Response {
+        let body = serde_json::json!({
+            "status": "ok",
+            "app": "b-studio",
+            "terminal": session_terminal_allowed(&self.env),
+            "experimental": experimental_enabled(&self.env),
+            "apiVersion": 1,
+        });
+        json_body(200, body.to_string())
+    }
+
+    /// `GET /api/sessions`(`app/api/sessions/route.ts`)
+    fn list(&self, engine: &Engine, uri: &Uri) -> Response {
+        // `url.searchParams.get`은 같은 이름의 첫 값이다(application/x-www-form-urlencoded)
+        let pairs: Vec<(String, String)> = url::form_urlencoded::parse(uri.query().unwrap_or("").as_bytes()).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+        let first = |name: &str| pairs.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str());
+        match engine.list_recent(ListQuery { project_id: first("projectId"), limit: first("limit") }) {
+            Ok(sessions) => json_body(200, to_json(&sessions)),
+            Err(error) => not_implemented(&format!("Node와 같은 답을 확신할 수 없어 답하지 않습니다: {error:?}")),
+        }
+    }
+
+    /// `GET /api/sessions/:id/events`(`.../events/route.ts`): 되감기 열을 보내고 연결을 열어 둔다
+    fn events(&self, engine: &Engine, id: &str) -> Response {
+        let events = match engine.replay(id) {
+            Ok(events) => events,
+            // `subscribe`가 던지는 404는 `ReadableStream`의 생성자가 그대로 던져 `errorResponse`가 JSON으로 답한다
+            Err(ReplayError::NotFound) => return error_json(404, NOT_FOUND),
+            Err(ReplayError::Unreadable(reason)) => return not_implemented(&format!("기록을 읽지 못해 답하지 않습니다: {reason}")),
+        };
+        let frames = events.into_iter().map(|event| Bytes::from(format!("data: {event}\n\n"))).collect();
+        let mut ping = interval_at(Instant::now() + self.ping_every, self.ping_every);
+        ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut response = Response::new(Body::new(EventStream { frames, ping }));
+        let headers = response.headers_mut();
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/event-stream; charset=utf-8"));
+        headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache, no-transform"));
+        headers.insert(CONNECTION, HeaderValue::from_static("keep-alive"));
+        headers.insert(HeaderName::from_static("x-accel-buffering"), HeaderValue::from_static("no"));
+        response
+    }
+}
+
+const NOT_FOUND: &str = "세션을 찾을 수 없습니다";
+
+/// `GET /api/sessions/:id`: 스냅샷 또는 404
+fn snapshot(engine: &Engine, id: &str) -> Response {
+    match engine.snapshot(id) {
+        Some(snapshot) => json_body(200, super::json_out::stringify(snapshot)),
+        None => error_json(404, NOT_FOUND),
+    }
+}
+
+/// 되감기 이벤트를 다 보낸 뒤에는 연결을 열어 두고 간격마다 주석 줄을 보낸다. 손님이 끊으면 이 본문이 버려진다
+struct EventStream {
+    frames: VecDeque<Bytes>,
+    ping: Interval,
+}
+
+impl HttpBody for EventStream {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        if let Some(frame) = self.frames.pop_front() {
+            return Poll::Ready(Some(Ok(Frame::data(frame))));
+        }
+        match self.ping.poll_tick(cx) {
+            Poll::Ready(_) => Poll::Ready(Some(Ok(Frame::data(Bytes::from_static(b": ping\n\n"))))),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+// ───────────────────────── /api/health의 terminal·experimental ─────────────────────────
+
+/// `experimentalEnabled(env)`: `B_STUDIO_EXPERIMENTAL`을 자르고 소문자로 바꿔 1·true·on이면 켠다
+fn experimental_enabled(env: &Env) -> bool {
+    matches!(env.get("B_STUDIO_EXPERIMENTAL").map(|v| auth::js_trim(v).to_lowercase()).as_deref(), Some("1" | "true" | "on"))
+}
+
+/// `sessionTerminalAllowed(env)` = `resolveTerminalMode(env).allowed`(`lib/server/terminal-allowed.ts`). 허용 목록이다: 아래에 적은 조합만 열고 모르는 값·틀린 설정은 닫는다.
+/// 이 엔진은 터미널을 열지 못한다. 이 값은 `/api/health`가 Node와 같은 글자를 내기 위한 표시일 뿐이다
+fn session_terminal_allowed(env: &Env) -> bool {
+    let value = env.get("B_STUDIO_TERMINAL").map(|v| auth::js_trim(v)).unwrap_or("");
+    let container = match value {
+        "" | "host" => false,
+        "container" => true,
+        // 오타도 닫는다
+        _ => return false,
+    };
+    match auth::auth_mode_name(env) {
+        Some("none") => !container || experimental_enabled(env),
+        Some("token" | "proxy") => {
+            // 서버 방식: 운영자 스위치(정확히 `1`)·컨테이너를 적었음·실험 기능이 모두 맞을 때만
+            let switch = env.get("B_STUDIO_SERVER_TERMINAL").map(|v| auth::js_trim(v)) == Some("1");
+            switch && container && experimental_enabled(env)
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 경로는_원문이_정확히_맞을_때만_받는다() {
+        assert_eq!(classify("/api/sessions"), Route::List);
+        assert_eq!(classify("/api/health"), Route::Health);
+        assert_eq!(classify("/api/sessions/s-1_a.b~c"), Route::Snapshot("s-1_a.b~c"));
+        assert_eq!(classify("/api/sessions/abc/events"), Route::Events("abc"));
+        assert_eq!(classify("/api/sessions/events"), Route::Snapshot("events"));
+        for other in [
+            "/", "/api/sessions/", "//api/sessions", "/api/sessions//a", "/api/sessions/a/", "/api/sessions/./a", "/api/sessions/a/./events", "/api/sessions/%61", "/api/sessions/a%2Fb", "/api/sessions/.", "/api/sessions/..", "/api/sessions/...",
+            "/api/sessions/a\\b", "/api/sessions/a b", "/api/sessions/a:b", "/api/sessions/가", "/api/sessions/a/events/", "/api/sessions/a/event", "/api/sessions/a/events/x", "/API/sessions", "/api/health/", "/api/health/routes",
+        ] {
+            assert_eq!(classify(other), Route::Other, "{other}");
+        }
+    }
+
+    #[test]
+    fn 세션_폴더는_node와_같은_규칙으로_정한다() {
+        let env = |pairs: &[(&str, &str)]| Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+        assert_eq!(sessions_root(&env(&[("B_STUDIO_SESSIONS_DIR", "/a//b/./c/../d/")])).unwrap(), PathBuf::from("/a/b/d"));
+        assert_eq!(sessions_root(&env(&[("HOME", "/home/u")])).unwrap(), PathBuf::from("/home/u/.cache/b-studio/sessions"));
+        // 값이 있으면 HOME보다 앞선다. 빈 글자도 값이다(`??`는 null·undefined만 건너뛴다) — 상대 경로라 거절한다
+        assert_eq!(sessions_root(&env(&[("HOME", "/h"), ("B_STUDIO_SESSIONS_DIR", "/x")])).unwrap(), PathBuf::from("/x"));
+        assert!(sessions_root(&env(&[("HOME", "/h"), ("B_STUDIO_SESSIONS_DIR", "")])).is_err());
+        // 상대 경로는 Node의 작업 폴더에 달려 있어 거절한다. 빈 HOME도 상대 경로가 된다
+        assert!(sessions_root(&env(&[("B_STUDIO_SESSIONS_DIR", "rel/x")])).is_err());
+        assert!(sessions_root(&env(&[("HOME", "")])).is_err());
+    }
+
+    #[test]
+    fn 주인_pid_확인은_범위_밖이면_살아_있는_것으로_센다() {
+        assert!(owner_alive(f64::from(std::process::id())));
+        for odd in [0.0, -1.0, 1e30, f64::NAN, f64::INFINITY, 4294967296.0] {
+            assert!(owner_alive(odd), "{odd}");
+        }
+        let mut child = std::process::Command::new("true").spawn().unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        assert!(!owner_alive(f64::from(pid)));
+    }
+}

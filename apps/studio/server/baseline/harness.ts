@@ -281,6 +281,16 @@ export async function startFrontTarget(world: World): Promise<Target> {
   return { origin: front.origin, stop: front.stop };
 }
 
+/**
+ * 앞단을 `--engine rust`로 띄운다. Node는 띄우지 않는다(ADR-255): 세션 폴더를 앞단이 직접 읽어 읽기 라우트를 답하고 나머지는 501이다.
+ * 바이너리를 빌드하지 못하면 던진다(건너뛰지 않는다)
+ */
+export async function startRustTarget(world: World): Promise<Target> {
+  const binary = await buildFront();
+  const front = await startFront(binary, ['--engine', 'rust', '--port', '0', '--hostname', '127.0.0.1'], world.env, 60_000);
+  return { origin: front.origin, stop: front.stop };
+}
+
 /** 앞단 없이 Node 서버만 띄운다(앞단이 결과를 바꾸지 않는지 견주는 용도) */
 export async function startNodeTarget(world: World): Promise<Target> {
   const node = await startNodeDirect(world.env);
