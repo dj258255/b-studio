@@ -1,0 +1,115 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "로그인이 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\"}",
+      "status": 401,
+      "step": "서명 없는 요청은 앞단이 거절한다(401)"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\"}",
+      "status": 404,
+      "step": "일반 만들기(프로젝트 404까지 간다)"
+    },
+    {
+      "body": {
+        "error": "내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(B_STUDIO_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":\"local\"}",
+      "status": 403,
+      "step": "내 폴더(local)는 403이고 프로젝트 404보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "이 서버에서 쓸 수 없는 백엔드입니다: gemini (쓸 수 있는 백엔드: claude-code)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":\"local\",\"backend\":\"gemini\"}",
+      "status": 400,
+      "step": "내 폴더와 틀린 backend: 백엔드가 앞이다"
+    },
+    {
+      "body": {
+        "error": "프로젝트를 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\"}",
+      "status": 404,
+      "step": "다른 주소에서 온 일반 요청은 주소를 보지 않는다"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 B_STUDIO_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, B_STUDIO_TERMINAL=container, B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"x\",\"terminal\":true}",
+      "status": 403,
+      "step": "다른 주소에서 온 터미널 요청: 서버 방식 터미널이 꺼져 있어 403(까닭 글)"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 B_STUDIO_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, B_STUDIO_TERMINAL=container, B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"terminal\":true}",
+      "status": 403,
+      "step": "다른 주소에서 온 터미널 요청은 본문 검사보다 앞에서 403"
+    },
+    {
+      "body": {
+        "error": "projectId가 필요합니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"terminal\":true}",
+      "status": 400,
+      "step": "이 컴퓨터 주소의 터미널 요청: 접근을 지나 route 검사"
+    },
+    {
+      "body": {
+        "error": "터미널로 보낼 수 없는 서버입니다. 세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 B_STUDIO_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, B_STUDIO_TERMINAL=container, B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"demo\",\"route\":\"direct\",\"backend\":\"claude-code\",\"request\":\"x\",\"terminal\":true}",
+      "status": 400,
+      "step": "이 컴퓨터 주소의 터미널 요청: 터미널을 쓸 수 없는 서버라 400(까닭 글)"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "B_STUDIO_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, B_STUDIO_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: preview, 70000)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\"}",
+      "status": 500,
+      "step": "미리보기 설정이 틀림(프로젝트가 없어도 500)"
+    },
+    {
+      "body": {
+        "error": "B_STUDIO_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, B_STUDIO_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: preview, 70000)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"workspace\":\"local\"}",
+      "status": 500,
+      "step": "내 폴더 검사보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "계정이 목록에 없습니다: nope"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions",
+      "sent": "{\"projectId\":\"no-such\",\"accountId\":\"nope\"}",
+      "status": 400,
+      "step": "계정 거절이 앞이다"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

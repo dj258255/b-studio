@@ -31,7 +31,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 28] = [
+const ENV_KEYS: [&str; 33] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -64,6 +64,12 @@ const ENV_KEYS: [&str; 28] = [
     "B_STUDIO_CLAUDE_CONFIG_DIR",
     "B_STUDIO_TERMINAL_ENV",
     "CLAUDE_CONFIG_DIR",
+    // 세션 만들기의 거절 갈래(ADR-258)가 읽는다: 프로젝트 폴더와 등록부, 미리보기·토큰 한도 설정(틀리면 Node가 500을 답한다)
+    "B_STUDIO_PROJECTS_DIR",
+    "B_STUDIO_PROJECT_REGISTRY",
+    "B_STUDIO_PREVIEW_DOMAIN",
+    "B_STUDIO_PREVIEW_PORT",
+    "B_STUDIO_SESSION_TOKEN_LIMIT",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
@@ -556,6 +562,11 @@ fn request_host_name(headers: &[(String, String)]) -> String {
         Some(colon) if colon + 1 < host.len() && host[colon + 1..].bytes().all(|b| b.is_ascii_digit()) => host[..colon].to_string(),
         _ => host,
     }
+}
+
+/// `isLoopbackHost(headers)`(`lib/server/auth.ts`): Host의 이름이 이 컴퓨터의 주소(127.0.0.1·localhost·[::1])인가. `B_STUDIO_ALLOWED_HOSTS`는 보지 않는다(세션 터미널 통로가 쓴다)
+pub fn is_loopback_host(headers: &[(String, String)]) -> bool {
+    matches!(request_host_name(headers).as_str(), "127.0.0.1" | "localhost" | "[::1]")
 }
 
 /// 인증이 없는 모드에서 받을 요청인가: 이 컴퓨터의 주소로 왔거나, `B_STUDIO_ALLOWED_HOSTS`에 적은 이름으로 왔다
