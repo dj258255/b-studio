@@ -113,6 +113,9 @@ async fn 목록은_최근_것부터_project_id와_limit으로_거른다() {
     assert_eq!(ids(&json(&get(&engine, "/api/sessions?projectId=p1&limit=0").await)), ["b", "a"]);
     assert_eq!(ids(&json(&get(&engine, "/api/sessions?limit=1").await)), ["b", "c", "a"]);
     assert_eq!(ids(&json(&get(&engine, "/api/sessions?projectId=none").await)), Vec::<&str>::new());
+    // 쿼리는 `URLSearchParams`처럼 읽는다: 퍼센트 디코드, 같은 이름은 첫 값
+    assert_eq!(ids(&json(&get(&engine, "/api/sessions?projectId=p%31&limit=%31").await)), ["b"]);
+    assert_eq!(ids(&json(&get(&engine, "/api/sessions?limit=5&projectId=p2&projectId=p1&limit=1").await)), ["c"]);
 }
 
 #[tokio::test]
