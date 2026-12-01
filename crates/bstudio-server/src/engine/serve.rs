@@ -322,14 +322,6 @@ impl EngineApp {
         &self.env
     }
 
-    /// 복구한 결과 정리를 실행할 수 없어 세션 라우트를 답하지 않는 상태면 그 까닭. 복구가 아직이면 이 호출이 복구한다(`recoverSessions`를 부르는 자리)
-    pub(super) async fn refusal(&self) -> Option<String> {
-        match &*self.state().await {
-            State::Refused(reason) => Some(reason.clone()),
-            State::Ready(_) => None,
-        }
-    }
-
     /// `GET /api/health`(`app/api/health/route.ts`): 로그인 없이 열린다. 세션 폴더를 읽지 않는다
     fn health(&self) -> Response {
         let body = serde_json::json!({

@@ -223,24 +223,22 @@ async fn 성공_길은_501이고_디스크와_docker에_아무것도_없다() {
         assert_eq!(world.docker_calls(), "", "{name}: docker를 불렀다");
         assert!(std::fs::read_dir(&world.sessions).unwrap().next().is_none(), "{name}: 세션 폴더에 무언가 생겼다");
     }
-    // 일반 요청은 복구도 하지 않는다. 터미널 요청(route)만 `recoverSessions` 자리에서 복구한다(Node와 같다)
-    assert_eq!(engine.app.recover_runs(), 1);
+    // 복구도 하지 않는다(터미널 요청 포함)
+    assert_eq!(engine.app.recover_runs(), 0);
 }
 
 #[tokio::test]
-async fn 일반_요청은_복구를_하지_않고_터미널_요청은_한_번만_복구한다() {
+async fn 만들기_요청은_터미널_요청도_복구를_하지_않는다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     let engine = start(&world).await;
     for _ in 0..3 {
         assert_eq!(post(&engine, r#"{"projectId":"demo"}"#).await.status(), 501);
         assert_eq!(post(&engine, r#"{"projectId":"no-such"}"#).await.status(), 404);
-    }
-    assert_eq!(engine.app.recover_runs(), 0, "복구는 Node도 프로젝트를 찾은 뒤에 한다(이 엔진은 그 앞에서 닫는다)");
-    for _ in 0..3 {
         assert_eq!(post(&engine, r#"{"projectId":"demo","terminal":true}"#).await.status(), 400);
+        assert_eq!(post(&engine, r#"{"projectId":"demo","route":"direct","backend":"claude-code","request":"x","terminal":true}"#).await.status(), 501);
     }
-    assert_eq!(engine.app.recover_runs(), 1);
+    assert_eq!(engine.app.recover_runs(), 0, "복구는 치우기(docker)를 일으킬 수 있어 만들기 요청은 하지 않는다");
 }
 
 // ───────────────────────── 거절 갈래 전부 ─────────────────────────
@@ -354,8 +352,7 @@ async fn 터미널_접근은_본문_검사보다_앞이고_route_검사는_프�
         let r = post_raw(&engine, &[("Host", host)], Some("{\"terminal\":true}")).await;
         assert_eq!(answer(&r), (400, "projectId가 필요합니다".to_owned()), "{host}");
     }
-    // 접근 검사가 403이면 복구하지 않는다
-    assert_eq!(engine.app.recover_runs(), 1, "접근을 지난 요청이 복구를 한 번 한다");
+    assert_eq!(engine.app.recover_runs(), 0);
 }
 
 #[tokio::test]
@@ -843,10 +840,10 @@ async fn 큰_길이를_선언하거나_읽다가_넘으면_413이고_복구도_�
 }
 
 #[tokio::test]
-async fn 복구를_못_하는_엔진은_터미널_요청만_501이고_일반_거절은_그대로_답한다() {
+async fn 복구를_못_하는_엔진도_만들기_거절은_그대로_답하고_저장_폴더를_건드리지_않는다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    // 치울 것이 있는 세션 + 정리가 읽는 설정이 상대 경로라 정리를 실행하지 못한다 → 세션 라우트는 501(ADR-256)
+    // 치울 것이 있는 세션 + 정리가 읽는 설정이 상대 경로라 정리를 실행하지 못한다 → 세션 읽기 라우트는 501(ADR-256)
     let dir = world.sessions.join("demo-aaaa/.git/b-studio");
     std::fs::create_dir_all(&dir).unwrap();
     let mut child = std::process::Command::new("true").spawn().unwrap();
@@ -860,13 +857,13 @@ async fn 복구를_못_하는_엔진은_터미널_요청만_501이고_일반_거
         ),
     )
     .unwrap();
+    let before = world.tree();
     let engine = start_with(&world, &[("B_STUDIO_AGENT_GATEWAY_DIR", "relative/gateway")], None).await;
-    // 터미널 요청은 복구 자리에서 같은 이유로 501(복구 전에는 본문을 판정하지 않고 접근만 본다)
-    let r = post(&engine, r#"{"projectId":"demo","terminal":true}"#).await;
-    assert_eq!(r.status(), 501);
-    assert!(error_of(&r).contains("치울 수 없어"), "{}", error_of(&r));
-    // 일반 요청은 복구를 하지 않으므로 거절은 그대로 답한다(복구가 막힌 것은 이 요청과 상관없다)
+    assert_eq!(answer(&post(&engine, r#"{"projectId":"demo","terminal":true}"#).await), (400, "terminal은 route(rules·direct)와 함께만 받습니다".to_owned()));
     assert_eq!(answer(&post(&engine, "{}").await), (400, "projectId가 필요합니다".to_owned()));
     assert_eq!(answer(&post(&engine, r#"{"projectId":"no-such"}"#).await), (404, NOT_FOUND_PROJECT.to_owned()));
+    assert_eq!(post(&engine, r#"{"projectId":"demo"}"#).await.status(), 501);
+    assert_eq!(engine.app.recover_runs(), 0);
+    assert_eq!(world.tree(), before, "저장 폴더(치울 것이 있는 세션)를 건드리지 않았다");
     assert_eq!(world.docker_calls(), "", "정리를 실행하지 않았다");
 }

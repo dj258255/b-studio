@@ -69,10 +69,7 @@ async fn check(app: &EngineApp, headers: &HeaderMap, raw: Bytes) -> Check<()> {
     if terminal_requested {
         assert_local_request(env, headers)?;
         // 로컬 토큰은 앞단(`auth::decide`)이 모든 요청에 요구한다(ADR-252). 여기서 다시 보지 않는다
-        // `recoverSessions()`: 복구를 이 자리에서 한다. 정리를 실행할 수 없어 세션 라우트를 답하지 않는 상태면 같은 까닭으로 501이다
-        if let Some(reason) = app.refusal().await {
-            return Err(not_implemented(&reason));
-        }
+        // Node는 이 자리에서 `recoverSessions()`를 하지만 이 엔진은 하지 않는다: 복구는 이전 서버가 남긴 샌드박스를 치우려고 docker를 부를 수 있어 "아무것도 쓰지 않는다"와 맞지 않는다(ADR-258 결정 2)
     }
 
     // 3) projectId
