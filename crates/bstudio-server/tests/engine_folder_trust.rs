@@ -1005,3 +1005,54 @@ fn 원본의_실제_경로를_풀_수_없으면_믿은_것이_아니다() {
     std::fs::set_permissions(fx.base.join("outer/mid"), std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(!matches!(result, SourceTrust::Trusted), "{result:?}");
 }
+
+// ── 독립 보안 검토의 지적(트러블슈팅 390) ───────────────────────────
+
+#[test]
+fn 실행_설정_폴더가_링크면_달라진_것으로_본다() {
+    let fx = Fx::new();
+    let (work, source, elsewhere) = (fx.dir("work"), fx.dir("source"), fx.dir("elsewhere"));
+    let (work, source, elsewhere) = (Path::new(&work), Path::new(&source), Path::new(&elsewhere));
+    std::fs::create_dir_all(source.join(".claude")).unwrap();
+    std::fs::write(source.join(".claude/settings.json"), "{}").unwrap();
+    // 작업 폴더의 `.claude`가 다른 폴더를 가리키는 링크다. 지금은 원본과 같은 바이트지만 링크 너머는 나중에 바뀔 수 있다
+    std::fs::write(elsewhere.join("settings.json"), "{}").unwrap();
+    std::os::unix::fs::symlink(elsewhere, work.join(".claude")).unwrap();
+    assert_eq!(exec_surface_change(work, source), ExecSurface::Changed(".claude/settings.json".into()));
+}
+
+#[test]
+fn 원본의_실행_설정_파일이_파이프여도_멈추지_않고_달라진_것으로_본다() {
+    let fx = Fx::new();
+    let (work, source) = (fx.dir("work"), fx.dir("source"));
+    std::fs::write(Path::new(&work).join(".mcp.json"), "{}").unwrap();
+    let fifo = std::ffi::CString::new(format!("{source}/.mcp.json")).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+    let (send, receive) = std::sync::mpsc::channel();
+    let (work_dir, source_dir) = (PathBuf::from(&work), PathBuf::from(&source));
+    std::thread::spawn(move || {
+        let _ = send.send(exec_surface_change(&work_dir, &source_dir));
+    });
+    let result = receive.recv_timeout(std::time::Duration::from_secs(5));
+    if result.is_err() {
+        // 멈춘 스레드를 풀어 준다(파이프의 쓰는 쪽을 열었다 닫는다)
+        let _ = std::fs::OpenOptions::new().write(true).open(Path::new(&source).join(".mcp.json"));
+    }
+    assert_eq!(result.expect("파이프를 열다 멈췄습니다"), ExecSurface::Changed(".mcp.json".into()));
+}
+
+#[test]
+fn 원본이_세션_저장소_안이면_모른다고_답하고_쓰지_않는다() {
+    let (fx, env, home) = trusted_world();
+    // 앞선 세션의 작업 폴더가 이미 믿어져 있고(이 모듈이 적은 것), 그 폴더를 원본으로 새 세션을 만든다: 사람이 믿은 원본이 아니다
+    let earlier = fx.dir("sessions/demo-aaaa1111");
+    std::fs::create_dir_all(Path::new(&earlier).join(".git")).unwrap();
+    fx.write_config(&trust_json(&earlier));
+    let before = fx.text();
+    let work = fx.dir("sessions/demo-bbbb2222");
+    let outcome = record(&fx, &env, Account::ConfigDir(home), all_open(), false, &[(work, earlier)]);
+    assert!(outcome.unknown.is_some(), "{outcome:?}");
+    assert_eq!(outcome.folder_trust, None);
+    assert!(outcome.undo.is_empty());
+    assert_eq!(fx.text(), before);
+}

@@ -301,27 +301,43 @@ fn serializer_for(text: &str) -> Serializer {
 }
 
 impl Serializer {
-    fn apply(&self, value: &JsValue) -> String {
+    /// 다시 쓴 글. 글이 `limit`바이트를 넘으면 그 자리에서 멈추고 None이다(끝까지 만들지 않는다).
+    /// 깊이 깊은 배열에 원소가 많으면 들여쓰기 때문에 다시 쓴 글이 원본의 수천 배가 되어 메모리가 바닥난다(Rust는 할당 실패에 프로세스가 죽는다. Node는 `RangeError`로 거절한다)
+    fn apply_within(&self, value: &JsValue, limit: usize) -> Option<String> {
         let mut body = String::new();
-        write_value(value, self.indent.as_deref(), 0, &mut body);
+        if !write_value(value, self.indent.as_deref(), 0, limit, &mut body) {
+            return None;
+        }
         if self.crlf {
+            // 줄바꿈마다 한 바이트가 는다: 바꾸기 전에 본다
+            if body.len().saturating_add(body.bytes().filter(|byte| *byte == b'\n').count()) > limit {
+                return None;
+            }
             body = body.replace('\n', "\r\n");
         }
         if self.trailing {
             body.push_str(if self.crlf { "\r\n" } else { "\n" });
         }
-        body
+        (body.len() <= limit).then_some(body)
     }
 }
 
 /// `JSON.stringify(값, null, gap)`. 객체의 순서는 JS의 순서(정수 꼴 키가 먼저)다. 문자열은 `json_out`과 같은 글자(짝 없는 서로게이트는 `\ud800` 꼴)다
-fn write_value(value: &JsValue, gap: Option<&str>, depth: usize, out: &mut String) {
-    let pad = |n: usize, out: &mut String| {
-        if let Some(gap) = gap {
-            out.push('\n');
-            out.push_str(&gap.repeat(n));
+/// 글이 `limit`바이트를 넘으면 false를 돌려주고 멈춘다(부르는 쪽은 그 글을 쓰지 않는다)
+fn write_value(value: &JsValue, gap: Option<&str>, depth: usize, limit: usize, out: &mut String) -> bool {
+    // 들여쓰기를 붙이기 전에 상한을 본다. 넘으면 붙이지 않고 false다(줄인 글을 만들지 않는다: 줄인 글이 우연히 원본과 같아지면 안 된다)
+    let pad = |n: usize, out: &mut String| -> bool {
+        let Some(gap) = gap else { return true };
+        if out.len().saturating_add(1).saturating_add(gap.len().saturating_mul(n)) > limit {
+            return false;
         }
+        out.push('\n');
+        out.push_str(&gap.repeat(n));
+        true
     };
+    if out.len() > limit {
+        return false;
+    }
     match value {
         JsValue::Null => out.push_str("null"),
         JsValue::Bool(on) => out.push_str(if *on { "true" } else { "false" }),
@@ -335,10 +351,13 @@ fn write_value(value: &JsValue, gap: Option<&str>, depth: usize, out: &mut Strin
                 if at > 0 {
                     out.push(',');
                 }
-                pad(depth + 1, out);
-                write_value(item, gap, depth + 1, out);
+                if !pad(depth + 1, out) || !write_value(item, gap, depth + 1, limit, out) {
+                    return false;
+                }
             }
-            pad(depth, out);
+            if !pad(depth, out) {
+                return false;
+            }
             out.push(']');
         }
         JsValue::Obj(object) if object.entries().is_empty() => out.push_str("{}"),
@@ -348,18 +367,25 @@ fn write_value(value: &JsValue, gap: Option<&str>, depth: usize, out: &mut Strin
                 if at > 0 {
                     out.push(',');
                 }
-                pad(depth + 1, out);
+                if !pad(depth + 1, out) {
+                    return false;
+                }
                 json_out::write_str(key, out);
                 out.push(':');
                 if gap.is_some() {
                     out.push(' ');
                 }
-                write_value(item, gap, depth + 1, out);
+                if !write_value(item, gap, depth + 1, limit, out) {
+                    return false;
+                }
             }
-            pad(depth, out);
+            if !pad(depth, out) {
+                return false;
+            }
             out.push('}');
         }
     }
+    out.len() <= limit
 }
 
 /// 같은 설정 파일을 동시에 고치지 않게 한 줄로 세운다(프로세스 안, Node의 `exclusive`). 다른 프로세스(claude)와는 `rewrite`의 점검이 맡는다.
@@ -401,7 +427,8 @@ fn rewrite(file: &Shown, options: &Options, mutate: &mut dyn FnMut(&mut JsObject
             return TrustWrite::Refused { reason: format!("claude 설정 파일({shown})의 최상위가 객체가 아니라 고치지 않았습니다"), missing: false };
         }
         let serializer = serializer_for(&before.text);
-        if serializer.apply(&config) != before.text {
+        // 같은 글이어야 하므로 원본 길이를 넘는 글은 끝까지 만들지 않고 거절한다
+        if serializer.apply_within(&config, before.text.len()).as_deref() != Some(before.text.as_str()) {
             return TrustWrite::Refused { reason: format!("claude 설정 파일({shown})을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다"), missing: false };
         }
         let JsValue::Obj(root) = &mut config else { unreachable!("위에서 객체임을 확인했다") };
@@ -418,6 +445,10 @@ fn rewrite(file: &Shown, options: &Options, mutate: &mut dyn FnMut(&mut JsObject
             }
         };
         let Some(undo) = undo else { return TrustWrite::Done { changed: false, undo: Vec::new() } };
+        // 고친 글은 원본에 항목 몇 개가 는 것이다. 상한(읽는 상한의 두 배)을 넘으면 쓰지 않는다
+        let Some(rewritten) = serializer.apply_within(&config, (MAX_CONFIG_BYTES as usize).saturating_mul(2)) else {
+            return TrustWrite::Refused { reason: format!("claude 설정 파일({shown})을 고친 글이 너무 커서 쓰지 않았습니다"), missing: false };
+        };
 
         let suffix = match options.temp_suffix {
             Some(suffix) => suffix.to_owned(),
@@ -433,7 +464,7 @@ fn rewrite(file: &Shown, options: &Options, mutate: &mut dyn FnMut(&mut JsObject
         let outcome: Result<bool, std::io::Error> = (|| {
             let mut out = fs::OpenOptions::new().write(true).create_new(true).mode(before.mode).open(&temp)?;
             created = true;
-            out.write_all(serializer.apply(&config).as_bytes())?;
+            out.write_all(rewritten.as_bytes())?;
             out.set_permissions(fs::Permissions::from_mode(before.mode))?;
             out.sync_all()?;
             drop(out);
@@ -624,6 +655,16 @@ pub fn exec_surface_change(work: &Path, source: &Path) -> ExecSurface {
         if !info.is_file() {
             return ExecSurface::Changed(name.to_owned());
         }
+        // 파일까지 가는 길의 폴더가 링크면(작업 폴더의 `.claude`가 다른 곳을 가리킴) 지금 같은 바이트여도 링크 너머가 나중에 바뀔 수 있다: 달라진 것으로 본다(Node는 따라간다)
+        let mut dir = work.to_path_buf();
+        let parts: Vec<&str> = name.split('/').collect();
+        for part in &parts[..parts.len() - 1] {
+            dir.push(part);
+            match fs::symlink_metadata(&dir) {
+                Ok(meta) if meta.is_dir() => {}
+                _ => return ExecSurface::Changed(name.to_owned()),
+            }
+        }
         let read = |path: &Path| -> Result<Vec<u8>, ReadFail> {
             let opened = fs::File::open(path).map_err(ReadFail::Io)?;
             if opened.metadata().map_err(ReadFail::Io)?.len() > MAX {
@@ -636,7 +677,12 @@ pub fn exec_surface_change(work: &Path, source: &Path) -> ExecSurface {
             Err(ReadFail::Io(error)) => return ExecSurface::Unreadable(format!("{}을 읽지 못했습니다: {error}", mine_path.display())),
             Err(ReadFail::TooBig) => return ExecSurface::Unknown(format!("{name}이 너무 커서 원본과 견주지 않았습니다")),
         };
-        match read(&source.join(name)) {
+        // 원본 쪽이 일반 파일이 아니면(파이프를 열면 멈춘다) 읽지 않고 달라진 것으로 본다. 링크는 따라가 본다(원본은 사람의 폴더다)
+        let theirs_path = source.join(name);
+        if !fs::metadata(&theirs_path).map(|meta| meta.is_file()).unwrap_or(false) {
+            return ExecSurface::Changed(name.to_owned());
+        }
+        match read(&theirs_path) {
             Ok(theirs) if theirs == mine => {}
             Ok(_) | Err(ReadFail::Io(_)) => return ExecSurface::Changed(name.to_owned()),
             Err(ReadFail::TooBig) => return ExecSurface::Unknown(format!("원본의 {name}이 너무 커서 견주지 않았습니다")),
@@ -711,6 +757,15 @@ pub fn record_folder_trust(request: &RecordRequest, options: &Options) -> Record
     }
     if pairs.is_empty() {
         return unknown_outcome("적을 폴더 짝이 없습니다".to_owned(), Vec::new());
+    }
+    // 원본이 세션 저장소 안(다른 세션의 작업 폴더)이면 그 폴더의 믿음은 사람이 아니라 이 모듈이 적은 것일 수 있다: 믿음을 이어 주지 않는다.
+    // Node는 이어 준다. 같게 하지 않고 모른다고 답한다(만들기를 닫는다). 실제 경로를 풀지 못한 원본은 아래 판정이 "믿지 않음"으로 다룬다
+    if let Ok(root) = fs::canonicalize(request.sessions_root) {
+        for (_, original) in &pairs {
+            if fs::canonicalize(original).is_ok_and(|real| real.starts_with(&root)) {
+                return unknown_outcome("원본 폴더가 세션 저장소 안에 있어 사람이 믿은 폴더인지 확신할 수 없습니다".to_owned(), Vec::new());
+            }
+        }
     }
     for (_, original) in &pairs {
         match source_folder_trusted(&file, original) {
@@ -823,6 +878,21 @@ mod tests {
         assert!(matches!(read_limited(Counting(std::io::Cursor::new(vec![b'x'; 1_000_000]), &served), 10), Err(ReadFail::TooBig)));
         assert_eq!(served.get(), 11);
         assert_eq!(read_limited(std::io::Cursor::new(vec![b'x'; 10]), 10).ok().map(|b| b.len()), Some(10));
+    }
+
+    #[test]
+    fn 다시_쓰기는_상한을_넘는_순간_멈춘다() {
+        // 깊이 깊은 배열에 원소가 많으면 들여쓰기 때문에 다시 쓴 글이 원본의 수천 배가 된다. 원본 길이를 넘으면 이미 같은 글이 아니므로 거기서 멈춘다
+        let depth = 1500;
+        let text = format!("{}{}{}\n", "[".repeat(depth), vec!["1"; 4000].join(","), "]".repeat(depth));
+        let value = js_json::parse_lone_encoded(&text).ok().unwrap();
+        let serializer = serializer_for(&text);
+        assert_eq!(serializer.apply_within(&value, text.len()), None);
+        // 상한 안이면 그대로 쓴다
+        let small = "{\n  \"a\": [\n    1\n  ]\n}\n";
+        let value = js_json::parse_lone_encoded(small).ok().unwrap();
+        assert_eq!(serializer_for(small).apply_within(&value, small.len()).as_deref(), Some(small));
+        assert_eq!(serializer_for(small).apply_within(&value, small.len() - 1), None);
     }
 
     #[test]
