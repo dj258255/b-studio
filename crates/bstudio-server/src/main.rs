@@ -118,11 +118,13 @@ async fn run() -> Result<ExitCode, String> {
 async fn run_rust(config: &cli::Config) -> Result<ExitCode, String> {
     let env = bstudio_server::auth::Env::from_process();
     let sessions_dir = bstudio_server::engine::serve::sessions_root(&env)?;
+    // Node가 없으니 앞단이 로컬 토큰 파일을 만든다(공개 포트를 열기 전에). 만들지 못하면 뜨지 않는다(ADR-252 덧붙임)
+    let token_file = bstudio_server::engine::local_token::create(&env)?;
     let mut sigterm = signal(SignalKind::terminate()).map_err(|e| format!("SIGTERM 처리를 켜지 못했습니다: {e}"))?;
     let mut sigint = signal(SignalKind::interrupt()).map_err(|e| format!("SIGINT 처리를 켜지 못했습니다: {e}"))?;
     let listener = TcpListener::bind((config.hostname.as_str(), config.port)).await.map_err(|error| format!("공개 포트를 열지 못했습니다({}:{}): {error}", config.hostname, config.port))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    log(&format!("Rust 엔진으로 답합니다(Node 없음). 세션 폴더: {}", sessions_dir.display()));
+    log(&format!("Rust 엔진으로 답합니다(Node 없음). 세션 폴더: {}, 로컬 토큰 파일: {}", sessions_dir.display(), token_file.display()));
     println!("b-studio 서버가 떴습니다: http://{}:{}", config.hostname, port);
     let app = std::sync::Arc::new(bstudio_server::engine::serve::EngineApp::new(sessions_dir, env));
     let (stop_serving, stopped) = tokio::sync::oneshot::channel::<()>();

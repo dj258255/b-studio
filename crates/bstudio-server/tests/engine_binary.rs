@@ -19,23 +19,27 @@ fn put(root: &std::path::Path) {
 }
 
 fn get(port: u16, target: &str) -> String {
+    get_with(port, target, None)
+}
+
+/// 로컬 토큰 쿠키를 싣는 GET(쿠키 값이 None이면 쿠키 없음)
+fn get_with(port: u16, target: &str, token: Option<&str>) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    write!(stream, "GET {target} HTTP/1.1\r\nHost: localhost:3000\r\nConnection: close\r\n\r\n").unwrap();
+    let cookie = token.map_or(String::new(), |value| format!("Cookie: b_studio_local={value}\r\n"));
+    write!(stream, "GET {target} HTTP/1.1\r\nHost: localhost:3000\r\n{cookie}Connection: close\r\n\r\n").unwrap();
     let mut text = String::new();
     stream.read_to_string(&mut text).unwrap();
     text
 }
 
-#[test]
-fn rust_엔진은_node_없이_뜨고_세션을_답하고_신호로_끝난다() {
-    let dir = tempfile::Builder::new().prefix("bs").tempdir_in("/tmp").unwrap();
-    put(dir.path());
-    // PATH에 node가 없어도 뜬다(Node를 띄우지 않는다)
+/// 엔진을 Node 없이 띄운다. 토큰 파일은 `token_file` 자리에 만든다(실제 ~/.cache에 쓰지 않는다)
+fn spawn_engine(dir: &std::path::Path, token_file: &std::path::Path) -> (std::process::Child, u16) {
     let mut child = Command::new(BIN)
         .args(["--engine", "rust", "--port", "0", "--hostname", "127.0.0.1"])
         .env_clear()
-        .env("HOME", dir.path())
-        .env("B_STUDIO_SESSIONS_DIR", dir.path())
+        .env("HOME", dir)
+        .env("B_STUDIO_SESSIONS_DIR", dir)
+        .env("B_STUDIO_LOCAL_TOKEN_FILE", token_file)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -43,13 +47,112 @@ fn rust_엔진은_node_없이_뜨고_세션을_답하고_신호로_끝난다() {
     let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
     let line = lines.next().unwrap().unwrap();
     let port: u16 = line.rsplit(':').next().unwrap().trim().parse().unwrap();
-    let list = get(port, "/api/sessions");
+    (child, port)
+}
+
+fn stop(mut child: std::process::Child) {
+    unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+    assert!(child.wait().unwrap().success());
+}
+
+#[test]
+fn rust_엔진은_node_없이_뜨고_세션을_답하고_신호로_끝난다() {
+    let dir = tempfile::Builder::new().prefix("bs").tempdir_in("/tmp").unwrap();
+    put(dir.path());
+    let token_file = dir.path().join("launch/local-token");
+    // PATH에 node가 없어도 뜬다(Node를 띄우지 않는다)
+    let (child, port) = spawn_engine(dir.path(), &token_file);
+    // 인증 없는 서버는 로컬 토큰 쿠키가 있는 요청에만 세션을 답한다
+    let token = std::fs::read_to_string(&token_file).unwrap();
+    let token = token.trim_end();
+    let list = get_with(port, "/api/sessions", Some(token));
     assert!(list.starts_with("HTTP/1.1 200"), "{list}");
     assert!(list.contains(r#""id":"a""#), "{list}");
-    assert!(get(port, "/api/projects").starts_with("HTTP/1.1 501"));
-    unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
-    let status = child.wait().unwrap();
-    assert!(status.success(), "{status:?}");
+    assert!(get_with(port, "/api/projects", Some(token)).starts_with("HTTP/1.1 501"));
+    stop(child);
+}
+
+#[test]
+fn 엔진이_뜨면_토큰_파일이_있고_쿠키가_없거나_틀리면_세션을_받지_못한다() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::Builder::new().prefix("bs").tempdir_in("/tmp").unwrap();
+    put(dir.path());
+    let token_file = dir.path().join("launch/local-token");
+    let (child, port) = spawn_engine(dir.path(), &token_file);
+    let text = std::fs::read_to_string(&token_file).unwrap();
+    assert_eq!(text.len(), 65, "{text:?}");
+    assert!(text.ends_with('\n') && text[..64].bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)), "{text:?}");
+    let mode = |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode(&token_file), mode(token_file.parent().unwrap())), (0o600, 0o700));
+    let token = text.trim_end().to_string();
+
+    // 쿠키가 없거나 틀리면 세션 데이터를 받지 못한다(Node와 같은 403 거절 응답)
+    for cookie in [None, Some("x".repeat(64)), Some(format!("{token}0")), Some(token[..63].to_string())] {
+        for target in ["/api/sessions", "/api/sessions/a", "/api/sessions/a/events"] {
+            let response = get_with(port, target, cookie.as_deref());
+            assert!(response.starts_with("HTTP/1.1 403"), "{cookie:?} {target}: {response}");
+            assert!(response.contains("로컬 토큰이 있는 요청만 받습니다"), "{response}");
+            assert!(!response.contains("projectId"), "{response}");
+        }
+    }
+    // 맞는 쿠키면 받는다. 상태 확인은 쿠키 없이 열린다
+    assert!(get_with(port, "/api/sessions/a", Some(&token)).starts_with("HTTP/1.1 200"));
+    assert!(get(port, "/api/health").starts_with("HTTP/1.1 200"));
+    stop(child);
+
+    // 다시 띄우면 새 값이다. 옛 값은 받지 못한다
+    let (child, port) = spawn_engine(dir.path(), &token_file);
+    let second = std::fs::read_to_string(&token_file).unwrap();
+    assert_ne!(second.trim_end(), token);
+    assert!(get_with(port, "/api/sessions", Some(&token)).starts_with("HTTP/1.1 403"));
+    assert!(get_with(port, "/api/sessions", Some(second.trim_end())).starts_with("HTTP/1.1 200"));
+    stop(child);
+}
+
+#[test]
+fn 토큰_파일_자리의_링크는_따라가지_않는다() {
+    let dir = tempfile::Builder::new().prefix("bs").tempdir_in("/tmp").unwrap();
+    put(dir.path());
+    let victim = dir.path().join("victim");
+    std::fs::write(&victim, "원본").unwrap();
+    let launch = dir.path().join("launch");
+    std::fs::create_dir(&launch).unwrap();
+    let token_file = launch.join("local-token");
+    std::os::unix::fs::symlink(&victim, &token_file).unwrap();
+    let (child, _) = spawn_engine(dir.path(), &token_file);
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "원본");
+    assert_eq!(std::fs::read_to_string(&token_file).unwrap().len(), 65);
+    stop(child);
+}
+
+#[test]
+fn 토큰_폴더가_링크이거나_자리를_정할_수_없거나_쓸_수_없으면_뜨지_않는다() {
+    let dir = tempfile::Builder::new().prefix("bs").tempdir_in("/tmp").unwrap();
+    put(dir.path());
+    let run = |token_env: Option<&str>| {
+        let mut command = Command::new(BIN);
+        command.args(["--engine", "rust", "--port", "0", "--hostname", "127.0.0.1"]).env_clear().env("HOME", dir.path()).env("B_STUDIO_SESSIONS_DIR", dir.path());
+        if let Some(value) = token_env {
+            command.env("B_STUDIO_LOCAL_TOKEN_FILE", value);
+        }
+        command.output().unwrap()
+    };
+    // 폴더가 링크다
+    let real = dir.path().join("real");
+    std::fs::create_dir(&real).unwrap();
+    let link = dir.path().join("link");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let output = run(Some(link.join("local-token").to_str().unwrap()));
+    assert!(!output.status.success() && String::from_utf8_lossy(&output.stderr).contains("[b-studio 앞단]"), "{output:?}");
+    assert_eq!(std::fs::read_dir(&real).unwrap().count(), 0);
+    // 상대 경로
+    let output = run(Some("rel/token"));
+    assert!(!output.status.success() && String::from_utf8_lossy(&output.stderr).contains("로컬 토큰"), "{}", String::from_utf8_lossy(&output.stderr));
+    // 쓸 수 없다(폴더 자리가 일반 파일이다)
+    std::fs::write(dir.path().join("f"), "x").unwrap();
+    let output = run(Some(dir.path().join("f/local-token").to_str().unwrap()));
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).is_empty(), "공개 포트를 열기 전에 끝나야 한다");
 }
 
 #[test]
