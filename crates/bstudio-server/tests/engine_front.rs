@@ -63,11 +63,39 @@ async fn start(dir: &Path, env: &[(&str, &str)], gate: AuthGate) -> Engine {
 
 /// 인증을 끈 개인 PC처럼 판단하는 엔진(사용자는 로컬 사용자)
 async fn start_open(dir: &Path) -> Engine {
-    start(dir, &[("HOME", "/nonexistent-home")], AuthGate::with_env(Env::from_pairs([("HOME".to_string(), "/nonexistent-home".to_string())]))).await
+    let file = local_token().1.to_string_lossy().into_owned();
+    start(dir, &[("HOME", "/nonexistent-home"), ("B_STUDIO_LOCAL_TOKEN_FILE", file.as_str())], AuthGate::with_env(token_env())).await
 }
 
+/// 이 시험 파일이 쓰는 로컬 토큰. 엔진이 시작할 때 만드는 코드(`local_token::create`)로 한 번 만들어 모든 시험이 같은 파일을 가리킨다
+fn local_token() -> &'static (tempfile::TempDir, std::path::PathBuf, String) {
+    static TOKEN: std::sync::OnceLock<(tempfile::TempDir, std::path::PathBuf, String)> = std::sync::OnceLock::new();
+    TOKEN.get_or_init(|| {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("launch/local-token");
+        let env = Env::from_pairs([("B_STUDIO_LOCAL_TOKEN_FILE".to_string(), file.to_string_lossy().into_owned())]);
+        assert_eq!(bstudio_server::engine::local_token::create(&env).unwrap(), file);
+        let token = std::fs::read_to_string(&file).unwrap().trim_end().to_string();
+        (dir, file, token)
+    })
+}
+
+fn cookie_line() -> String {
+    format!("Cookie: b_studio_local={}\r\n", local_token().2)
+}
+
+/// 로컬 토큰 쿠키를 싣는 요청(인증 없는 서버는 상태 확인 말고는 모든 요청에 요구한다)
 fn request(method: &str, target: &str) -> String {
-    format!("{method} {target} HTTP/1.1\r\nHost: localhost:3000\r\nConnection: close\r\n\r\n")
+    format!("{method} {target} HTTP/1.1\r\nHost: localhost:3000\r\n{}Connection: close\r\n\r\n", cookie_line())
+}
+
+fn request_with_cookie(target: &str, cookie: Option<&str>) -> String {
+    let cookie = cookie.map_or(String::new(), |value| format!("Cookie: {value}\r\n"));
+    format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\n{cookie}Connection: close\r\n\r\n")
+}
+
+fn token_env() -> Env {
+    Env::from_pairs([("HOME".to_string(), "/nonexistent-home".to_string()), ("B_STUDIO_LOCAL_TOKEN_FILE".to_string(), local_token().1.to_string_lossy().into_owned())])
 }
 
 async fn get(engine: &Engine, target: &str) -> RawResponse {
@@ -156,7 +184,7 @@ fn dechunk(body: &str) -> String {
 /// SSE 응답을 읽는다: 머리와, 지정한 글이 (chunked를 푼) 본문에 나타날 때까지 받은 본문. 전체 5초 안에 오지 않으면 실패한다
 async fn read_events(port: u16, target: &str, until: &str) -> (String, String) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    stream.write_all(format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\nAccept: text/event-stream\r\n\r\n").as_bytes()).await.unwrap();
+    stream.write_all(format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\n{}Accept: text/event-stream\r\n\r\n", cookie_line()).as_bytes()).await.unwrap();
     let mut raw = Vec::new();
     let mut chunk = [0u8; 4096];
     let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
@@ -325,7 +353,8 @@ async fn 치울_것이_있는_폴더도_세션_라우트를_답한다_정리는_
     let dir = tempfile::tempdir().unwrap();
     three_sessions(dir.path());
     put(dir.path(), "z", &stored("z", "p1", "ready", dead_pid(), "2026-11-04T00:00:00.000Z", "[]"));
-    let pairs = [("HOME", "/nonexistent-home"), ("B_STUDIO_AGENT_GATEWAY_DIR", "relative/gateway")];
+    let token_file = local_token().1.to_string_lossy().into_owned();
+    let pairs = [("HOME", "/nonexistent-home"), ("B_STUDIO_AGENT_GATEWAY_DIR", "relative/gateway"), ("B_STUDIO_LOCAL_TOKEN_FILE", token_file.as_str())];
     let engine = start(dir.path(), &pairs, AuthGate::with_env(Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string()))))).await;
     for target in ["/api/sessions", "/api/sessions?projectId=p1", "/api/sessions/a", "/api/sessions/z", "/api/sessions/nope", "/api/sessions/a/events"] {
         let response = get(&engine, target).await;
@@ -408,7 +437,7 @@ async fn 아직_없는_경로와_메서드는_501이고_경로는_원문이_정�
     // 정확히 맞는 것은 받는다. 쿼리는 경로에 영향을 주지 않는다
     assert_eq!(get(&engine, "/api/sessions/a?x=1").await.status(), 200);
     // 본문이 있는 GET은 Node가 연결을 다르게 다루므로 받지 않는다
-    let with_body = raw_request(engine.port, "GET /api/sessions HTTP/1.1\r\nHost: localhost:3000\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}").await;
+    let with_body = raw_request(engine.port, &format!("GET /api/sessions HTTP/1.1\r\nHost: localhost:3000\r\n{}Content-Length: 2\r\nConnection: close\r\n\r\n{{}}", cookie_line())).await;
     assert_eq!(with_body.status(), 501);
 }
 
@@ -453,7 +482,7 @@ async fn 세션이_하나도_없는_폴더도_빈_목록으로_답한다() {
 async fn 연결을_열어_두고_간격마다_주석_줄을_보낸다() {
     let dir = tempfile::tempdir().unwrap();
     three_sessions(dir.path());
-    let env = Env::from_pairs([("HOME".to_string(), "/nonexistent-home".to_string())]);
+    let env = token_env();
     let app = Arc::new(EngineApp::new(dir.path().to_path_buf(), env.clone()).with_ping_every(Duration::from_millis(80)));
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -470,4 +499,55 @@ async fn 연결을_열어_두고_간격마다_주석_줄을_보낸다() {
     assert!(body.contains("snapshot_sync"), "{body}");
     assert!(body.matches(": ping\n\n").count() >= 1, "{body}");
     assert!(body.find("snapshot_sync").unwrap() < body.find(": ping").unwrap(), "되감기가 먼저다");
+}
+
+#[tokio::test]
+async fn 인증을_끈_서버는_로컬_토큰_쿠키가_없거나_틀리면_세션_데이터를_주지_않고_맞으면_준다() {
+    let dir = tempfile::tempdir().unwrap();
+    three_sessions(dir.path());
+    let engine = start_open(dir.path()).await;
+    let token = local_token().2.clone();
+    let wrong_cookies = [
+        None,
+        Some("b_studio_local=".to_string()),
+        Some("b_studio_local=wrong".to_string()),
+        Some(format!("b_studio_local={token}0")),
+        Some(format!("b_studio_local={}", &token[..63])),
+        Some(format!("other={token}")),
+        // 같은 이름이 둘이면 앞 것만 본다
+        Some(format!("b_studio_local=wrong; b_studio_local={token}")),
+    ];
+    for cookie in &wrong_cookies {
+        for target in ["/api/sessions", "/api/sessions/a", "/api/sessions/a/events", "/api/sessions/nope", "/api/projects"] {
+            let response = raw_request(engine.port, &request_with_cookie(target, cookie.as_deref())).await;
+            // 인증 없는 서버의 Node와 같은 거절(auth_front.rs의 기대): 403과 같은 글
+            assert_eq!(response.status(), 403, "{cookie:?} {target}");
+            assert_eq!(String::from_utf8_lossy(&response.body), r#"{"error":"인증 없이 띄운 스튜디오는 로컬 토큰이 있는 요청만 받습니다. `studio` 명령이나 터미널 작업대(desk)로 부르세요"}"#);
+        }
+    }
+    assert_eq!(engine.app.recover_runs(), 0, "거절한 요청은 복구도 시작하지 않는다");
+    // 맞는 쿠키는 받는다(맨 앞의 것이 맞을 때는 뒤에 다른 값이 와도 받는다)
+    for cookie in [format!("b_studio_local={token}"), format!("a=1; b_studio_local={token}; b_studio_local=wrong")] {
+        let response = raw_request(engine.port, &request_with_cookie("/api/sessions", Some(&cookie))).await;
+        assert_eq!(response.status(), 200, "{cookie}");
+        assert_eq!(ids(&json(&response)), ["b", "c", "a"]);
+    }
+    // 상태 확인은 쿠키 없이 열린다
+    assert_eq!(raw_request(engine.port, &request_with_cookie("/api/health", None)).await.status(), 200);
+}
+
+#[tokio::test]
+async fn 토큰_파일이_없으면_앞단은_판단하지_않고_세션_데이터를_주지_않는다() {
+    let dir = tempfile::tempdir().unwrap();
+    three_sessions(dir.path());
+    let missing = dir.path().join("없는/local-token").to_string_lossy().into_owned();
+    let env = [("HOME", "/nonexistent-home"), ("B_STUDIO_LOCAL_TOKEN_FILE", missing.as_str())];
+    let engine = start(dir.path(), &env, AuthGate::with_env(Env::from_pairs(env.iter().map(|(k, v)| (k.to_string(), v.to_string()))))).await;
+    // 쿠키가 있어도 파일을 읽지 못하면 Defer이고 이 엔진에는 Node가 없으므로 데이터를 주지 않는다(501)
+    for target in ["/api/sessions", "/api/sessions/a", "/api/sessions/a/events"] {
+        let response = get(&engine, target).await;
+        assert_eq!(response.status(), 501, "{target}");
+        assert!(!String::from_utf8_lossy(&response.body).contains("projectId"));
+    }
+    assert_eq!(engine.app.recover_runs(), 0);
 }

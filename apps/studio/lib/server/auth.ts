@@ -1,4 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { cookieValue } from './cookies';
+import { hasLocalToken, LOCAL_TOKEN_COOKIE } from './local-token';
 
 /**
  * 스튜디오 접근 인증. 스튜디오 서버(server/app.ts)가 모든 요청 앞에서 쓰므로 무거운 서버 모듈(에이전트, 샌드박스)을 불러오지 않는다.
@@ -56,6 +58,11 @@ const SESSION_ID = /^[0-9a-f]{32}$/;
  * 데스크톱 셸이 스테일한 라우트 표를 가려내려고 부른다 — 인증을 켠 서버에서 401이 나면 멀쩡한 서버를 스테일로 보고 재시작하게 된다
  */
 const PUBLIC_PATHS = new Set(['/api/auth/login', '/api/auth/logout', '/api/health', '/api/health/routes']);
+/**
+ * 인증이 없는 모드(none)에서 로컬 토큰 없이 여는 경로. 정확히 일치하는 경로만이다(대소문자, 끝의 `/`, 겹친 `/`, 퍼센트 인코딩이 다르면 여기에 없다).
+ * 상태 확인 둘만 둔다(`/`도 토큰이 있어야 한다: 브라우저로 열면 그 까닭을 적은 거절을 본다). 컨테이너 헬스체크·`studio launch`·앞단이 토큰을 알기 전에 부른다. 로그인·로그아웃은 이 모드에서 하는 일이 없어 뺐다
+ */
+const NONE_PUBLIC_PATHS = new Set(['/api/health', '/api/health/routes']);
 /**
  * 작업 계획 게시판의 MCP 경로(외부 에이전트 연결, task-plans.ts의 resolveBoardToken)는 로그인 쿠키가 아니라
  * 그 요청 자체의 Authorization 헤더(계획마다 내준 토큰)로 인증한다. 여기서 막으면 B_STUDIO_AUTH=token·proxy에서
@@ -358,6 +365,7 @@ export function decideRequest(
   env: Env = process.env,
   now = Date.now(),
   loadRevocations: () => Revocations = () => NO_REVOCATIONS,
+  localTokenOk: (cookie: string | undefined) => boolean = (cookie) => hasLocalToken(cookie, env),
 ): RequestDecision {
   let config: AuthConfig;
   try {
@@ -371,13 +379,20 @@ export function decideRequest(
     return { kind: 'reject', status: 403, message: '다른 출처에서 보낸 요청은 받지 않습니다' };
   }
 
-  if (PUBLIC_PATHS.has(request.pathname) || BOARD_MCP_PATH.test(request.pathname)) return { kind: 'pass' };
+  if ((config.mode === 'none' ? NONE_PUBLIC_PATHS : PUBLIC_PATHS).has(request.pathname) || BOARD_MCP_PATH.test(request.pathname)) return { kind: 'pass' };
 
   // 인증이 없는 모드에는 요청을 보낸 쪽을 가릴 수단이 Host뿐이다. 다른 사이트가 자기 도메인을 127.0.0.1로 풀리게 하면
   // (DNS 리바인딩) 브라우저는 그 도메인을 Origin과 Host 양쪽에 넣어 보내 같은 출처 검사를 지나고, 읽기 요청은 그 검사도
   // 거치지 않는다. 이 컴퓨터의 주소로 온 요청과 따로 허용한 이름으로 온 요청만 받는다(읽기 포함, 화면 포함)
   if (config.mode === 'none' && !isTrustedHost(request.headers, env)) {
     return { kind: 'reject', status: 403, message: '인증 없이 띄운 스튜디오는 이 컴퓨터의 주소(127.0.0.1 · localhost)로 온 요청만 받습니다. 다른 이름으로 쓰려면 B_STUDIO_ALLOWED_HOSTS에 그 이름을 적거나 인증을 켜세요' };
+  }
+
+  // Host는 같은 컴퓨터의 다른 프로세스·컨테이너(host.docker.internal은 호스트 루프백으로 이어진다)도 꾸밀 수 있다. 그래서 인증이 없는 모드는
+  // 위의 공개 경로 말고는 경로를 가리지 않고(`/api/`로 시작하는지도 보지 않는다: 라우터는 `%61pi`·겹친 `/`도 같은 라우트로 읽는다)
+  // 서버가 시작할 때 만든 로컬 토큰 쿠키를 요구한다. 토큰 파일은 이 사용자만 읽는다
+  if (config.mode === 'none' && !localTokenOk(cookieValue(request.headers, LOCAL_TOKEN_COOKIE))) {
+    return { kind: 'reject', status: 403, message: '인증 없이 띄운 스튜디오는 로컬 토큰이 있는 요청만 받습니다. `studio` 명령이나 터미널 작업대(desk)로 부르세요' };
   }
 
   let revocations = NO_REVOCATIONS;

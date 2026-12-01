@@ -16,14 +16,26 @@ async fn run_with(gate: AuthGate, request: &str) -> (RawResponse, Vec<String>) {
     (response, heads)
 }
 
+/// 인증이 없는 모드는 로컬 토큰 쿠키(`b_studio_local=tok`)가 있어야 받는다. 이 시험의 모든 요청이 그 쿠키를 싣고, 토큰 파일은 한 번만 만든다
+fn token_file() -> &'static str {
+    static FILE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    FILE.get_or_init(|| {
+        let path = std::env::temp_dir().join(format!("bs-routes-front-token-{}", std::process::id()));
+        std::fs::write(&path, "tok\n").unwrap();
+        path.to_str().unwrap().to_string()
+    })
+}
+
 fn env(pairs: &[(&str, &str)]) -> Env {
-    Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())))
+    let mut vars: Vec<(String, String)> = pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    vars.push(("B_STUDIO_LOCAL_TOKEN_FILE".to_string(), token_file().to_string()));
+    Env::from_pairs(vars)
 }
 
 const EMPTY_LIST: &str = "{\"accounts\":[{\"id\":\"claude-code\",\"name\":\"기본\",\"backend\":\"claude-code\",\"builtin\":true}]}";
 
 fn get(target: &str, extra: &str) -> String {
-    format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\n{extra}Connection: close\r\n\r\n")
+    format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local=tok\r\n{extra}Connection: close\r\n\r\n")
 }
 
 #[tokio::test]
@@ -89,14 +101,14 @@ async fn 조건이_어긋나면_그대로_넘긴다() {
         get("/api\\ai-accounts", ""),
         get("/api/ai-accounts/claude-code", ""),
         // 메서드
-        "HEAD /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".to_string(),
-        "OPTIONS /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".to_string(),
-        "POST /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".to_string(),
-        "DELETE /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\nOrigin: http://localhost\r\nConnection: close\r\n\r\n".to_string(),
+        "HEAD /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nCookie: b_studio_local=tok\r\nConnection: close\r\n\r\n".to_string(),
+        "OPTIONS /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nCookie: b_studio_local=tok\r\nConnection: close\r\n\r\n".to_string(),
+        "POST /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nCookie: b_studio_local=tok\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".to_string(),
+        "DELETE /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nCookie: b_studio_local=tok\r\nContent-Length: 0\r\nOrigin: http://localhost\r\nConnection: close\r\n\r\n".to_string(),
         // 본문이 있는 GET(청크)
-        "GET /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n".to_string(),
+        "GET /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nCookie: b_studio_local=tok\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n".to_string(),
         // 본문이 있는 GET
-        "GET /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".to_string(),
+        "GET /api/ai-accounts HTTP/1.1\r\nHost: localhost\r\nCookie: b_studio_local=tok\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".to_string(),
     ];
     for request in cases {
         let heads = forwarded(AuthGate::with_env(e()), &request).await;

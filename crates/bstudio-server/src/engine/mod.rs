@@ -14,6 +14,7 @@
 
 pub mod cleanup;
 pub mod json_out;
+pub mod local_token;
 pub mod mutate;
 pub mod read;
 pub mod recover;

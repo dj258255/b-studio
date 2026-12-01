@@ -136,14 +136,24 @@ describe('본 서버는 모델 프록시 경로를 모른다', () => {
     expect(routes.map((route) => route.pattern).filter((pattern) => pattern.includes('model-proxy'))).toEqual([]);
   });
 
-  it('스위치를 켜도 로그인이 없으면 인증을 켠 서버는 401이고, 인증이 없는 서버는 라우트가 없어 404다(앞단 예외가 없다)', async () => {
+  it('스위치를 켜도 로그인이 없으면 인증을 켠 서버는 401이고, 인증이 없는 서버는 로컬 토큰 없이는 403, 있어도 라우트가 없어 404다(앞단 예외가 없다)', async () => {
     const token = issueModelProxyToken({ sessionId: 's1', alive: () => true });
     const withAuth = await main({ B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: 'S'.repeat(32), B_STUDIO_AUTH_TOKENS: `alice:${'a'.repeat(24)}`, B_STUDIO_MODEL_PROXY: '1' });
     const denied = await fetch(`${withAuth}${PATH}`, { method: 'POST', headers: { 'x-api-key': token }, body: message });
     expect(denied.status).toBe(401);
     const none = await main({ B_STUDIO_AUTH: 'none', B_STUDIO_MODEL_PROXY: '1' });
-    const missing = await fetch(`${none}${PATH}`, { method: 'POST', headers: { 'x-api-key': token }, body: message });
-    expect(missing.status).toBe(404);
+    // 인증이 없는 서버는 로컬 토큰이 없으면 앞단이 403으로 거절하고(세션 토큰은 통하지 않는다), 로컬 토큰이 있어도 라우트가 없어 404다
+    const store = globalThis as typeof globalThis & { __bStudioLocalToken?: string };
+    const saved = store.__bStudioLocalToken;
+    store.__bStudioLocalToken = 'ef'.repeat(32);
+    try {
+      const refused = await fetch(`${none}${PATH}`, { method: 'POST', headers: { 'x-api-key': token }, body: message });
+      expect(refused.status).toBe(403);
+      const missing = await fetch(`${none}${PATH}`, { method: 'POST', headers: { 'x-api-key': token, cookie: `b_studio_local=${'ef'.repeat(32)}` }, body: message });
+      expect(missing.status).toBe(404);
+    } finally {
+      store.__bStudioLocalToken = saved;
+    }
     expect(hits).toEqual([]);
   });
 });

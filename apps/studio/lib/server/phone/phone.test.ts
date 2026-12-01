@@ -731,9 +731,11 @@ describe('본 서버는 그대로: 밖 주소로 온 요청과 휴대폰 경로'
     try {
       const port = (server.address() as AddressInfo).port;
       const { request } = await import('node:http');
-      const send = (host: string, p: string) =>
+      // 인증 없는 본 서버는 로컬 토큰 쿠키가 있어야 받는다(Host가 맞아도)
+      const { localToken, LOCAL_TOKEN_COOKIE } = await import('../local-token');
+      const send = (host: string, p: string, withToken = true) =>
         new Promise<number>((resolve, reject) => {
-          const req = request({ host: '127.0.0.1', port, path: p, headers: { host } }, (res) => {
+          const req = request({ host: '127.0.0.1', port, path: p, headers: { host, ...(withToken ? { cookie: `${LOCAL_TOKEN_COOKIE}=${localToken()}` } : {}) } }, (res) => {
             res.resume();
             resolve(res.statusCode ?? 0);
           });
@@ -742,6 +744,7 @@ describe('본 서버는 그대로: 밖 주소로 온 요청과 휴대폰 경로'
         });
       expect(await send('192.168.0.5:3000', '/api/sessions')).toBe(403);
       expect(await send('127.0.0.1:3000', '/api/sessions')).toBe(200);
+      expect(await send('127.0.0.1:3000', '/api/sessions', false)).toBe(403);
       // 휴대폰 경로는 본 서버에 없다
       expect(await send('127.0.0.1:3000', '/phone/v1/hello')).toBe(404);
     } finally {

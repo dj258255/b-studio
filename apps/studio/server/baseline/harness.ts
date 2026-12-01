@@ -311,6 +311,20 @@ export interface SseEvent {
   event: Record<string, unknown>;
 }
 
+/**
+ * 로컬 토큰을 파일에서 읽는다. 서버가 시작할 때 파일에 쓰므로 생길 때까지 잠깐 기다린다(Node 서버·Rust 엔진 모두 같다).
+ * 터미널 작업대(desk)가 같은 파일을 읽어 쿠키로 싣는 것과 같다
+ */
+export async function readLocalToken(world: World): Promise<string> {
+  const file = world.env.B_STUDIO_LOCAL_TOKEN_FILE!;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const text = await readFile(file, 'utf8').catch(() => '');
+    if (text.trim()) return text.trim();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('로컬 토큰 파일이 없습니다');
+}
+
 export class Driver {
   readonly exchanges: Exchange[] = [];
   readonly events: SseEvent[] = [];
@@ -325,11 +339,13 @@ export class Driver {
     readonly world: World,
   ) {}
 
-  /** 로컬 토큰 쿠키를 요구하는 통로(터미널 통로와 확인 선언 변경 허용). desk가 같은 파일을 읽어 쿠키로 싣는다 */
+  /**
+   * 로컬 토큰 쿠키를 싣는 요청. 인증 없는 서버는 상태 확인 말고는 모든 요청에 로컬 토큰을 요구한다.
+   * 터미널 작업대(desk)가 같은 파일을 읽어 모든 요청에 쿠키로 싣는 것과 같다
+   */
   static needsLocalToken(pathname: string): boolean {
     const bare = pathname.split('?')[0]!;
-    // 터미널을 여는 만들기 요청(세션·Fleet·카드 작업 분해)도 터미널 통로와 같은 검사를 거친다(ADR-223). desk는 모든 요청에 토큰을 싣는다
-    return bare.endsWith('/terminal') || bare.endsWith('/check-changes') || bare.startsWith('/api/terminals/') || bare === '/api/sessions' || bare === '/api/fleets' || bare === '/api/task-plans';
+    return bare !== '/api/health' && bare !== '/api/health/routes';
   }
 
   /**
@@ -502,13 +518,7 @@ export class Driver {
 
   /** 터미널 통로가 요구하는 로컬 토큰(서버가 시작할 때 파일에 쓴다. 터미널 작업대가 같은 파일을 읽어 쿠키로 싣는다) */
   async #localToken(): Promise<string> {
-    const file = this.world.env.B_STUDIO_LOCAL_TOKEN_FILE!;
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const text = await readFile(file, 'utf8').catch(() => '');
-      if (text.trim()) return text.trim();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    throw new Error('로컬 토큰 파일이 없습니다');
+    return readLocalToken(this.world);
   }
 
   /** `/api/sessions/[id]/events`를 열어 이벤트를 모은다(snapshot부터 온다) */
@@ -517,7 +527,7 @@ export class Driver {
     this.#abort?.abort();
     await this.#reading;
     this.#abort = new AbortController();
-    const response = await fetch(new URL(`/api/sessions/${sessionId}/events`, this.origin), { headers: { host: 'localhost:3000' }, signal: this.#abort.signal });
+    const response = await fetch(new URL(`/api/sessions/${sessionId}/events`, this.origin), { headers: { host: 'localhost:3000', cookie: `b_studio_local=${await this.#localToken()}` }, signal: this.#abort.signal });
     if (!response.ok || !response.body) throw new Error(`이벤트 연결 실패: ${response.status}`);
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
