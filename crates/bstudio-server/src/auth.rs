@@ -30,7 +30,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 17] = [
+const ENV_KEYS: [&str; 24] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -50,6 +50,14 @@ const ENV_KEYS: [&str; 17] = [
     "B_STUDIO_EXPERIMENTAL",
     "B_STUDIO_TERMINAL",
     "B_STUDIO_SERVER_TERMINAL",
+    // 정리 실행(ADR-256)이 읽는다: 지금 설정한 샌드박스 제공자, 관문 설정 폴더, Node의 `os.tmpdir()`
+    "B_STUDIO_SANDBOX_PROVIDER",
+    "B_STUDIO_CONTAINER_RUNTIME",
+    "B_STUDIO_AGENT_GATEWAY_DIR",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "TEMPDIR",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다

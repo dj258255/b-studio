@@ -6,13 +6,14 @@
 //! 막는 검사다. 이 모듈의 판정마다 "막는 쪽인지 여는 쪽인지"를 적는다.
 //! - 세션 데이터를 여는 조건(`Access::Allowed`): **여는 쪽(허용 목록)**. 인증 판단(`auth::decide`)이 사용자를 확인한 요청만 연다. 모르는 입력(판단을 끔, 넘김, 공개 경로)은 닫는다.
 //! - 경로 맞추기(`classify`): **여는 쪽(허용 목록)**. 원문이 정확히 맞고 id가 안전한 글자뿐일 때만 연다. 정규화·퍼센트 디코드로 맞는 것은 Node가 같은 id로 읽는다고 확신할 수 없어 닫는다(501).
-//! - 정리할 것이 있는 폴더(`State::Refused`): **막는 쪽**. 이 엔진은 샌드박스·터미널을 치우지 못하므로 Node와 같게 다루지 못한다. 세션 라우트 전부를 501로 답한다.
+//! - 정리를 실행할 수 없는 폴더(`State::Refused`): **막는 쪽**. 치울 것이 있는데 정리가 읽는 설정(관문 폴더·평가 자산 폴더·임시 폴더)이 Node와 같은 폴더를 가리킨다고 확신할 수 없으면
+//!   (상대 경로, 홈을 모름) 아무것도 실행하지 않고 세션 라우트 전부를 501로 답한다. 치울 것이 있어도 설정이 맞으면 Node와 같게 실행한다(`engine::cleanup`, ADR-256).
 use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -21,10 +22,12 @@ use axum::http::header::{HeaderMap, CACHE_CONTROL, CONNECTION, CONTENT_TYPE};
 use axum::http::{HeaderName, HeaderValue, Method, Uri};
 use axum::response::Response;
 use hyper::body::{Body as HttpBody, Bytes, Frame};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::sync::OnceCell;
 use tokio::time::{interval_at, Instant, Interval, MissedTickBehavior};
 
-use super::{to_json, Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
+use super::cleanup::{self, CleanupConfig};
+use super::{to_json, Cleanup, Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
 use crate::auth::{self, Env};
 use crate::routes::has_body;
 
@@ -44,10 +47,17 @@ pub enum Access {
 /// 15초마다 주석 줄을 보낸다(`app/api/sessions/[id]/events/route.ts`의 heartbeat)
 const PING_EVERY: Duration = Duration::from_secs(15);
 
+/// 표는 정리 작업이 뒤에서 고친다(스냅샷의 `error`, 저장 상태). 잠금은 짧게만 잡고 잠금을 든 채 기다리지 않는다
+type Shared = Arc<Mutex<Engine>>;
+
 enum State {
-    Ready(Engine),
-    /// 정리할 것이 있어 세션 라우트를 답하지 않는다. 본문에 실을 까닭
+    Ready(Shared),
+    /// 정리를 실행할 수 없어 세션 라우트를 답하지 않는다. 본문에 실을 까닭
     Refused(String),
+}
+
+fn locked(shared: &Shared) -> std::sync::MutexGuard<'_, Engine> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub struct EngineApp {
@@ -55,7 +65,11 @@ pub struct EngineApp {
     env: Env,
     state: OnceCell<Arc<State>>,
     recoveries: AtomicUsize,
+    /// 복구가 건 정리 작업들(시험이 끝을 기다리는 데만 쓴다)
+    cleanup_tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     ping_every: Duration,
+    /// 시험용: 정리가 부르는 docker 실행 파일(없으면 `PATH`의 `docker`)
+    docker_bin: Option<String>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -128,8 +142,16 @@ fn owner_alive(pid: f64) -> bool {
     result == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
 }
 
-/// 저장 폴더를 읽어 표를 만든다(`recoverSessions`). 건너뛴 세션은 Node와 같은 글로 로그에 남긴다(Node가 조용히 건너뛰는 것은 조용히 건너뛴다)
-fn recover(dir: &Path) -> State {
+/// 복구의 결과: 표와, 거기에 걸어야 할 정리
+struct Recovered {
+    state: State,
+    /// 정리를 실행하는 데 쓸 설정과 치울 것. `State::Ready`이고 치울 것이 있을 때만 있다
+    cleanup: Option<(CleanupConfig, Vec<Cleanup>)>,
+}
+
+/// 저장 폴더를 읽어 표를 만든다(`recoverSessions`). 건너뛴 세션은 Node와 같은 글로 로그에 남긴다(Node가 조용히 건너뛰는 것은 조용히 건너뛴다).
+/// 치울 것이 있으면 정리 설정을 읽는다: 읽지 못하면(Node와 같은 폴더라고 확신할 수 없다) 아무것도 실행하지 않고 닫는다
+fn recover(dir: &Path, env: &Env) -> Recovered {
     let mut engine = Engine::new();
     let report = engine.recover_dir(dir, &RecoverEnv { self_pid: f64::from(std::process::id()), owner_alive: &owner_alive });
     for skipped in &report.skipped {
@@ -140,21 +162,23 @@ fn recover(dir: &Path) -> State {
             SkipReason::Unreadable(_) | SkipReason::Duplicate | SkipReason::OwnerAlive(_) => {}
         }
     }
-    if !report.cleanups.is_empty() {
-        let ids: Vec<&str> = report.cleanups.iter().map(|cleanup| cleanup.session_id.as_str()).collect();
-        let message = format!(
-            "이 엔진은 아직 이전 서버가 남긴 샌드박스와 세션 터미널을 치우지 못해 세션을 답하지 않습니다(치울 것이 있는 세션 {}개). 기본 엔진(Node)으로 먼저 복구하세요",
-            ids.len()
-        );
-        eprintln!("[b-studio 앞단] 세션 폴더 {}에 치울 것이 있는 세션이 있어 세션 라우트를 501로 답합니다: {}", dir.display(), ids.join(", "));
-        return State::Refused(message);
+    if report.cleanups.is_empty() {
+        return Recovered { state: State::Ready(Arc::new(Mutex::new(engine))), cleanup: None };
     }
-    State::Ready(engine)
+    match CleanupConfig::from_env(env) {
+        Ok(config) => Recovered { state: State::Ready(Arc::new(Mutex::new(engine))), cleanup: Some((config, report.cleanups)) },
+        Err(reason) => {
+            let ids: Vec<&str> = report.cleanups.iter().map(|cleanup| cleanup.session_id.as_str()).collect();
+            eprintln!("[b-studio 앞단] 세션 폴더 {}에 치울 것이 있는 세션이 있으나 정리를 실행하지 않고 세션 라우트를 501로 답합니다({reason}): {}", dir.display(), ids.join(", "));
+            let message = format!("이전 서버가 남긴 샌드박스와 세션 터미널을 Node와 같게 치울 수 없어 세션을 답하지 않습니다(치울 것이 있는 세션 {}개): {reason}", ids.len());
+            Recovered { state: State::Refused(message), cleanup: None }
+        }
+    }
 }
 
 impl EngineApp {
     pub fn new(sessions_dir: PathBuf, env: Env) -> Self {
-        EngineApp { sessions_dir, env, state: OnceCell::new(), recoveries: AtomicUsize::new(0), ping_every: PING_EVERY }
+        EngineApp { sessions_dir, env, state: OnceCell::new(), recoveries: AtomicUsize::new(0), cleanup_tasks: Mutex::new(Vec::new()), ping_every: PING_EVERY, docker_bin: None }
     }
 
     /// 시험용: 연결을 열어 두는 동안 주석 줄을 보내는 간격
@@ -163,20 +187,43 @@ impl EngineApp {
         self
     }
 
+    /// 시험용: 정리가 부르는 docker 실행 파일. 시험이 진짜 docker를 부르지 않게 한다
+    pub fn with_docker_bin(mut self, docker_bin: &str) -> Self {
+        self.docker_bin = Some(docker_bin.to_owned());
+        self
+    }
+
     /// 지금까지 저장 폴더를 읽어 복구한 횟수(시험용). 첫 세션 요청 때 한 번만이어야 한다
     pub fn recover_runs(&self) -> usize {
         self.recoveries.load(Ordering::SeqCst)
     }
 
-    /// 복구는 프로세스마다 한 번이다(`recoverSessions`의 `store.recovery ??=`). 동시에 온 첫 요청들은 같은 복구를 기다린다
+    /// 시험용: 복구가 건 정리 작업이 모두 끝나기를 기다린다. 서버는 기다리지 않는다(Node의 `entry.cleanup`도 응답이 기다리지 않는다)
+    pub async fn wait_cleanups(&self) {
+        let handles: Vec<_> = std::mem::take(&mut *self.cleanup_tasks.lock().unwrap_or_else(PoisonError::into_inner));
+        for handle in handles {
+            let _ = handle.await;
+        }
+    }
+
+    /// 복구는 프로세스마다 한 번이다(`recoverSessions`의 `store.recovery ??=`). 동시에 온 첫 요청들은 같은 복구를 기다린다.
+    /// 치울 것은 표에 올린 뒤 따로 걸고 기다리지 않는다: 첫 응답은 정리가 끝나기 전의 모습("정리하는 중")일 수 있다
     async fn state(&self) -> Arc<State> {
         self.state
             .get_or_init(|| async {
                 self.recoveries.fetch_add(1, Ordering::SeqCst);
-                let dir = self.sessions_dir.clone();
+                let (dir, env) = (self.sessions_dir.clone(), self.env.clone());
                 // 파일을 읽는 일이라 실행 스레드를 막지 않게 따로 돌린다. 실패(패닉)는 "모른다"로 닫는다
-                let state = tokio::task::spawn_blocking(move || recover(&dir)).await.unwrap_or_else(|_| State::Refused("세션 폴더를 읽는 중 오류가 났습니다".to_string()));
-                Arc::new(state)
+                let recovered = tokio::task::spawn_blocking(move || recover(&dir, &env)).await.unwrap_or_else(|_| Recovered { state: State::Refused("세션 폴더를 읽는 중 오류가 났습니다".to_string()), cleanup: None });
+                if let (State::Ready(shared), Some((config, cleanups))) = (&recovered.state, recovered.cleanup) {
+                    let config = match &self.docker_bin {
+                        Some(docker_bin) => config.with_docker_bin(docker_bin),
+                        None => config,
+                    };
+                    let handles = cleanup::spawn_all(shared, config, cleanups);
+                    self.cleanup_tasks.lock().unwrap_or_else(PoisonError::into_inner).extend(handles);
+                }
+                Arc::new(recovered.state)
             })
             .await
             .clone()
@@ -193,14 +240,14 @@ impl EngineApp {
                     return not_implemented("이 엔진은 사용자를 확인한 요청에만 세션을 답합니다. 이 요청은 앞단이 사용자를 확인하지 못했고 확인할 Node가 없습니다");
                 }
                 let state = self.state().await;
-                let engine = match &*state {
-                    State::Ready(engine) => engine,
+                let shared = match &*state {
+                    State::Ready(shared) => shared,
                     State::Refused(reason) => return not_implemented(reason),
                 };
                 match route {
-                    Route::List => self.list(engine, uri),
-                    Route::Snapshot(id) => snapshot(engine, id),
-                    Route::Events(id) => self.events(engine, id),
+                    Route::List => self.list(&locked(shared), uri),
+                    Route::Snapshot(id) => snapshot(&locked(shared), id),
+                    Route::Events(id) => self.events(shared, id),
                     _ => unreachable!(),
                 }
             }
@@ -232,17 +279,27 @@ impl EngineApp {
     }
 
     /// `GET /api/sessions/:id/events`(`.../events/route.ts`): 되감기 열을 보내고 연결을 열어 둔다
-    fn events(&self, engine: &Engine, id: &str) -> Response {
-        let events = match engine.replay(id) {
-            Ok(events) => events,
-            // `subscribe`가 던지는 404는 `ReadableStream`의 생성자가 그대로 던져 `errorResponse`가 JSON으로 답한다
-            Err(ReplayError::NotFound) => return error_json(404, NOT_FOUND),
-            Err(ReplayError::Unreadable(reason)) => return not_implemented(&format!("기록을 읽지 못해 답하지 않습니다: {reason}")),
+    fn events(&self, shared: &Shared, id: &str) -> Response {
+        let (events, live) = {
+            // 되감기 열을 읽는 것과 듣는 쪽을 더하는 것은 한 잠금 안이다(`subscribe`: replay 뒤 `listeners.add`). 사이에 생긴 이벤트를 놓치지 않는다
+            let mut engine = locked(shared);
+            let events = match engine.replay(id) {
+                Ok(events) => events,
+                // `subscribe`가 던지는 404는 `ReadableStream`의 생성자가 그대로 던져 `errorResponse`가 JSON으로 답한다
+                Err(ReplayError::NotFound) => return error_json(404, NOT_FOUND),
+                Err(ReplayError::Unreadable(reason)) => return not_implemented(&format!("기록을 읽지 못해 답하지 않습니다: {reason}")),
+            };
+            let (sender, receiver) = unbounded_channel();
+            match engine.entry_mut(id) {
+                Some(entry) => entry.add_listener(sender),
+                None => return error_json(404, NOT_FOUND),
+            }
+            (events, receiver)
         };
         let frames = events.into_iter().map(|event| Bytes::from(format!("data: {event}\n\n"))).collect();
         let mut ping = interval_at(Instant::now() + self.ping_every, self.ping_every);
         ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        let mut response = Response::new(Body::new(EventStream { frames, ping }));
+        let mut response = Response::new(Body::new(EventStream { frames, live, ping }));
         let headers = response.headers_mut();
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/event-stream; charset=utf-8"));
         headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache, no-transform"));
@@ -265,6 +322,8 @@ fn snapshot(engine: &Engine, id: &str) -> Response {
 /// 되감기 이벤트를 다 보낸 뒤에는 연결을 열어 두고 간격마다 주석 줄을 보낸다. 손님이 끊으면 이 본문이 버려진다
 struct EventStream {
     frames: VecDeque<Bytes>,
+    /// 되감기 뒤에 생기는 이벤트(정리가 끝났을 때의 `status` 등). `JSON.stringify(event)` 글자
+    live: UnboundedReceiver<String>,
     ping: Interval,
 }
 
@@ -275,6 +334,9 @@ impl HttpBody for EventStream {
     fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
         if let Some(frame) = self.frames.pop_front() {
             return Poll::Ready(Some(Ok(Frame::data(frame))));
+        }
+        if let Poll::Ready(Some(event)) = self.live.poll_recv(cx) {
+            return Poll::Ready(Some(Ok(Frame::data(Bytes::from(format!("data: {event}\n\n"))))));
         }
         match self.ping.poll_tick(cx) {
             Poll::Ready(_) => Poll::Ready(Some(Ok(Frame::data(Bytes::from_static(b": ping\n\n"))))),
