@@ -1,0 +1,144 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/alpha/delete",
+      "status": 404,
+      "step": "alpha 지우기는 거절"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 404,
+      "step": "alpha는 표에 남는다"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/bravo/delete",
+      "status": 404,
+      "step": "bravo 지우기는 거절"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/bravo",
+      "status": 404,
+      "step": "bravo는 표에 남는다"
+    },
+    {
+      "body": {
+        "error": "세션 폴더를 확인하지 못해 지우지 않았습니다: 폴더 이름이 이 세션(charlie)의 것이 아닙니다: demo-alpha"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/charlie/delete",
+      "status": 500,
+      "step": "charlie 지우기는 거절"
+    },
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "<createdAt>",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
+          }
+        ],
+        "externals": [],
+        "id": "charlie",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-charlie",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "stateDir": "<root>/sessions/demo-alpha",
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/elsewhere",
+        "workspace": "local"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/charlie",
+      "status": 200,
+      "step": "charlie는 표에 남는다"
+    },
+    {
+      "body": {
+        "names": [
+          "demo-alpha",
+          "demo-bravo",
+          "demo-charlie"
+        ]
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "sessions-dir",
+      "status": 0,
+      "step": "세션 폴더는 그대로"
+    },
+    {
+      "body": {
+        "exists": true
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "exists:elsewhere",
+      "status": 0,
+      "step": "남의 폴더"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [
+      "demo-alpha/.git/b-studio/session.json"
+    ],
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

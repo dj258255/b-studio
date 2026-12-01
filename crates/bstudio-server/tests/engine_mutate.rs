@@ -194,7 +194,7 @@ async fn 멈춘_세션의_이름_바꾸기와_멈추기는_409_없는_세션은_
         let r = patch("/api/sessions/a", body).await;
         assert_eq!((r.status(), error_of(&r).as_str()), (400, "label은 문자열이어야 합니다"), "{body:?}");
     }
-    // 너무 긴 label(1000 UTF-16 단위 초과)도 같은 400. 61자는 보관 세션이라 409다(길이 검사보다 `requireSession`이 앞)
+    // 너무 긴 label(1000글자(코드 포인트) 초과)도 같은 400. 61자는 보관 세션이라 409다(길이 검사보다 `requireSession`이 앞)
     let long = format!(r#"{{"label":"{}"}}"#, "가".repeat(1001));
     assert_eq!(send(&engine, "PATCH", "/api/sessions/a", &[], Some(&long)).await.status(), 400);
     let sixty_one = format!(r#"{{"label":"{}"}}"#, "가".repeat(61));

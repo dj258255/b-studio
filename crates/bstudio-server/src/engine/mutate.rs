@@ -17,7 +17,6 @@ use std::path::Path;
 
 use axum::http::header::{HeaderMap, CONTENT_LENGTH};
 use axum::response::Response;
-use bstudio_guard::js;
 use bstudio_guard::js_json::{self, JsValue, LoneParseError};
 use bstudio_session::lifecycle::{delete_check, remove_session_home, DeleteInput};
 use hyper::body::Bytes;
@@ -125,7 +124,7 @@ enum Label {
 }
 
 /// `z.object({ label: z.string().max(1_000) }).safeParse(await request.json().catch(() => undefined))`.
-/// `request.json()`은 UTF-8 BOM을 떼고 잘못된 UTF-8은 U+FFFD로 읽는다. 객체(배열 아님)이고 `label`이 UTF-16 길이 1000 이하의 글자여야 한다. 그 밖(깨진 JSON·빈 본문 포함)은 모두 같은 400이다
+/// `request.json()`은 UTF-8 BOM을 떼고 잘못된 UTF-8은 U+FFFD로 읽는다. 객체(배열 아님)이고 `label`이 1000글자(코드 포인트) 이하의 글자여야 한다. 그 밖(깨진 JSON·빈 본문 포함)은 모두 같은 400이다
 fn label_body(body: &[u8]) -> Label {
     let body = body.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(body);
     let text = String::from_utf8_lossy(body);
@@ -140,7 +139,8 @@ fn label_body(body: &[u8]) -> Label {
         }
     };
     match value.prop("label") {
-        Some(JsValue::Str(label)) if js::utf16_len(label) <= 1_000 => Label::Ok,
+        // zod 4의 `max`는 UTF-16 단위가 아니라 유니코드 글자(코드 포인트) 수로 센다(실측: 이모지 1000개 통과, 1001개 거절). 짝 없는 서로게이트는 U+FFFD 하나이고 JS도 하나로 센다
+        Some(JsValue::Str(label)) if label.chars().count() <= 1_000 => Label::Ok,
         _ => Label::Bad,
     }
 }
@@ -261,19 +261,21 @@ mod tests {
     }
 
     #[test]
-    fn 본문은_객체의_label이_천_단위_이하의_글자일_때만_맞다() {
+    fn 본문은_객체의_label이_천_글자_이하의_글자일_때만_맞다() {
         assert_eq!(label(r#"{"label":"이름"}"#), "ok");
         assert_eq!(label(r#"{"label":""}"#), "ok");
         assert_eq!(label(r#"{"label":"a","extra":1}"#), "ok");
         for bad in ["", "   ", "{", "null", "[]", r#"["label"]"#, r#""label""#, "7", "{}", r#"{"label":1}"#, r#"{"label":null}"#, r#"{"label":["a"]}"#, r#"{"Label":"a"}"#] {
             assert_eq!(label(bad), "bad", "{bad}");
         }
-        // 길이는 UTF-16 단위다: 이모지는 둘
+        // 길이는 코드 포인트 수다(zod 4): 이모지도 하나
         let body = |n: usize, unit: &str| format!(r#"{{"label":"{}"}}"#, unit.repeat(n));
         assert_eq!(label(&body(1000, "a")), "ok");
         assert_eq!(label(&body(1001, "a")), "bad");
-        assert_eq!(label(&body(500, "😀")), "ok");
-        assert_eq!(label(&body(501, "😀")), "bad");
+        assert_eq!(label(&body(1000, "😀")), "ok");
+        assert_eq!(label(&body(1001, "😀")), "bad");
+        // 결합 문자도 따로 센다
+        assert_eq!(label(&body(501, "a\u{301}")), "bad");
         // 같은 키가 두 번이면 마지막 값이다
         assert_eq!(label(r#"{"label":1,"label":"a"}"#), "ok");
         assert_eq!(label(r#"{"label":"a","label":1}"#), "bad");
