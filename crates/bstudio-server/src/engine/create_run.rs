@@ -1,0 +1,668 @@
+//! 세션 만들기의 성공 길(`POST /api/sessions`, ⑤d-4c, ADR-263, #1541). `create.rs`가 거절 갈래를 모두 지난 **좁은 대상**만 여기로 온다:
+//! 작업 복사본 방식 + 기본 계정(계정을 고르지 않음) + `claude-code` + 데모 아님, 라우트는 늘 지연 기동(`boot: 'on-demand'`)이라 상태는 `idle`로 시작하고 샌드박스는 켜지 않는다.
+//!
+//! 순서와 되돌리기는 `bstudio_session::create::run_create`가 정한다(Node의 `sessions.ts` `runCreate`도 같은 함수에 맡긴다). 이 모듈은 단계마다 부수 효과를 잇는 클로저다.
+//! 단계 이름과 순서는 `CREATE_STEPS`다. 단계 표(Node가 하는 일 ↔ 이 모듈이 부르는 함수 ↔ 부작용 ↔ 되돌리기)는 ADR-263에 있다.
+//!
+//! **원칙: 부작용(폴더·컨테이너 값·설정 파일·저장 파일)을 낸 뒤 501로 답하지 않는다.** 그래서
+//! 1. `plan`이 폴더를 만들기 전에 모든 "모름"을 거른다: 요청에서 정해지는 입력과, **원본 프로젝트로 미리 돌려 보는** 읽기 단계(서비스 선택·스냅샷 조립)다.
+//!    작업 복사본에서 다시 읽은 값이 원본과 달라 뒤 단계에서 "모름"이 나오는 길은 남는다(드물다).
+//! 2. 그래도 만든 뒤에 "모름"이 나오면 Node가 실패했을 때와 **같은 되돌리기**(`run_create`가 끝낸 단계를 거꾸로: 샌드박스 값 → 표·등록 → 폴신뢰 → 세션 폴더)를 다 한 뒤 501이다.
+//!    되돌리지 못한 것이 있으면 서버 로그에 남기고 응답 글이 그 사실을 밝힌다.
+//!
+//! 요청이 끊겨 핸들러가 버려져도 만들기는 끝까지 돈다(`tokio::spawn`한 작업에서 돌리고 결과만 기다린다, Node도 요청이 끊겨도 끝까지 돈다).
+//! 반쯤 만든 폴더·표 항목이 남지 않는다: 실패하면 되돌리고, 성공하면 완전한 세션이다.
+//!
+//! 막는 쪽/여는 쪽: 이 모듈은 대부분 **여는 쪽**(만들기를 허용한다)이다. 모르는 입력은 만들지 않는다(501). 지우는 코드(되돌리기)는 모두 부르는 모듈이 확인한다
+//! (`remove_session_home`·`destroy_created`·`forget_folder_trust`: 이 호출이 만든 것만, 링크는 링크만).
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use axum::response::Response;
+use bstudio_guard::js_json::{object, JsValue};
+use bstudio_guard::node_path;
+use bstudio_io::lifecycle_io::DestroyOutcome;
+use bstudio_io::spec_load::load_project;
+use bstudio_session::create::{run_create, CreateInput};
+use bstudio_session::status::{SessionState, SessionStatus};
+use bstudio_session::store::{session_file, write_file_atomic, TempName};
+use bstudio_session::SessionRecord;
+
+use super::backend_ready::{assert_backend_ready, PreflightRequest, DEFAULT_PREFLIGHT_TIMEOUT};
+use super::cleanup::iso_now;
+use super::create::{bad, resolve_terminal, unknown, Check, TerminalMode};
+use super::create_reads::{
+    describe_repository, initial_git_memory, new_preview_token, new_session_model, new_session_snapshot, persisted_session_bytes_with, resolve_service_selection, token_limit, GitMemory, ModelDefaults,
+    PersistedInput, ReadFailure, RepoPlace, ServiceSelection, SnapshotInput,
+};
+use super::json_out;
+use super::projects::FoundProject;
+use super::sandbox_create::{create_sandbox, destroy_created, CreatedSandbox, SandboxConfig, PROVIDER_NAME};
+use super::serve::{experimental_enabled, json_body, locked, not_implemented, error_json, EngineApp, Shared, State};
+use super::table::Entry;
+use super::trust_write::{forget_folder_trust, record_folder_trust, terminal_gate, Account, Options, RecordRequest, Undo};
+use super::workdir::{self, git_author, prepare_in_made_home, session_dir, Prepared, WorkdirFailure, WorkdirRequest, Workspace};
+use crate::auth;
+
+/// 만들 수 있다고 확인한 요청(`plan`의 결과). 이 값을 가진 요청만 `execute`로 간다
+pub(super) struct Plan {
+    project_id: String,
+    /// 찾은 프로젝트(원본 폴더와 그 `load_project` 값)
+    source: FoundProject,
+    /// 서버 모드(`B_STUDIO_MODE`)
+    mode: &'static str,
+    model: ModelDefaults,
+    token_limit: Option<f64>,
+}
+
+fn from_read(reason_for_log: &str, failure: ReadFailure) -> Response {
+    match failure {
+        ReadFailure::Unknown(reason) => {
+            eprintln!("[b-studio 앞단] {reason_for_log}: {reason}");
+            unknown("이 엔진이 Node와 같은 세션을 만들 수 있다고 확신하지 못해 아무것도 만들지 않았습니다(서버 로그에 까닭)")
+        }
+        ReadFailure::Failed { status, message } => bad(status, &message),
+    }
+}
+
+fn refuse(reason: &str) -> Response {
+    eprintln!("[b-studio 앞단] 세션 만들기를 501로 답합니다: {reason}");
+    unknown("이 엔진이 Node와 같은 세션을 만들 수 있다고 확신하지 못해 아무것도 만들지 않았습니다(서버 로그에 까닭)")
+}
+
+fn non_empty_list(project: &JsValue, key: &str) -> Result<bool, ()> {
+    match project.prop(key) {
+        None | Some(JsValue::Null) => Ok(false),
+        Some(JsValue::Arr(items)) => Ok(!items.is_empty()),
+        Some(_) => Err(()),
+    }
+}
+
+fn declares_evaluation_assets(project: &JsValue) -> Result<bool, ()> {
+    match project.prop("spec").and_then(|spec| spec.prop("workflow")).and_then(|workflow| workflow.prop("evaluationAssets")) {
+        None | Some(JsValue::Null) => Ok(false),
+        Some(JsValue::Arr(items)) => Ok(!items.is_empty()),
+        Some(_) => Err(()),
+    }
+}
+
+/// 좁은 대상의 요청을 **아무것도 만들기 전에** 끝까지 확인한다(읽기만 한다). 모르는 것이 하나라도 있으면 501이다.
+/// Node에서는 `newSessionModel`이 라우트에서(백엔드를 정한 뒤) 돌지만 오류를 삼켜 거절하는 일이 없어서, 이 엔진이 모르는 경우(501)는 다른 거절 갈래가 모두 지난 뒤에 둔다
+pub(super) async fn plan(app: &EngineApp, project_id: &str, mode: &'static str, requested_model: Option<&str>, source: FoundProject) -> Check<Plan> {
+    let env = app.env();
+    let model = new_session_model(env, project_id, "claude-code", requested_model).await.map_err(|failure| from_read("모델 기본값을 읽지 못했습니다", failure))?;
+    let limit = token_limit(env).map_err(|failure| from_read("토큰 한도를 읽지 못했습니다", failure))?;
+    // 미리보기 관문(`ensurePreviewGateway`)은 포트를 여는 일이라 옮기지 않았다: 만들기 끝 단계(`start_gateway`)에서 켜므로, 그 전에 거른다
+    if env.get("B_STUDIO_PREVIEW_DOMAIN").map(auth::js_trim).is_some_and(|domain| !domain.is_empty()) {
+        return Err(refuse("미리보기 관문(B_STUDIO_PREVIEW_DOMAIN)을 켜는 일은 옮기지 않았습니다"));
+    }
+    if let Err(reason) = app.sandbox_config() {
+        return Err(refuse(&format!("샌드박스 설정을 Node와 같게 읽지 못했습니다: {reason}")));
+    }
+    // 시크릿(`resolveSecrets`)과 평가 자산의 내용(`evaluationAssetContents`)을 읽는 TS는 옮기지 않았다(ADR-260)
+    match (non_empty_list(&source.project, "secrets"), declares_evaluation_assets(&source.project)) {
+        (Ok(false), Ok(false)) => {}
+        (Ok(_), Ok(_)) => return Err(refuse("프로젝트가 시크릿이나 평가 자산을 선언해 이 엔진이 읽지 않는 값이 필요합니다")),
+        _ => return Err(refuse("프로젝트의 시크릿·평가 자산 선언을 읽지 못했습니다")),
+    }
+    if app.sessions_dir().to_str().is_none() {
+        return Err(refuse("세션 저장 폴더가 UTF-8이 아닙니다"));
+    }
+    // 읽기 단계를 원본 프로젝트로 미리 돌려 "모름"을 만들기 전에 거른다. 어느 쪽이든(모름·거절) 만들기 전이라 501이다
+    let selection = resolve_service_selection(env, &source.project, project_id).await.map_err(|failure| from_read("서비스 선택을 읽지 못했습니다", failure))?;
+    let placeholder = serde_json::json!({});
+    let snapshot = SnapshotInput {
+        id: "00000000",
+        project_id,
+        project: &source.project,
+        work_dir: &source.dir,
+        mode,
+        backend: "claude-code",
+        model: &model,
+        token_limit: limit,
+        owner: "local",
+        off_services: &selection.off_services,
+        first_checkpoint: &placeholder,
+        repository: None,
+    };
+    new_session_snapshot(env, &snapshot).map_err(|failure| from_read("세션 스냅샷을 조립하지 못했습니다", failure))?;
+    Ok(Plan { project_id: project_id.to_owned(), source, mode, model, token_limit: limit })
+}
+
+/// 만들기를 돌린다. 복구(`recoverSessions`, 이전 프로세스가 남긴 샌드박스 치우기)를 하고, 끝까지 도는 작업을 따로 띄워 그 결과를 기다린다
+pub(super) async fn execute(app: &Arc<EngineApp>, plan: Plan, user: &str) -> Response {
+    // Node는 `findProject` 뒤에 `recoverSessions()`를 한다. 치울 것을 못 치우는 폴더면 표를 만들지 못해 만들지 않는다(501)
+    let state = app.state().await;
+    let shared = match &*state {
+        State::Ready(shared) => shared.clone(),
+        State::Refused(reason) => return not_implemented(reason),
+    };
+    let run = Arc::new(Run::new(app.clone(), shared, plan, user.to_owned()));
+    // 핸들러가 버려져도(요청이 끊겨도) 만들기는 끝까지 돌아 되돌리거나 완성한다
+    let task = tokio::spawn({
+        let run = run.clone();
+        async move { run.go().await }
+    });
+    match task.await {
+        Ok(response) => response,
+        Err(error) => {
+            eprintln!("[b-studio] 세션 만들기 작업이 비정상으로 끝났습니다: {error}");
+            not_implemented("세션을 만드는 중 내부 오류가 나 어디까지 만들었는지 확신할 수 없습니다(서버 로그). 이 엔진은 응답을 꾸미지 않습니다")
+        }
+    }
+}
+
+// ───────────────────────── 단계 ─────────────────────────
+
+/// 안쪽 일이 패닉하면 `Err(())`로 끝나는 껍데기(패닉한 일은 다시 깨우지 않고 버린다)
+struct CatchPanic<F> {
+    inner: std::pin::Pin<Box<F>>,
+}
+
+impl<F: std::future::Future> std::future::Future for CatchPanic<F> {
+    type Output = Result<F::Output, ()>;
+
+    fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Self::Output> {
+        let inner = self.inner.as_mut();
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| inner.poll(cx))) {
+            Ok(std::task::Poll::Ready(value)) => std::task::Poll::Ready(Ok(value)),
+            Ok(std::task::Poll::Pending) => std::task::Poll::Pending,
+            Err(_) => std::task::Poll::Ready(Err(())),
+        }
+    }
+}
+
+/// 단계가 실패한 까닭. `run_create`는 글만 돌려주므로 응답에 쓸 상태는 여기에 둔다
+#[derive(Debug, Clone)]
+enum Fail {
+    /// Node와 같게 한다고 확신할 수 없다(501)
+    Unknown(String),
+    /// Node가 이 상태와 글로 거절한다
+    Failed { status: u16, message: String },
+}
+
+#[derive(Default)]
+struct Slots {
+    failure: Option<Fail>,
+    prepared: Option<Prepared>,
+    /// 작업 복사본에서 읽은 프로젝트(`load_project`)
+    project: Option<JsValue>,
+    repository: Option<Option<JsValue>>,
+    selection: Option<ServiceSelection>,
+    sandbox: Option<CreatedSandbox>,
+    snapshot: Option<JsValue>,
+    preview_token: String,
+    in_table: bool,
+    in_registry: bool,
+    trust_attempted: bool,
+    /// 폴더 신뢰를 적는 일이 끝을 알리지 못하고 중단됐다: 무엇을 적었는지 몰라 거둘 목록이 없다
+    trust_interrupted: bool,
+    trust_undo: Vec<Undo>,
+    git: Option<Option<GitMemory>>,
+}
+
+struct Run {
+    app: Arc<EngineApp>,
+    shared: Shared,
+    plan: Plan,
+    owner: String,
+    slots: Mutex<Slots>,
+    /// 세션 저장 폴더(`sessionsRoot()`)
+    root: String,
+    /// 만들기 전에 읽는 설정. `go`가 채운다(읽지 못하면 만들지 않는다)
+    config: Mutex<Option<SandboxConfig>>,
+    id: Mutex<String>,
+}
+
+fn set_failure(slots: &mut Slots, fail: Fail) -> String {
+    let message = match &fail {
+        Fail::Unknown(reason) => reason.clone(),
+        Fail::Failed { message, .. } => message.clone(),
+    };
+    // 첫 실패가 응답이다(되돌리다 난 일이 원래 오류를 가리지 않는다)
+    slots.failure.get_or_insert(fail);
+    message
+}
+
+impl Run {
+    fn new(app: Arc<EngineApp>, shared: Shared, plan: Plan, owner: String) -> Self {
+        let root = app.sessions_dir().to_string_lossy().into_owned();
+        Run { app, shared, plan, owner, slots: Mutex::new(Slots::default()), root, config: Mutex::new(None), id: Mutex::new(String::new()) }
+    }
+
+    fn slots(&self) -> MutexGuard<'_, Slots> {
+        self.slots.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn id(&self) -> String {
+        self.id.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn fail(&self, fail: Fail) -> String {
+        set_failure(&mut self.slots(), fail)
+    }
+
+    fn unknown_fail(&self, reason: impl Into<String>) -> String {
+        self.fail(Fail::Unknown(reason.into()))
+    }
+
+    fn from_workdir(&self, failure: WorkdirFailure) -> String {
+        match failure {
+            WorkdirFailure::Unknown { reason, .. } => self.unknown_fail(reason),
+            WorkdirFailure::Failed { status, message, .. } => self.fail(Fail::Failed { status, message }),
+        }
+    }
+
+    fn from_read(&self, failure: ReadFailure) -> String {
+        match failure {
+            ReadFailure::Unknown(reason) => self.unknown_fail(reason),
+            ReadFailure::Failed { status, message } => self.fail(Fail::Failed { status, message }),
+        }
+    }
+
+    fn config(&self) -> SandboxConfig {
+        self.config.lock().unwrap_or_else(PoisonError::into_inner).clone().expect("만들기 전에 설정을 읽었다")
+    }
+
+    /// 모든 단계를 돌고 응답을 만든다
+    async fn go(&self) -> Response {
+        // 설정을 읽는다: 읽지 못하면 아무것도 만들지 않는다(`plan`이 이미 한 번 확인했다)
+        match self.app.sandbox_config() {
+            Ok(config) => *self.config.lock().unwrap_or_else(PoisonError::into_inner) = Some(config),
+            Err(reason) => return refuse(&reason),
+        }
+        let id = match self.app.next_session_id() {
+            Ok(id) => id,
+            Err(reason) => return refuse(&reason),
+        };
+        *self.id.lock().unwrap_or_else(PoisonError::into_inner) = id.clone();
+        let Some(home) = session_dir(&self.root, &self.plan.project_id, &id) else { return refuse("세션 폴더의 자리를 정하지 못했습니다") };
+        let input = CreateInput { root: &self.root, home: &home, session_id: &id, user_dir: None };
+        let outcome = run_create(&input, |name| async move { self.step(name).await }).await;
+        match outcome {
+            Ok(()) => {
+                let snapshot = self.slots().snapshot.clone();
+                match snapshot {
+                    Some(snapshot) => json_body(201, json_out::stringify(&snapshot)),
+                    None => not_implemented("세션을 만들었으나 스냅샷을 읽지 못했습니다"),
+                }
+            }
+            Err(failure) => {
+                let undone = failure.undo_errors.is_empty();
+                if !undone {
+                    eprintln!("[b-studio] 세션 {id}를 만들다 실패해 치우는 중에도 실패한 것이 있습니다: {:?}", failure.undo_errors);
+                }
+                let fail = self.slots().failure.clone();
+                match fail {
+                    Some(Fail::Failed { status, message }) => error_json(status, &message),
+                    Some(Fail::Unknown(reason)) => {
+                        eprintln!("[b-studio] 세션 {id}를 만들다 Node와 같게 할 수 있다고 확신하지 못해 만든 것을 되돌리고 501로 답합니다({}): {reason}", failure.step);
+                        let tail = if undone { "만든 것은 모두 되돌렸습니다" } else { "만든 것을 모두 되돌리지는 못했습니다(서버 로그)" };
+                        not_implemented(&format!("이 엔진이 Node와 같은 세션을 만들 수 있다고 확신하지 못해 만들다 멈췄습니다. {tail}(서버 로그에 까닭)"))
+                    }
+                    // 세션 폴더 만들기(코어가 직접 한다)는 Node도 500이다
+                    None => error_json(500, &failure.message),
+                }
+            }
+        }
+    }
+
+    /// 단계 하나. 단계가 패닉하면 실패(모름)로 바꾼다: 패닉이 `run_create`를 뚫고 나가면 거꾸로 되돌리기가 돌지 않아 만든 것(세션 폴더·샌드박스 작업 폴더·표·폴더 신뢰)이 모두 남는다.
+    /// 되돌리는 단계의 패닉도 실패로 바꿔 나머지 되돌리기가 계속되게 한다. 잠금은 망가진 채로도 읽는다(`PoisonError::into_inner`)
+    async fn step(&self, name: &'static str) -> Result<(), String> {
+        match (CatchPanic { inner: Box::pin(self.step_inner(name)) }).await {
+            Ok(result) => result,
+            Err(()) => {
+                eprintln!("[b-studio] 세션 만들기의 {name} 단계가 비정상으로 끝났습니다(패닉)");
+                Err(self.unknown_fail(format!("{name} 단계가 비정상으로 끝났습니다")))
+            }
+        }
+    }
+
+    async fn step_inner(&self, name: &'static str) -> Result<(), String> {
+        if self.app.step_panic() == Some(name) {
+            panic!("시험이 시킨 패닉: {name}");
+        }
+        match name {
+            "validate_start" => self.validate_start(),
+            "prepare_workdir" => self.prepare_workdir().await,
+            "load_project" => self.load_project().await,
+            "check_backend_ready" => self.check_backend_ready().await,
+            "describe_repository" => self.describe_repository().await,
+            "select_services" => self.select_services().await,
+            "prepare_evaluation_assets" => self.prepare_evaluation_assets(),
+            "create_sandbox" => self.create_sandbox().await,
+            "register_session" => self.register_session().await,
+            "remember_git" => self.remember_git().await,
+            "start_gateway" => Ok(()),
+            "begin_boot" => self.begin_boot().await,
+            "destroy_sandbox" => self.destroy_sandbox().await,
+            "unregister_session" => self.unregister_session().await,
+            other => Err(self.unknown_fail(format!("알 수 없는 만들기 단계입니다: {other}"))),
+        }
+    }
+
+    fn workdir_request<'a>(&'a self, id: &'a str, git_bin: &'a str) -> WorkdirRequest<'a> {
+        let process_env = self.app.process_env();
+        let value = |key: &str| process_env.iter().find(|(name, _)| name == key).map(|(_, value)| value.clone());
+        let author = git_author(value("B_STUDIO_GIT_AUTHOR_NAME").as_deref(), value("B_STUDIO_GIT_AUTHOR_EMAIL").as_deref());
+        let monorepo = self.plan.source.project.prop("spec").and_then(|spec| spec.prop("repository")).and_then(|repository| repository.prop("monorepo")).is_some_and(|value| matches!(value, JsValue::Bool(true)));
+        WorkdirRequest { sessions_root: &self.root, project_id: &self.plan.project_id, session_id: id, source_root: &self.plan.source.dir, workspace: Workspace::Copy, allow_subfolder: monorepo, git_bin, author }
+    }
+
+    // validate_start: 아무것도 만들기 전에 거절할 것을 본다(표의 같은 id, 작업 복사본 입력)
+    fn validate_start(&self) -> Result<(), String> {
+        let id = self.id();
+        workdir::ensure_id_free(&locked(&self.shared), &id).map_err(|failure| self.from_workdir(failure))?;
+        let git_bin = self.app.git_bin().to_owned();
+        workdir::precheck(&self.workdir_request(&id, &git_bin)).map_err(|failure| self.from_workdir(failure))?;
+        Ok(())
+    }
+
+    // prepare_workdir: 작업 복사본(복제 또는 복사 + 체크포인트). 세션 폴더는 `run_create`가 이미 만들었다
+    async fn prepare_workdir(&self) -> Result<(), String> {
+        let id = self.id();
+        let git_bin = self.app.git_bin().to_owned();
+        let request = self.workdir_request(&id, &git_bin);
+        let prepared = prepare_in_made_home(&request).await.map_err(|failure| self.from_workdir(failure))?;
+        self.slots().prepared = Some(prepared);
+        Ok(())
+    }
+
+    // load_project: 작업 복사본의 프로젝트를 다시 읽는다
+    async fn load_project(&self) -> Result<(), String> {
+        let root = self.slots().prepared.as_ref().map(|prepared| prepared.project_root.clone()).unwrap_or_default();
+        match load_project(&root).await {
+            Ok(project) => {
+                self.slots().project = Some(project);
+                Ok(())
+            }
+            // 오류의 종류(SpecError 등)에 따라 Node의 상태가 달라진다: 모른다
+            Err(failure) => Err(self.unknown_fail(format!("작업 복사본의 프로젝트를 읽지 못했습니다: {}", failure.message))),
+        }
+    }
+
+    fn project(&self) -> JsValue {
+        self.slots().project.clone().unwrap_or(JsValue::Null)
+    }
+
+    // check_backend_ready: `claude auth status`(작업 복사본의 프로젝트 폴더에서). 로그인이 안 됐으면 409
+    async fn check_backend_ready(&self) -> Result<(), String> {
+        let cwd = self.project().prop("root").and_then(JsValue::as_str).map(str::to_owned).unwrap_or_default();
+        let request = PreflightRequest { command: "claude".to_owned(), command_args: Vec::new(), cwd, env: self.app.process_env(), timeout: DEFAULT_PREFLIGHT_TIMEOUT };
+        assert_backend_ready("claude-code", &request).await.map_err(|failure| self.from_read(failure))
+    }
+
+    // describe_repository: 저장소 설명(원격 주소·기준 브랜치·PR 가능 여부)
+    async fn describe_repository(&self) -> Result<(), String> {
+        let (root, dirty) = {
+            let slots = self.slots();
+            let prepared = slots.prepared.as_ref();
+            (prepared.map(|prepared| prepared.work_dir.clone()).unwrap_or_default(), prepared.map_or(0, |prepared| prepared.source_dirty_files))
+        };
+        let place = RepoPlace { root, git_bin: self.app.git_bin().to_owned() };
+        let repository = describe_repository(self.app.env(), &place, dirty).await.map_err(|failure| self.from_read(failure))?;
+        self.slots().repository = Some(repository);
+        Ok(())
+    }
+
+    // select_services: 띄울 서비스(기본 선택, 저장된 선택이 있어 Node가 파일을 다시 쓰는 갈래는 모른다)
+    async fn select_services(&self) -> Result<(), String> {
+        let selection = resolve_service_selection(self.app.env(), &self.project(), &self.plan.project_id).await.map_err(|failure| self.from_read(failure))?;
+        self.slots().selection = Some(selection);
+        Ok(())
+    }
+
+    // prepare_evaluation_assets: 제공자 확인(틀린 설정이면 Node가 던진다)과 평가 자산 내용. 평가 자산을 선언한 프로젝트는 `plan`이 거른다(여기서 다시 본다)
+    fn prepare_evaluation_assets(&self) -> Result<(), String> {
+        if let Some(message) = self.config().provider_error() {
+            return Err(self.fail(Fail::Failed { status: 500, message: message.to_owned() }));
+        }
+        match declares_evaluation_assets(&self.project()) {
+            Ok(false) => Ok(()),
+            _ => Err(self.unknown_fail("작업 복사본의 프로젝트가 평가 자산을 선언해 이 엔진이 읽지 않는 값이 필요합니다")),
+        }
+    }
+
+    // create_sandbox: 작업 폴더·override 파일·평가 자산 복사본 자리(컨테이너는 켜지 않는다, ⑤e). 시크릿을 선언한 프로젝트는 `plan`이 거른다(여기서 다시 본다)
+    async fn create_sandbox(&self) -> Result<(), String> {
+        let project = self.project();
+        if !matches!(non_empty_list(&project, "secrets"), Ok(false)) {
+            return Err(self.unknown_fail("작업 복사본의 프로젝트가 시크릿을 선언해 이 엔진이 읽지 않는 값이 필요합니다"));
+        }
+        let config = self.config();
+        match create_sandbox(&config, &project, &[], &[]).await {
+            Ok(created) => {
+                self.slots().sandbox = Some(created);
+                Ok(())
+            }
+            // `SandboxError`는 Node의 `errorResponse`에서 일반 오류(500)다
+            Err(error) => {
+                if !error.rollback_failures.is_empty() {
+                    eprintln!("[b-studio] 샌드박스를 만들다 실패해 치우는 중에도 실패한 것이 있습니다: {:?}", error.rollback_failures);
+                }
+                Err(self.fail(Fail::Failed { status: 500, message: error.message }))
+            }
+        }
+    }
+
+    /// 폴더 신뢰를 적을 (작업 폴더, 원본) 짝: `[workDir, 원본 저장소 루트]`, `[project.root, 원본 폴더]`(`sessions.ts` `register_session`)
+    /// 프로젝트 루트가 작업 폴더 아래가 아니면(빈 값, 밖) 짝을 만들지 않는다: 위로 올라가는 계산이 원본의 엉뚱한 조상을 가리킨다(Node는 그대로 계산한다)
+    fn trust_pairs(&self) -> Option<Vec<(String, String)>> {
+        let work_dir = self.slots().prepared.as_ref().map(|prepared| prepared.work_dir.clone()).unwrap_or_default();
+        let project_root = self.project().prop("root").and_then(JsValue::as_str).map(str::to_owned).unwrap_or_default();
+        let source = self.plan.source.dir.clone();
+        // `path.relative(workDir, project.root)`만큼 원본에서 위로 올라간 폴더가 원본 저장소 루트다(모노레포 하위 폴더 프로젝트)
+        if work_dir.is_empty() || project_root.is_empty() {
+            return None;
+        }
+        let up = node_path::relative("/", &work_dir, &project_root);
+        if up == ".." || up.starts_with("../") || up.starts_with('/') {
+            return None;
+        }
+        let source_top = if up.is_empty() {
+            source.clone()
+        } else {
+            let ups: Vec<&str> = up.split('/').map(|_| "..").collect();
+            let mut parts = vec![source.as_str()];
+            parts.extend(ups);
+            node_path::resolve("/", &parts)
+        };
+        Some(vec![(work_dir, source_top), (project_root, source)])
+    }
+
+    // register_session: 스냅샷을 만들어 표·등록에 올리고 폴더 신뢰를 적는다. 일부만 하고 실패할 수 있어 자신이 실패해도 치운다(`unregister_session`)
+    async fn register_session(&self) -> Result<(), String> {
+        let id = self.id();
+        let env = self.app.env();
+        let (snapshot, token, sandbox_id, updated_at) = {
+            let slots = self.slots();
+            let (Some(prepared), Some(project), Some(selection), Some(repository), Some(sandbox)) = (&slots.prepared, &slots.project, &slots.selection, &slots.repository, &slots.sandbox) else {
+                drop(slots);
+                return Err(self.unknown_fail("앞 단계의 값이 없습니다"));
+            };
+            let input = SnapshotInput {
+                id: &id,
+                project_id: &self.plan.project_id,
+                project,
+                work_dir: &prepared.work_dir,
+                mode: self.plan.mode,
+                backend: "claude-code",
+                model: &self.plan.model,
+                token_limit: self.plan.token_limit,
+                owner: &self.owner,
+                off_services: &selection.off_services,
+                first_checkpoint: &prepared.first_checkpoint,
+                repository: repository.as_ref(),
+            };
+            let snapshot = match new_session_snapshot(env, &input) {
+                Ok(snapshot) => snapshot,
+                Err(failure) => {
+                    drop(slots);
+                    return Err(self.from_read(failure));
+                }
+            };
+            let token = match new_preview_token() {
+                Ok(token) => token,
+                Err(reason) => {
+                    drop(slots);
+                    return Err(self.unknown_fail(reason));
+                }
+            };
+            (snapshot, token, sandbox.id.clone(), iso_now())
+        };
+        let Some(entry) = Entry::created(snapshot.clone(), SessionRecord::new(true), updated_at, sandbox_id) else { return Err(self.unknown_fail("스냅샷에서 세션 id를 읽지 못했습니다")) };
+        {
+            // 만들기가 도는 사이(복제·샌드박스 만들기는 오래 걸린다)에 같은 id가 생겼으면 덮어쓰지 않는다
+            let mut engine = locked(&self.shared);
+            if !engine.insert_live(entry) {
+                drop(engine);
+                return Err(self.fail(Fail::Failed { status: 500, message: format!("세션 id가 이미 쓰이고 있어 만들지 않았습니다: {id}") }));
+            }
+        }
+        {
+            let mut slots = self.slots();
+            slots.snapshot = Some(snapshot);
+            slots.preview_token = token;
+            slots.in_table = true;
+        }
+        // `registerSession`: 지연 기동 세션은 idle로 시작한다
+        let work_dir = self.slots().prepared.as_ref().map(|prepared| prepared.work_dir.clone()).unwrap_or_default();
+        if let Some(state) = SessionState::new(SessionStatus::Idle) {
+            self.app.registry().register(&id, Arc::new(state), false, &work_dir);
+            self.slots().in_registry = true;
+        }
+        // 복사 방식 세션 폴더를 claude의 폴더 신뢰에 적는다(ADR-222). 모르면 쓰지 않고 만들기를 닫는다. 적었으면 거둘 목록을 남긴다
+        let Some(pairs) = self.trust_pairs() else { return Err(self.unknown_fail("프로젝트 루트가 작업 폴더 아래가 아니라 폴더 신뢰를 적을 짝을 정하지 못했습니다")) };
+        self.slots().trust_attempted = true;
+        let (env, root) = (env.clone(), self.root.clone());
+        let outcome = tokio::task::spawn_blocking(move || {
+            let terminal = resolve_terminal(&env);
+            let gate = terminal_gate(terminal.allowed, terminal.mode == Some(TerminalMode::Host), "claude-code", experimental_enabled(&env), false);
+            record_folder_trust(&RecordRequest { env: &env, sessions_root: &root, gate, seeded: false, account: Account::Default, pairs: &pairs }, &Options::default())
+        })
+        .await
+        .map_err(|error| {
+            self.slots().trust_interrupted = true;
+            self.unknown_fail(format!("폴더 신뢰를 적는 작업이 중단됐습니다: {error}"))
+        })?;
+        self.slots().trust_undo = outcome.undo.clone();
+        if let Some(reason) = outcome.unknown {
+            return Err(self.unknown_fail(format!("폴더 신뢰 기록을 Node와 같게 적는다고 확신하지 못했습니다: {reason}")));
+        }
+        if let Some(text) = outcome.notice {
+            let at = iso_now();
+            let event = object(vec![("type", Some(JsValue::str("notice"))), ("text", Some(JsValue::Str(text))), ("at", Some(JsValue::Str(at.clone())))]);
+            let emitted = locked(&self.shared).entry_mut(&id).map(|entry| entry.emit_event(&event, at));
+            if let Some(Err(reason)) = emitted {
+                return Err(self.unknown_fail(format!("알림을 기록하지 못했습니다: {reason}")));
+            }
+        }
+        Ok(())
+    }
+
+    // remember_git: 세션 브랜치·시작 체크포인트·원격 주소를 작업 복사본 밖(저장 파일)에 기억한다(이슈 #699)
+    async fn remember_git(&self) -> Result<(), String> {
+        let root = self.slots().prepared.as_ref().map(|prepared| prepared.work_dir.clone()).unwrap_or_default();
+        let memory = initial_git_memory(&RepoPlace { root, git_bin: self.app.git_bin().to_owned() }).await.map_err(|failure| self.from_read(failure))?;
+        self.slots().git = Some(memory);
+        Ok(())
+    }
+
+    // begin_boot: 저장 파일을 쓴다(기동 도중에 서버가 멈춰도 다음 실행이 샌드박스를 찾아 치우도록 바로 남긴다). 지연 기동이라 켜지는 않는다
+    async fn begin_boot(&self) -> Result<(), String> {
+        let id = self.id();
+        let (bytes, file) = {
+            let (snapshot, sandbox, git, token, dirty, home) = {
+                let slots = self.slots();
+                let (Some(snapshot), Some(sandbox), Some(git), Some(prepared)) = (&slots.snapshot, &slots.sandbox, &slots.git, &slots.prepared) else {
+                    drop(slots);
+                    return Err(self.unknown_fail("저장할 값이 없습니다"));
+                };
+                (snapshot.clone(), sandbox.id.clone(), git.clone(), slots.preview_token.clone(), prepared.source_dirty_files, prepared.work_dir.clone())
+            };
+            let engine = locked(&self.shared);
+            let Some(entry) = engine.get(&id) else { return Err(self.unknown_fail("표에 세션이 없습니다")) };
+            let saved_at = match entry.updated_at() {
+                Some(JsValue::Str(text)) => text.clone(),
+                _ => {
+                    drop(engine);
+                    return Err(self.unknown_fail("저장 시각을 읽지 못했습니다"));
+                }
+            };
+            let input = PersistedInput { snapshot: &snapshot, saved_at: &saved_at, pid: std::process::id(), source_dirty_files: dirty, sandbox_id: &sandbox, provider: PROVIDER_NAME, preview_token: &token, git: git.as_ref() };
+            let bytes = match persisted_session_bytes_with(&input, entry.record()) {
+                Ok(bytes) => bytes,
+                Err(failure) => {
+                    drop(engine);
+                    return Err(self.from_read(failure));
+                }
+            };
+            (bytes, session_file(Path::new(&home)))
+        };
+        // 저장하지 못해도 Node는 세션을 계속한다(저장은 뒤에서 한다). 이 엔진은 저장 파일 없이 세션이 있는 상태(다음 시작 때 복구되지 않는다)를 만들지 않고 만들기를 닫는다
+        tokio::task::spawn_blocking(move || write_file_atomic(&file, &bytes, None, TempName::Random))
+            .await
+            .map_err(|error| self.unknown_fail(format!("저장 작업이 중단됐습니다: {error}")))?
+            .map_err(|reason| self.unknown_fail(format!("세션 저장 파일을 쓰지 못했습니다: {reason}")))
+    }
+
+    // destroy_sandbox(되돌리기): 만든 샌드박스를 지운다(`compose down` → 이미지 → 작업 폴더 → 복사본 폴더). 이 호출이 만든 것만
+    async fn destroy_sandbox(&self) -> Result<(), String> {
+        let Some(sandbox) = self.slots().sandbox.clone() else { return Ok(()) };
+        match destroy_created(&self.config(), &sandbox).await {
+            DestroyOutcome::InvalidId => Err(format!("샌드박스 id의 꼴이 아니라 지우지 않았습니다: {}", sandbox.id)),
+            DestroyOutcome::Done { down, images, work_dir, assets } => {
+                let failures: Vec<String> = [down.map(|failure| format!("{failure:?}")), images.map(|failure| format!("{failure:?}")), work_dir, assets].into_iter().flatten().collect();
+                if failures.is_empty() {
+                    Ok(())
+                } else {
+                    Err(failures.join("; "))
+                }
+            }
+        }
+    }
+
+    // unregister_session(되돌리기): 적은 폴더 신뢰를 거두고, 이 호출이 올린 표·등록 항목만 뺀다(같은 id의 다른 세션을 빼지 않는다)
+    async fn unregister_session(&self) -> Result<(), String> {
+        let id = self.id();
+        let (attempted, interrupted, undo, in_table, in_registry) = {
+            let slots = self.slots();
+            (slots.trust_attempted, slots.trust_interrupted, slots.trust_undo.clone(), slots.in_table, slots.in_registry)
+        };
+        // 적는 일이 중단돼 무엇을 적었는지 모르면 거둘 수 없다: 되돌리지 못한 것으로 알린다(조용히 넘기지 않는다)
+        let mut problem: Option<String> = interrupted.then(|| "폴더 신뢰를 적는 일이 중단돼 적은 것이 있는지 모릅니다(claude 설정 파일의 projects에서 이 세션 폴더를 확인하세요)".to_owned());
+        if attempted && !undo.is_empty() {
+            let env = self.app.env().clone();
+            let outcome = tokio::task::spawn_blocking(move || forget_folder_trust(&env, &Account::Default, false, &undo, &Options::default())).await;
+            match outcome {
+                Ok(outcome) => {
+                    for line in outcome.logs {
+                        eprintln!("{line}");
+                    }
+                    if let Some(reason) = outcome.unknown {
+                        problem = Some(format!("폴더 신뢰 기록을 거두지 못했습니다: {reason}"));
+                    }
+                }
+                Err(error) => problem = Some(format!("폴더 신뢰 기록을 거두는 작업이 중단됐습니다: {error}")),
+            }
+        }
+        if in_registry {
+            self.app.registry().unregister(&id);
+            self.slots().in_registry = false;
+        }
+        if in_table {
+            let mut engine = locked(&self.shared);
+            // 이 호출이 올린 항목만 뺀다
+            if engine.get(&id).is_some_and(Entry::is_created_here) {
+                engine.remove(&id);
+            }
+            drop(engine);
+            self.slots().in_table = false;
+        }
+        match problem {
+            Some(reason) => Err(reason),
+            None => Ok(()),
+        }
+    }
+}

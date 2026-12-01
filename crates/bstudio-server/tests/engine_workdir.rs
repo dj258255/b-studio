@@ -208,7 +208,8 @@ async fn git이_실패하면_세션_폴더를_치우고_원본은_그대로다()
     let registry = Registry::new();
     let err = run(&root, &project, false, false, &bin, &registry).await.unwrap_err();
     let WorkdirFailure::Failed { status, message, undo_errors } = err else { panic!("오류여야 한다") };
-    assert_eq!(status, 500);
+    // 체크포인트 저장소의 실패(`CheckpointError`)는 Node의 `errorResponse`가 400으로 답한다(ADR-263: 기준 사진이 드러냈다)
+    assert_eq!(status, 400);
     assert!(message.starts_with("git "), "{message}");
     assert!(undo_errors.is_empty());
     assert_eq!(names_in(&root), vec!["keep.txt"], "세션 폴더가 남지 않고 저장소의 다른 것은 그대로");
@@ -230,7 +231,8 @@ async fn git이_없으면_오류이고_아무것도_남지_않는다() {
     let root = dir.path().join("sessions");
     let registry = Registry::new();
     let err = run(&root, &project, false, false, "/nonexistent/git-xyz", &registry).await.unwrap_err();
-    assert!(matches!(err, WorkdirFailure::Failed { status: 500, .. }), "{err:?}");
+    // git을 실행하지 못한 것도 체크포인트 저장소의 실패(`CheckpointError`, 400)다
+    assert!(matches!(err, WorkdirFailure::Failed { status: 400, .. }), "{err:?}");
     assert!(names_in(&root).is_empty());
 }
 

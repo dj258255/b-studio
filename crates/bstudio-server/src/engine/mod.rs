@@ -1,6 +1,6 @@
 //! 읽기 엔진 모델(ADR-254, #1508): 저장된 세션을 읽어 목록·스냅샷·되감기 열을 만든다.
 //!
-//! Node(TS)의 세션 엔진을 Rust 서버로 옮기는 일(#1300)의 첫 조각이다. 어디에도 연결하지 않는다: HTTP 라우트도, 서버 시작도, 기준 사진도 이 모듈을 부르지 않는다.
+//! Node(TS)의 세션 엔진을 Rust 서버로 옮기는 일(#1300)의 첫 조각이다(읽기). 뒤 조각이 만들기·바꾸기·종료 정리를 더했고, 세션 만들기의 성공 길은 `create_run`이 잇는다(ADR-263).
 //! 같은 세션 폴더에서 Node(`listSessions`·`getSnapshot`·`subscribe`)와 같은 답을 내는지는 벡터(`tests/engine_read_vectors.rs`)가 키를 정렬한 글자의 바이트까지 견준다.
 //!
 //! 구성
@@ -10,16 +10,18 @@
 //! - `read`: 목록·스냅샷·되감기 열
 //! - `snapshot`: 스냅샷을 JSON 값으로 들고 엔진이 읽는 필드를 보기로 꺼낸다. 보관 스냅샷(`archivedSnapshot`)
 //! - `mutate`·`trust`: 보관 세션 이름 바꾸기·멈추기·지우기와 claude 신뢰 기록 확인(ADR-257)
-//! - `trust_write`: 세션 폴더를 claude 폴더 신뢰에 적고 이 호출이 적은 것만 거두는 모듈. 어디에도 잇지 않는다(ADR-262)
+//! - `trust_write`: 세션 폴더를 claude 폴더 신뢰에 적고 이 호출이 적은 것만 거두는 모듈. `create_run`이 부른다(ADR-262·263)
 //! - `create`·`projects`: 세션 만들기(`POST /api/sessions`)의 거절 갈래와 프로젝트 찾기. 만들기가 시작될 자리에서 501(ADR-258)
-//! - `workdir`·`workdir_files`: 세션 폴더 만들기와 작업 복사본 준비, 그 되돌리기. 어디에도 잇지 않는다(ADR-259)
-//! - `create_reads`·`backend_ready`: 세션 만들기의 읽기만 하는 단계(모델 기본값·서비스 선택·저장소 설명·git 기억·스냅샷·저장 본문)와 `claude auth status` 확인. 어디에도 잇지 않는다(ADR-261)
+//! - `create_run`: 세션 만들기의 성공 길(좁은 대상만, 단계·되돌리기는 `bstudio_session::create::run_create`, ADR-263)
+//! - `workdir`·`workdir_files`: 세션 폴더 만들기와 작업 복사본 준비, 그 되돌리기. `create_run`이 부른다(ADR-259·263)
+//! - `create_reads`·`backend_ready`: 세션 만들기의 읽기만 하는 단계(모델 기본값·서비스 선택·저장소 설명·git 기억·스냅샷·저장 본문)와 `claude auth status` 확인. `create_run`이 부른다(ADR-261·263)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
 pub mod cleanup;
 pub mod create;
 pub mod create_reads;
+pub mod create_run;
 pub mod json_out;
 pub mod local_token;
 pub mod mutate;

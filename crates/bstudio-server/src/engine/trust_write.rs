@@ -1,7 +1,7 @@
 //! 세션 폴더를 CLI의 폴더 신뢰 기록에 적고, 이 호출이 적은 것만 거두는 모듈(⑤d-4b, #1537, ADR-262). 옛 TS는 `claude-trust.ts`(`trustSessionFolder`·`sourceFolderTrusted`·
 //! `execSurfaceChange`·`untrustSessionFolders`)와 `sessions.ts`의 `recordFolderTrust`·`forgetFolderTrust`다(ADR-222).
 //!
-//! **어디에도 잇지 않는다**: `POST /api/sessions`의 성공 길은 아직 501이다(⑤d-4c가 세션 등록과 함께 잇는다). 이 모듈은 부르는 쪽이 값을 주면 설정 파일을 읽고(쓰고) 결과를 값으로 돌려준다.
+//! `create_run`(ADR-263)이 세션을 표에 올린 뒤 부르고, 만들다 실패하면 거두는 쪽을 부른다. 이 모듈은 부르는 쪽이 값을 주면 설정 파일을 읽고(쓰고) 결과를 값으로 돌려준다.
 //! 세션 객체가 없으므로 `session.folderTrust`와 `emit(notice)`는 `RecordOutcome`의 값으로 돌려준다.
 //!
 //! **이 기록은 열어 주는 쪽이다**: 설정 파일의 `projects[경로].hasTrustDialogAccepted`가 true인 폴더에서 CLI는 묻지 않고 훅·MCP 서버를 실행한다. 그래서

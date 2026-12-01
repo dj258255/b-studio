@@ -1,4 +1,4 @@
-//! 세션 만들기의 **읽기만 하는 단계**(ADR-261, #1536, 추적 #1300의 ⑤d-4a). 어디에도 잇지 않았다: `POST /api/sessions`의 성공 길(`create.rs`)은 이 모듈을 부르지 않고 501 그대로다.
+//! 세션 만들기의 **읽기만 하는 단계**(ADR-261, #1536, 추적 #1300의 ⑤d-4a). `create_run`(ADR-263)이 좁은 대상의 만들기 단계에서 부르고, 만들기 전에는 원본 프로젝트로 미리 돌려 "모름"을 거른다.
 //! 파일을 쓰지 않는다. 실행하는 프로그램은 git(저장소 읽기)뿐이고 `gh`는 실행하지 않는다(CLI 로그인 확인은 `backend_ready`).
 //!
 //! 옮긴 단계(Node: `apps/studio/lib/server/`)
@@ -624,6 +624,11 @@ pub struct PersistedInput<'a> {
 
 /// 저장 파일의 바이트(`persistedBody` → `splitPersisted` → 기록의 history를 끼운 글): 새 세션이라 history는 비어 있다. **쓰지 않는다**
 pub fn persisted_session_bytes(input: &PersistedInput<'_>) -> Result<Vec<u8>, ReadFailure> {
+    persisted_session_bytes_with(input, &SessionRecord::new(true))
+}
+
+/// `persisted_session_bytes`와 같되 기록(`history`)을 받는다: 만드는 중에 낸 알림(`emit`)이 저장 파일의 history에 든다(ADR-263). 쓰지 않는다
+pub fn persisted_session_bytes_with(input: &PersistedInput<'_>, record: &SessionRecord) -> Result<Vec<u8>, ReadFailure> {
     for (text, what) in [(input.saved_at, "저장 시각"), (input.sandbox_id, "샌드박스 id"), (input.provider, "제공자"), (input.preview_token, "미리보기 토큰")] {
         check_text(text, what)?;
     }
@@ -640,7 +645,7 @@ pub fn persisted_session_bytes(input: &PersistedInput<'_>) -> Result<Vec<u8>, Re
         ("previewToken", Some(JsValue::str(input.preview_token))),
         ("git", input.git.map(GitMemory::to_value)),
     ]);
-    build_session_bytes(&SessionRecord::new(true), &json_out::stringify(&head), &json_out::stringify(&tail), false).map_err(ReadFailure::Unknown)
+    build_session_bytes(record, &json_out::stringify(&head), &json_out::stringify(&tail), false).map_err(ReadFailure::Unknown)
 }
 
 /// `randomBytes(16).toString('hex')`: `/dev/urandom`의 16바이트를 16진수 32자로

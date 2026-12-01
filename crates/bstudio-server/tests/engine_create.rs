@@ -43,8 +43,24 @@ impl World {
             std::fs::create_dir_all(dir).unwrap();
         }
         let docker = bin.join("docker");
-        std::fs::write(&docker, format!("#!/bin/sh\necho \"$@\" >> '{}/docker-calls.log'\nexit 0\n", root.display())).unwrap();
+        // 부르면 기록을 남기고, `compose config`에는 마운트 없는 서비스 하나를 답하는 가짜(진짜 docker는 부르지 않는다)
+        std::fs::write(
+            &docker,
+            format!("#!/bin/sh\necho \"$@\" >> '{}/docker-calls.log'\ncase \"$*\" in *\" config --format json\"*) echo '{{\"name\":\"x\",\"services\":{{\"app\":{{}}}}}}';; esac\nexit 0\n", root.display()),
+        )
+        .unwrap();
         std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // 가짜 `claude`: 부르면 기록을 남기고 `auth status`에 로그인 여부를 답한다(`claude-logged-out` 파일이 있으면 로그인 안 됨). 진짜 claude는 부르지 않는다
+        let claude = bin.join("claude");
+        std::fs::write(
+            &claude,
+            format!(
+                "#!/bin/sh\necho \"$(pwd -P) $@\" >> '{0}/claude-calls.log'\nif [ -f '{0}/claude-logged-out' ]; then echo '{{\"loggedIn\":false}}'; else echo '{{\"loggedIn\":true}}'; fi\nexit 0\n",
+                root.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
         let world = World { _temp: temp, root, sessions, home, projects, docker };
         world.project(&world.projects.join("demo"));
         world
@@ -107,6 +123,27 @@ impl World {
         out
     }
 
+    /// 자식 프로세스(claude·docker)가 보는 프로세스 환경. `PATH`는 가짜 bin이 맨 앞이라 진짜 `claude`·docker에 닿지 않는다.
+    /// 안전장치: 설정 위치(홈·세션 저장소·프로젝트 폴더·임시 폴더)가 이 시험의 임시 폴더 안이 아니면 멈춘다(진짜 `~/.claude.json`·`~/.cache/b-studio`를 건드리지 않게)
+    fn process_env(&self) -> Vec<(String, String)> {
+        for place in [&self.home, &self.sessions, &self.projects, &self.root.join("tmp")] {
+            assert!(place.starts_with(&self.root), "설정 위치가 시험의 임시 폴더 밖입니다: {}", place.display());
+        }
+        assert!(self.root.starts_with("/tmp") || self.root.starts_with("/private/tmp"), "시험의 임시 폴더가 /tmp 아래가 아닙니다: {}", self.root.display());
+        vec![
+            ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.root.join("bin").display())),
+            ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
+            ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
+            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+        ]
+    }
+
+    /// 가짜 claude가 불린 기록
+    fn claude_calls(&self) -> String {
+        std::fs::read_to_string(self.root.join("claude-calls.log")).unwrap_or_default()
+    }
+
     /// 가짜 docker가 불린 기록(없으면 한 번도 안 불렸다)
     fn docker_calls(&self) -> String {
         std::fs::read_to_string(self.root.join("docker-calls.log")).unwrap_or_default()
@@ -128,7 +165,7 @@ async fn start_env(world: &World, pairs: Vec<(String, String)>, gate: Option<Aut
     let env = Env::from_pairs(pairs.clone());
     let token_file = bstudio_server::engine::local_token::create(&env).unwrap();
     let token = std::fs::read_to_string(token_file).unwrap().trim_end().to_string();
-    let app = Arc::new(EngineApp::new(world.sessions.clone(), env).with_docker_bin(world.docker.to_str().unwrap()));
+    let app = Arc::new(EngineApp::new(world.sessions.clone(), env).with_docker_bin(world.docker.to_str().unwrap()).with_process_env(world.process_env()));
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (stop, stopped) = oneshot::channel::<()>();
@@ -191,27 +228,26 @@ async fn probe(engine: &Engine, project_id: &str) -> u16 {
     status
 }
 
-// ───────────────────────── 성공 길: 501이고 아무것도 쓰지 않는다 ─────────────────────────
+// ───────────────────────── 좁은 대상이 아닌 요청: 아무것도 만들기 전에 501 ─────────────────────────
+// 좁은 대상(작업 복사본 방식·계정을 고르지 않음·claude-code)의 성공 길은 `engine_create_run.rs`가 본다(ADR-263)
 
 #[tokio::test]
-async fn 성공_길은_501이고_디스크와_docker에_아무것도_없다() {
+async fn 좁은_대상이_아닌_요청은_501이고_디스크와_docker와_claude에_아무것도_없다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     std::fs::write(world.registry(), "{}").unwrap();
     let engine = start_with(&world, &[("B_STUDIO_BACKENDS", "codex,commandcode,opencode"), ("B_STUDIO_EXPERIMENTAL", "1")], None).await;
     let before = world.tree();
-    let cases: [(&str, &str, &str); 11] = [
-        ("복사 방식", r#"{"projectId":"demo"}"#, "세션을 만드는 단계"),
+    let cases: [(&str, &str, &str); 9] = [
         ("내 폴더 방식(인증을 끈 개인 PC)", r#"{"projectId":"demo","workspace":"local"}"#, "세션을 만드는 단계"),
-        ("백엔드·모델 지정", r#"{"projectId":"demo","backend":"codex","model":"gpt","workspace":"copy"}"#, "세션을 만드는 단계"),
-        ("기본 계정", r#"{"projectId":"demo","accountId":"claude-code"}"#, "세션을 만드는 단계"),
-        ("빈 accountId는 넘기지 않은 것과 같다", r#"{"projectId":"demo","accountId":""}"#, "세션을 만드는 단계"),
-        ("모르는 키는 무시", r#"{"projectId":"demo","x":1,"intent":"plan"}"#, "세션을 만드는 단계"),
+        ("백엔드·모델 지정(claude-code가 아닌 AI)", r#"{"projectId":"demo","backend":"codex","model":"gpt","workspace":"copy"}"#, "세션을 만드는 단계"),
+        ("기본 계정을 고르면 좁은 대상이 아니다", r#"{"projectId":"demo","accountId":"claude-code"}"#, "세션을 만드는 단계"),
         ("Command Code는 모델 목록을 읽어야 해서(CLI 실행) 판정하지 않는다", r#"{"projectId":"no-such","backend":"commandcode"}"#, "모델 목록"),
         ("OpenCode도 같다", r#"{"projectId":"no-such","backend":"opencode"}"#, "모델 목록"),
         ("직접 고름: CLI 로그인 확인 직전", r#"{"projectId":"demo","route":"direct","backend":"claude-code","request":"x","terminal":true}"#, "CLI 로그인"),
         ("규칙: 규칙 파일을 읽고 로그인을 확인해야 한다", r#"{"projectId":"demo","route":"rules","request":"x","terminal":true,"intent":"ask","allowCheckChanges":true}"#, "규칙 파일"),
         ("직접 고름 + codex(허용 목록 안)", r#"{"projectId":"demo","route":"direct","backend":"codex","model":"gpt","request":"x","terminal":true,"workspace":"local"}"#, "CLI 로그인"),
+        ("codex 백엔드의 복사 방식", r#"{"projectId":"demo","backend":"codex"}"#, "세션을 만드는 단계"),
     ];
     for (name, body, marker) in cases {
         let response = post(&engine, body).await;
@@ -221,24 +257,25 @@ async fn 성공_길은_501이고_디스크와_docker에_아무것도_없다() {
         assert!(!message.contains(world.root.to_str().unwrap()), "{name}: 응답에 서버 경로가 있다: {message}");
         assert_eq!(world.tree(), before, "{name}: 디스크가 바뀌었다");
         assert_eq!(world.docker_calls(), "", "{name}: docker를 불렀다");
+        assert_eq!(world.claude_calls(), "", "{name}: claude를 불렀다");
         assert!(std::fs::read_dir(&world.sessions).unwrap().next().is_none(), "{name}: 세션 폴더에 무언가 생겼다");
     }
-    // 복구도 하지 않는다(터미널 요청 포함)
+    // 만들지 않는 요청은 복구도 하지 않는다(터미널 요청 포함): 복구는 치우기(docker)를 일으킬 수 있다
     assert_eq!(engine.app.recover_runs(), 0);
 }
 
 #[tokio::test]
-async fn 만들기_요청은_터미널_요청도_복구를_하지_않는다() {
+async fn 만들지_않는_요청은_터미널_요청도_복구를_하지_않는다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     let engine = start(&world).await;
     for _ in 0..3 {
-        assert_eq!(post(&engine, r#"{"projectId":"demo"}"#).await.status(), 501);
+        assert_eq!(post(&engine, r#"{"projectId":"demo","workspace":"local"}"#).await.status(), 501);
         assert_eq!(post(&engine, r#"{"projectId":"no-such"}"#).await.status(), 404);
         assert_eq!(post(&engine, r#"{"projectId":"demo","terminal":true}"#).await.status(), 400);
         assert_eq!(post(&engine, r#"{"projectId":"demo","route":"direct","backend":"claude-code","request":"x","terminal":true}"#).await.status(), 501);
     }
-    assert_eq!(engine.app.recover_runs(), 0, "복구는 치우기(docker)를 일으킬 수 있어 만들기 요청은 하지 않는다");
+    assert_eq!(engine.app.recover_runs(), 0, "복구는 치우기(docker)를 일으킬 수 있어 만들지 않는 요청은 하지 않는다");
 }
 
 // ───────────────────────── 거절 갈래 전부 ─────────────────────────
@@ -862,8 +899,12 @@ async fn 복구를_못_하는_엔진도_만들기_거절은_그대로_답하고_
     assert_eq!(answer(&post(&engine, r#"{"projectId":"demo","terminal":true}"#).await), (400, "terminal은 route(rules·direct)와 함께만 받습니다".to_owned()));
     assert_eq!(answer(&post(&engine, "{}").await), (400, "projectId가 필요합니다".to_owned()));
     assert_eq!(answer(&post(&engine, r#"{"projectId":"no-such"}"#).await), (404, NOT_FOUND_PROJECT.to_owned()));
-    assert_eq!(post(&engine, r#"{"projectId":"demo"}"#).await.status(), 501);
+    // 만들 수 있는 요청도 샌드박스 설정(관문 폴더)이 상대 경로라 Node와 같은 자리인지 확신할 수 없다: 복구도 하지 않고 만들기 전에 501이다(아무것도 쓰지 않는다)
+    let refused = post(&engine, r#"{"projectId":"demo"}"#).await;
+    assert_eq!(refused.status(), 501);
+    assert!(error_of(&refused).contains("확신하지 못해 아무것도 만들지 않았습니다"), "{}", error_of(&refused));
     assert_eq!(engine.app.recover_runs(), 0);
     assert_eq!(world.tree(), before, "저장 폴더(치울 것이 있는 세션)를 건드리지 않았다");
     assert_eq!(world.docker_calls(), "", "정리를 실행하지 않았다");
+    assert_eq!(world.claude_calls(), "", "claude를 부르지 않았다");
 }

@@ -1,7 +1,7 @@
 //! 세션 폴더 만들기와 작업 복사본 준비, 그리고 그 되돌리기(⑤d-2, #1530, ADR-259). 옛 TS는 `sessions.ts`의 `createSession`(내 폴더 점유)과 `startSession`의
 //! `validate_start`의 id 겹침 확인·`make_home`·`prepare_workdir` 콜백, 그리고 `runCreate`가 실패했을 때 세션 폴더를 지우는 일이다.
 //!
-//! **어디에도 잇지 않는다**: `POST /api/sessions`의 성공 길은 아직 501이다(⑤d-4가 잇는다). 이 모듈은 부르는 쪽이 값을 주면 폴더를 만들고 결과를 돌려준다.
+//! `create_run`(ADR-263)이 `validate_start`·`prepare_workdir` 단계에서 부른다: 세션 폴더는 `run_create`가 만들므로 이미 만들어진 폴더 안의 준비만 `prepare_in_made_home`이 한다. 이 모듈은 부르는 쪽이 값을 주면 폴더를 만들고 결과를 돌려준다.
 //!
 //! 순서(Node와 같다)
 //! 1. (내 폴더 방식만) `claim_local_folder`로 폴더를 점유한다(409). 점유는 세션이 등록될 때까지 부르는 쪽이 쥐고 있는다(`FolderClaim`을 놓으면 풀린다)
@@ -71,9 +71,12 @@ fn from_files(failure: FileFailure) -> WorkdirFailure {
     }
 }
 
+/// 체크포인트 저장소의 실패. `CheckpointError`는 Node의 `errorResponse`가 400으로 답하고(`errors.ts`), 파일 입출력 오류(`Io`)는 일반 오류라 500이다.
+/// 기준 사진(`create-success-failures`)이 처음 드러냈다: 위험한 저장소 설정으로 멈추면 Node는 400이다(ADR-263)
 fn from_git(fail: Fail) -> WorkdirFailure {
     match fail {
-        Fail::Checkpoint(message) | Fail::Io(message) => WorkdirFailure::failed(500, message),
+        Fail::Checkpoint(message) => WorkdirFailure::failed(400, message),
+        Fail::Io(message) => WorkdirFailure::failed(500, message),
         other => WorkdirFailure::failed(500, format!("작업 복사본을 준비하지 못했습니다: {other:?}")),
     }
 }
@@ -235,6 +238,18 @@ fn check_request(request: &WorkdirRequest) -> Result<(String, Option<String>), W
             Ok((home, None))
         }
     }
+}
+
+/// 아무것도 만들기 전에 이 요청을 Node와 같게 할 수 있는지만 본다(디스크를 읽기만 한다). 세션 폴더 자리를 돌려준다. 아니면 `Unknown`(만들지 않았다)
+pub fn precheck(request: &WorkdirRequest<'_>) -> Result<String, WorkdirFailure> {
+    check_request(request).map(|(home, _)| home)
+}
+
+/// 세션 폴더가 **이미 만들어진 뒤**(`bstudio_session::create::run_create`의 `make_home`)의 작업 복사본 준비. 세션 폴더를 만들지도 지우지도 않는다:
+/// 실패하면 부르는 쪽(`run_create`)이 이 호출이 만든 세션 폴더를 되돌린다. 입력 확인(`precheck`)은 여기서도 다시 한다
+pub async fn prepare_in_made_home(request: &WorkdirRequest<'_>) -> Result<Prepared, WorkdirFailure> {
+    let (home, _) = check_request(request)?;
+    prepare_inside(request, &home).await
 }
 
 /// 세션 폴더를 만들고 작업 복사본을 준비한다. 실패하면 이 호출이 만든 세션 폴더를 지우고 원래 오류를 돌려준다.
