@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signSession } from '@/lib/server/auth';
@@ -16,11 +16,17 @@ interface Case {
   headers: [string, string][];
   /** Node가 직접 준 상태 코드. 시험이 아무것도 보지 않는 일을 막는다 */
   status: number;
+  /** true면 로컬 토큰 쿠키를 싣지 않는다(인증 없음 설정의 시험에서만 뜻이 있다) */
+  noToken?: boolean;
+  /** 로컬 토큰 쿠키 값을 직접 정한다(틀린 값 시험) */
+  cookie?: string;
 }
 
-async function compare(direct: string, front: string, testCase: Case): Promise<void> {
+/** 인증 없음 설정은 요청마다 그 서버의 로컬 토큰 쿠키를 싣는다(둘의 토큰은 서로 다르다: 서버마다 시작할 때 새로 만든다) */
+async function compare(direct: string, front: string, testCase: Case, tokens?: { direct: string; front: string }): Promise<void> {
   const isHead = testCase.line.startsWith('HEAD ');
-  const [expected, actual] = [await exchange(direct, testCase.line, testCase.headers, isHead), await exchange(front, testCase.line, testCase.headers, isHead)];
+  const headersFor = (token: string | undefined): [string, string][] => (token === undefined || testCase.noToken ? testCase.headers : [...testCase.headers, ['Cookie', testCase.cookie ?? `b_studio_local=${token}`]]);
+  const [expected, actual] = [await exchange(direct, testCase.line, headersFor(tokens?.direct), isHead), await exchange(front, testCase.line, headersFor(tokens?.front), isHead)];
   expect(expected.status, `${testCase.name}: Node 직접 상태`).toBe(testCase.status);
   expect(actual, testCase.name).toEqual(expected);
 }
@@ -29,6 +35,8 @@ interface Pair {
   direct: RunningNode;
   front: RunningFront;
   dir: string;
+  /** 두 서버의 로컬 토큰(서버가 시작할 때 만든 파일에서 읽는다) */
+  tokens: { direct: string; front: string };
 }
 
 async function startPair(extraEnv: Record<string, string>): Promise<Pair> {
@@ -40,13 +48,15 @@ async function startPair(extraEnv: Record<string, string>): Promise<Pair> {
     HOME: dir,
     B_STUDIO_MODE: 'demo',
     B_STUDIO_SESSIONS_DIR: path.join(dir, 'sessions'),
-    B_STUDIO_LOCAL_TOKEN_FILE: path.join(dir, 'local-token'),
     B_STUDIO_AUTH_STATE_DIR: path.join(dir, 'auth'),
     ...extraEnv,
   };
-  const direct = await startNodeDirect(env);
-  const front = await startFront(binary, ['--port', '0', '--hostname', '127.0.0.1', '--run-dir', path.join(dir, 'run'), '--', path.join(repoRoot, 'node_modules/.bin/tsx'), '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'], env, 120_000);
-  return { direct, front, dir };
+  // 서버마다 토큰 파일을 따로 둔다(같은 파일이면 나중에 뜬 서버가 덮어써 앞 서버의 토큰이 틀려진다)
+  const tokenFiles = { direct: path.join(dir, 'local-token-direct'), front: path.join(dir, 'local-token-front') };
+  const direct = await startNodeDirect({ ...env, B_STUDIO_LOCAL_TOKEN_FILE: tokenFiles.direct });
+  const front = await startFront(binary, ['--port', '0', '--hostname', '127.0.0.1', '--run-dir', path.join(dir, 'run'), '--', path.join(repoRoot, 'node_modules/.bin/tsx'), '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'], { ...env, B_STUDIO_LOCAL_TOKEN_FILE: tokenFiles.front }, 120_000);
+  const read = async (file: string) => (await readFile(file, 'utf8')).trim();
+  return { direct, front, dir, tokens: { direct: await read(tokenFiles.direct), front: await read(tokenFiles.front) } };
 }
 
 async function stopPair(pair: Pair | undefined): Promise<void> {
@@ -112,6 +122,18 @@ describe('인증 없음(기본) 설정', () => {
     get('//evil.example/api/nope', [['Host', 'evil.example']], 403),
     withMethod('TRACE', '/api/nope', [loopback], 500),
     get('/api/nope', [], 400, '(Host 없음)'),
+    // 로컬 토큰이 없거나 틀리면 Host가 맞아도 앞단이 직접 거절한다(Node와 같은 응답). 경로 꼴을 바꿔도 같다
+    ...['/api/nope', '/API/nope', '/api//nope', '/api/nope/', '/%61pi/nope', '/api/%6eope', '/api/sessions', '/api/folders', '/nope', '/api/health/', '/api//health', '/API/health', '/api/auth/login'].flatMap((target): Case[] => [
+      { ...get(target, [loopback], 403, `${target} (토큰 없음)`), noToken: true },
+      { ...get(target, [loopback], 403, `${target} (틀린 토큰)`), cookie: 'b_studio_local=wrong' },
+      { ...get(target, [loopback], 403, `${target} (빈 토큰)`), cookie: 'b_studio_local=' },
+    ]),
+    { ...withMethod('POST', '/api/projects/open', [loopback], 403), noToken: true },
+    { ...withMethod('DELETE', '/api/sessions/s1', [loopback], 403), noToken: true },
+    // 토큰 없이 닿는 것은 정확히 일치하는 상태 확인뿐이다(쿼리는 경로가 아니다)
+    { ...get('/api/health', [loopback], 200, '/api/health (토큰 없음)'), noToken: true },
+    { ...get('/api/health?x=1', [loopback], 200, '/api/health?x=1 (토큰 없음)'), noToken: true },
+    { ...get('/api/health/routes', [loopback], 200, '/api/health/routes (토큰 없음)'), noToken: true },
     // 공개 경로(로그인 없이)와 경로 꼴
     withMethod('GET', '/api/health/', [['Host', 'evil.example']], 403),
     get('/api/health', [['Host', 'evil.example']], 200),
@@ -122,7 +144,7 @@ describe('인증 없음(기본) 설정', () => {
 
   for (const testCase of cases) {
     it(testCase.name, async () => {
-      await compare(pair!.direct.origin, pair!.front.origin, testCase);
+      await compare(pair!.direct.origin, pair!.front.origin, testCase, pair!.tokens);
     });
   }
 });

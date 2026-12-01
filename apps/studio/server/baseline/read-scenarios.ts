@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { writeSession, type PersistedSession } from '../../lib/server/session-store';
-import { createWorld, summarizeDocker, type BaselineSnapshot, type Target, type World, type WorldOptions } from './harness';
+import { createWorld, Driver, readLocalToken, summarizeDocker, type BaselineSnapshot, type Target, type World, type WorldOptions } from './harness';
 import { normalizer } from './normalize';
 
 /**
@@ -197,8 +197,13 @@ export class ReadDriver {
     return value;
   }
 
+  /** 인증 없는 서버는 상태 확인 말고는 모든 요청에 로컬 토큰 쿠키를 요구한다(`Driver`와 같은 규칙). 쿠키는 사진에 들어가지 않는다 */
+  protected async localTokenHeader(pathname: string): Promise<Record<string, string>> {
+    return Driver.needsLocalToken(pathname) ? { cookie: `b_studio_local=${await readLocalToken(this.world)}` } : {};
+  }
+
   async get(step: string, pathname: string): Promise<void> {
-    const response = await fetch(new URL(pathname, this.origin), { headers: { host: 'localhost:3000' } });
+    const response = await fetch(new URL(pathname, this.origin), { headers: { host: 'localhost:3000', ...(await this.localTokenHeader(pathname)) } });
     const text = await response.text();
     let body: unknown = text;
     try {
@@ -215,7 +220,7 @@ export class ReadDriver {
    */
   async stream(step: string, pathname: string): Promise<void> {
     const abort = new AbortController();
-    const response = await fetch(new URL(pathname, this.origin), { headers: { host: 'localhost:3000', accept: 'text/event-stream' }, signal: abort.signal });
+    const response = await fetch(new URL(pathname, this.origin), { headers: { host: 'localhost:3000', accept: 'text/event-stream', ...(await this.localTokenHeader(pathname)) }, signal: abort.signal });
     if (!response.ok || !response.body) {
       const text = await response.text();
       this.exchanges.push({ step, method: 'GET', path: pathname, status: response.status, contentType: response.headers.get('content-type'), body: this.#scrub(JSON.parse(text) as unknown) });

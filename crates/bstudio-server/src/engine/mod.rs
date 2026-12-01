@@ -13,6 +13,7 @@
 
 pub mod cleanup;
 pub mod json_out;
+pub mod local_token;
 pub mod read;
 pub mod recover;
 pub mod serve;

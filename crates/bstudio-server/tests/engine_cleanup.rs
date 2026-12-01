@@ -103,6 +103,8 @@ impl World {
             ("HOME".to_owned(), self.root.join("home").to_string_lossy().into_owned()),
             ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.gateway.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.tmp.to_string_lossy().into_owned()),
+            // 인증 없는 서버는 모든 요청에 로컬 토큰 쿠키를 요구한다(ADR-252). 토큰 파일은 임시 폴더에 둔다
+            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
         ];
         pairs.extend(extra.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
         pairs
@@ -111,6 +113,8 @@ impl World {
 
 struct Engine {
     port: u16,
+    /// 엔진이 시작할 때 만든 로컬 토큰(쿠키로 싣는다)
+    token: String,
     app: Arc<EngineApp>,
     _stop: oneshot::Sender<()>,
 }
@@ -118,6 +122,9 @@ struct Engine {
 async fn start(world: &World, extra_env: &[(&str, &str)]) -> Engine {
     let pairs = world.env(extra_env);
     let env = Env::from_pairs(pairs.clone());
+    // 엔진이 시작할 때 만드는 것과 같은 코드로 토큰 파일을 만든다
+    let token_file = bstudio_server::engine::local_token::create(&env).unwrap();
+    let token = std::fs::read_to_string(token_file).unwrap().trim_end().to_string();
     let app = Arc::new(EngineApp::new(world.sessions.clone(), env).with_docker_bin(world.docker.to_str().unwrap()));
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -129,11 +136,11 @@ async fn start(world: &World, extra_env: &[(&str, &str)]) -> Engine {
         })
         .await;
     });
-    Engine { port, app, _stop: stop }
+    Engine { port, token, app, _stop: stop }
 }
 
 async fn get(engine: &Engine, target: &str) -> RawResponse {
-    raw_request(engine.port, &format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\nConnection: close\r\n\r\n")).await
+    raw_request(engine.port, &format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={}\r\nConnection: close\r\n\r\n", engine.token)).await
 }
 
 fn json(response: &RawResponse) -> Value {
@@ -159,9 +166,9 @@ fn dechunk(body: &str) -> String {
 }
 
 /// SSE를 열어 지정한 글이 본문에 나타날 때까지 읽는다(전체 10초)
-async fn read_events(port: u16, target: &str, until: &str) -> String {
+async fn read_events(port: u16, token: &str, target: &str, until: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    stream.write_all(format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\nAccept: text/event-stream\r\n\r\n").as_bytes()).await.unwrap();
+    stream.write_all(format!("GET {target} HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={token}\r\nAccept: text/event-stream\r\n\r\n").as_bytes()).await.unwrap();
     let mut raw = Vec::new();
     let mut chunk = [0u8; 4096];
     let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
@@ -222,7 +229,7 @@ async fn 끼어든_세션은_뒤에서_정리하고_성공했을_때만_저장_�
     assert_eq!(listed_before[0]["updatedAt"], OLD_SAVED_AT);
 
     // 듣고 있으면 정리가 끝났을 때 status 이벤트가 온다
-    let body = read_events(engine.port, "/api/sessions/a/events", "\"type\":\"status\"").await;
+    let body = read_events(engine.port, &engine.token, "/api/sessions/a/events", "\"type\":\"status\"").await;
     let status_line = body.lines().find(|line| line.contains("\"type\":\"status\"")).unwrap();
     assert_eq!(status_line, format!(r#"data: {{"type":"status","status":"stopped","error":"{CLEANED}"}}"#));
     engine.app.wait_cleanups().await;

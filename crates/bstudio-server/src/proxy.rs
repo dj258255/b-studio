@@ -68,7 +68,8 @@ impl AuthGate {
         let view = request_view(method, uri, headers);
         let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |elapsed| elapsed.as_millis() as f64);
         let mut loader = auth::file_loader(env);
-        Some(auth::decide(&view, env, now_ms, &mut loader))
+        let mut token_loader = auth::local_token_loader(env);
+        Some(auth::decide(&view, env, now_ms, &mut loader, &mut token_loader))
     }
 
     /// 요청을 어떻게 처리할지 판단한다

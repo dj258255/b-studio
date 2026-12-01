@@ -26,11 +26,12 @@ use url::Url;
 
 pub const SESSION_COOKIE: &str = "b_studio_session";
 pub const PROXY_SECRET_HEADER: &str = "x-b-studio-proxy-secret";
+pub const LOCAL_TOKEN_COOKIE: &str = "b_studio_local";
 pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 24] = [
+const ENV_KEYS: [&str; 25] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -40,6 +41,7 @@ const ENV_KEYS: [&str; 24] = [
     "B_STUDIO_AUTH_PROXY_SECRET",
     "B_STUDIO_ALLOWED_HOSTS",
     "B_STUDIO_AUTH_STATE_DIR",
+    "B_STUDIO_LOCAL_TOKEN_FILE",
     "HOME",
     // 앞단이 직접 답하는 경로(routes/)가 읽는다: 계정 목록 파일 위치, 서버 모드와 허용 백엔드
     "XDG_CONFIG_HOME",
@@ -538,9 +540,11 @@ fn is_trusted_host(headers: &[(String, String)], env: &Env) -> bool {
     split_list(env.get("B_STUDIO_ALLOWED_HOSTS")).into_iter().any(|allowed| allowed.to_lowercase() == name)
 }
 
-/// 로그인 없이 여는 경로
-fn is_public_path(pathname: &str) -> bool {
-    if matches!(pathname, "/api/auth/login" | "/api/auth/logout" | "/api/health" | "/api/health/routes") {
+/// 로그인 없이 여는 경로. 인증이 없는 모드(`none`)는 로컬 토큰 없이 여는 경로이기도 하다: 정확히 일치하는 상태 확인 둘뿐이다
+/// (`apps/studio/lib/server/auth.ts`의 `NONE_PUBLIC_PATHS`). 로그인·로그아웃은 이 모드에서 하는 일이 없어 뺐다
+fn is_public_path(pathname: &str, mode: Mode) -> bool {
+    let open = if mode == Mode::None { matches!(pathname, "/api/health" | "/api/health/routes") } else { matches!(pathname, "/api/auth/login" | "/api/auth/logout" | "/api/health" | "/api/health/routes") };
+    if open {
         return true;
     }
     // 작업 계획 게시판의 MCP 경로: /^\/api\/task-plans\/[^/]+\/board\/mcp$/
@@ -596,7 +600,13 @@ fn reject(status: u16, message: impl Into<String>, api: bool) -> Decision {
 
 /// `decideRequest`. 순서와 메시지는 TS와 같다:
 /// 설정 오류(500) → 다른 출처(403) → 공개 경로 통과 → 신뢰하지 않는 Host(403) → 무효화 기록(500) → 사용자 확인(401)
-pub fn decide(request: &RequestView, env: &Env, now_ms: f64, load_revocations: &mut dyn FnMut() -> Result<Revocations, LoadError>) -> Decision {
+pub fn decide(
+    request: &RequestView,
+    env: &Env,
+    now_ms: f64,
+    load_revocations: &mut dyn FnMut() -> Result<Revocations, LoadError>,
+    load_local_token: &mut dyn FnMut() -> Result<String, LoadError>,
+) -> Decision {
     // Node는 인증 판단 전에 요청 주소와 메서드를 만든다. 거기서 실패하는 입력은 Node가 500·400을 주므로 넘긴다
     let method = request.method.to_ascii_uppercase();
     if !METHODS.contains(&method.as_str()) {
@@ -619,7 +629,7 @@ pub fn decide(request: &RequestView, env: &Env, now_ms: f64, load_revocations: &
         return reject(403, "다른 출처에서 보낸 요청은 받지 않습니다", api);
     }
 
-    if is_public_path(&pathname) {
+    if is_public_path(&pathname, config.mode) {
         return Decision::Pass;
     }
 
@@ -630,6 +640,24 @@ pub fn decide(request: &RequestView, env: &Env, now_ms: f64, load_revocations: &
             "인증 없이 띄운 스튜디오는 이 컴퓨터의 주소(127.0.0.1 · localhost)로 온 요청만 받습니다. 다른 이름으로 쓰려면 B_STUDIO_ALLOWED_HOSTS에 그 이름을 적거나 인증을 켜세요",
             api,
         );
+    }
+
+    // 인증이 없는 모드는 공개 경로 말고는 경로를 가리지 않고(`/api/`로 시작하는지도 보지 않는다) 로컬 토큰 쿠키를 요구한다. Host는 같은 컴퓨터의
+    // 컨테이너·프로세스도 꾸밀 수 있다. 쿠키가 없거나 비었으면 파일을 읽지 않고 거절하고, 있으면 서버가 쓴 토큰 파일과 시간 일정하게 견준다.
+    // 파일을 읽지 못하면 앞단이 판단하지 않고 Node로 넘긴다(Node가 같은 판단을 하므로 열리지 않는다)
+    if config.mode == Mode::None {
+        let cookie = header_value(&request.headers, "cookie");
+        let presented = cookie.as_deref().and_then(|header| cookie_value(header, LOCAL_TOKEN_COOKIE)).filter(|value| !value.is_empty());
+        let matched = match presented {
+            None => false,
+            Some(value) => match load_local_token() {
+                Ok(token) => constant_time_eq(value, &token),
+                Err(_) => return Decision::Defer("로컬 토큰 파일을 앞단이 읽지 못함(Node가 판단)"),
+            },
+        };
+        if !matched {
+            return reject(403, "인증 없이 띄운 스튜디오는 로컬 토큰이 있는 요청만 받습니다. `studio` 명령이나 터미널 작업대(desk)로 부르세요", api);
+        }
     }
 
     let mut revocations = Revocations::default();
@@ -727,6 +755,35 @@ pub fn state_dir(env: &Env) -> Result<PathBuf, LoadError> {
 /// 무효화 기록을 읽는 함수(`decide`의 `load_revocations`). 환경에서 폴더를 정한다
 pub fn file_loader(env: &Env) -> impl FnMut() -> Result<Revocations, LoadError> + '_ {
     move || read_revocations(&state_dir(env)?)
+}
+
+/// `localTokenPath()`: `B_STUDIO_LOCAL_TOKEN_FILE` 또는 `$HOME/.cache/b-studio/launch/local-token`. 상대 경로면 Node와 기준이 달라 넘긴다
+pub fn local_token_path(env: &Env) -> Result<PathBuf, LoadError> {
+    let configured = env.get("B_STUDIO_LOCAL_TOKEN_FILE").map(js_trim).filter(|value| !value.is_empty());
+    let raw = match configured {
+        Some(file) => file.to_string(),
+        None => {
+            let home = home_dir(env).ok_or(LoadError::Defer("로컬 토큰 파일 자리를 정할 수 없음(홈 폴더를 모름)"))?;
+            format!("{home}/.cache/b-studio/launch/local-token")
+        }
+    };
+    if !raw.starts_with('/') {
+        return Err(LoadError::Defer("로컬 토큰 파일이 상대 경로(Node는 작업 폴더가 다르다)"));
+    }
+    Ok(PathBuf::from(path_resolve(&raw, "/")))
+}
+
+/// 로컬 토큰을 읽는 함수(`decide`의 `load_local_token`). 서버가 `{토큰}\n`으로 쓴다. 읽지 못하거나 빈 파일이면 넘긴다(앞단이 판단하지 않는다)
+pub fn local_token_loader(env: &Env) -> impl FnMut() -> Result<String, LoadError> + '_ {
+    move || {
+        let bytes = std::fs::read(local_token_path(env)?).map_err(|_| LoadError::Defer("로컬 토큰 파일을 읽지 못함"))?;
+        let text = String::from_utf8_lossy(&bytes);
+        let token = text.strip_suffix('\n').unwrap_or(&text);
+        if token.is_empty() {
+            return Err(LoadError::Defer("로컬 토큰 파일이 비어 있음"));
+        }
+        Ok(token.to_string())
+    }
 }
 
 /// `readRevocations(dir)`. 파일이 없으면(ENOENT) 무효화한 것이 없다. 읽을 수 없으면 막는다.
@@ -865,16 +922,17 @@ mod tests {
     #[test]
     fn 모델_프록시_경로에는_앞단_예외가_없다() {
         // 모델 프록시는 전용 귀가 받는다. 본 서버의 앞단은 이 경로를 공개 경로로 보지 않는다(스위치와 무관)
-        assert!(!is_public_path("/api/model-proxy/v1/messages"));
+        assert!(!is_public_path("/api/model-proxy/v1/messages", Mode::None));
+        assert!(!is_public_path("/api/model-proxy/v1/messages", Mode::Token));
     }
 
     #[test]
     fn 게시판_mcp_경로는_세그먼트_하나만_받는다() {
-        assert!(is_public_path("/api/task-plans/abc/board/mcp"));
-        assert!(!is_public_path("/api/task-plans//board/mcp"));
-        assert!(!is_public_path("/api/task-plans/a/b/board/mcp"));
-        assert!(!is_public_path("/api/task-plans/a/board/mcp/"));
-        assert!(!is_public_path("/api/healthz"));
+        assert!(is_public_path("/api/task-plans/abc/board/mcp", Mode::Token));
+        assert!(!is_public_path("/api/task-plans//board/mcp", Mode::Token));
+        assert!(!is_public_path("/api/task-plans/a/b/board/mcp", Mode::Token));
+        assert!(!is_public_path("/api/task-plans/a/board/mcp/", Mode::Token));
+        assert!(!is_public_path("/api/healthz", Mode::Token));
     }
 
     #[test]
@@ -894,10 +952,68 @@ mod tests {
         let view = |method: &str, hs: &[(&str, &str)]| RequestView { method: method.to_string(), target: "/api/x".to_string(), headers: headers(hs) };
         let env = Env::default();
         let mut load = || Ok(Revocations::default());
-        assert!(matches!(decide(&view("GET", &[]), &env, 0.0, &mut load), Decision::Defer(_)));
-        assert!(matches!(decide(&view("TRACE", &[("host", "localhost")]), &env, 0.0, &mut load), Decision::Defer(_)));
-        assert!(matches!(decide(&view("FOO", &[("host", "localhost")]), &env, 0.0, &mut load), Decision::Defer(_)));
-        assert_eq!(decide(&view("get", &[("host", "localhost")]), &env, 0.0, &mut load), Decision::Allow { user: "local".to_string() });
+        let mut token = || Ok("tok".to_string());
+        assert!(matches!(decide(&view("GET", &[]), &env, 0.0, &mut load, &mut token), Decision::Defer(_)));
+        assert!(matches!(decide(&view("TRACE", &[("host", "localhost")]), &env, 0.0, &mut load, &mut token), Decision::Defer(_)));
+        assert!(matches!(decide(&view("FOO", &[("host", "localhost")]), &env, 0.0, &mut load, &mut token), Decision::Defer(_)));
+        assert_eq!(decide(&view("get", &[("host", "localhost"), ("cookie", "b_studio_local=tok")]), &env, 0.0, &mut load, &mut token), Decision::Allow { user: "local".to_string() });
+    }
+
+    /// 인증이 없는 모드: 공개 경로는 정확히 일치하는 상태 확인 둘뿐이고, 나머지는 경로 꼴과 상관없이 로컬 토큰이 있어야 한다
+    #[test]
+    fn 인증이_없는_모드는_공개_경로_말고는_로컬_토큰을_요구한다() {
+        let env = Env::default();
+        let mut load = || Ok(Revocations::default());
+        let mut token = || Ok("tok".to_string());
+        let mut run = |method: &str, target: &str, cookie: Option<&str>| {
+            let mut hs = vec![("host", "127.0.0.1:3000")];
+            if let Some(cookie) = cookie {
+                hs.push(("cookie", cookie));
+            }
+            decide(&RequestView { method: method.to_string(), target: target.to_string(), headers: headers(&hs) }, &env, 0.0, &mut load, &mut token)
+        };
+        for target in ["/api/health", "/api/health/routes", "/api/health?x=1"] {
+            assert_eq!(run("GET", target, None), Decision::Pass, "{target}");
+        }
+        for target in [
+            "/api/sessions", "/API/sessions", "/api//sessions", "/api/sessions/", "/api/sessions%2F", "/%61pi/sessions", "/api/folders", "/api/projects/open", "/api/health/", "/api/health//", "/API/health", "/api//health", "/api/%68ealth", "/api/auth/login",
+            "/api/auth/logout", "/api/healthz", "/", "/x",
+        ] {
+            for cookie in [None, Some("b_studio_local="), Some("b_studio_local=nope"), Some("other=tok"), Some("b_studio_local_x=tok"), Some("b_studio_local=tok2")] {
+                assert!(matches!(run("GET", target, cookie), Decision::Reject { status: 403, .. }), "{target} {cookie:?}");
+            }
+            assert_eq!(run("GET", target, Some("b_studio_local=tok")), Decision::Allow { user: "local".to_string() }, "{target}");
+        }
+        // 같은 이름이 둘이면 첫 값만 본다(Node의 cookieValue와 같다)
+        assert!(matches!(run("GET", "/api/folders", Some("b_studio_local=bad; b_studio_local=tok")), Decision::Reject { status: 403, .. }));
+        assert_eq!(run("POST", "/api/projects/open", Some(" b_studio_local = tok ; a=1")), Decision::Allow { user: "local".to_string() });
+    }
+
+    #[test]
+    fn 로컬_토큰_파일을_읽지_못하면_앞단은_판단하지_않고_넘긴다() {
+        let env = Env::default();
+        let mut load = || Ok(Revocations::default());
+        let mut unreadable = || Err(LoadError::Defer("읽지 못함"));
+        let view = RequestView { method: "GET".to_string(), target: "/api/folders".to_string(), headers: headers(&[("host", "localhost"), ("cookie", "b_studio_local=tok")]) };
+        assert!(matches!(decide(&view, &env, 0.0, &mut load, &mut unreadable), Decision::Defer(_)));
+        // 쿠키가 없으면 파일을 읽지 않고 거절한다
+        let bare = RequestView { method: "GET".to_string(), target: "/api/folders".to_string(), headers: headers(&[("host", "localhost")]) };
+        assert!(matches!(decide(&bare, &env, 0.0, &mut load, &mut unreadable), Decision::Reject { status: 403, .. }));
+    }
+
+    #[test]
+    fn 로컬_토큰_파일_자리는_node와_같다() {
+        let env = |file: Option<&str>, home: &str| {
+            let mut pairs = vec![("HOME", home)];
+            if let Some(file) = file {
+                pairs.push(("B_STUDIO_LOCAL_TOKEN_FILE", file));
+            }
+            Env::from_pairs(pairs)
+        };
+        assert_eq!(local_token_path(&env(None, "/home/u")).unwrap(), PathBuf::from("/home/u/.cache/b-studio/launch/local-token"));
+        assert_eq!(local_token_path(&env(Some(" /a//b/../t "), "/home/u")).unwrap(), PathBuf::from("/a/t"));
+        assert_eq!(local_token_path(&env(Some("  "), "/home/u")).unwrap(), PathBuf::from("/home/u/.cache/b-studio/launch/local-token"));
+        assert!(matches!(local_token_path(&env(Some("rel/t"), "/home/u")), Err(LoadError::Defer(_))));
     }
 
     #[test]

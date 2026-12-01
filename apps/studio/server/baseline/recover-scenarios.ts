@@ -60,7 +60,7 @@ export class RecoverDriver extends ReadDriver {
 
   /** 복구를 시작하게 하는 첫 요청. 응답은 사진에 남기지 않는다(정리하는 중인지 끝났는지가 시각에 달려 있다) */
   async trigger(): Promise<void> {
-    const response = await fetch(new URL('/api/sessions', this.origin), { headers: { host: 'localhost:3000' } });
+    const response = await fetch(new URL('/api/sessions', this.origin), { headers: { host: 'localhost:3000', ...(await this.localTokenHeader('/api/sessions')) } });
     await response.arrayBuffer();
     if (response.status !== 200) throw new Error(`복구를 시작하는 요청이 ${response.status}로 답했습니다`);
   }
@@ -99,14 +99,14 @@ export class RecoverDriver extends ReadDriver {
 
   /** 목록에서 이 세션의 `updatedAt`이 `before`에서 바뀌었는지를 사진에 남긴다(`updatedAt` 값은 실행마다 달라 사진에서 가려진다) */
   async observeUpdatedAtChanged(step: string, id: string, before: string): Promise<void> {
-    const response = await fetch(new URL('/api/sessions', this.origin), { headers: { host: 'localhost:3000' } });
+    const response = await fetch(new URL('/api/sessions', this.origin), { headers: { host: 'localhost:3000', ...(await this.localTokenHeader('/api/sessions')) } });
     const row = ((await response.json()) as Array<{ id: string; updatedAt: string }>).find((candidate) => candidate.id === id);
     this.exchanges.push({ step, method: 'OBSERVE', path: `updatedAt:${id}`, status: response.status, contentType: null, body: { changed: row?.updatedAt !== before } });
   }
 
   /** 사진에 남기지 않고 스냅샷의 `error`를 읽는다 */
   async snapshotError(id: string): Promise<string | undefined> {
-    const response = await fetch(new URL(`/api/sessions/${id}`, this.origin), { headers: { host: 'localhost:3000' } });
+    const response = await fetch(new URL(`/api/sessions/${id}`, this.origin), { headers: { host: 'localhost:3000', ...(await this.localTokenHeader(`/api/sessions/${id}`)) } });
     return ((await response.json()) as { error?: string }).error;
   }
 
@@ -116,7 +116,7 @@ export class RecoverDriver extends ReadDriver {
    */
   async listen(step: string, pathname: string, until: string): Promise<void> {
     const abort = new AbortController();
-    const response = await fetch(new URL(pathname, this.origin), { headers: { host: 'localhost:3000', accept: 'text/event-stream' }, signal: abort.signal });
+    const response = await fetch(new URL(pathname, this.origin), { headers: { host: 'localhost:3000', accept: 'text/event-stream', ...(await this.localTokenHeader(pathname)) }, signal: abort.signal });
     if (!response.ok || !response.body) throw new Error(`이벤트를 열지 못했습니다(${pathname}): ${response.status}`);
     const frames: unknown[] = [];
     const reader = response.body.getReader();
