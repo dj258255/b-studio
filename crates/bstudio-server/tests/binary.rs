@@ -192,3 +192,29 @@ fn 소켓_폴더가_0700이_아니면_node를_띄우지_않는다() {
     assert!(!pid_file.exists(), "Node를 띄웠다");
     assert_eq!(std::fs::metadata(&run).unwrap().permissions().mode() & 0o777, 0o755, "권한을 몰래 고치지 않는다");
 }
+
+#[test]
+fn 기본_엔진에서는_앞단이_로컬_토큰_파일을_만들지_않는다() {
+    // 기본 엔진은 Node가 시작할 때 만든다. 앞단도 만들면 두 곳이 서로 덮어쓴다(ADR-252 덧붙임)
+    let dir = common::short_dir();
+    let token_file = dir.path().join("launch/local-token");
+    let mut child = Command::new(BIN)
+        .args(["--port", "0", "--hostname", "127.0.0.1", "--run-dir"])
+        .arg(dir.path().join("run"))
+        .args(["--", "node"])
+        .arg(fake_node())
+        .env("FAKE_NODE_MODE", "ok")
+        .env("FAKE_NODE_PID_FILE", dir.path().join("pid"))
+        .env("B_STUDIO_LOCAL_TOKEN_FILE", &token_file)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let ready = lines.map_while(Result::ok).find(|line| line.starts_with("b-studio 서버가 떴습니다"));
+    assert!(ready.is_some(), "준비 줄이 없다");
+    let existed = token_file.exists() || token_file.parent().unwrap().exists();
+    unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+    child.wait().unwrap();
+    assert!(!existed, "기본 엔진의 앞단이 토큰 파일이나 폴더를 만들었다");
+}
