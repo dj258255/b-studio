@@ -9231,32 +9231,45 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 생성기는 기다리지 않고 끝낸다(`process.exit`). 가짜 docker 프로세스는 붙잡은 시간이 지나면 스스로 끝난다.
 - 재지 않은 것: 90초 안에 생성기가 끝나므로(이 기계에서 약 2초) 정리가 끝나는 쪽의 Node 답은 벡터에 없다. 정리가 실패했을 때 `error` 글이 어떻게 바뀌는지는 이 벡터가 확인하지 않는다.
 
-## 359. 복구가 한 세션에서 던지면 뒤 세션이 프로세스가 끝날 때까지 목록에 없다 — 조사만 했고 고치지 않았다
+## 359. 복구가 한 세션에서 던지면 뒤 세션이 프로세스가 끝날 때까지 목록에 없다 — 모양이 틀린 세션만 건너뛰도록 고쳤다(#1510)
 
 ### 현상
 
-- 저장 파일의 `snapshot.services`가 없거나 배열이 아니면, 또는 `sandbox.id`가 글자가 아니면(수 등) Node의 `recover`가 던진다(`undefined.map`, 복구 판정을 부르는 napi의 글자 검사). `recoverSessions`의 `catch`가 로그 한 줄만 남기고, 복구는 프로세스마다 한 번이라 다시 돌지 않는다. 그 세션 뒤(폴더 이름순)의 세션은 파일이 멀쩡해도 서버를 다시 띄울 때까지 목록과 되감기에 없다.
+- 저장 파일의 `snapshot.services`가 없거나 배열이 아니면, 또는 `sandbox.id`가 글자가 아니면(수 등) Node의 `recover`가 던졌다(`undefined.map`, 복구 판정을 부르는 napi의 글자 검사). `recoverSessions`의 `catch`가 로그 한 줄만 남기고, 복구는 프로세스마다 한 번이라 다시 돌지 않는다. 그 세션 뒤(폴더 이름순)의 세션은 파일이 멀쩡해도 서버를 다시 띄울 때까지 목록과 되감기에 없었다.
 
 ### 조사
 
-- 읽기 엔진 모델의 벡터(ADR-254)를 만들며 진짜 TS로 확인했다. 세 사례(services 없음·services가 글자·sandbox.id가 수) 모두 던진 세션 앞의 세션만 남았다. Rust 쪽은 같은 자리에서 멈추고 `Recovery.aborted`로 알린다(Node와 같은 답을 내도록 맞췄다).
+- 읽기 엔진 모델의 벡터(ADR-254)를 만들며 진짜 TS로 확인했다. 세 사례(services 없음·services가 글자·sandbox.id가 수) 모두 던진 세션 앞의 세션만 남았다.
 - 읽지 못한 것을 "있다"로 세지 않는 쪽이라 열리는 쪽으로 틀리지는 않는다. 다만 파일 하나(손상·옛 형식)가 뒤 세션을 모두 숨기는 것은 사용자에게 보이지 않는 가용성 문제다.
 
-### 남은 일(별도 이슈 거리)
+### 고친 것(#1510)
 
-- 그 세션만 건너뛰고(`historyError` 처리처럼) 복구를 이어 가거나, 던진 세션을 알린다. Rust 쪽 엔진은 Node의 동작과 맞춰 둔 것이라 둘을 함께 바꿔야 벡터가 같다.
+- 복구가 세션마다 저장 모양(`storedShapeError`)을 먼저 확인한다: `snapshot.id`·`sandbox.id`·`savedAt`이 글자, `snapshot.services`·`snapshot.checkpoints`가 배열. 틀리면 그 세션만 표에 올리지 않고 세션 폴더와 까닭을 로그로 남긴 뒤 다음 세션으로 간다. 기본값으로 채워 "있다"로 올리지 않고, 저장 파일은 고치지도 지우지도 않으며, 틀린 파일의 id로 샌드박스·터미널을 치우지도 않는다.
+- 확인을 지나서도 한 세션이 예상 밖으로 던지면(`recoverOne`) 그 세션만 건너뛰고 세션 폴더와 오류를 로그에 남긴다. 뒤 세션의 복구는 이어진다.
+- Rust 읽기 엔진 모델도 같은 확인으로 건너뛴다(`SkipReason::Malformed`). `Recovery.aborted`는 지웠다.
 
-## 360. 세션 하나의 `snapshot.checkpoints`가 없으면 세션 목록 전체가 거절된다 — 조사만 했고 고치지 않았다
+### 남은 일
+
+- 건너뛴 세션은 로그에만 남고 화면에는 나오지 않는다. 사용자가 파일 하나가 읽히지 않음을 알 방법은 아직 없다(화면에 알릴지는 따로 정한다).
+- 재지 않은 것: 실제 서버를 띄워 `GET /api/sessions`로 확인하지 않았다(임시 폴더의 시험과 벡터로만 확인).
+
+## 360. 세션 하나의 `snapshot.checkpoints`가 없으면 세션 목록 전체가 거절된다 — 복구가 틀린 세션을 올리지 않도록 고쳤다(#1510)
 
 ### 현상
 
-- `listSessions`의 요약(`summarize`)이 `snapshot.checkpoints.length`를 읽는다. 저장 파일의 `checkpoints`가 없거나 `null`이면 `TypeError`로 던져 `GET /api/sessions` 전체가 오류가 된다. 정렬의 `b.updatedAt.localeCompare`도 `savedAt`이 글자가 아닌 세션이 둘 이상 있으면 던질 수 있다(벡터 사례에서 던졌다).
+- `listSessions`의 요약(`summarize`)이 `snapshot.checkpoints.length`를 읽는다. 저장 파일의 `checkpoints`가 없거나 `null`이면 `TypeError`로 던져 `GET /api/sessions` 전체가 오류가 됐다. 정렬의 `b.updatedAt.localeCompare`도 `savedAt`이 글자가 아닌 세션이 둘 이상 있으면 던질 수 있었다(벡터 사례에서 던졌다).
 
 ### 조사
 
 - 읽기 엔진 모델의 벡터(ADR-254)로 진짜 TS에서 확인했다(`Cannot read properties of undefined (reading 'length')`). 보관 세션의 스냅샷은 저장 파일 그대로라 형식 검사(`readSessions`)가 `checkpoints`를 보지 않는다.
-- Rust 쪽 엔진은 같은 입력에서 `ReadError::NodeThrows`로 거절한다(Node와 맞췄다).
 
-### 남은 일(별도 이슈 거리)
+### 고친 것(#1510)
 
-- 요약이 `checkpoints`·`savedAt`의 모양을 확인하고, 틀린 세션은 그 세션만 건너뛰거나 기본값으로 읽는다.
+- 359와 같은 모양 확인이 `checkpoints`(배열)와 `savedAt`(글자)도 본다. 틀린 세션은 복구가 표에 올리지 않으므로 목록의 `summarize`와 정렬은 그 세션을 만나지 않는다(요약·정렬 코드는 바꾸지 않았다. 살아 있는 세션은 엔진이 만든 스냅샷이라 모양이 맞다).
+- Rust 쪽은 `ReadError::NodeThrows`를 지웠다. `checkpoints`·`updatedAt`이 틀린 항목이 표에 들어오는 길(살아 있는 세션)은 확인하지 않으므로 `Unknown`으로 거절하는 자리만 남겼다.
+- 부수 효과: `savedAt`이 글자가 아닌 세션이 하나뿐이어도 이제 건너뛴다(전에는 하나뿐이면 목록에 그대로 나왔다).
+
+### 남은 일
+
+- 359와 같다(건너뛴 세션을 화면에 알리는 일).
+

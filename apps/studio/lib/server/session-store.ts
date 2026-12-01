@@ -163,6 +163,27 @@ export async function readSessions(root: string): Promise<PersistedSession[]> {
   return (await readStoredSessions(root)).flatMap((stored) => (stored.historyError ? [] : [{ ...stored.data, history: stored.record.history() }]));
 }
 
+/**
+ * 저장 파일 하나의 모양이 복구·목록이 읽는 자리에 맞는지 본다. 틀리면 까닭을, 맞으면 없음을 돌려준다(#1510).
+ * 형식 검사(`readSessions`)가 보지 않는 것을 본다: 아래 값이 틀리면 복구(`recover`·`archivedSnapshot`·`planRecovery`)나 목록(`summarize`·정렬)이 던져,
+ * 뒤 세션의 복구가 멈추거나 `GET /api/sessions` 전체가 오류가 됐다.
+ * 기본값으로 채우지 않는다: 틀린 세션은 "있다"로 보이지 않고, 부르는 쪽이 그 세션만 건너뛴다. 저장 파일은 그대로 둔다
+ */
+export function storedShapeError(data: PersistedBody): string | undefined {
+  const { snapshot, sandbox, savedAt } = data as unknown as { snapshot?: Record<string, unknown> | null; sandbox?: Record<string, unknown> | null; savedAt?: unknown };
+  // 글자 id만 세션 표의 주소로 쓴다(수 등은 맵 키로 올라가 목록·되감기·삭제 주소와 어긋난다)
+  if (typeof snapshot?.id !== 'string') return 'snapshot.id가 글자가 아닙니다';
+  // `archivedSnapshot`의 `services.map`
+  if (!Array.isArray(snapshot.services)) return 'snapshot.services가 배열이 아닙니다';
+  // 목록 요약의 `checkpoints.length`
+  if (!Array.isArray(snapshot.checkpoints)) return 'snapshot.checkpoints가 배열이 아닙니다';
+  // 복구 판정(`planRecovery`)이 글자 검사로 던진다. 이 값으로 컨테이너를 지우므로 틀린 파일의 값은 믿지 않는다
+  if (typeof sandbox?.id !== 'string') return 'sandbox.id가 글자가 아닙니다';
+  // 목록 정렬의 `localeCompare`
+  if (typeof savedAt !== 'string') return 'savedAt이 글자가 아닙니다';
+  return undefined;
+}
+
 /** 신호 0은 보내지 않고 권한과 존재만 확인한다. 다른 사용자의 프로세스(EPERM)도 살아 있는 것으로 본다 */
 export function isProcessAlive(pid: number): boolean {
   try {
