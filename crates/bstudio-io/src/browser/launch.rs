@@ -278,11 +278,6 @@ impl BrowserProcess {
         let _ = self.child.wait().await;
         self.reaped = true;
     }
-
-    /// 이미 끝났는가(거두지는 않는다)
-    pub fn has_exited(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(Some(_)))
-    }
 }
 
 impl Drop for BrowserProcess {

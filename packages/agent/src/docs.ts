@@ -43,8 +43,6 @@ export function adrFilePath(number: number, title: string): string {
   return native.docsAdrFilePath(number, title);
 }
 
-export const TROUBLESHOOTING_LOG_PATH = 'docs/TROUBLESHOOTING-LOG.md';
-export const ROADMAP_TRADEOFFS_PATH = 'docs/ROADMAP-TRADEOFFS.md';
 export const DOCS_README_PATH = 'docs/README.md';
 
 // ---------------------------------------------------------------------------
@@ -88,8 +86,6 @@ export function appendRoadmapTradeoffEntry(existing: string | undefined, entry: 
   return native.docsAppendEntry('roadmap-tradeoff', existing, entry);
 }
 
-export const VERIFICATION_LOG_PATH = 'docs/VERIFICATION-LOG.md';
-export const EXPERIMENT_LOG_PATH = 'docs/EXPERIMENT-LOG.md';
 
 /**
  * 검증 기록 항목 하나(VERIFICATION-LOG.md에 이어 붙일 조각). "성능이 좋아졌다" 같은 측정 없는 문장 대신

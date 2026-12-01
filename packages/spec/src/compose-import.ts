@@ -25,24 +25,6 @@ export type InfraEngine =
   | 'mailpit'
   | 'localstack';
 
-/** 엔진별 컨테이너 기본 포트. 연결 문자열을 만들 때 쓰는 추측값이라, compose가 다른 포트로 리스너를 열면 틀릴 수 있다 */
-export const ENGINE_DEFAULT_PORT: Record<InfraEngine, number> = {
-  postgres: 5432,
-  mysql: 3306,
-  mariadb: 3306,
-  redis: 6379,
-  valkey: 6379,
-  kafka: 9092,
-  zookeeper: 2181,
-  rabbitmq: 5672,
-  mongodb: 27017,
-  elasticsearch: 9200,
-  opensearch: 9200,
-  minio: 9000,
-  mailpit: 1025,
-  localstack: 4566,
-};
-
 /**
  * `quay.io/minio/minio:RELEASE...` → `minio`, `apache/kafka:3.8.0` → `kafka` 식으로 이미지 이름에서 엔진을 알아낸다.
  * 경로 조각(`/`)부터 나눈 뒤 마지막 조각에서 태그를 떼어낸다 — 태그부터 떼면 `localhost:5000/postgres:16`처럼
@@ -99,16 +81,6 @@ export interface ComposeImportResult {
 /** compose YAML 텍스트를 읽고 잘 알려진 인프라 이미지를 쓰는 서비스만 골라낸다. 파싱에 실패하면 빈 결과를 돌려준다(호출자가 원본을 보여줄 수 있게 던지지 않는다) */
 export function importSupportingServices(composeText: string, sourceFile: string): ComposeImportResult {
   return decodeNative<ComposeImportResult>(native.composeImportSupportingServices(composeText, sourceFile));
-}
-
-/** compose·studio.yaml 서비스 이름 규칙(소문자로 시작, 소문자·숫자·-)에 맞춘다 */
-export function sanitizeServiceName(value: string): string {
-  return native.composeSanitizeServiceName(value);
-}
-
-/** SQL 식별자 규칙에 맞춘다(POSTGRES_DB·POSTGRES_USER 기본값을 만들 때 쓴다) */
-export function sanitizeSqlIdentifier(value: string): string {
-  return native.composeSanitizeSqlIdentifier(value);
 }
 
 /** compose에서 못 찾았지만 앱 의존성으로 보아 postgres가 필요해 보일 때 새로 제안하는 서비스 하나(project당 하나만 제안한다) */

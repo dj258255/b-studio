@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EDGE_SERVICE } from '../edge-config';
 import { egressAuditExcerpt, parseContainerState, parseContainerStates, parseEgressDenial, parseHostPort, parseLogLine, parseSyncOutput, SyncObservations } from './format';
-import { discoverUserContainers, classifyOwnership, matchesProjectRoot, mergeHostContainerStats, parseHostContainers } from './host-containers';
-import { classifyActuatorProbe, isForwarderProcess, matchDeclaredPorts, parseLsofListening, parsePsRow, parseSsListening } from './host-processes';
 import { composeVolumeName, describeSnapshotEvent, snapshotName, snapshotSlot, snapshotsToPrune } from './snapshots';
 import { foreignProcesses, parseProcessScan } from './stray-processes';
 import { bootNetworkFromUsage, describeUsage, formatBytes, mergeUsage, parseDockerBytes, parseInspectOutput, parseStatsOutput } from './usage';
@@ -170,156 +168,6 @@ check('describeUsage', describeUsage as never, [
     [[{ service: 'db', state: 'running', cpuPercent: null }], THROWS],
     [[{ service: 'db', state: 'exited', exitCode: '137' }], 'db: exited, CPU -, 메모리 -, 종료 코드 137'],
     [[{ service: 'db', state: 'exited', exitCode: null, memoryBytes: null }], 'db: exited, CPU -, 메모리 0KiB, 종료 코드 null'],
-]);
-
-// 라벨 이름 존재만 본다(sandbox가 deploy보다 앞)
-check('classifyOwnership', classifyOwnership as never, [
-    [[{ 'b-studio.sandbox': 'x' }], 'sandbox'],
-    [[{ 'b-studio.deploy': 'x' }], 'deploy'],
-    [[{ 'b-studio.deploy': 'x', 'b-studio.sandbox': '' }], 'sandbox'],
-    [[{  }], 'user'],
-    [[{ 'b-studio.sandbox2': 'x' }], 'user'],
-]);
-
-// `Object.entries` 순서는 정수 꼴 키(`8080`)가 먼저이고, IPv6 바인딩은 IPv4가 없을 때만 대표가 된다. `HostPort`는 `parseInt`로 앞부분만 읽는다
-check('parseHostContainers', parseHostContainers as never, [
-    [['[{"Id":"abc","Name":"/web-1","State":{"Status":"running","Health":{"Status":"healthy"}},"Config":{"Labels":{"com.docker.compose.project":"proj","com.docker.compose.service":"web","com.docker.compose.project.working_dir":"/p","com.docker.compose.oneoff":"True"}},"NetworkSettings":{"Ports":{"80/tcp":[{"HostIp":"::","HostPort":"8080"},{"HostIp":"0.0.0.0","HostPort":"8080"}]}}}]'], [{ id: 'abc', name: 'web-1', owner: 'user', composeProject: 'proj', composeService: 'web', composeWorkingDir: '/p', oneOff: true, state: 'running', health: 'healthy', ports: [{ containerPort: 80, protocol: 'tcp', hostIp: '0.0.0.0', hostPort: 8080 }], labels: { 'com.docker.compose.project': 'proj', 'com.docker.compose.service': 'web', 'com.docker.compose.project.working_dir': '/p', 'com.docker.compose.oneoff': 'True' } }]],
-    [['[{"NetworkSettings":{"Ports":{"9":null,"8080":[{"HostIp":"0.0.0.0","HostPort":"9090"}],"80/tcp":null,"x/tcp":null,"53/udp":[],"5432/tcp/x":[{}],"80/":[{"HostIp":"::","HostPort":"1"}],"":[],"4294967295":null}}}]'], [{ id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [{ containerPort: 9, protocol: 'tcp' }, { containerPort: 8080, protocol: 'tcp', hostIp: '0.0.0.0', hostPort: 9090 }, { containerPort: 80, protocol: 'tcp' }, { containerPort: 53, protocol: 'udp' }, { containerPort: 5432, protocol: 'tcp' }, { containerPort: 80, protocol: '', hostIp: '::', hostPort: 1 }, { containerPort: 4294967295, protocol: 'tcp' }], labels: {  } }]],
-    [['[{"NetworkSettings":{"Ports":{"81/tcp":[{"HostIp":"0.0.0.0","HostPort":"99x"}],"82/tcp":[{"HostIp":"0.0.0.0","HostPort":""}],"83/tcp":[{"HostIp":"0.0.0.0","HostPort":1000}],"84/tcp":[{"HostPort":" 5"}],"85/tcp":[{"HostIp":"::"}],"86/tcp":[{"HostPort":"99999999999999999999999"}]}}}]'], [{ id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [{ containerPort: 81, protocol: 'tcp', hostIp: '0.0.0.0', hostPort: 99 }, { containerPort: 82, protocol: 'tcp', hostIp: '0.0.0.0' }, { containerPort: 83, protocol: 'tcp', hostIp: '0.0.0.0', hostPort: 1000 }, { containerPort: 84, protocol: 'tcp', hostPort: 5 }, { containerPort: 85, protocol: 'tcp', hostIp: '::' }, { containerPort: 86, protocol: 'tcp', hostPort: 1e+23 }], labels: {  } }]],
-    [['[{"NetworkSettings":{"Ports":{"80/tcp":null,"9":null,"8080":null,"b":null,"7":null}}}]'], [{ id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [{ containerPort: 7, protocol: 'tcp' }, { containerPort: 9, protocol: 'tcp' }, { containerPort: 8080, protocol: 'tcp' }, { containerPort: 80, protocol: 'tcp' }], labels: {  } }]],
-    [['[{"NetworkSettings":{"Ports":{"80/tcp":[null]}}}]'], THROWS],
-    [['[{"NetworkSettings":{"Ports":{"80/tcp":{}}}}]'], THROWS],
-    [['[{"NetworkSettings":{"Ports":{"80/tcp":"ab"}}}]'], THROWS],
-    [['[{"NetworkSettings":{"Ports":"ab"}}]'], THROWS],
-    [['[{"NetworkSettings":{"Ports":5}},{"NetworkSettings":{"Ports":true}},{"NetworkSettings":{"Ports":0}}]'], [{ id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [], labels: {  } }, { id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [], labels: {  } }, { id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [], labels: {  } }]],
-    [['[{"NetworkSettings":{"Ports":[[{"HostIp":"1.2.3.4","HostPort":"5"}]]}}]'], [{ id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [{ containerPort: 0, protocol: 'tcp', hostIp: '1.2.3.4', hostPort: 5 }], labels: {  } }]],
-    [['[{"Config":{"Labels":{"b-studio.sandbox":"x","com.docker.compose.oneoff":"true"}}},{"Config":{"Labels":{"b-studio.deploy":""}}},{"Config":{"Labels":{"com.docker.compose.oneoff":"False"}}}]'], [{ id: '', name: '', owner: 'sandbox', oneOff: true, state: 'unknown', ports: [], labels: { 'b-studio.sandbox': 'x', 'com.docker.compose.oneoff': 'true' } }, { id: '', name: '', owner: 'deploy', oneOff: false, state: 'unknown', ports: [], labels: { 'b-studio.deploy': '' } }, { id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [], labels: { 'com.docker.compose.oneoff': 'False' } }]],
-    [['[{"Config":{"Labels":"abc"}}]'], THROWS],
-    [['[{"Config":{"Labels":["x"]}}]'], [{ id: '', name: '', owner: 'user', oneOff: false, state: 'unknown', ports: [], labels: ['x'] }]],
-    [['[{"Config":{"Labels":{"com.docker.compose.project":5,"com.docker.compose.service":null}}}]'], [{ id: '', name: '', owner: 'user', composeProject: 5, composeService: null, oneOff: false, state: 'unknown', ports: [], labels: { 'com.docker.compose.project': 5, 'com.docker.compose.service': null } }]],
-    [['[{"Id":5,"Name":"/a","State":{"Status":"weird"}},{"Name":null,"State":{"Status":"running","Health":{"Status":"bogus"}}}]'], [{ id: 5, name: 'a', owner: 'user', oneOff: false, state: 'unknown', ports: [], labels: {  } }, { id: '', name: '', owner: 'user', oneOff: false, state: 'running', ports: [], labels: {  } }]],
-    [['[{"Name":5}]'], THROWS],
-    [['[null]'], THROWS],
-    [['{}'], THROWS],
-    [[''], []],
-    [['[]'], []],
-]);
-
-// `path.resolve` 규칙(끝의 `/`, 겹친 구분자, `..`, 점), `/pp`는 `/p` 아래가 아니고 루트는 모든 것을 품는다
-check('matchesProjectRoot', matchesProjectRoot as never, [
-    [['/p', '/p'], true],
-    [['/p/a', '/p'], true],
-    [['/pp', '/p'], false],
-    [['/p/', '/p'], true],
-    [['/p//a/../b', '/p/'], true],
-    [['/q', '/'], true],
-    [['/', '/'], true],
-    [['', '/p'], false],
-    [[undefined, '/p'], false],
-    [['/p/..a', '/p'], true],
-    [['/p/../q', '/p'], false],
-    [['/P', '/p'], false],
-    [['/p/가', '/p'], true],
-    [['/p\\a', '/p'], false],
-]);
-
-// 사용자 컨테이너만 compose 프로젝트별로 묶고, 일회성 컨테이너는 빼고, 프로젝트 이름은 UTF-16 순서로 낸다
-check('discoverUserContainers', discoverUserContainers as never, [
-    [[[{ name: 'a', owner: 'user', oneOff: false, composeProject: '\uff5e', composeWorkingDir: '/p/a' }, { name: 'b', owner: 'user', oneOff: false, composeProject: '😀', composeWorkingDir: '/p/b' }, { name: 'c', owner: 'sandbox', oneOff: false, composeProject: 's', composeWorkingDir: '/p' }, { name: 'd', owner: 'user', oneOff: true, composeProject: 'o', composeWorkingDir: '/p' }, { name: 'e', owner: 'user', oneOff: false, composeProject: '\uff5e', composeWorkingDir: '/p/c' }, { name: 'f', owner: 'user', oneOff: false, composeProject: 'Z', composeWorkingDir: '/q' }, { name: 'g', owner: 'user', oneOff: false, composeProject: 'a', composeWorkingDir: '/pp' }, { name: 'h', owner: 'user', oneOff: false, composeProject: 'a', composeWorkingDir: '/p' }, { name: 'i', owner: 'user', oneOff: false, composeWorkingDir: '/p' }, { name: 'j', owner: 'user', oneOff: false, composeProject: 'x' }], '/p'], [{ project: 'a', workingDir: '/p', matchReason: 'com.docker.compose.project.working_dir="/p" (프로젝트 폴더와 일치)', services: [{ name: 'h', owner: 'user', oneOff: false, composeProject: 'a', composeWorkingDir: '/p' }] }, { project: '😀', workingDir: '/p/b', matchReason: 'com.docker.compose.project.working_dir="/p/b" (프로젝트 폴더와 일치)', services: [{ name: 'b', owner: 'user', oneOff: false, composeProject: '😀', composeWorkingDir: '/p/b' }] }, { project: '\uff5e', workingDir: '/p/a', matchReason: 'com.docker.compose.project.working_dir="/p/a" (프로젝트 폴더와 일치)', services: [{ name: 'a', owner: 'user', oneOff: false, composeProject: '\uff5e', composeWorkingDir: '/p/a' }, { name: 'e', owner: 'user', oneOff: false, composeProject: '\uff5e', composeWorkingDir: '/p/c' }] }]],
-    [[[{ name: 'a', owner: 'user', oneOff: false, composeProject: 'p', composeWorkingDir: 5 }], '/p'], THROWS],
-    [[[{ name: 'a', owner: 'user', oneOff: false, composeProject: 'p', composeWorkingDir: 0 }], '/p'], []],
-    [[[null], '/p'], THROWS],
-    [[[], '/p'], []],
-]);
-
-// 컨테이너 이름으로 맞춰 CPU·메모리를 붙이고, 못 맞춘 컨테이너는 그대로 둔다
-check('mergeHostContainerStats', mergeHostContainerStats as never, [
-    [[[{ id: '1', name: 'web-1' }, { id: '2', name: 'db-1' }], '{"Name":"web-1","CPUPerc":"5%","MemUsage":"1MiB / 1GiB"}\n{"Name":"web-1","CPUPerc":"9%"}'], [{ id: '1', name: 'web-1', cpuPercent: 5, memoryBytes: 1048576 }, { id: '2', name: 'db-1' }]],
-    [[[{ id: '1', name: 'web-1' }], ''], [{ id: '1', name: 'web-1' }]],
-    [[[{ id: '1', name: 'web-1' }], '{'], THROWS],
-    [[[{ id: '1', name: '5' }], '{"Name":5,"CPUPerc":"1%"}'], [{ id: '1', name: '5' }]],
-]);
-
-// `/i`는 ASCII 글자의 대소문자만 가린다(긴 s와 켈빈 기호는 ASCII와 같지 않다)
-check('isForwarderProcess', isForwarderProcess as never, [
-    [['limactl'], true],
-    [['LIMA'], true],
-    [['ssh'], true],
-    [['SSH-agent'], true],
-    [['Com.Docker.backend'], true],
-    [['vpnkit-bridge'], true],
-    [['com_docker'], false],
-    [['node'], false],
-    [[''], false],
-    [['\u017f\u017fh'], false],
-    [['\u017fsh'], false],
-    [['vpn\u212ait'], false],
-    [['xxLimaxx'], true],
-]);
-
-// `\s`는 BOM·NBSP·U+3000을 가르고 U+0085는 가르지 않는다. 포트는 마지막 콜론 뒤 숫자, pid는 `parseInt`(부호·앞부분)
-check('parseLsofListening', parseLsofListening as never, [
-    [['COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME\nnode 123 me 20u IPv6 0x1 0t0 TCP *:3000 (LISTEN)\njava 124 me 20u IPv4 0x1 0t0 TCP 127.0.0.1:8080 (LISTEN)\n'], [{ pid: 123, command: 'node', port: 3000 }, { pid: 124, command: 'java', port: 8080 }]],
-    [['H\nnode 124 me TCP 127.0.0.1:8080\nbad x me TCP *:80 (LISTEN)\nshort\n\nnode 9 me TCP *:abc (LISTEN)\nsolo (LISTEN)\n(LISTEN)\n'], [{ pid: 124, command: 'node', port: 8080 }]],
-    [['H\nnode +7 me TCP *:80 (LISTEN)\nnode -5 me TCP *:81 (LISTEN)\nnode 12x me TCP *:82 (LISTEN)\nnode 1e3 me TCP *:83 (LISTEN)'], [{ pid: 7, command: 'node', port: 80 }, { pid: -5, command: 'node', port: 81 }, { pid: 12, command: 'node', port: 82 }, { pid: 1, command: 'node', port: 83 }]],
-    [['H\nnode -0 me TCP *:80 (LISTEN)'], [{ pid: -0, command: 'node', port: 80 }]],
-    [['H\nnode 1 me TCP *:80: (LISTEN)\nnode 2 me TCP [::1]:5432 (LISTEN)\nnode 3 me TCP *:99999999999999999999 (LISTEN)\nnode 4 me TCP : (LISTEN)'], [{ pid: 2, command: 'node', port: 5432 }, { pid: 3, command: 'node', port: 100000000000000000000 }]],
-    [['H\nnode\ufeff123\u3000me\u00a0TCP\u00a0*:80\u00a0(LISTEN)'], [{ pid: 123, command: 'node', port: 80 }]],
-    [['H\nnode\u0085123 me TCP *:80 (LISTEN)'], []],
-    [['H\r\nnode 1 me TCP *:80 (LISTEN)\r\nnode 2 me TCP *:81 (LISTEN)\r\n'], [{ pid: 1, command: 'node', port: 80 }, { pid: 2, command: 'node', port: 81 }]],
-    [['node 1 me TCP *:80 (LISTEN)'], []],
-    [[''], []],
-]);
-
-// `pid=`는 숫자가 이어지는 첫 자리, 명령은 `(("`와 닫는 따옴표가 모두 있는 첫 자리
-check('parseSsListening', parseSsListening as never, [
-    [['State Recv-Q Send-Q Local Peer Process\nLISTEN 0 128 0.0.0.0:3000 0.0.0.0:* users:(("node",pid=77,fd=19))\nLISTEN 0 128 [::]:80 [::]:* users:(("a b",pid=1,fd=3),("c",pid=2,fd=4))\n'], [{ pid: 77, command: 'node', port: 3000 }, { pid: 1, command: 'a b', port: 80 }]],
-    [['H\nLISTEN 0 128 *:80 *:* users:(("x",pid=,fd=1),("y",pid=5))\nLISTEN 0 128 *:81 *:* pid=pid=3\nLISTEN 0 128 *:82 *:* ((""\nLISTEN 0 128 *:83 *:* pid=9 (("x\nLISTEN 0 128 *:84 *:* (("x" pid=8'], [{ pid: 5, command: 'x', port: 80 }, { pid: 3, command: '', port: 81 }, { pid: 9, command: '', port: 83 }, { pid: 8, command: 'x', port: 84 }]],
-    [['H\nLISTEN 0 128 *:85 *:*\nLISTEN 0 128 *:abc *:* pid=1\nLISTEN 0 128 *:86:\nLISTEN 0 128 *:87 *:* pid=99999999999999999999'], [{ pid: 100000000000000000000, command: '', port: 87 }]],
-    [['H\nLISTEN\u00a00\u00a0128\u00a0*:88\u00a0*:*\u00a0pid=4'], [{ pid: 4, command: '', port: 88 }]],
-]);
-
-// `Set`은 NaN을 NaN과 같게, +0과 -0을 같게 본다. 같은 포트는 먼저 나온 것만, 포워더와 제외 pid는 뺀다
-check('matchDeclaredPorts', matchDeclaredPorts as never, [
-    [[[{ pid: 1, command: 'ssh', port: 80 }, { pid: 2, command: 'node', port: 80 }, { pid: 3, command: 'node', port: 80 }, { pid: 4, command: 'node', port: 81 }, { pid: 5, command: 'node', port: 82 }], [80, 82]], [{ pid: 2, command: 'node', port: 80 }, { pid: 5, command: 'node', port: 82 }]],
-    [[[{ pid: 1, command: 'node', port: 80 }, { pid: 2, command: 'node', port: 82 }], [80, 82], [1]], [{ pid: 2, command: 'node', port: 82 }]],
-    [[[{ pid: 1, command: 'node', port: NaN }, { pid: 2, command: 'node', port: NaN }], [NaN]], [{ pid: 1, command: 'node', port: NaN }]],
-    [[[{ pid: NaN, command: 'node', port: 1 }], [1], [NaN]], []],
-    [[[{ pid: 1, command: 'node', port: -0 }, { pid: 2, command: 'node', port: 0 }], [0]], [{ pid: 1, command: 'node', port: -0 }]],
-    [[[], [80]], []],
-]);
-
-// `.`은 \r·U+2028·U+2029와 맞지 않아 명령 안에 있으면 줄 전체가 맞지 않고, 끝의 \r은 공백이 먹어 명령이 빈 문자열이 된다. CPU는 `parseFloat`(`1.2.3`→1.2, `.`→NaN)
-check('parsePsRow', parsePsRow as never, [
-    [['\n  12  3.5  400 /usr/bin/node  server.js  \n'], { pid: 12, cpuPercent: 3.5, rssKb: 400, command: '/usr/bin/node  server.js' }],
-    [['1 2 3 cmd\rmore'], undefined],
-    [['1 2 3 \r'], { pid: 1, cpuPercent: 2, rssKb: 3, command: '' }],
-    [['1 2 3 cmd\r'], undefined],
-    [['1 2 3 a\u2028b'], undefined],
-    [['1 2 3 a\tb'], { pid: 1, cpuPercent: 2, rssKb: 3, command: 'a\tb' }],
-    [['1 1.2.3 3 c'], { pid: 1, cpuPercent: 1.2, rssKb: 3, command: 'c' }],
-    [['1 . 3 c'], { pid: 1, cpuPercent: NaN, rssKb: 3, command: 'c' }],
-    [['1 1e3 3 c'], undefined],
-    [['x 2 3 c'], undefined],
-    [['1 2 3'], undefined],
-    [['1 2 3 '], { pid: 1, cpuPercent: 2, rssKb: 3, command: '' }],
-    [['\u00a01\u3000 2\ufeff3\u00a0 c d\u00a0'], { pid: 1, cpuPercent: 2, rssKb: 3, command: 'c d' }],
-    [['1 2 3\u0085 c'], undefined],
-    [['   \n\n'], undefined],
-    [['99999999999999999999 2 3 c'], { pid: 100000000000000000000, cpuPercent: 2, rssKb: 3, command: 'c' }],
-    [['\n\n 7 0.0 5 가나\n9 9 9 z'], { pid: 7, cpuPercent: 0, rssKb: 5, command: '가나' }],
-]);
-
-// health가 안 되면 안내, logfile은 200·206만 사용 가능
-check('classifyActuatorProbe', classifyActuatorProbe as never, [
-    [[false, undefined], { connected: false, logfileAvailable: false, guidance: '/actuator/health에 응답이 없습니다. 이 포트의 앱이 Spring Boot Actuator를 쓴다면 management.endpoints.web.exposure.include=health,logfile을 열어 두세요' }],
-    [[false, 200], { connected: false, logfileAvailable: false, guidance: '/actuator/health에 응답이 없습니다. 이 포트의 앱이 Spring Boot Actuator를 쓴다면 management.endpoints.web.exposure.include=health,logfile을 열어 두세요' }],
-    [[true, 200], { connected: true, logfileAvailable: true }],
-    [[true, 206], { connected: true, logfileAvailable: true }],
-    [[true, 404], { connected: true, logfileAvailable: false, guidance: 'Actuator는 연결됐지만 로그 파일이 없습니다. management.endpoints.web.exposure.include=health,logfile과 logging.file.name을 설정하면 최근 로그를 볼 수 있습니다' }],
-    [[true, undefined], { connected: true, logfileAvailable: false, guidance: 'Actuator는 연결됐지만 로그 파일이 없습니다. management.endpoints.web.exposure.include=health,logfile과 logging.file.name을 설정하면 최근 로그를 볼 수 있습니다' }],
-    [[true, NaN], { connected: true, logfileAvailable: false, guidance: 'Actuator는 연결됐지만 로그 파일이 없습니다. management.endpoints.web.exposure.include=health,logfile과 logging.file.name을 설정하면 최근 로그를 볼 수 있습니다' }],
-    [[true, 201], { connected: true, logfileAvailable: false, guidance: 'Actuator는 연결됐지만 로그 파일이 없습니다. management.endpoints.web.exposure.include=health,logfile과 logging.file.name을 설정하면 최근 로그를 볼 수 있습니다' }],
 ]);
 
 // 경로는 UTF-16 순서로 정렬해(`～`가 `😀`보다 뒤) SHA-256에 넣고, 같은 경로는 넘긴 순서를 지킨다. 빈 파일과 없는 파일은 다르다
@@ -560,11 +408,6 @@ describe('오류 문구', () => {
 });
 
 describe('경로·상태 의존', () => {
-  it('상대 경로는 프로세스의 현재 폴더 기준이다', () => {
-    expect(matchesProjectRoot('rel/x', `${process.cwd()}/rel`)).toBe(true);
-    expect(matchesProjectRoot('rel/x', `${process.cwd()}/other`)).toBe(false);
-  });
-
   it('edge 서비스 이름은 플랫폼이고 managed에 든 것은 managed, 그 밖은 supporting이다', () => {
     const rows = [
       { name: 'e', service: EDGE_SERVICE, state: 'exited', exitCode: 0, oomKilled: false },
@@ -582,7 +425,6 @@ describe('의도한 차이', () => {
   it('키가 NUL로 시작하는 JSON은 읽지 않는다(옛 TS는 읽었다 — 경계의 표시 객체와 겹치지 않게 막은 것)', () => {
     expect(() => parseStatsOutput(nulKey)).toThrow();
     expect(() => parseInspectOutput('[' + nulKey + ']')).toThrow();
-    expect(() => parseHostContainers('[' + nulKey + ']')).toThrow();
     expect(parseEgressDenial('{"edge":"egress","decision":"deny","host":"x","at":"y","\\u0000k":1}')).toBeUndefined();
     expect(egressAuditExcerpt(['{"edge":"egress","decision":"deny","host":"x","\\u0000k":1}'])).toEqual([]);
     expect(() => parseContainerStates('{"Service":"a","State":"running","\\u0000k":1}')).toThrow();

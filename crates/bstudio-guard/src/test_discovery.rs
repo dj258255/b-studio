@@ -188,11 +188,6 @@ impl DiscoveredFile {
         }
         out
     }
-
-    /// 최상위 스위트의 개수(시험용)
-    pub fn root_count(&self) -> usize {
-        self.roots.len()
-    }
 }
 
 // ── 요구사항 id

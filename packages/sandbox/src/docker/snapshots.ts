@@ -1,10 +1,6 @@
 import { encodeNative, native } from '../native';
 import type { SnapshotEvent } from '../types';
 
-/** 스냅샷 볼륨에 붙이는 라벨. 정리할 때 이 라벨로 찾는다 */
-export const SNAPSHOT_LABEL = 'b-studio.snapshot';
-/** 복사가 끝까지 끝난 스냅샷에만 남기는 표시 파일. 중간에 끊긴 스냅샷으로 시작하지 않게 한다 */
-export const SNAPSHOT_MARKER = '.b-studio-snapshot-complete';
 /** 같은 자리(프로젝트·서비스·볼륨)에 남길 스냅샷 수. lockfile을 바꾸고 되돌리는 경우를 위해 하나 더 둔다 */
 export const SNAPSHOTS_TO_KEEP = 2;
 
