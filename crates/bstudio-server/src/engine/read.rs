@@ -187,3 +187,72 @@ impl Engine {
 pub fn to_json(values: &[JsValue]) -> String {
     json_out::stringify(&JsValue::Arr(values.to_vec()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::json_out::canonical_text;
+    use super::*;
+    use bstudio_session::SessionRecord;
+
+    fn live(id: &str, project: &str, updated_at: &str, logs: &[&str], history: &[&str]) -> Entry {
+        let snapshot = parse_encoded(&format!(r#"{{"id":"{id}","projectId":"{project}","status":"ready","mode":"demo","owner":"dev","services":[],"checkpoints":[1],"repository":{{"b":1}}}}"#)).ok().unwrap();
+        let mut record = SessionRecord::new(true);
+        for event in history.iter().chain(logs) {
+            record.push((*event).to_owned()).unwrap();
+        }
+        Entry::live(snapshot, record, updated_at.to_owned()).unwrap()
+    }
+
+    #[test]
+    fn 살아_있는_세션이_먼저이고_같은_시각이면_넣은_순서가_남는다() {
+        let mut engine = Engine::new();
+        assert!(engine.insert_live(live("a", "p", "2026-01-01", &[], &[])));
+        assert!(engine.insert_live(live("b", "p", "2026-01-02", &[], &[])));
+        assert!(engine.insert_live(live("c", "p", "2026-01-01", &[], &[])));
+        let ids: Vec<String> = engine.list().unwrap().iter().map(|row| row.prop("id").and_then(JsValue::as_str).unwrap().to_owned()).collect();
+        assert_eq!(ids, ["b", "a", "c"]);
+    }
+
+    #[test]
+    fn 같은_id는_넣지_않는다() {
+        let mut engine = Engine::new();
+        assert!(engine.insert_live(live("a", "p", "2026-01-01", &[], &[])));
+        assert!(!engine.insert_live(live("a", "p", "2026-01-02", &[], &[])));
+        assert_eq!(engine.len(), 1);
+    }
+
+    #[test]
+    fn 살아_있는_세션의_되감기는_기록_다음에_로그를_보내고_끝에_스냅샷을_맞춘다() {
+        let mut engine = Engine::new();
+        engine.insert_live(live("a", "p", "2026-01-01", &[r#"{"type":"log","text":"로그"}"#], &[r#"{"type":"notice","n":1}"#, r#"{"type":"notice","n":2}"#]));
+        let events = engine.replay("a").unwrap();
+        let types: Vec<String> = events.iter().map(|text| canonical_text(text).unwrap()).collect();
+        assert_eq!(types.len(), 5);
+        assert!(types[0].contains(r#""type":"snapshot""#));
+        assert!(types[1].contains(r#""n":1"#) && types[2].contains(r#""n":2"#));
+        assert!(types[3].contains(r#""type":"log""#));
+        assert_eq!(types[4], r#"{"checkpoints":[1],"repository":{"b":1},"type":"snapshot_sync"}"#);
+        assert_eq!(engine.replay("없다"), Err(ReplayError::NotFound));
+    }
+
+    #[test]
+    fn limit은_유한하고_0보다_클_때만_쓴다() {
+        let mut engine = Engine::new();
+        for n in 0..25 {
+            assert!(engine.insert_live(live(&format!("s{n:02}"), "p", &format!("2026-01-{:02}", n + 1), &[], &[])));
+        }
+        let count = |limit: Option<&str>| engine.list_recent(ListQuery { project_id: Some("p"), limit }).unwrap().len();
+        assert_eq!(count(None), 20);
+        assert_eq!(count(Some("3")), 3);
+        assert_eq!(count(Some("2.9")), 2);
+        assert_eq!(count(Some("0")), 20);
+        assert_eq!(count(Some("-1")), 20);
+        assert_eq!(count(Some("abc")), 20);
+        assert_eq!(count(Some("Infinity")), 20);
+        assert_eq!(count(Some("1e1")), 10);
+        assert_eq!(count(Some("1000")), 25);
+        // 프로젝트 id가 빈 글자면 거르지 않는다
+        assert_eq!(engine.list_recent(ListQuery { project_id: Some(""), limit: Some("1") }).unwrap().len(), 25);
+        assert_eq!(engine.list_recent(ListQuery { project_id: Some("other"), limit: None }).unwrap().len(), 0);
+    }
+}

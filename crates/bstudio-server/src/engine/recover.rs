@@ -157,3 +157,74 @@ impl Engine {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stored(dir: &std::path::Path, name: &str, pid: i64, status: &str) {
+        let file = bstudio_session::store::session_file(&dir.join(name));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let id = name.rsplit('-').next().unwrap();
+        let text = format!(
+            r#"{{"version":1,"savedAt":"2026-01-01","owner":{{"pid":{pid}}},"snapshot":{{"id":"{id}","workDir":"/w","status":"{status}","services":[]}},"history":[{{"type":"run_started","runId":"r","request":"x"}}],"sandbox":{{"id":"studio-orders-abcdef","provider":"local-docker"}}}}"#
+        );
+        std::fs::write(file, text).unwrap();
+    }
+
+    #[test]
+    fn 주인이_살아_있으면_건드리지_않고_치울_것에도_올리지_않는다() {
+        let dir = tempfile::tempdir().unwrap();
+        stored(dir.path(), "orders-aaaa0001", 100, "ready");
+        stored(dir.path(), "orders-aaaa0002", 200, "ready");
+        stored(dir.path(), "orders-aaaa0003", 100, "stopped");
+        let alive = |pid: f64| pid == 100.0;
+        let mut engine = Engine::new();
+        let report = engine.recover_dir(dir.path(), &RecoverEnv { self_pid: 7.0, owner_alive: &alive });
+        let ids: Vec<&str> = engine.entries().map(Entry::id).collect();
+        assert_eq!(ids, ["aaaa0002"]);
+        assert_eq!(report.skipped.len(), 2);
+        assert!(report.skipped.iter().all(|skipped| skipped.reason == SkipReason::OwnerAlive(100.0)));
+        assert_eq!(report.cleanups.len(), 1);
+        assert!(report.cleanups[0].sandbox && report.cleanups[0].terminal && report.cleanups[0].sandbox_id_ok);
+        assert_eq!(report.cleanups[0].provider.as_deref(), Some("local-docker"));
+    }
+
+    #[test]
+    fn 이_프로세스가_주인이면_살아_있어도_복구한다() {
+        let dir = tempfile::tempdir().unwrap();
+        stored(dir.path(), "orders-aaaa0001", 7, "ready");
+        let alive = |_: f64| true;
+        let mut engine = Engine::new();
+        let report = engine.recover_dir(dir.path(), &RecoverEnv { self_pid: 7.0, owner_alive: &alive });
+        assert_eq!(report.archived, 1);
+        assert!(report.skipped.is_empty());
+    }
+
+    #[test]
+    fn 멈춘_세션은_터미널을_치우지_않고_idle은_샌드박스만_건너뛴다() {
+        let dir = tempfile::tempdir().unwrap();
+        stored(dir.path(), "orders-aaaa0001", 100, "stopped");
+        stored(dir.path(), "orders-aaaa0002", 100, "idle");
+        let alive = |_: f64| false;
+        let mut engine = Engine::new();
+        let report = engine.recover_dir(dir.path(), &RecoverEnv { self_pid: 7.0, owner_alive: &alive });
+        assert_eq!(report.archived, 2);
+        assert_eq!(report.cleanups.len(), 1);
+        assert_eq!(report.cleanups[0].session_id, "aaaa0002");
+        assert!(!report.cleanups[0].sandbox && report.cleanups[0].terminal);
+    }
+
+    #[test]
+    fn 복구는_디스크를_바꾸지_않는다() {
+        let dir = tempfile::tempdir().unwrap();
+        stored(dir.path(), "orders-aaaa0001", 100, "ready");
+        let file = bstudio_session::store::session_file(&dir.path().join("orders-aaaa0001"));
+        let before = std::fs::read(&file).unwrap();
+        let alive = |_: f64| false;
+        Engine::new().recover_dir(dir.path(), &RecoverEnv { self_pid: 7.0, owner_alive: &alive });
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+        let names: Vec<_> = std::fs::read_dir(file.parent().unwrap()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names.len(), 1);
+    }
+}
