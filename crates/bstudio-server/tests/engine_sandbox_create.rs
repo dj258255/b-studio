@@ -511,9 +511,11 @@ fn 복사본_자리는_링크를_따라가지_않고_바뀐_자리에는_쓰지_
     assert!(sync_asset_copies(&slots, root.join("assets").join(id).to_str().unwrap(), &bad).unwrap_err().contains("올바르지 않습니다"));
     let outside_decl = [dir_asset("tests/e2e", &[("other/x.txt", "x")])];
     assert!(sync_asset_copies(&slots, root.join("assets").join(id).to_str().unwrap(), &outside_decl).unwrap_err().contains("선언 경로 밖"));
-    // 자리 자체가 바뀌었다(지우고 다시 만들었다): 고치지 않고 멈춘다
-    std::fs::remove_dir_all(&dir).unwrap();
+    // 자리 자체가 바뀌었다(다른 폴더가 그 이름을 차지했다): 고치지 않고 멈춘다.
+    // 원래 폴더를 지우지 않고 옆으로 옮겨 둔다: 지우고 다시 만들면 리눅스 파일 시스템은 같은 inode 번호를 다시 쓸 수 있어 이 확인(dev·ino)이 알아채지 못한다(트러블슈팅 382)
+    std::fs::rename(&dir, format!("{dir}.moved")).unwrap();
     std::fs::create_dir(&dir).unwrap();
+    assert_ne!(std::fs::metadata(&dir).unwrap().ino(), before, "새 폴더의 inode가 옛 폴더와 같으면 이 시험이 아무것도 확인하지 않습니다");
     let error = sync_asset_copies(&slots, root.join("assets").join(id).to_str().unwrap(), &second).unwrap_err();
     assert!(error.contains("자리가 바뀌었습니다"), "{error}");
 
