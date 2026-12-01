@@ -203,6 +203,15 @@ describe('세션 쿠키 저장과 재사용', () => {
     expect(loadStoredSession(configDir, origin).session).toBeUndefined();
   });
 
+  it('실행 도중 401이어도 그 사이 다른 곳에서 새로 저장한 로그인은 지우지 않는다', async () => {
+    const result = await connectRemote(origin, deps());
+    if ('error' in result) throw new Error(result.error);
+    saveStoredSession(configDir, origin, { cookie: 'b_studio_session=newer.login' });
+    studio.sessionUsers.clear();
+    await expect(result.client.agents()).rejects.toMatchObject({ status: 401 });
+    expect(loadStoredSession(configDir, origin).session?.cookie).toBe('b_studio_session=newer.login');
+  });
+
   it('만료 시각이 지난 저장 항목은 쓰지 않고 로그인한다', async () => {
     saveStoredSession(configDir, origin, { cookie: 'b_studio_session=stale.value', expiresAt: Date.now() - 1000 });
     const result = await connectRemote(origin, deps());

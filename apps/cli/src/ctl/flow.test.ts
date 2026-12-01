@@ -344,6 +344,21 @@ describe('붙기와 인증', () => {
   });
 });
 
+describe('스크립트 제어도 desk와 같은 로그인 코드를 쓴다', () => {
+  it('로그인 요청이 302로 다른 곳을 가리키면 따라가지 않고 7로 실패한다', async () => {
+    studio.options.redirectTo = 'http://127.0.0.1:9/steal';
+    const error = await connectStudio({ B_STUDIO_URL: `http://127.0.0.1:${studio.port}`, B_STUDIO_USER: 'beomsu', B_STUDIO_TOKEN: 'secret-token' }, {}).catch((caught: unknown) => caught as { code: number; message: string });
+    expect(error).toMatchObject({ code: EXIT.unreachable });
+    expect(String((error as { message: string }).message)).toContain('다른 주소');
+  });
+
+  it('서버가 이름이 다른 쿠키를 주면 쓰지 않고 7로 실패한다', async () => {
+    studio.options.auth = { users: { beomsu: 'secret-token' } };
+    studio.options.loginSetCookie = ['other=abc; Path=/'];
+    await expect(connectStudio({ B_STUDIO_URL: `http://127.0.0.1:${studio.port}`, B_STUDIO_USER: 'beomsu', B_STUDIO_TOKEN: 'secret-token' }, {})).rejects.toMatchObject({ code: EXIT.unreachable });
+  });
+});
+
 describe('사용법', () => {
   it('stop은 --session 없이는 이 진입점이 아니다(스튜디오 끄기와 겹치지 않는다)', async () => {
     expect((await run(['stop'])).code).toBe(EXIT.usage);

@@ -136,7 +136,7 @@ describe('읽기: 쓰지 않고 까닭을 알리는 경우', () => {
     chmodSync(remote, 0o700);
     const loaded = loadStoredSession(dir, A);
     expect(loaded.session).toBeUndefined();
-    expect(loaded.warnings.length).toBe(1);
+    expect(loaded.warnings.join(' ')).toContain('일반 파일이 아니라서');
   });
 
   it('파일 권한이 0600보다 넓으면 쓰지 않는다', () => {
@@ -190,6 +190,8 @@ describe('읽기: 쓰지 않고 까닭을 알리는 경우', () => {
     expect(loadStoredSession(dir, A).session?.cookie).toBe(COOKIE);
     expect(loadStoredSession(dir, B).session).toBeUndefined();
     expect(loadStoredSession(dir, 'http://d.example').session).toBeUndefined();
+    // 정리되지 않은 출처 키는 같은 글자로 물어도 나오지 않는다
+    expect(loadStoredSession(dir, 'http://c.example/path').session).toBeUndefined();
     expect(loadStoredSession(dir, A).warnings.join(' ')).toContain('깨진 항목');
   });
 
