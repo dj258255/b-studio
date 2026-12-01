@@ -1,0 +1,4606 @@
+{
+ "cases": [
+  {
+   "name": "indent-2-trailing-newline",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "indent-2-no-trailing-newline",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "indent-4",
+   "config": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-1\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "indent-tab",
+   "config": "{\n\t\"numStartups\": 3,\n\t\"theme\": \"dark\",\n\t\"projects\": {\n\t\t\"/elsewhere/other\": {\n\t\t\t\"hasTrustDialogAccepted\": true,\n\t\t\t\"allowedTools\": []\n\t\t},\n\t\t\"<BASE>/src\": {\n\t\t\t\"hasTrustDialogAccepted\": true\n\t\t}\n\t}\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n\t\"numStartups\": 3,\n\t\"theme\": \"dark\",\n\t\"projects\": {\n\t\t\"/elsewhere/other\": {\n\t\t\t\"hasTrustDialogAccepted\": true,\n\t\t\t\"allowedTools\": []\n\t\t},\n\t\t\"<BASE>/src\": {\n\t\t\t\"hasTrustDialogAccepted\": true\n\t\t},\n\t\t\"<BASE>/sessions/a-1\": {\n\t\t\t\"hasTrustDialogAccepted\": true\n\t\t}\n\t}\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "indent-mixed-space-tab",
+   "config": "{\n \t\"numStartups\": 3,\n \t\"theme\": \"dark\",\n \t\"projects\": {\n \t \t\"/elsewhere/other\": {\n \t \t \t\"hasTrustDialogAccepted\": true,\n \t \t \t\"allowedTools\": []\n \t \t},\n \t \t\"<BASE>/src\": {\n \t \t \t\"hasTrustDialogAccepted\": true\n \t \t}\n \t}\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n \t\"numStartups\": 3,\n \t\"theme\": \"dark\",\n \t\"projects\": {\n \t \t\"/elsewhere/other\": {\n \t \t \t\"hasTrustDialogAccepted\": true,\n \t \t \t\"allowedTools\": []\n \t \t},\n \t \t\"<BASE>/src\": {\n \t \t \t\"hasTrustDialogAccepted\": true\n \t \t},\n \t \t\"<BASE>/sessions/a-1\": {\n \t \t \t\"hasTrustDialogAccepted\": true\n \t \t}\n \t}\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "indent-10",
+   "config": "{\n          \"numStartups\": 3,\n          \"theme\": \"dark\",\n          \"projects\": {\n                    \"/elsewhere/other\": {\n                              \"hasTrustDialogAccepted\": true,\n                              \"allowedTools\": []\n                    },\n                    \"<BASE>/src\": {\n                              \"hasTrustDialogAccepted\": true\n                    }\n          }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n          \"numStartups\": 3,\n          \"theme\": \"dark\",\n          \"projects\": {\n                    \"/elsewhere/other\": {\n                              \"hasTrustDialogAccepted\": true,\n                              \"allowedTools\": []\n                    },\n                    \"<BASE>/src\": {\n                              \"hasTrustDialogAccepted\": true\n                    },\n                    \"<BASE>/sessions/a-1\": {\n                              \"hasTrustDialogAccepted\": true\n                    }\n          }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "indent-11-truncated-by-stringify",
+   "config": "{\n           \"projects\": {}\n}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\n           \"projects\": {}\n}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one-line",
+   "config": "{\"numStartups\":3,\"theme\":\"dark\",\"projects\":{\"/elsewhere/other\":{\"hasTrustDialogAccepted\":true,\"allowedTools\":[]},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"numStartups\":3,\"theme\":\"dark\",\"projects\":{\"/elsewhere/other\":{\"hasTrustDialogAccepted\":true,\"allowedTools\":[]},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true},\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one-line-trailing-newline",
+   "config": "{\"numStartups\":3,\"theme\":\"dark\",\"projects\":{\"/elsewhere/other\":{\"hasTrustDialogAccepted\":true,\"allowedTools\":[]},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"numStartups\":3,\"theme\":\"dark\",\"projects\":{\"/elsewhere/other\":{\"hasTrustDialogAccepted\":true,\"allowedTools\":[]},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "crlf-indent-2",
+   "config": "{\r\n  \"numStartups\": 3,\r\n  \"theme\": \"dark\",\r\n  \"projects\": {\r\n    \"/elsewhere/other\": {\r\n      \"hasTrustDialogAccepted\": true,\r\n      \"allowedTools\": []\r\n    },\r\n    \"<BASE>/src\": {\r\n      \"hasTrustDialogAccepted\": true\r\n    }\r\n  }\r\n}\r\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\r\n  \"numStartups\": 3,\r\n  \"theme\": \"dark\",\r\n  \"projects\": {\r\n    \"/elsewhere/other\": {\r\n      \"hasTrustDialogAccepted\": true,\r\n      \"allowedTools\": []\r\n    },\r\n    \"<BASE>/src\": {\r\n      \"hasTrustDialogAccepted\": true\r\n    },\r\n    \"<BASE>/sessions/a-1\": {\r\n      \"hasTrustDialogAccepted\": true\r\n    }\r\n  }\r\n}\r\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "crlf-no-trailing",
+   "config": "{\r\n  \"numStartups\": 3,\r\n  \"theme\": \"dark\",\r\n  \"projects\": {\r\n    \"/elsewhere/other\": {\r\n      \"hasTrustDialogAccepted\": true,\r\n      \"allowedTools\": []\r\n    },\r\n    \"<BASE>/src\": {\r\n      \"hasTrustDialogAccepted\": true\r\n    }\r\n  }\r\n}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\r\n  \"numStartups\": 3,\r\n  \"theme\": \"dark\",\r\n  \"projects\": {\r\n    \"/elsewhere/other\": {\r\n      \"hasTrustDialogAccepted\": true,\r\n      \"allowedTools\": []\r\n    },\r\n    \"<BASE>/src\": {\r\n      \"hasTrustDialogAccepted\": true\r\n    },\r\n    \"<BASE>/sessions/a-1\": {\r\n      \"hasTrustDialogAccepted\": true\r\n    }\r\n  }\r\n}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "mixed-newlines-refused",
+   "config": "{\r\n  \"projects\": {\n    \"<BASE>/src\": {\"hasTrustDialogAccepted\": true}\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\r\n  \"projects\": {\n    \"<BASE>/src\": {\"hasTrustDialogAccepted\": true}\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "pretty-then-compact-inner-refused",
+   "config": "{\n  \"projects\": {\"<BASE>/src\": {\"hasTrustDialogAccepted\": true}}\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"projects\": {\"<BASE>/src\": {\"hasTrustDialogAccepted\": true}}\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "projects-first-key",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  },\n  \"numStartups\": 1\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  },\n  \"numStartups\": 1\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "projects-missing-created-at-end",
+   "config": "{\n  \"numStartups\": 1,\n  \"theme\": \"dark\"\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 1,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "projects-empty-object",
+   "config": "{\n  \"projects\": {}\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "projects-empty-object-one-line",
+   "config": "{\"projects\":{}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "empty-object-config",
+   "config": "{}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "empty-object-config-newline",
+   "config": "{}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "entry-exists-false-flipped-in-place",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"allowedTools\": [\n        \"x\"\n      ],\n      \"hasTrustDialogAccepted\": false,\n      \"z\": 1\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"allowedTools\": [\n        \"x\"\n      ],\n      \"hasTrustDialogAccepted\": true,\n      \"z\": 1\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "entry-exists-without-field-appended",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"allowedTools\": [\n        \"x\"\n      ]\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"allowedTools\": [\n        \"x\"\n      ],\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "entry-exists-empty-object",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {}\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "entry-already-trusted-unchanged",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true,\n      \"k\": 1\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": false,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true,\n      \"k\": 1\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "entry-field-string-true-replaced",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": \"true\"\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "entry-is-array-replaced",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": [\n      1,\n      2\n    ]\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "entry-is-null-replaced",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": null\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "entry-is-string-replaced",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": \"x\"\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "other-projects-with-many-fields",
+   "config": "{\n  \"projects\": {\n    \"/a\": {\n      \"hasTrustDialogAccepted\": true,\n      \"history\": [\n        {\n          \"display\": \"한글\",\n          \"pastedContents\": {}\n        }\n      ],\n      \"mcpServers\": {}\n    },\n    \"/b\": {\n      \"hasTrustDialogAccepted\": false\n    }\n  },\n  \"other\": [\n    1,\n    2,\n    {\n      \"x\": null\n    }\n  ]\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"/a\": {\n      \"hasTrustDialogAccepted\": true,\n      \"history\": [\n        {\n          \"display\": \"한글\",\n          \"pastedContents\": {}\n        }\n      ],\n      \"mcpServers\": {}\n    },\n    \"/b\": {\n      \"hasTrustDialogAccepted\": false\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  },\n  \"other\": [\n    1,\n    2,\n    {\n      \"x\": null\n    }\n  ]\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "integer-like-project-keys-ordered",
+   "config": "{\n  \"projects\": {\n    \"1\": {},\n    \"20\": {},\n    \"b\": {}\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"1\": {},\n    \"20\": {},\n    \"b\": {},\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "integer-like-project-keys-unordered-refused",
+   "config": "{\n  \"projects\": {\n    \"b\": {},\n    \"1\": {}\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"projects\": {\n    \"b\": {},\n    \"1\": {}\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two-folders-in-a-row",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "trust",
+     "folder": "sessions/a-2"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-2\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "same-folder-twice-second-unchanged",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-missing",
+   "config": null,
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 읽지 못했습니다(없으면 만들지 않습니다)",
+     "missing": true,
+     "file": null,
+     "files": []
+    }
+   ]
+  },
+  {
+   "name": "config-empty-file",
+   "config": "",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)이 올바른 JSON이 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-whitespace-only",
+   "config": "  \n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)이 올바른 JSON이 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "  \n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-broken-json",
+   "config": "{\"projects\": ",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)이 올바른 JSON이 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\": ",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-trailing-comma",
+   "config": "{\"projects\": {},}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)이 올바른 JSON이 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\": {},}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-single-quotes",
+   "config": "{'projects': {}}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)이 올바른 JSON이 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "{'projects': {}}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-bom",
+   "config": "﻿{\"projects\":{}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)이 올바른 JSON이 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "﻿{\"projects\":{}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-top-level-array",
+   "config": "[]\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)의 최상위가 객체가 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "[]\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-top-level-null",
+   "config": "null\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)의 최상위가 객체가 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "null\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-top-level-string",
+   "config": "\"x\"\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)의 최상위가 객체가 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "\"x\"\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "config-top-level-number",
+   "config": "1\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)의 최상위가 객체가 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "1\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "projects-is-array",
+   "config": "{\"projects\":[]}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)의 projects가 객체가 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":[]}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "projects-is-null",
+   "config": "{\"projects\":null}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)의 projects가 객체가 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":null}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "projects-is-string",
+   "config": "{\"projects\":\"x\"}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)의 projects가 객체가 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":\"x\"}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "duplicate-top-level-key-refused",
+   "config": "{\n  \"a\": 1,\n  \"a\": 2,\n  \"projects\": {}\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"a\": 1,\n  \"a\": 2,\n  \"projects\": {}\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "duplicate-project-key-refused",
+   "config": "{\n  \"projects\": {\n    \"/x\": {},\n    \"/x\": {}\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"projects\": {\n    \"/x\": {},\n    \"/x\": {}\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "key-escaped-unicode-refused",
+   "config": "{\"projects\":{},\"\\u00e9\":1}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"\\u00e9\":1}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unicode-raw-ok",
+   "config": "{\n  \"projects\": {\n    \"/한글/😀/é\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  },\n  \"name\": \"é😀 \"\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"projects\": {\n    \"/한글/😀/é\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  },\n  \"name\": \"é😀 \"\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "escapes-control-chars-ok",
+   "config": "{\"projects\":{},\"s\":\"a\\n\\t\\b\\f\\r\\\"\\\\\\u0001\\u001f\"}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"s\":\"a\\n\\t\\b\\f\\r\\\"\\\\\\u0001\\u001f\"}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "escape-slash-refused",
+   "config": "{\"projects\":{},\"s\":\"a\\/b\"}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"s\":\"a\\/b\"}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "lone-surrogate-escaped-ok",
+   "config": "{\"projects\":{},\"s\":\"a\\ud800b\",\"t\":\"\\udc00\"}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"s\":\"a\\ud800b\",\"t\":\"\\udc00\"}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "valid-surrogate-pair-escaped-refused",
+   "config": "{\"projects\":{},\"s\":\"\\ud83d\\ude00\"}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"s\":\"\\ud83d\\ude00\"}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "private-use-chars-ok",
+   "config": "{\"projects\":{},\"s\":\"\"}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"s\":\"\"}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nul-char-key-ok",
+   "config": "{\"projects\":{},\"\\u0000k\":1}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"\\u0000k\":1}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-integer-ok",
+   "config": "{\"projects\":{},\"n\":100,\"m\":-5,\"z\":0}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"n\":100,\"m\":-5,\"z\":0}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-fraction-ok",
+   "config": "{\"projects\":{},\"n\":0.1,\"i\":123456789.123,\"k\":1e+21,\"j\":1e-7,\"h\":-2.5}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"n\":0.1,\"i\":123456789.123,\"k\":1e+21,\"j\":1e-7,\"h\":-2.5}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-exponent-without-plus-refused",
+   "config": "{\"projects\":{},\"m\":1.5e300}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"m\":1.5e300}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-trailing-zero-refused",
+   "config": "{\"projects\":{},\"n\":1.0}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"n\":1.0}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-big-int-refused",
+   "config": "{\"projects\":{},\"n\":12345678901234567890}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"n\":12345678901234567890}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-exponent-form-refused",
+   "config": "{\"projects\":{},\"n\":1E5}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"n\":1E5}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-negative-zero-refused",
+   "config": "{\"projects\":{},\"n\":-0}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"n\":-0}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-infinity-refused",
+   "config": "{\"projects\":{},\"n\":1e999}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"n\":1e999}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-max-safe-ok",
+   "config": "{\"projects\":{},\"n\":9007199254740991}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"n\":9007199254740991}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number-above-max-safe-refused",
+   "config": "{\"projects\":{},\"m\":9007199254740993}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":{},\"m\":9007199254740993}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "proto-key-ok",
+   "config": "{\"projects\":{},\"__proto__\":{\"x\":1}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"__proto__\":{\"x\":1}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nested-deep-ok",
+   "config": "{\"projects\":{},\"d\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"projects\":{\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}},\"d\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "whitespace-variants-refused",
+   "config": "{\"projects\" : {}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\" : {}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-outside-root",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "세션 폴더 루트 밖의 경로라 신뢰를 적지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-is-root",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "세션 폴더 루트 밖의 경로라 신뢰를 적지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-missing",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/nope"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "세션 폴더를 확인하지 못했습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-is-file",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions"
+    ],
+    "files": {
+     "sessions/file": "x"
+    }
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/file"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "폴더가 아니라 신뢰를 적지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-dotdot-escapes",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1/../../src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "세션 폴더 루트 밖의 경로라 신뢰를 적지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-dotdot-stays-inside-different-spelling",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-2/../a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-is-symlink-inside-root",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/real"
+    ],
+    "links": {
+     "sessions/link": "<BASE>/sessions/real"
+    }
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/link"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "경로 글자가 실제 폴더와 달라(링크 또는 대소문자) 신뢰를 적지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-is-symlink-to-outside",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions",
+     "elsewhere"
+    ],
+    "links": {
+     "sessions/out": "<BASE>/elsewhere"
+    }
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/out"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "세션 폴더 루트 밖을 가리키는 경로(링크)라 신뢰를 적지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-below-symlinked-parent",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions",
+     "sessions/real/child"
+    ],
+    "links": {
+     "sessions/ln": "<BASE>/sessions/real"
+    }
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/ln/child"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "경로 글자가 실제 폴더와 달라(링크 또는 대소문자) 신뢰를 적지 않았습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-nested-inside-root",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1/work"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1/work"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1/work\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-trailing-slash",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1/"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-name-with-space-and-korean",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/한글 폴더"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/한글 폴더"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/한글 폴더\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "folder-empty-string",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": ""
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": false,
+     "reason": "폴더 경로가 비어 있습니다",
+     "missing": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-trusted-exact",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-trusted-via-git-root-parent",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/repo\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "repo/pkg/app"
+    ],
+    "git": [
+     "repo"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "repo/pkg/app"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/repo\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-subfolder-trusted-but-repo-root-is-not-needed",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/repo/pkg/app\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "repo/pkg/app"
+    ],
+    "git": [
+     "repo"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "repo/pkg/app"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/repo/pkg/app\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-parent-trusted-but-not-a-repo-is-not-enough",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/plain\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "plain/sub"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "plain/sub"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/plain\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-parent-outside-repo-trusted-is-not-enough",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/outer\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "outer/repo/pkg"
+    ],
+    "git": [
+     "outer/repo"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "outer/repo/pkg"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/outer\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-nearest-repo-only",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/outer\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "outer/inner/pkg"
+    ],
+    "git": [
+     "outer",
+     "outer/inner"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "outer/inner/pkg"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/outer\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-git-is-a-file",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/repo\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "repo/pkg"
+    ],
+    "files": {
+     "repo/.git": "gitdir: x\n"
+    }
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "repo/pkg"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/repo\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-not-trusted-no-entry",
+   "config": "{\n  \"projects\": {\n    \"/elsewhere\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"/elsewhere\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-field-false",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": false\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": false\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-field-string-true",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": \"true\"\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": \"true\"\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-field-one",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": 1\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": 1\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-entry-is-array",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": [\n      true\n    ]\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": [\n      true\n    ]\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-key-trailing-slash-is-not-a-match",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src/\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src/\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-key-parent-with-dotdot-is-not-a-match",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/sessions/../src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/sessions/../src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-config-missing",
+   "config": null,
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 읽지 못해 원본을 믿었는지 알 수 없습니다",
+     "missing": true,
+     "notTrusted": false,
+     "file": null,
+     "files": []
+    }
+   ]
+  },
+  {
+   "name": "source-config-broken",
+   "config": "{\"projects\":",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 읽지 못해 원본을 믿었는지 알 수 없습니다",
+     "missing": false,
+     "notTrusted": false,
+     "file": "{\"projects\":",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-config-array",
+   "config": "[]",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "[]",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-projects-missing",
+   "config": "{}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-projects-array",
+   "config": "{\"projects\":[]}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\"projects\":[]}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-duplicate-key-last-wins-true",
+   "config": "{\"projects\":{\"<BASE>/src\":{\"hasTrustDialogAccepted\":false},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": true,
+     "file": "{\"projects\":{\"<BASE>/src\":{\"hasTrustDialogAccepted\":false},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-duplicate-key-last-wins-false",
+   "config": "{\"projects\":{\"<BASE>/src\":{\"hasTrustDialogAccepted\":true},\"<BASE>/src\":{\"hasTrustDialogAccepted\":false}}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\"projects\":{\"<BASE>/src\":{\"hasTrustDialogAccepted\":true},\"<BASE>/src\":{\"hasTrustDialogAccepted\":false}}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-duplicate-field-last-wins",
+   "config": "{\"projects\":{\"<BASE>/src\":{\"hasTrustDialogAccepted\":true,\"hasTrustDialogAccepted\":false}}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\"projects\":{\"<BASE>/src\":{\"hasTrustDialogAccepted\":true,\"hasTrustDialogAccepted\":false}}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-not-reserializable-still-readable",
+   "config": "{ \"projects\" :{\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}, \"n\": 1.0 }",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "src"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": true,
+     "file": "{ \"projects\" :{\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}, \"n\": 1.0 }",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-folder-missing",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "nope"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 확인하지 못해 신뢰를 적지 않았습니다",
+     "missing": false,
+     "notTrusted": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-symlinked-source-uses-real-path",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "git": [
+     "src"
+    ],
+    "links": {
+     "srclink": "<BASE>/src"
+    }
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "srclink"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "source-symlink-key-is-not-a-match",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/srclink\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "git": [
+     "src"
+    ],
+    "links": {
+     "srclink": "<BASE>/src"
+    }
+   },
+   "steps": [
+    {
+     "op": "source",
+     "path": "srclink"
+    }
+   ],
+   "expected": [
+    {
+     "op": "source",
+     "trusted": false,
+     "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)",
+     "missing": false,
+     "notTrusted": true,
+     "file": "{\n  \"projects\": {\n    \"<BASE>/srclink\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "trust-then-untrust-restores-with-projects-created",
+   "config": "{\n  \"numStartups\": 1\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 1,\n  \"projects\": {\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 1,\n  \"projects\": {}\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "trust-then-untrust-keeps-other-projects",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "trust",
+     "folder": "sessions/a-2"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-2\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-2\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "trust-then-untrust-all-three",
+   "config": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "trust",
+     "folder": "sessions/a-2"
+    },
+    {
+     "op": "trust",
+     "folder": "sessions/a-3"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-2"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-3"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-1\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-1\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-2\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-1\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-2\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-3\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-2\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-3\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        },\n        \"<BASE>/sessions/a-3\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n    \"numStartups\": 3,\n    \"theme\": \"dark\",\n    \"projects\": {\n        \"/elsewhere/other\": {\n            \"hasTrustDialogAccepted\": true,\n            \"allowedTools\": []\n        },\n        \"<BASE>/src\": {\n            \"hasTrustDialogAccepted\": true\n        }\n    }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "untrust-never-trusted-is-unchanged",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "untrust-config-missing",
+   "config": null,
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "untrust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 읽지 못했습니다(없으면 만들지 않습니다)",
+     "missing": true,
+     "file": null,
+     "files": []
+    }
+   ]
+  },
+  {
+   "name": "untrust-config-broken",
+   "config": "{\"projects\":",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "untrust",
+     "ok": false,
+     "reason": "claude 설정 파일(<BASE>/home/.claude.json)이 올바른 JSON이 아니라 고치지 않았습니다",
+     "missing": false,
+     "file": "{\"projects\":",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "untrust-twice-second-unchanged",
+   "config": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": false,
+     "file": "{\n  \"numStartups\": 3,\n  \"theme\": \"dark\",\n  \"projects\": {\n    \"/elsewhere/other\": {\n      \"hasTrustDialogAccepted\": true,\n      \"allowedTools\": []\n    },\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "untrust-tab-indent-one-line-crlf-mix",
+   "config": "{\n\t\"numStartups\": 3,\n\t\"theme\": \"dark\",\n\t\"projects\": {\n\t\t\"/elsewhere/other\": {\n\t\t\t\"hasTrustDialogAccepted\": true,\n\t\t\t\"allowedTools\": []\n\t\t},\n\t\t\"<BASE>/src\": {\n\t\t\t\"hasTrustDialogAccepted\": true\n\t\t}\n\t}\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n\t\"numStartups\": 3,\n\t\"theme\": \"dark\",\n\t\"projects\": {\n\t\t\"/elsewhere/other\": {\n\t\t\t\"hasTrustDialogAccepted\": true,\n\t\t\t\"allowedTools\": []\n\t\t},\n\t\t\"<BASE>/src\": {\n\t\t\t\"hasTrustDialogAccepted\": true\n\t\t},\n\t\t\"<BASE>/sessions/a-1\": {\n\t\t\t\"hasTrustDialogAccepted\": true\n\t\t}\n\t}\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": true,
+     "file": "{\n\t\"numStartups\": 3,\n\t\"theme\": \"dark\",\n\t\"projects\": {\n\t\t\"/elsewhere/other\": {\n\t\t\t\"hasTrustDialogAccepted\": true,\n\t\t\t\"allowedTools\": []\n\t\t},\n\t\t\"<BASE>/src\": {\n\t\t\t\"hasTrustDialogAccepted\": true\n\t\t}\n\t}\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "untrust-one-line",
+   "config": "{\"numStartups\":3,\"theme\":\"dark\",\"projects\":{\"/elsewhere/other\":{\"hasTrustDialogAccepted\":true,\"allowedTools\":[]},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}}",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-2",
+     "sessions/a-3"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "trust",
+     "folder": "sessions/a-1"
+    },
+    {
+     "op": "untrust",
+     "folder": "sessions/a-1"
+    }
+   ],
+   "expected": [
+    {
+     "op": "trust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"numStartups\":3,\"theme\":\"dark\",\"projects\":{\"/elsewhere/other\":{\"hasTrustDialogAccepted\":true,\"allowedTools\":[]},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true},\"<BASE>/sessions/a-1\":{\"hasTrustDialogAccepted\":true}}}",
+     "files": [
+      ".claude.json"
+     ]
+    },
+    {
+     "op": "untrust",
+     "ok": true,
+     "changed": true,
+     "file": "{\"numStartups\":3,\"theme\":\"dark\",\"projects\":{\"/elsewhere/other\":{\"hasTrustDialogAccepted\":true,\"allowedTools\":[]},\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}}}",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-trusted-source-writes",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": true
+     },
+     "notices": [],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-config-missing-silent",
+   "config": null,
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 읽지 못해 원본을 믿었는지 알 수 없습니다"
+     },
+     "notices": [],
+     "file": null,
+     "files": []
+    }
+   ]
+  },
+  {
+   "name": "record-source-not-trusted-silent",
+   "config": "{\n  \"projects\": {\n    \"/x\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)"
+     },
+     "notices": [],
+     "file": "{\n  \"projects\": {\n    \"/x\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-config-broken-notice",
+   "config": "{\"projects\":",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 읽지 못해 원본을 믿었는지 알 수 없습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 못했습니다. 터미널에서 claude가 폴더 신뢰를 물으면 직접 고르세요 (claude 설정 파일(<BASE>/home/.claude.json)을 읽지 못해 원본을 믿었는지 알 수 없습니다"
+     ],
+     "file": "{\"projects\":",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-config-unwritable-shape-notice",
+   "config": "{ \"projects\":{\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}} }",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 못했습니다. 터미널에서 claude가 폴더 신뢰를 물으면 직접 고르세요 (claude 설정 파일(<BASE>/home/.claude.json)을 같은 꼴로 다시 쓸 수 없어(숫자 정밀도·들여쓰기·이스케이프 등) 다른 값이 바뀔 수 있어 고치지 않았습니다)"
+     ],
+     "file": "{ \"projects\":{\"<BASE>/src\":{\"hasTrustDialogAccepted\":true}} }",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-seeded-writes-nothing",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ],
+     "seeded": true
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "다른 세션에서 이어받은 세션이라(에이전트가 쓴 내용이 섞여 있다) 폴더 신뢰를 적지 않았습니다"
+     },
+     "notices": [],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-monorepo-both-pairs",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/src/pkg\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ],
+      [
+       "sessions/a-1/pkg",
+       "src/pkg"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": true
+     },
+     "notices": [],
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/src/pkg\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1/pkg\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-monorepo-second-source-not-trusted-writes-nothing",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg",
+     "other"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ],
+      [
+       "sessions/a-1/pkg",
+       "other"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "원본 폴더를 claude에서 믿은 적이 없어 세션 폴더에도 신뢰를 적지 않았습니다(원본 폴더에서 claude를 한 번 띄워 믿으면 그 뒤 세션은 묻지 않습니다)"
+     },
+     "notices": [],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-duplicate-work-pairs-dedupe-last-wins",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src/pkg"
+      ],
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": true
+     },
+     "notices": [],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-exec-surface-differs-notice",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ],
+    "files": {
+     "sessions/a-1/.claude/settings.json": "{\"hooks\":{}}",
+     "src/.claude/settings.json": "{}"
+    }
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "세션 폴더의 .claude/settings.json이(가) 원본과 달라 신뢰를 적지 않았습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 않았습니다. 터미널에서 claude가 폴더 신뢰를 물으면 확인하고 고르세요 (세션 폴더의 .claude/settings.json이(가) 원본과 달라 신뢰를 적지 않았습니다)"
+     ],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-exec-surface-same-ok",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ],
+    "files": {
+     "sessions/a-1/.claude/settings.json": "{}",
+     "src/.claude/settings.json": "{}",
+     "sessions/a-1/.mcp.json": "{\"m\":1}",
+     "src/.mcp.json": "{\"m\":1}"
+    }
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": true
+     },
+     "notices": [],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-exec-surface-only-in-source-ok",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ],
+    "files": {
+     "src/.claude/settings.local.json": "{}"
+    }
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": true
+     },
+     "notices": [],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-exec-surface-only-in-work-differs",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ],
+    "files": {
+     "sessions/a-1/.mcp.json": "{}"
+    }
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "세션 폴더의 .mcp.json이(가) 원본과 달라 신뢰를 적지 않았습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 않았습니다. 터미널에서 claude가 폴더 신뢰를 물으면 확인하고 고르세요 (세션 폴더의 .mcp.json이(가) 원본과 달라 신뢰를 적지 않았습니다)"
+     ],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-exec-surface-symlink-differs",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ],
+    "files": {
+     "src/target.json": "{}"
+    },
+    "links": {
+     "sessions/a-1/.mcp.json": "<BASE>/src/target.json"
+    }
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "세션 폴더의 .mcp.json이(가) 원본과 달라 신뢰를 적지 않았습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 않았습니다. 터미널에서 claude가 폴더 신뢰를 물으면 확인하고 고르세요 (세션 폴더의 .mcp.json이(가) 원본과 달라 신뢰를 적지 않았습니다)"
+     ],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-folder-outside-root-fails-with-notice",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "src",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "세션 폴더 루트 밖의 경로라 신뢰를 적지 않았습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 못했습니다. 터미널에서 claude가 폴더 신뢰를 물으면 직접 고르세요 (세션 폴더 루트 밖의 경로라 신뢰를 적지 않았습니다)"
+     ],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-first-pair-written-second-fails",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/elsewhere\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg",
+     "elsewhere"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ],
+      [
+       "elsewhere",
+       "elsewhere"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "세션 폴더 루트 밖의 경로라 신뢰를 적지 않았습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 못했습니다. 터미널에서 claude가 폴더 신뢰를 물으면 직접 고르세요 (세션 폴더 루트 밖의 경로라 신뢰를 적지 않았습니다)"
+     ],
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/elsewhere\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-already-trusted-session-folder",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": true
+     },
+     "notices": [],
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-source-in-parent-repo-root-trusted",
+   "config": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ]
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src/pkg"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": true
+     },
+     "notices": [],
+     "file": "{\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    },\n    \"<BASE>/sessions/a-1\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  }
+ ],
+ "gaps": {
+  "invalidUtf8Rewritten": {
+   "ok": true,
+   "bytesBefore": [
+    255,
+    254
+   ],
+   "containsOriginalBytes": false,
+   "containsReplacementChar": true
+  }
+ }
+}
