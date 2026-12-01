@@ -13,6 +13,7 @@ import type { LiveChangesView } from './changes';
 import type { FolderListingView, FolderProposalView } from './folder';
 import type { DeskPlan } from './plans';
 import type { DeskAccount, DeskAccountLimits, DeskItem, DeskAccountStatus, DeskDocEntry, DeskFleet, DeskFleetCandidate, DeskLoginProgress, DeskLoginStart, DeskOverview, DeskPhonePairing, DeskPhoneView, DeskPreview, DeskProject, DeskProjectStatus, DeskRequirements, DeskRequirementsDraft, DeskRules, DeskRulesView, DeskSpend, DeskStartResult, DeskTerminalMessage, DeskTests } from './types';
+import { isSessionCookiePair } from './remote';
 import type { RecordsReport, RecordsStats } from './records';
 import type { DetailExportPreview, DetailExportResult, DetailSnapshot } from './session-detail';
 
@@ -34,6 +35,8 @@ export interface StudioConnection {
   token: string;
   /** 인증을 켠 서버에 로그인해 받은 세션 쿠키(`이름=값`). 있으면 로컬 토큰 쿠키 대신 싣는다 */
   cookie?: string;
+  /** 로그인한 세션 쿠키를 서버가 401로 거절했을 때 부른다(저장된 로그인을 지우는 데 쓴다) */
+  onUnauthorized?: () => void;
 }
 
 function launchDir(env: Record<string, string | undefined>): string {
@@ -121,7 +124,29 @@ export class StudioClient {
   readonly #inputQueue = new Map<string, Promise<void>>();
 
   constructor(connection: StudioConnection) {
+    // 요청 헤더에 싣는 값이라 이상한 값(줄바꿈·`;` 등)은 쓰지 않고 멈춘다
+    if (connection.cookie !== undefined && !isSessionCookiePair(connection.cookie)) throw new Error('세션 쿠키 값이 올바르지 않아 쓰지 않습니다');
     this.#connection = connection;
+  }
+
+  /**
+   * 요청을 보낸다. 로그인한 서버(쿠키가 있는 연결)에는 리다이렉트를 따라가지 않는다 — 쿠키가 서버가 가리킨 다른 곳으로 가면 안 된다.
+   * 그 서버가 3xx로 답하면 오류이고, 401이면 로그인이 끝난 것이다. 이 컴퓨터의 로컬 토큰 연결은 예전 그대로다
+   */
+  async #fetch(pathname: string, init: RequestInit): Promise<Response> {
+    const remote = this.#connection.cookie !== undefined;
+    const response = await fetch(`${this.#connection.origin}${pathname}`, { ...init, ...(remote ? { redirect: 'manual' as const } : {}) });
+    if (!remote) return response;
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel().catch(() => {});
+      throw new StudioRequestError(`서버가 요청을 다른 주소로 보내려 해서(${response.status}) 따르지 않았습니다`, response.status);
+    }
+    if (response.status === 401) {
+      await response.body?.cancel().catch(() => {});
+      this.#connection.onUnauthorized?.();
+      throw new StudioRequestError('로그인이 끝났습니다. studio desk를 다시 실행해 로그인하세요', 401);
+    }
+    return response;
   }
 
   get origin(): string {
@@ -134,7 +159,7 @@ export class StudioClient {
   }
 
   async #request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', pathname: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-    const response = await fetch(`${this.#connection.origin}${pathname}`, {
+    const response = await this.#fetch(pathname, {
       method,
       headers: { cookie: this.#cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -494,7 +519,7 @@ export class StudioClient {
   async agentsStream(onUpdate: (overview: DeskOverview) => void, signal: AbortSignal): Promise<void> {
     let response: Response;
     try {
-      response = await fetch(`${this.#connection.origin}/api/agents/stream`, {
+      response = await this.#fetch('/api/agents/stream', {
         headers: { cookie: this.#cookie, accept: 'text/event-stream' },
         signal,
       });
@@ -543,7 +568,7 @@ export class StudioClient {
   async stream(ids: readonly string[], onMessage: (id: string, message: DeskTerminalMessage) => void, signal: AbortSignal): Promise<void> {
     let response: Response;
     try {
-      response = await fetch(`${this.#connection.origin}/api/terminals/stream?${new URLSearchParams({ ids: ids.join(',') })}`, {
+      response = await this.#fetch(`/api/terminals/stream?${new URLSearchParams({ ids: ids.join(',') })}`, {
         headers: { cookie: this.#cookie, accept: 'text/event-stream' },
         signal,
       });
@@ -588,7 +613,7 @@ export class StudioClient {
   async sessionEvents(id: string, onEvent: (event: DeskSessionEvent) => void, signal: AbortSignal): Promise<void> {
     let response: Response;
     try {
-      response = await fetch(`${this.#connection.origin}/api/sessions/${encodeURIComponent(id)}/events`, {
+      response = await this.#fetch(`/api/sessions/${encodeURIComponent(id)}/events`, {
         headers: { cookie: this.#cookie, accept: 'text/event-stream' },
         signal,
       });
