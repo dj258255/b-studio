@@ -97,6 +97,16 @@ impl SandboxConfig {
         &self.base_env
     }
 
+    /// 프로세스의 작업 폴더(켜기 모듈이 읽는다, ADR-264)
+    pub(super) fn process_cwd(&self) -> &str {
+        &self.process_cwd
+    }
+
+    /// 에지 스크립트(켜기 모듈이 override를 다시 쓸 때 읽는다, ADR-264)
+    pub(super) fn edge_script(&self) -> &str {
+        &self.edge_script
+    }
+
     /// 세션 터미널을 열 수 있는 서버인가(`sessionTerminalAllowed()`)
     pub fn terminal_allowed(&self) -> bool {
         self.terminal_allowed
@@ -113,7 +123,7 @@ impl SandboxConfig {
 }
 
 /// 만든 샌드박스(`LocalDockerSandbox`가 들고 있는 것). 컨테이너는 없다
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct CreatedSandbox {
     pub id: String,
     /// 저장 파일의 `sandbox.provider`와 같다(`local-docker`)
@@ -127,10 +137,47 @@ pub struct CreatedSandbox {
     compose_path: String,
     /// docker에 넘기는 환경(허용 목록 + 선언한 시크릿)
     docker_env: Vec<(String, String)>,
+    /// 만들 때 시크릿 값을 받았는가(선언과 무관하게 실제로 받은 값). 켜기 모듈은 시크릿을 가리지 않으므로 있으면 켜지 않는다(ADR-264)
+    has_secrets: bool,
+    /// 켜기가 시작됐고 아직 끝까지 돌아오지 않았다. 켜기가 버려지면 참으로 남는다: override에 쓴 포트·마스크와 이 값이 어긋났을 수 있다
+    boot_in_flight: bool,
+}
+
+/// 환경 값(시크릿 포함)은 찍지 않는다. 이름만 찍는다
+impl std::fmt::Debug for CreatedSandbox {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CreatedSandbox")
+            .field("id", &self.id)
+            .field("provider", &self.provider)
+            .field("work_dir", &self.work_dir)
+            .field("override_path", &self.override_path)
+            .field("host_ports", &self.host_ports)
+            .field("git_mask", &self.git_mask)
+            .field("evaluation_assets", &self.evaluation_assets)
+            .field("project_root", &self.project_root)
+            .field("compose_path", &self.compose_path)
+            .field("docker_env_names", &self.docker_env.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>())
+            .field("has_secrets", &self.has_secrets)
+            .field("boot_in_flight", &self.boot_in_flight)
+            .finish()
+    }
 }
 
 impl CreatedSandbox {
-    fn compose_ref(&self, docker_bin: &str) -> ComposeRef {
+    pub(super) fn has_secrets(&self) -> bool {
+        self.has_secrets
+    }
+
+    pub(super) fn boot_in_flight(&self) -> bool {
+        self.boot_in_flight
+    }
+
+    pub(super) fn set_boot_in_flight(&mut self, value: bool) {
+        self.boot_in_flight = value;
+    }
+
+    /// docker를 부를 대상(켜기 모듈이 읽는다, ADR-264)
+    pub(super) fn compose_ref(&self, docker_bin: &str) -> ComposeRef {
         ComposeRef {
             docker_bin: docker_bin.to_owned(),
             env: Some(self.docker_env.clone()),
@@ -150,7 +197,7 @@ pub struct CreateError {
     pub rollback_failures: Vec<String>,
 }
 
-fn error(message: impl Into<String>, detail: Option<&str>, platform: bool) -> CreateError {
+pub(super) fn error(message: impl Into<String>, detail: Option<&str>, platform: bool) -> CreateError {
     let message = message.into();
     let message = match detail.filter(|d| !d.is_empty()) {
         Some(detail) => format!("{message}\n{}", js::trim(detail)),
@@ -208,7 +255,7 @@ fn map_pairs(project: &JsValue, key: &str, value_of: impl Fn(&JsValue) -> JsValu
 }
 
 /// `overrideInputJson`: `{ ...nativeProject(project), sandboxId, edgeScript, hostPorts }`. 값이 없는 필드는 JS의 `undefined`처럼 빠지고, 배열 안의 없는 값은 `null`이다
-fn override_input(project: &JsValue, sandbox_id: &str, edge_script: &str, host_ports: &[(String, u16)]) -> JsValue {
+pub(super) fn override_input(project: &JsValue, sandbox_id: &str, edge_script: &str, host_ports: &[(String, u16)]) -> JsValue {
     let mut out = JsObject::new();
     if let Some(managed) = map_pairs(project, "managed", |service| service.prop("port").cloned().unwrap_or(JsValue::Null)) {
         out.set("managed", managed);
@@ -247,7 +294,7 @@ fn override_input(project: &JsValue, sandbox_id: &str, edge_script: &str, host_p
 }
 
 /// `compose config`를 읽지 못한 결과를 Node의 `loadProblemError`와 같은 글로 바꾼다
-fn load_problem_error(problem: LoadProblem, redact: &Redactor) -> CreateError {
+pub(super) fn load_problem_error(problem: LoadProblem, redact: &Redactor) -> CreateError {
     match problem {
         LoadProblem::ConfigFailed(stderr) => {
             let shown = if js::trim(&stderr).is_empty() { "docker 실행 실패".to_owned() } else { stderr };
@@ -321,6 +368,8 @@ pub async fn create_sandbox(config: &SandboxConfig, project: &JsValue, secrets: 
             project_root: root,
             compose_path,
             docker_env,
+            has_secrets: !secrets.is_empty(),
+            boot_in_flight: false,
         }),
         Err(mut failure) => {
             // 샌드박스를 돌려주지 못하면 destroy도 불리지 않는다. 이 호출이 만든 것만 지운다

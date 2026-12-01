@@ -15,6 +15,7 @@
 //! - `create_run`: 세션 만들기의 성공 길(좁은 대상만, 단계·되돌리기는 `bstudio_session::create::run_create`, ADR-263)
 //! - `workdir`·`workdir_files`: 세션 폴더 만들기와 작업 복사본 준비, 그 되돌리기. `create_run`이 부른다(ADR-259·263)
 //! - `create_reads`·`backend_ready`: 세션 만들기의 읽기만 하는 단계(모델 기본값·서비스 선택·저장소 설명·git 기억·스냅샷·저장 본문)와 `claude auth status` 확인. `create_run`이 부른다(ADR-261·263)
+//! - `sandbox_boot`: 만든 샌드박스를 켜는 모듈(build → up → 준비 확인 → 프로세스 기준선 → stats). 어디에도 잇지 않았다(ADR-264)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
@@ -29,6 +30,7 @@ pub mod projects;
 pub mod read;
 pub mod recover;
 pub mod sandbox_assets;
+pub mod sandbox_boot;
 pub mod sandbox_create;
 pub mod serve;
 pub mod shutdown;
