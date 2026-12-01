@@ -70,6 +70,12 @@ impl SandboxConfig {
         self
     }
 
+    /// 시험용: 평가 자산 복사본의 루트(Node 시험은 `evaluationAssetRoot` 옵션으로 바꾼다)
+    pub fn with_asset_root(mut self, root: &str) -> Self {
+        self.cleanup.asset_root = root.to_owned();
+        self
+    }
+
     pub fn with_config_timeout(mut self, timeout: Duration) -> Self {
         self.config_timeout = timeout;
         self
@@ -81,6 +87,11 @@ impl SandboxConfig {
 
     pub fn asset_root(&self) -> &str {
         &self.cleanup.asset_root
+    }
+
+    /// docker를 띄울 때 넘기는 환경(프로세스의 환경. 종료 정리의 `spawn`이 환경을 물려주는 것과 같다)
+    pub(super) fn base_env(&self) -> &[(String, String)] {
+        &self.base_env
     }
 
     pub fn tmp_dir(&self) -> &str {
