@@ -9,7 +9,6 @@ pub mod checkpoint_local;
 pub mod checkpoint_remote;
 pub mod cli_command;
 pub mod cli_process;
-pub mod cli_runner;
 pub mod container_verify;
 pub mod exec_stream;
 #[cfg(test)]
@@ -35,7 +34,6 @@ pub mod safe_fs;
 pub mod snapshot_io;
 pub mod stream_exec;
 pub mod sync_relay;
-pub mod tool_ledger;
 pub mod up_loop;
 pub mod verify_io;
 pub mod workspace_io;

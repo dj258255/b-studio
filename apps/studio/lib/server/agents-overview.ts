@@ -31,10 +31,10 @@ export type AgentKind = 'session' | 'lane' | 'fleet';
 /** done: 작업 카드 계획이 끝나 자원을 돌려주려고 멈춘 레인(사람이 멈춘 stopped와 가른다, #868) */
 export type AgentState = 'working' | 'idle' | 'booting' | 'dormant' | 'stopped' | 'done' | 'error';
 /** 개입이 필요한 이유. 여러 개면 우선순위가 높은 것 하나만 남긴다 */
-export type AgentAttention = 'question' | 'approval' | 'gate_failed' | 'needs_review' | 'error' | 'budget';
+export type AgentAttention = 'approval' | 'gate_failed' | 'needs_review' | 'error' | 'budget';
 
 /** 개입 필요 우선순위(앞일수록 먼저) */
-export const ATTENTION_PRIORITY: readonly AgentAttention[] = ['question', 'approval', 'gate_failed', 'needs_review', 'error', 'budget'];
+export const ATTENTION_PRIORITY: readonly AgentAttention[] = ['approval', 'gate_failed', 'needs_review', 'error', 'budget'];
 /** 제목은 요청 앞 이 글자 수로 줄인다 */
 export const TITLE_CHARS = 80;
 /** 개입 사유 한 줄은 이 글자 수로 줄인다 */
@@ -621,16 +621,14 @@ function stateOf(row: AgentRow): AgentState {
 }
 
 /**
- * 개입 사유 하나를 고른다(우선순위: question > approval > gate_failed > needs_review > error > budget).
+ * 개입 사유 하나를 고른다(우선순위: approval > gate_failed > needs_review > error > budget).
  * needs_review는 마지막 실행이 done이지만 에이전트가 요청과 확인의 어긋남을 알렸다는 뜻이다(#666).
- * question은 스냅샷의 `pendingQuestion`(되묻기 대기, ADR-056)으로 본다.
  */
 function attentionOf(row: AgentRow): AgentAttention | undefined {
   const snapshot = row.snapshot;
   const recent = row.recent ?? [];
   const finished = lastFinishedRun(recent);
   const candidates: AgentAttention[] = [];
-  if (hasPendingQuestion(snapshot)) candidates.push('question');
   if (row.approval) candidates.push('approval');
   if (finished?.status === 'failed') candidates.push('gate_failed');
   if (finished?.status === 'done' && finished.mismatches?.length) candidates.push('needs_review');
@@ -664,10 +662,6 @@ function oneLine(text: string): string | undefined {
     .find(Boolean);
   if (!line) return undefined;
   return line.length > REASON_CHARS ? `${line.slice(0, REASON_CHARS).trimEnd()}…` : line;
-}
-
-function hasPendingQuestion(snapshot: SessionSnapshot | undefined): boolean {
-  return snapshot?.pendingQuestion !== undefined;
 }
 
 function lastFinishedRun(recent: readonly StudioEvent[]): { runId: string; status: string; mismatches?: RequestMismatch[] } | undefined {

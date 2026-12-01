@@ -139,6 +139,32 @@ describe('세션 저장', () => {
     expect(read).toHaveProperty('claudeCode.sessionId', 'abc');
   });
 
+  it('질문 표시(pendingQuestion)와 되묻기 이벤트가 든 옛 session.json도 읽는다. 모르는 필드는 무시한다 (ADR-251 덧붙임 4단계)', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'session-store-'));
+    const workDir = path.join(root, 'orders-2f0bdz02');
+    const data: PersistedSession = {
+      version: 1,
+      savedAt: '2026-09-11T00:00:00Z',
+      owner: { pid: 4242 },
+      snapshot: snapshot(workDir),
+      history: [],
+      demoIndex: 0,
+      sourceDirtyFiles: 0,
+      sandbox: { id: 'studio-orders-2f0bdz', provider: 'local-docker' },
+    };
+    const legacy = {
+      ...data,
+      snapshot: { ...data.snapshot, pendingQuestion: { runId: 'r0', question: '어느 쪽으로 할까요?', options: ['표', '카드'], allowOther: false } },
+      history: [{ type: 'question', runId: 'r0', question: '어느 쪽으로 할까요?', options: ['표', '카드'], allowOther: false }],
+    };
+    const file = sessionFile(workDir);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify(legacy));
+    const [read] = await readSessions(root);
+    expect(read).toMatchObject({ version: 1, demoIndex: 0, snapshot: { id: data.snapshot.id } });
+    expect(read!.history).toHaveLength(1);
+  });
+
   it('로컬 폴더 세션은 사용자 폴더가 아니라 세션 폴더의 .git 아래에 쓰고 다시 읽는다', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'session-store-'));
     const folder = await mkdtemp(path.join(tmpdir(), 'my-orders-'));
