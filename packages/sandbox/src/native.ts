@@ -1254,8 +1254,6 @@ export interface NativeSessionState {
   joinStop(): Promise<NativeStopResult>;
 
   // ── 세션의 바쁨: 점유와 표(ADR-207). 표는 `token`(0이 아닌 수)이다 ──
-  checkRun(): NativeLifecycleFail | null;
-  beginRun(runId: string): NativeClaimResult;
   terminalBusy(): string | null;
   beginTerminalRun(runId: string): NativeClaimResult;
   setPhase(token: number, phase: 'running' | 'cancelling' | 'saving'): boolean;
@@ -1303,7 +1301,6 @@ export interface NativeClaimView {
   kind?: string | null;
   runId?: string | null;
   phase?: string | null;
-  terminal: boolean;
   exporting: boolean;
 }
 

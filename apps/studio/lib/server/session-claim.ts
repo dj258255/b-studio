@@ -27,24 +27,11 @@ export interface ClaimView {
   kind?: string;
   runId?: string;
   phase?: RunPhase;
-  terminal: boolean;
   exporting: boolean;
 }
 
 export class SessionClaims {
   constructor(private readonly native: NativeSessionState) {}
-
-  /** 요청(대화 창)을 받을 수 있는가. 못 받으면 `StudioError` */
-  checkRun(): void {
-    failure(this.native.checkRun());
-  }
-
-  /** 요청 하나를 연다. 못 열면 `StudioError`(409) */
-  beginRun(runId: string): Ticket {
-    const result = this.native.beginRun(runId);
-    failure(result.fail);
-    return result.token;
-  }
 
   /** 터미널의 실행을 받을 수 없으면 그 이유(글) */
   terminalBusy(): string | undefined {
@@ -135,7 +122,6 @@ export class SessionClaims {
       ...(view.kind ? { kind: view.kind } : {}),
       ...(view.runId ? { runId: view.runId } : {}),
       ...(view.phase ? { phase: view.phase as RunPhase } : {}),
-      terminal: view.terminal,
       exporting: view.exporting,
     };
   }

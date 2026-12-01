@@ -6056,18 +6056,6 @@ impl SessionState {
 
     // ── 세션의 바쁨: 점유와 표(ADR-207, 4f B3a). 판정은 bstudio-session의 `claim`이 한다. 표는 `token`(0이 아닌 수)이다 ──
 
-    /// 요청(대화 창)을 받을 수 있는가. 못 받으면 `fail`
-    #[napi]
-    pub fn check_run(&self) -> Option<LifecycleFail> {
-        self.inner.check_run().err().map(claim_fail)
-    }
-
-    /// 요청 하나를 연다(`checkRun`을 다시 하고 잡는다)
-    #[napi]
-    pub fn begin_run(&self, run_id: String) -> ClaimResultJs {
-        claim_result(self.inner.begin_run(&run_id))
-    }
-
     /// 터미널의 실행을 받을 수 없으면 그 이유(글)
     #[napi]
     pub fn terminal_busy(&self) -> Option<String> {
@@ -6188,7 +6176,7 @@ impl SessionState {
     #[napi]
     pub fn claim_view(&self) -> ClaimViewJs {
         let view = self.inner.claim_view();
-        ClaimViewJs { kind: view.kind, run_id: view.run_id, phase: view.phase.map(|phase| phase.as_str().to_owned()), terminal: view.terminal, exporting: view.exporting }
+        ClaimViewJs { kind: view.kind, run_id: view.run_id, phase: view.phase.map(|phase| phase.as_str().to_owned()), exporting: view.exporting }
     }
 }
 
@@ -6216,7 +6204,6 @@ pub struct ClaimViewJs {
     pub kind: Option<String>,
     pub run_id: Option<String>,
     pub phase: Option<String>,
-    pub terminal: bool,
     pub exporting: bool,
 }
 
