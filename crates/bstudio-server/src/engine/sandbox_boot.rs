@@ -6,10 +6,12 @@
 //! → 준비된 서비스의 프로세스 기준선 → `stats`로 부팅 네트워크(실패해도 계속). 판정과 docker 순서는 `bstudio_io`·`bstudio_guard`의 같은 함수를 부른다(Node가 napi로 부르는 것과 같다).
 //! 이 파일이 새로 한 것: 거름, 순서 엮기, 결과를 Node의 `SandboxError`와 같은 글로 바꾸기, 서비스 동시 확인과 "하나가 실패하면 나머지 중단", 취소.
 //!
-//! **실패하거나 취소돼도 샌드박스를 내리지 않는다**(Node와 같다). 컨테이너를 지우는 것은 호출자의 몫이다(`destroy_created`).
+//! **실패하거나 취소돼도 이 모듈은 샌드박스를 내리지 않는다**(Node와 같다). 컨테이너를 지우는 것은 호출자의 몫이다(`destroy_created`).
+//! 예외 하나: compose 파일이 계속 바뀌어 `.git` 보호를 확정하지 못하면 `up_with_git_mask`가 `compose down`을 부른다(Node도 같다. 이 갈래를 도는 벡터는 없다).
 //! 막는 쪽/여는 쪽: 켜기 전 거름(`screen_project`)은 **닫는 쪽**이다. 모양을 모르면(필드가 없거나 타입이 다르면) 거른다. 나머지는 결과를 그대로 전하는 쪽이다(막는 판정은 확인 단계에 있다).
 //!
 //! 버려지면: 이 Future가 버려지면 안의 Future가 모두 버려지고, 띄운 docker 자식은 `kill_on_drop`으로 죽는다. 이미 끝난 호출(`up`으로 만든 컨테이너 등)과 작업 폴더는 그대로 남는다.
+//! 그때 `created`의 포트·마스크는 override 파일과 어긋났을 수 있어, 그 `created`로는 다시 켜지 않는다(`boot_in_flight`, 모름으로 닫는다).
 //! 패닉하면: 서비스별 확인 안에서 난 패닉(알림을 받는 쪽 포함)은 잡아 그 서비스의 실패로 다루고 나머지를 멈춘다. 그 밖의 자리(시작 알림)의 패닉은 호출자에게 올라간다.
 //! 취소되면: `Cancel`이 깨면 진행 중인 docker 자식을 죽이고 `Cancelled`(또는 Node처럼 그 단계의 실패 글)로 돌려준다. 만든 컨테이너는 남는다.
 //!
@@ -132,8 +134,9 @@ pub struct Endpoint {
 #[derive(Debug, Clone)]
 pub struct BootSuccess {
     pub endpoints: Vec<Endpoint>,
-    /// 준비된 서비스마다 그때 떠 있던 프로세스(읽지 못한 서비스는 없다. Node는 그 서비스의 기준선을 지운다)
-    pub baselines: Vec<(String, Vec<ScannedProcess>)>,
+    /// 준비된 서비스마다 그때 떠 있던 프로세스. 읽지 못한 서비스는 `None`이다: 호출자는 그 서비스의 옛 기준선을 지워야 한다(Node의 `#recordProcessBaseline`이 지운다).
+    /// 남겨 두면 그 사이 생긴 프로세스가 아는 것으로 통과한다
+    pub baselines: Vec<(String, Option<Vec<ScannedProcess>>)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -282,6 +285,10 @@ pub fn screen_project(project: &JsValue, request: &BootRequest) -> Result<(), Ve
             if !known.contains(&name.as_str()) {
                 reasons.push(format!("프로젝트에 없는 서비스를 골랐습니다: {name}"));
             }
+            // 고른 이름은 docker 인자로 그대로 간다. 옵션처럼 읽힐 이름(`--push`)은 닫는다
+            if !plain_service_name(name) {
+                reasons.push("docker 인자로 넘길 수 없는 서비스 이름을 골랐습니다".to_owned());
+            }
         }
     }
     if reasons.is_empty() {
@@ -289,6 +296,12 @@ pub fn screen_project(project: &JsValue, request: &BootRequest) -> Result<(), Ve
     } else {
         Err(reasons)
     }
+}
+
+/// `^[A-Za-z0-9][A-Za-z0-9._-]*$`
+fn plain_service_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|first| first.is_ascii_alphanumeric()) && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
 fn unsupported(reasons: &[String]) -> BootError {
@@ -745,6 +758,15 @@ pub async fn boot_sandbox(
     if let Err(reasons) = screen_project(project, request) {
         return Err(unsupported(&reasons));
     }
+    // 거름은 선언을 보지만 docker에 가는 값은 만들 때 받은 것이다. 이 모듈은 시크릿을 가리지 않으므로 값을 받은 샌드박스는 켜지 않는다
+    if created.has_secrets() {
+        return Err(unsupported(&["시크릿 값을 넣어 만든 샌드박스입니다".to_owned()]));
+    }
+    // 앞선 켜기가 버려졌으면(요청이 끊겼거나 패닉) override에 쓴 포트·마스크를 돌려받지 못했을 수 있다. 어긋난 값으로 다시 켜지 않는다
+    if created.boot_in_flight() {
+        return Err(unsupported(&["앞선 켜기가 중간에 끊겨 포트·마스크 상태를 알 수 없습니다".to_owned()]));
+    }
+    created.set_boot_in_flight(true);
     let run = Run {
         config,
         project,
@@ -768,6 +790,8 @@ pub async fn boot_sandbox(
     created.git_mask = state.mask.clone();
     created.host_ports = state.host_ports.clone();
     drop(state);
+    drop(run);
+    created.set_boot_in_flight(false);
     outcome
 }
 
@@ -851,7 +875,7 @@ impl<'a> Run<'a> {
                 }) as Task<'_, (String, Option<Vec<ScannedProcess>>)>
             })
             .collect();
-        let baselines: Vec<(String, Vec<ScannedProcess>)> = join_all(scans).await.into_iter().filter_map(|(name, found)| found.map(|processes| (name, processes))).collect();
+        let baselines: Vec<(String, Option<Vec<ScannedProcess>>)> = join_all(scans).await;
 
         self.report_boot_network().await;
         Ok(BootSuccess { endpoints, baselines })

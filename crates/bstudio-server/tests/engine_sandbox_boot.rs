@@ -594,3 +594,78 @@ async fn 알림을_받는_쪽이_패닉해도_켜기가_실패로_돌려주고_�
     assert!(error.message.contains("내부 오류"), "{error:?}");
     assert!(!lab.raw_calls().iter().any(|(args, _)| args.iter().any(|arg| arg == "down")));
 }
+
+// ── 독립 검토 뒤에 더한 것(트러블슈팅 398) ───────────────────────────────
+
+#[tokio::test]
+async fn 기준선을_읽지_못한_서비스는_빠지지_않고_읽지_못했다고_돌려준다() {
+    let _guard = SERIAL.lock().await;
+    let file: Value = serde_json::from_str(VECTORS).unwrap();
+    let lab = Lab::new(file["baseEnv"].as_object().unwrap()).await;
+    let request = BootRequest { services: Some(vec!["web".into()]) };
+    let sink = |_: BootEvent| {};
+    // 읽은 경우: 목록에 있다
+    let (mut created, project, config) = simple_case(&lab, &[], false).await;
+    let done = boot_sandbox(&config, &mut created, &project, &request, &BootOptions::default(), &Cancel::default(), &sink).await.unwrap();
+    assert_eq!(done.baselines.len(), 1, "{:?}", done.baselines);
+    assert!(done.baselines[0].1.is_some(), "읽은 기준선이 없다고 돌려줬습니다");
+    // 읽지 못한 경우(exec 실패): 호출자가 옛 기준선을 지울 수 있게 서비스 이름이 남아야 한다
+    let (mut created, project, config) = simple_case(&lab, &[("exec.web.code", "1"), ("exec.web.err", "sh: not found")], false).await;
+    let done = boot_sandbox(&config, &mut created, &project, &request, &BootOptions::default(), &Cancel::default(), &sink).await.unwrap();
+    assert_eq!(done.baselines.len(), 1, "읽지 못한 서비스가 목록에서 빠졌습니다: {:?}", done.baselines);
+    assert_eq!(done.baselines[0].0, "web");
+    assert!(done.baselines[0].1.is_none(), "읽지 못한 기준선을 읽었다고 돌려줬습니다");
+}
+
+#[tokio::test]
+async fn 시크릿_값을_넣어_만든_샌드박스는_선언이_없어도_켜지_않는다() {
+    let _guard = SERIAL.lock().await;
+    let file: Value = serde_json::from_str(VECTORS).unwrap();
+    let lab = Lab::new(file["baseEnv"].as_object().unwrap()).await;
+    lab.write_project(&project_files("", "", PLAIN_COMPOSE));
+    lab.reset_state();
+    let project = load(&lab).await;
+    assert!(screen_project(&project, &BootRequest::default()).is_ok(), "선언이 없으면 프로젝트 거름은 지난다");
+    let config = lab.config();
+    lab.write_answers(&[("config.out".to_owned(), Value::String("{\"services\":{}}".into()))].into_iter().collect());
+    let secrets = vec![("API_KEY".to_owned(), "s3cr3t-value-398".to_owned())];
+    let mut created = create_sandbox(&config, &project, &secrets, &[]).await.unwrap();
+    assert!(!format!("{created:?}").contains("s3cr3t-value-398"), "디버그 출력에 시크릿 값이 있습니다");
+    std::fs::write(lab.bin.join("sandbox.id"), &created.id).unwrap();
+    lab.reset_state();
+    let sink = |_: BootEvent| {};
+    let error = boot_sandbox(&config, &mut created, &project, &BootRequest::default(), &BootOptions::default(), &Cancel::default(), &sink).await.unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Unsupported, "{error:?}");
+    assert!(lab.raw_calls().is_empty(), "docker를 불렀습니다: {:?}", lab.raw_calls());
+}
+
+#[test]
+fn 옵션처럼_읽힐_서비스_이름을_고른_요청은_거른다() {
+    let project = bstudio_guard::js_json::parse(r#"{"managed":[["web",{"port":3000}]],"composeServices":["web","--push","a b","ok.name_1-x"],"sharedVolumes":[],"databases":[],"secrets":[],"spec":{"name":"x"}}"#).unwrap();
+    assert!(screen_project(&project, &BootRequest { services: Some(vec!["web".into()]) }).is_ok());
+    assert!(screen_project(&project, &BootRequest { services: Some(vec!["ok.name_1-x".into()]) }).is_ok());
+    for name in ["--push", "a b", ""] {
+        assert!(screen_project(&project, &BootRequest { services: Some(vec![name.into()]) }).is_err(), "{name:?}");
+    }
+}
+
+#[tokio::test]
+async fn 켜기가_중간에_버려진_샌드박스는_다시_켜지_않는다() {
+    let _guard = SERIAL.lock().await;
+    let file: Value = serde_json::from_str(VECTORS).unwrap();
+    let lab = Lab::new(file["baseEnv"].as_object().unwrap()).await;
+    let (mut created, project, config) = simple_case(&lab, &[("build.hang", "")], false).await;
+    let request = BootRequest { services: Some(vec!["web".into()]) };
+    let sink = |_: BootEvent| {};
+    let (options, cancel) = (BootOptions::default(), Cancel::default());
+    {
+        let boot = boot_sandbox(&config, &mut created, &project, &request, &options, &cancel, &sink);
+        assert!(tokio::time::timeout(Duration::from_millis(1500), boot).await.is_err());
+    }
+    // 버려진 켜기는 override에 쓴 포트·마스크를 돌려주지 못했을 수 있다. 그 값으로 다시 켜지 않는다(모름)
+    lab.reset_state();
+    let again = boot_sandbox(&config, &mut created, &project, &request, &options, &cancel, &sink);
+    let error = tokio::time::timeout(Duration::from_secs(5), again).await.expect("다시 켠 호출이 멈춘 build를 또 불렀습니다").unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Unsupported, "{error:?}");
+    assert!(lab.raw_calls().is_empty(), "docker를 불렀습니다: {:?}", lab.raw_calls());
+}
