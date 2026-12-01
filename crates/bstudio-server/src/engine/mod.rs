@@ -1,0 +1,22 @@
+//! 읽기 엔진 모델(ADR-254, #1508): 저장된 세션을 읽어 목록·스냅샷·되감기 열을 만든다.
+//!
+//! Node(TS)의 세션 엔진을 Rust 서버로 옮기는 일(#1300)의 첫 조각이다. 어디에도 연결하지 않는다: HTTP 라우트도, 서버 시작도, 기준 사진도 이 모듈을 부르지 않는다.
+//! 같은 세션 폴더에서 Node(`listSessions`·`getSnapshot`·`subscribe`)와 같은 답을 내는지는 벡터(`tests/engine_read_vectors.rs`)가 키를 정렬한 글자의 바이트까지 견준다.
+//!
+//! 구성
+//! - `table`: 세션 표(살아 있는 세션과 보관 세션)
+//! - `recover`: 저장 폴더를 읽어 표를 채우는 복구의 순수 부분. 샌드박스·터미널 치우기는 하지 않고 "치울 것 목록"으로 돌려준다
+//! - `read`: 목록·스냅샷·되감기 열
+//! - `snapshot`: 스냅샷을 JSON 값으로 들고 엔진이 읽는 필드를 보기로 꺼낸다. 보관 스냅샷(`archivedSnapshot`)
+//! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
+
+pub mod json_out;
+pub mod read;
+pub mod recover;
+pub mod snapshot;
+pub mod table;
+
+pub use read::{to_json, ListQuery, ReadError, ReplayError};
+pub use recover::{Cleanup, RecoverEnv, Recovery, SkipReason};
+pub use snapshot::{archived_snapshot, session_backend, SnapshotView};
+pub use table::{Engine, Entry};
