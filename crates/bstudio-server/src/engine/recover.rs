@@ -49,8 +49,9 @@ pub struct Cleanup {
 pub enum SkipReason {
     /// 저장 파일의 상태를 읽지 못했다(JSON이 아니거나 읽는 깊이를 넘었다). Node의 `readStoredSessions`도 건너뛴다
     Unreadable(String),
-    /// `snapshot.id`가 글자가 아니다. Node는 다른 값을 키로 그대로 올리지만 엔진은 글자 id만 주소로 쓴다(알려진 차이)
-    IdNotText,
+    /// 저장 모양이 복구·목록이 읽는 자리와 맞지 않는다(`snapshot.id`·`sandbox.id`·`savedAt`이 글자가 아니다, `snapshot.services`·`snapshot.checkpoints`가 배열이 아니다).
+    /// Node의 `storedShapeError`와 같은 확인이다(#1510). 그 세션만 건너뛰고 파일은 그대로 둔다
+    Malformed(String),
     /// 같은 id가 이미 표에 있다(`store.sessions.has(id) || archived.has(id)`)
     Duplicate,
     /// 같은 세션 폴더를 쓰는 다른 스튜디오 프로세스가 실행 중이다
@@ -66,21 +67,12 @@ pub struct Skipped {
     pub reason: SkipReason,
 }
 
-/// 복구가 도중에 멈춘 자리. Node의 `recover`는 던지면(`recoverSessions`의 `catch`가 로그만 남긴다) 뒤 세션을 읽지 않고, 프로세스마다 한 번이라 다시 부르지도 않는다
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Aborted {
-    pub home: PathBuf,
-    pub session_id: String,
-    pub reason: String,
-}
-
 #[derive(Debug, Default)]
 pub struct Recovery {
     /// 보관 세션으로 올린 수
     pub archived: usize,
     pub cleanups: Vec<Cleanup>,
     pub skipped: Vec<Skipped>,
-    pub aborted: Option<Aborted>,
 }
 
 fn field<'a>(value: &'a JsValue, key: &str) -> Option<&'a JsValue> {
@@ -97,40 +89,43 @@ impl Engine {
     pub fn recover_stored(&mut self, stored: Vec<StoredSession>, env: &RecoverEnv<'_>) -> Recovery {
         let mut report = Recovery::default();
         for found in stored {
-            if let Err(aborted) = self.recover_one(found, env, &mut report) {
-                report.aborted = Some(aborted);
-                break;
-            }
+            self.recover_one(found, env, &mut report);
         }
         report
     }
 
-    fn recover_one(&mut self, found: StoredSession, env: &RecoverEnv<'_>, report: &mut Recovery) -> Result<(), Aborted> {
+    fn recover_one(&mut self, found: StoredSession, env: &RecoverEnv<'_>, report: &mut Recovery) {
         let StoredSession { home, rest, mut record, history_error } = found;
         let skip = |report: &mut Recovery, session_id: Option<String>, reason: SkipReason| report.skipped.push(Skipped { home: home.clone(), session_id, reason });
 
         let data = match parse_encoded(&rest) {
             Ok(data) => data,
-            Err(ReadFail::Invalid) => return Ok(skip(report, None, SkipReason::Unreadable("저장 파일이 JSON이 아닙니다".to_owned()))),
-            Err(ReadFail::TooDeep) => return Ok(skip(report, None, SkipReason::Unreadable("저장 파일이 너무 깊어(2,000단계 초과) 읽지 못했습니다".to_owned()))),
+            Err(ReadFail::Invalid) => return skip(report, None, SkipReason::Unreadable("저장 파일이 JSON이 아닙니다".to_owned())),
+            Err(ReadFail::TooDeep) => return skip(report, None, SkipReason::Unreadable("저장 파일이 너무 깊어(2,000단계 초과) 읽지 못했습니다".to_owned())),
         };
         // 형식 검사(`readSessions`)가 `snapshot.id`·`snapshot.workDir`·`sandbox.id`·`owner.pid`가 있음을 이미 봤다
-        let Some(snapshot) = field(&data, "snapshot") else { return Ok(skip(report, None, SkipReason::Unreadable("snapshot이 없습니다".to_owned()))) };
-        let Some(view) = SnapshotView::new(snapshot) else { return Ok(skip(report, None, SkipReason::Unreadable("snapshot이 객체가 아닙니다".to_owned()))) };
-        let Some(id) = view.id().map(str::to_owned) else { return Ok(skip(report, None, SkipReason::IdNotText)) };
+        let Some(snapshot) = field(&data, "snapshot") else { return skip(report, None, SkipReason::Unreadable("snapshot이 없습니다".to_owned())) };
+        let Some(view) = SnapshotView::new(snapshot) else { return skip(report, None, SkipReason::Unreadable("snapshot이 객체가 아닙니다".to_owned())) };
+        // 저장 모양 확인(Node의 `storedShapeError`와 같은 항목, 같은 순서). 틀리면 그 세션만 건너뛴다: 기본값으로 채워 "있다"로 올리지 않고,
+        // 틀린 파일의 id로 치울 것을 만들지도 않는다
+        if let Some(reason) = shape_error(&data, &view) {
+            return skip(report, view.id().map(str::to_owned), SkipReason::Malformed(reason));
+        }
+        // 모양 확인이 `snapshot.id`가 글자임을 봤다
+        let Some(id) = view.id().map(str::to_owned) else { return skip(report, None, SkipReason::Malformed("snapshot.id가 글자가 아닙니다".to_owned())) };
         if self.contains(&id) {
-            return Ok(skip(report, Some(id), SkipReason::Duplicate));
+            return skip(report, Some(id), SkipReason::Duplicate);
         }
 
         let owner_pid = field(&data, "owner").and_then(|owner| field(owner, "pid")).map(JsValue::to_number).unwrap_or(f64::NAN);
         let sandbox = field(&data, "sandbox");
-        // `native.recoverSessionPlan`의 `sandboxId`는 글자여야 한다. 글자가 아니면 napi가 던져 복구가 멈춘다(`recoverSessions`의 catch)
+        // 모양 확인이 `sandbox.id`가 글자임을 봤다
         let Some(sandbox_id) = sandbox.and_then(|sandbox| field(sandbox, "id")).and_then(JsValue::as_str) else {
-            return Err(Aborted { home, session_id: id, reason: "sandbox.id가 글자가 아니라 복구 판정을 부르지 못했습니다".to_owned() });
+            return skip(report, Some(id), SkipReason::Malformed("sandbox.id가 글자가 아닙니다".to_owned()));
         };
         let plan = recover_plan(&view.status_text(), owner_pid, env.self_pid, (env.owner_alive)(owner_pid), sandbox_id);
         if plan.skip {
-            return Ok(skip(report, Some(id), SkipReason::OwnerAlive(owner_pid)));
+            return skip(report, Some(id), SkipReason::OwnerAlive(owner_pid));
         }
 
         // idle은 샌드박스를 한 번도 켜지 않은 세션이라 정리할 컨테이너가 없다. 끼어든 요청도 없다
@@ -140,12 +135,13 @@ impl Engine {
             None => record.close_unfinished(if interrupted { INTERRUPTED_BY_RESTART } else { INTERRUPTED_BY_STOP }).map(|_| ()),
         };
         if let Err(reason) = closed {
-            return Ok(skip(report, Some(id), SkipReason::History(reason)));
+            return skip(report, Some(id), SkipReason::History(reason));
         }
 
         let archived = match archived_snapshot(snapshot, interrupted.then_some(CLEANING_UP)) {
             Ok(archived) => archived,
-            Err(error) => return Err(Aborted { home, session_id: id, reason: error.0 }),
+            // 모양 확인을 지나면 일어나지 않는다. 일어나면 그 세션만 건너뛴다(Node는 `recoverSessions`가 세션마다 잡아 건너뛴다)
+            Err(error) => return skip(report, Some(id), SkipReason::Malformed(error.0)),
         };
         let provider = sandbox.and_then(|sandbox| field(sandbox, "provider")).and_then(JsValue::as_str).map(str::to_owned);
         let updated_at = field(&data, "savedAt").cloned();
@@ -154,8 +150,30 @@ impl Engine {
         }
         self.insert_archived(Entry::archived(id, home, archived, data, updated_at, record));
         report.archived += 1;
-        Ok(())
     }
+}
+
+/// 저장 모양이 맞는지 본다(Node `storedShapeError`, session-store.ts). 틀리면 까닭이다. 항목과 순서가 Node와 같다.
+/// 닫는 쪽이다: 모르는 모양은 맞지 않는 것으로 본다
+fn shape_error(data: &JsValue, snapshot: &SnapshotView<'_>) -> Option<String> {
+    let is_text = |value: Option<&JsValue>| matches!(value, Some(JsValue::Str(_)));
+    let is_array = |value: Option<&JsValue>| matches!(value, Some(JsValue::Arr(_)));
+    if !is_text(snapshot.get("id")) {
+        return Some("snapshot.id가 글자가 아닙니다".to_owned());
+    }
+    if !is_array(snapshot.services()) {
+        return Some("snapshot.services가 배열이 아닙니다".to_owned());
+    }
+    if !is_array(snapshot.checkpoints()) {
+        return Some("snapshot.checkpoints가 배열이 아닙니다".to_owned());
+    }
+    if !is_text(field(data, "sandbox").and_then(|sandbox| field(sandbox, "id"))) {
+        return Some("sandbox.id가 글자가 아닙니다".to_owned());
+    }
+    if !is_text(field(data, "savedAt")) {
+        return Some("savedAt이 글자가 아닙니다".to_owned());
+    }
+    None
 }
 
 #[cfg(test)]
@@ -167,7 +185,7 @@ mod tests {
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let id = name.rsplit('-').next().unwrap();
         let text = format!(
-            r#"{{"version":1,"savedAt":"2026-01-01","owner":{{"pid":{pid}}},"snapshot":{{"id":"{id}","workDir":"/w","status":"{status}","services":[]}},"history":[{{"type":"run_started","runId":"r","request":"x"}}],"sandbox":{{"id":"studio-orders-abcdef","provider":"local-docker"}}}}"#
+            r#"{{"version":1,"savedAt":"2026-01-01","owner":{{"pid":{pid}}},"snapshot":{{"id":"{id}","workDir":"/w","status":"{status}","services":[],"checkpoints":[]}},"history":[{{"type":"run_started","runId":"r","request":"x"}}],"sandbox":{{"id":"studio-orders-abcdef","provider":"local-docker"}}}}"#
         );
         std::fs::write(file, text).unwrap();
     }
@@ -213,6 +231,46 @@ mod tests {
         assert_eq!(report.cleanups.len(), 1);
         assert_eq!(report.cleanups[0].session_id, "aaaa0002");
         assert!(!report.cleanups[0].sandbox && report.cleanups[0].terminal);
+    }
+
+    #[test]
+    fn 모양이_틀린_세션만_건너뛰고_뒤_세션은_복구한다_파일은_그대로다() {
+        let dir = tempfile::tempdir().unwrap();
+        stored(dir.path(), "orders-aaaa0001", 100, "stopped");
+        let edits: [(&str, fn(String) -> String); 8] = [
+            ("orders-bbbb0001", |t| t.replace(r#""services":[],"#, "")),
+            ("orders-bbbb0002", |t| t.replace(r#""services":[]"#, r#""services":"web""#)),
+            ("orders-bbbb0003", |t| t.replace(r#""checkpoints":[]"#, r#""checkpoints":null"#)),
+            ("orders-bbbb0004", |t| t.replace(r#""checkpoints":[]"#, r#""checkpoints":"ab""#)),
+            ("orders-bbbb0005", |t| t.replace(r#""id":"studio-orders-abcdef""#, r#""id":5"#)),
+            ("orders-bbbb0006", |t| t.replace(r#""savedAt":"2026-01-01""#, r#""savedAt":7"#)),
+            ("orders-bbbb0007", |t| t.replace(r#""savedAt":"2026-01-01","#, "")),
+            ("orders-bbbb0008", |t| t.replace(r#""id":"bbbb0008""#, r#""id":12"#)),
+        ];
+        let mut before = Vec::new();
+        for (name, edit) in edits {
+            stored(dir.path(), name, 100, "stopped");
+            let file = bstudio_session::store::session_file(&dir.path().join(name));
+            let text = std::fs::read_to_string(&file).unwrap();
+            let edited = edit(text.clone());
+            assert_ne!(edited, text, "{name}: 고친 곳이 없습니다");
+            std::fs::write(&file, &edited).unwrap();
+            before.push(edited.into_bytes());
+        }
+        stored(dir.path(), "orders-cccc0001", 100, "ready");
+        let alive = |_: f64| false;
+        let mut engine = Engine::new();
+        let report = engine.recover_dir(dir.path(), &RecoverEnv { self_pid: 7.0, owner_alive: &alive });
+        let ids: Vec<&str> = engine.entries().map(Entry::id).collect();
+        assert_eq!(ids, ["aaaa0001", "cccc0001"]);
+        assert_eq!(report.archived, 2);
+        assert_eq!(report.skipped.iter().filter(|skipped| matches!(skipped.reason, SkipReason::Malformed(_))).count(), 8);
+        // 틀린 파일의 id로는 아무것도 치우지 않는다
+        assert_eq!(report.cleanups.len(), 1);
+        assert_eq!(report.cleanups[0].session_id, "cccc0001");
+        for ((name, _), bytes) in edits.iter().zip(before) {
+            assert_eq!(std::fs::read(bstudio_session::store::session_file(&dir.path().join(name))).unwrap(), bytes);
+        }
     }
 
     #[test]

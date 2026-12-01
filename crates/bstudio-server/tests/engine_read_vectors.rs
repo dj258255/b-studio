@@ -2,12 +2,12 @@
 //! 생성기 `vectors/gen-engine-read-vectors.ts`)과 Rust `engine`의 답을 견준다.
 //!
 //! 비교 규칙: 객체의 키를 정렬한 글자의 바이트가 같다(기준 사진의 디스크 비교 `sortedKeys`와 같다. 키 순서에는 뜻이 없다). 배열 순서와 값은 그대로다.
-//! Node가 던진 목록은 Rust도 오류여야 한다. Node는 답하지만 Rust가 같은 답을 확신할 수 없는 사례(`rustMayRefuse`)만 오류로 거절해도 된다.
+//! Node가 던진 목록은 Rust도 오류여야 한다(모양이 틀린 세션은 복구가 건너뛰므로 Node 목록이 던지는 사례는 없다, #1510). Node는 답하지만 Rust가 같은 답을 확신할 수 없는 사례(`rustMayRefuse`)만 오류로 거절해도 된다.
 use bstudio_guard::js_json::JsValue;
 use bstudio_session::json_text::parse_encoded;
 use bstudio_server::engine::json_out::{canonical, canonical_text};
 use bstudio_server::engine::recover::CLEANING_UP;
-use bstudio_server::engine::{Engine, ListQuery, RecoverEnv, ReplayError};
+use bstudio_server::engine::{Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -39,7 +39,7 @@ fn 진짜_ts와_같은_목록_스냅샷_되감기를_낸다() {
     let file: Value = serde_json::from_str(VECTORS).unwrap();
     let cases = file["cases"].as_array().unwrap();
     let self_pid = file["selfPid"].as_f64().unwrap();
-    let (mut lists, mut refused, mut queries, mut snapshots, mut replays, mut events, mut archived, mut aborted) = (0, 0, 0, 0, 0, 0, 0, 0);
+    let (mut lists, mut refused, mut queries, mut snapshots, mut replays, mut events, mut archived, mut malformed) = (0, 0, 0, 0, 0, 0, 0, 0);
     let mut failures: Vec<String> = Vec::new();
 
     for case in cases {
@@ -59,11 +59,19 @@ fn 진짜_ts와_같은_목록_스냅샷_되감기를_낸다() {
         if want_ids != have_ids {
             failures.push(fail(format!("표의 세션이 다릅니다\n  Node: {want_ids:?}\n  Rust: {have_ids:?}")));
         }
-        if case["aborted"].as_bool().unwrap() != report.aborted.is_some() {
-            failures.push(fail(format!("복구가 도중에 멈췄는지가 다릅니다: Node {} / Rust {:?}", case["aborted"], report.aborted)));
+        // 저장 모양이 틀려 건너뛴 세션 폴더(Node 로그의 "저장 모양이 맞지 않아"). 같은 폴더를 같은 까닭(모양)으로 건너뛴다
+        let want_malformed: Vec<&str> = case["malformed"].as_array().unwrap().iter().map(|home| home.as_str().unwrap()).collect();
+        let have_malformed: Vec<String> = report
+            .skipped
+            .iter()
+            .filter(|skipped| matches!(skipped.reason, SkipReason::Malformed(_)))
+            .map(|skipped| skipped.home.strip_prefix(dir.path()).unwrap().to_string_lossy().into_owned())
+            .collect();
+        if want_malformed != have_malformed {
+            failures.push(fail(format!("모양이 틀려 건너뛴 세션이 다릅니다\n  Node: {want_malformed:?}\n  Rust: {have_malformed:?}")));
         }
         archived += have_ids.len();
-        aborted += usize::from(report.aborted.is_some());
+        malformed += have_malformed.len();
 
         // 치울 것: Node의 스냅샷 `error`가 "정리하는 중"인 세션이 샌드박스를 치울 세션이다(Node는 그 세션에서 샌드박스 정리를 시작했다)
         let want_cleaning: BTreeSet<String> = case["snapshots"]
@@ -126,10 +134,10 @@ fn 진짜_ts와_같은_목록_스냅샷_되감기를_낸다() {
     }
 
     println!(
-        "사례 {} / 목록 {lists}(Rust가 거절한 것 {refused}) / 목록 쿼리 {queries} / 스냅샷 {snapshots} / 되감기 {replays}(이벤트 {events}) / 표에 오른 세션 {archived} / 복구가 멈춘 사례 {aborted}",
+        "사례 {} / 목록 {lists}(Rust가 거절한 것 {refused}) / 목록 쿼리 {queries} / 스냅샷 {snapshots} / 되감기 {replays}(이벤트 {events}) / 표에 오른 세션 {archived} / 모양이 틀려 건너뛴 세션 {malformed}",
         cases.len()
     );
     assert!(failures.is_empty(), "{} 건이 다릅니다\n{}", failures.len(), failures.iter().take(5).cloned().collect::<Vec<_>>().join("\n"));
     // 시험이 아무것도 보지 않는 일을 막는다
-    assert!(archived > 60 && snapshots > 60 && queries > 100 && events > 400 && aborted == 3 && refused <= 2, "시험이 충분히 보지 않는다");
+    assert!(archived > 60 && snapshots > 60 && queries > 100 && events > 400 && malformed >= 16 && refused <= 1, "시험이 충분히 보지 않는다");
 }
