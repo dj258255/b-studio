@@ -987,9 +987,9 @@ fn 원본이_믿어진_기록은_정확히_일치할_때만이다() {
 }
 
 #[test]
-fn 원본의_git_폴더를_조회하지_못하면_바깥_저장소의_신뢰로_넘어가지_않는다() {
-    // Node는 `.git`을 조회하다 오류가 나면 "저장소 아님"으로 보고 위로 올라가 더 바깥 저장소의 신뢰를 센다.
-    // Rust는 없는 것(NotFound)일 때만 위로 올라간다. 권한 오류를 만들 수 없는 환경(root)에서는 건너뛴다
+fn 원본의_실제_경로를_풀_수_없으면_믿은_것이_아니다() {
+    // 이 시험은 `.git` 조회 오류의 갈래(Node는 위로 올라가고 이쪽은 모른다)에 닿지 못한다: 권한으로는 그 줄 앞의 실제 경로 풀기에서 먼저 막힌다(ADR-262 "다르게 남긴 것" 5).
+    // 여기서는 풀 수 없는 원본이 바깥 저장소의 신뢰를 받지 않는다는 것만 고정한다. 권한 오류를 만들 수 없는 환경(root)에서는 건너뛴다
     if unsafe { libc::geteuid() } == 0 {
         return;
     }
@@ -999,7 +999,7 @@ fn 원본의_git_폴더를_조회하지_못하면_바깥_저장소의_신뢰로_
     fx.write_config(&trust_json(&fx.abs("outer")));
     // 정상일 때: inner → mid → outer(저장소)에서 멈추고 outer가 믿어졌으므로 믿은 것이다
     assert!(matches!(source_folder_trusted(&fx.config(), &fx.abs("outer/mid/inner")), SourceTrust::Trusted));
-    // mid의 검색 권한을 없애면 inner 자체를 열 수 없어 실제 경로를 풀지 못한다(믿지 않은 것이다)
+    // mid의 검색 권한을 없애면 inner의 실제 경로를 풀 수 없다(믿지 않은 것이다)
     std::fs::set_permissions(fx.base.join("outer/mid"), std::fs::Permissions::from_mode(0o000)).unwrap();
     let result = source_folder_trusted(&fx.config(), &fx.abs("outer/mid/inner"));
     std::fs::set_permissions(fx.base.join("outer/mid"), std::fs::Permissions::from_mode(0o755)).unwrap();

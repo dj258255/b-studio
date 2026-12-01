@@ -14258,3 +14258,131 @@ git_author(name, email) -> Option<Author>
 - 파일 시스템 오류 글(`ENOENT: …` 대 Rust의 `os error`)은 Node와 같지 않다. 벡터는 docker·디스크 결과와 `SandboxError`로 만든 글만 견준다.
 - 시크릿(`resolveSecrets`)과 평가 자산 내용(`evaluationAssetContents`)을 읽는 TS는 옮기지 않았다. 프로세스 환경 변수·`process.cwd()` 대신 설정이 쥔 값을 쓴다.
 - 실제 docker·실제 CLI·실제 모델·실제 GitHub·3000번 포트의 서버는 쓰지 않았다. `cargo test --workspace`·전체 `pnpm test`·`packages/sandbox` 전체·baseline vitest·`cargo clippy`는 돌리지 않았다. 컨테이너를 띄우는 경로는 이 조각에 없다.
+
+## ADR-262 Rust 엔진이 세션 폴더를 claude 폴더 신뢰 기록에 적고 이 호출이 적은 것만 거두는 모듈을 더하되 만들기 흐름에는 잇지 않고 설정 파일을 같은 글자로 다시 쓴다고 확신하지 못하면 쓰지 않는다
+
+상태: 채택(#1537, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 ⑤d-4b). 시험용 인자(`--engine rust`) 안의 변경이고 **어디에도 잇지 않았다**: `POST /api/sessions`의 성공 길은 여전히 501이다(⑤d-4c가 세션 등록과 함께 잇는다). 기본(`--engine node`)은 지금 그대로다. 번호 261은 다른 조각이 같은 때 더한다
+관련: ADR-222(폴더 신뢰 기록, 이 조각이 옮기는 원본), ADR-257(지울 때의 신뢰 기록 읽기 확인), ADR-259(작업 복사본 준비), ADR-258(만들기의 거절 갈래), ADR-200(지원 경로), ADR-173(이 컴퓨터 방식 터미널), ADR-226(자체 CLI)
+
+### 맥락
+- ADR-222는 b-studio가 만든 세션 폴더를 사용자의 claude 설정 파일(`.claude.json`)의 `projects[경로].hasTrustDialogAccepted`에 미리 적어 무인으로 여러 세션을 돌리게 했다. 이 기록은 **믿을 폴더를 넓히는 허용 목록**이다: 거기 적힌 폴더에서 claude는 묻지 않고 훅과 MCP 서버를 실행한다.
+- Rust 엔진에는 읽기·확인만 있었다(`engine/trust.rs`, ADR-257: 지울 때 맞는 키가 있으면 501). 만들기를 Rust로 옮기려면(⑤d-4c) 쓰는 쪽이 필요하다. 쓰는 코드는 사용자 홈의 파일을 읽고-고치고-바꿔치는 코드라, 틀리면 사용자의 설정을 잃거나 믿지 않은 폴더가 믿어진다.
+- 그래서 "확신하지 못하면 쓰지 않는다"를 중심에 두고, 쓰는 순간의 결과를 Node가 쓰는 글자와 한 글자도 다르지 않게 견줬다.
+
+### Node가 하는 일의 표(코드를 읽고 일회용 생성기로 확인했다, 2026-12-02)
+| # | Node가 하는 일 | Node 위치 | 이 조각(Rust) |
+|---|---|---|---|
+| 1 | 설정 파일 위치 = `path.join(계정 설정 폴더 \|\| B_STUDIO_CLAUDE_CONFIG_DIR?.trim() \|\| (B_STUDIO_TERMINAL_ENV에 적혔을 때만) CLAUDE_CONFIG_DIR?.trim() \|\| 홈, '.claude.json')` | `claudeConfigFile` | `trust::claude_config_file_in`(기존 `claude_config_file`이 이것을 부른다. 위치를 정하는 곳은 한 곳) |
+| 2 | 원본 폴더가 믿어진 기록인가: 원본의 실제 경로, 없으면 그것을 담은 **가장 가까운** git 저장소 루트의 키가 정확히 `true` | `sourceFolderTrusted` | `trust_write::source_folder_trusted` |
+| 3 | 세션 폴더의 훅·MCP 설정 파일(`.claude/settings.json`·`settings.local.json`·`.mcp.json`)이 원본과 같은 바이트인가 | `execSurfaceChange` | `exec_surface_change` |
+| 4 | 적을 키: 세션 폴더 루트 안의 실제 폴더. 글자와 실제 경로의 루트 기준 상대 경로가 같아야 한다 | `trustedKey` | `trusted_key` |
+| 5 | 읽기: 설정 파일이 링크면 가리키는 실제 파일을 읽고 일반 파일이 아니면 거절. 파싱 → 객체가 아니면 거절 → **원본과 같은 들여쓰기·줄바꿈·끝 줄바꿈으로 다시 직렬화해 글자가 다르면 거절** → `projects`가 객체가 아니면 거절 | `readSnapshot`·`rewriteConfig`·`serializerFor` | `read_snapshot`·`rewrite`·`serializer_for` |
+| 6 | 바꾸기: `projects[키]`가 객체면 필드만 `true`(이미 `true`면 안 바꿈), 객체가 아니면(배열·null·문자열 포함) 새 객체로 **갈아 끼움**, `projects`가 없으면 맨 끝에 만듦 | `trustSessionFolder` | `trust_session_folder` |
+| 7 | 쓰기: 같은 폴더에 임시 파일(원본 권한, 배타 생성) → rename 직전에 원본을 다시 읽어 내용·mtime·크기·inode가 같은지 → 같으면 rename, 다르면 임시 파일을 버리고 다시 읽기(5번) | `rewriteConfig` | `rewrite` |
+| 8 | 같은 프로세스의 호출을 한 줄로 세움 | `exclusive` | 전역 잠금(`QUEUE`) |
+| 9 | 지우기: 세션 폴더 **아래 모든 키**를 대소문자·정규화를 접고 지움 | `untrustSessionFolders` | **다르게 했다**: 이 호출이 적은 항목만(`untrust_recorded`, 아래 결정 4) |
+| 10 | 언제 적나: 터미널 허용 + 이 컴퓨터 방식 + CLI가 claude + 자체 CLI가 아님. 이어받은 세션이면 안 적음. 계정 설정 폴더를 따름 | `recordFolderTrust` | `terminal_gate`(판정) + `record_folder_trust`(순서) |
+| 11 | 어느 짝을 적나: `[작업 폴더, 원본 저장소 루트]`, `[프로젝트 폴더, 원본 폴더]`. 같은 작업 폴더가 두 번 나오면 자리는 처음 것, 원본은 나중 것. 짝마다 원본을 믿었어야 하고 하나라도 아니면 아무것도 안 적음. 적기는 하나가 실패해도 나머지를 시도 | `recordFolderTrust` | `record_folder_trust` |
+| 12 | 결과: `session.folderTrust = {recorded:true}` 또는 `{recorded:false, reason}`, 알림은 "믿은 기록 없음"·"설정 파일 없음"이 아닐 때만 | `recordFolderTrust` | `RecordOutcome { folder_trust, notice, undo, unknown }`(값으로 돌려준다) |
+| 13 | 만들다 실패하면 `forgetFolderTrust`가 지움(내 폴더 세션은 안 함). 못 지워도 던지지 않고 `console.error`(설정 파일이 없으면 줄도 없음) | `forgetFolderTrust` | `forget_folder_trust`(`ForgetOutcome { logs, unknown }`) |
+
+### 결정
+1. **모듈**: `engine/trust_write.rs`를 더하고(`engine/mod.rs`에 한 줄) `trust.rs`의 설정 위치 결정만 `claude_config_file_in(계정 설정 폴더, env)`으로 넓혔다(기존 `claude_config_file(env)`은 `None`으로 부르는 같은 함수다. 같은 판정을 두 벌 만들지 않았다). 읽기 확인(`trust::check`, 지울 때 501)은 바꾸지 않았다.
+2. **쓰는 글자는 Node와 같다**: 원본을 읽어 `JSON.stringify`와 같은 글자(들여쓰기는 첫 `\n` 뒤 공백·탭 묶음, 없으면 두 칸, 앞 10글자까지, CRLF·끝 줄바꿈 유지, 한 줄 파일은 한 줄)로 다시 써 **원본과 같을 때만** 고친다. 짝 없는 서로게이트(`\ud800`)·NUL로 시작하는 키·`__proto__`·`1e+21` 같은 수는 같은 글자로 쓰고, 숫자 정밀도·이스케이프·중복 키·섞인 줄바꿈·정수 꼴 키 순서가 어긋난 파일은 Node처럼 거절한다. 비교는 벡터가 한다(결정 6).
+3. **확신하지 못하면 쓰지 않는다**(아래 "모름" 목록). 설정 파일이 없음·읽지 못함·JSON이 아님·객체가 아님·`projects`가 객체가 아님·다시 쓸 수 없음·계속 바뀜은 Node도 쓰지 않는 갈래라 `Refused`(까닭 글은 Node와 같은 머리). Node는 쓰는데 이 모듈이 같다고 확신하지 못하는 입력은 `Unknown`이고, 쓰지 않았으며 부르는 쪽이 만들기를 501로 닫는다. `catch`로 삼켜 진행하는 자리는 없다. 쓰다가 모르게 되면 이 호출이 쓴 것을 되돌리고, 되돌리지 못하면 `undo`를 남겨 부르는 쪽이 나중에 거두게 한다.
+4. **거두기는 이 호출이 적은 항목만**: `Undo { key, before, after }`(키, 적기 전 값 또는 없음, 적은 뒤 값)를 받아, 지금 값이 `after`와 같으면 `before`로 되돌리고(없었으면 키를 지움), 그 사이 다른 쪽이 항목을 고쳤으면 그 폴더의 `hasTrustDialogAccepted`만 거둔다(적기 전 값이 있었으면 그 값으로). 키는 **글자 그대로** 찾는다(대소문자·정규화를 접지 않는다). 폴더 아래의 다른 키, 앞부분만 같은 이름의 폴더는 건드리지 않는다. 이미 믿어진 폴더(`changed:false`)는 `undo`가 비어 거둘 것이 없다. 여러 번·동시에 불려도 같은 결과다.
+5. **원본을 믿었는지는 좁게**: 정확히 같은 키만(끝 슬래시·`..`·대소문자·유니코드 정규화가 다르면 다른 키). 읽지 못하거나 모르면 "믿지 않음"(`NotTrusted`/`Unknown`)이다.
+6. **비교는 벡터로**: `vectors/gen-folder-trust-vectors.ts`가 진짜 TS(`claude-trust.ts`의 `trustSessionFolder`·`sourceFolderTrusted`·`untrustSessionFolders`·`execSurfaceChange`)와 `sessions.ts`의 `recordFolderTrust`가 부르는 순서(옮겨 둔 줄)를 임시 폴더에서 돌려 **단계마다 결과 값과 설정 파일의 글자 그대로**, 설정 폴더의 파일 목록(임시 파일이 남지 않았는지)을 얼린다. `tests/engine_folder_trust.rs`가 같은 세계를 만들어 같은 단계를 돌리고 단계마다 같은지 본다. 옮겨 둔 `recordFolderTrust`·`forgetFolderTrust`·`terminalCliKind`·`selfAgentTerminal`이 `sessions.ts`에서 바뀌면 생성기가 해시로 알아채고 멈춘다.
+   - **사례 135개, 단계 149개**(`trust` 93: 쓴 것 50·거절 41, `source` 26, `untrust` 12, `record` 18). 들여쓰기(2칸·4칸·탭·섞임·10칸·11칸·한 줄·CRLF), 끝 줄바꿈 유무, 키 순서, 다른 프로젝트 항목, `projects` 없음·빈 객체·객체 아님, 최상위가 객체 아님, 깨진 JSON·빈 파일·BOM, 중복 키, 유니코드·이스케이프·짝 없는 서로게이트·예약 글자·NUL 키, 숫자(정수·소수·지수·큰 수·`-0`·`1e999`·`1.0`), 항목이 배열·null·문자열, 이미 믿어진 폴더, 원본을 믿지 않음, 설정 파일 없음, 세션 폴더가 루트 밖·루트 자체·없음·파일·링크·링크 아래·`..`, 원본이 저장소 루트의 하위·바깥 상위 폴더만 믿음·`.git`이 파일, 이어받은 세션, 훅 설정이 다름·링크, 첫 짝은 썼고 둘째가 실패.
+   - **기계에 달린 값**: 임시 경로는 `<BASE>`(만들 때 `realpath`를 써서 맥의 `/var`→`/private/var`를 푼 값). 시스템 오류 글(`ENOENT: …`)과 V8의 JSON 오류 글은 Rust가 같게 낼 수 없어 **까닭은 첫 `": "` 앞(머리)만** 견준다. 대소문자만 다른 이름에 기대는 사례는 없다. mtime·inode에 기대는 동시 변경 확인은 벡터에 두지 않고 Rust 시험이 내용 변경·`set_modified`·옮기고-새로-만들기로 쓴다(지우고 다시 만들기는 리눅스에서 같은 inode를 받는다, 트러블슈팅 382).
+7. **링크와 임시 파일**(시험으로 고정): 설정 파일이 링크면 링크는 그대로고 가리키는 실제 파일이 바뀐다(권한 비트 유지, 두 폴더 어디에도 임시 파일 없음). 설정 폴더가 링크여도 실제 폴더의 파일을 바꾼다. 끊어진 링크는 "없음"(링크 너머에 만들지 않음), 폴더·파이프는 열지 않고 거절(파이프를 열면 멈춘다). 임시 파일 자리에 파일이나 링크가 **이미 있으면** 배타 생성이 실패해 쓰지 않고, **있던 것을 지우지 않으며** 링크 너머를 열지 않는다(`Options::temp_suffix`로 자리를 정해 시험). 세션 폴더가 링크이거나 링크 아래이면 적지 않는다.
+8. **동시 호출**: 서로 다른 폴더 12개를 동시에 적어도 하나도 잃지 않고, 같은 폴더를 10번 동시에 적으면 `changed:true`는 하나뿐이고 나머지는 `undo`가 비어 있으며, 거두기를 같은 목록으로 18번 동시에 불러도 같은 결과다. 다른 프로세스(claude)와는 rename 직전의 점검이 맡고 그 점검과 rename 사이의 틈은 Node처럼 남는다.
+
+### 막는 쪽인가 여는 쪽인가(함수마다)
+| 함수 | 방향 | 모르는 입력은 | 비교 규칙 |
+|---|---|---|---|
+| `trusted_key` | **여는 쪽**(이 키를 적으면 그 폴더가 믿어짐, 허용 목록) | 적지 않음(`Unknown`/`Refused`) | 글자는 `path.resolve`와 같게 정리, 실제 경로는 `realpath`(저장된 이름). 구분자 경계로만 안쪽을 본다. 글자와 실제의 상대 경로가 **글자 그대로** 같아야 한다 |
+| `trust_session_folder`·`rewrite` | 여는 쪽 | 쓰지 않음 | 같은 글자로 다시 쓸 수 있을 때만, 확인과 rename 사이에 바뀌면 다시 읽음 |
+| `source_folder_trusted` | 여는 쪽의 판정(true면 적는다) | "믿지 않음" | 정확히 같은 키만, 접기·정규화 없음, 가장 가까운 저장소 루트까지만 |
+| `exec_surface_change` | 여는 쪽(같다고 하면 적는다) | "달라짐" | 바이트 비교, 링크·일반 파일이 아니면 달라짐, 조회 오류는 달라짐 |
+| `record_folder_trust`·`terminal_gate` | 여는 쪽 | 쓰지 않음(`unknown`) | 모든 확인을 지나야 씀 |
+| `untrust_recorded`·`forget_folder_trust` | 믿음을 **줄이는** 쪽이자 지우는 코드 | 지우지 않음 | 받은 키만 글자 그대로. 접어서 넓게 맞추지 않는다(Node의 접기는 이 호출이 적지 않은 키까지 지운다) |
+
+### Node와 다르게 남긴 것
+1. **거두기**: Node는 세션 폴더 아래 모든 키를 접어서 지운다. 이쪽은 이 호출이 적은 항목만 거둔다. 새로 만든 세션 폴더라 같은 경우가 대부분이지만, 같지 않은 경우가 있다: 이미 있던 옛 항목(`hasTrustDialogAccepted:false`)은 Node가 항목째 지우고 이쪽은 적기 전 값으로 되돌린다. 이미 믿어져 있던 폴더(`changed:false`)는 Node가 지우고 이쪽은 남긴다. 사람이 믿은 아래 폴더의 키는 Node가 지우고 이쪽은 남긴다. **세션을 지울 때(옛 `forgetFolderTrust`가 1349번 줄에서 부르는 경로)의 "폴더 아래 모든 키 지우기"는 옮기지 않았다.** 그 경로는 ADR-257의 `trust::check`(맞는 키가 있으면 501)가 맡고 있고 이 조각은 바꾸지 않았다.
+2. **같은 글자로 다시 쓰기에서 `sync_all`**을 rename 전에 더했다(Node는 안 한다). 서버가 죽어도 빈 설정 파일이 남지 않게 하려는 것이다.
+3. **임시 파일**: Node는 배타 생성이 실패해도 `catch`에서 그 이름의 파일을 지운다(이름에 무작위 32비트가 들어 있어 맞출 확률은 낮지만, 있던 남의 파일을 지울 수 있다: 코드를 읽어 정했고 Node에서 돌려 보지는 않았다). 이쪽은 **이 호출이 만든** 임시 파일만 지운다.
+4. **실행 설정 파일 조회 오류**: Node는 `lstat`의 모든 오류를 "없음"으로 센다(권한 오류도: 코드를 읽어 정했다). 이쪽은 파일 없음·위 폴더가 폴더가 아님만 "없음"이고 나머지는 "달라짐"이다(여는 쪽이라 좁게).
+5. **`.git` 조회 오류**(원본 저장소 루트 찾기): Node는 오류가 나면 "저장소 아님"으로 보고 더 바깥으로 올라가 바깥 저장소의 신뢰를 센다. 이쪽은 "없음"일 때만 올라가고 다른 오류는 모른다(`Unknown`). **이 갈래는 시험으로 고정하지 못했다**(권한으로는 실제 경로를 푸는 단계에서 먼저 막혀 이 줄에 닿는 입력을 만들지 못했다).
+6. **까닭 글**: 시스템 오류 글과 JSON 오류 글은 Rust의 글이다(머리는 같다). `session.folderTrust.reason`의 뒷부분이 다를 수 있다.
+7. 알림의 시각(`at`)은 부르는 쪽이 붙인다. `session` 객체·`emit`이 없어 값으로 돌려준다.
+
+### "모름"으로 돌려주는(쓰지 않는) 입력
+Node는 쓰거나 믿는데 이 모듈이 같은 글자·같은 판정이라고 확신하지 못하는 것이다. 모두 아무것도 쓰지 않는다.
+- 설정 파일에 **UTF-8이 아닌 바이트**가 있다: Node는 U+FFFD로 바꿔 읽고 그대로 다시 써서 **원래 바이트를 잃는다**(아래 "Node 쪽에서 찾은 틈"). 이쪽은 쓰지 않는다.
+- 설정 파일이 **64MiB를 넘는다**(Node는 상한이 없다; `trust.rs`의 기존 상한을 따랐고 크기는 읽기 전에 본다. 읽는 도중 커져도 상한 + 1바이트에서 멈춘다)
+- 설정 파일의 JSON이 **중첩 2,000단계를 넘는다**(이 읽기의 상한)
+- 폴더·세션 폴더 루트·원본·계정 설정 폴더가 **상대 경로**이거나, 홈을 알 수 없다(Node의 작업 폴더에 달려 있다)
+- 키로 쓸 **실제 경로가 UTF-8이 아니다**
+- 원본 저장소의 `.git`을 "없음"이 아닌 오류로 조회하지 못했다
+- 실행 설정 파일(훅·MCP)이 64MiB를 넘어 견주지 못했다
+- 짝이 하나도 없다(Node는 아무것도 안 쓰고 `recorded:true`라고 한다)
+
+### Node 쪽에서 찾은 틈(Node는 고치지 않았다)
+- **UTF-8이 아닌 바이트가 든 설정 파일을 Node는 조용히 망가뜨린다**: `readFile(…, 'utf8')`이 U+FFFD로 바꾸고, 그 글자로 다시 직렬화한 것이 읽은 글과 같으니 점검을 통과해 파일에 `U+FFFD`를 써 넣는다. 일회용 재현(생성기의 `gaps.invalidUtf8Rewritten`, 벡터 파일에 얼려 두었다): `{"projects":{},"note":"\xff\xfe"}`에 `trustSessionFolder`를 부르면 `ok:true`이고 파일에서 `ff fe`가 사라지고 `U+FFFD`가 들어 있다. 사용자의 설정에 다른 인코딩의 글이 있으면 그 글을 잃는다(트러블슈팅 387). Rust 시험이 이 사실을 단언하고(`벡터에_적은_node의_틈은_그대로다`) Rust는 쓰지 않는다(`utf8이_아닌_설정_파일은_모른다고_답하고_바이트를_그대로_둔다`).
+- 코드를 읽고 적은 것(Node에서 돌려 보지 않았다): (a) `claude-trust.ts` 머리 주석은 "상한을 넘으면 쓰지 않고 실패로 알린다"고 하지만 크기 상한이 코드에 없다. (b) `sourceFolderTrusted`는 일반 파일인지 보지 않고 `readFile`을 부른다(설정 파일 자리가 파이프이면 멈춘다). (c) 위 "다르게 남긴 것" 3·4·5.
+
+### 공개 함수 모양(⑤d-4c가 부르는 법)
+```rust
+// bstudio_server::engine::trust_write
+terminal_gate(terminal_allowed: bool, mode_host: bool, backend: &str, experimental: bool, model_proxy_ready: bool) -> TerminalGate
+record_folder_trust(&RecordRequest { env, sessions_root, gate, seeded, account, pairs: &[(작업 폴더, 원본)] }, &Options::default()) -> RecordOutcome
+//   RecordOutcome { folder_trust: Option<FolderTrustState::{Recorded, NotRecorded{reason}}>,  // session.folderTrust에 적을 값(None이면 건드리지 않음)
+//                   notice: Option<String>,        // emit(notice)할 글(시각은 부르는 쪽이)
+//                   undo: Vec<Undo>,               // 이 호출이 적은 것. 만들다 실패하면 아래 forget에 넘긴다
+//                   unknown: Option<String> }      // Some이면 501로 닫는다(쓴 것은 되돌렸다. 못 되돌렸으면 undo에 남아 있다)
+forget_folder_trust(&Env, &Account, workspace_local: bool, &[Undo], &Options::default()) -> ForgetOutcome { logs: Vec<String>, unknown: Option<String> }
+// 낱개: trust_session_folder(file, folder, sessions_root, &Options) / untrust_recorded(file, &[Undo], &Options)
+//       source_folder_trusted(file, source_root) / exec_surface_change(work, source)
+// 계정: Account::{Default, ConfigDir(String), Failed(String /* sessionAccount가 던진 글 */)}
+```
+순서(Node와 같다): `workspace !== 'local'`이면 `register_session` 뒤에 `record_folder_trust(pairs=[[workDir, sourceTop],[project.root, source.root]])` → 결과를 스냅샷의 `folderTrust`와 이벤트로 → 뒤 단계가 실패하면 `forget_folder_trust(…, &outcome.undo)`. 모든 함수는 파일 읽기·쓰기를 블로킹으로 하므로 부르는 쪽은 `spawn_blocking`으로 부른다. 세션 폴더 루트·계정은 부르는 쪽이 읽어 준다.
+
+### 시험(재어 본 것)
+- `engine_folder_trust` 40개 + `trust_write` 단위 3개 + 기존 `trust` 단위 4개, 모두 통과(2026-12-02, macOS, Node 22.17.0, 한 번 잰 값). **고치기 전**(뼈대만 있고 모든 호출이 "모른다"로 답하는 상태)에는 40개 중 34개가 실패했다.
+- 벡터 135사례·149단계가 같은 파일 글자와 결과를 낸다. 구현 뒤 처음 돌렸을 때 내용 비교 전에 단계 수 하한(150)에 걸렸고(실제 149개) 하한을 고치자 모든 사례가 통과했다. 벡터가 정말 잡는지는 아래 변이로 확인했다.
+- **변이 확인**(파일 복사본으로 바꾸고 되돌림, `git stash` 안 씀, 한 번에 한 줄, `cargo test -p bstudio-server --locked --test engine_folder_trust`):
+
+| 바꾼 것 | 실패한 시험 |
+|---|---|
+| **원본 신뢰 확인 빼기** | 이어받은 세션과 원본을 믿지 않은 세션…, 벡터 |
+| **동시 변경 확인 빼기**(`same` 점검) | 쓰는 사이에 다른 쪽이 내용을 바꾸면…, 내용은 같고 inode만…, 내용은 같고 mtime만…, 계속 바뀌면 상한에서… |
+| **이 호출이 적은 것만 거두기를 전부 지우기로**(폴더 아래 모든 키) | 거두기는 이 호출이 적은 키만…, 거두는 사이 다른 쪽이 항목을 고쳤으면…, 거두기는 이미 있던 항목은… |
+| **링크 확인 빼기** ① 글자와 실제 상대 경로 비교 | 벡터(링크 사례) |
+| **링크 확인 빼기** ② 실제 경로가 루트 밖인지 | 벡터(링크가 밖을 가리키는 사례) |
+| 루트 밖 확인 빼기 | 벡터 |
+| **확신 못 하면 쓰지 않기를 쓰기로**(UTF-8이 아니어도 읽음) | utf8이 아닌 설정 파일은…, 첫 짝을 쓴 뒤 둘째에서 모르면… |
+| 다시 쓴 글이 원본과 같은지 확인 빼기 | 벡터 |
+| 만들지 못한 임시 파일도 지우기 | 임시 파일 자리가 이미 있으면… |
+| 임시 파일 배타 생성 빼기 | 임시 파일 자리가 이미 있으면… |
+| 읽기 전 크기 상한 빼기 | 상한을 넘는 설정 파일은 읽기 전에… |
+| 읽는 도중 상한(상한+1바이트) 빼기 | **처음에는 살아남았다**(통합 시험은 읽기 전 크기 검사에 먼저 걸린다). 읽은 양을 세는 단위 시험(`읽는_양은_상한에서_멈춘다`)을 더하자 잡았다 |
+| 실행 설정 조회 오류를 없음으로(Node 방식) | 실행 설정 파일을 조회하지 못하면… |
+| 실행 설정 비교 빼기 | 벡터 |
+| 이어받은 세션 확인 빼기 | 이어받은 세션과…, 벡터 |
+| 자체 CLI 판정 빼기 | 터미널 판정이 맞지 않으면… |
+| 프로세스 안 줄 세우기(잠금) 빼기 | 같은 폴더를 동시에…, 서로 다른 폴더를 동시에…, 거두기는 여러 번 동시에… |
+| 만든 뒤 권한 비트 다시 적기 빼기 | 권한 비트를 지킨다(`0o600·0o640·0o644`만으로는 umask(보통 022)가 깎는 비트가 없어 못 잡는 값이라, 재어 보지는 않고 처음부터 `0o664·0o666`을 넣었다) |
+| 적기 전 값으로 되돌리기 빼기(키만 지움) | 거두기는 이미 있던 항목은 원래 값으로… |
+| 원본 키를 대소문자 무시로 넓히기 | 원본이 믿어진 기록은 정확히 일치할 때만이다 |
+| 거둘 것이 없는데 파일을 다시 씀 | 거두는 사이…, 이미 믿어진 폴더는…, 거두기는 여러 번…, 벡터 |
+| 다시 읽는 상한을 1번으로 | 6개(동시 변경 시험들) |
+| 다시 쓴 뒤 맞지 않을 때의 임시 파일 정리 빼기 | 계속 바뀌면…, 쓰는 사이에…(둘) |
+
+### 알려진 한계·돌리지 않은 것
+- **어디에도 이어지지 않아** 서버 요청으로 부른 적이 없다. 실제 `claude` 실행·실제 `~/.claude.json`·`~/.claude/`·실제 모델·실제 GitHub·docker·3000번 포트를 쓰지 않았다(모든 시험의 설정 파일은 임시 폴더 안이고, 시험이 임시 폴더 밖이면 멈춘다: `설정_위치가_임시_폴더_밖이면_시작하지_않는다`). `cargo test --workspace`·전체 `pnpm test`·리눅스 CI는 돌리지 않았다.
+- **UTF-8이 아닌 파일 이름을 만드는 시험**(`실제_경로가_utf8이_아니면_모른다`)은 macOS(APFS)가 그런 이름을 만들지 못해(`Illegal byte sequence`) **이 기기에서는 건너뛰었다**. 리눅스 CI에서 처음 돈다.
+- 벡터는 한 기계(macOS, Node 22.17.0)에서 얼렸다. 리눅스에서 Node가 같은 글자를 쓰는지는 재지 않았다(Rust 시험은 리눅스에서 돈다).
+- **점검과 rename 사이의 틈**은 Node처럼 남는다: 그 사이에 claude가 쓰면 그 쓰기를 잃는다. claude의 잠금을 쓰지 않는다. 시험은 `before_commit`으로 그 틈 **앞**의 경쟁만 만든다.
+- `.git` 조회 오류의 갈래(위 5)와 권한 오류로 실행 설정 파일을 조회하지 못하는 갈래는 root로 돌리면 건너뛴다(권한을 무시한다).
+- 실제 claude가 이 모듈이 쓴 파일에서 신뢰 창을 띄우지 않는지는 재지 않았다(ADR-222에서 같은 글자를 Node가 쓴 파일로 재어 본 것뿐이다. 이 모듈의 글자는 Node와 같은지만 견줬다).
