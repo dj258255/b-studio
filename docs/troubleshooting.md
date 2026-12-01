@@ -9517,3 +9517,55 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 ### 고친 것
 
 - 변이 확인은 `--no-fail-fast`로 돌린다. 변이 표의 "실패한 시험" 열은 모든 시험 바이너리의 결과다.
+
+## 375. 복제한 뒤 `remote set-url`이 "원격에 닿는 git 명령"으로 막혀 origin이 있는 저장소의 작업 복사본 준비가 실패했다(#1530)
+
+### 현상
+
+- Rust로 옮긴 작업 복사본 준비를 Node가 만든 디스크 모양과 견주자, origin이 있는 원본(`git-with-origin` 사례)만 `원격에 닿는 git 명령(remote)은 신뢰 확인을 지나는 함수로만 부를 수 있습니다`로 실패했다. origin이 없는 원본은 같았다.
+
+### 조사
+
+- `Repo::git`(체크포인트의 로컬 git 실행)은 `fetch`·`push`·`clone`과 함께 `remote`를 원격에 닿는 명령으로 막고, 주소를 읽는 `remote get-url`만 통과시킨다. 옛 TS의 `clone`은 같은 `#git`으로 `remote set-url origin`을 불렀지만 TS에는 그런 차단이 없다. `set-url`은 로컬 설정에 주소를 적을 뿐 원격에 닿지 않는다.
+
+### 고친 것
+
+- 복제와 `remote set-url`은 `Repo::git`을 거치지 않고, `Repo`의 git 실행 본체를 꺼낸 `exec_git`으로 직접 부른다(하드닝·환경·재시도·오류 글은 같다). 원격에 닿는 `fetch`·`push`는 여전히 신뢰 확인을 지나는 길뿐이다(ADR-259).
+
+### 남은 일
+
+- 차단 목록을 풀지 않았다. 새 호출이 `Repo::git`의 목록에 걸리면 시험(Node와 견주는 벡터)이 먼저 잡는다.
+
+## 376. 사용자 저장소의 `filter.*.clean`이 작업 복사본을 준비하려고 부른 `git status`에서 호스트의 명령으로 실행됐다(보안 검토 지적, #1530)
+
+### 현상
+
+- 보안 검토가 `inspect_source`의 `git status`를 짚었다. 사용자의 프로젝트 저장소 `.git/config`에 `filter.x.clean = sh -c 'touch 표식; cat'`을 두고 `.gitattributes`로 필터를 걸고, 추적 파일 하나를 고쳐 둔 임시 저장소로 시험하니 **표식 파일이 만들어졌다**(고치기 전 시험이 실패했다). Node의 같은 자리(`packages/agent/src/checkpoints.ts:391`, `inspectSource`)도 확인 없이 `status`를 불러, 일회용 스크립트로 같은 저장소에서 돌리자 표식이 만들어졌다. Node는 이 조각에서 고치지 않았다.
+
+### 조사
+
+- `git status`는 시각·크기가 색인과 같아 보이지 않는 파일을 다시 읽고(방금 만든 저장소의 파일은 "racy"라 더 그렇다) 그때 `filter.*.clean`을 실행한다. 모든 git 호출 앞의 `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.attributesFile=/dev/null`은 훅과 fsmonitor만 막고 필터는 막지 못한다. 체크포인트의 `add`·`commit` 앞에는 이미 `assert_safe_local_git`이 있었는데 원본을 처음 여는 `status`에는 없었다.
+- 처음 만든 시험은 파일 **하나만** 고쳐 크기가 달라져 git이 필터 없이 바뀐 것을 알아 표식이 생기지 않았다(Node 스크립트의 첫 시도). 안 고쳐진 파일이 하나 더 있어야 재현된다.
+- 같은 종류의 복사 길도 있었다: 커밋 없는 저장소는 `.git`째 복사되어 첫 `init`의 `git add -A`가 그 설정의 필터를 부른다.
+
+### 고친 것
+
+- `inspect_source`의 `status` 앞과 복사된 `.git`이 있는 `init_checkpoint` 앞에 같은 `assert_safe_local_git`을 걸었다(새 함수 없음). 위험하면 `Failed`로 멈추고 세션 폴더를 치운다. 시험: 필터(clean·process)·`diff.textconv`·`core.sshCommand`는 오류, `core.fsmonitor`·`core.hooksPath`·`core.pager`는 표식이 생기지 않음. 변이로 두 자리를 각각 뺐을 때 시험이 실패한다(ADR-259 결정 6·변이 표).
+
+### 남은 일
+
+- Node의 `inspectSource`와 `init`(복사된 `.git`)은 같은 위험을 그대로 갖는다(보고한다).
+
+## 377. 변이 확인에서 복사한 폴더의 권한 비트를 적지 않아도 시험이 통과했다(폴더가 모두 `755`)(#1530)
+
+### 현상
+
+- 변이 표를 돌리자 "복사한 폴더에 원본의 권한 비트를 적지 않음"만 살아남았다. 벡터는 파일 권한은 견주는데 폴더 사례가 모두 기본 권한(`755`)이라, umask가 같은 두 대상(Node·Rust)에서는 적든 안 적든 같았다.
+
+### 고친 것
+
+- 원본에 umask로는 나올 수 없는 권한의 폴더(`700`·`705`)가 든 사례를 더하고 벡터를 다시 만들었다. 같은 변이가 벡터에서 실패한다.
+
+### 남은 일
+
+- 파일 소유자·시각·확장 속성은 견주지 않는다.
