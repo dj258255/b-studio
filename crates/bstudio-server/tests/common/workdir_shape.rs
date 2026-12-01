@@ -213,7 +213,8 @@ pub fn git_facts(dir: &Path, git_dir: Option<&Path>, norm: &Normalizer) -> Value
             }
         }
     }
-    let mut config = lines(norm, &run(&["config", "--local", "--list"]));
+    // `git init`은 파일 시스템을 살펴 대소문자를 구분하지 않으면 `core.ignorecase`, macOS면 `core.precomposeunicode`를 적는다. 엔진이 아니라 기계에 달린 값이라 견주지 않는다(트러블슈팅 378)
+    let mut config: Vec<String> = lines(norm, &run(&["config", "--local", "--list"])).into_iter().filter(|line| !line.starts_with("core.ignorecase=") && !line.starts_with("core.precomposeunicode=")).collect();
     config.sort();
     let mut top: Vec<String> = std::fs::read_dir(&gdir)
         .unwrap()

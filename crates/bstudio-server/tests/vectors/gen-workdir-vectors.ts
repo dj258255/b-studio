@@ -296,7 +296,10 @@ function gitFacts(dir: string, gitDir: string | undefined, norm: (text: string) 
     count: lines(run(['rev-list', '--count', 'HEAD'])),
     branch: lines(run(['branch', '--show-current'])),
     tracked: lines(run(['ls-files', '-s'])),
-    config: lines(run(['config', '--local', '--list'])).sort(),
+    // 파일 시스템에 달린 두 값은 뺀다(리눅스에는 없다. 트러블슈팅 378)
+    config: lines(run(['config', '--local', '--list']))
+      .filter((line) => !line.startsWith('core.ignorecase=') && !line.startsWith('core.precomposeunicode='))
+      .sort(),
     exclude: norm(exclude).split('\n'),
     excluded,
     gitTop: readdirSync(gdir).filter((name) => ['b-studio-hooks', 'info', 'hooks', 'refs', 'HEAD', 'config', 'index'].includes(name)).sort(),

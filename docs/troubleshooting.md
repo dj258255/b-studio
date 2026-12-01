@@ -9569,3 +9569,22 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 ### 남은 일
 
 - 파일 소유자·시각·확장 속성은 견주지 않는다.
+
+## 378. 작업 복사본 벡터가 macOS에서는 통과하고 리눅스 CI에서 16건 달랐다 — `git init`이 파일 시스템을 보고 적는 설정 두 줄(#1530)
+
+### 현상
+
+- `engine_workdir`의 벡터 시험이 CI(리눅스)에서 실패했다. 다른 것은 16건 모두 저장소 설정 목록(`git config --local --list`)이었고, Node 쪽(얼린 벡터)에만 `core.ignorecase=true`와 `core.precomposeunicode=true`가 있었다. 파일·권한·링크·커밋은 모두 같았다.
+
+### 원인
+
+- `git init`·`git clone`은 저장소를 만들 때 파일 시스템을 살펴, 대소문자를 구분하지 않으면 `core.ignorecase`를, macOS면 `core.precomposeunicode`를 적는다. 엔진(Node·Rust)이 아니라 기계에 달린 값이다.
+- 벡터는 macOS에서 얼렸고 Rust 시험은 리눅스에서 돌았다. 시험의 기대값을 내 기기의 파일 시스템을 기준으로 적은 것이다(382번과 같은 종류).
+
+### 고친 것
+
+- 생성기와 Rust 시험 도구가 둘 다 이 두 줄을 빼고 견준다. 벡터를 다시 만들었고 달라진 것은 그 32줄뿐이다.
+
+### 남은 일
+
+- 벡터의 나머지 모양(권한 비트, 링크 대상, `core.filemode`)이 리눅스의 Node와 같은지는 재지 않았다. CI는 macOS에서 얼린 Node 결과와 리눅스의 Rust 결과를 견준다.
