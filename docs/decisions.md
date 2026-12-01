@@ -14266,6 +14266,12 @@ git_author(name, email) -> Option<Author>
 - 시크릿(`resolveSecrets`)과 평가 자산 내용(`evaluationAssetContents`)을 읽는 TS는 옮기지 않았다. 프로세스 환경 변수·`process.cwd()` 대신 설정이 쥔 값을 쓴다.
 - 실제 docker·실제 CLI·실제 모델·실제 GitHub·3000번 포트의 서버는 쓰지 않았다. `cargo test --workspace`·전체 `pnpm test`·`packages/sandbox` 전체·baseline vitest·`cargo clippy`는 돌리지 않았다. 컨테이너를 띄우는 경로는 이 조각에 없다.
 
+### 덧붙임(2026-12-02, #1541): 종료 정리의 두 차이를 없앴다
+- 결정 6의 "종료 정리: idle 세션에는 `compose down`을 부르지 않는다"와 "`docker rm --force <id>-agent`는 컨테이너 방식일 때만 부른다"를 고쳤다. Node와 **같다**: 켜지 않은(idle) 세션에도 `compose down`을 부르고, 세션 터미널을 열 수 있는 서버(`sessionTerminalAllowed`)면 이 컴퓨터 방식에서도 `rm --force <id>-agent`를 부른다(`SandboxConfig::terminal_allowed`가 `resolve_terminal(env).allowed`를 읽는다).
+- 까닭: 스위치를 넘기기 전의 `--engine rust`는 지금 지원하는 Node와 같은 동작이어야 한다는 원칙이다. 기준 사진의 `docker.atShutdown`이 갈리면 견줄 수 없다. 필요 없는 docker 호출(헛호출)이 남는 것이 값이다. `--engine rust` 안에서만 바뀐다.
+- 시험: 종료 정리 벡터 시험이 "문서에 적은 차이만 다르다"에서 "Node의 호출과 같다"로 바뀌었다(`종료_정리는_node의_명령과_같다`: 벡터의 idle `compose down`과 이 컴퓨터 방식 `agent rm`이 실제로 나타나는지도 센다). idle 건너뛰기를 되살린 변이를 이 시험과 기준 사진(`create-success-basic`)이 잡았다.
+- 종료 신호에는 ADR-263이 잇는다(`EngineApp::shutdown`). 위 "알려진 한계"의 "서버의 종료 신호에 걸지 않았다"는 그 뒤로 해소됐다.
+
 ## ADR-261 Rust 엔진이 세션 만들기의 읽기 단계(모델·노력 기본값, 서비스 선택, CLI 로그인 확인, 저장소 설명, git 기억, 스냅샷, 저장 파일 본문)를 Node와 같은 값으로 옮기되 만들기 흐름에는 잇지 않고, 같게 읽는다고 확신할 수 없는 입력은 기본값으로 가지 않고 모른다고 답한다
 
 상태: 채택(#1536, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 ⑤d-4a). 시험용 인자(`--engine rust`) 안의 변경이고 **어디에도 연결하지 않았다**: `POST /api/sessions`의 성공 길(`create.rs`의 `check_plain` 끝)은 그대로 501이고 새 함수를 부르지 않는다. 번호 262는 다른 조각이 쓴다
@@ -14549,3 +14555,115 @@ forget_folder_trust(&Env, &Account, workspace_local: bool, &[Undo], &Options::de
 - **점검과 rename 사이의 틈**은 Node처럼 남는다: 그 사이에 claude가 쓰면 그 쓰기를 잃는다. claude의 잠금을 쓰지 않는다. 시험은 `before_commit`으로 그 틈 **앞**의 경쟁만 만든다.
 - `.git` 조회 오류의 갈래(위 5)와 권한 오류로 실행 설정 파일을 조회하지 못하는 갈래는 root로 돌리면 건너뛴다(권한을 무시한다).
 - 실제 claude가 이 모듈이 쓴 파일에서 신뢰 창을 띄우지 않는지는 재지 않았다(ADR-222에서 같은 글자를 Node가 쓴 파일로 재어 본 것뿐이다. 이 모듈의 글자는 Node와 같은지만 견줬다).
+
+## ADR-263 Rust 엔진이 좁은 대상(작업 복사본·기본 계정·claude-code)의 세션 만들기 성공 길을 run_create의 단계로 잇고, 만들기 전에 모름을 거르며 만든 뒤의 모름은 되돌린 뒤 501로 닫고, 살아 있는 세션을 바꾸는 요청은 501로 답하며 종료 정리를 Node와 같게 한다
+
+상태: 채택(#1541, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 ⑤d-4c). 시험용 인자(`--engine rust`) 안의 변경이다. 기본(`--engine node`)과 기존 기준 사진은 바뀌지 않는다. 번호 264는 다른 조각이 쓴다
+관련: ADR-258(거절 갈래), ADR-259(작업 복사본), ADR-260(샌드박스 만들기·종료 정리, 덧붙임으로 고침), ADR-261(읽기 단계), ADR-262(폴더 신뢰), ADR-206(만들기 순서와 되돌리기 코어), ADR-255(시험용 Rust 엔진), ADR-257(보관 세션 바꾸기), ADR-200(지원 범위)
+
+### 맥락
+- ADR-258~262가 만들기의 조각을 모듈로 옮겼고 서로 이어지지 않았다. 이 조각이 이어서 `--engine rust`가 세션을 실제로 만든다. 이것이 들어가야 ⑤e(세션 켜기)와 터미널·PTY 조각이 시작할 세션이 생긴다.
+- 견줄 갈래가 곱으로 늘지 않도록 **좁은 대상**만 만든다. 라우트는 Node에서 늘 지연 기동(`boot: 'on-demand'`)이라 상태는 `idle`로 시작하고 컨테이너는 켜지 않는다.
+
+### 좁은 대상과 501로 닫은 입력
+**만든다**: 작업 복사본 방식(`workspace`가 없거나 `copy`) + 계정을 고르지 않음(없거나 빈 글자) + `claude-code` 백엔드(요청이 없으면 서버 모드가 `claude-code`) + `route` 없음 + 데모 아님. 이 판정은 폴더·컨테이너·설정 파일을 건드리기 전에 한다.
+
+| 아무것도 만들기 전에 501인 입력 | 까닭 |
+|---|---|
+| 내 폴더 방식(`workspace: local`) | 점유·내 폴더 체크포인트는 견주지 않았다 |
+| `claude-code`가 아닌 AI(codex·gemini·api·commandcode·opencode) | 로그인 확인·모델 목록이 옮겨지지 않았다 |
+| 계정을 고른 요청(기본 계정의 id여도) | 목록 파일의 같은 id 항목이 설정 폴더를 가질 수 있어 Node가 계정을 붙이는지 확신할 수 없다 |
+| `route`가 있는 요청(규칙·직접 고름) | 첫 요청을 터미널로 붙여 넣는 길은 뒤 조각이다(ADR-258 그대로) |
+| 데모 모드 | 시나리오 값이 필요하다 |
+| 이어받기(`seed`) | 라우트가 넘기지 않는다(작업 분해 전용) |
+| 프로젝트가 시크릿(`secrets`)이나 평가 자산(`evaluationAssets`)을 선언 | 값을 읽는 TS(`resolveSecrets`·`evaluationAssetContents`)를 옮기지 않았다(ADR-260) |
+| `B_STUDIO_PREVIEW_DOMAIN`을 정함 | 미리보기 관문(포트 열기)을 옮기지 않았다 |
+| 토큰 한도가 2^53 초과, 모델 기본값 파일·서비스 선택 상태 폴더의 위치를 모름(상대 경로·홈 없음), 저장된 서비스 선택(Node가 파일을 다시 쓰는 갈래), 프로젝트 값에서 읽지 못하는 모양 | ADR-261의 "모름" 표 그대로 |
+| 샌드박스 설정(관문 폴더·임시 폴더·홈)이 Node와 같은 자리인지 확신할 수 없음, 세션 저장 폴더가 UTF-8이 아님 | 만들지도 치우지도 않는다 |
+
+추가로 읽기 단계(서비스 선택·스냅샷 조립)는 **원본 프로젝트로 미리 한 번 돌려** "모름"을 폴더를 만들기 전에 거른다. 작업 복사본에서 다시 읽은 값이 원본과 달라 뒤 단계에서 "모름"이 나오는 길은 남는다(아래 표의 "만든 뒤").
+
+### 단계 표(Node `startSession`의 `runCreate` ↔ Rust)
+순서와 되돌리기는 `bstudio_session::create::run_create`가 정한다(`CREATE_STEPS`, Node도 같은 함수). `create_run.rs`가 단계마다 부수 효과를 잇는다. "되돌리기"는 그 단계를 끝낸 뒤 뒤 단계가 실패했을 때 하는 일이다.
+
+| # | 단계 | Node가 하는 일 | Rust가 부르는 함수 | 부작용 | 실패 때 되돌리기 |
+|---|---|---|---|---|---|
+| 0 | (라우트) | `resolveSessionBackend`·`newSessionModel`·`createSession`의 거절 갈래 | `create.rs` 거절 갈래 → `create_run::plan`(모델 기본값·토큰 한도·미리보기·시크릿·평가 자산·서비스 선택과 스냅샷의 미리 돌리기) | 없음(읽기) | 없음 |
+| 0 | (복구) | `recoverSessions()` | `EngineApp::state()` | 이전 서버가 남긴 샌드박스 치우기(Node와 같다) | 없음. 치울 수 없는 폴더면 501 |
+| 1 | `validate_start` | 표에 같은 id가 있으면 500 | `workdir::ensure_id_free`·`workdir::precheck` | 없음 | 없음 |
+| 2 | `make_home` | 세션 폴더를 배타적으로 만든다 | `run_create`가 직접(`make_home`) | **세션 폴더** | `remove_session_home` |
+| 3 | `prepare_workdir` | 복제 또는 복사 + 체크포인트 | `workdir::prepare_in_made_home` | 작업 복사본(세션 폴더 안) | 2번이 지운다 |
+| 4 | `load_project` | 작업 복사본의 프로젝트를 읽는다 | `load_project` | 없음 | 없음 |
+| 5 | `check_backend_ready` | `claude auth status`(409) | `backend_ready::assert_backend_ready` | 자식 프로세스(읽기) | 없음 |
+| 6 | `describe_repository` | 저장소 설명 | `create_reads::describe_repository` | 없음 | 없음 |
+| 7 | `select_services` | 서비스 선택 | `create_reads::resolve_service_selection` | 없음(저장된 선택이 있어 파일을 다시 쓰는 갈래는 "모름") | 없음 |
+| 8 | `prepare_evaluation_assets` | `providerFromEnv`(틀린 설정은 던진다)·평가 자산 내용 | `SandboxConfig::provider_error` | 없음 | 없음 |
+| 9 | `create_sandbox` | `provider.create`: 작업 폴더·override·평가 자산 복사본 자리, `compose config`(읽기) | `sandbox_create::create_sandbox` | **임시 폴더의 샌드박스 작업 폴더** | `destroy_sandbox` → `destroy_created`(실패하면 만든 것은 스스로 지운다) |
+| 10 | `register_session` | 표·등록에 올린다 → 폴더 신뢰를 적는다 | `table::Entry::created`·`Registry::register`·`trust_write::record_folder_trust` | **표·등록, 설정 파일(`.claude.json`)** | `unregister_session`(자신이 실패해도 부른다): `forget_folder_trust`(이 호출이 적은 것만) → 등록 빼기 → 이 호출이 올린 표 항목만 빼기 |
+| 11 | `remember_git` | 브랜치·시작 체크포인트·원격 주소 기억 | `create_reads::initial_git_memory` | 없음 | 없음 |
+| 12 | `start_gateway` | 미리보기 관문 켜기, 새 서비스 알림 | (없음: 미리보기를 정한 요청은 만들기 전에 501, 새 서비스 알림은 저장된 선택이 있어야 나오는데 그 갈래는 "모름") | 없음 | 없음 |
+| 13 | `begin_boot` | 저장 파일을 쓴다(지연 기동이라 켜지는 않는다) | `create_reads::persisted_session_bytes_with` + `store::write_file_atomic` | **저장 파일** | 앞 단계가 거꾸로 되돌린다 |
+
+**부작용 앞/뒤**: 세션 폴더를 만드는 2번 앞(0~1)에서 거절·모름이 모두 나오게 했다. 2번 뒤의 실패는 Node의 실패와 같게 끝낸 단계를 거꾸로 되돌린 **뒤에** 응답한다: Node가 던지는 오류는 그 상태·글로(409 로그인 안 됨, 400 위험한 저장소 설정, 500 compose 설정·제공자 설정), 이 엔진이 확신할 수 없는 것은 501(`만든 것은 모두 되돌렸습니다` / 못 되돌린 것이 있으면 그 사실). 저장 파일(13)은 맨 끝이라 쓴 뒤에 실패하는 단계가 없다.
+
+### 결정
+1. **오케스트레이션**: `create_run::execute`가 복구(`state()`) 뒤 `tokio::spawn`한 작업에서 `run_create`를 끝까지 돌리고 결과만 기다린다. 요청이 끊겨 핸들러가 버려져도 만들기는 끝까지 돌아 되돌리거나 완성한다(Node도 요청이 끊겨도 끝까지 돈다). 반쯤 만든 폴더·표 항목이 남지 않는다. 작업이 비정상으로 끝나면(패닉) 어디까지 만들었는지 확신할 수 없다고 501로 답한다(되돌리기를 하지 못했을 수 있다).
+2. **살아 있는 세션의 표**: `EngineApp`이 `Registry`(`registerSession`)를 쥔다. 표의 `Entry`는 이 프로세스가 만든 세션이면 샌드박스 id를 쥔다(`Entry::created`). 읽기 라우트(목록·상세·이벤트)는 새 코드가 필요 없었다: 살아 있는 세션을 이미 같은 모양으로 읽는다(ADR-254). 저장 파일이 아니라 메모리의 스냅샷·기록을 주므로 Node와 같다. 같은 모양인지는 기준 사진이 견준다.
+3. **살아 있는 세션을 바꾸는 요청은 501**: 이름 바꾸기·멈추기·지우기는 권한(403)과 이름 바꾸기의 본문 검사(400)까지 Node와 같고, 그 뒤 아무것도 바꾸지 않고 501이다. 전에는 409(보관 세션)로 답했다(Node는 200). 켜기·멈추기·지우기는 뒤 조각이 옮긴다.
+4. **종료 정리를 신호에 잇는다**: `main.rs`의 `--engine rust` 종료 신호에서 `EngineApp::shutdown()`을 부른다. 한 번만 하고, 이 프로세스가 만든 세션마다 `compose down`(idle 포함)과, 세션 터미널을 열 수 있는 서버(`sessionTerminalAllowed`)면 `docker rm --force <id>-agent`를 새 프로세스 그룹으로 띄우고 기다리지 않는다. **ADR-260의 두 차이를 없앴다**(그 ADR의 덧붙임). 세션 저장은 만들 때 끝났고 바뀐 것이 없어(바꾸는 라우트는 501) 종료 때 저장 파일을 다시 쓰지 않는다(Node의 `flushSync`는 같은 바이트를 쓴다).
+5. **체크포인트 저장소의 실패는 400**: `workdir::from_git`이 모든 git 실패를 500으로 답했다. Node의 `errorResponse`는 `CheckpointError`를 400, 일반 오류를 500으로 답한다(`Fail::Checkpoint`가 `CheckpointError`, `Fail::Io`가 일반 오류). 기준 사진(`create-success-failures`)이 위험한 저장소 설정에서 처음 드러냈다(트러블슈팅 391). ADR-259의 시험 둘(500)이 이 틀린 기대를 고정하고 있어 400으로 고쳤다.
+6. **막는 쪽/여는 쪽**: 만들기를 허용하는 판정(`plan`, 좁은 대상, 폴더 신뢰 적기)은 **여는 쪽**이라 모르는 입력은 만들지 않는다(501). 지우는 코드(되돌리기)는 모두 부르는 모듈이 확인한다: `remove_session_home`(이 호출이 만든 세션 폴더만, 링크·내 폴더 확인), `destroy_created`(id 꼴·링크·이름을 스스로 다시 본다), `forget_folder_trust`(이 호출이 적은 항목만 글자 그대로). 표에서 빼는 것은 `is_created_here`인 항목만이다(같은 id의 다른 세션을 빼지 않는다).
+7. **시험 도구의 안전장치**: Rust 통합 시험은 `process_env()`에서 홈·세션 저장소·프로젝트 폴더·임시 폴더가 임시 세계 밖이면 멈춘다(진짜 `~/.claude.json`·`~/.cache/b-studio`를 건드리지 않게). 사진 시험은 `assertWorldIsolated`로 같은 확인을 하고, `PATH` 맨 앞이 가짜 bin이 아니거나 `CLAUDE_CONFIG_DIR`가 있으면 멈춘다. 자식 프로세스의 환경은 `EngineApp::with_process_env`로 바꿔 끼운다(`Env`가 읽는 이름에 `PATH`·`HOME`이 없다는 ADR-261의 주의).
+
+### Node와 다르게 남긴 것
+1. 저장 파일을 쓰지 못하면 Node는 세션을 계속한다(`void flushPersist`). 이 엔진은 저장 파일 없는 세션(다음 시작 때 복구되지 않는다)을 만들지 않고 만들기를 닫는다(되돌린 뒤 501).
+2. 위 "501로 닫은 입력" 전부: Node는 만들고 이 엔진은 만들지 않는다.
+3. 살아 있는 세션의 이름 바꾸기·멈추기·지우기(Node 200, 이 엔진 501).
+4. 폴더 신뢰를 거두는 쪽은 이 호출이 적은 항목만 거둔다(ADR-262 그대로).
+5. 시스템 오류 글·JSON 오류 글은 ADR-262가 적은 대로 뒷부분이 다를 수 있다. 기준 사진의 알림(`다시 쓸 수 없는 설정 파일`)은 두 엔진의 글이 같은 갈래만 넣었다.
+6. `session.folderTrust`(터미널 레인의 안내)는 값으로만 만들고 읽는 곳이 없어 쥐지 않는다(터미널 조각이 시작할 때 정한다).
+
+### 시험(재어 본 것, 2026-12-02, macOS, Node 22.17.0, 한 번 잰 값)
+- `cargo test -p bstudio-server --locked`: 모든 통합 시험 통과. 새 `engine_create_run`은 19개: 201과 디스크·저장 파일·샌드박스 값·docker(읽기 하나)·로그인 확인 위치, 목록·상세·이벤트, 동시 두 요청, 모델 기본값, 폴더 신뢰, 만들기 전 501(시크릿·평가 자산·미리보기·토큰 한도·저장된 서비스 선택 모두 디스크 불변·claude 호출 없음), 되돌리기 여섯 갈래(로그인 안 됨 409·로그인 확인이 모름·compose 설정 실패·틀린 제공자·폴더 신뢰가 모름·마지막 저장 실패), 요청이 끊겨도 끝까지(완성·실패 둘 다), 같은 id, 살아 있는 세션 바꾸기 501, 종료 정리 셋. `engine_create`는 좁은 대상이 아닌 요청의 501(디스크·docker·claude 불변)로 고쳤고(22개), `engine_sandbox_create`의 종료 정리 시험은 Node의 호출과 **같음**을 본다.
+- **고치기 전 실패**: 성공 길을 다시 501로 되돌린 변이(고치기 전의 동작)에서 `engine_create_run`(당시 18개) 중 16개가 실패했다(통과한 둘은 만들기를 하지 않는 시험). 그 뒤 id 겹침 시험을 더해 19개다. 출력은 작업 기록에만 있고 저장소에 두지 않았다.
+- **변이 확인**(파일 복사본으로 바꾸고 되돌림, `git stash` 안 씀):
+
+| 바꾼 것 | 잡은 시험 |
+|---|---|
+| 성공 길을 501로 되돌림(고치기 전) | `engine_create_run` 16개 |
+| 샌드박스 되돌리기(`destroy_sandbox`)를 건너뜀 | 폴더 신뢰를 모르면…, 마지막 저장에서 실패하면… |
+| 폴더 신뢰 거두기를 건너뜀 | 마지막 저장에서 실패하면… |
+| `tokio::spawn` 없이 핸들러가 직접 기다림 | 요청이 끊겨도 완성한다, 끊겨도 실패하면 남지 않는다 |
+| 살아 있는 세션을 보관 세션처럼 409로 | 이름 바꾸기·멈추기·지우기는 501 |
+| 폴더 신뢰 적기를 건너뜀 | 원본을 믿은 기록이 있으면…, 폴더 신뢰를 모르면… |
+| 시크릿·평가 자산 / 미리보기 / 서비스 선택의 **미리 거르기**를 뺌 | 만들기 전 501(뒤 단계의 "모름"이 그 사이 `claude`를 불러 잡혔다) |
+| 종료: idle에 `compose down`을 부르지 않음 | 종료 정리 둘, 종료 정리 벡터(`engine_sandbox_create`) |
+| 종료: 터미널을 열 수 있어도 `agent rm`을 부르지 않음 | 종료 정리 |
+| id 겹침 확인(`ensure_id_free`)을 뺌 | 세션 id가 겹치면… |
+| **살아남음**: 표에서 뺄 때 `is_created_here` 확인을 뺌 | 잡지 못했다. 이 호출이 올리지 못한(id가 겹친) 항목은 `in_table`이 거짓이라 이 줄에 닿지 않는다. 겹쳐 둔 안전장치다 |
+
+### 기준 사진(`apps/studio/server/baseline/create-success-*.json`, `create-success-baseline.test.ts`)
+Node 서버(앞단 + Node)가 낸 사진으로 고정하고 같은 시나리오를 Rust 엔진에 돌려 **같은 파일과 글자까지 같아야** 통과한다. 둘 다 처음 돌린 그대로 같았고(기본·폴더 신뢰·터미널 불가), 하나는 달랐다(트러블슈팅 391, 고쳤다).
+
+| 사진 | 견주는 것 |
+|---|---|
+| `create-success-basic` | 201 응답(스냅샷), 목록(최근 것부터·`projectId`·`limit`), 상세, 이벤트 되감기, 세션 저장 파일(키를 정렬), 체크포인트 저장소, 샌드박스 작업 폴더(override 지문), docker 호출(만들 때 읽기만, 종료 때 `compose down`·`rm --force` 셋씩), 기억한 모델·노력 |
+| `create-success-trust` | `.claude.json`: 없음·믿은 기록 없음(그대로)·4칸·탭(끝 줄바꿈 없음)·원본에만 있는 훅 설정·`1.0`이라 같은 글자로 다시 쓸 수 없는 파일(쓰지 않고 알림, 저장 파일 history에 알림) |
+| `create-success-failures` | 로그인 안 됨 409·compose 설정 실패 500·위험한 저장소 설정 400의 응답과, 그 뒤 세션 폴더·샌드박스 작업 폴더·docker 변경 호출이 하나도 남지 않음, 고친 뒤 다시 만들면 성공 |
+| `create-success-no-terminal` | 터미널을 열 수 없는 서버(컨테이너 방식, 실험 기능 꺼짐): `terminal: false`, 설정 파일을 건드리지 않음, 종료 때 `compose down`만 |
+
+정규화에 더한 것은 없다(기존 `normalize.ts`의 시각·pid·토큰·id·sha 자리표시자로 충분했다). 사진 쪽에서 `override` 파일의 글자는 정규화한 뒤의 지문(해시 8자)으로만 남기고 임시 작업 폴더 이름(`b-studio-<6자>`)은 `<wd>`로 바꾼다.
+
+- **견주지 않은 것과 까닭**: (a) 좁은 대상이 아닌 요청 — Node는 만들고 이 엔진은 501이라 사진으로 견줄 수 없다. Rust 엔진만 돌려 501과 "세션 폴더·임시 폴더·설정 파일·docker 호출이 하나도 늘지 않음"을 본다(같은 시험 파일). (b) 살아 있는 세션의 이름 바꾸기·멈추기·지우기 — Node 200, 이 엔진 501. `engine_create_run`이 본다. (c) 폴더 신뢰 알림의 시스템 오류 글 갈래(설정 파일이 깨진 JSON 등) — 글이 달라(ADR-262). (d) 같은 id가 겹침 — 무작위 id라 사진으로 만들 수 없다(Rust 시험은 id를 정해 준다). (e) 실제 `claude`·실제 docker·실제 컨테이너 — 가짜만 썼다.
+- **사진 변이**(Rust 쪽 줄을 바꾸고 해당 사진만 돌림): 종료 때 idle `compose down` 건너뜀 → basic이 잡음, 체크포인트 실패를 500으로 → failures, git 기억을 비움 → basic, 폴더 신뢰 적기를 건너뜀 → trust, 샌드박스 만들기 실패 뒤 작업 폴더를 지우지 않음 → failures, 터미널 허용 판정을 늘 참으로 → no-terminal. 모두 잡혔다. 기존 사진 시험(`create`·`read`·`mutate`·`recover`)은 그대로 통과한다.
+
+### 알려진 한계·돌리지 않은 것
+- 실제 docker·실제 `claude`·실제 모델·실제 GitHub·3000번 포트의 서버를 쓰지 않았다. 컨테이너를 켜는 길은 이 조각에 없다(⑤e).
+- `cargo test --workspace`·전체 `pnpm test`·`packages/sandbox` 전체·baseline 폴더 전체·`cargo fmt`·`cargo clippy`는 돌리지 않았다.
+- 사진은 한 기계(macOS, git 2.48대, Node 22.17)에서 만들었다. 리눅스(CI)에서 처음 돌린다. `git init`의 기본 브랜치·`core.ignorecase`처럼 기계에 달린 값은 사진에 넣지 않았다(세계가 `--initial-branch=main`으로 만든 저장소만 복제한다).
+- 종료 신호 때 `next dev`가 신호를 넘긴 자식을 100ms 뒤 죽이는 경우(Node 주석)는 이 엔진에 해당하지 않는다(Node가 없다). 신호를 받고 서버가 곧바로 끝나도 띄운 정리 명령(새 프로세스 그룹)은 계속 돈다: 사진은 그 호출이 모두 기록된 것을 확인했다(서버를 끈 뒤 읽는다).
+- 확인하지 않은 실험 경로: 내 폴더 방식·다른 CLI 백엔드(codex·commandcode·opencode·gemini)·컨테이너 방식 터미널 세션 만들기·작업 분해 `seed`·데모·미리보기 관문·시크릿·평가 자산이 든 프로젝트는 모두 501로 닫아 두었고 Node와 견주지 않았다.
+- 세션 삭제 경로의 폴더 신뢰 지우기(다시 띄운 뒤에는 거둘 목록이 없다)는 삭제를 옮길 때 정한다(ADR-262 그대로).
+
+### Node 쪽에서 찾은 틈
+- 새로 찾은 것은 없다. 위 5번의 상태 차이는 Node가 아니라 이 엔진의 틀린 기대였다.

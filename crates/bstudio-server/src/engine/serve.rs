@@ -82,6 +82,8 @@ pub struct EngineApp {
     registry: Arc<Registry>,
     /// 종료 정리를 한 번만 하게 하는 손잡이(Node의 `cleaning`)
     shutdown: Shutdown,
+    /// 시험용: 다음 세션 id들(앞에서부터 쓴다). 비면 `new_session_id()`가 무작위로 만든다
+    session_ids: Mutex<VecDeque<String>>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -214,6 +216,7 @@ impl EngineApp {
             process_env: None,
             registry: Arc::new(Registry::new()),
             shutdown: Shutdown::new(),
+            session_ids: Mutex::new(VecDeque::new()),
         }
     }
 
@@ -239,6 +242,20 @@ impl EngineApp {
     pub fn with_process_env(mut self, pairs: Vec<(String, String)>) -> Self {
         self.process_env = Some(pairs);
         self
+    }
+
+    /// 시험용: 다음에 만들 세션들의 id(같은 id를 두 번 주면 id가 겹친 경우를 시험할 수 있다)
+    pub fn with_session_ids(self, ids: &[&str]) -> Self {
+        *self.session_ids.lock().unwrap_or_else(PoisonError::into_inner) = ids.iter().map(|id| (*id).to_owned()).collect();
+        self
+    }
+
+    /// 새 세션 id: 시험이 정해 둔 것이 있으면 그것, 아니면 `randomUUID().slice(0, 8)`
+    pub(super) fn next_session_id(&self) -> Result<String, String> {
+        match self.session_ids.lock().unwrap_or_else(PoisonError::into_inner).pop_front() {
+            Some(id) => Ok(id),
+            None => super::workdir::new_session_id(),
+        }
     }
 
     pub(super) fn git_bin(&self) -> &str {

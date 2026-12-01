@@ -167,7 +167,7 @@ impl Entry {
     }
 }
 
-/// 세션 표. 아직 어디에도 연결하지 않았다(ADR-254)
+/// 세션 표(ADR-254). 복구가 올린 보관 세션과 이 프로세스가 만든 세션(ADR-263)이 든다
 #[derive(Default)]
 pub struct Engine {
     live: Vec<Entry>,

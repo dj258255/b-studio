@@ -171,6 +171,10 @@ async fn start(world: &World, extra_env: &[(&str, &str)]) -> Engine {
 }
 
 async fn start_with_git(world: &World, extra_env: &[(&str, &str)], git_bin: Option<&Path>) -> Engine {
+    start_full(world, extra_env, git_bin, &[]).await
+}
+
+async fn start_full(world: &World, extra_env: &[(&str, &str)], git_bin: Option<&Path>, session_ids: &[&str]) -> Engine {
     // 샌드박스 작업 폴더는 `os.tmpdir()`처럼 이 프로세스의 `TMPDIR` 아래에 만든다(시험은 한 번에 하나씩 돈다): 이 시험의 임시 폴더로 돌린다
     std::env::set_var("TMPDIR", world.root.join("tmp"));
     let pairs = world.env(extra_env);
@@ -181,7 +185,7 @@ async fn start_with_git(world: &World, extra_env: &[(&str, &str)], git_bin: Opti
     if let Some(git_bin) = git_bin {
         app = app.with_git_bin(git_bin.to_str().unwrap());
     }
-    let app = Arc::new(app);
+    let app = Arc::new(app.with_session_ids(session_ids));
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (stop, stopped) = oneshot::channel::<()>();
@@ -534,6 +538,27 @@ async fn 마지막_저장에서_실패하면_적은_폴더_신뢰도_거두고_�
     assert_nothing_left(&world, &engine, "저장 실패").await;
     assert_eq!(std::fs::read(&file).unwrap(), before, "적은 폴더 신뢰를 거두지 못했다");
     assert!(world.docker_calls().contains(" down "), "{}", world.docker_calls());
+}
+
+#[tokio::test]
+async fn 세션_id가_겹치면_500이고_먼저_만든_세션과_폴더는_그대로이며_아무것도_늘지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let engine = start_full(&world, &[], None, &["abcdef12", "abcdef12", "abcdef34"]).await;
+    let first = create(&engine, r#"{"projectId":"demo"}"#).await;
+    assert_eq!((first.status(), session_id(&json(&first))), (201, "abcdef12".to_owned()));
+    let before = world.tree();
+    let calls = (world.docker_calls(), world.claude_calls());
+    // 같은 id: Node처럼 아무것도 만들기 전에 500(`세션 id가 이미 쓰이고 있어 만들지 않았습니다`)이다
+    let second = create(&engine, r#"{"projectId":"demo"}"#).await;
+    assert_eq!(second.status(), 500, "{}", String::from_utf8_lossy(&second.body));
+    assert_eq!(error_of(&second), "세션 id가 이미 쓰이고 있어 만들지 않았습니다: abcdef12");
+    assert_eq!(world.tree(), before, "먼저 만든 세션의 폴더가 바뀌었다");
+    assert_eq!((world.docker_calls(), world.claude_calls()), calls, "겹친 요청이 docker나 claude를 불렀다");
+    assert_eq!(json(&send(&engine, "GET", "/api/sessions", None).await).as_array().unwrap().len(), 1);
+    assert_eq!(send(&engine, "GET", "/api/sessions/abcdef12", None).await.status(), 200);
+    // 다음 id는 정상으로 만든다
+    assert_eq!(create(&engine, r#"{"projectId":"demo"}"#).await.status(), 201);
 }
 
 // ───────────────────────── 요청이 끊겨도 끝까지 ─────────────────────────

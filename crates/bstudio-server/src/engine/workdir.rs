@@ -1,7 +1,7 @@
 //! 세션 폴더 만들기와 작업 복사본 준비, 그리고 그 되돌리기(⑤d-2, #1530, ADR-259). 옛 TS는 `sessions.ts`의 `createSession`(내 폴더 점유)과 `startSession`의
 //! `validate_start`의 id 겹침 확인·`make_home`·`prepare_workdir` 콜백, 그리고 `runCreate`가 실패했을 때 세션 폴더를 지우는 일이다.
 //!
-//! **어디에도 잇지 않는다**: `POST /api/sessions`의 성공 길은 아직 501이다(⑤d-4가 잇는다). 이 모듈은 부르는 쪽이 값을 주면 폴더를 만들고 결과를 돌려준다.
+//! `create_run`(ADR-263)이 `validate_start`·`prepare_workdir` 단계에서 부른다: 세션 폴더는 `run_create`가 만들므로 이미 만들어진 폴더 안의 준비만 `prepare_in_made_home`이 한다. 이 모듈은 부르는 쪽이 값을 주면 폴더를 만들고 결과를 돌려준다.
 //!
 //! 순서(Node와 같다)
 //! 1. (내 폴더 방식만) `claim_local_folder`로 폴더를 점유한다(409). 점유는 세션이 등록될 때까지 부르는 쪽이 쥐고 있는다(`FolderClaim`을 놓으면 풀린다)

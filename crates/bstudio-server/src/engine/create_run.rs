@@ -41,7 +41,7 @@ use super::sandbox_create::{create_sandbox, destroy_created, CreatedSandbox, San
 use super::serve::{experimental_enabled, json_body, locked, not_implemented, error_json, EngineApp, Shared, State};
 use super::table::Entry;
 use super::trust_write::{forget_folder_trust, record_folder_trust, terminal_gate, Account, Options, RecordRequest, Undo};
-use super::workdir::{self, git_author, new_session_id, prepare_in_made_home, session_dir, Prepared, WorkdirFailure, WorkdirRequest, Workspace};
+use super::workdir::{self, git_author, prepare_in_made_home, session_dir, Prepared, WorkdirFailure, WorkdirRequest, Workspace};
 use crate::auth;
 
 /// 만들 수 있다고 확인한 요청(`plan`의 결과). 이 값을 가진 요청만 `execute`로 간다
@@ -251,7 +251,7 @@ impl Run {
             Ok(config) => *self.config.lock().unwrap_or_else(PoisonError::into_inner) = Some(config),
             Err(reason) => return refuse(&reason),
         }
-        let id = match new_session_id() {
+        let id = match self.app.next_session_id() {
             Ok(id) => id,
             Err(reason) => return refuse(&reason),
         };

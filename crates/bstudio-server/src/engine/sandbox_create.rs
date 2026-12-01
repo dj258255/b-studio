@@ -1,6 +1,6 @@
 //! 세션의 샌드박스 만들기(`LocalDockerProvider.create`, `packages/sandbox/src/docker/compose-provider.ts`)와 만들기 실패·뒷단계 실패 때의 되돌리기(ADR-260, #1531).
 //! 컨테이너를 띄우지 않는다(`up`은 ⑤e). 지연 기동 세션이 만드는 것이 이것뿐이다: 작업 폴더, 평가 자산 복사본, override 파일.
-//! 어디에도 연결하지 않는다(`POST /api/sessions`의 성공 길은 ⑤d-4가 잇는다).
+//! `create_run`(ADR-263)이 좁은 대상의 만들기에서 부르고, 종료 정리(`shutdown`)는 서버의 종료 신호가 부른다.
 //!
 //! 순서(Node와 같다): 제공자 고르기 → 샌드박스 id → 작업 폴더 → [에지 스크립트 → 공개 URL 포트 미리 잡기 → 평가 자산 복사본 → `compose config`(마스크 계산) → override 쓰기].
 //! 대괄호 안이 실패하면 이 호출이 만든 작업 폴더와 복사본 폴더만 지운다(`abort_create`). 이미 있는 Rust 코어(`bstudio_io::lifecycle_io`·`up_loop`, `bstudio_guard`)를 그대로 부른다.

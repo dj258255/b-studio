@@ -1,5 +1,5 @@
 //! 세션을 만들기 전의 CLI 로그인 확인(`assertBackendReady` → `preflightClaudeCode`, ADR-261, #1536). 이 컴퓨터의 `claude auth status`를 한 번 부른다.
-//! 어디에도 잇지 않았다: `create.rs`의 성공 길은 이 함수를 부르지 않는다.
+//! `create_run`의 만들기(좁은 대상)가 `check_backend_ready` 단계에서 부른다(ADR-263).
 //!
 //! Node가 하는 일(`packages/agent/src/claude-code-shared.ts`의 `preflightClaudeCode`·`runToCompletion`, `claude-cli-process.ts`의 `resolveCliCommand`·`childEnv`)
 //! 1. 실행 파일 찾기: 경로가 든 명령은 절대 경로만, 이름만이면 `PATH`의 절대 항목에서 실행할 수 있는 파일. **프로젝트 폴더 안의 후보는 버린다**(`resolve_cli_command`, Node가 napi로 부르는 같은 Rust 함수). 못 찾으면 `spawn <명령> ENOENT: <까닭>`.
