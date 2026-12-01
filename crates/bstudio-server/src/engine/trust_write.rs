@@ -251,7 +251,7 @@ fn read_snapshot(file: &Path) -> Result<Snapshot, SnapFail> {
     if !fs::symlink_metadata(&real).map_err(SnapFail::Io)?.is_file() {
         return Err(SnapFail::NotFile);
     }
-    let mut opened = fs::File::open(&real).map_err(SnapFail::Io)?;
+    let opened = fs::File::open(&real).map_err(SnapFail::Io)?;
     let meta = opened.metadata().map_err(SnapFail::Io)?;
     if meta.len() > MAX_CONFIG_BYTES {
         return Err(SnapFail::Unsure(format!("설정 파일({})이 너무 커서({}바이트) 읽지 않았습니다", real.display(), meta.len())));
@@ -625,7 +625,7 @@ pub fn exec_surface_change(work: &Path, source: &Path) -> ExecSurface {
             return ExecSurface::Changed(name.to_owned());
         }
         let read = |path: &Path| -> Result<Vec<u8>, ReadFail> {
-            let mut opened = fs::File::open(path).map_err(ReadFail::Io)?;
+            let opened = fs::File::open(path).map_err(ReadFail::Io)?;
             if opened.metadata().map_err(ReadFail::Io)?.len() > MAX {
                 return Err(ReadFail::TooBig);
             }
