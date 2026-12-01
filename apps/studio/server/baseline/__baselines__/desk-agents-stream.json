@@ -1,276 +1,276 @@
 {
   "http": [
     {
-      "step": "세션 만들기",
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "<createdAt>",
+            "files": [
+              "app/hello.txt",
+              "app/readme.txt",
+              "compose.yaml",
+              "studio.yaml"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
+          }
+        ],
+        "experimental": true,
+        "externals": [],
+        "id": "<sid>",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-<sid>",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "idle",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-<sid>",
+        "workspace": "copy"
+      },
       "method": "POST",
       "path": "/api/sessions",
       "status": 201,
-      "body": {
-        "id": "<sid>",
-        "projectId": "demo",
-        "projectName": "demo",
-        "workDir": "<root>/sessions/demo-<sid>",
-        "workspace": "copy",
-        "status": "idle",
-        "mode": "claude-code",
-        "backend": "claude-code",
-        "running": false,
-        "owner": "local",
-        "experimental": true,
-        "terminal": true,
-        "terminalMode": "host",
-        "services": [
-          {
-            "name": "app",
-            "template": "nextjs",
-            "preview": "browser",
-            "state": "stopped",
-            "hasContract": false
-          }
-        ],
-        "externals": [],
-        "checkpoints": [
-          {
-            "sha": "<sha:1>",
-            "shortSha": "<sha:1>",
-            "message": "세션 시작 (main 브랜치)",
-            "createdAt": "<createdAt>",
-            "files": [
-              "app/hello.txt",
-              "app/readme.txt",
-              "compose.yaml",
-              "studio.yaml"
-            ]
-          }
-        ],
-        "repository": {
-          "remote": "<root>/projects/demo",
-          "kind": "local",
-          "base": "main",
-          "branch": "b-studio/demo-<sid>",
-          "sourceDirtyFiles": 0,
-          "canCreatePullRequest": false
-        }
-      }
+      "step": "세션 만들기"
     },
     {
-      "step": "처음 조각",
-      "method": "OBSERVE",
-      "path": "agents-stream",
-      "status": 0,
       "body": {
-        "type": "full",
         "items": [
           {
-            "kind": "session",
-            "id": "<sid>",
-            "title": "demo",
-            "projectName": "demo",
-            "href": "/sessions/<sid>",
-            "owner": "local",
-            "state": "dormant",
             "backend": "claude-code",
-            "lastActivityAt": "<time>",
-            "gate": {
-              "state": "none",
-              "checkpoints": 0
-            },
             "capabilities": {
               "backend": "claude-code",
+              "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트",
               "tools": "cli-default",
-              "writeScope": "세션 작업 복사본 전체",
-              "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트"
-            }
+              "writeScope": "세션 작업 복사본 전체"
+            },
+            "gate": {
+              "checkpoints": 0,
+              "state": "none"
+            },
+            "href": "/sessions/<sid>",
+            "id": "<sid>",
+            "kind": "session",
+            "lastActivityAt": "<time>",
+            "owner": "local",
+            "projectName": "demo",
+            "state": "dormant",
+            "title": "demo"
           }
         ],
         "totals": {
-          "total": 1,
           "attention": 0,
-          "working": 0,
           "tokens": {
-            "inputTokens": 0,
-            "outputTokens": 0,
             "cacheReadTokens": 0,
-            "cacheWriteTokens": 0
-          }
-        }
-      }
+            "cacheWriteTokens": 0,
+            "inputTokens": 0,
+            "outputTokens": 0
+          },
+          "total": 1,
+          "working": 0
+        },
+        "type": "full"
+      },
+      "method": "OBSERVE",
+      "path": "agents-stream",
+      "status": 0,
+      "step": "처음 조각"
     },
     {
-      "step": "이름 바꾸기",
-      "method": "PATCH",
-      "path": "/api/sessions/<sid>",
-      "status": 200,
       "body": {
-        "id": "<sid>",
-        "projectId": "demo",
-        "projectName": "demo",
-        "workDir": "<root>/sessions/demo-<sid>",
-        "workspace": "copy",
-        "status": "idle",
-        "mode": "claude-code",
         "backend": "claude-code",
-        "running": false,
-        "owner": "local",
-        "experimental": true,
-        "terminal": true,
-        "terminalMode": "host",
-        "services": [
-          {
-            "name": "app",
-            "template": "nextjs",
-            "preview": "browser",
-            "state": "stopped",
-            "hasContract": false
-          }
-        ],
-        "externals": [],
         "checkpoints": [
           {
-            "sha": "<sha:1>",
-            "shortSha": "<sha:1>",
-            "message": "세션 시작 (main 브랜치)",
             "createdAt": "<createdAt>",
             "files": [
               "app/hello.txt",
               "app/readme.txt",
               "compose.yaml",
               "studio.yaml"
-            ]
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
           }
         ],
+        "experimental": true,
+        "externals": [],
+        "id": "<sid>",
+        "label": "통로 확인용 이름",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
         "repository": {
-          "remote": "<root>/projects/demo",
-          "kind": "local",
           "base": "main",
           "branch": "b-studio/demo-<sid>",
-          "sourceDirtyFiles": 0,
-          "canCreatePullRequest": false
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
         },
-        "label": "통로 확인용 이름"
-      }
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "idle",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-<sid>",
+        "workspace": "copy"
+      },
+      "method": "PATCH",
+      "path": "/api/sessions/<sid>",
+      "status": 200,
+      "step": "이름 바꾸기"
     },
     {
-      "step": "이름이 바뀐 조각",
+      "body": {
+        "items": [
+          {
+            "backend": "claude-code",
+            "capabilities": {
+              "backend": "claude-code",
+              "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트",
+              "tools": "cli-default",
+              "writeScope": "세션 작업 복사본 전체"
+            },
+            "gate": {
+              "checkpoints": 0,
+              "state": "none"
+            },
+            "href": "/sessions/<sid>",
+            "id": "<sid>",
+            "kind": "session",
+            "lastActivityAt": "<time>",
+            "owner": "local",
+            "projectName": "demo",
+            "state": "dormant",
+            "title": "통로 확인용 이름"
+          }
+        ],
+        "order": [
+          "<sid>"
+        ],
+        "removed": [],
+        "type": "delta"
+      },
       "method": "OBSERVE",
       "path": "agents-stream",
       "status": 0,
-      "body": {
-        "type": "delta",
-        "items": [
-          {
-            "kind": "session",
-            "id": "<sid>",
-            "title": "통로 확인용 이름",
-            "projectName": "demo",
-            "href": "/sessions/<sid>",
-            "owner": "local",
-            "state": "dormant",
-            "backend": "claude-code",
-            "lastActivityAt": "<time>",
-            "gate": {
-              "state": "none",
-              "checkpoints": 0
-            },
-            "capabilities": {
-              "backend": "claude-code",
-              "tools": "cli-default",
-              "writeScope": "세션 작업 복사본 전체",
-              "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트"
-            }
-          }
-        ],
-        "removed": [],
-        "order": [
-          "<sid>"
-        ]
-      }
+      "step": "이름이 바뀐 조각"
     }
   ],
   "events": {
-    "run": [],
+    "files": [],
     "platform": [
       {
-        "type": "snapshot",
         "snapshot": {
-          "id": "<sid>",
-          "projectId": "demo",
-          "projectName": "demo",
-          "workDir": "<root>/sessions/demo-<sid>",
-          "workspace": "copy",
-          "status": "idle",
-          "mode": "claude-code",
           "backend": "claude-code",
-          "running": false,
-          "owner": "local",
-          "experimental": true,
-          "terminal": true,
-          "terminalMode": "host",
-          "services": [
-            {
-              "name": "app",
-              "template": "nextjs",
-              "preview": "browser",
-              "state": "stopped",
-              "hasContract": false
-            }
-          ],
-          "externals": [],
           "checkpoints": [
             {
-              "sha": "<sha:1>",
-              "shortSha": "<sha:1>",
-              "message": "세션 시작 (main 브랜치)",
               "createdAt": "<createdAt>",
               "files": [
                 "app/hello.txt",
                 "app/readme.txt",
                 "compose.yaml",
                 "studio.yaml"
-              ]
+              ],
+              "message": "세션 시작 (main 브랜치)",
+              "sha": "<sha:1>",
+              "shortSha": "<sha:1>"
             }
           ],
+          "experimental": true,
+          "externals": [],
+          "id": "<sid>",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
           "repository": {
-            "remote": "<root>/projects/demo",
-            "kind": "local",
             "base": "main",
             "branch": "b-studio/demo-<sid>",
-            "sourceDirtyFiles": 0,
-            "canCreatePullRequest": false
-          }
-        }
+            "canCreatePullRequest": false,
+            "kind": "local",
+            "remote": "<root>/projects/demo",
+            "sourceDirtyFiles": 0
+          },
+          "running": false,
+          "services": [
+            {
+              "hasContract": false,
+              "name": "app",
+              "preview": "browser",
+              "state": "stopped",
+              "template": "nextjs"
+            }
+          ],
+          "status": "idle",
+          "terminal": true,
+          "terminalMode": "host",
+          "workDir": "<root>/sessions/demo-<sid>",
+          "workspace": "copy"
+        },
+        "type": "snapshot"
       },
       {
-        "type": "snapshot_sync",
-        "repository": {
-          "remote": "<root>/projects/demo",
-          "kind": "local",
-          "base": "main",
-          "branch": "b-studio/demo-<sid>",
-          "sourceDirtyFiles": 0,
-          "canCreatePullRequest": false
-        },
         "checkpoints": [
           {
-            "sha": "<sha:1>",
-            "shortSha": "<sha:1>",
-            "message": "세션 시작 (main 브랜치)",
             "createdAt": "<createdAt>",
             "files": [
               "app/hello.txt",
               "app/readme.txt",
               "compose.yaml",
               "studio.yaml"
-            ]
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
           }
-        ]
+        ],
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-<sid>",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "type": "snapshot_sync"
       },
       {
-        "type": "label",
-        "label": "통로 확인용 이름"
+        "label": "통로 확인용 이름",
+        "type": "label"
       }
     ],
-    "files": []
+    "run": []
   },
   "disk": {
     "commits": [
