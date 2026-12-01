@@ -11,6 +11,7 @@
 //! - `snapshot`: 스냅샷을 JSON 값으로 들고 엔진이 읽는 필드를 보기로 꺼낸다. 보관 스냅샷(`archivedSnapshot`)
 //! - `mutate`·`trust`: 보관 세션 이름 바꾸기·멈추기·지우기와 claude 신뢰 기록 확인(ADR-257)
 //! - `create`·`projects`: 세션 만들기(`POST /api/sessions`)의 거절 갈래와 프로젝트 찾기. 만들기가 시작될 자리에서 501(ADR-258)
+//! - `workdir`·`workdir_files`: 세션 폴더 만들기와 작업 복사본 준비, 그 되돌리기. 어디에도 잇지 않는다(ADR-259)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod cleanup;
@@ -25,6 +26,8 @@ pub mod serve;
 pub mod snapshot;
 pub mod table;
 pub mod trust;
+pub mod workdir;
+pub mod workdir_files;
 
 pub use read::{to_json, ListQuery, ReadError, ReplayError};
 pub use recover::{Cleanup, RecoverEnv, Recovery, SkipReason};

@@ -250,6 +250,51 @@ fn number(n: f64) -> Value {
     }
 }
 
+/// git 하나를 인자 배열로 실행한다(옛 `runGit`·`runGitWithRetry`). 앞에 하드닝(`GIT_HARDENING`)을 붙이고 환경은 `git_env()`에 `extra_env`를 더한 것이다.
+/// `full`은 하드닝 뒤의 인자 전부다(위치 `-C`가 필요하면 부르는 쪽이 넣는다). 셸을 거치지 않고, 인덱스 잠금 충돌이면 다시 한다.
+/// `Repo`의 모든 git 실행과 `checkpoint_clone`의 복제(`-C` 없이 부르는 `clone`·`check-ref-format`)가 이 함수 하나를 쓴다
+pub(crate) async fn exec_git(git_bin: &str, full: Vec<String>, timeout_ms: Option<u64>, extra_env: &[(&str, &str)]) -> Res<Vec<u8>> {
+    let spawned: Vec<String> = cat(vec![GIT_HARDENING.iter().map(|a| (*a).to_owned()).collect(), full.clone()]);
+    let mut env = git_env();
+    for (name, value) in extra_env {
+        env.retain(|(key, _)| key != name);
+        env.push(((*name).to_owned(), (*value).to_owned()));
+    }
+    let mut attempt = 0;
+    loop {
+        let timeout = timeout_ms;
+        let cancel = async move {
+            match timeout {
+                Some(ms) => tokio::time::sleep(Duration::from_millis(ms)).await,
+                None => std::future::pending::<()>().await,
+            }
+        };
+        let out = run_command_bytes(git_bin, &spawned, None, Some(&env), None, cancel, GIT_MAX_BUFFER + 1).await;
+        let (killed, stderr): (bool, Vec<u8>) = if let Some(spawn) = out.spawn_error.clone() {
+            (false, spawn.into_bytes())
+        } else if out.stdout.len() > GIT_MAX_BUFFER || out.stderr.len() > GIT_MAX_BUFFER {
+            (false, out.stderr.clone())
+        } else if out.aborted {
+            (true, out.stderr.clone())
+        } else if out.exit_code != Some(0) {
+            (false, out.stderr.clone())
+        } else {
+            return Ok(out.stdout);
+        };
+        let stderr_text = String::from_utf8_lossy(&stderr).into_owned();
+        if let Some(delay) = INDEX_LOCK_RETRY_DELAYS_MS.get(attempt) {
+            if !killed && cg::is_index_lock_failure(&stderr_text) {
+                tokio::time::sleep(Duration::from_millis(*delay)).await;
+                attempt += 1;
+                continue;
+            }
+        }
+        let command = cg::subcommand(&full).unwrap_or_else(|| "undefined".to_owned());
+        let trimmed = cg::redact_credentials(js::trim(&stderr_text));
+        return fail(enc(&format!("git {command} 실패{}{}", if killed { " (시간 초과)" } else { "" }, if trimmed.is_empty() { String::new() } else { format!(": {trimmed}") })));
+    }
+}
+
 impl Repo {
     // ── git 실행 ────────────────────────────────────────────────────────
 
@@ -287,45 +332,7 @@ impl Repo {
             None => Vec::new(),
         };
         let full: Vec<String> = cat(vec![g!["-C", &self.root], location, hardened]);
-        let spawned: Vec<String> = cat(vec![GIT_HARDENING.iter().map(|a| (*a).to_owned()).collect(), full.clone()]);
-        let mut env = git_env();
-        for (name, value) in extra_env {
-            env.retain(|(key, _)| key != name);
-            env.push(((*name).to_owned(), (*value).to_owned()));
-        }
-        let mut attempt = 0;
-        loop {
-            let timeout = timeout_ms;
-            let cancel = async move {
-                match timeout {
-                    Some(ms) => tokio::time::sleep(Duration::from_millis(ms)).await,
-                    None => std::future::pending::<()>().await,
-                }
-            };
-            let out = run_command_bytes(&self.git_bin, &spawned, None, Some(&env), None, cancel, GIT_MAX_BUFFER + 1).await;
-            let (killed, stderr): (bool, Vec<u8>) = if let Some(spawn) = out.spawn_error.clone() {
-                (false, spawn.into_bytes())
-            } else if out.stdout.len() > GIT_MAX_BUFFER || out.stderr.len() > GIT_MAX_BUFFER {
-                (false, out.stderr.clone())
-            } else if out.aborted {
-                (true, out.stderr.clone())
-            } else if out.exit_code != Some(0) {
-                (false, out.stderr.clone())
-            } else {
-                return Ok(out.stdout);
-            };
-            let stderr_text = String::from_utf8_lossy(&stderr).into_owned();
-            if let Some(delay) = INDEX_LOCK_RETRY_DELAYS_MS.get(attempt) {
-                if !killed && cg::is_index_lock_failure(&stderr_text) {
-                    tokio::time::sleep(Duration::from_millis(*delay)).await;
-                    attempt += 1;
-                    continue;
-                }
-            }
-            let command = cg::subcommand(&full).unwrap_or_else(|| "undefined".to_owned());
-            let trimmed = cg::redact_credentials(js::trim(&stderr_text));
-            return fail(enc(&format!("git {command} 실패{}{}", if killed { " (시간 초과)" } else { "" }, if trimmed.is_empty() { String::new() } else { format!(": {trimmed}") })));
-        }
+        exec_git(&self.git_bin, full, timeout_ms, extra_env).await
     }
 
     /// **원격에 닿는 유일한 길.** 닿기 전에 지금 작업 복사본의 Git이 기억한 것과 같은지 먼저 본다(이슈 #699)
