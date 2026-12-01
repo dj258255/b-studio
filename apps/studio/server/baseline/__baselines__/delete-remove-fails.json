@@ -1,0 +1,59 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "세션 폴더를 지우지 못했습니다(<root>/sessions/demo-alpha): Permission denied (os error 13)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/alpha/delete",
+      "status": 500,
+      "step": "지우기가 실패"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 404,
+      "step": "표에서는 빠졌다"
+    },
+    {
+      "body": [],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200,
+      "step": "목록도 비었다"
+    },
+    {
+      "body": {
+        "names": [
+          "demo-alpha"
+        ]
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "sessions-dir",
+      "status": 0,
+      "step": "세션 폴더 이름"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [],
+    "changed": [
+      "demo-alpha/.git/b-studio/session.json"
+    ]
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

@@ -202,6 +202,27 @@ export class ReadDriver {
     return Driver.needsLocalToken(pathname) ? { cookie: `b_studio_local=${await readLocalToken(this.world)}` } : {};
   }
 
+  /**
+   * 메서드·본문·헤더를 정해 보낸다(보관 세션 바꾸기, ADR-257). 본문은 **원문 글자 그대로** 보낸다(깨진 JSON·빈 본문을 보내려는 것이다).
+   * 사진에는 보낸 본문 글자(`sent`)와 응답을 남기고 헤더는 남기지 않는다(비밀이 든다). `localToken: false`면 로컬 토큰 쿠키를 싣지 않는다
+   */
+  async request(step: string, method: string, pathname: string, init: { body?: string; headers?: Record<string, string>; localToken?: boolean } = {}): Promise<void> {
+    const token: Record<string, string> = init.localToken === false || !Driver.needsLocalToken(pathname) ? {} : { cookie: `b_studio_local=${await readLocalToken(this.world)}` };
+    const response = await fetch(new URL(pathname, this.origin), {
+      method,
+      headers: { host: 'localhost:3000', ...(init.body === undefined ? {} : { 'content-type': 'application/json' }), ...token, ...init.headers } as Record<string, string>,
+      ...(init.body === undefined ? {} : { body: init.body }),
+    });
+    const text = await response.text();
+    let body: unknown = text;
+    try {
+      body = text === '' ? null : JSON.parse(text);
+    } catch {
+      // JSON이 아닌 본문은 글 그대로 남긴다
+    }
+    this.exchanges.push({ step, method, path: pathname, ...(init.body === undefined ? {} : { sent: init.body }), status: response.status, contentType: response.headers.get('content-type'), body: this.#scrub(body) } as (typeof this.exchanges)[number]);
+  }
+
   async get(step: string, pathname: string): Promise<void> {
     const response = await fetch(new URL(pathname, this.origin), { headers: { host: 'localhost:3000', ...(await this.localTokenHeader(pathname)) } });
     const text = await response.text();

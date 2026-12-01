@@ -1,0 +1,182 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다"
+      },
+      "contentType": "application/json",
+      "method": "DELETE",
+      "path": "/api/sessions/alpha",
+      "status": 409,
+      "step": "만든 사람이 멈추기: 권한을 지나 409"
+    },
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "DELETE",
+      "path": "/api/sessions/alpha",
+      "status": 403,
+      "step": "남이 멈추기: 403"
+    },
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "DELETE",
+      "path": "/api/sessions/alpha",
+      "status": 403,
+      "step": "대소문자가 다른 이름은 남이다: 403"
+    },
+    {
+      "body": {
+        "error": "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다"
+      },
+      "contentType": "application/json",
+      "method": "DELETE",
+      "path": "/api/sessions/alpha",
+      "status": 409,
+      "step": "관리자가 멈추기: 409"
+    },
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "PATCH",
+      "path": "/api/sessions/alpha",
+      "sent": "{",
+      "status": 403,
+      "step": "남이 이름 바꾸기: 403(본문이 틀려도 권한이 앞이다)"
+    },
+    {
+      "body": {
+        "error": "label은 문자열이어야 합니다"
+      },
+      "contentType": "application/json",
+      "method": "PATCH",
+      "path": "/api/sessions/alpha",
+      "sent": "{",
+      "status": 400,
+      "step": "만든 사람이 틀린 본문: 400"
+    },
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/alpha/delete",
+      "status": 403,
+      "step": "남이 지우기: 403"
+    },
+    {
+      "body": {
+        "error": "만든 사람이 기록되지 않은 세션이라 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "DELETE",
+      "path": "/api/sessions/bravo",
+      "status": 403,
+      "step": "만든 사람이 없는 세션을 일반 사용자가 멈추기: 403"
+    },
+    {
+      "body": {
+        "error": "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다"
+      },
+      "contentType": "application/json",
+      "method": "PATCH",
+      "path": "/api/sessions/bravo",
+      "sent": "{\"label\":\"x\"}",
+      "status": 409,
+      "step": "만든 사람이 없는 세션을 관리자가 이름 바꾸기: 409"
+    },
+    {
+      "body": {
+        "error": "만든 사람이 기록되지 않은 세션이라 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "DELETE",
+      "path": "/api/sessions/charlie",
+      "status": 403,
+      "step": "만든 사람이 빈 글자인 세션: 403"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "DELETE",
+      "path": "/api/sessions/nope",
+      "status": 404,
+      "step": "없는 세션은 권한을 지나 404"
+    },
+    {
+      "body": {
+        "names": [
+          "demo-alpha",
+          "demo-bravo",
+          "demo-charlie"
+        ]
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "sessions-dir",
+      "status": 0,
+      "step": "403 뒤에도 세션 폴더는 그대로"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/alpha/delete",
+      "status": 200,
+      "step": "관리자가 남의 세션을 지운다"
+    },
+    {
+      "body": {
+        "names": [
+          "demo-bravo",
+          "demo-charlie"
+        ]
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "sessions-dir",
+      "status": 0,
+      "step": "관리자가 지운 뒤"
+    },
+    {
+      "body": {
+        "error": "만든 사람이 기록되지 않은 세션이라 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/bravo/delete",
+      "status": 403,
+      "step": "만든 사람이 없는 세션은 일반 사용자가 지울 수 없다"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [
+      "demo-bravo/.git/b-studio/session.json",
+      "demo-charlie/.git/b-studio/session.json"
+    ],
+    "changed": [
+      "demo-alpha/.git/b-studio/session.json"
+    ]
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "http": [
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "<createdAt>",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
+          }
+        ],
+        "externals": [],
+        "id": "alpha",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-alpha",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "stateDir": "<root>/sessions/demo-alpha",
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/user-project",
+        "workspace": "local"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 200,
+      "step": "지우기 전 스냅샷"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/alpha/delete",
+      "status": 200,
+      "step": "지우기"
+    },
+    {
+      "body": {
+        "exists": false
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "exists:session-home",
+      "status": 0,
+      "step": "상태 폴더"
+    },
+    {
+      "body": {
+        "exists": true
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "exists:user-project",
+      "status": 0,
+      "step": "사용자 프로젝트 폴더"
+    },
+    {
+      "body": {
+        "exists": true
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "exists:user-project/src",
+      "status": 0,
+      "step": "사용자 파일"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 404,
+      "step": "지운 뒤 스냅샷"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [],
+    "changed": [
+      "demo-alpha/.git/b-studio/session.json"
+    ]
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

@@ -31,7 +31,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 25] = [
+const ENV_KEYS: [&str; 28] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -60,6 +60,10 @@ const ENV_KEYS: [&str; 25] = [
     "TMP",
     "TEMP",
     "TEMPDIR",
+    // 보관 세션 지우기(ADR-257)가 claude 설정 파일(`.claude.json`)의 위치를 Node와 같게 정하려고 읽는다
+    "B_STUDIO_CLAUDE_CONFIG_DIR",
+    "B_STUDIO_TERMINAL_ENV",
+    "CLAUDE_CONFIG_DIR",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
@@ -300,6 +304,8 @@ struct Config {
     token_users: HashSet<String>,
     user_header: String,
     proxy_secret: String,
+    /// 관리자 이름(`B_STUDIO_AUTH_ADMINS`). 세션을 바꿀 수 있는 사람을 정할 때만 쓴다
+    admins: HashSet<String>,
 }
 
 enum ConfigError {
@@ -326,6 +332,27 @@ pub fn auth_mode_name(env: &Env) -> Option<&'static str> {
     })
 }
 
+/// 세션을 바꿀 수 있는 사람을 정하는 설정(`canManage`가 읽는 `AuthConfig`의 일부)
+#[derive(Debug, Clone)]
+pub struct ManagePolicy {
+    /// 인증을 끈 모드(`mode === 'none'`): 누구나 바꿀 수 있다
+    open: bool,
+    admins: HashSet<String>,
+}
+
+/// `authConfig(env)`에서 `canManage`가 읽는 것만 꺼낸다. 설정이 틀려 Node의 `authConfig`가 던지는 입력이면 None(판정할 수 없다: 닫는다)
+pub fn manage_policy(env: &Env) -> Option<ManagePolicy> {
+    let config = auth_config(env).ok()?;
+    Some(ManagePolicy { open: config.mode == Mode::None, admins: config.admins })
+}
+
+/// `canManage(user, owner, config)`(`lib/server/auth.ts`): `mode === 'none' || (owner !== undefined && owner === user) || admins.has(user)`.
+/// **여는 쪽(허용 목록)**이다: 이름은 정확히 같아야 한다(대소문자·정규화를 접지 않는다). `owner`는 글자일 때만 넘긴다 —
+/// 글자가 아닌 값(숫자·객체·null)은 `===`로 사용자 이름과 같을 수 없으므로 `None`이다
+pub fn can_manage(user: &str, owner: Option<&str>, policy: &ManagePolicy) -> bool {
+    policy.open || owner == Some(user) || policy.admins.contains(user)
+}
+
 /// `authConfig(env)`. 설정이 틀리면 인증이 조용히 꺼지지 않도록 오류를 돌려준다
 fn auth_config(env: &Env) -> Result<Config, ConfigError> {
     let mode_text = env.get("B_STUDIO_AUTH").map(js_trim).filter(|m| !m.is_empty()).unwrap_or("none");
@@ -339,7 +366,7 @@ fn auth_config(env: &Env) -> Result<Config, ConfigError> {
     // sessionHours는 쓰지 않지만 값이 틀리면 Node가 던지므로 같은 자리에서 확인한다
     check_hours(env.get("B_STUDIO_AUTH_SESSION_HOURS"))?;
 
-    let mut config = Config { mode, secret: String::new(), token_users: HashSet::new(), user_header, proxy_secret: String::new() };
+    let mut config = Config { mode, secret: String::new(), token_users: HashSet::new(), user_header, proxy_secret: String::new(), admins: split_list(env.get("B_STUDIO_AUTH_ADMINS")).into_iter().map(str::to_string).collect() };
     if mode == Mode::Token {
         config.secret = env.get("B_STUDIO_AUTH_SECRET").unwrap_or("").to_string();
         if js_len(&config.secret) < 32 {

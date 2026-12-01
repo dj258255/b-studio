@@ -312,10 +312,21 @@ async fn run_one(shared: Arc<Mutex<Engine>>, config: Arc<CleanupConfig>, cleanup
     }
 }
 
-/// 표를 고치고 듣는 쪽에 알린 뒤, 성공했을 때만 저장 파일을 다시 쓴다. 쓰기가 실패해도 정리는 이미 끝났다(Node도 로그만 남긴다)
+/// 표를 고치고 듣는 쪽에 알린 뒤, 성공했을 때만 저장 파일을 다시 쓴다. 쓰기가 실패해도 정리는 이미 끝났다(Node도 로그만 남긴다).
+///
+/// **세션별 잠금**(ADR-257): 표를 고치는 것부터 저장 파일을 쓰는 것까지를 그 세션의 잠금 안에서 한다. 세션을 지우는 쪽(`mutate::delete_session`)이 같은 잠금을 잡고
+/// 표에서 빼고 폴더를 지우므로, 이 쓰기가 지운 폴더를 되살리지 못한다: 잠금을 얻은 뒤 세션이 표에 없으면 아무것도 쓰지 않는다. (Node에는 이 틈이 있다는 것이 코드를 읽은 추정이고, 이 엔진은 막는다.)
+/// 표 전체의 잠금(`shared`)은 파일 작업을 하는 동안 들지 않는다
 async fn record_sandbox_outcome(shared: &Arc<Mutex<Engine>>, session_id: &str, outcome: &SandboxOutcome) {
+    let session_lock = {
+        let engine = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(entry) = engine.get(session_id) else { return };
+        entry.session_lock()
+    };
+    let _session = session_lock.lock_owned().await;
     let write = {
         let mut engine = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        // 잠금을 기다리는 사이 지워졌으면(세션이 표에 없다) 쓰지 않는다
         let Some(entry) = engine.entry_mut(session_id) else { return };
         let saved_at = iso_now();
         entry.finish_sandbox_cleanup(&outcome.error, outcome.cleaned.then_some((saved_at.as_str(), f64::from(std::process::id()))));
@@ -455,5 +466,35 @@ mod tests {
         remove_container_gateway_config(&root, "studio-orders-def456");
         assert!(!dir2.exists());
         assert!(outside.join("requirements.toml").exists());
+    }
+
+    /// 세션별 잠금(ADR-257): 지우는 쪽이 잠금을 들고 있는 동안 늦은 저장은 기다리고, 기다린 뒤 세션이 표에 없으면 아무것도 쓰지 않는다(지운 폴더를 되살리지 않는다)
+    #[tokio::test]
+    async fn 지우는_쪽이_세션_잠금을_들고_있으면_늦은_저장은_기다리고_세션이_빠졌으면_쓰지_않는다() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("orders-aaaa0001");
+        let file = bstudio_session::store::session_file(&home);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let text = r#"{"version":1,"savedAt":"2026-01-01","owner":{"pid":1},"snapshot":{"id":"aaaa0001","workDir":"/w","status":"stopped","services":[],"checkpoints":[]},"history":[],"sandbox":{"id":"studio-orders-abcdef","provider":"local-docker"}}"#;
+        std::fs::write(&file, text).unwrap();
+        let mut engine = Engine::new();
+        let alive = |_: f64| false;
+        engine.recover_dir(dir.path(), &crate::engine::RecoverEnv { self_pid: 7.0, owner_alive: &alive });
+        let shared = Arc::new(Mutex::new(engine));
+        let lock = shared.lock().unwrap().get("aaaa0001").unwrap().session_lock();
+        let guard = lock.lock_owned().await;
+        let writer = {
+            let shared = shared.clone();
+            tokio::spawn(async move { record_sandbox_outcome(&shared, "aaaa0001", &SandboxOutcome { error: "끝".to_owned(), cleaned: true }).await })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert!(!writer.is_finished(), "잠금을 들고 있는데 저장이 끝났다");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "잠금을 들고 있는 동안 저장 파일은 그대로다");
+        // 지우는 쪽이 하는 일: 표에서 빼고 폴더를 지운 뒤 잠금을 놓는다
+        shared.lock().unwrap().remove("aaaa0001").unwrap();
+        std::fs::remove_dir_all(&home).unwrap();
+        drop(guard);
+        writer.await.unwrap();
+        assert!(!home.exists(), "늦은 저장이 지운 폴더를 되살렸다");
     }
 }

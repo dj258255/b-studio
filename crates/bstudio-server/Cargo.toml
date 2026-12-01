@@ -41,5 +41,8 @@ base64 = "=0.23.1"
 # 쿠키 내용·무효화 기록의 JSON. float_roundtrip은 JS의 JSON.parse와 같은 f64로 읽기 위해(만료 시각 비교)
 serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
 
+# 보관 세션을 지울 때 claude 설정 파일의 신뢰 키를 Node(`fold`: NFC·소문자)와 같게, 모르면 더 넓게 맞춘다(ADR-257). 다른 크레이트와 같은 버전(Cargo.lock)
+unicode-normalization = "0.1.26"
+
 [dev-dependencies]
 tempfile = "3"
