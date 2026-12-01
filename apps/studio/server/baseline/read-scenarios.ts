@@ -24,13 +24,13 @@ export interface ReadScenario {
 }
 
 /** 이 프로세스가 아닌, 이미 끝난 프로세스의 pid(주인이 죽은 세션) */
-function deadPid(): number {
+export function deadPid(): number {
   const child = spawnSync(process.execPath, ['-e', '0']);
   if (!child.pid) throw new Error('끝난 프로세스의 pid를 얻지 못했습니다');
   return child.pid;
 }
 
-interface Fixture {
+export interface Fixture {
   /** 세션 폴더 이름 */
   dir: string;
   id: string;
@@ -49,7 +49,7 @@ interface Fixture {
 const SHA = '1111111111111111111111111111111111111111';
 
 /** 진짜 세션 저장 코드(`writeSession`)로 세션 폴더 하나를 쓴다 */
-async function writeFixture(world: World, fixture: Fixture, pid: number): Promise<void> {
+export async function writeFixture(world: World, fixture: Fixture, pid: number): Promise<void> {
   const projectId = fixture.projectId ?? 'demo';
   const workDir = path.join(world.sessionsDir, fixture.dir);
   const snapshot: Record<string, unknown> = {
@@ -248,7 +248,7 @@ export class ReadDriver {
 }
 
 /** 세션 폴더의 파일을 모두 읽는다(상대 경로 → 내용의 해시). 읽기만으로 바뀐 것을 가린다 */
-async function readTree(root: string, dir = root, out: Record<string, string> = {}): Promise<Record<string, string>> {
+export async function readTree(root: string, dir = root, out: Record<string, string> = {}): Promise<Record<string, string>> {
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) await readTree(root, full, out);

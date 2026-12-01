@@ -1,0 +1,171 @@
+{
+  "http": [
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "<createdAt>",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
+          }
+        ],
+        "error": "이전 샌드박스 evil-agent를 정리하지 못했습니다: b-studio가 만든 샌드박스 id가 아닙니다: evil-agent",
+        "externals": [],
+        "id": "alpha",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-alpha",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-alpha",
+        "workspace": "copy"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 200,
+      "step": "id 꼴이 아닌 ready 세션"
+    },
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "<createdAt>",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
+          }
+        ],
+        "externals": [],
+        "id": "bravo",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-bravo",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-bravo",
+        "workspace": "copy"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/bravo",
+      "status": 200,
+      "step": "id 꼴이 아닌 idle 세션"
+    },
+    {
+      "body": [
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "bravo",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "<updatedAt>",
+          "workspace": "copy"
+        },
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "alpha",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "<updatedAt>",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200,
+      "step": "목록"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [
+      "demo-alpha/.git/b-studio/session.json",
+      "demo-bravo/.git/b-studio/session.json"
+    ],
+    "changed": [],
+    "rewritten": {},
+    "gateway": {
+      "before": [
+        "evil-agent/",
+        "evil-agent/b-studio-gateway.json",
+        "studio-demo-ABCDEF/",
+        "studio-demo-ABCDEF/b-studio-gateway.json"
+      ],
+      "after": [
+        "evil-agent/",
+        "evil-agent/b-studio-gateway.json",
+        "studio-demo-ABCDEF/",
+        "studio-demo-ABCDEF/b-studio-gateway.json"
+      ]
+    }
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": [],
+    "calls": []
+  }
+}

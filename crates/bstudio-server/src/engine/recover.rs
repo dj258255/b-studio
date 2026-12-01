@@ -3,6 +3,7 @@
 //! 부작용은 하지 않는다. 옛 `recover`가 이어서 하던 샌드박스 정리(`cleanupSandbox`)와 세션 터미널 찌꺼기 치우기(`cleanupTerminalLeftovers`)는
 //! 실행하지 않고 "치울 것 목록"(`Cleanup`)으로 돌려준다. 파일도 쓰지 않는다(옛 `cleanupSandbox`는 정리가 끝난 뒤 저장 파일을 다시 썼다).
 //! 그래서 이 함수가 만든 스냅샷은 Node에서 정리가 끝나기 전의 모습이다: `error`는 "정리하는 중입니다"이고, 정리가 실패하거나 끝났을 때 Node가 덮어쓰는 글은 여기에 없다.
+//! 치울 것을 실행하는 쪽은 `cleanup`이다(ADR-256).
 //!
 //! 주인 프로세스가 살아 있는지(`isProcessAlive`)와 이 프로세스의 pid(`process.pid`)는 부르는 쪽이 준다(`RecoverEnv`). 이 함수는 pid를 보지 않는다.
 
@@ -38,6 +39,8 @@ pub struct Cleanup {
     pub sandbox_id: String,
     /// 저장한 샌드박스 제공자 이름(`data.sandbox.provider`). 없거나 글자가 아니면 없다(지금 제공자와 같다고 볼 수 없다)
     pub provider: Option<String>,
+    /// `${providerName}`: 저장한 제공자 값을 JS가 글자로 바꾼 것(없으면 `undefined`). 정리 실패 글에 그대로 들어간다
+    pub provider_text: String,
     /// 샌드박스를 정리한다(서버가 멈춰 끝나지 못한 세션)
     pub sandbox: bool,
     /// 세션 터미널의 컨테이너와 관문 설정을 치운다(멈춘 세션은 멈출 때 이미 지웠다)
@@ -143,10 +146,12 @@ impl Engine {
             // 모양 확인을 지나면 일어나지 않는다. 일어나면 그 세션만 건너뛴다(Node는 `recoverSessions`가 세션마다 잡아 건너뛴다)
             Err(error) => return skip(report, Some(id), SkipReason::Malformed(error.0)),
         };
-        let provider = sandbox.and_then(|sandbox| field(sandbox, "provider")).and_then(JsValue::as_str).map(str::to_owned);
+        let provider_value = sandbox.and_then(|sandbox| field(sandbox, "provider"));
+        let provider = provider_value.and_then(JsValue::as_str).map(str::to_owned);
+        let provider_text = provider_value.map_or_else(|| "undefined".to_owned(), JsValue::to_js_string);
         let updated_at = field(&data, "savedAt").cloned();
         if interrupted || plan.cleanup_terminal {
-            report.cleanups.push(Cleanup { session_id: id.clone(), sandbox_id: sandbox_id.to_owned(), provider, sandbox: interrupted, terminal: plan.cleanup_terminal, sandbox_id_ok: plan.sandbox_id_ok });
+            report.cleanups.push(Cleanup { session_id: id.clone(), sandbox_id: sandbox_id.to_owned(), provider, provider_text, sandbox: interrupted, terminal: plan.cleanup_terminal, sandbox_id_ok: plan.sandbox_id_ok });
         }
         self.insert_archived(Entry::archived(id, home, archived, data, updated_at, record));
         report.archived += 1;

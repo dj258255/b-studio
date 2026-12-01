@@ -1,0 +1,130 @@
+{
+  "http": [
+    {
+      "body": {
+        "backend": "claude-code",
+        "checkpoints": [
+          {
+            "createdAt": "<createdAt>",
+            "files": [
+              "app/hello.txt"
+            ],
+            "message": "세션 시작 (main 브랜치)",
+            "sha": "<sha:1>",
+            "shortSha": "<sha:1>"
+          }
+        ],
+        "error": "이전 샌드박스 <sandbox>를 정리하지 못했습니다: 샌드박스 <sandbox>를 정리하지 못했습니다\nCommand failed: docker compose --project-name <sandbox> down --volumes --remove-orphans --rmi local\nboom: 네트워크가 쓰는 중",
+        "externals": [],
+        "id": "alpha",
+        "mode": "claude-code",
+        "owner": "local",
+        "projectId": "demo",
+        "projectName": "demo",
+        "repository": {
+          "base": "main",
+          "branch": "b-studio/demo-alpha",
+          "canCreatePullRequest": false,
+          "kind": "local",
+          "remote": "<root>/projects/demo",
+          "sourceDirtyFiles": 0
+        },
+        "running": false,
+        "services": [
+          {
+            "hasContract": false,
+            "name": "app",
+            "preview": "browser",
+            "state": "stopped",
+            "template": "nextjs"
+          }
+        ],
+        "status": "stopped",
+        "terminal": true,
+        "terminalMode": "host",
+        "workDir": "<root>/sessions/demo-alpha",
+        "workspace": "copy"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/alpha",
+      "status": 200,
+      "step": "정리에 실패한 스냅샷"
+    },
+    {
+      "body": [
+        {
+          "backend": "claude-code",
+          "checkpoints": 1,
+          "id": "alpha",
+          "lastRequest": "버튼을 만들어 주세요",
+          "mode": "claude-code",
+          "owner": "local",
+          "projectId": "demo",
+          "projectName": "demo",
+          "status": "stopped",
+          "updatedAt": "<updatedAt>",
+          "workspace": "copy"
+        }
+      ],
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200,
+      "step": "정리에 실패한 목록"
+    },
+    {
+      "body": {
+        "changed": false
+      },
+      "contentType": null,
+      "method": "OBSERVE",
+      "path": "updatedAt:alpha",
+      "status": 200,
+      "step": "목록의 updatedAt은 그대로다"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "files": [
+      "demo-alpha/.git/b-studio/session.json"
+    ],
+    "changed": [],
+    "rewritten": {},
+    "gateway": {
+      "before": [
+        "<sandbox>/",
+        "<sandbox>/b-studio-gateway.json",
+        "<sandbox>/b-studio-hook.mjs",
+        "<sandbox>/bin/",
+        "<sandbox>/bin/claude",
+        "<sandbox>/codex-etc/",
+        "<sandbox>/codex-etc/requirements.toml",
+        "<sandbox>/codex.env",
+        "<sandbox>/settings.json"
+      ],
+      "after": []
+    }
+  },
+  "docker": {
+    "mutating": [
+      "compose down --volumes --remove-orphans --rmi local",
+      "rm --force <sandbox>-agent"
+    ],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": [],
+    "calls": [
+      {
+        "call": "compose down --volumes --remove-orphans --rmi local",
+        "cwd": "<root>/tmp"
+      },
+      {
+        "call": "rm --force <sandbox>-agent",
+        "cwd": "<root>/tmp"
+      }
+    ]
+  }
+}

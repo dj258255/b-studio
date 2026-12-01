@@ -46,7 +46,8 @@ struct Engine {
 
 async fn start(dir: &Path, env: &[(&str, &str)], gate: AuthGate) -> Engine {
     let env = Env::from_pairs(env.iter().map(|(k, v)| (k.to_string(), v.to_string())));
-    let app = Arc::new(EngineApp::new(dir.to_path_buf(), env));
+    // 정리가 진짜 docker를 부르지 않게 한다(`true`는 아무것도 하지 않고 성공한다). 정리를 보는 시험은 engine_cleanup.rs다
+    let app = Arc::new(EngineApp::new(dir.to_path_buf(), env).with_docker_bin("/usr/bin/true"));
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (stop, stopped) = oneshot::channel::<()>();
@@ -304,29 +305,42 @@ async fn health의_terminal과_experimental은_node와_같은_규칙으로_읽�
 }
 
 #[tokio::test]
-async fn 정리할_것이_있는_폴더는_세션_라우트_전부를_501로_답한다() {
+async fn 치울_것이_있는_폴더도_세션_라우트를_답한다_정리는_뒤에서_돈다() {
     for status in ["ready", "running", "idle"] {
         let dir = tempfile::tempdir().unwrap();
         three_sessions(dir.path());
         // 주인이 죽은 끼어든 세션(샌드박스 정리가 필요하다)·샌드박스를 켜지 않은 세션(터미널 찌꺼기 정리가 필요하다)
         put(dir.path(), "z", &stored("z", "p1", status, dead_pid(), "2026-11-04T00:00:00.000Z", "[]"));
         let engine = start_open(dir.path()).await;
-        for target in ["/api/sessions", "/api/sessions?projectId=p1", "/api/sessions/a", "/api/sessions/z", "/api/sessions/nope", "/api/sessions/a/events"] {
+        for target in ["/api/sessions", "/api/sessions?projectId=p1", "/api/sessions/a", "/api/sessions/z", "/api/sessions/a/events"] {
             let response = get(&engine, target).await;
-            assert_eq!(response.status(), 501, "{status}: {target}");
-            let body = json(&response);
-            let message = body["error"].as_str().unwrap();
-            assert!(message.contains("치우"), "까닭이 본문에 있어야 한다: {message}");
-            assert!(body.get("projectId").is_none() && !body.is_array());
+            assert_eq!(response.status(), 200, "{status}: {target}");
         }
-        // 그래도 세션이 아닌 경로(health)는 답한다
+        assert_eq!(get(&engine, "/api/sessions/nope").await.status(), 404);
         assert_eq!(get(&engine, "/api/health").await.status(), 200);
         assert_eq!(engine.app.recover_runs(), 1);
+        engine.app.wait_cleanups().await;
     }
-    // 멈춘 세션만 있으면 치울 것이 없다
+    // 정리가 읽는 설정이 Node와 같은 폴더를 가리킨다고 확신할 수 없으면(상대 경로) 아무것도 실행하지 않고 세션 라우트 전부를 501로 답한다
     let dir = tempfile::tempdir().unwrap();
     three_sessions(dir.path());
-    assert_eq!(get(&start_open(dir.path()).await, "/api/sessions/a").await.status(), 200);
+    put(dir.path(), "z", &stored("z", "p1", "ready", dead_pid(), "2026-11-04T00:00:00.000Z", "[]"));
+    let pairs = [("HOME", "/nonexistent-home"), ("B_STUDIO_AGENT_GATEWAY_DIR", "relative/gateway")];
+    let engine = start(dir.path(), &pairs, AuthGate::with_env(Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string()))))).await;
+    for target in ["/api/sessions", "/api/sessions?projectId=p1", "/api/sessions/a", "/api/sessions/z", "/api/sessions/nope", "/api/sessions/a/events"] {
+        let response = get(&engine, target).await;
+        assert_eq!(response.status(), 501, "{target}");
+        let body = json(&response);
+        let message = body["error"].as_str().unwrap();
+        assert!(message.contains("치울 수 없어") && message.contains("상대 경로"), "까닭이 본문에 있어야 한다: {message}");
+        assert!(body.get("projectId").is_none() && !body.is_array());
+    }
+    assert_eq!(get(&engine, "/api/health").await.status(), 200);
+    // 멈춘 세션만 있으면 치울 것이 없다(설정이 틀려도 상관없다)
+    let dir = tempfile::tempdir().unwrap();
+    three_sessions(dir.path());
+    let engine = start(dir.path(), &pairs, AuthGate::with_env(Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string()))))).await;
+    assert_eq!(get(&engine, "/api/sessions/a").await.status(), 200);
 }
 
 #[tokio::test]
