@@ -394,8 +394,8 @@ async fn 아직_없는_경로와_메서드는_501이고_경로는_원문이_정�
     three_sessions(dir.path());
     let engine = start_open(dir.path()).await;
 
-    // 다른 메서드
-    for (method, target) in [("POST", "/api/sessions"), ("DELETE", "/api/sessions/a"), ("PATCH", "/api/sessions/a"), ("PUT", "/api/sessions/a"), ("OPTIONS", "/api/sessions")] {
+    // 다른 메서드(보관 세션을 바꾸는 PATCH·DELETE `/api/sessions/:id`와 POST `/api/sessions/:id/delete`는 ADR-257이 답한다: tests/engine_mutate.rs)
+    for (method, target) in [("POST", "/api/sessions"), ("DELETE", "/api/sessions"), ("PATCH", "/api/sessions"), ("PUT", "/api/sessions/a"), ("OPTIONS", "/api/sessions"), ("POST", "/api/sessions/a")] {
         let response = raw_request(engine.port, &request(method, target)).await;
         assert_eq!(response.status(), 501, "{method} {target}");
     }
