@@ -736,15 +736,6 @@ export function describeConcurrencyExpect(expect: ConcurrencyExpect): string {
 }
 
 /** api에서 꺼낸 값. 화면 글자와 비교한다 */
-/** 근거는 사람이 보는 표시일 뿐이라, 만들다 실패해도 이미 내려진 통과 판정을 뒤집지 않는다(근거 없이 통과로 남는다) */
-export function evidenceOrNone(build: () => string[]): string[] {
-  try {
-    return build();
-  } catch {
-    return [];
-  }
-}
-
 export interface ApiValue {
   service: string;
   jsonPath: string;

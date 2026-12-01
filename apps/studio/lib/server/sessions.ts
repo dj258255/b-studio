@@ -4710,17 +4710,6 @@ export function annotateWithIssue(prefill: string, requirement: Pick<Requirement
   return prefill.replace(bullet, `${bullet} (#${issueNumber})`);
 }
 
-/**
- * 질문을 남기고 멈춘 실행(awaiting_input)의 변경을 체크포인트로 남겨도 되는지: 가장 최근 게이트 검증이 통과했을 때만이다.
- * 전에는 report.ok(재시작·계약 검증)만 봐서, 선언한 체크(테스트·화면 확인·리뷰)가 실패해 게이트가 소진된 실행도 마지막 말이
- * 질문이면 체크포인트가 남았다 — 실패하는 검사를 질문 하나로 비켜 갈 수 있었다. 통과하지 못했으면 변경을 체크포인트 없이
- * 그대로 두고(되돌리지 않는다) 사용자의 답으로 이어지는 다음 요청이 다시 검증을 받는다.
- * gateOutcome을 싣지 않는 결과(게이트가 돌지 않음)는 통과로 보지 않는다
- */
-export function questionRunPassedGate(result: { gateOutcome?: 'pass' | 'retry' | 'exhausted'; report?: { ok: boolean }; checks?: ReadonlyArray<{ ok: boolean }> }): boolean {
-  return result.gateOutcome === 'pass' && result.report?.ok === true && (result.checks ?? []).every((check) => check.ok);
-}
-
 /** 세션의 체크포인트를 requirements.ts의 CheckpointRef 모양(createdAt 포함)으로 옮긴다. 증거 신선도(재확인 필요 해제) 판정에 쓴다 */
 function sessionCheckpointRefs(session: Session): CheckpointRef[] {
   return session.snapshot.checkpoints.map((checkpoint) => ({ sha: checkpoint.sha, shortSha: checkpoint.shortSha, message: checkpoint.message, createdAt: checkpoint.createdAt }));

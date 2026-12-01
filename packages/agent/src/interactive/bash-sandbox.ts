@@ -259,12 +259,6 @@ function probeBwrap(): boolean {
   return bwrapProbe;
 }
 
-/** 시험이 프로브 캐시를 비운다 */
-export function resetSandboxProbes(): void {
-  seatbeltProbe = undefined;
-  bwrapProbe = undefined;
-}
-
 export const UNSANDBOXED_NOTICE = '이 컴퓨터에서는 명령의 쓰기를 가두는 도구(bwrap)를 쓸 수 없어, 명령이 작업 폴더 밖에도 쓸 수 있습니다';
 
 /**

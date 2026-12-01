@@ -30,8 +30,6 @@ export interface NativeSpec {
   composeEngineOfImage(image: string): string | null;
   composeIsProdComposeFile(fileName: string): boolean;
   composeImportSupportingServices(composeText: string, sourceFile: string): string;
-  composeSanitizeServiceName(value: string): string;
-  composeSanitizeSqlIdentifier(value: string): string;
   composeProposePostgresService(database: string, reason: string, serviceName: string): string;
   composeSuggestsPostgresNeed(template: string, dependencyText: string): boolean;
   composeDetectEnvReferences(configText: string): string;
@@ -49,7 +47,6 @@ export interface NativeSpec {
   composeEnvironmentFromComposeText(composeText: string, serviceName: string): string | null;
   composeOriginalComposeServiceFor(composeText: string, servicePath: string, serviceName: string): string | null;
   composeCorsEnvironmentFrom(environmentJson: string): string;
-  composeFrontendBackendEnvName(name: string): boolean;
 }
 
 function load(): NativeSpec {

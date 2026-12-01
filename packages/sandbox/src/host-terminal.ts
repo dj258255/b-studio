@@ -577,11 +577,6 @@ export function expectedHostGatewayFiles(address: AgentGatewayAddress, dir: stri
   };
 }
 
-/** 관문 폴더에 둘 파일의 이름(폴더 기준) → 내용 */
-export function hostGatewayFiles(address: AgentGatewayAddress, dir: string, cli: HostCli): Record<string, string> {
-  return Object.fromEntries(Object.entries(expectedHostGatewayFiles(address, dir, cli)).map(([name, spec]) => [name, spec.content]));
-}
-
 /** Rust가 던진 두 줄짜리 오류(제목·상세)를 옛 `SandboxError`로 되돌린다 */
 function gatewayIoError(error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);

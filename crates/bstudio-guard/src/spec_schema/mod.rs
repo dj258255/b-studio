@@ -74,10 +74,6 @@ impl Outcome {
     pub fn has_fatal(&self) -> bool {
         self.issues.iter().any(|issue| issue.fatal)
     }
-
-    pub fn failed_any(&self) -> bool {
-        !self.issues.is_empty()
-    }
 }
 
 /// `out`에 `result`를 합친다. `prefix`가 있으면 오류 경로 앞에 붙인다
@@ -91,11 +87,6 @@ pub fn add(prefixed: Option<Seg>, result: Outcome, issues: &mut Vec<Issue>, set:
     if let Some(value) = result.value {
         set(value);
     }
-}
-
-pub fn push_at(issues: &mut Vec<Issue>, seg: Seg, mut issue: Issue) {
-    issue.path.insert(0, seg);
-    issues.push(issue);
 }
 
 pub fn issue(path: Vec<Seg>, message: impl Into<String>, fatal: bool) -> Issue {
@@ -349,21 +340,6 @@ pub fn validate_string(input: Option<&JsValue>, lengths: &[LengthCheck], checks:
     Outcome { value: input.cloned(), issues }
 }
 
-pub fn string_format(input: Option<&JsValue>, test: impl Fn(&str) -> bool, message: String, pattern: Option<String>) -> Outcome {
-    let mut issues = Vec::new();
-    let Some(JsValue::Str(value)) = input else {
-        return Outcome::failed(None, invalid_type(input, "string"));
-    };
-    if !test(value) {
-        let text = match pattern {
-            Some(pattern) => format!("Invalid string: must match pattern {pattern}"),
-            None => message,
-        };
-        issues.push(issue(Vec::new(), text, false));
-    }
-    Outcome { value: Some(JsValue::Str(value.clone())), issues }
-}
-
 pub fn validate_enum(input: Option<&JsValue>, values: &[&str]) -> Outcome {
     if let Some(JsValue::Str(text)) = input {
         if values.contains(&text.as_str()) {
@@ -484,14 +460,6 @@ impl<'a> ObjectInput<'a> {
     pub fn finish(self) -> Outcome {
         Outcome { value: Some(JsValue::Obj(self.out)), issues: self.issues }
     }
-
-    pub fn finish_with(self, transform: impl FnOnce(JsObject) -> JsValue) -> Outcome {
-        if self.issues.is_empty() {
-            Outcome::ok(transform(self.out))
-        } else {
-            Outcome { value: Some(JsValue::Obj(self.out)), issues: self.issues }
-        }
-    }
 }
 
 /// `z.record(키 스키마, 값 스키마)`. 키가 틀린 값은 검사하지 않고, `__proto__` 키는 버린다
@@ -549,9 +517,5 @@ pub fn regex_ascii_i(pattern: &str) -> regex::Regex {
 
 pub fn regex_plain(pattern: &str) -> regex::Regex {
     regex::Regex::new(pattern).expect("정규식")
-}
-
-pub fn default_regex_pattern(source: &str, flags: &str) -> String {
-    format!("/{source}/{flags}")
 }
 

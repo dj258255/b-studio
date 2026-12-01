@@ -108,7 +108,6 @@ export function diffVerificationRecords(before: string | undefined, after: strin
 
 /** 게이트 리뷰 단계 검사 이름. 위조(실패)와 삭제 기록(통과)을 다른 이름으로 남긴다 */
 export const MANUAL_VERIFICATION_CHECK = 'manual-verification';
-export const MANUAL_VERIFICATION_REMOVED_CHECK = 'manual-verification-removed';
 
 /** 위조나 기록 조작이 있으면 true — 게이트를 실패시키거나 문서를 되돌려 적어야 한다 */
 export function hasVerificationTamper(diff: VerificationRecordDiff): boolean {

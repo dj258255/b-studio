@@ -18,41 +18,10 @@ export {
   type SandboxLeftovers,
 } from './docker/prune';
 export { providerFromEnv } from './provider';
-export { describeSnapshotEvent, SNAPSHOT_LABEL } from './docker/snapshots';
+export { describeSnapshotEvent } from './docker/snapshots';
 export { describeUsage, formatBytes } from './docker/usage';
-export { classifyRole } from './service-role';
 export { RELAY_PREFIX } from './docker/relay';
 export { MIN_SECRET_LENGTH, parseDotenv, Redactor, resolveSecrets, SECRET_ENV_PREFIX, SecretError } from './secrets';
-export {
-  assertReadonlyDockerArgs,
-  execReadonlyDocker,
-  READONLY_DOCKER_SUBCOMMANDS,
-  ReadonlyDockerViolation,
-} from './docker/readonly-exec';
-export {
-  classifyOwnership,
-  discoverUserContainers,
-  matchesProjectRoot,
-  mergeHostContainerStats,
-  parseHostContainers,
-  type ComposeProjectGroup,
-  type ContainerOwner,
-  type HostContainer,
-  type HostContainerPort,
-  type HostContainerWithStats,
-} from './docker/host-containers';
-export {
-  classifyActuatorProbe,
-  isForwarderProcess,
-  matchDeclaredPorts,
-  parseLsofListening,
-  parsePsRow,
-  parseSsListening,
-  probeActuator,
-  type ActuatorProbe,
-  type ListeningProcess,
-  type ProcessResourceUsage,
-} from './docker/host-processes';
 export {
   AGENT_CLI_PACKAGE,
   AGENT_GATEWAY_HOST,
@@ -132,7 +101,6 @@ export {
   hostOpenCodeWrapper,
   openCodeConfigPath,
   accountDirEnvName,
-  hostGatewayFiles,
   hostGatewaySettings,
   hostShellLaunch,
   hostTerminalEnv,
