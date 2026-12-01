@@ -16,6 +16,9 @@ name = "bstudio-server"
 path = "src/main.rs"
 
 [dependencies]
+# 읽기 엔진 모델(ADR-254, #1508): 저장된 세션을 읽어 목록·스냅샷·되감기 열을 만든다. 판정과 기록은 세션 크레이트가, JS 호환 JSON과 글자 도구는 guard가 이미 갖고 있다
+bstudio-session = { path = "../bstudio-session" }
+bstudio-guard = { path = "../bstudio-guard" }
 # 프록시 라이브러리가 Host를 다시 쓰거나 x-forwarded-*를 더하는 기본 동작이 있으면 안 되어(ADR-195 결정 2) hyper의 낮은 층으로 직접 넘긴다.
 # 버전은 정확히 고정한다(=x.y.z). 올릴 때는 시험(tests/proxy.rs)이 규칙을 계속 지키는지 본다
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }

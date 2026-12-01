@@ -16,7 +16,7 @@ use std::borrow::Cow;
 const NUL: char = '\u{0}';
 
 /// 읽은 결과
-pub(crate) enum ReadFail {
+pub enum ReadFail {
     /// JSON이 아니다
     Invalid,
     /// `js_json`이 읽는 깊이(2,000)를 넘었다(JS는 읽는다: 모른다는 뜻이다)
@@ -31,7 +31,7 @@ pub(crate) fn pre_encode(text: &str) -> Cow<'_, str> {
     Cow::Owned(text.chars().map(js::encode_reserved_char).collect())
 }
 
-pub(crate) fn parse_encoded(text: &str) -> Result<JsValue, ReadFail> {
+pub fn parse_encoded(text: &str) -> Result<JsValue, ReadFail> {
     js_json::parse_lone_encoded(&pre_encode(text)).map_err(|error| match error {
         LoneParseError::Invalid => ReadFail::Invalid,
         LoneParseError::TooDeep => ReadFail::TooDeep,
@@ -176,6 +176,13 @@ fn write_value(value: &JsValue, mode: Mode, out: &mut String) {
     }
 }
 
+/// 기록의 값 하나를 저장 파일의 글자로 쓴다(`event_to_file`이 이벤트 하나에 하는 것을 이벤트 안의 값 하나에 한다). 읽는 쪽(엔진의 읽기 모델)이 쓴다
+pub fn value_to_file(value: &JsValue) -> String {
+    let mut out = String::new();
+    write_value(value, Mode::ToFile, &mut out);
+    out
+}
+
 /// 값 하나를 기록의 글자 그대로 쓴다
 pub(crate) fn write_identity(value: &JsValue) -> String {
     let mut out = String::new();
@@ -198,7 +205,7 @@ fn may_have_nul_key(json: &str) -> bool {
 }
 
 /// 기록의 이벤트 글자 → 저장 파일의 글자(`JSON.stringify(decodeEvents(글자))`)
-pub(crate) fn event_to_file(json: &str) -> Result<Cow<'_, str>, String> {
+pub fn event_to_file(json: &str) -> Result<Cow<'_, str>, String> {
     if !json.contains("\\u0000") || !may_have_nul_key(json) {
         return Ok(Cow::Borrowed(json));
     }

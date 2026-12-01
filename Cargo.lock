@@ -151,6 +151,8 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "base64",
+ "bstudio-guard",
+ "bstudio-session",
  "hmac",
  "http-body-util",
  "hyper",
