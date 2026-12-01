@@ -264,6 +264,10 @@ async fn remove_agent_container(config: &CleanupConfig, sandbox_id: &str) {
 
 /// 컨테이너 백엔드의 `remove`(`removeContainerAndConfig`): 컨테이너를 지우고, 실패해도 토큰이 든 관문 설정은 지운다
 async fn remove_container_backend(config: &CleanupConfig, sandbox_id: &str) {
+    // 부르는 쪽도 확인하지만 지우는 함수가 스스로 다시 본다(이 컴퓨터 방식 쪽과 같게)
+    if !is_sandbox_id(sandbox_id) {
+        return;
+    }
     remove_agent_container(config, sandbox_id).await;
     let (root, id) = (config.gateway_root.clone(), sandbox_id.to_owned());
     let _ = tokio::task::spawn_blocking(move || remove_container_gateway_config(&root, &id)).await;
