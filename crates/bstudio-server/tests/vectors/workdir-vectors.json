@@ -1,0 +1,2983 @@
+{
+ "projectId": "demo",
+ "sessionId": "abc12345",
+ "cases": [
+  {
+   "fixture": {
+    "name": "plain-folder",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     },
+     {
+      "path": "node_modules/pkg/index.js",
+      "content": "m\n"
+     },
+     {
+      "path": "build/out.txt",
+      "content": "o\n"
+     },
+     {
+      "path": "pkg/build/x.txt",
+      "content": "x\n"
+     },
+     {
+      "path": ".next/cache",
+      "content": "c\n"
+     },
+     {
+      "path": ".venv/pyvenv.cfg",
+      "content": "v\n"
+     },
+     {
+      "path": ".gradle/g",
+      "content": "g\n"
+     },
+     {
+      "path": "builds/keep.txt",
+      "content": "k\n"
+     },
+     {
+      "path": "node_modules_keep/x",
+      "content": "k\n"
+     },
+     {
+      "path": "private/x.txt",
+      "content": "p\n"
+     },
+     {
+      "path": "private",
+      "kind": "dir",
+      "mode": "700"
+     },
+     {
+      "path": "odd/y.txt",
+      "content": "y\n"
+     },
+     {
+      "path": "odd",
+      "kind": "dir",
+      "mode": "705"
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "copied",
+     "firstMessage": "세션 시작",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "builds/keep.txt",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "node_modules_keep/x",
+      "odd/y.txt",
+      "private/x.txt",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 0,
+     "tree": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 builds",
+      "file 644 builds/keep.txt 19732980d68fbd00358a0a4d98246c960400b87e4fa2a2e155db98be2b42ed6c",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "dir 755 empty",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> <SRC>/nope",
+      "link link-dir -> <SRC>/src",
+      "link link-rel -> <SRC>/README.md",
+      "dir 755 node_modules_keep",
+      "file 644 node_modules_keep/x 19732980d68fbd00358a0a4d98246c960400b87e4fa2a2e155db98be2b42ed6c",
+      "dir 705 odd",
+      "file 644 odd/y.txt 3bb2abb69ebb27fbfe63c7639624c6ec5e331b841a5bc8c3ebc10b9285e90877",
+      "dir 755 pkg",
+      "dir 700 private",
+      "file 644 private/x.txt fd6641673e7f3bf6e80e4bc5401fcb2821a1e117206c8e1c65cef23a58dc37ff",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 700 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> <SRC>/README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tbuilds/keep.txt",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100644 <SHA> 0\tnode_modules_keep/x",
+       "100644 <SHA> 0\todd/y.txt",
+       "100644 <SHA> 0\tprivate/x.txt",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "empty-folder",
+    "workspace": "copy",
+    "entries": []
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "copied",
+     "firstMessage": "세션 시작",
+     "firstFiles": [],
+     "dirty": 0,
+     "tree": [],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "only-empty-dir",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "only",
+      "kind": "dir"
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "copied",
+     "firstMessage": "세션 시작",
+     "firstFiles": [],
+     "dirty": 0,
+     "tree": [
+      "dir 755 only"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "path-has-build-segment",
+    "workspace": "copy",
+    "prefix": "build",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "copied",
+     "firstMessage": "세션 시작",
+     "firstFiles": [],
+     "dirty": 0,
+     "tree": [],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "git-committed",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     },
+     {
+      "path": ".gitignore",
+      "content": "ignored.txt\ndist/\n"
+     },
+     {
+      "path": "builds/keep.txt",
+      "content": "k\n"
+     },
+     {
+      "path": "ignored.txt",
+      "content": "i\n",
+      "late": true
+     },
+     {
+      "path": "dist/o.js",
+      "content": "o\n",
+      "late": true
+     }
+    ],
+    "git": {
+     "commit": true
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "cloned",
+     "firstMessage": "세션 시작 (main 브랜치)",
+     "firstFiles": [
+      ".config/app.json",
+      ".gitignore",
+      ".hidden",
+      "README.md",
+      "builds/keep.txt",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 0,
+     "tree": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .gitignore 1e2a65519dee84ed38b48cca7a7ab6d2bdda0dbf5c75a0b68726c6b02d028aea",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 builds",
+      "file 644 builds/keep.txt 19732980d68fbd00358a0a4d98246c960400b87e4fa2a2e155db98be2b42ed6c",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> nope",
+      "link link-dir -> src",
+      "link link-rel -> README.md",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 755 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> ../README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "initial 커밋"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "b-studio/demo-abc12345"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.gitignore",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tbuilds/keep.txt",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.base=main",
+       "b-studio.branch=b-studio/demo-abc12345",
+       "b-studio.start=<SHA>",
+       "branch.main.merge=refs/heads/main",
+       "branch.main.remote=origin",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*",
+       "remote.origin.url=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "git-dirty-late",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     },
+     {
+      "path": "README.md",
+      "content": "# edited\n",
+      "late": true
+     },
+     {
+      "path": "untracked.txt",
+      "content": "u\n",
+      "late": true
+     },
+     {
+      "path": "src/new 파일.ts",
+      "content": "n\n",
+      "late": true
+     }
+    ],
+    "git": {
+     "commit": true,
+     "branch": "trunk"
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "cloned",
+     "firstMessage": "세션 시작 (trunk 브랜치)",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 3,
+     "tree": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> nope",
+      "link link-dir -> src",
+      "link link-rel -> README.md",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 755 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> ../README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "initial 커밋"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "b-studio/demo-abc12345"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.base=trunk",
+       "b-studio.branch=b-studio/demo-abc12345",
+       "b-studio.start=<SHA>",
+       "branch.trunk.merge=refs/heads/trunk",
+       "branch.trunk.remote=origin",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*",
+       "remote.origin.url=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "git-with-origin",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     }
+    ],
+    "git": {
+     "commit": true,
+     "origin": "https://example.invalid/team/demo.git"
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "cloned",
+     "firstMessage": "세션 시작 (main 브랜치)",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 0,
+     "tree": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> nope",
+      "link link-dir -> src",
+      "link link-rel -> README.md",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 755 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> ../README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "initial 커밋"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "b-studio/demo-abc12345"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.base=main",
+       "b-studio.branch=b-studio/demo-abc12345",
+       "b-studio.start=<SHA>",
+       "branch.main.merge=refs/heads/main",
+       "branch.main.remote=origin",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*",
+       "remote.origin.url=https://example.invalid/team/demo.git",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "git-unborn",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     }
+    ],
+    "git": {
+     "commit": false
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "copied",
+     "firstMessage": "세션 시작",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 0,
+     "tree": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "dir 755 empty",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> <SRC>/nope",
+      "link link-dir -> <SRC>/src",
+      "link link-rel -> <SRC>/README.md",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 700 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> <SRC>/README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "git-detached",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     }
+    ],
+    "git": {
+     "commit": true,
+     "detach": true
+    }
+   },
+   "expected": {
+    "ok": false,
+    "message": "원본 저장소가 브랜치가 아닌 커밋(detached HEAD)을 가리키고 있어 세션 브랜치를 만들 수 없습니다"
+   }
+  },
+  {
+   "fixture": {
+    "name": "git-generated-overlay",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     },
+     {
+      "path": "studio.yaml",
+      "content": "name: demo\n",
+      "late": true
+     },
+     {
+      "path": "compose.b-studio.yaml",
+      "content": "services: {}\n",
+      "late": true
+     },
+     {
+      "path": "zeta/Dockerfile.b-studio",
+      "content": "FROM busybox:1.37\n",
+      "late": true
+     },
+     {
+      "path": "alpha/Dockerfile.b-studio",
+      "content": "FROM busybox:1.37\n",
+      "late": true
+     },
+     {
+      "path": "apps/web/Dockerfile.b-studio",
+      "content": "FROM busybox:1.37\n",
+      "late": true
+     },
+     {
+      "path": ".git/info/exclude",
+      "content": "# local\n/studio.yaml\n",
+      "late": true
+     }
+    ],
+    "git": {
+     "commit": true
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "cloned",
+     "firstMessage": "세션 시작 (main 브랜치)",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 4,
+     "tree": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 alpha",
+      "file 644 alpha/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+      "dir 755 apps",
+      "dir 755 apps/web",
+      "file 644 apps/web/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+      "file 644 compose.b-studio.yaml fa6ccea1ca4e3a031d9e99f25cc05db803aa9bac642c000ddab14f6d9da54b52",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> nope",
+      "link link-dir -> src",
+      "link link-rel -> README.md",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 755 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> ../README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b",
+      "file 644 studio.yaml 8789e7eabb7ba5922a5087c25d315a1e5fbb6b0f97510862579d348428dbd9d4",
+      "dir 755 zeta",
+      "file 644 zeta/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "initial 커밋"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "b-studio/demo-abc12345"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.base=main",
+       "b-studio.branch=b-studio/demo-abc12345",
+       "b-studio.start=<SHA>",
+       "branch.main.merge=refs/heads/main",
+       "branch.main.remote=origin",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*",
+       "remote.origin.url=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       "# b-studio가 만든 파일",
+       "/studio.yaml",
+       "/compose.b-studio.yaml",
+       "Dockerfile.b-studio",
+       ""
+      ],
+      "excluded": [
+       "dir 755 files",
+       "dir 755 files/alpha",
+       "file 644 files/alpha/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+       "dir 755 files/apps",
+       "dir 755 files/apps/web",
+       "file 644 files/apps/web/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+       "file 644 files/compose.b-studio.yaml fa6ccea1ca4e3a031d9e99f25cc05db803aa9bac642c000ddab14f6d9da54b52",
+       "file 644 files/studio.yaml 8789e7eabb7ba5922a5087c25d315a1e5fbb6b0f97510862579d348428dbd9d4",
+       "dir 755 files/zeta",
+       "file 644 files/zeta/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+       "file 644 manifest.json 67923f73ea48027fa8da3dc0e91e8f66a25231f988e52e010c3d5db5714e7ff6"
+      ],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "git-generated-overlay-not-ignored",
+    "workspace": "copy",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     },
+     {
+      "path": "studio.yaml",
+      "content": "name: demo\n",
+      "late": true
+     },
+     {
+      "path": "compose.b-studio.yaml",
+      "content": "services: {}\n",
+      "late": true
+     },
+     {
+      "path": "zeta/Dockerfile.b-studio",
+      "content": "FROM busybox:1.37\n",
+      "late": true
+     },
+     {
+      "path": "alpha/Dockerfile.b-studio",
+      "content": "FROM busybox:1.37\n",
+      "late": true
+     },
+     {
+      "path": "apps/web/Dockerfile.b-studio",
+      "content": "FROM busybox:1.37\n",
+      "late": true
+     }
+    ],
+    "git": {
+     "commit": true
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "cloned",
+     "firstMessage": "세션 시작 (main 브랜치)",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 5,
+     "tree": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 alpha",
+      "file 644 alpha/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+      "dir 755 apps",
+      "dir 755 apps/web",
+      "file 644 apps/web/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+      "file 644 compose.b-studio.yaml fa6ccea1ca4e3a031d9e99f25cc05db803aa9bac642c000ddab14f6d9da54b52",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> nope",
+      "link link-dir -> src",
+      "link link-rel -> README.md",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 755 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> ../README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b",
+      "file 644 studio.yaml 8789e7eabb7ba5922a5087c25d315a1e5fbb6b0f97510862579d348428dbd9d4",
+      "dir 755 zeta",
+      "file 644 zeta/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "initial 커밋"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "b-studio/demo-abc12345"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.base=main",
+       "b-studio.branch=b-studio/demo-abc12345",
+       "b-studio.start=<SHA>",
+       "branch.main.merge=refs/heads/main",
+       "branch.main.remote=origin",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*",
+       "remote.origin.url=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       "# b-studio가 만든 파일",
+       "/studio.yaml",
+       "/compose.b-studio.yaml",
+       "Dockerfile.b-studio",
+       ""
+      ],
+      "excluded": [
+       "dir 755 files",
+       "dir 755 files/alpha",
+       "file 644 files/alpha/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+       "dir 755 files/apps",
+       "dir 755 files/apps/web",
+       "file 644 files/apps/web/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+       "file 644 files/compose.b-studio.yaml fa6ccea1ca4e3a031d9e99f25cc05db803aa9bac642c000ddab14f6d9da54b52",
+       "file 644 files/studio.yaml 8789e7eabb7ba5922a5087c25d315a1e5fbb6b0f97510862579d348428dbd9d4",
+       "dir 755 files/zeta",
+       "file 644 files/zeta/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+       "file 644 manifest.json 67923f73ea48027fa8da3dc0e91e8f66a25231f988e52e010c3d5db5714e7ff6"
+      ],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "monorepo-subfolder-allowed",
+    "workspace": "copy",
+    "allowSubfolder": true,
+    "projectDir": "apps/web",
+    "entries": [
+     {
+      "path": "apps/web/index.ts",
+      "content": "w\n"
+     },
+     {
+      "path": "apps/api/main.ts",
+      "content": "a\n"
+     },
+     {
+      "path": "shared/lib.ts",
+      "content": "l\n"
+     },
+     {
+      "path": "apps/web/studio.yaml",
+      "content": "name: web\n",
+      "late": true
+     },
+     {
+      "path": "apps/web/Dockerfile.b-studio",
+      "content": "FROM busybox:1.37\n",
+      "late": true
+     },
+     {
+      "path": ".git/info/exclude",
+      "content": "/apps/web/studio.yaml\nDockerfile.b-studio\n",
+      "late": true
+     }
+    ],
+    "git": {
+     "at": ".",
+     "commit": true
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "cloned",
+     "firstMessage": "세션 시작 (main 브랜치)",
+     "firstFiles": [
+      "index.ts"
+     ],
+     "dirty": 0,
+     "tree": [
+      "dir 755 apps",
+      "dir 755 apps/api",
+      "file 644 apps/api/main.ts 87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7",
+      "dir 755 apps/web",
+      "file 644 apps/web/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+      "file 644 apps/web/index.ts cf945b5236e101dbe0471d5200f28b1ae64f21c1f35bf55fcf40cd0fe42cd8e7",
+      "file 644 apps/web/studio.yaml 8d9f4d9cc27b15d3c5801a3dc232b84226036cacd4025e4a7b615ce78e7ec44b",
+      "dir 755 shared",
+      "file 644 shared/lib.ts 6d7ebc44c5bc26207e62f4f628f912e1a0f41ed11764891aa7dd99eab83228e7"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "initial 커밋"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "b-studio/demo-abc12345"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\tapps/api/main.ts",
+       "100644 <SHA> 0\tapps/web/index.ts",
+       "100644 <SHA> 0\tshared/lib.ts"
+      ],
+      "config": [
+       "b-studio.base=main",
+       "b-studio.branch=b-studio/demo-abc12345",
+       "b-studio.start=<SHA>",
+       "b-studio.subdir=apps/web",
+       "branch.main.merge=refs/heads/main",
+       "branch.main.remote=origin",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*",
+       "remote.origin.url=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       "# b-studio가 만든 파일",
+       "/apps/web/studio.yaml",
+       "Dockerfile.b-studio",
+       ""
+      ],
+      "excluded": [
+       "dir 755 files",
+       "file 644 files/Dockerfile.b-studio 6dd2861bc05684453e21225436267acc588de58b732e57f47e55b9e6b00a4d34",
+       "file 644 files/studio.yaml 8d9f4d9cc27b15d3c5801a3dc232b84226036cacd4025e4a7b615ce78e7ec44b",
+       "file 644 manifest.json 938d718534e99a2108ca3203233c2d921435cc0a1478e7d198f6864d181b44f2"
+      ],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "monorepo-subfolder-not-allowed",
+    "workspace": "copy",
+    "allowSubfolder": false,
+    "projectDir": "apps/web",
+    "entries": [
+     {
+      "path": "apps/web/index.ts",
+      "content": "w\n"
+     },
+     {
+      "path": "apps/api/main.ts",
+      "content": "a\n"
+     }
+    ],
+    "git": {
+     "at": ".",
+     "commit": true
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "copied",
+     "firstMessage": "세션 시작",
+     "firstFiles": [
+      "index.ts"
+     ],
+     "dirty": 0,
+     "tree": [
+      "file 644 index.ts cf945b5236e101dbe0471d5200f28b1ae64f21c1f35bf55fcf40cd0fe42cd8e7"
+     ],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\tindex.ts"
+      ],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "local-plain",
+    "workspace": "local",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     },
+     {
+      "path": "node_modules/pkg/index.js",
+      "content": "m\n"
+     },
+     {
+      "path": "build/out.txt",
+      "content": "o\n"
+     },
+     {
+      "path": "pkg/build/x.txt",
+      "content": "x\n"
+     },
+     {
+      "path": ".next/cache",
+      "content": "c\n"
+     },
+     {
+      "path": ".venv/pyvenv.cfg",
+      "content": "v\n"
+     },
+     {
+      "path": ".gradle/g",
+      "content": "g\n"
+     },
+     {
+      "path": "builds/keep.txt",
+      "content": "k\n"
+     },
+     {
+      "path": "node_modules_keep/x",
+      "content": "k\n"
+     }
+    ]
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "local",
+     "firstMessage": "세션 시작 (내 폴더)",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "builds/keep.txt",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "node_modules_keep/x",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 0,
+     "user": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "dir 755 .gradle",
+      "file 644 .gradle/g 768c71d785bf6bbbf8c4d6af6582041f2659027140a962cd0c55b11eddfd5e3d",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "dir 755 .next",
+      "file 644 .next/cache a3a5e715f0cc574a73c3f9bebb6bc24f32ffd5b67b387244c2c909da779a1478",
+      "dir 755 .venv",
+      "file 644 .venv/pyvenv.cfg 73324e1ab1db72ee9eb4fdf1c90a586d67e00ab58330d1cbfea26ecd0a77fa4d",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 build",
+      "file 644 build/out.txt 7427d152005f9ed0fa31c76ef9963cf4bb47dce6e2768111d9eb0edbfe59c704",
+      "dir 755 builds",
+      "file 644 builds/keep.txt 19732980d68fbd00358a0a4d98246c960400b87e4fa2a2e155db98be2b42ed6c",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "dir 755 empty",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> nope",
+      "link link-dir -> src",
+      "link link-rel -> README.md",
+      "dir 755 node_modules",
+      "dir 755 node_modules/pkg",
+      "file 644 node_modules/pkg/index.js 01a60e35df88d8b49546cb3f8f4ba4f406870f9b8e1f394c9d48ab73548d748d",
+      "dir 755 node_modules_keep",
+      "file 644 node_modules_keep/x 19732980d68fbd00358a0a4d98246c960400b87e4fa2a2e155db98be2b42ed6c",
+      "dir 755 pkg",
+      "dir 755 pkg/build",
+      "file 644 pkg/build/x.txt 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 700 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> ../README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b"
+     ],
+     "userGit": false,
+     "state": [],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작 (내 폴더)"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tbuilds/keep.txt",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100644 <SHA> 0\tnode_modules_keep/x",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "core.worktree=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "local-empty",
+    "workspace": "local",
+    "entries": []
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "local",
+     "firstMessage": "세션 시작 (내 폴더)",
+     "firstFiles": [],
+     "dirty": 0,
+     "user": [],
+     "userGit": false,
+     "state": [],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작 (내 폴더)"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "core.worktree=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "local-git-committed",
+    "workspace": "local",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     },
+     {
+      "path": "README.md",
+      "content": "# edited\n",
+      "late": true
+     },
+     {
+      "path": "u.txt",
+      "content": "u\n",
+      "late": true
+     }
+    ],
+    "git": {
+     "commit": true
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "local",
+     "firstMessage": "세션 시작 (내 폴더)",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt",
+      "u.txt"
+     ],
+     "dirty": 0,
+     "user": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md 60e19c05265dd6af74845ea4c658ee0255a9c93a0f2df905edc5c6a5ba26ee54",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "dir 755 empty",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> nope",
+      "link link-dir -> src",
+      "link link-rel -> README.md",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 700 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> ../README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b",
+      "file 644 u.txt ea46748e171abd2dd4dba5b86bb6589334d86bba2df8d50cbb16b36c83b0856a"
+     ],
+     "userGit": true,
+     "state": [],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작 (내 폴더)"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\"",
+       "100644 <SHA> 0\tu.txt"
+      ],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "core.worktree=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "local-git-unborn",
+    "workspace": "local",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     }
+    ],
+    "git": {
+     "commit": false
+    }
+   },
+   "expected": {
+    "ok": true,
+    "shape": {
+     "kind": "local",
+     "firstMessage": "세션 시작 (내 폴더)",
+     "firstFiles": [
+      ".config/app.json",
+      ".hidden",
+      "README.md",
+      "deep/a/b/c/d.txt",
+      "link-abs",
+      "link-dangling",
+      "link-dir",
+      "link-rel",
+      "run.sh",
+      "secret.sh",
+      "src/link-up",
+      "src/main.ts",
+      "src/공백 있는 파일.txt"
+     ],
+     "dirty": 0,
+     "user": [
+      "dir 755 .config",
+      "file 644 .config/app.json ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "file 644 .hidden e084a3683ef795d1cdbf5e9b253f2ca1f783ae0d0d6e47e419acbbc4fc80bbfa",
+      "file 644 README.md bc70e26f40b8816eb177813dda1f5f529a27a4641d45aa19cae2348a8c6a5fe9",
+      "dir 755 deep",
+      "dir 755 deep/a",
+      "dir 755 deep/a/b",
+      "dir 755 deep/a/b/c",
+      "file 644 deep/a/b/c/d.txt f8017b1aba2df2cff89d61f1761ec1a72d52c3e7e9d4b625b05f5a5543668e00",
+      "dir 755 empty",
+      "link link-abs -> /etc/hosts",
+      "link link-dangling -> nope",
+      "link link-dir -> src",
+      "link link-rel -> README.md",
+      "file 755 run.sh 299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+      "file 700 secret.sh 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+      "dir 755 src",
+      "link src/link-up -> ../README.md",
+      "file 644 src/main.ts 037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350",
+      "file 644 src/공백 있는 파일.txt 2c2ac9fdf5ad7b353fdc077b78db7ddfeffc83d1c0132d762469e5591bb56c4b"
+     ],
+     "userGit": true,
+     "state": [],
+     "facts": {
+      "status": [],
+      "log": [
+       "세션 시작 (내 폴더)"
+      ],
+      "count": [
+       "1"
+      ],
+      "branch": [
+       "main"
+      ],
+      "tracked": [
+       "100644 <SHA> 0\t.config/app.json",
+       "100644 <SHA> 0\t.hidden",
+       "100644 <SHA> 0\tREADME.md",
+       "100644 <SHA> 0\tdeep/a/b/c/d.txt",
+       "120000 <SHA> 0\tlink-abs",
+       "120000 <SHA> 0\tlink-dangling",
+       "120000 <SHA> 0\tlink-dir",
+       "120000 <SHA> 0\tlink-rel",
+       "100755 <SHA> 0\trun.sh",
+       "100755 <SHA> 0\tsecret.sh",
+       "120000 <SHA> 0\tsrc/link-up",
+       "100644 <SHA> 0\tsrc/main.ts",
+       "100644 <SHA> 0\t\"src/\\352\\263\\265\\353\\260\\261 \\354\\236\\210\\353\\212\\224 \\355\\214\\214\\354\\235\\274.txt\""
+      ],
+      "config": [
+       "b-studio.start=<SHA>",
+       "commit.gpgsign=false",
+       "core.bare=false",
+       "core.filemode=true",
+       "core.hookspath=<HOME>/.git/b-studio-hooks",
+       "core.logallrefupdates=true",
+       "core.repositoryformatversion=0",
+       "core.worktree=<SRC>",
+       "user.email=checkpoints@b-studio.local",
+       "user.name=b-studio"
+      ],
+      "exclude": [
+       "# git ls-files --others --exclude-from=.git/info/exclude",
+       "# Lines that start with '#' are comments.",
+       "# For a project mostly in C, the following would be a good set of",
+       "# exclude patterns (uncomment them if you want to use them):",
+       "# *.[oa]",
+       "# *~",
+       "# b-studio 샌드박스 생성물",
+       "node_modules/",
+       ".next/",
+       "build/",
+       ".gradle/",
+       ".venv/",
+       "__pycache__/",
+       "*.tsbuildinfo",
+       "next-env.d.ts",
+       "*.b-studio-relay-*",
+       ""
+      ],
+      "excluded": [],
+      "gitTop": [
+       "HEAD",
+       "b-studio-hooks",
+       "config",
+       "hooks",
+       "index",
+       "info",
+       "refs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fixture": {
+    "name": "local-nested-repo",
+    "workspace": "local",
+    "entries": [
+     {
+      "path": "README.md",
+      "content": "# demo\n"
+     },
+     {
+      "path": "src",
+      "kind": "dir"
+     },
+     {
+      "path": "src/main.ts",
+      "content": "export const a = 1;\n"
+     },
+     {
+      "path": "src/공백 있는 파일.txt",
+      "content": "한글 이름과 공백\n"
+     },
+     {
+      "path": "run.sh",
+      "kind": "exec",
+      "content": "#!/bin/sh\necho hi\n"
+     },
+     {
+      "path": "secret.sh",
+      "kind": "file",
+      "content": "x\n",
+      "mode": "700"
+     },
+     {
+      "path": ".hidden",
+      "content": "hidden\n"
+     },
+     {
+      "path": ".config/app.json",
+      "content": "{}\n"
+     },
+     {
+      "path": "empty",
+      "kind": "dir"
+     },
+     {
+      "path": "deep/a/b/c/d.txt",
+      "content": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n"
+     },
+     {
+      "path": "link-rel",
+      "kind": "link",
+      "target": "README.md"
+     },
+     {
+      "path": "link-abs",
+      "kind": "link",
+      "target": "/etc/hosts"
+     },
+     {
+      "path": "link-dangling",
+      "kind": "link",
+      "target": "nope"
+     },
+     {
+      "path": "link-dir",
+      "kind": "link",
+      "target": "src"
+     },
+     {
+      "path": "src/link-up",
+      "kind": "link",
+      "target": "../README.md"
+     },
+     {
+      "path": "inner/a.txt",
+      "content": "a\n"
+     },
+     {
+      "path": "inner/.git/HEAD",
+      "content": "ref: refs/heads/main\n"
+     }
+    ]
+   },
+   "expected": {
+    "ok": false,
+    "message": "작업 폴더 안에 다른 git 저장소가 있습니다(inner/.git). 체크포인트는 작업 폴더 전체를 하나의 저장소로 다루므로, 중첩된 git 저장소를 지우거나 작업 폴더 밖으로 옮긴 뒤 다시 시도하세요"
+   }
+  }
+ ]
+}

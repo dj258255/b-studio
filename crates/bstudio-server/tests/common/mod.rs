@@ -152,3 +152,4 @@ pub async fn read_response(stream: &mut TcpStream) -> RawResponse {
 }
 
 pub const OK_EMPTY: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+pub mod workdir_shape;
