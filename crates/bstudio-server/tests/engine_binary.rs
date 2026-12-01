@@ -33,7 +33,7 @@ fn get_with(port: u16, target: &str, token: Option<&str>) -> String {
 }
 
 /// 엔진을 Node 없이 띄운다. 토큰 파일은 `token_file` 자리에 만든다(실제 ~/.cache에 쓰지 않는다)
-fn spawn_engine(dir: &std::path::Path, token_file: &std::path::Path) -> (std::process::Child, u16) {
+fn spawn_engine(dir: &std::path::Path, token_file: &std::path::Path) -> (Engine, u16) {
     let mut child = Command::new(BIN)
         .args(["--engine", "rust", "--port", "0", "--hostname", "127.0.0.1"])
         .env_clear()
@@ -44,15 +44,31 @@ fn spawn_engine(dir: &std::path::Path, token_file: &std::path::Path) -> (std::pr
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
-    let line = lines.next().unwrap().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let engine = Engine(Some(child));
+    let line = BufReader::new(stdout).lines().next().unwrap().unwrap();
     let port: u16 = line.rsplit(':').next().unwrap().trim().parse().unwrap();
-    (child, port)
+    (engine, port)
 }
 
-fn stop(mut child: std::process::Child) {
-    unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
-    assert!(child.wait().unwrap().success());
+/// 시험이 중간에 실패해도 엔진이 남지 않게 한다(남으면 cargo의 출력 통로가 닫히지 않는다)
+struct Engine(Option<std::process::Child>);
+
+impl Engine {
+    fn stop(mut self) {
+        let mut child = self.0.take().unwrap();
+        unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+        assert!(child.wait().unwrap().success());
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
 }
 
 #[test]
@@ -69,7 +85,7 @@ fn rust_엔진은_node_없이_뜨고_세션을_답하고_신호로_끝난다() {
     assert!(list.starts_with("HTTP/1.1 200"), "{list}");
     assert!(list.contains(r#""id":"a""#), "{list}");
     assert!(get_with(port, "/api/projects", Some(token)).starts_with("HTTP/1.1 501"));
-    stop(child);
+    child.stop();
 }
 
 #[test]
@@ -98,7 +114,7 @@ fn 엔진이_뜨면_토큰_파일이_있고_쿠키가_없거나_틀리면_세션
     // 맞는 쿠키면 받는다. 상태 확인은 쿠키 없이 열린다
     assert!(get_with(port, "/api/sessions/a", Some(&token)).starts_with("HTTP/1.1 200"));
     assert!(get(port, "/api/health").starts_with("HTTP/1.1 200"));
-    stop(child);
+    child.stop();
 
     // 다시 띄우면 새 값이다. 옛 값은 받지 못한다
     let (child, port) = spawn_engine(dir.path(), &token_file);
@@ -106,7 +122,7 @@ fn 엔진이_뜨면_토큰_파일이_있고_쿠키가_없거나_틀리면_세션
     assert_ne!(second.trim_end(), token);
     assert!(get_with(port, "/api/sessions", Some(&token)).starts_with("HTTP/1.1 403"));
     assert!(get_with(port, "/api/sessions", Some(second.trim_end())).starts_with("HTTP/1.1 200"));
-    stop(child);
+    child.stop();
 }
 
 #[test]
@@ -122,7 +138,7 @@ fn 토큰_파일_자리의_링크는_따라가지_않는다() {
     let (child, _) = spawn_engine(dir.path(), &token_file);
     assert_eq!(std::fs::read_to_string(&victim).unwrap(), "원본");
     assert_eq!(std::fs::read_to_string(&token_file).unwrap().len(), 65);
-    stop(child);
+    child.stop();
 }
 
 #[test]

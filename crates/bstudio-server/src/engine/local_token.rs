@@ -41,6 +41,11 @@ fn random_hex(bytes: usize) -> Result<String, String> {
 }
 
 fn write_token_file(file: &Path, token: &str) -> Result<(), String> {
+    write_token_file_with(file, token, &random_hex(8)?)
+}
+
+/// 임시 파일 이름의 꼬리(`suffix`)를 받는 꼴. 시험이 그 이름에 링크나 파일을 미리 심어 둘 수 있게 나눴다
+fn write_token_file_with(file: &Path, token: &str, suffix: &str) -> Result<(), String> {
     let shown = file.display();
     let dir = file.parent().ok_or_else(|| format!("로컬 토큰 파일의 폴더를 알 수 없습니다({shown})"))?;
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(|error| format!("로컬 토큰 폴더를 만들지 못했습니다({}): {error}", dir.display()))?;
@@ -51,18 +56,19 @@ fn write_token_file(file: &Path, token: &str) -> Result<(), String> {
     }
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|error| format!("로컬 토큰 폴더 권한을 0700으로 맞추지 못했습니다({}): {error}", dir.display()))?;
 
-    let suffix = random_hex(8)?;
     let mut staged_name = file.as_os_str().to_os_string();
     staged_name.push(format!(".{suffix}.tmp"));
     let staged = PathBuf::from(staged_name);
+    // 새로 만들지 못했으면(이미 있는 이름이면) 그 이름은 남의 것이다. 지우지 않는다
+    let mut handle = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(&staged)
+        .map_err(|error| format!("로컬 토큰 임시 파일을 만들지 못했습니다({}): {error}", staged.display()))?;
+    // 여기부터는 우리가 만든 파일이다. 실패하면 치운다
     let outcome = (|| -> Result<(), String> {
-        let mut handle = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(&staged)
-            .map_err(|error| format!("로컬 토큰 임시 파일을 만들지 못했습니다({}): {error}", staged.display()))?;
         // umask가 어떻든 0600이다(열린 파일에 직접 맞춘다. 경로를 다시 따라가지 않는다)
         handle.set_permissions(std::fs::Permissions::from_mode(0o600)).map_err(|error| format!("로컬 토큰 파일 권한을 0600으로 맞추지 못했습니다: {error}"))?;
         handle.write_all(format!("{token}\n").as_bytes()).map_err(|error| format!("로컬 토큰을 쓰지 못했습니다: {error}"))?;
@@ -159,6 +165,32 @@ mod tests {
         std::fs::create_dir_all(file.join("안")).unwrap();
         assert!(create(&env_for(&file)).is_err());
         assert_eq!(std::fs::read_dir(root.path()).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(".tmp")).count(), 0);
+    }
+
+    #[test]
+    fn 임시_파일_자리에_미리_심어_둔_링크나_파일이_있으면_쓰지_않고_그대로_둔다() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("launch");
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join("local-token");
+        let staged = dir.join("local-token.abcd.tmp");
+        // 링크(깨진 링크도 따라가 만들지 않는다)
+        let victim = root.path().join("victim");
+        std::fs::write(&victim, "원본").unwrap();
+        symlink(&victim, &staged).unwrap();
+        assert!(write_token_file_with(&file, "t", "abcd").is_err());
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "원본");
+        std::fs::remove_file(&staged).unwrap();
+        let missing = root.path().join("없는 곳");
+        symlink(&missing, &staged).unwrap();
+        assert!(write_token_file_with(&file, "t", "abcd").is_err());
+        assert!(!missing.exists(), "링크 너머에 파일을 만들었다");
+        std::fs::remove_file(&staged).unwrap();
+        // 이미 있는 일반 파일(덮어쓰지 않는다)
+        std::fs::write(&staged, "남의 것").unwrap();
+        assert!(write_token_file_with(&file, "t", "abcd").is_err());
+        assert_eq!(std::fs::read_to_string(&staged).unwrap(), "남의 것");
+        assert!(!file.exists());
     }
 
     #[test]
