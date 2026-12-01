@@ -78,7 +78,7 @@ fn exists_message(home: &str) -> String {
 }
 
 /// 세션 폴더를 **배타적으로** 만든다. 지울 수 없는 경로면 만들지 않는다(만든 것은 반드시 치울 수 있어야 한다). 이미 있으면 만들지 않고 실패한다
-fn make_home(input: &CreateInput) -> Result<(), String> {
+pub fn make_home(input: &CreateInput) -> Result<(), String> {
     match check_home(input.root, input.home, input.session_id, input.user_dir) {
         Err(reason) => return Err(format!("세션 폴더를 만들 수 없는 경로입니다: {reason}")),
         Ok(Home::Folder) => return Err(exists_message(input.home)),
