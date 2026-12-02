@@ -414,6 +414,15 @@ fn walk_tree(root: i64, processes: &[Process], keep: &dyn Fn(&Process) -> bool) 
     found
 }
 
+/// root(PTY의 pid) 아래의 모든 프로세스 pid(트리를 앞 순서로 훑은 차례, root 자신은 뺀다). root를 모르면(2보다 작다) `None`이다.
+/// 인자 글을 보지 않는다: 감시가 `ps`에서 자유 글(인자) 없이 `pid ppid`만 읽어 나무를 만들 때 쓴다(ADR-277)
+pub fn descendants(root: i64, processes: &[Process]) -> Option<Vec<i64>> {
+    if root < 2 {
+        return None;
+    }
+    Some(walk_tree(root, processes, &|_| true))
+}
+
 /// root(PTY의 pid) 아래에서 도는 에이전트 CLI로 보이는 프로세스의 pid(ps 한 줄로, 넓게: 거부 목록 쪽). 감시는 이 후보마다 진짜 argv를 읽어 `hooked_argv`로 가른다.
 /// root를 모르면(2보다 작다) `None`이다
 pub fn cli_candidates(root: i64, processes: &[Process], kind: CliKind, cli_path: &str) -> Option<Vec<i64>> {
@@ -571,6 +580,14 @@ fn unhooked_text(pid: i64, kind: CliKind) -> String {
 
 /// 한 번의 검사 결과를 상태에 넣는다. 돌려주는 것은 새 상태와 알릴 글(순서대로: 관문 파일, 프로세스)이다
 pub fn watch_round(state: &WatchState, file: &FileCheck, ps: &PsCheck) -> (WatchState, Vec<String>) {
+    let (next, mut reports) = watch_file_round(state, file);
+    let (next, more) = watch_ps_round(&next, ps);
+    reports.extend(more);
+    (next, reports)
+}
+
+/// `watch_round`의 관문 파일 몫만. 프로세스를 이번 회차에 보지 않는 감시(파일은 자주, 프로세스는 드물게)가 쓴다. 프로세스 쪽 상태는 그대로 둔다(실패 횟수를 세지 않는다)
+pub fn watch_file_round(state: &WatchState, file: &FileCheck) -> (WatchState, Vec<String>) {
     let mut next = state.clone();
     let mut reports = Vec::new();
     match file {
@@ -608,6 +625,13 @@ pub fn watch_round(state: &WatchState, file: &FileCheck, ps: &PsCheck) -> (Watch
             }
         }
     }
+    (next, reports)
+}
+
+/// `watch_round`의 프로세스 몫만. 관문 파일 쪽 상태는 그대로 둔다
+pub fn watch_ps_round(state: &WatchState, ps: &PsCheck) -> (WatchState, Vec<String>) {
+    let mut next = state.clone();
+    let mut reports = Vec::new();
     match ps {
         PsCheck::Unavailable => {
             // 한 번만 알린다(할 수 없음으로 들어올 때). 실패를 세는 표시와 섞지 않는다

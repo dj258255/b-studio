@@ -13,7 +13,7 @@
 //! `rename`은 자리의 링크가 아니라 자리 자체를 바꾼다. 내용이 같아도 권한이 넓혀져 있으면 다시 조인다.
 
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -141,6 +141,40 @@ fn set_mode_if_real_dir(target: &Path, mode: u32) -> io::Result<()> {
     Ok(())
 }
 
+/// 기대 파일 하나가 쓴 그대로인가를 **파일을 한 번만 열어** 본다. 이름으로 종류를 보고 다시 열어 읽으면 그 사이에 FIFO(읽다가 멈춘다)나
+/// 링크(너머의 큰 파일을 읽는다)로 바꿔치기할 수 있다(보안 검토). 그래서 `O_NOFOLLOW`(링크면 열기가 실패한다)·`O_NONBLOCK`(FIFO를 열 때 막히지 않는다)·`O_CLOEXEC`로 열고,
+/// **같은 fd**의 `fstat`으로 종류·크기(·권한)를 보고, 같은 fd에서 기대 길이 + 1바이트까지만 읽는다(상한은 읽기 전에 본다). 열지 못하면 쓴 그대로가 아니다.
+/// `before_open`은 열기 직전에 이름과 함께 불린다(시험이 그 직전에 바꿔치기를 끼워 넣는다)
+fn file_matches(target: &Path, spec: &GatewayFile, check_mode: bool, before_open: &dyn Fn(&str)) -> bool {
+    before_open(&spec.name);
+    let Ok(mut file) = open_no_follow(target) else {
+        return false;
+    };
+    let Ok(info) = file.metadata() else {
+        return false;
+    };
+    let want = spec.content.len() as u64;
+    if !info.is_file() || info.len() != want || (check_mode && mode_of(&info) != spec.mode) {
+        return false;
+    }
+    let mut bytes = Vec::with_capacity(spec.content.len());
+    if (&mut file).take(want + 1).read_to_end(&mut bytes).is_err() {
+        return false;
+    }
+    bytes == spec.content.as_bytes()
+}
+
+#[cfg(unix)]
+fn open_no_follow(target: &Path) -> io::Result<fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC).open(target)
+}
+
+#[cfg(not(unix))]
+fn open_no_follow(target: &Path) -> io::Result<fs::File> {
+    OpenOptions::new().read(true).open(target)
+}
+
 fn write_new_file(target: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -254,6 +288,16 @@ pub fn write_gateway_files(
     files: &[GatewayFile],
     statusline_name: &str,
 ) -> Result<(), GatewayIoError> {
+    write_gateway_files_with(dir, files, statusline_name, &|_| {})
+}
+
+/// `write_gateway_files`. `before_open`은 파일을 열기 직전에 이름과 함께 불린다(시험이 바꿔치기를 끼워 넣는다)
+fn write_gateway_files_with(
+    dir: &Path,
+    files: &[GatewayFile],
+    statusline_name: &str,
+    before_open: &dyn Fn(&str),
+) -> Result<(), GatewayIoError> {
     // 사용자가 상태 줄을 지웠으면 지난번에 적어 둔 원래 명령도 지운다(#920). 링크면 자리만 지운다
     if !files.iter().any(|file| file.name == statusline_name) {
         let _ = fs::remove_file(dir.join(statusline_name));
@@ -266,16 +310,7 @@ pub fn write_gateway_files(
     }
     for spec in files {
         let target = dir.join(&spec.name);
-        let same = match fs::symlink_metadata(&target) {
-            Ok(info) => {
-                info.file_type().is_file()
-                    && !info.file_type().is_symlink()
-                    && fs::read(&target)
-                        .map(|bytes| bytes == spec.content.as_bytes())
-                        .unwrap_or(false)
-            }
-            Err(_) => false,
-        };
+        let same = file_matches(&target, spec, false, before_open);
         if !same {
             // 추측할 수 없는 이름을 새로 만들 때만 쓰고(wx) 옮긴다. 미리 심어 둔 링크를 따라 쓰지 않는다.
             // rename은 자리의 링크를 그 대상이 아니라 자리 자체로 바꾼다
@@ -299,20 +334,15 @@ pub fn write_gateway_files(
  * 폴더 권한이 다르면 그 폴더 이름도 넣는다(관문 폴더 자체는 '.'). 기대하지 않은 파일이 생긴 것은 위반으로 보지 않는다
  */
 pub fn check_gateway_config(dir: &Path, expected: &[GatewayFile]) -> Vec<String> {
+    check_gateway_config_with(dir, expected, &|_| {})
+}
+
+/// `check_gateway_config`. `before_open`은 파일을 열기 직전에 이름과 함께 불린다(시험이 바꿔치기를 끼워 넣는다)
+fn check_gateway_config_with(dir: &Path, expected: &[GatewayFile], before_open: &dyn Fn(&str)) -> Vec<String> {
     let mut bad = Vec::new();
     for spec in expected {
         let target = dir.join(&spec.name);
-        let ok = match fs::symlink_metadata(&target) {
-            Ok(info) => {
-                info.file_type().is_file()
-                    && !info.file_type().is_symlink()
-                    && mode_of(&info) == spec.mode
-                    && fs::read(&target)
-                        .map(|bytes| bytes == spec.content.as_bytes())
-                        .unwrap_or(false)
-            }
-            Err(_) => false,
-        };
+        let ok = file_matches(&target, spec, true, before_open);
         if !ok {
             bad.push(spec.name.clone());
         }
@@ -474,5 +504,133 @@ mod tests {
         }
         assert!(!dir.exists());
         let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── 확인과 읽기 사이의 바꿔치기(보안 검토) ──
+
+    fn with_timeout<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(work());
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(3)).ok()
+    }
+
+    fn one_file(name: &str, content: &str) -> (PathBuf, Vec<GatewayFile>) {
+        let dir = std::env::temp_dir().join(format!("b-studio-gw-swap-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let files = vec![GatewayFile { name: "settings.json".to_owned(), content: content.to_owned(), mode: 0o600 }];
+        let dir = prepare_dir_for_test(&dir);
+        write_gateway_files(&dir, &files, STATUSLINE_FILE).unwrap();
+        (dir, files)
+    }
+
+    fn prepare_dir_for_test(dir: &Path) -> PathBuf {
+        fs::create_dir_all(dir).unwrap();
+        for name in GATEWAY_DIRS {
+            fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        for name in GATEWAY_FOLDER_NAMES.iter().chain(GATEWAY_DIRS.iter()) {
+            let target = if name.is_empty() { dir.to_path_buf() } else { dir.join(name) };
+            set_mode(&target, 0o700).unwrap();
+        }
+        dir.to_path_buf()
+    }
+
+    fn make_fifo(path: &Path) {
+        use std::os::unix::ffi::OsStrExt;
+        let c = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
+        // SAFETY: 널로 끝나는 경로
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+    }
+
+    /// 막힌 FIFO를 풀어 준다(시험이 남긴 스레드가 끝나게)
+    fn release_fifo(path: &Path) {
+        use std::os::unix::fs::OpenOptionsExt;
+        let _ = fs::OpenOptions::new().write(true).custom_flags(libc::O_NONBLOCK).open(path);
+    }
+
+    #[test]
+    fn check_does_not_hang_when_the_file_becomes_a_fifo_after_the_look() {
+        let (dir, files) = one_file("fifo-check", "{}");
+        let target = dir.join("settings.json");
+        let (d, f, t) = (dir.clone(), files.clone(), target.clone());
+        let done = with_timeout(move || {
+            check_gateway_config_with(&d, &f, &|_| {
+                fs::remove_file(&t).unwrap();
+                make_fifo(&t);
+            })
+        });
+        release_fifo(&target);
+        let bad = done.expect("FIFO로 바뀐 파일을 읽다가 멈췄다");
+        assert!(bad.contains(&"settings.json".to_owned()), "{bad:?}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn check_does_not_follow_a_link_swapped_in_after_the_look() {
+        let (dir, files) = one_file("link-check", "{}");
+        let target = dir.join("settings.json");
+        // 내용·권한이 기대와 같은 다른 파일. 링크를 따라 읽으면 그대로라고 읽는다
+        let decoy = dir.join("decoy.json");
+        fs::write(&decoy, "{}").unwrap();
+        set_mode(&decoy, 0o600).unwrap();
+        let t = target.clone();
+        let bad = check_gateway_config_with(&dir, &files, &|_| {
+            fs::remove_file(&t).unwrap();
+            std::os::unix::fs::symlink(&decoy, &t).unwrap();
+        });
+        assert!(bad.contains(&"settings.json".to_owned()), "링크를 따라 읽어 그대로라고 읽었다: {bad:?}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn check_does_not_read_a_file_that_grew_after_the_look() {
+        // 크기가 커진 파일은 기대 길이 + 1바이트까지만 읽고 다르다고 본다
+        let (dir, files) = one_file("grow-check", "{}");
+        let target = dir.join("settings.json");
+        let t = target.clone();
+        let bad = check_gateway_config_with(&dir, &files, &|_| {
+            fs::write(&t, vec![b'x'; 4 * 1024 * 1024]).unwrap();
+            set_mode(&t, 0o600).unwrap();
+        });
+        assert!(bad.contains(&"settings.json".to_owned()), "{bad:?}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_does_not_hang_when_the_file_becomes_a_fifo_after_the_look() {
+        let (dir, files) = one_file("fifo-write", "{}");
+        let target = dir.join("settings.json");
+        let (d, f, t) = (dir.clone(), files.clone(), target.clone());
+        let done = with_timeout(move || {
+            write_gateway_files_with(&d, &f, STATUSLINE_FILE, &|_| {
+                fs::remove_file(&t).unwrap();
+                make_fifo(&t);
+            })
+        });
+        release_fifo(&target);
+        done.expect("FIFO로 바뀐 파일을 읽다가 멈췄다").unwrap();
+        // FIFO 자리는 다시 쓴 보통 파일이다
+        assert!(fs::symlink_metadata(&target).unwrap().file_type().is_file());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "{}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_rewrites_a_link_swapped_in_after_the_look() {
+        let (dir, files) = one_file("link-write", "{}");
+        let target = dir.join("settings.json");
+        let decoy = dir.join("decoy.json");
+        fs::write(&decoy, "{}").unwrap();
+        let t = target.clone();
+        write_gateway_files_with(&dir, &files, STATUSLINE_FILE, &|_| {
+            fs::remove_file(&t).unwrap();
+            std::os::unix::fs::symlink(&decoy, &t).unwrap();
+        })
+        .unwrap();
+        // 링크를 "같다"로 읽어 그대로 두지 않는다
+        assert!(!fs::symlink_metadata(&target).unwrap().file_type().is_symlink());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -725,3 +725,50 @@ fn new_kinds_are_recognized_by_name_and_package() {
     assert!(!looks_like_agent_cli("node /x/node_modules/@google/gemini-cli/dist/index.js", "/other", CliKind::OpenCode));
     assert!(!looks_like_agent_cli("node /x/node_modules/command-code/dist/index.js", "/other", CliKind::Claude));
 }
+
+// ── 몫 나누기(T4): 파일만, 프로세스만, 둘 다 ──
+
+#[test]
+fn watch_round_is_the_file_part_then_the_ps_part() {
+    let files = [FileCheck::Failed, FileCheck::Clean, FileCheck::Changed { names: vec!["a".into()], restore_error: None }, FileCheck::Changed { names: vec!["a".into()], restore_error: Some("x".into()) }];
+    let pss = [PsCheck::Unavailable, PsCheck::Failed, PsCheck::Listed(vec![5, 6])];
+    for file in &files {
+        for ps in &pss {
+            let mut state = WatchState::new(CliKind::Claude);
+            for _ in 0..4 {
+                let (whole, whole_reports) = watch_round(&state, file, ps);
+                let (after_file, mut reports) = watch_file_round(&state, file);
+                let (parted, ps_reports) = watch_ps_round(&after_file, ps);
+                reports.extend(ps_reports);
+                assert_eq!(whole, parted);
+                assert_eq!(whole_reports, reports);
+                state = whole;
+            }
+        }
+    }
+}
+
+#[test]
+fn file_only_round_leaves_the_ps_side_alone() {
+    let mut state = WatchState::new(CliKind::Claude);
+    state = watch_round(&state, &FileCheck::Clean, &PsCheck::Failed).0;
+    state = watch_round(&state, &FileCheck::Clean, &PsCheck::Failed).0;
+    let before = state.clone();
+    // 파일만 돌려도 프로세스 실패 횟수는 늘지 않고 상태는 그대로다
+    let (after, reports) = watch_file_round(&state, &FileCheck::Clean);
+    assert!(reports.is_empty());
+    assert_eq!((after.ps, after.ps_failures, after.ps_reported, after.live.clone(), after.warned.clone()), (before.ps, before.ps_failures, before.ps_reported, before.live.clone(), before.warned.clone()));
+    // 프로세스만 돌려도 파일 쪽은 그대로다
+    let (after, _) = watch_ps_round(&before, &PsCheck::Listed(vec![]));
+    assert_eq!((after.file, after.file_failures, after.file_detail.clone()), (before.file, before.file_failures, before.file_detail.clone()));
+}
+
+#[test]
+fn descendants_lists_the_tree_below_root_without_reading_args() {
+    let processes = [p(1, 0, ""), p(100, 1, ""), p(101, 100, ""), p(102, 101, ""), p(103, 100, ""), p(300, 1, ""), p(101, 1, "")];
+    // 같은 pid가 두 번 있어도 한 번만(나무를 훑는 쪽의 규칙), root 자신과 밖의 프로세스는 뺀다
+    assert_eq!(descendants(100, &processes), Some(vec![101, 102, 103]));
+    assert_eq!(descendants(0, &processes), None);
+    assert_eq!(descendants(1, &processes), None);
+    assert_eq!(descendants(500, &processes), Some(vec![]));
+}
