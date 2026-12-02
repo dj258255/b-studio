@@ -17,6 +17,8 @@ use bstudio_server::engine::boot_run::BootRunError;
 use bstudio_server::engine::sandbox_boot::{BootOptions, ReadinessOverride};
 use bstudio_server::engine::stop_run::StopLimits;
 use bstudio_server::engine::serve::EngineApp;
+use bstudio_server::engine::terminal_core::{BoxFut, OpenOptions, PtyHandle, SizeRequest, StatusState, TerminalBackend, TerminalMessage, TerminalTarget};
+use bstudio_server::engine::terminal_gateway::{start_with_handlers, NoHandlers};
 use bstudio_server::proxy::{engine_router, serve, AuthGate};
 use common::{raw_request, RawResponse};
 use serde_json::{json, Value};
@@ -777,6 +779,247 @@ async fn 삼키는_단계가_패닉해도_멈추기는_이어_가고_던지는_�
     assert_eq!(again.status(), 200, "{}", String::from_utf8_lossy(&again.body));
     assert_eq!(json_of(&again)["status"], "stopped");
     assert_eq!(world.stored(&session.id)["snapshot"]["status"], "stopped");
+}
+
+// ───────────────────────── 멈추기·지우기의 터미널·관문 정리(ADR-279) ─────────────────────────
+
+type Log = Arc<Mutex<Vec<String>>>;
+
+struct FakeTerm {
+    log: Log,
+}
+
+impl PtyHandle for FakeTerm {
+    fn write(&self, data: &[u8]) -> std::io::Result<()> {
+        self.log.lock().unwrap().push(format!("write:{}", String::from_utf8_lossy(data)));
+        Ok(())
+    }
+    fn resize(&self, _cols: u16, _rows: u16) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn close(&self) {
+        self.log.lock().unwrap().push("close".to_owned());
+    }
+}
+
+/// 진짜 PTY 없이 열리는 터미널. `hold`가 있으면 `prepare`가 들어갔다고 알리고 풀어 줄 때까지 기다린다(여는 중인 터미널을 만든다)
+struct Fake {
+    log: Log,
+    hold: Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>,
+}
+
+impl TerminalBackend for Fake {
+    fn prepare<'a>(&'a self, target: &'a TerminalTarget, _gateway: Option<&'a str>) -> BoxFut<'a, Result<String, String>> {
+        Box::pin(async move {
+            if let Some((entered, release)) = &self.hold {
+                entered.notify_one();
+                release.notified().await;
+            }
+            Ok(format!("{}-place", target.sandbox_id))
+        })
+    }
+    fn open<'a>(&'a self, _place: &'a str, _options: OpenOptions) -> BoxFut<'a, Result<Arc<dyn PtyHandle>, String>> {
+        Box::pin(async move {
+            let term: Arc<dyn PtyHandle> = Arc::new(FakeTerm { log: self.log.clone() });
+            Ok(term)
+        })
+    }
+    fn remove<'a>(&'a self, _sandbox_id: &'a str) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn reachable<'a>(&'a self, _place: &'a str) -> BoxFut<'a, bool> {
+        Box::pin(async { true })
+    }
+    fn unreachable_message(&self) -> String {
+        "닿지 못합니다(시험용)".to_owned()
+    }
+}
+
+fn terminal_target() -> Arc<TerminalTarget> {
+    Arc::new(TerminalTarget { sandbox_id: "sb".to_owned(), root: "/work".to_owned(), ..Default::default() })
+}
+
+async fn open_fake(engine: &Engine, id: &str) -> Log {
+    let log: Log = Arc::new(Mutex::new(Vec::new()));
+    engine.app.terminals().open(id, terminal_target(), SizeRequest { cols: Some(80.0), rows: Some(24.0) }, Arc::new(Fake { log: log.clone(), hold: None }), None).await.unwrap();
+    log
+}
+
+/// 세션의 관문을 띄우고 그 훅 서버의 포트를 돌려준다
+async fn open_gateway(engine: &Engine, id: &str) -> u16 {
+    let address = engine.app.gateways().ensure(id, start_with_handlers(|| Arc::new(NoHandlers), "127.0.0.1".to_owned())).await.unwrap();
+    assert!(connectable(address_port(&address.hook_url)));
+    address_port(&address.hook_url)
+}
+
+fn address_port(url: &str) -> u16 {
+    url.rsplit(':').next().unwrap().parse().unwrap()
+}
+
+fn connectable(port: u16) -> bool {
+    std::net::TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], port)), Duration::from_millis(200)).is_ok()
+}
+
+async fn assert_gone(engine: &Engine, id: &str, log: &Log, port: u16) {
+    assert_eq!(*log.lock().unwrap(), ["close"], "열린 PTY를 한 번 닫아야 한다");
+    assert!(engine.app.terminals().presence(id).is_none(), "터미널 칸이 표에 남았다");
+    assert!(engine.app.gateways().is_empty(), "관문이 표에 남았다");
+    wait_until("관문 포트가 닫힘", || !connectable(port)).await;
+}
+
+#[tokio::test]
+async fn 멈추면_열린_터미널을_닫고_관문을_닫으며_터미널은_샌드박스를_내리기_전에_닫힌다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world).await;
+    let session = ready_session(&world, &engine).await;
+    let log = open_fake(&engine, &session.id).await;
+    let port = open_gateway(&engine, &session.id).await;
+    // 터미널이 닫힐 때(구독자가 닫힘을 받는 순간) 아직 샌드박스를 내리지 않았어야 한다(`STOP_STEPS`: dispose_terminal이 destroy_sandbox보다 앞이다)
+    let downs_at_close = Arc::new(Mutex::new(None));
+    let seen = downs_at_close.clone();
+    let docker_log = world.bin.join("calls.log");
+    let _subscription = engine.app.terminals().subscribe(&session.id, move |message| {
+        if let TerminalMessage::Status { state: StatusState::Closed, .. } = message {
+            let text = std::fs::read_to_string(&docker_log).unwrap_or_default();
+            seen.lock().unwrap().get_or_insert(text.lines().filter(|line| line.contains("down")).count());
+        }
+        true
+    });
+    // 구독 직후의 첫 상태(열려 있다)는 닫힘이 아니라 기록하지 않았다
+    assert_eq!(*downs_at_close.lock().unwrap(), None);
+    assert_eq!(stop(&engine, &session.id).await.status(), 200);
+    assert_gone(&engine, &session.id, &log, port).await;
+    assert_eq!(*downs_at_close.lock().unwrap(), Some(0), "터미널을 닫기 전에 샌드박스를 내렸다");
+    assert_eq!(world.count("down"), 1);
+}
+
+#[tokio::test]
+async fn 터미널이_열린_세션을_동시에_여러_번_멈춰도_한_번만_닫고_터미널이_없는_세션과_같은_결과다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world).await;
+    let session = ready_session(&world, &engine).await;
+    let log = open_fake(&engine, &session.id).await;
+    let port = open_gateway(&engine, &session.id).await;
+    let (first, second) = tokio::join!(stop(&engine, &session.id), stop(&engine, &session.id));
+    assert_eq!((first.status(), second.status()), (200, 200));
+    assert_eq!(json_of(&first), json_of(&second));
+    assert_gone(&engine, &session.id, &log, port).await;
+    assert_eq!(world.count("down"), 1);
+    // 터미널도 관문도 없던 세션과 같은 스냅샷 꼴이다
+    assert_eq!(json_of(&first)["status"], "stopped");
+    // 멈춘 뒤 또 멈춰도(정리할 것이 없다) 같다
+    assert_eq!(stop(&engine, &session.id).await.status(), 200);
+    assert_eq!(*log.lock().unwrap(), ["close"]);
+}
+
+#[tokio::test]
+async fn 터미널을_여는_중인_세션을_멈추면_열기가_끝나기를_기다린_뒤_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start_with(&world, Opts { limits: Some(short_limits()), ..Opts::default() }).await;
+    let session = ready_session(&world, &engine).await;
+    let log: Log = Arc::new(Mutex::new(Vec::new()));
+    let (entered, release) = (Arc::new(tokio::sync::Notify::new()), Arc::new(tokio::sync::Notify::new()));
+    let backend = Arc::new(Fake { log: log.clone(), hold: Some((entered.clone(), release.clone())) });
+    let opening = engine.app.terminals().open(&session.id, terminal_target(), SizeRequest { cols: Some(80.0), rows: Some(24.0) }, backend, None);
+    let opened = tokio::spawn(opening);
+    timed("열기가 prepare에 들어감", entered.notified()).await;
+    let engine_ref = Arc::new(engine);
+    let stopping = {
+        let (engine, id) = (engine_ref.clone(), session.id.clone());
+        tokio::spawn(async move { stop(&engine, &id).await.status() })
+    };
+    // 열고 있는 동안에는 멈추기가 끝나지 않는다(기다리지 않으면 멈춘 뒤에 터미널이 생긴다)
+    assert!(tokio::time::timeout(Duration::from_millis(500), async { while !stopping.is_finished() { tokio::time::sleep(Duration::from_millis(10)).await } }).await.is_err(), "열기가 끝나기 전에 멈추기가 끝났다");
+    assert!(log.lock().unwrap().is_empty());
+    release.notify_one();
+    assert_eq!(timed("멈추기", stopping).await.unwrap(), 200);
+    assert!(opened.await.unwrap().is_ok());
+    assert_eq!(*log.lock().unwrap(), ["close"], "열린 터미널을 닫지 않았다");
+    assert!(engine_ref.app.terminals().presence(&session.id).is_none());
+}
+
+#[tokio::test]
+async fn 터미널을_닫는_작업이_멈추면_멈추기는_500이고_샌드박스를_내리지_않으며_다시_멈출_수_있다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world).await;
+    let session = ready_session(&world, &engine).await;
+    let log = open_fake(&engine, &session.id).await;
+    // 정리 작업이 여는 일을 기다린 직후 한 번 패닉한다(던지는 단계: Node의 `dispose_terminal`이 던진 것과 같다)
+    let armed = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let flag = armed.clone();
+    engine.app.terminals().__set_test_hook(Arc::new(move |point| {
+        if point == "dispose_after_wait" && flag.swap(false, Ordering::SeqCst) {
+            panic!("시험이 시킨 패닉");
+        }
+    }));
+    let response = stop(&engine, &session.id).await;
+    assert_eq!(response.status(), 500, "{}", String::from_utf8_lossy(&response.body));
+    assert!(String::from_utf8_lossy(&response.body).contains("터미널"), "{}", String::from_utf8_lossy(&response.body));
+    assert_eq!(world.count("down"), 0, "터미널을 못 닫았는데 샌드박스를 내렸다");
+    assert_eq!(snapshot(&engine, &session.id).await["status"], "ready");
+    assert!(log.lock().unwrap().is_empty());
+    // "멈추는 중"으로 갇히지 않았다: 다시 멈추면 닫고 멈춘다
+    let again = stop(&engine, &session.id).await;
+    assert_eq!(again.status(), 200, "{}", String::from_utf8_lossy(&again.body));
+    assert_eq!(*log.lock().unwrap(), ["close"]);
+    assert_eq!(json_of(&again)["status"], "stopped");
+    assert_eq!(world.count("down"), 1);
+}
+
+#[tokio::test]
+async fn 관문_닫기_단계가_패닉하면_삼키고_멈추기를_이어_간다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start_with(&world, Opts { stop_panic: Some("close_gateway"), ..Opts::default() }).await;
+    let session = ready_session(&world, &engine).await;
+    let log = open_fake(&engine, &session.id).await;
+    let response = stop(&engine, &session.id).await;
+    assert_eq!(response.status(), 200, "{}", String::from_utf8_lossy(&response.body));
+    assert_eq!(json_of(&response)["status"], "stopped");
+    assert_eq!(*log.lock().unwrap(), ["close"], "앞 단계(터미널 정리)는 했다");
+    assert_eq!(world.count("down"), 1, "삼키는 단계 뒤의 샌드박스 내리기까지 이어 갔다");
+}
+
+#[tokio::test]
+async fn 지우기도_터미널과_관문을_닫는다_켜지_못한_failed_세션과_켜지_않은_idle_세션() {
+    let _serial = SERIAL.lock().await;
+    // failed: 지우기 앞의 멈추기가 닫는다
+    {
+        let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+        let engine = start(&world).await;
+        let session = make_session(&world, &engine, &config_answer(false), with(success_answers(), &[("build.code", "1"), ("build.err", "실패\n")])).await;
+        expect_failed(ensure(&engine, &session.id).await);
+        let log = open_fake(&engine, &session.id).await;
+        let port = open_gateway(&engine, &session.id).await;
+        assert_eq!(delete(&engine, &session.id).await.status(), 200);
+        assert_gone(&engine, &session.id, &log, port).await;
+        assert!(!session_dir(&world, &session.id).exists());
+    }
+    // idle: Node는 이 정리를 하지 않아 PTY와 관문이 남는다. 이 엔진은 남기지 않는다
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world).await;
+    let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
+    let log = open_fake(&engine, &session.id).await;
+    let port = open_gateway(&engine, &session.id).await;
+    assert_eq!(delete(&engine, &session.id).await.status(), 200);
+    assert_gone(&engine, &session.id, &log, port).await;
+    assert!(!session_dir(&world, &session.id).exists());
+}
+
+#[tokio::test]
+async fn 터미널도_관문도_없는_세션을_지워도_같다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world).await;
+    let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
+    assert_eq!(delete(&engine, &session.id).await.status(), 200);
+    assert!(engine.app.terminals().presence(&session.id).is_none());
+    assert!(engine.app.gateways().is_empty());
+    assert!(!session_dir(&world, &session.id).exists());
 }
 
 // ───────────────────────── 이름 바꾸기 ─────────────────────────

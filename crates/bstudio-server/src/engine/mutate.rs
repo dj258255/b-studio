@@ -419,6 +419,8 @@ pub async fn delete(app: &Arc<EngineApp>, shared: &Shared, id: &str, user: &str,
         // `registry.unregister(id)`. 켜는 작업이 남아 있으면(멈춘 뒤 끝나지 않은 켜기) 이 뒤의 알림이 쓰지 않게 취소 신호를 올린다: 표에 세션이 없어 거울·저장은 어차피 쓰지 않는다
         app.registry().unregister(id);
         boot.cancel();
+        // 표에서 뺀 세션의 터미널과 관문을 닫는다(Node는 켜지 않은 세션에 열린 터미널을 남긴다. 이 엔진은 남기지 않는다, ADR-279)
+        app.close_terminal_for_delete(id, &boot.base().id).await;
     }
     let user_dir = plan.local.then_some(plan.work_dir.clone());
     let id_owned = id.to_owned();

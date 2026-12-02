@@ -139,6 +139,8 @@ pub struct LiveBoot {
     baselines: Baselines,
     /// ready 뒤 감시(로그 따라가기·사용량, ADR-272)
     watchers: Watchers,
+    /// 세션 터미널의 CLI 대화(`session.terminalConversation`: CLI 종류와 대화 id, ADR-279). 저장 파일에 실린다. 훅 처리기가 기억하고 저장 쓰기가 읽는다
+    terminal_conversation: Mutex<Option<(String, String)>>,
 }
 
 impl std::fmt::Debug for LiveBoot {
@@ -172,6 +174,7 @@ impl LiveBoot {
             slot: Mutex::new(Slot { current: None, platform: None }),
             baselines: Baselines::default(),
             watchers: Watchers::default(),
+            terminal_conversation: Mutex::new(None),
         }
     }
 
@@ -196,6 +199,26 @@ impl LiveBoot {
 
     pub(super) fn state(&self) -> &Arc<SessionState> {
         &self.state
+    }
+
+    /// 세션이 읽은 프로젝트 값(`session.project`). 관문의 안내 글이 서비스 이름·도구 목록을 읽는다
+    pub(super) fn project(&self) -> &JsValue {
+        &self.project
+    }
+
+    /// 훅으로 온 CLI 대화를 기억한다(`session.terminalConversation = { cli, id }`). 같은 CLI의 같은 id면 바꾸지 않고 `false`다(저장할 것이 없다)
+    pub(super) fn note_terminal_conversation(&self, cli: &str, id: &str) -> bool {
+        let mut slot = lock(&self.terminal_conversation);
+        if slot.as_ref().is_some_and(|(have_cli, have_id)| have_cli == cli && have_id == id) {
+            return false;
+        }
+        *slot = Some((cli.to_owned(), id.to_owned()));
+        true
+    }
+
+    /// 지금 기억하는 CLI 대화(CLI 종류, 대화 id)
+    pub(super) fn terminal_conversation(&self) -> Option<(String, String)> {
+        lock(&self.terminal_conversation).clone()
     }
 
     /// 내릴 때 쓰는 샌드박스(ADR-266)
@@ -275,7 +298,9 @@ impl LiveBoot {
                 Some(JsValue::Str(text)) => text.clone(),
                 _ => return Err("저장 시각을 읽지 못했습니다".to_owned()),
             };
+            let conversation = self.terminal_conversation();
             let input = PersistedInput {
+                terminal_conversation: conversation.as_ref().map(|(cli, id)| (cli.as_str(), id.as_str())),
                 snapshot: entry.snapshot(),
                 saved_at: &saved_at,
                 pid: std::process::id(),
@@ -674,6 +699,28 @@ impl EngineApp {
         let shared = self.table()?;
         let table = locked(&shared);
         Some(table.get(session_id)?.live_boot()?.state.status().as_str())
+    }
+
+    /// 시험용: 이 세션의 상태 코어에 터미널 실행 하나를 연다(이 엔진에는 요청 훅이 없어 실행을 여는 길이 없다). 연 실행의 표를 돌려주고, 열 수 없으면 까닭이다
+    pub fn begin_terminal_run_for_test(&self, session_id: &str, run_id: &str) -> Result<u64, String> {
+        let shared = self.table().ok_or("세션 표가 없습니다")?;
+        let table = locked(&shared);
+        let boot = table.get(session_id).and_then(|entry| entry.live_boot()).ok_or("살아 있는 세션이 아닙니다")?;
+        boot.state.begin_terminal_run(run_id)
+    }
+
+    /// 시험용: 스냅샷에 "사람을 기다림" 표시(`terminalAttention`)를 건다(이 엔진에는 알림 훅이 없어 표시를 거는 길이 없다). 세션이 없으면 `false`
+    pub fn set_terminal_attention_for_test(&self, session_id: &str) -> bool {
+        let Some(shared) = self.table() else { return false };
+        let mut table = locked(&shared);
+        let Some(entry) = table.entry_mut(session_id) else { return false };
+        match entry.snapshot_mut() {
+            JsValue::Obj(snapshot) => {
+                snapshot.set("terminalAttention", object(vec![("kind", Some(JsValue::str("permission_prompt"))), ("message", Some(JsValue::str("시험")))]));
+                true
+            }
+            _ => false,
+        }
     }
 
     /// 시험용: ready 뒤 감시가 지금 살아 있는가(로그 따라가기, 사용량). 세션이 없거나 이 엔진이 만든 세션이 아니면 `None`

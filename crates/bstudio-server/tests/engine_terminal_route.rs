@@ -886,7 +886,8 @@ async fn 서버가_끝나면_열린_터미널을_닫고_관문을_모두_닫고_
     let world = World::new();
     let engine = start(&world, &[]).await;
     let id = make_session(&world, &engine, &[]).await;
-    let fake = open_fake(&engine, &id).await;
+    // 세션과 이어지지 않은 칸의 터미널: 세션을 멈추면 그 세션의 터미널은 멈추기가 닫는다(ADR-279). 종료 정리는 표에 세션이 없어도 남은 터미널을 닫아야 한다
+    let fake = open_fake(&engine, "orphan").await;
     let started = engine.app.gateways().ensure("s1", start_with_handlers(|| Arc::new(NoHandlers), "127.0.0.1".to_owned())).await.unwrap();
     let port: u16 = started.hook_url.rsplit(':').next().unwrap().parse().unwrap();
     assert!(TcpStream::connect(("127.0.0.1", port)).await.is_ok());

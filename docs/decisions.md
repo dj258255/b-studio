@@ -15769,3 +15769,60 @@ T2(다른 에이전트)가 훅 스크립트를 Rust로 옮기는 중이라 이 �
 - `open`의 501 자리(`terminal_route::write`의 `Request::Open`)에서 `target_refusal`이 돌려준 백엔드를 보고 `TerminalCore::open`을 부르면 된다. 거절 갈래는 이미 모두 지났다.
 - 멈추기·지우기(`stop_run`·`mutate::delete`)에 `TerminalCore::dispose`와 `SessionGateways::close`를 잇는다(위 한계).
 - 입력·크기·닫기·구독은 이미 열린 터미널에 그대로 간다(가짜 PTY로 확인했다).
+
+
+## ADR-279 Rust 엔진이 세션 관문의 판정과 무관한 훅 처리기(안내 글·CLI 떴다 표시·대화 id 기억·CLI 끝)를 만들고, 멈추기·지우기가 터미널과 관문을 닫게 이으며, 닫을 수 없는 갈래(열린 실행이 있는 CLI 끝·실험 CLI의 reload·dispose)는 통과가 아니라 실패로 둔다
+
+상태: 채택(#1606, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 터미널 조각 T6). 시험용 인자(`--engine rust`) 안이다. **처리기는 어디에도 꽂지 않았다**(열기의 성공 길은 여전히 501). **멈추기·지우기의 정리 연결은 지금 실제 경로에서 돈다.** 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 CLI·docker·PTY로 돌리지 않았다)
+관련: ADR-266(멈추기 단계 순서), ADR-273(T1 상태기계)·275(T3 관문)·278(T5 라우트, 이 조각에 남긴 일), ADR-210(열린 실행은 코어가 안다), ADR-233·241(실험 CLI)
+
+### 맥락
+- 관문(ADR-275)에는 훅 처리기가 하나도 없었고(`NoHandlers`), 세션 멈추기·지우기는 터미널(`TerminalCore::dispose`)과 관문(`SessionGateways::close`)을 닫지 않았다(ADR-278이 남긴 일).
+- 열기를 켜는 조각이 작아지게, 판정과 무관한 처리기와 정리 연결을 먼저 넣는다. 요청 시작·쓰기 직전·턴 끝(게이트)은 옮기지 않았다(기본 구현 = 실패).
+
+### 결정
+1. **처리기 모듈** `engine/terminal_hooks.rs`: `TerminalHooks`가 `GatewayHandlers`의 `note`·`conversation`·`session_end`만 구현한다. 나머지(prompt·pre-tool·stop·stop_failure·notification·activity·statusline·telemetry·startup_check)는 기본 구현 그대로다(요청 시작·쓰기 직전은 막는 답, 나머지는 5xx).
+2. **꽂는 자리**: 열기를 켜는 조각이 `let handlers = app.terminal_handlers(id).await?;`(`EngineApp::terminal_handlers`, 세션 표를 읽지 못하는 서버는 `Err`)로 처리기를 만들어 `app.gateways().ensure(id, start_with_handlers(move || handlers, host))`에 넘긴다. 시험이 같은 길로 관문 서버에 꽂아 HTTP로 불러 본다.
+3. **`note`**(SessionStart): `terminalSession(id)`을 지난 세션(이 서버에서 터미널 허용 403 → 없음 404 → 보관 409 → 만드는 중 모름 → 멈춤 409)의 프로젝트 값으로 안내 글(`terminal_gateway_note`)을 짓고 `terminals.note_cli(id, true)`로 CLI가 떴다고 표시한다. 터미널이 열려 있지 않으면 표시하지 않는다(칸도 만들지 않는다). 안내 글은 진짜 TS(`terminalGatewayNote`)가 낸 벡터와 글자까지 같다(서비스 이름·`call_external_api`·`get_contract`의 유무·순서, 두 방식). 프로젝트 값이 Node가 던지는 모양이면 글을 지어 내지 않고 `Err`다.
+4. **`conversation`**: 꼴이 맞는 대화 id(`is_resumable_conversation`)만, 세션이 살아 있을 때만, 자체 CLI(api 백엔드)가 아닐 때만 기억한다(CLI 종류 + id). 바뀐 때만 저장 파일에 쓴다(`terminalConversation: {cli, id}`, 키 순서는 `sourceDirtyFiles` → `terminalConversation` → `sandbox`). **저장 쓰기(`persist_now`)가 이 값을 계속 싣는다**: 멈출 때의 마지막 저장이 지우지 않는다.
+5. **`session_end`** 갈래와 Node 대응(`SESSION_END_BRANCHES`):
+
+| 갈래 | Node | 이 엔진 |
+|---|---|---|
+| reload + commandcode(실험) | mod 다시 불러오기 시계만 켜고 CLI 표시 그대로 | 시계가 없다. `Err`(표시도 그대로) |
+| dispose + opencode(실험) | CLI 표시만 내리고 열린 실행은 닫지 않음 | 같은 일을 확인하지 않아 `Err` |
+| 세션이 없음·멈춤·터미널 불허 | CLI 표시를 내린 뒤 `terminalSession`이 던짐 | CLI 표시를 내린 뒤 `Err`(실험 갈래 판정에서는 세션 오류가 먼저, Node와 같다) |
+| 열린 터미널 실행이 있음 | 검사 중이면 미루고 아니면 실패·취소로 닫아 되돌림 | 닫는 길이 없다. CLI 표시만 내리고 `Err`(훅 서버가 5xx). 점유가 실행이면 어느 단계든 열린 것으로 본다(모르면 열린 쪽) |
+| 열린 실행이 없음 | CLI 표시를 내리고 사람 기다림 표시를 지움(`clearTerminalAttention`), 할 일 없음 | 같다(`terminal_attention` 이벤트 `{type, at}`) |
+
+   `noteModStarted`(Command Code mod가 불러와졌다는 신호로 시계를 세움)는 옮기지 않았다(시계를 거는 것은 실험 CLI를 여는 길이다). `noteCliEnded`(활동 기록)·`noteTerminalBusy`(열린 실행의 표시)는 대상이 이 엔진에 없다.
+6. **멈추기**: `STOP_STEPS` 순서 그대로 `dispose_terminal`(던지는 단계)에 `TerminalCore::dispose_checked`를, `close_gateway`(삼키는 단계)에 `SessionGateways::close`를 채웠다. 터미널은 샌드박스를 내리기 앞이다(시험이 닫힘을 받는 순간 `down`이 0번임을 본다). 터미널이 없거나 관문이 없는 세션도 같은 결과이고 여러 번·동시에 불러도 같다. 여는 중인 터미널은 끝나기를 기다린 뒤 닫는다(Node의 `await opening`). 닫던 작업이 패닉하면 `dispose_terminal`이 `Err`라 멈추기가 500으로 끝나고 샌드박스를 내리지 않으며 다시 멈출 수 있다(Node의 던지는 단계와 같다). 관문 닫기의 실패·패닉·상한 초과는 삼키고 이어 간다. 컨테이너·관문 설정 지우기는 닫은 뒤 기존 상한(`destroy_limit`) 안에서 한다.
+7. **지우기**: failed 세션은 지우기 앞의 멈추기가 닫는다(Node와 같다). 그 밖에 표에서 뺀 세션은 `close_terminal_for_delete`가 같은 순서로 닫는다(**Node와 다르다**, 아래). 실패해도 지우기는 이어 간다(이미 표에서 뺐다).
+
+### Node와 다르게 한 점
+1. **켜지 않은(idle) 세션을 지울 때도 터미널·관문을 닫는다.** Node의 `deleteSession`은 직접 닫지 않아 열린 PTY·관문이 서버가 끝날 때까지 남는다(트러블슈팅 467). 결정 기준("멈추기·지우기 뒤 PTY·관문이 남지 않는다")을 따랐다.
+2. 대화 id 저장은 500ms 모으지 않고 바로 쓴다(실패는 로그만, Node와 같다).
+3. 열린 터미널 실행·실험 CLI 갈래는 통과가 아니라 5xx다(Node는 실행을 닫거나 시계를 건다).
+4. 멈추기의 터미널 정리와 관문 닫기에 시간 상한이 있다(Node에는 없다). 상한 뒤에도 닫는 작업은 이어 간다.
+5. 활동 기록 지우기(`clearActivityLog`)는 활동 기록을 만드는 훅이 없어 대상이 없다.
+
+### 이 Future가 버려지면·패닉하면·종료 신호가 오면
+| 상황 | 무엇이 남나 | 확인 |
+|---|---|---|
+| 훅 요청이 끊김 | 처리는 짧은 동기 호출이다. 대화 id 저장은 따로 띄운 블로킹 작업이라 끝까지 간다 | 코드 |
+| 처리기가 패닉 | 관문이 5xx로 바꾼다(`guarded`, ADR-275). `conversation`의 패닉은 훅의 답에 영향이 없다 | ADR-275 시험 |
+| 멈추기 요청이 끊김 | 멈추기는 따로 띄운 작업이라 터미널·관문 정리까지 끝까지 간다 | 기존 시험(`요청이_끊겨도_…`) |
+| 터미널을 닫던 작업이 패닉 | 멈추기 500, 상태 그대로, 다시 멈추면 닫힘 | `터미널을_닫는_작업이_멈추면_…` |
+| `close_gateway` 단계 패닉 | 삼키고 이어 감 | `관문_닫기_단계가_패닉하면_…` |
+| 서버 종료 신호 | 기존(ADR-278): 열린 PTY와 관문을 모두 닫는다 | 기존 시험 |
+
+### 확인한 것
+- 기준 사진 `desk-terminals-stream`(Node 서버): `/session-start`·`/session-end` 훅의 입력으로 처리기를 불러 **출력이 글자까지 같고**, 터미널 상태 조각 순서(닫힘·CLI 꺼짐·열림 중·열림·CLI 켜짐·CLI 꺼짐)가 같다.
+- 진짜 TS 벡터(`gen-terminal-hooks-vectors.ts`): 안내 글 22사례(11 프로젝트 × 2 방식), Node가 던지는 모양 10사례는 모두 `Err`.
+- 시험과 변이: 기록은 PR 본문에 있다(변이 15개 모두 시험이 실패했다).
+
+### 남은 한계
+- 처리기를 관문에 꽂는 열기는 아직 없다. 진짜 PTY·claude·docker로 돌려 보지 않았다.
+- 실험 CLI(commandcode·opencode)의 끝 갈래는 `Err`로만 닫았고 그 CLI로는 확인하지 않았다.
+- 대화 id 저장의 키 순서·값은 Node 코드를 읽어 기대값으로 적었다(Node를 돌려 견주지 않았다).
+- 컨테이너 방식에서 api 백엔드의 자체 CLI 판정(모델 프록시 설정)을 이 엔진은 몰라 대화를 기억하지 않는다(그 조합은 열기가 409다).
