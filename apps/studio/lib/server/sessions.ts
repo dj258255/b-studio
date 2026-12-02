@@ -139,6 +139,8 @@ import {
   type Landed,
   type SaveFailureKind,
 } from './session-terminal-turn-end-rest';
+import { changeSizeNotice, changeSizeView, measureChangeSize, type ChangeSizeView } from './session-change-size';
+import { exhaustReasonSuffix } from './session-gate-exhaust-reason';
 import { gateRepeatNotice, gateRepeatView, stepGateRepeat, type GateRepeatState, type GateRepeatView } from './session-gate-repeat';
 import { decideSilence, decideStall, decideUsage, EARLY_USAGE_MS, LATE_USAGE_MS, stallIntervalMs } from './session-terminal-usage';
 import { beginTerminalClose, cliEnded, retryRoute, runTerminalClose, terminalRunClosed, terminalRunOpen, turnFailed, violationRoute, type CloseActions } from './session-terminal-close';
@@ -426,6 +428,8 @@ interface Session {
   /** 병합 미리 재생(ADR-267)이 돌고 있다. 도는 사이 새 체크포인트가 생기면 `mergePreviewAgain`을 켜 끝난 뒤 한 번 더 돈다. 기억에만 둔다 */
   mergePreviewBusy?: boolean;
   mergePreviewAgain?: boolean;
+  /** 가장 최근에 크기를 센 체크포인트가 알릴 만큼 컸다는 표시(ADR-269). 알림만 하고 기억에만 둔다(서버를 다시 시작하면 없다) */
+  changeSize?: ChangeSizeView;
 }
 
 /** 서비스 하나의 마지막 테스트 실행 결과 */
@@ -2171,6 +2175,7 @@ async function saveCheckpoint(
   session.keptAgentChanges = undefined;
   emit(session, { type: 'checkpoint', runId, checkpoint });
   scheduleMergePreview(session);
+  scheduleChangeSize(session, checkpoint.sha);
   await noticeIgnoredChanges(session, head, '이번 실행에서 체크포인트에 들어가지 않는 무시된(.gitignore) 파일이 생기거나 바뀌었습니다. 검사 결과에 영향을 줬을 수 있으니 확인하세요');
   // 에이전트가 이번 실행에서 studio.yaml을 바꿨으면(includes·systemPackages·workflow 등) 다음 요청부터 그 선언을 쓴다(도그푸딩 마찰 121)
   if (specChanged || excludedChanged.includes(SPEC_FILE)) await reloadSessionProject(session);
@@ -5594,6 +5599,34 @@ function scheduleMergePreview(session: Session): void {
   })();
 }
 
+/**
+ * 새 체크포인트가 앞 체크포인트 대비 얼마나 바꿨는지 세고, 알릴 만큼 크면 세션 알림을 한 번 낸다(ADR-269). 기다리지 않는다: 체크포인트·게이트·세션 응답은 이 결과와 상관없다.
+ * 셀 수 없으면(앞 체크포인트 없음·git 실패·읽을 수 없는 출력) 0으로 세지 않고 알리지도 않는다. 어떤 실패도 세션에 번지지 않는다(콘솔에만 남긴다)
+ */
+function scheduleChangeSize(session: Session, sha: string): void {
+  void (async () => {
+    try {
+      const numstat = await session.checkpoints.changeNumstat(sha);
+      const view = numstat === undefined ? undefined : changeSizeView(measureChangeSize(numstat), sha);
+      // 센 동안 세션이 멈췄거나 더 새 체크포인트가 남았으면 이 결과는 낡았다
+      if (store.sessions.get(session.snapshot.id) !== session || session.stop.signal.aborted || session.snapshot.checkpoints[0]?.sha !== sha) return;
+      const before = session.changeSize;
+      session.changeSize = view;
+      if (view && before?.sha !== sha) emit(session, { type: 'notice', text: changeSizeNotice(view), at: new Date().toISOString() });
+      if (view || before) notifyAgentsChanged();
+    } catch (error) {
+      console.error('[b-studio] 체크포인트의 변경 크기를 세지 못했습니다', describe(error));
+    }
+  })();
+}
+
+/** 가장 최근 체크포인트가 알릴 만큼 컸다는 표시(ADR-269). 그 체크포인트가 지금 최신일 때만 있다(되돌리기·새 체크포인트가 지나가면 없다) */
+export function sessionChangeSize(id: string): ChangeSizeView | undefined {
+  const session = store.sessions.get(id);
+  const size = session?.changeSize;
+  return size && session?.snapshot.checkpoints[0]?.sha === size.sha ? size : undefined;
+}
+
 function emit(session: Session, event: StudioEvent): void {
   // 기록에 쌓는 일은 SessionRecord가 한다(Rust, ADR-203): 자주 오는 사용량·파일 변경 알림은 쌓지 않고, log는 logs에, 나머지는 history에 쌓는다.
   // 돌려주는 값은 "updatedAt을 바꾸고 저장을 예약할 것인가"(쌓았고 log가 아닐 때)다
@@ -8378,18 +8411,20 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         return await retryOrClose(session, run, outcome.kind === 'retry' ? outcome.feedback : '[b-studio 검증 게이트] 검증을 통과하지 못했습니다.');
       case 'exhaust': {
         // 턴 상한에 닿은 실행은 재시도하지 않는다(#B5, ADR-131). 게이트를 통과하지 못하면 대화 실행처럼 실패로 닫고 되돌린다
+        // 게이트가 이번 턴에 직접 상한으로 닫은 결과(outcome.kind === 'exhausted')일 때만 마지막 실패 검사와 이유를 덧붙인다. 앞 시도·게이트 밖 사유의 결과를 싣지 않는다
+        const lastFailure = outcome.kind === 'exhausted' && gate.lastOutcome === 'exhausted' ? exhaustReasonSuffix(gate) : '';
         const summary = gated.maxTurns
           ? `최대 턴 수(${maxTurnsFor(session.project) ?? 0})를 넘었습니다`
           : gated.attempts
             ? (unsettledSummaries.get(outcome) ??
-              attemptsExhaustedSummary(
-                gate.attempts,
-                state.unsettledAttempts,
-                clipText(outcome.kind === 'retry' ? outcome.feedback : '', 800),
-                TERMINAL_MAX_VERIFY_ATTEMPTS,
-              ))
+                attemptsExhaustedSummary(
+                  gate.attempts,
+                  state.unsettledAttempts,
+                  clipText(outcome.kind === 'retry' ? outcome.feedback : '', 800),
+                  TERMINAL_MAX_VERIFY_ATTEMPTS,
+                )) + lastFailure
             : outcome.kind === 'exhausted'
-              ? outcome.summary
+              ? outcome.summary + lastFailure
               : (unsettledSummaries.get(outcome) ?? '검증을 통과하지 못했습니다');
         const result = terminalResult(run, verification, 'failed', summary, 'exhausted', started);
         onEvent({ type: 'failed', result });
@@ -8629,6 +8664,7 @@ async function landedCheckpoint(session: Session, runId: string, committedSha: s
       await rememberGit(session, latest.sha);
       emit(session, { type: 'checkpoint', runId, checkpoint: latest });
       scheduleMergePreview(session);
+      scheduleChangeSize(session, latest.sha);
     }
     return { state: 'yes', checkpoint: latest };
   } catch {

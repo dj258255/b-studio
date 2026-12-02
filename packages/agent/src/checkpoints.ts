@@ -1159,6 +1159,16 @@ export class CheckpointStore {
     );
   }
 
+  /**
+   * 체크포인트 하나가 앞 체크포인트(첫 부모) 대비 바꾼 파일별 줄 수. `git diff --numstat -z -M` 출력 그대로다(경로 규칙은 git이 정하고 해석은 부르는 쪽이 한다).
+   * 앞 체크포인트가 없으면(세션 시작) undefined, git이 실패하면 던진다 — 부르는 쪽(변경 크기 알림, ADR-269)은 둘 다 "모름"으로 읽는다
+   */
+  async changeNumstat(sha: string): Promise<string | undefined> {
+    const parent = await this.#firstParent(sha);
+    if (!parent) return undefined;
+    return this.#git(['diff', '--numstat', '-z', '-M', ...(await this.#relative()), parent, sha], { timeout: 10_000 });
+  }
+
   /** 커밋 하나가 바꾼 줄 수(추가·삭제). 제출 준비 점검(ADR-080)이 한 커밋이 전체 변경을 독차지하는지 볼 때 쓴다 */
   async #commitStat(sha: string): Promise<{ insertions: number; deletions: number }> {
     const parent = await this.#firstParent(sha);

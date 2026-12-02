@@ -2268,7 +2268,8 @@ describe('카드의 쓰기 범위와 완료 검사가 터미널 실행에 걸린
     // 실제 체크포인트 저장소에서 기준을 모아 변경 전(통과)으로 답한 라벨이 붙는다. 판정은 그대로 실패다
     expect(failed.feedback).toContain('변경 전 기준: 이번 변경으로 실패');
     expect(fake.baselineCalls).toEqual([['sh', '-c', 'echo done']]);
-    expect(fake.execCalls).toEqual([['./gradlew', 'test'], ['sh', '-c', 'echo done']]);
+    // 게이트는 test 단계의 시험 둘을 동시에 돌리므로(동시 실행 2, gate_declared.rs) 가짜 exec에 닿는 순서는 계약이 아니다. 각각 정확히 한 번씩 돌았는지만 본다(#1576)
+    expect(fake.execCalls.map((command) => command.join(' ')).sort()).toEqual(['./gradlew test', 'sh -c echo done']);
     expect(getSnapshot(session.id)!.checkpoints).toHaveLength(before);
 
     // 완료 검사를 통과하면 체크포인트를 남긴다

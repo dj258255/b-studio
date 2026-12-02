@@ -3,9 +3,10 @@
  * 터미널 입력은 desk가 쓰는 같은 입력 길(StudioClient.input → POST /api/sessions/:id/terminal)로 보낸다
  */
 import { StudioRequestError, type StudioClient } from '../desk/client';
+import { concurrentUsage, concurrentUsageOf, concurrentUsageText, type ConcurrentUsage } from '../desk/concurrent-usage';
 import { cleanText } from '../desk/screen';
 import { markOf, pasteText, PASTE_START, PASTE_END, reacted, typeBlock, type Mark } from '@b-studio/phone-client/shared';
-import type { DeskItem } from '../desk/types';
+import type { DeskAccountLimits, DeskItem } from '../desk/types';
 import { CtlError } from './connect';
 import { keyBytes, KEY_HELP } from './keys';
 import { EXIT, gateOf, GATE_LABEL, judgeWait, matchSession, PHASE_LABEL, phaseOf, type Phase, type WaitTarget } from './phase';
@@ -91,6 +92,21 @@ export function summaryOf(item: DeskItem): Record<string, unknown> {
 function repeatLine(repeat: NonNullable<DeskItem['gateRepeat']>): string {
   const checks = clean(repeat.checks);
   return `같은 게이트 실패 ${repeat.count}번 연속${checks ? `: ${checks}` : ''}`;
+}
+
+/** 최근 체크포인트의 변경이 크다는 한 줄(ADR-269). 서버가 거른 글이어도 한 번 더 거른다(원격 서버·옛 서버) */
+function sizeLine(size: NonNullable<DeskItem['changeSize']>): string {
+  const top = size.top ? clean(size.top) : '';
+  return `최근 체크포인트의 변경이 큽니다: 파일 ${size.files}개, ${size.lines}줄${top ? `(가장 많이 바뀐 파일: ${top})` : ''}`;
+}
+
+/** 계정마다의 사용량. 읽지 못하면(옛 스튜디오·오류) undefined — 모름이고 알림이 없다(#1579) */
+async function limitAccountsOf(client: StudioClient): Promise<DeskAccountLimits[] | undefined> {
+  try {
+    return (await client.limits()).accounts;
+  } catch {
+    return undefined;
+  }
 }
 
 // ─── ls ───
@@ -353,7 +369,7 @@ export async function read(ctx: Ctx, ref: string, options: { lines?: number; raw
 export async function status(ctx: Ctx, ref: string): Promise<number> {
   const item = await findSession(ctx, ref);
   // 체크포인트·지금 변경은 세션 기록이 있을 때만 있다. 못 읽은 것은 "없음"이 아니라 "모름"으로 적는다
-  const [detail, live] = await Promise.all([
+  const [detail, live, everyone, accounts] = await Promise.all([
     ctx.client.session(item.id).then(
       (value) => ({ value }),
       (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }),
@@ -362,7 +378,11 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
       (value) => ({ value }),
       (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }),
     ),
+    // 동시 실행 알림(#1579)에만 쓴다. 못 읽으면 알림을 싣지 않는다
+    sessionsOf(ctx).catch(() => undefined),
+    limitAccountsOf(ctx.client),
   ]);
+  const concurrent = everyone && accounts ? concurrentUsageOf(item, concurrentUsage(everyone, accounts, Date.now())) : undefined;
   const checkpoints = 'value' in detail ? detail.value.checkpoints : undefined;
   const changed = 'value' in live ? live.value.files : undefined;
   const needs: string[] = [];
@@ -370,6 +390,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
   if (item.terminal?.waiting && item.terminal.waiting !== 'idle') needs.push(`${item.terminal.waiting}${item.terminal.message ? `: ${clean(item.terminal.message)}` : ''}`);
   if (gateOf(item) === 'failed' && !item.attention) needs.push(`gate_failed${item.reason ? `: ${clean(item.reason)}` : ''}`);
   if (item.gateRepeat) needs.push(repeatLine(item.gateRepeat));
+  if (item.changeSize) needs.push(sizeLine(item.changeSize));
   if (item.turnDenied) needs.push(`관문이 쓰기 ${item.turnDenied}건을 거절했습니다`);
   // 병합 미리 재생(알림만, 게이트·종료 코드에 영향 없음). 충돌만 확인 필요에 넣는다. 확인 못 함은 영구히 모르는 쌍이 늘 확인 필요를 채우므로 넣지 않고
   // `mergePreview` 필드와 아래 사람용 줄에만 남긴다(충돌 없음이 아니다)
@@ -382,6 +403,8 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
       ...(item.reason ? { reason: clean(item.reason) } : {}),
       gateDetail: { state: gateOf(item), checkpoints: item.gate?.checkpoints ?? 0 },
       ...(item.gateRepeat ? { gateRepeat: { count: item.gateRepeat.count, checks: clean(item.gateRepeat.checks) } } : {}),
+      ...(item.changeSize ? { changeSize: { files: item.changeSize.files, lines: item.changeSize.lines, ...(item.changeSize.top ? { top: clean(item.changeSize.top) } : {}) } } : {}),
+      ...(concurrent ? { concurrentUsage: { account: concurrent.accountId, running: concurrent.running.length, usedPercent: concurrent.usedPercent, ...(concurrent.resetsAt ? { resetsAt: concurrent.resetsAt } : {}) } } : {}),
       checkpoints: checkpoints === undefined ? { unknown: 'error' in detail ? detail.error : true } : checkpoints.map((entry) => ({ sha: entry.sha, shortSha: entry.shortSha, message: clean(entry.message), createdAt: entry.createdAt, files: entry.files, ...(entry.verify ? { verify: entry.verify } : {}), ...(entry.incomplete ? { incomplete: clean(entry.incomplete) } : {}) })),
       changedFiles: changed === undefined ? { unknown: 'error' in live ? live.error : true } : changed.map((entry) => ({ file: entry.file, change: entry.change, added: entry.added, removed: entry.removed })),
       ...(item.tokens ? { tokens: item.tokens } : {}),
@@ -405,6 +428,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
     if (changed.length > 30) ctx.out(`  … 외 ${changed.length - 30}개`);
   }
   if (item.tokens) ctx.out(`토큰   입력 ${item.tokens.inputTokens} · 출력 ${item.tokens.outputTokens} · 캐시 읽기 ${item.tokens.cacheReadTokens}${item.costUsd === undefined ? '' : ` · $${item.costUsd.toFixed(2)}`}`);
+  if (concurrent) ctx.out(`사용량 알림: ${concurrentUsageText({ running: concurrent.running.length, usedPercent: concurrent.usedPercent })}`);
   ctx.out(needs.length === 0 ? '확인 필요 없음' : `확인 필요 ${needs.length}건`);
   for (const line of needs) ctx.out(`  - ${line}`);
   for (const unknown of item.mergePreview?.unknown ?? []) ctx.out(`병합 확인 못 함: 세션 ${clean(unknown.peerLabel) || unknown.peer}(${clean(unknown.reason)}) — 충돌 없음이 아닙니다`);
@@ -428,6 +452,8 @@ interface Seen {
   gate: string;
   /** 같은 게이트 실패가 되풀이되는 중이었는가(#1568) */
   repeating: boolean;
+  /** 크다고 알린 체크포인트의 sha(없으면 빈 글). 바뀌면 `change_size` 이벤트를 낸다(ADR-269) */
+  sizeSha: string;
   /** 병합 미리 재생 요약의 지문(충돌·모름 상대와 파일 수). 바뀌면 `merge` 이벤트를 낸다 */
   merge: string;
 }
@@ -441,7 +467,7 @@ function mergeSignature(item: DeskItem): string {
 
 export interface SessionEventLine {
   at: string;
-  type: 'snapshot' | 'added' | 'phase' | 'gate' | 'gate_repeat' | 'merge' | 'removed';
+  type: 'snapshot' | 'added' | 'phase' | 'gate' | 'gate_repeat' | 'change_size' | 'merge' | 'removed' | 'concurrent_usage';
   session: string;
   project?: string;
   title?: string;
@@ -451,6 +477,11 @@ export interface SessionEventLine {
   prevGate?: string;
   /** 같은 게이트 실패가 연속으로 되풀이되어 알린 상태(#1568). 연속 하나에 한 줄이다 */
   gateRepeat?: { count: number; checks: string };
+  /** 최근 체크포인트의 변경이 커서 알린 크기(ADR-269). 체크포인트 하나에 한 줄이다 */
+  changeSize?: { files: number; lines: number; top?: string };
+  /** concurrent_usage 이벤트의 계정(세션 하나의 일이 아니라 session은 '-'이다)과 그 내용(#1579). 문턱을 넘을 때 한 줄이다 */
+  account?: string;
+  concurrent?: { running: number; usedPercent: number; resetsAt?: string };
   /** merge 이벤트: 지금 합치면 충돌하는 상대 세션과, 확인하지 못한 상대 세션. 둘 다 비면 풀렸다 */
   conflicts?: string[];
   unknown?: string[];
@@ -467,7 +498,9 @@ export function diffEvents(previous: ReadonlyMap<string, Seen> | undefined, item
     const gate = gateOf(item);
     const repeat = item.gateRepeat ? { count: item.gateRepeat.count, checks: clean(item.gateRepeat.checks) } : undefined;
     const merge = mergeSignature(item);
-    next.set(item.id, { phase, gate, repeating: repeat !== undefined, merge });
+    const size = item.changeSize ? { files: item.changeSize.files, lines: item.changeSize.lines, ...(item.changeSize.top ? { top: clean(item.changeSize.top) } : {}) } : undefined;
+    const sizeSha = size ? item.changeSize?.sha ?? `${size.files}:${size.lines}` : '';
+    next.set(item.id, { phase, gate, repeating: repeat !== undefined, sizeSha, merge });
     const base = { at: now, session: item.id, project: item.projectName, title: clean(item.title) };
     const before = previous?.get(item.id);
     if (!previous) events.push({ ...base, type: 'snapshot', phase, gate });
@@ -477,10 +510,31 @@ export function diffEvents(previous: ReadonlyMap<string, Seen> | undefined, item
       if (before.gate !== gate) events.push({ ...base, type: 'gate', phase, gate, prevGate: before.gate });
       // 연속이 새로 시작해 알린 때 한 줄. 횟수가 늘어나는 것은 줄을 더하지 않는다
       if (repeat && !before.repeating) events.push({ ...base, type: 'gate_repeat', phase, gate, gateRepeat: repeat });
+      // 새 체크포인트가 크다고 알려진 때 한 줄. 작아져 표시가 사라지는 것은 줄을 더하지 않는다
+      if (size && before.sizeSha !== sizeSha) events.push({ ...base, type: 'change_size', phase, gate, changeSize: size });
       if (before.merge !== merge) events.push({ ...base, type: 'merge', phase, conflicts: (item.mergePreview?.conflicts ?? []).map((entry) => entry.peer), unknown: (item.mergePreview?.unknown ?? []).map((entry) => entry.peer) });
     }
   }
   if (previous) for (const id of previous.keys()) if (!next.has(id)) events.push({ at: now, type: 'removed', session: id });
+  return { events, next };
+}
+
+/**
+ * 같은 계정의 동시 실행 알림 이벤트(#1579). 계정이 새로 알릴 상태가 된 때 한 줄이다: 이미 알린 계정은 다시 내지 않고,
+ * 알릴 상태에서 벗어난 계정(문턱 아래, 동시 하나, 사용량 모름·낡음)은 기억에서 빼서 다시 넘으면 다시 낸다.
+ * only가 있으면 그 세션의 계정만 본다(다른 계정은 기억에도 넣지 않는다)
+ */
+export function concurrentEvents(previous: ReadonlySet<string>, notices: ReadonlyMap<string, ConcurrentUsage>, now: string, only: string | undefined, items: readonly DeskItem[]): { events: SessionEventLine[]; next: Set<string> } {
+  const onlyItem = only === undefined ? undefined : items.find((entry) => entry.id === only);
+  const wanted = only === undefined ? undefined : onlyItem ? (onlyItem.accountId ?? onlyItem.backend) : '';
+  const next = new Set<string>();
+  const events: SessionEventLine[] = [];
+  for (const notice of notices.values()) {
+    if (wanted !== undefined && notice.accountId !== wanted) continue;
+    next.add(notice.accountId);
+    if (previous.has(notice.accountId)) continue;
+    events.push({ at: now, type: 'concurrent_usage', session: '-', account: notice.accountId, concurrent: { running: notice.running.length, usedPercent: notice.usedPercent, ...(notice.resetsAt ? { resetsAt: notice.resetsAt } : {}) } });
+  }
   return { events, next };
 }
 
@@ -490,10 +544,24 @@ export async function events(ctx: Ctx, options: { session?: string }): Promise<n
   ctx.signal?.addEventListener('abort', () => controller.abort(), { once: true });
   if (ctx.signal?.aborted) return EXIT.ok;
   let seen: Map<string, Seen> | undefined;
+  let notified = new Set<string>();
+  // 사용량은 1분에 한 번만 묻는다(스튜디오가 계정마다 최소 간격을 지킨다). 못 읽으면 모름이라 알림이 없다
+  let accounts: DeskAccountLimits[] | undefined;
+  let accountsAt = 0;
+  let asking = false;
+  const refreshAccounts = (): void => {
+    if (asking || Date.now() - accountsAt < 60_000) return;
+    asking = true;
+    void limitAccountsOf(ctx.client).then((value) => {
+      accounts = value;
+      accountsAt = Date.now();
+      asking = false;
+    });
+  };
   const print = (line: SessionEventLine): void => {
     if (ctx.json) return emitJson(ctx, line);
     const label = line.phase ? PHASE_LABEL[line.phase] : '';
-    const change = line.type === 'merge' ? (line.conflicts?.length ? `병합 충돌: ${line.conflicts.join(', ')}` : line.unknown?.length ? `병합 확인 못 함: ${line.unknown.join(', ')}` : '병합 충돌 없음') : line.type === 'phase' && line.prevPhase ? `${PHASE_LABEL[line.prevPhase]} → ${label}` : line.type === 'gate' ? `게이트 ${GATE_LABEL[(line.prevGate ?? 'none') as keyof typeof GATE_LABEL]} → ${GATE_LABEL[(line.gate ?? 'none') as keyof typeof GATE_LABEL]}` : line.type === 'removed' ? '목록에서 사라짐' : line.type === 'gate_repeat' && line.gateRepeat ? `같은 게이트 실패 ${line.gateRepeat.count}번 연속${line.gateRepeat.checks ? `: ${line.gateRepeat.checks}` : ''}` : label;
+    const change = line.type === 'merge' ? (line.conflicts?.length ? `병합 충돌: ${line.conflicts.join(', ')}` : line.unknown?.length ? `병합 확인 못 함: ${line.unknown.join(', ')}` : '병합 충돌 없음') : line.type === 'phase' && line.prevPhase ? `${PHASE_LABEL[line.prevPhase]} → ${label}` : line.type === 'gate' ? `게이트 ${GATE_LABEL[(line.prevGate ?? 'none') as keyof typeof GATE_LABEL]} → ${GATE_LABEL[(line.gate ?? 'none') as keyof typeof GATE_LABEL]}` : line.type === 'removed' ? '목록에서 사라짐' : line.type === 'concurrent_usage' && line.concurrent ? concurrentUsageText(line.concurrent) : line.type === 'change_size' && line.changeSize ? sizeLine(line.changeSize) : line.type === 'gate_repeat' && line.gateRepeat ? `같은 게이트 실패 ${line.gateRepeat.count}번 연속${line.gateRepeat.checks ? `: ${line.gateRepeat.checks}` : ''}` : label;
     ctx.out(`${line.at}\t${line.type}\t${line.session}\t${change}${line.title ? `\t${line.title}` : ''}`);
   };
   await watchSessions(
@@ -502,6 +570,10 @@ export async function events(ctx: Ctx, options: { session?: string }): Promise<n
       const result = diffEvents(seen, items, new Date().toISOString(), only);
       seen = result.next;
       for (const line of result.events) print(line);
+      refreshAccounts();
+      const alerts = concurrentEvents(notified, accounts ? concurrentUsage(items, accounts, Date.now()) : new Map(), new Date().toISOString(), only, items);
+      notified = alerts.next;
+      for (const line of alerts.events) print(line);
     },
     controller.signal,
     ctx.timing.watch,
