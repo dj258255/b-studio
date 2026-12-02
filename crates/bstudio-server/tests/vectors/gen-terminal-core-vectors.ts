@@ -609,6 +609,19 @@ const scenarios: Scenario[] = [
     ],
   },
   {
+    name: 'sandbox-change-while-opening: 열기 중인 세션에 다른 샌드박스의 열기가 오면 옛 것을 지우고 열기 중인 것을 기다린다(Node는 옛 샌드박스의 터미널을 새 이름 아래 받는다)',
+    backend: { hold: true },
+    steps: [
+      { op: 'subscribe', sub: 'a' },
+      { op: 'open', call: 'o1', cols: 100, rows: 30 },
+      { op: 'open', call: 'o2', sandbox: 'sb2', cols: 100, rows: 30 },
+      { op: 'release' },
+      { op: 'await', call: 'o1' },
+      { op: 'await', call: 'o2' },
+      { op: 'subscribe', sub: 'late' },
+    ],
+  },
+  {
     name: 'late-subscribe-while-opening: 열기 중에 붙은 구독자는 opening 상태를 받고 이어서 open을 받는다',
     backend: { hold: true },
     steps: [{ op: 'open', call: 'o1', cols: 100, rows: 30 }, { op: 'subscribe', sub: 'mid' }, { op: 'release' }, { op: 'await', call: 'o1' }],

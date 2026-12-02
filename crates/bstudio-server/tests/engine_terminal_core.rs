@@ -82,12 +82,14 @@ struct Fake {
     terms: Mutex<Vec<Arc<FakeTerm>>>,
     release: Arc<Notify>,
     release_open: Arc<Notify>,
+    /// `watch`가 불릴 때 실행할 것(감시 단계에서 일어나는 일을 흉내 낸다)
+    on_watch: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
     report: Mutex<Option<Arc<dyn Fn(String) + Send + Sync>>>,
 }
 
 impl Fake {
     fn new(opts: FakeOpts) -> Arc<Fake> {
-        Arc::new(Fake { opts, log: Arc::new(Mutex::new(Vec::new())), terms: Mutex::new(Vec::new()), release: Arc::new(Notify::new()), release_open: Arc::new(Notify::new()), report: Mutex::new(None) })
+        Arc::new(Fake { opts, log: Arc::new(Mutex::new(Vec::new())), terms: Mutex::new(Vec::new()), release: Arc::new(Notify::new()), release_open: Arc::new(Notify::new()), on_watch: Mutex::new(None), report: Mutex::new(None) })
     }
     fn term(&self, no: usize) -> Arc<FakeTerm> {
         self.terms.lock().unwrap()[no].clone()
@@ -172,6 +174,9 @@ impl TerminalBackend for Fake {
         self.opts.accepts_resume
     }
     fn watch(&self, place: &str, _handle: Arc<dyn PtyHandle>, _target: &TerminalTarget, report: Arc<dyn Fn(String) + Send + Sync>) -> Option<WatchStop> {
+        if let Some(hook) = self.on_watch.lock().unwrap().as_ref() {
+            hook();
+        }
         if !self.opts.watch {
             return None;
         }
@@ -771,4 +776,203 @@ fn the_opening_mark_is_cleared_even_when_the_open_task_is_dropped() {
     let other = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let error = other.block_on(waiter).unwrap_err();
     assert_eq!(error.status, 502, "기다리던 쪽이 영영 기다리면 안 된다");
+}
+
+// ───────────────────────── 독립 검토 반영(#1589) ─────────────────────────
+
+async fn wait_until(what: &str, cond: impl Fn() -> bool) {
+    for _ in 0..400 {
+        if cond() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("조건에 닿지 못했다: {what}");
+}
+
+/// 갈고리에서 멈췄다가 풀리는 한 쌍(시간이 아니라 신호로 순서를 강제한다)
+struct Gate {
+    hit_rx: Mutex<std::sync::mpsc::Receiver<()>>,
+    go_tx: Mutex<std::sync::mpsc::Sender<()>>,
+}
+
+fn pause_once_at(core: &TerminalCore, point: &'static str) -> Gate {
+    let (hit_tx, hit_rx) = std::sync::mpsc::channel();
+    let (go_tx, go_rx) = std::sync::mpsc::channel();
+    let (hit_tx, go_rx) = (Mutex::new(hit_tx), Mutex::new(go_rx));
+    let fired = AtomicBool::new(false);
+    core.__set_test_hook(Arc::new(move |p| {
+        if p == point && !fired.swap(true, Ordering::SeqCst) {
+            hit_tx.lock().unwrap().send(()).unwrap();
+            go_rx.lock().unwrap().recv().unwrap();
+        }
+    }));
+    Gate { hit_rx: Mutex::new(hit_rx), go_tx: Mutex::new(go_tx) }
+}
+
+impl Gate {
+    fn wait_hit(&self) {
+        self.hit_rx.lock().unwrap().recv().unwrap();
+    }
+    fn go(&self) {
+        self.go_tx.lock().unwrap().send(()).unwrap();
+    }
+}
+
+/// 1. 칸을 찾은 뒤 잠그기 전에 구독 해제가 그 칸을 표에서 지워도, 열기는 지워진 칸에 붙지 않는다
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cell_removed_between_lookup_and_lock_is_not_used_by_open() {
+    let core = TerminalCore::default();
+    let fake = Fake::new(FakeOpts::default());
+    let sub = core.subscribe("s", |_| true);
+    let gate = pause_once_at(&core, "after_lookup");
+    let opener = {
+        let (core, fake, handle) = (core.clone(), fake.clone(), tokio::runtime::Handle::current());
+        std::thread::spawn(move || {
+            let _enter = handle.enter();
+            core.open("s", open_target("sb"), dflt(), fake, None)
+        })
+    };
+    gate.wait_hit();
+    drop(sub); // 칸이 비었으니 표에서 지운다
+    gate.go();
+    opener.join().unwrap().await.unwrap();
+    core.write("s", "x").expect("열린 터미널이 표에 있는 칸에 붙어야 한다");
+    assert_eq!(core.dispose_all(), 1, "dispose_all이 닫지 못하는 PTY가 남았다");
+    assert!(fake.calls().contains(&"term0:close".to_string()));
+}
+
+/// 1(구독 쪽). 지워진 칸에 새 구독자가 붙지 않는다: 그 뒤의 열기가 구독자에게 보인다
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_subscriber_never_attaches_to_a_removed_cell() {
+    let core = TerminalCore::default();
+    let fake = Fake::new(FakeOpts::default());
+    let first = core.subscribe("s", |_| true);
+    let gate = pause_once_at(&core, "after_lookup");
+    let late = {
+        let (core, seen) = (core.clone(), Arc::new(Mutex::new(Vec::<TerminalMessage>::new())));
+        let sink = seen.clone();
+        let handle = std::thread::spawn(move || (core.subscribe("s", move |m| { sink.lock().unwrap().push(m.clone()); true }), ()));
+        (handle, seen)
+    };
+    gate.wait_hit();
+    drop(first);
+    gate.go();
+    let (_late_sub, ()) = late.0.join().unwrap();
+    core.open("s", open_target("sb"), dflt(), fake.clone(), None).await.unwrap();
+    assert!(late.1.lock().unwrap().iter().any(|m| matches!(m, TerminalMessage::Status { state: StatusState::Open, .. })), "늦게 붙은 구독자가 열기를 보지 못했다(지워진 칸에 붙었다)");
+}
+
+/// 2. 정리가 여는 일을 기다린 뒤 새 열기가 시작되면, 그 열기도 기다려 닫는다(지운 칸에 PTY가 남지 않는다)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dispose_also_closes_an_open_that_started_after_its_wait() {
+    let core = TerminalCore::default();
+    let fake = Fake::new(FakeOpts { hold: true, ..Default::default() });
+    let first = core.open("s", open_target("sb"), dflt(), fake.clone(), None);
+    wait_until("첫 prepare", || fake.calls().iter().any(|c| c.starts_with("prepare:"))).await;
+    let gate = pause_once_at(&core, "dispose_after_wait");
+    let disposed = core.dispose("s", "sb", fake.clone());
+    fake.release.notify_one();
+    first.await.unwrap();
+    gate.wait_hit();
+    (fake.term(0).on_exit)(Some(0));
+    let second = core.open("s", open_target("sb"), dflt(), fake.clone(), None);
+    wait_until("둘째 prepare", || fake.calls().iter().filter(|c| c.starts_with("prepare:")).count() == 2).await;
+    gate.go();
+    fake.release.notify_one();
+    second.await.unwrap();
+    disposed.await;
+    assert!(fake.calls().contains(&"term1:close".to_string()), "정리 뒤에 닫히지 않은 PTY가 남았다: {:?}", fake.calls());
+    assert_eq!(core.write("s", "x").unwrap_err().status, 409);
+}
+
+/// 6. 여는 작업을 띄우다 패닉해도(런타임 밖) 열기 표시가 남지 않는다
+#[test]
+fn a_panic_while_spawning_the_open_task_leaves_no_opening_mark() {
+    let core = TerminalCore::default();
+    let fake = Fake::new(FakeOpts::default());
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| core.open("s", open_target("sb"), dflt(), fake.clone(), None)));
+    assert!(result.is_err(), "런타임 밖에서는 spawn이 패닉해야 이 시험이 뜻을 가진다");
+    let (_sub, seen) = collect(&core, "s");
+    assert!(matches!(seen.lock().unwrap()[0], TerminalMessage::Status { state: StatusState::Closed, .. }), "열기 표시가 남았다: {:?}", seen.lock().unwrap()[0]);
+}
+
+/// 8. PTY를 만드는 동안 온 출력에도 상한이 있다(재생 버퍼와 같은 규칙)
+#[tokio::test(flavor = "current_thread")]
+async fn output_while_the_pty_is_being_created_is_capped() {
+    let core = TerminalCore::default();
+    let (_sub, seen) = collect(&core, "s");
+    let chunk = vec![b'x'; 300 * 1024];
+    let fake = Fake::new(FakeOpts { during_open: vec![DuringOpen::Data(chunk.clone()), DuringOpen::Data(chunk.clone()), DuringOpen::Data(chunk)], ..Default::default() });
+    core.open("s", open_target("sb"), dflt(), fake, None).await.unwrap();
+    let data = seen.lock().unwrap().iter().filter(|m| matches!(m, TerminalMessage::Data(_))).count();
+    assert_eq!(data, 1, "만드는 동안 쌓인 출력이 상한 없이 흘렀다");
+}
+
+/// 9. 패닉한 구독자는 치운다(다음 메시지에도 패닉한다)
+#[tokio::test(flavor = "current_thread")]
+async fn a_subscriber_that_panicked_is_removed() {
+    let core = TerminalCore::default();
+    let calls = Arc::new(Mutex::new(0));
+    let sink = calls.clone();
+    let _bad = core.subscribe("a", move |m| {
+        if matches!(m, TerminalMessage::Warning { .. }) {
+            *sink.lock().unwrap() += 1;
+            panic!("구독자가 패닉했다(시험용)");
+        }
+        true
+    });
+    core.warn("a", "w1");
+    core.warn("a", "w2");
+    assert_eq!(*calls.lock().unwrap(), 1, "패닉한 구독자가 계속 불린다");
+}
+
+/// 5. 설치 때 쌓인 출력이 먼저 갈고리에 넘어간다(그 사이에 온 새 출력이 앞서지 않는다)
+struct BlockingTap {
+    entered: Mutex<std::sync::mpsc::Sender<()>>,
+    go: Mutex<std::sync::mpsc::Receiver<()>>,
+    log: Mutex<Vec<String>>,
+}
+
+impl OutputTap for BlockingTap {
+    fn feed(&self, chunk: &[u8]) {
+        if chunk == b"early" {
+            self.entered.lock().unwrap().send(()).unwrap();
+            self.go.lock().unwrap().recv().unwrap();
+        }
+        self.log.lock().unwrap().push(String::from_utf8_lossy(chunk).to_string());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn installed_output_reaches_the_tap_before_output_that_arrives_meanwhile() {
+    let core = TerminalCore::default();
+    let fake = Fake::new(FakeOpts { during_open: vec![DuringOpen::Data(b"early".to_vec())], ..Default::default() });
+    let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+    let (go_tx, go_rx) = std::sync::mpsc::channel();
+    let tap = Arc::new(BlockingTap { entered: Mutex::new(entered_tx), go: Mutex::new(go_rx), log: Mutex::new(vec![]) });
+    let mut t = (*open_target("sb")).clone();
+    t.tap = Some(tap.clone());
+    let call = core.open("s", Arc::new(t), dflt(), fake.clone(), None);
+    entered_rx.recv().unwrap(); // 설치를 마친 작업이 첫 출력을 갈고리에 넘기는 중이다
+    (fake.term(0).on_data)(b"live".to_vec());
+    go_tx.send(()).unwrap();
+    call.await.unwrap();
+    wait_until("갈고리 둘", || tap.log.lock().unwrap().len() == 2).await;
+    assert_eq!(*tap.log.lock().unwrap(), ["early", "live"]);
+}
+
+/// 4(Node와 같은 모양을 못 박는다). 감시를 시작하는 사이 터미널이 닫혀도 열기는 성공으로 끝나되
+/// `open`을 말하지 않고 감시는 곧바로 멈춘다(Node는 `open`을 말한다 — ADR-273에 적었다)
+#[tokio::test(flavor = "current_thread")]
+async fn closing_while_the_watch_is_starting_ends_closed_and_stops_the_watch() {
+    let core = TerminalCore::default();
+    let (_sub, seen) = collect(&core, "s");
+    let fake = Fake::new(FakeOpts { watch: true, ..Default::default() });
+    let closer = core.clone();
+    *fake.on_watch.lock().unwrap() = Some(Box::new(move || closer.close("s")));
+    core.open("s", open_target("sb"), dflt(), fake.clone(), None).await.unwrap();
+    assert!(!seen.lock().unwrap().iter().any(|m| matches!(m, TerminalMessage::Status { state: StatusState::Open, .. })), "닫힌 터미널을 열렸다고 알렸다");
+    assert!(fake.calls().contains(&"watch:stop".to_string()));
+    assert_eq!(core.write("s", "x").unwrap_err().status, 409);
 }

@@ -6,7 +6,8 @@
 //!
 //! 잠금 규칙(데드락·남는 것을 막으려고 정했다)
 //! - 세션 표(`map`)와 세션 상태(`Cell`)는 표준 `Mutex`다. 둘을 함께 쥐는 곳은 `unsubscribe`뿐이고 순서는 표 → 상태다. 상태를 쥔 채 표를 잡지 않는다.
-//! - 잠금을 쥔 채 부르는 바깥 코드는 구독자 콜백과 `resume_conversation` 콜백뿐이다. 이 콜백은 코어를 다시 부르면 안 된다(채널로 넘기기만 한다).
+//! - 잠금을 쥔 채 부르는 바깥 코드는 구독자 콜백뿐이다. 이 콜백은 코어를 다시 부르면 안 된다(채널로 넘기기만 한다). (`resume_conversation`·`alive`·`gateway`는 여는 작업 안에서 잠금 없이 부른다.)
+//! - 표에서 칸을 지우는 쪽(`unsubscribe`·`dispose`)은 표 잠금 안에서 칸의 `removed`를 세운다. 칸을 찾은 쪽(`with_cell`)은 칸을 잠근 뒤 `removed`를 보고 처음부터 다시 한다.
 //!   PTY 쓰기·크기·닫기, 감시 멈춤, 입력창 갈고리는 잠금을 놓은 뒤에 부른다(`Effects`).
 //! - 잠금은 오염(panic)돼도 그대로 쓴다. 패닉한 콜백 하나가 `dispose_all`을 막지 않게 한다.
 //!
@@ -278,13 +279,77 @@ struct Live {
     gen: u64,
     handle: Arc<dyn PtyHandle>,
     tap: Option<Arc<dyn OutputTap>>,
+    /// 갈고리에 넘길 출력의 순서 줄. 설치 때 쌓인 출력과 그 뒤에 온 출력이 뒤바뀌지 않게 한다
+    tap_queue: Arc<TapQueue>,
     watch_stop: Option<WatchStop>,
+}
+
+/// 갈고리(`OutputTap::feed`)에 넘길 출력의 순서 줄. 줄에 넣는 일은 상태 잠금 안에서(순서가 정해진다), 넘기는 일은 잠금 밖에서 한 번에 한 쪽만 한다
+#[derive(Default)]
+struct TapQueue {
+    inner: Mutex<(VecDeque<Vec<u8>>, bool)>,
+}
+
+impl TapQueue {
+    fn lock(&self) -> MutexGuard<'_, (VecDeque<Vec<u8>>, bool)> {
+        self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn push(&self, chunk: Vec<u8>) {
+        self.lock().0.push_back(chunk);
+    }
+
+    /// 줄을 비운다. 이미 다른 쪽이 비우고 있으면 그쪽이 이어서 넘기므로 바로 돌아온다
+    fn drain(&self, tap: &Arc<dyn OutputTap>) {
+        {
+            let mut queue = self.lock();
+            if queue.1 {
+                return;
+            }
+            queue.1 = true;
+        }
+        loop {
+            let next = {
+                let mut queue = self.lock();
+                match queue.0.pop_front() {
+                    Some(chunk) => chunk,
+                    None => {
+                        queue.1 = false;
+                        return;
+                    }
+                }
+            };
+            if let Err(payload) = catch_unwind(AssertUnwindSafe(|| tap.feed(&next))) {
+                log_panic("출력 갈고리(feed)", &payload);
+            }
+        }
+    }
 }
 
 struct Incoming {
     gen: u64,
-    chunks: Vec<Vec<u8>>,
+    chunks: VecDeque<Vec<u8>>,
+    bytes: usize,
     early_exit: Option<Option<i32>>,
+}
+
+impl Incoming {
+    /// 재생 버퍼와 같은 규칙(512KiB, 덩어리 단위, 하나뿐이면 안 버림)으로 상한을 둔다
+    fn push(&mut self, chunk: Vec<u8>) {
+        self.bytes += chunk.len();
+        self.chunks.push_back(chunk);
+        while self.bytes > REPLAY_BYTES && self.chunks.len() > 1 {
+            if let Some(first) = self.chunks.pop_front() {
+                self.bytes -= first.len();
+            }
+        }
+    }
+}
+
+/// 삼킨 패닉을 서버 로그에 남긴다
+fn log_panic(what: &str, payload: &Box<dyn std::any::Any + Send>) {
+    let text = payload.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| payload.downcast_ref::<String>().cloned()).unwrap_or_else(|| "(알 수 없는 패닉)".into());
+    eprintln!("[b-studio] 세션 터미널: {what}이(가) 패닉했습니다: {text}");
 }
 
 struct State {
@@ -302,6 +367,8 @@ struct State {
     cli: bool,
     start_pending_since: Option<u64>,
     opened: bool,
+    /// 표에서 지운 칸이다(잠금 안에서 세운다). 이 칸을 잡은 쪽은 표시를 보고 `state_for`부터 다시 한다
+    removed: bool,
 }
 
 impl State {
@@ -319,14 +386,18 @@ impl State {
             cli: false,
             start_pending_since: None,
             opened: false,
+            removed: false,
         }
     }
 
-    /// 구독자 하나의 오류가 다른 구독자에게 번지지 않는다. 끊긴 구독자(콜백이 false)는 치운다
+    /// 구독자 하나의 오류가 다른 구독자에게 번지지 않는다. 끊긴 구독자(콜백이 false)와 패닉한 구독자(다음 메시지에도 패닉한다)는 치운다
     fn emit(&mut self, message: &TerminalMessage) {
         self.listeners.retain(|(_, listener)| match catch_unwind(AssertUnwindSafe(|| listener(message))) {
             Ok(keep) => keep,
-            Err(_) => true,
+            Err(payload) => {
+                log_panic("구독자 콜백", &payload);
+                false
+            }
         });
     }
 
@@ -377,11 +448,15 @@ impl Effects {
 
     fn run(self, core: &TerminalCore) {
         for call in self.calls {
-            let _ = catch_unwind(AssertUnwindSafe(call));
+            if let Err(payload) = catch_unwind(AssertUnwindSafe(call)) {
+                log_panic("잠금 밖 후속 작업", &payload);
+            }
         }
         if self.notify {
             let notify = core.inner.on_agents_changed.clone();
-            let _ = catch_unwind(AssertUnwindSafe(|| notify()));
+            if let Err(payload) = catch_unwind(AssertUnwindSafe(|| notify())) {
+                log_panic("CLI 표시 알림", &payload);
+            }
         }
     }
 }
@@ -427,6 +502,8 @@ struct CoreInner {
     shutdown: AtomicBool,
     clock: Arc<dyn Fn() -> u64 + Send + Sync>,
     on_agents_changed: Arc<dyn Fn() + Send + Sync>,
+    /// 시험이 순서를 강제하려고 거는 갈고리(`__set_test_hook`)
+    test_hook: Mutex<Option<Arc<dyn Fn(&'static str) + Send + Sync>>>,
 }
 
 /// 세션 터미널 상태 전체. 복제해도 같은 상태를 가리킨다
@@ -476,6 +553,7 @@ impl TerminalCore {
                 shutdown: AtomicBool::new(false),
                 clock,
                 on_agents_changed,
+                test_hook: Mutex::new(None),
             }),
         }
     }
@@ -493,18 +571,52 @@ impl TerminalCore {
         self.map().entry(session.to_string()).or_insert_with(|| Arc::new(Cell { state: Mutex::new(State::new()) })).clone()
     }
 
+    /// 시험 전용: 순서가 갈리는 자리(`after_lookup`: 칸을 찾은 직후, `dispose_after_wait`: 정리가 여는 일을 기다린 직후)에서 불리는 갈고리를 건다
+    #[doc(hidden)]
+    pub fn __set_test_hook(&self, hook: Arc<dyn Fn(&'static str) + Send + Sync>) {
+        *self.inner.test_hook.lock().unwrap_or_else(|p| p.into_inner()) = Some(hook);
+    }
+
+    fn hook(&self, point: &'static str) {
+        let hook = self.inner.test_hook.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        if let Some(hook) = hook {
+            hook(point);
+        }
+    }
+
+    /// 칸을 찾아 잠그고 `f`를 부른다. 찾은 뒤 잠그기 전에 그 칸이 표에서 지워졌으면(`removed`) 처음부터 다시 한다 —
+    /// 지워진 칸에 PTY나 구독자가 붙지 않게 한다(찾기와 잠그기 사이의 확인-잡기 틈)
+    fn with_cell<R>(&self, session: &str, f: impl FnOnce(&Arc<Cell>, &mut State) -> R) -> (Arc<Cell>, R) {
+        let mut f = Some(f);
+        loop {
+            let cell = self.state_for(session);
+            self.hook("after_lookup");
+            let mut state = cell.lock();
+            if state.removed {
+                continue;
+            }
+            let result = (f.take().expect("한 번만 부른다"))(&cell, &mut state);
+            drop(state);
+            return (cell, result);
+        }
+    }
+
     // ── 구독 ──
 
     /// 구독하면 최근 출력과 지금 상태를 곧바로 받는다(재생 → 상태 → CLI). 콜백이 false를 돌려주면(끊김) 치운다
     pub fn subscribe(&self, session: &str, listener: impl Fn(&TerminalMessage) -> bool + Send + Sync + 'static) -> Subscription {
-        let cell = self.state_for(session);
         let id = self.inner.next_listener.fetch_add(1, Ordering::Relaxed);
-        {
-            let mut state = cell.lock();
+        let (cell, ()) = self.with_cell(session, |_, state| {
             let mut alive = true;
             let mut send = |message: &TerminalMessage| {
                 if alive {
-                    alive = catch_unwind(AssertUnwindSafe(|| listener(message))).unwrap_or(true);
+                    alive = match catch_unwind(AssertUnwindSafe(|| listener(message))) {
+                        Ok(keep) => keep,
+                        Err(payload) => {
+                            log_panic("구독자 콜백", &payload);
+                            false
+                        }
+                    };
                 }
             };
             if !state.chunks.is_empty() {
@@ -516,7 +628,7 @@ impl TerminalCore {
             if alive {
                 state.listeners.push((id, Box::new(listener)));
             }
-        }
+        });
         Subscription { core: self.clone(), session: session.to_string(), cell, id }
     }
 
@@ -535,6 +647,8 @@ impl TerminalCore {
         // 열린 적 없는 빈 자리만 치운다. 열린 터미널은 화면이 닫혀도 살아 있다
         let empty = state.listeners.is_empty() && state.live.is_none() && state.opening.is_none() && state.chunks.is_empty();
         if empty && map.get(session).is_some_and(|current| Arc::ptr_eq(current, cell)) {
+            // 표에서 지우는 일과 지웠다는 표시는 한 잠금 안에서 한다(찾아 둔 쪽이 표시를 본다)
+            state.removed = true;
             map.remove(session);
         }
     }
@@ -545,16 +659,15 @@ impl TerminalCore {
     /// 부르는 즉시(첫 `await` 전에) 누가 여는 쪽인지 정해진다. 여는 일은 별도 작업이라 돌려준 Future를 버려도 끝까지 간다
     pub fn open(&self, session: &str, target: Arc<TerminalTarget>, size: SizeRequest, backend: Arc<dyn TerminalBackend>, initial_prompt: Option<String>) -> BoxFut<'static, Result<OpenOutcome, TerminalError>> {
         let wanted = size.clamp();
-        let cell = self.state_for(session);
         let mut effects = Effects::default();
         let mut old_sandbox = None;
 
-        let role = {
-            let mut state = cell.lock();
-            // 샌드박스가 바뀌었으면 옛 터미널은 옛 것이다. 터미널만 정리하고 구독자는 둔다
+        let (cell, role) = self.with_cell(session, |_, state| {
+            // 샌드박스가 바뀌었으면 옛 터미널은 옛 것이다. 터미널만 정리하고 구독자는 둔다.
+            // 이미 열기 중이어도 같다: 옛 것을 지우는 일은 하고(Node는 열기 확인보다 앞에서 지운다), 열기 중인 것은 기다린다
             if !state.sandbox_id.is_empty() && state.sandbox_id != target.sandbox_id {
-                if end_live(&mut state, &mut effects, true) {
-                    set_cli(&mut state, &mut effects, false);
+                if end_live(state, &mut effects, true) {
+                    set_cli(state, &mut effects, false);
                     state.emit(&TerminalMessage::Status { state: StatusState::Closed, message: None, size: None });
                 }
                 old_sandbox = Some(std::mem::take(&mut state.sandbox_id));
@@ -571,7 +684,7 @@ impl TerminalCore {
             } else if self.inner.shutdown.load(Ordering::SeqCst) {
                 Role::Refused(TerminalError::new(502, "터미널을 열지 못했습니다: 서버가 종료되는 중입니다"))
             } else {
-                let prompt = if backend.accepts_initial_prompt() { initial_prompt } else { None };
+                let prompt = if backend.accepts_initial_prompt() { initial_prompt.clone() } else { None };
                 // 지난 대화는 이 프로세스에서 이 샌드박스의 터미널을 처음 열 때만 이어 붙인다. 첫 요청이 있으면 새 대화다
                 // (대화 id를 묻는 일은 옛 샌드박스를 치운 뒤에 한다: Node와 같은 순서)
                 let resume = backend.accepts_resume() && prompt.is_none() && !state.opened;
@@ -581,8 +694,18 @@ impl TerminalCore {
                 state.emit(&TerminalMessage::Status { state: StatusState::Opening, message: None, size: None });
                 Role::Opener { tx, rx, prompt, resume }
             }
-        };
+        });
         effects.run(self);
+        // 옛 샌드박스를 치우는 일은 여는 작업이 없는 갈래에서도 한다(별도 작업이라 Future를 버려도 끝까지 간다)
+        let removal = match (&role, old_sandbox.clone()) {
+            (Role::Waiter(_), Some(old)) => {
+                let backend = backend.clone();
+                Some(tokio::spawn(async move {
+                    let _ = backend.remove(&old).await;
+                }))
+            }
+            _ => None,
+        };
 
         match role {
             Role::Refused(error) => Box::pin(async move { Err(error) }),
@@ -594,6 +717,9 @@ impl TerminalCore {
                 Box::pin(async move { result.map(|()| OpenOutcome { initial_prompt_used: false }) })
             }
             Role::Waiter(mut rx) => Box::pin(async move {
+                if let Some(removal) = removal {
+                    let _ = removal.await;
+                }
                 match rx.wait_for(|value| value.is_some()).await {
                     Ok(value) => (*value).clone().expect("wait_for가 Some을 기다렸다").map(|()| OpenOutcome { initial_prompt_used: false }),
                     Err(_) => Err(TerminalError::new(502, "터미널을 열지 못했습니다: 여는 작업이 끝나기 전에 멈췄습니다")),
@@ -601,9 +727,11 @@ impl TerminalCore {
             }),
             Role::Opener { tx, mut rx, prompt, resume } => {
                 let used = prompt.is_some();
+                // 열기 표시를 세운 즉시 보호자를 만든다: spawn이 패닉하거나 작업이 첫 폴링 전에 버려져도 표시가 남지 않는다
+                let guard = OpeningGuard { cell: cell.clone(), tx, done: false };
                 let work = OpenWork { core: self.clone(), cell, target, backend, wanted, prompt, resume, old_sandbox };
                 // 부른 쪽이 Future를 버려도 여는 일은 끝까지 간다
-                tokio::spawn(work.run(tx));
+                tokio::spawn(work.run(guard));
                 Box::pin(async move {
                     match rx.wait_for(|value| value.is_some()).await {
                         Ok(value) => (*value).clone().expect("wait_for가 Some을 기다렸다").map(|()| OpenOutcome { initial_prompt_used: used }),
@@ -624,12 +752,16 @@ impl TerminalCore {
                 return;
             }
             if let Some(live) = state.live.as_ref() {
-                let tap = live.tap.clone();
+                // 갈고리에 넘길 순서는 잠금 안에서 정한다
+                let tap = live.tap.clone().map(|tap| {
+                    live.tap_queue.push(bytes.clone());
+                    (tap, live.tap_queue.clone())
+                });
                 state.remember(bytes.clone());
-                state.emit(&TerminalMessage::Data(bytes.clone()));
+                state.emit(&TerminalMessage::Data(bytes));
                 tap
             } else if let Some(incoming) = state.incoming.as_mut().filter(|incoming| incoming.gen == gen) {
-                incoming.chunks.push(bytes);
+                incoming.push(bytes);
                 return;
             } else {
                 // 닫힌(또는 끝난) 가장 나중 터미널의 마지막 출력. Node와 같게 받는다
@@ -638,8 +770,8 @@ impl TerminalCore {
                 return;
             }
         };
-        if let Some(tap) = tap {
-            let _ = catch_unwind(AssertUnwindSafe(|| tap.feed(&bytes)));
+        if let Some((tap, queue)) = tap {
+            queue.drain(&tap);
         }
     }
 
@@ -719,20 +851,50 @@ impl TerminalCore {
         closed
     }
 
-    /// 세션이 멈출 때 부른다. 여는 중이면 끝나기를 기다린 뒤 닫고 표에서 지우고 준비한 것을 지운다. 별도 작업이라 Future를 버려도 끝까지 간다
+    /// 세션이 멈출 때 부른다. 여는 중이면 끝나기를 기다린 뒤 닫고 표에서 지우고 준비한 것을 지운다. 별도 작업이라 Future를 버려도 끝까지 간다.
+    /// 닫기·표 지우기·`removed` 표시는 표와 칸 잠금을 함께 쥔 한 번에 한다: 기다린 뒤에 새 열기가 시작됐으면 지우지 않고 그 열기도 기다린다
+    /// (지운 칸에 PTY가 남지 않는다). 지운 뒤에 시작한 열기는 새 칸을 쓴다
     pub fn dispose(&self, session: &str, sandbox_id: &str, backend: Arc<dyn TerminalBackend>) -> BoxFut<'static, ()> {
         let core = self.clone();
         let session = session.to_string();
         let sandbox_id = sandbox_id.to_string();
         let handle = tokio::spawn(async move {
-            // 열고 있는 중이면 끝나기를 기다린 뒤에 닫는다. 기다리지 않으면 지운 뒤에 터미널이 생긴다
-            let waiting = core.get(&session).and_then(|cell| cell.lock().opening.clone());
-            if let Some(tx) = waiting {
-                let mut rx = tx.subscribe();
-                let _ = rx.wait_for(|value| value.is_some()).await;
+            loop {
+                let Some(cell) = core.get(&session) else { break };
+                // 열고 있는 중이면 끝나기를 기다린 뒤에 닫는다. 기다리지 않으면 지운 뒤에 터미널이 생긴다
+                let waiting = cell.lock().opening.clone();
+                if let Some(tx) = waiting {
+                    let mut rx = tx.subscribe();
+                    let _ = rx.wait_for(|value| value.is_some()).await;
+                }
+                core.hook("dispose_after_wait");
+                let mut effects = Effects::default();
+                let done = {
+                    let mut map = core.map();
+                    if !map.get(&session).is_some_and(|current| Arc::ptr_eq(current, &cell)) {
+                        // 그 사이 칸이 바뀌었다(이미 지워졌거나 새 칸): 다시 본다
+                        false
+                    } else {
+                        let mut state = cell.lock();
+                        if state.opening.is_some() {
+                            // 기다린 사이 새 열기가 시작됐다: 그것도 기다린다
+                            false
+                        } else {
+                            if end_live(&mut state, &mut effects, true) {
+                                set_cli(&mut state, &mut effects, false);
+                                state.emit(&TerminalMessage::Status { state: StatusState::Closed, message: None, size: None });
+                            }
+                            state.removed = true;
+                            map.remove(&session);
+                            true
+                        }
+                    }
+                };
+                effects.run(&core);
+                if done {
+                    break;
+                }
             }
-            core.close(&session);
-            core.map().remove(&session);
             let _ = backend.remove(&sandbox_id).await;
         });
         Box::pin(async move {
@@ -846,8 +1008,7 @@ struct OpenWork {
 }
 
 impl OpenWork {
-    async fn run(self, tx: OpeningTx) {
-        let guard = OpeningGuard { cell: self.cell.clone(), tx, done: false };
+    async fn run(self, guard: OpeningGuard) {
         let core = self.core.clone();
         let cell = self.cell.clone();
         let gen_slot = Arc::new(AtomicU64::new(0));
@@ -919,7 +1080,7 @@ impl OpenWork {
                 return Err(Failure::plain("서버가 종료되는 중입니다"));
             }
             state.latest_gen = gen;
-            state.incoming = Some(Incoming { gen, chunks: Vec::new(), early_exit: None });
+            state.incoming = Some(Incoming { gen, chunks: VecDeque::new(), bytes: 0, early_exit: None });
         }
         gen_slot.store(gen, Ordering::SeqCst);
         let on_data: Arc<dyn Fn(Vec<u8>) + Send + Sync> = {
@@ -948,21 +1109,25 @@ impl OpenWork {
                 return Err(Failure::plain("서버가 종료되는 중입니다"));
             }
             let incoming = state.incoming.take().filter(|incoming| incoming.gen == gen);
-            state.live = Some(Live { gen, handle: handle.clone(), tap: target.tap.clone(), watch_stop: None });
+            let tap_queue = Arc::new(TapQueue::default());
+            state.live = Some(Live { gen, handle: handle.clone(), tap: target.tap.clone(), tap_queue: tap_queue.clone(), watch_stop: None });
             state.opened = true;
             state.start_pending_since = if prompt.is_some() && !state.cli { Some((core.inner.clock)()) } else { None };
             state.size = wanted;
             state.chunks.clear();
             state.bytes = 0;
-            let mut fed = Vec::new();
             early_exit = incoming.as_ref().and_then(|incoming| incoming.early_exit);
+            let has_tap = target.tap.is_some();
             for chunk in incoming.into_iter().flat_map(|incoming| incoming.chunks) {
+                if has_tap {
+                    tap_queue.push(chunk.clone());
+                }
                 state.remember(chunk.clone());
-                state.emit(&TerminalMessage::Data(chunk.clone()));
-                fed.push(chunk);
+                state.emit(&TerminalMessage::Data(chunk));
             }
             if let Some(tap) = target.tap.clone() {
-                effects.push(move || fed.iter().for_each(|chunk| tap.feed(chunk)));
+                // 이 뒤에 온 출력은 같은 줄의 뒤에 선다(설치 때 쌓인 출력이 먼저 넘어간다)
+                effects.push(move || tap_queue.drain(&tap));
             }
             if let Some(code) = early_exit {
                 // 만드는 동안 이미 끝났다: 설치한 터미널을 곧바로 끝낸다(exit 뒤에 open을 말하지 않는다)
