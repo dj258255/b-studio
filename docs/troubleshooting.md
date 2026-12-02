@@ -10155,3 +10155,12 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 ## 445. 새 worktree에서 벡터 생성기가 돌지 않았다(#1594)
 - 새 worktree에는 `node_modules`와 napi 바이너리(`packages/sandbox/native/bstudio_node.node`)가 없었고, 생성기가 `@b-studio/sandbox`를 이름으로 불러 `crates/` 아래에서 풀리지 않았다(`ERR_MODULE_NOT_FOUND`).
 - 고침: 생성기는 다른 `gen-*`처럼 상대 경로(`../../../../packages/sandbox/src/index`)로 부른다. worktree에는 `pnpm install --offline --frozen-lockfile --ignore-scripts`로 의존성을 깔고, 같은 저장소의 다른 worktree에서 빌드해 둔 napi 바이너리(`.gitignore`된 파일)를 복사했다. 이 바이너리가 이 브랜치의 Rust와 같은 빌드인지는 확인하지 않았다(생성기는 `terminalHookResponse` 하나만 불러 쓴다).
+
+## 446. 관문 확인(`ping`)이 고쳐 쓴 훅 스크립트에도 닿았다고 답했고, 작업 폴더의 상태 줄 명령이 호스트에서 게이트 없이 실행됐다(#1595)
+
+- 증상: Node `probeHostGateway`(터미널을 열기 전 "관문에 닿는가")는 관문 폴더의 훅 스크립트를 디스크에서 다시 열어 `ping`으로 돌리고 종료 코드만 봤다. 스크립트를 `process.exit(0);`로 바꿔 쓰면 `true`였다. 또 `userStatusLineCommand`가 작업 폴더의 `.claude/settings.local.json`·`settings.json`의 `statusLine.command`를 읽어, 에이전트가 세션 중에 써 둔 명령이 다음 터미널 열기부터 b-studio 상태 줄을 거쳐 게이트 없이 호스트에서 실행됐다.
+- 원인: 근거(`ping`의 종료 코드)를 읽는 대상(디스크의 스크립트)이 쓴 그대로라는 확인이 없었고, 확인과 실행이 서로 다른 시점에 디스크를 열 수 있었다(AGENTS.md "게이트와 판정을 고칠 때"). 상태 줄은 에이전트가 쓸 수 있는 폴더를 실행 표면으로 읽었다.
+- 고침: `probeHostGateway`가 감시와 같은 `expected`(기억한 관문)를 받아 `checkHostGatewayConfig`로 쓴 그대로인지 먼저 보고, 다르거나 기억이 없거나 확인이 던지면 스크립트를 돌리지 않고 거짓이다. 돌리는 것은 확인에 쓴 기대 본문(`node --input-type=module -e <본문> b-studio-hook.mjs ping`, 현재 폴더는 관문 폴더, codex는 관문 루트)이다. `userStatusLineCommand`는 계정 폴더(없으면 `<home>/.claude`)의 `settings.json`만 읽고 `projectDir` 인자를 지웠다. Rust 쪽 같은 고침은 #1593(트러블슈팅 438·441)이다.
+- 고치기 전 실패: 임시 폴더의 가짜 관문 서버(200으로 답함)에 `b-studio-hook.mjs`를 `process.exit(0);`로 바꿔 쓰고 `probeHostGateway(dir)`를 부르면 `expected false, received true`였다(2026-12-02, 한 번 잰 값). 작업 폴더 상태 줄은 고치기 전 시험이 `userStatusLineCommand(undefined, home, project)`에서 `local-line`을 돌려받는 것을 기대값으로 적고 있었다.
+- 변이로 확인: 쓴 그대로인지 보는 줄을 지우면 고쳐 쓴 스크립트·권한·주소 파일·codex 시험 네 개가 실패한다. 확인에 쓴 본문 대신 디스크의 스크립트를 다시 열게 하면 "확인 직후 바뀐 스크립트" 시험(claude·codex)이 실패한다. `cwd`를 빼거나 codex의 `cwd`를 관문 폴더로 바꾸면 참이어야 할 시험이 실패한다. 확인이 던질 때 삼키고 계속하게 하면 해당 시험이, 기억이 없을 때 그냥 돌리게 하면 기억 없음 시험이 실패한다. 상태 줄이 작업 폴더 파일을 다시 읽게 하면 그 시험이 실패한다.
+- 한계: 주소 파일은 확인 뒤에도 디스크에서 읽는다. 확인 직후 주소 파일이 바뀌면 `ping`은 닿지 못해 거짓이 되거나 다른 주소로 갈 뿐이며, 이후 변조는 감시가 맡는다. commandcode·gemini·opencode는 훅 스크립트 자리가 claude와 같아 같은 갈래로 가짜 서버에만 시험했고, 진짜 CLI로 열어 보지 않았다.

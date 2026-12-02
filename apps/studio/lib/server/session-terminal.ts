@@ -428,7 +428,7 @@ const HOST_BACKEND: TerminalBackend = {
     } else {
       const found = await findHostCli(process.env, target.cli ?? 'claude');
       // 사용자의 Claude 상태 줄은 b-studio 상태 줄이 이어 부른다(#920). 읽기만 한다
-      const statusLine = found.kind === 'claude' ? await userStatusLineCommand(configDir, undefined, target.root) : undefined;
+      const statusLine = found.kind === 'claude' ? await userStatusLineCommand(configDir) : undefined;
       // Gemini는 사용자가 쓰던 로그인 방식만 읽어 우리 설정에 옮긴다(읽기만 한다). 없으면 CLI가 처음에 묻는다
       const geminiAuthType = found.kind === 'gemini' ? await geminiUserAuthType(process.env.HOME ?? process.env.USERPROFILE) : undefined;
       cli = { ...found, ...(configDir ? { configDir } : {}), ...(statusLine ? { statusLine } : {}), ...(geminiAuthType ? { geminiAuthType } : {}) };
@@ -494,7 +494,11 @@ const HOST_BACKEND: TerminalBackend = {
     }
   },
   remove: (sandboxId) => removeHostGatewayConfig(sandboxId),
-  reachable: (place) => probeHostGateway(place, process.execPath, hostGateways.get(place)?.cli.kind ?? 'claude'),
+  // 기억한 관문의 기대 파일로 쓴 그대로인지 먼저 본다(없으면 거짓). 감시가 쓰는 것과 같은 `expected`다(#1595)
+  reachable: (place) => {
+    const saved = hostGateways.get(place);
+    return probeHostGateway(place, saved?.expected, process.execPath, saved?.cli.kind ?? 'claude');
+  },
   unreachable: '이 컴퓨터에서 b-studio의 관문에 닿지 못합니다. 스튜디오를 다시 띄운 뒤 터미널을 다시 여세요',
   /**
    * 이 컴퓨터 방식에서는 CLI가 관문 파일을 고칠 수 있고, 셸에서 훅 없이 CLI를 직접 띄울 수 있다.

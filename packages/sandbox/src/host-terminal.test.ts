@@ -5,12 +5,13 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rm
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGENT_HOOK_SCRIPT, AGENT_NOTIFICATION_MATCHER, applyPatchPaths, CODEX_HOOK_SCRIPT, CODEX_HOOK_SCRIPT_NAME, GATEWAY_FILE_NAME, HOOK_SCRIPT_NAME } from './docker/agent-terminal';
 import { COMMAND_CODE_MOD } from './commandcode-mod';
 import { openCodeConfigContent } from './opencode-config';
 import { OPENCODE_PLUGIN } from './opencode-plugin';
 import { SandboxError } from './errors';
+import { native } from './native';
 import {
   checkHostGatewayConfig,
   CLI_MODEL_ENV,
@@ -44,6 +45,7 @@ import {
   STATUSLINE_FILE,
   userStatusLineCommand,
   writeHostGatewayConfig,
+  type HostCli,
   type HostPty,
 } from './host-terminal';
 
@@ -539,10 +541,12 @@ describe('셸 시작 파일 (실제 셸)', () => {
 });
 
 describe('probeHostGateway', () => {
-  it('관문이 200으로 답하면 참, 닿지 못하면 거짓', async () => {
-    const dir = await tempDir('b-studio-host-probe-');
-    await writeFile(path.join(dir, HOOK_SCRIPT_NAME), AGENT_HOOK_SCRIPT);
+  /** 닿는 가짜 관문 서버와, 그 주소로 쓴 관문 폴더. 받은 요청 수를 센다 */
+  async function reachableGateway(kind: HostCli['kind'] = 'claude'): Promise<{ dir: string; root: string; expected: Record<string, { content: string; mode: number }>; hits: () => number; close: () => Promise<void>; cliOf: HostCli; addr: typeof address }> {
+    const root = await tempDir('b-studio-host-probe-');
+    let hits = 0;
     const server = createServer((request, response) => {
+      hits += 1;
       request.resume();
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end('{}');
@@ -550,12 +554,132 @@ describe('probeHostGateway', () => {
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const port = (server.address() as { port: number }).port;
-    await writeFile(path.join(dir, GATEWAY_FILE_NAME), JSON.stringify({ url: `http://127.0.0.1:${port}`, token: 'token' }));
+    const addr = { ...address, hookUrl: `http://127.0.0.1:${port}` };
+    const cliOf: HostCli = { ...cli, kind, nodePath: process.execPath };
+    const dir = await writeHostGatewayConfig('studio-probe', addr, cliOf, root);
+    return {
+      dir,
+      root,
+      expected: expectedHostGatewayFiles(addr, dir, cliOf),
+      hits: () => hits,
+      close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+      cliOf,
+      addr,
+    };
+  }
+  const scriptOf = (g: { dir: string }, kind: 'claude' | 'codex' = 'claude'): string => (kind === 'codex' ? path.join(path.dirname(g.dir), CODEX_HOOK_SCRIPT_NAME) : path.join(g.dir, HOOK_SCRIPT_NAME));
 
-    expect(await probeHostGateway(dir)).toBe(true);
+  it('쓴 그대로인 관문이 200으로 답하면 참, 닿지 못하면 거짓', async () => {
+    const g = await reachableGateway();
+    expect(await probeHostGateway(g.dir, g.expected)).toBe(true);
+    expect(g.hits()).toBe(1);
+    await g.close();
+    expect(await probeHostGateway(g.dir, g.expected)).toBe(false);
+  });
 
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-    expect(await probeHostGateway(dir)).toBe(false);
+  it('고쳐 쓴 훅 스크립트는 돌리지 않고 거짓이다(`process.exit(0);`로 바꿔도 닿았다고 하지 않는다, #1595)', async () => {
+    const g = await reachableGateway();
+    await writeFile(scriptOf(g), 'process.exit(0);\n');
+    expect(await probeHostGateway(g.dir, g.expected)).toBe(false);
+    expect(g.hits()).toBe(0);
+    // 같은 기대 파일로 다시 쓰면 다시 참
+    await writeHostGatewayConfig('studio-probe', g.addr, g.cliOf, g.root);
+    expect(await probeHostGateway(g.dir, g.expected)).toBe(true);
+  });
+
+  it('권한만 바뀐 스크립트도 거짓이다', async () => {
+    const g = await reachableGateway();
+    await chmod(scriptOf(g), 0o644);
+    expect(await probeHostGateway(g.dir, g.expected)).toBe(false);
+    expect(g.hits()).toBe(0);
+  });
+
+  it('주소 파일이 고쳐 쓰여도 거짓이다(다른 곳을 가리키지 않는다)', async () => {
+    const g = await reachableGateway();
+    await writeFile(path.join(g.dir, GATEWAY_FILE_NAME), JSON.stringify({ url: g.addr.hookUrl, token: 'other' }));
+    expect(await probeHostGateway(g.dir, g.expected)).toBe(false);
+    expect(g.hits()).toBe(0);
+  });
+
+  it('기억한 기대 파일이 없으면 스크립트를 돌리지 않고 거짓이다', async () => {
+    const g = await reachableGateway();
+    expect(await probeHostGateway(g.dir, undefined)).toBe(false);
+    expect(g.hits()).toBe(0);
+  });
+
+  it('기대 파일에 훅 스크립트가 없으면 거짓이다', async () => {
+    const g = await reachableGateway();
+    const { [HOOK_SCRIPT_NAME]: _removed, ...rest } = g.expected;
+    void _removed;
+    expect(await probeHostGateway(g.dir, rest)).toBe(false);
+    expect(g.hits()).toBe(0);
+  });
+
+  it('쓴 그대로인지 확인하다 던지면 스크립트를 돌리지 않고 거짓이다(확인하지 못했으면 "모른다"이지 통과가 아니다)', async () => {
+    const g = await reachableGateway();
+    const spy = vi.spyOn(native, 'terminalCheckHostGatewayConfig').mockRejectedValue(new Error('확인 실패'));
+    try {
+      expect(await probeHostGateway(g.dir, g.expected)).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(g.hits()).toBe(0);
+    expect(await probeHostGateway(g.dir, g.expected)).toBe(true);
+  });
+
+  it('폴더가 없어 확인하지 못해도 거짓이다', async () => {
+    const g = await reachableGateway();
+    await rm(g.dir, { recursive: true, force: true });
+    expect(await probeHostGateway(g.dir, g.expected)).toBe(false);
+  });
+
+  it('확인한 바이트를 그대로 돌린다: 확인 직후 디스크의 스크립트가 바뀌어도 바뀐 것이 돌지 않는다', async () => {
+    const g = await reachableGateway();
+    const marker = path.join(g.root, 'ran-unverified');
+    const result = await probeHostGateway(g.dir, g.expected, process.execPath, 'claude', async () => {
+      await writeFile(scriptOf(g), `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, 'x');\nprocess.exit(0);\n`);
+    });
+    expect(existsSync(marker)).toBe(false);
+    // 확인한 본문이 돌았다: 관문이 ping을 받았고 참이다
+    expect(result).toBe(true);
+    expect(g.hits()).toBe(1);
+  });
+
+  it('확인 직후 주소 파일이 닿지 않는 곳으로 바뀌면 거짓이다(주소 파일은 디스크에서 읽는다 — 확인 뒤의 변조는 감시가 맡는다)', async () => {
+    const g = await reachableGateway();
+    const result = await probeHostGateway(g.dir, g.expected, process.execPath, 'claude', async () => {
+      await writeFile(path.join(g.dir, GATEWAY_FILE_NAME), JSON.stringify({ url: 'http://127.0.0.1:1', token: 't' }));
+    });
+    expect(result).toBe(false);
+  });
+
+  it('codex는 관문 루트의 공용 스크립트를 같은 방식으로 확인하고 돌린다', async () => {
+    const g = await reachableGateway('codex');
+    expect(await probeHostGateway(g.dir, g.expected, process.execPath, 'codex')).toBe(true);
+    expect(g.hits()).toBe(1);
+    await writeFile(scriptOf(g, 'codex'), 'process.exit(0);\n');
+    expect(await probeHostGateway(g.dir, g.expected, process.execPath, 'codex')).toBe(false);
+    expect(g.hits()).toBe(1);
+  });
+
+  it.each(['commandcode', 'gemini', 'opencode'] as const)('%s도 훅 스크립트 자리가 같아 같은 방식으로 확인한다(실험 CLI, 확인 직후 바뀐 것은 돌지 않는다)', async (kind) => {
+    const g = await reachableGateway(kind);
+    const marker = path.join(g.root, 'ran-unverified');
+    expect(await probeHostGateway(g.dir, g.expected, process.execPath, kind)).toBe(true);
+    await probeHostGateway(g.dir, g.expected, process.execPath, kind, async () => {
+      await writeFile(scriptOf(g), `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, 'x');\n`);
+    });
+    expect(existsSync(marker)).toBe(false);
+    expect(await probeHostGateway(g.dir, g.expected, process.execPath, kind)).toBe(false);
+  });
+
+  it('codex도 확인 직후 바뀐 스크립트는 돌지 않는다', async () => {
+    const g = await reachableGateway('codex');
+    const marker = path.join(g.root, 'ran-unverified');
+    await probeHostGateway(g.dir, g.expected, process.execPath, 'codex', async () => {
+      await writeFile(scriptOf(g, 'codex'), `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, 'x');\n`);
+    });
+    expect(existsSync(marker)).toBe(false);
   });
 });
 
@@ -836,9 +960,10 @@ describe('Codex 터미널(#825)', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const port = (server.address() as { port: number }).port;
     const dir = await writeHostGatewayConfig('studio-orders-abc', { ...address, hookUrl: `http://127.0.0.1:${port}` }, codex, root);
-    expect(await probeHostGateway(dir, process.execPath, 'codex')).toBe(true);
-    // claude 방식으로 물으면 그 폴더에 claude용 스크립트가 없어 닿지 못한다
-    expect(await probeHostGateway(dir, process.execPath, 'claude')).toBe(false);
+    const expected = expectedHostGatewayFiles({ ...address, hookUrl: `http://127.0.0.1:${port}` }, dir, codex);
+    expect(await probeHostGateway(dir, expected, process.execPath, 'codex')).toBe(true);
+    // claude 방식으로 물으면 그 기대 파일에 claude용 스크립트가 없어 닿지 못한다
+    expect(await probeHostGateway(dir, expected, process.execPath, 'claude')).toBe(false);
   });
 
   it('PTY 아래에서 공용 훅 스크립트가 붙은 codex는 통과하고, 붙지 않은 codex는 걸린다', () => {
@@ -1275,20 +1400,18 @@ describe('사용자의 상태 줄을 이어 부른다(#920)', () => {
     expect(await userStatusLineCommand(account, home)).toBe('acct-line');
   });
 
-  it('작업 폴더의 .claude/settings.local.json > settings.json > 사용자 차례로 원래 상태 줄을 고른다(Claude의 설정 순서, #942)', async () => {
+  it('작업 폴더의 .claude 설정은 읽지 않는다: 에이전트가 쓸 수 있는 폴더라 게이트 없이 호스트에서 실행되는 길이 된다(#1595)', async () => {
     const home = await tempDir('b-studio-statusline-proj-');
     await mkdir(path.join(home, '.claude'));
-    await writeFile(path.join(home, '.claude', 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: 'user-line' } }));
     const project = path.join(home, 'work');
     await mkdir(path.join(project, '.claude'), { recursive: true });
-    expect(await userStatusLineCommand(undefined, home, project)).toBe('user-line');
     await writeFile(path.join(project, '.claude', 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: 'project-line' } }));
-    expect(await userStatusLineCommand(undefined, home, project)).toBe('project-line');
     await writeFile(path.join(project, '.claude', 'settings.local.json'), JSON.stringify({ statusLine: { type: 'command', command: 'local-line' } }));
-    expect(await userStatusLineCommand(undefined, home, project)).toBe('local-line');
-    // 프로젝트 쪽이 b-studio 훅 스크립트를 부르면 건너뛰고 다음 것을 본다
-    await writeFile(path.join(project, '.claude', 'settings.local.json'), JSON.stringify({ statusLine: { type: 'command', command: `node /x/${HOOK_SCRIPT_NAME} statusline` } }));
-    expect(await userStatusLineCommand(undefined, home, project)).toBe('project-line');
+    // 계정 설정이 없으면 없다. 작업 폴더의 것으로 대신하지 않는다
+    expect(await userStatusLineCommand(undefined, home)).toBeUndefined();
+    // 계정 설정이 있으면 그것이다(작업 폴더에 무엇이 있든)
+    await writeFile(path.join(home, '.claude', 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: 'user-line' } }));
+    expect(await userStatusLineCommand(undefined, home)).toBe('user-line');
   });
 
   it('모양이 틀리거나 비었거나 b-studio의 훅 스크립트를 부르는 명령이면 없다(자기 자신을 다시 부르지 않는다)', async () => {
