@@ -4,9 +4,9 @@
 //! `allowCheckChangesNext` 지움 → 수명 코어 `run_stop`의 단계 순서(`STOP_STEPS`, 마지막에 저장) → 스냅샷.
 //!
 //! **단계마다 이 엔진에 대상이 있는가**(없는 단계는 빈 단계다. 근거는 코드에서 찾은 것이고 아래 `NO_TARGET`의 주석에 적었다):
-//! - 실제로 한다: `abort_log_follower`·`clear_usage_timer`(ready 뒤 감시를 끊고 끝나기를 기다린다, ADR-272), `dispose_terminal`(세션 터미널 방식의 백엔드 하나가 남긴 컨테이너·관문 설정을 지움, 열린 적이 없어도 늘 부른다), `destroy_sandbox`(compose down → 이미지 → 작업 폴더 → 복사본),
+//! - 실제로 한다: `abort_log_follower`·`clear_usage_timer`(ready 뒤 감시를 끊고 끝나기를 기다린다, ADR-272), `dispose_terminal`(열린 터미널을 닫고 표에서 지움(`TerminalCore::dispose_checked`) + 세션 터미널 방식의 백엔드 하나가 남긴 컨테이너·관문 설정을 지움, 열린 적이 없어도 늘 부른다), `close_gateway`(그 세션의 관문 서버 닫기, ADR-279), `destroy_sandbox`(compose down → 이미지 → 작업 폴더 → 복사본),
 //!   `mark_services_stopped`, `apply_status`(상태 거울과 `status` 이벤트, 점유 거울), `clear_sandbox_link`, `flush_persist`.
-//! - 빈 단계(이 엔진이 그 대상을 만들지 않는다): 위반(`pendingViolation`)·터미널 주의·터미널 실행·정체 감시·파일 감시·관문·미리보기 프록시.
+//! - 빈 단계(이 엔진이 그 대상을 만들지 않는다): 위반(`pendingViolation`)·터미널 주의·터미널 실행·정체 감시·파일 감시·미리보기 프록시.
 //!
 //! 이 Future가 버려지면: 멈추기는 따로 띄운 작업이라 요청이 끊겨도 끝까지 돈다(`begin_stop`이 `Started`를 돌려준 뒤에는 `await` 없이 작업을 띄운다: 멈추는 중으로 남지 않는다).
 //! 패닉하면: 단계마다 패닉을 잡아 그 단계의 실패로 센다. 던지는 단계면 멈추기가 그 오류로 끝나고(코어가 "멈추는 중"을 풀어 다시 멈출 수 있다) 삼키는 단계면 이어 간다.
@@ -35,10 +35,11 @@ use bstudio_session::status::BeginStop;
 use bstudio_session::store::TempName;
 
 use super::boot_run::{mirror_status, service_mut, LiveBoot};
-use super::cleanup::{iso_now, remove_container_backend, remove_host_backend, TerminalMode};
+use super::cleanup::{iso_now, remove_container_backend, remove_host_backend, CleanupConfig, TerminalMode};
 use super::create_run::CatchPanic;
 use super::sandbox_create::{destroy_created, SandboxConfig};
 use super::serve::{locked, EngineApp, Shared};
+use super::terminal_core::{BoxFut, OpenOptions, PtyHandle, TerminalBackend, TerminalTarget};
 
 /// 멈추기의 기다림 상한(기본값은 위 설명). 시험이 줄인다
 #[derive(Debug, Clone, Copy)]
@@ -72,14 +73,16 @@ pub(super) enum StopResult {
 /// - `clear_violation`: `pendingViolation`은 파일 감시가 담는다. 파일 감시를 켜지 않는다.
 /// - `clear_terminal_attention`·`settle_terminal_run`·`stop_stall_watch`: 터미널 실행·주의·정체 감시는 터미널 요청이 만든다. 이 엔진은 터미널 라우트를 옮기지 않았다(`Route::Other` 501).
 /// - `close_file_watcher`: 파일 감시는 옮기지 않았다(사람이 정했다). `abort_log_follower`·`clear_usage_timer`는 ADR-272가 실제 정리로 바꿨다(`watch_run`).
-/// - `close_gateway`: 관문은 터미널·만들기의 `start_gateway`가 연다. 이 엔진은 `start_gateway`를 빈 단계로 둔다(`create_run`).
+/// - (`close_gateway`는 빈 단계가 아니다: ADR-279가 `SessionGateways::close`를 이었다. 관문을 띄우는 길은 아직 없어 지금은 닫을 것이 없지만, 닫는 쪽은 먼저 잇는다)
 /// - `close_preview_proxies`: 미리보기 프록시는 요청이 열고, 이 엔진은 미리보기 관문을 열지 않는다(`create_run`이 그 설정을 거른다).
-const NO_TARGET: [&str; 7] = ["clear_violation", "clear_terminal_attention", "settle_terminal_run", "stop_stall_watch", "close_file_watcher", "close_gateway", "close_preview_proxies"];
+const NO_TARGET: [&str; 6] = ["clear_violation", "clear_terminal_attention", "settle_terminal_run", "stop_stall_watch", "close_file_watcher", "close_preview_proxies"];
 /// 실제로 하는 단계들(수명 코어의 단계 이름과 같다). `step`의 분기와 같아야 한다(아래 시험이 코어의 단계와 맞춰 본다)
 #[cfg(test)]
-const DONE_HERE: [&str; 7] = ["abort_log_follower", "clear_usage_timer", "dispose_terminal", "destroy_sandbox", "mark_services_stopped", "apply_status", "clear_sandbox_link"];
+const DONE_HERE: [&str; 8] = ["abort_log_follower", "clear_usage_timer", "dispose_terminal", "close_gateway", "destroy_sandbox", "mark_services_stopped", "apply_status", "clear_sandbox_link"];
 
 struct StopCtx {
+    /// 터미널·관문 표를 쥔다(`terminals`·`gateways`). 멈추는 동안만 사는 값이라 순환이 없다
+    app: Arc<EngineApp>,
     shared: Shared,
     id: String,
     boot: Arc<LiveBoot>,
@@ -107,6 +110,7 @@ impl StopCtx {
                 Ok(())
             }
             "dispose_terminal" => self.dispose_terminal().await,
+            "close_gateway" => self.close_gateway().await,
             "destroy_sandbox" => self.destroy_sandbox().await,
             "mark_services_stopped" => self.mark_services_stopped(),
             "apply_status" => self.apply_status(),
@@ -116,22 +120,21 @@ impl StopCtx {
         }
     }
 
-    /// `disposeSessionTerminal`: 터미널을 연 적이 없어도 지금 방식의 백엔드가 남긴 것을 지운다(`backend.remove(sandboxId).catch(() => {})`: 실패는 삼킨다).
-    /// 터미널 방식을 읽지 못하는 경우는 멈추기 전에 걸러 이 단계에는 오지 않는다
+    /// `disposeSessionTerminal`: 열고 있는 터미널이 있으면 끝나기를 기다린 뒤 닫고 표에서 지우고(`TerminalCore::dispose`), **터미널을 연 적이 없어도** 지금 방식의 백엔드가 남긴 것을 지운다
+    /// (`backend.remove(sandboxId).catch(() => {})`: 실패는 삼킨다). 터미널 방식을 읽지 못하는 경우는 멈추기 전에 걸러 이 단계에는 오지 않는다.
+    ///
+    /// 던지는 단계(Node의 `dispose_terminal`은 `Throw`)다: 터미널을 닫던 작업이 패닉해 끝나지 못했으면 `Err`로 멈추기가 500으로 끝난다(상태 코어가 "멈추는 중"을 풀어 다시 멈출 수 있다).
+    /// 터미널이 없으면 `dispose`는 아무것도 하지 않고 곧 돌아온다(여러 번·동시에 불려도 같다). 컨테이너·관문 설정을 지우는 일은 닫은 **뒤에** 상한 안에서 한다(Node와 같은 순서이고, 상한을 넘으면 자식을 죽인다).
+    /// 상한을 넘기면 로그만 남기고 이어 간다(삼키던 지우기의 기존 동작). 터미널을 닫는 작업은 따로 띄운 것이라 상한 뒤에도 끝까지 간다
     async fn dispose_terminal(&self) -> Result<(), String> {
-        let sandbox_id = self.boot.base().id.clone();
-        let cleanup = &self.config.cleanup;
-        let run = async {
-            match cleanup.terminal_mode {
-                Some(TerminalMode::Container) => remove_container_backend(cleanup, &sandbox_id).await,
-                Some(TerminalMode::Host) => remove_host_backend(cleanup, &sandbox_id).await,
-                None => {}
-            }
-        };
-        if tokio::time::timeout(self.limits.destroy_limit, run).await.is_err() {
-            eprintln!("[b-studio] 세션 {} 터미널 정리가 {}초 안에 끝나지 않아 멈추고 이어 갑니다", self.id, self.limits.destroy_limit.as_secs());
-        }
-        Ok(())
+        dispose_session_terminal(&self.app, &self.id, &self.boot.base().id, &self.config.cleanup, self.limits.destroy_limit).await
+    }
+
+    /// `closeSessionGateway(id)`: 그 세션의 관문(훅·도구 서버)을 닫는다. 띄우는 중이면 끝나기를 기다렸다가 닫는다. 이 뒤에 늦게 온 훅은 닿지 못한다.
+    /// 삼키는 단계(`Swallow`)다: 실패하거나 패닉해도 멈추기는 이어 간다. 관문이 없으면 아무 일도 없고 여러 번 불려도 같다.
+    /// 닫는 일은 따로 띄워 상한 뒤에도 끝까지 간다(띄우던 중이던 서버를 놓아 버리지 않는다). Node의 활동 기록 지우기(`clearActivityLog`)는 활동 기록을 만드는 훅이 이 엔진에 없어 대상이 없다
+    async fn close_gateway(&self) -> Result<(), String> {
+        close_session_gateway(&self.app, &self.id, self.limits.destroy_limit).await
     }
 
     /// `session.sandbox.destroy()`: 켜기가 취소를 듣고 끝나기를 상한까지 기다린 뒤 내린다. 끝나지 않았으면 내린 뒤 그 켜기가 끝나면 한 번 더 내린다
@@ -294,7 +297,7 @@ impl EngineApp {
                         snapshot.remove("allowCheckChangesNext");
                     }
                 }
-                let ctx = Arc::new(StopCtx { shared: shared.clone(), id: id.to_owned(), boot: boot.clone(), config, limits: self.stop_limits(), panic_step: self.take_stop_panic(), pending: self.pending_down() });
+                let ctx = Arc::new(StopCtx { app: self.clone(), shared: shared.clone(), id: id.to_owned(), boot: boot.clone(), config, limits: self.stop_limits(), panic_step: self.take_stop_panic(), pending: self.pending_down() });
                 let task = tokio::spawn(run_steps(ctx));
                 match task.await {
                     Ok(Ok(())) => snapshot_text().map_or(StopResult::NotLive, StopResult::Snapshot),
@@ -303,6 +306,90 @@ impl EngineApp {
                 }
             }
         }
+    }
+}
+
+/// `disposeSessionTerminal`(멈추기의 `dispose_terminal` 단계와 지우기가 쓴다): 열고 있는 터미널이 있으면 끝나기를 기다린 뒤 닫고 표에서 지우고(`TerminalCore::dispose_checked`),
+/// **터미널을 연 적이 없어도** 지금 방식의 백엔드가 남긴 것을 지운다(`backend.remove(sandboxId).catch(() => {})`: 실패는 삼킨다).
+///
+/// 터미널을 닫던 작업이 패닉해 끝나지 못했으면 `Err`다(멈추기는 던지는 단계라 500으로 끝나고 다시 멈출 수 있다). 터미널이 없으면 아무것도 하지 않고 곧 돌아온다(여러 번·동시에 불려도 같다).
+/// 컨테이너·관문 설정을 지우는 일은 닫은 **뒤에** 상한 안에서 한다(Node와 같은 순서이고, 상한을 넘으면 자식을 죽인다). 상한을 넘기면 로그만 남기고 `Ok`다(삼키던 지우기의 기존 동작).
+/// 터미널을 닫는 작업은 따로 띄운 것이라 상한 뒤에도 끝까지 간다
+async fn dispose_session_terminal(app: &Arc<EngineApp>, id: &str, sandbox_id: &str, cleanup: &CleanupConfig, limit: Duration) -> Result<(), String> {
+    let closing = app.terminals().dispose_checked(id, sandbox_id, Arc::new(DisposeOnly));
+    let run = async {
+        closing.await?;
+        match cleanup.terminal_mode {
+            Some(TerminalMode::Container) => remove_container_backend(cleanup, sandbox_id).await,
+            Some(TerminalMode::Host) => remove_host_backend(cleanup, sandbox_id).await,
+            None => {}
+        }
+        Ok::<(), String>(())
+    };
+    match tokio::time::timeout(limit, run).await {
+        Err(_) => {
+            eprintln!("[b-studio] 세션 {id} 터미널 정리가 {}초 안에 끝나지 않아 멈추고 이어 갑니다", limit.as_secs());
+            Ok(())
+        }
+        Ok(result) => result,
+    }
+}
+
+/// `closeSessionGateway(id)`: 관문을 따로 띄운 작업으로 닫고 상한까지 기다린다. 상한을 넘기거나 작업이 멈추면 `Err`(부르는 쪽이 정한다), 닫는 일은 이어서 한다
+async fn close_session_gateway(app: &Arc<EngineApp>, id: &str, limit: Duration) -> Result<(), String> {
+    let (app, id) = (app.clone(), id.to_owned());
+    let closing = tokio::spawn(async move { app.gateways().close(&id).await });
+    match tokio::time::timeout(limit, closing).await {
+        Err(_) => Err(format!("관문을 {}초 안에 닫지 못했습니다(닫는 일은 이어서 합니다)", limit.as_secs())),
+        Ok(Err(_)) => Err("관문을 닫던 작업이 중간에 멈췄습니다".to_owned()),
+        Ok(Ok(())) => Ok(()),
+    }
+}
+
+impl EngineApp {
+    /// 지우기가 쓴다(ADR-279): 표에서 뺀 세션의 터미널과 관문을 닫는다. Node의 `deleteSession`은 이 정리를 직접 하지 않는다(멈춘 세션은 멈출 때 했고, 켜지 않은 idle 세션에 터미널이 열려 있으면 PTY와 관문이 남는다).
+    /// 이 엔진은 남기지 않는다. 이미 표에서 뺀 뒤라 실패해도 지우기는 이어 가고 로그만 남긴다. 순서는 멈추기와 같다(터미널 → 관문)
+    pub(super) async fn close_terminal_for_delete(self: &Arc<Self>, id: &str, sandbox_id: &str) {
+        let limit = self.stop_limits().destroy_limit;
+        match self.sandbox_config() {
+            Ok(config) => {
+                if let Err(reason) = dispose_session_terminal(self, id, sandbox_id, &config.cleanup, limit).await {
+                    eprintln!("[b-studio] 지우는 세션 {id}의 터미널을 닫지 못했습니다: {reason}");
+                }
+            }
+            Err(reason) => {
+                // 정리 설정을 읽지 못해도 터미널은 닫는다(백엔드가 남긴 파일은 모른다)
+                eprintln!("[b-studio] 지우는 세션 {id}의 터미널 설정을 읽지 못해 백엔드가 남긴 것은 지우지 못합니다: {reason}");
+                if self.terminals().dispose_checked(id, sandbox_id, Arc::new(DisposeOnly)).await.is_err() {
+                    eprintln!("[b-studio] 지우는 세션 {id}의 터미널을 닫지 못했습니다");
+                }
+            }
+        }
+        if let Err(reason) = close_session_gateway(self, id, limit).await {
+            eprintln!("[b-studio] 지우는 세션 {id}의 관문을 닫지 못했습니다: {reason}");
+        }
+    }
+}
+
+/// 멈추기의 터미널 정리가 `TerminalCore::dispose`에 넘기는 백엔드: 닫은 뒤의 `remove`를 하지 않는다(컨테이너·관문 설정 지우기는 `dispose_terminal`이 상한을 걸어 따로 한다).
+/// 다른 일은 시키지 않는 값이라 만들기·열기는 거절한다
+struct DisposeOnly;
+
+impl TerminalBackend for DisposeOnly {
+    fn prepare<'a>(&'a self, _target: &'a TerminalTarget, _gateway: Option<&'a str>) -> BoxFut<'a, Result<String, String>> {
+        Box::pin(async { Err("정리만 하는 백엔드입니다".to_owned()) })
+    }
+    fn open<'a>(&'a self, _place: &'a str, _options: OpenOptions) -> BoxFut<'a, Result<Arc<dyn PtyHandle>, String>> {
+        Box::pin(async { Err("정리만 하는 백엔드입니다".to_owned()) })
+    }
+    fn remove<'a>(&'a self, _sandbox_id: &'a str) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn reachable<'a>(&'a self, _place: &'a str) -> BoxFut<'a, bool> {
+        Box::pin(async { false })
+    }
+    fn unreachable_message(&self) -> String {
+        "정리만 하는 백엔드입니다".to_owned()
     }
 }
 

@@ -437,6 +437,7 @@ async fn 스냅샷과_저장_파일_본문이_진짜_ts와_같다() {
             origin_url: git.get("originUrl").and_then(Value::as_str).map(str::to_owned),
         });
         let bytes = persisted_session_bytes(&PersistedInput {
+            terminal_conversation: None,
             snapshot: &snapshot,
             saved_at: text(fixed, "savedAt"),
             pid: fixed["pid"].as_u64().unwrap() as u32,

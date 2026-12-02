@@ -607,8 +607,10 @@ fn to_value(value: &Value) -> Result<JsValue, ReadFailure> {
     parse_encoded(&value.to_string()).map_err(|_| ReadFailure::Unknown("값을 JS 값으로 읽지 못했습니다".to_owned()))
 }
 
-/// 저장 파일 본문의 입력(`persistedBody(session)`). 새 세션이라 `agentLedger`·`terminalConversation`·`keptAgentChanges`·`gatedCheckpoints`는 없다
+/// 저장 파일 본문의 입력(`persistedBody(session)`). 새 세션이라 `agentLedger`·`keptAgentChanges`·`gatedCheckpoints`는 없다. `terminalConversation`은 훅이 기억한 뒤에만 있다(ADR-279)
 pub struct PersistedInput<'a> {
+    /// 세션 터미널의 CLI 대화(CLI 종류, 대화 id). 없으면 키를 적지 않는다
+    pub terminal_conversation: Option<(&'a str, &'a str)>,
     pub snapshot: &'a JsValue,
     /// `session.updatedAt`(ISO 글자)
     pub saved_at: &'a str,
@@ -632,6 +634,10 @@ pub fn persisted_session_bytes_with(input: &PersistedInput<'_>, record: &Session
     for (text, what) in [(input.saved_at, "저장 시각"), (input.sandbox_id, "샌드박스 id"), (input.provider, "제공자"), (input.preview_token, "미리보기 토큰")] {
         check_text(text, what)?;
     }
+    if let Some((cli, id)) = input.terminal_conversation {
+        check_text(cli, "대화의 CLI 종류")?;
+        check_text(id, "대화 id")?;
+    }
     let head = object(vec![
         ("version", Some(JsValue::Num(1.0))),
         ("savedAt", Some(JsValue::str(input.saved_at))),
@@ -641,6 +647,8 @@ pub fn persisted_session_bytes_with(input: &PersistedInput<'_>, record: &Session
     let tail = object(vec![
         ("demoIndex", Some(JsValue::Num(0.0))),
         ("sourceDirtyFiles", Some(JsValue::Num(input.source_dirty_files as f64))),
+        // `agentLedger` 다음, `sandbox` 앞(`persistedBody`의 키 순서)
+        ("terminalConversation", input.terminal_conversation.map(|(cli, id)| object(vec![("cli", Some(JsValue::str(cli))), ("id", Some(JsValue::str(id)))]))),
         ("sandbox", Some(object(vec![("id", Some(JsValue::str(input.sandbox_id))), ("provider", Some(JsValue::str(input.provider)))]))),
         ("previewToken", Some(JsValue::str(input.preview_token))),
         ("git", input.git.map(GitMemory::to_value)),

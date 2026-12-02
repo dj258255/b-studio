@@ -22,6 +22,7 @@
 //! - `terminal_gateway`: 세션마다 훅 서버·도구 서버를 띄우고 닫는 모듈과 훅 라우트·처리기 trait. 처리기가 없거나 실패하면 막는다. 어디에도 잇지 않았다(ADR-275)
 //! - `terminal_host`·`terminal_watch`: 이 컴퓨터 방식 터미널 백엔드의 준비(ADR-274)와 감시(관문 파일 검사·복구, 훅 없이 뜬 CLI 찾기, ADR-277). 어디에도 잇지 않았다
 //! - `terminal_route`: 세션 터미널 라우트(`GET /api/sessions/:id/terminal`·`GET /api/terminals/stream`·`POST /api/sessions/:id/terminal`). 거절 갈래·구독·입력·크기·닫기를 잇고 열기의 성공 길은 501(ADR-278)
+//! - `terminal_hooks`: 관문의 훅 처리기 중 판정과 무관한 것(안내 글·CLI 떴다 표시·대화 id 기억·CLI 끝). 어디에도 잇지 않았다(열기를 켜는 조각이 `EngineApp::terminal_handlers`로 만든다, ADR-279)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
@@ -45,6 +46,7 @@ pub mod snapshot;
 pub mod stop_run;
 pub mod table;
 pub mod terminal_core;
+pub mod terminal_hooks;
 pub mod terminal_host;
 pub mod terminal_gateway;
 pub mod terminal_route;

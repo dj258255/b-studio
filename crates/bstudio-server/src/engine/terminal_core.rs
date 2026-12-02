@@ -855,6 +855,15 @@ impl TerminalCore {
     /// 닫기·표 지우기·`removed` 표시는 표와 칸 잠금을 함께 쥔 한 번에 한다: 기다린 뒤에 새 열기가 시작됐으면 지우지 않고 그 열기도 기다린다
     /// (지운 칸에 PTY가 남지 않는다). 지운 뒤에 시작한 열기는 새 칸을 쓴다
     pub fn dispose(&self, session: &str, sandbox_id: &str, backend: Arc<dyn TerminalBackend>) -> BoxFut<'static, ()> {
+        let checked = self.dispose_checked(session, sandbox_id, backend);
+        Box::pin(async move {
+            let _ = checked.await;
+        })
+    }
+
+    /// `dispose`와 같되 정리하던 작업이 패닉해 끝나지 못했으면 `Err`를 돌려준다(멈추기의 "터미널 정리" 단계가 던지는 단계라, 정리가 끝나지 않았는데 끝났다고 하지 않게 한다, ADR-279).
+    /// 호출하는 순간 작업을 띄운다(돌려준 Future를 기다리지 않아도 간다)
+    pub fn dispose_checked(&self, session: &str, sandbox_id: &str, backend: Arc<dyn TerminalBackend>) -> BoxFut<'static, Result<(), String>> {
         let core = self.clone();
         let session = session.to_string();
         let sandbox_id = sandbox_id.to_string();
@@ -897,9 +906,7 @@ impl TerminalCore {
             }
             let _ = backend.remove(&sandbox_id).await;
         });
-        Box::pin(async move {
-            let _ = handle.await;
-        })
+        Box::pin(async move { handle.await.map_err(|_| "세션 터미널을 닫던 작업이 중간에 멈췄습니다".to_owned()) })
     }
 
     /// 서버가 끝날 때(종료 신호) 살아 있는 PTY를 모두 닫는다. 기다리지 않는다(여는 중인 것은 열리는 즉시 닫힌다). 닫은 개수를 돌려준다.

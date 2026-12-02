@@ -1,0 +1,318 @@
+//! 세션 관문의 훅 처리기 중 **판정과 무관한 것**(ADR-279, #1606, T6): 대화가 시작될 때 주는 안내 글과 "CLI가 떴다" 표시(`note`), CLI 대화 id 기억(`conversation`), CLI가 끝났다(`session_end`).
+//! `apps/studio/lib/server/sessions.ts`의 `terminalGatewayHandlers`(`note`·`conversation`·`sessionEnd`), `terminalGatewayNote`(`packages/agent/src/gateway-tools.ts`), `noteTerminalConversation`, `terminalCliEnded`를 옮겼다.
+//! **어디에도 잇지 않았다**: 관문을 띄우는 것은 터미널 열기의 성공 길이고 그 길은 아직 501이다(ADR-278). 열기를 켜는 조각이 `EngineApp::terminal_handlers(id)`로 처리기를 만들어
+//! `start_with_handlers(|| handlers, host)`에 넘긴다. 시험만 이 처리기를 부른다.
+//!
+//! 이 모듈은 **막는 쪽**이다. 처리기가 틀리게 "됐다"고 하면 열린 실행이 닫히지 않은 채 CLI가 끝난 것이 통과가 된다. 그래서
+//! - 이 엔진이 닫을 수 없는 일(열린 터미널 실행을 닫기, 실험 CLI의 reload·dispose 갈래)은 통과로 처리하지 않고 `Err`다(훅 서버가 5xx로 답한다. 훅은 판정이 아니라 통지라 CLI는 막히지 않는다).
+//! - 세션을 모르거나 멈췄거나 이 서버에서 터미널을 쓸 수 없으면 `Err`다(Node의 `terminalSession`이 던지는 자리).
+//! - 모르는 입력(프로젝트 값의 모양)은 안내 글을 지어 내지 않고 `Err`다.
+//!
+//! 이 모듈의 판정마다 막는 쪽/여는 쪽: 모두 **막는 쪽**이다(세션·허용 검사는 거부, 열린 실행 검사는 거부, 대화 id 모양 검사는 거부 목록). 여는 쪽(허용 목록)은 없다.
+//!
+//! 갈래별 Node 대응(`session_end`): 아래 `SESSION_END_BRANCHES`가 이 표를 시험이 읽을 수 있는 값으로 둔다.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use bstudio_guard::js_json::{object, JsValue};
+use bstudio_session::store::TempName;
+use bstudio_session::terminal::gateway::is_resumable_conversation;
+
+use super::boot_run::LiveBoot;
+use super::cleanup::iso_now;
+use super::create::{self, TerminalMode};
+use super::mutate::STOPPED;
+use super::serve::{experimental_enabled, locked, EngineApp, Shared, State, NOT_FOUND};
+use super::terminal_core::{BoxFut, TerminalCore};
+use super::terminal_gateway::{GatewayHandlers, HookInput};
+use crate::auth::Env;
+
+/// 안내 글의 도구 이름 앞머리(`mcp__<서버 이름>__`). Node의 `SERVER`
+const SERVER: &str = "b-studio";
+
+/// 멈춘 세션(`terminalSession`의 409)
+const STOPPED_SESSION: &str = "멈춘 세션입니다";
+
+/// `session_end`의 갈래와 Node가 하는 일(시험이 이 목록을 읽어 갈래마다 한 번씩 부른다)
+pub const SESSION_END_BRANCHES: [(&str, &str); 5] = [
+    ("reload + commandcode(실험)", "Node: mod 다시 불러오기 시계만 켜고 CLI 표시는 그대로(`noteModReloading`). 이 엔진: 시계가 없어 같은 일을 못 하므로 Err"),
+    ("dispose + opencode(실험)", "Node: CLI 표시만 내리고 열린 실행은 닫지 않음. 이 엔진: 같은 일을 확인하지 않아 Err(표시도 내리지 않는다)"),
+    ("열린 터미널 실행이 있음", "Node: 검사 중이면 미루고 아니면 실패·취소로 닫아 되돌림(`abandonTerminalRun`). 이 엔진: 닫는 길이 없어 CLI 표시만 내리고 Err"),
+    ("열린 실행이 없음", "Node: CLI 표시를 내리고 사람 기다림 표시를 지움(`noteSessionTerminalCli(false)` + `clearTerminalAttention`), 할 일 없음. 이 엔진: 같다"),
+    ("세션이 멈췄거나 없음", "Node: CLI 표시를 내린 뒤 `terminalSession`이 던진다. 이 엔진: CLI 표시를 내린 뒤 Err"),
+];
+
+// ───────────────────────── 안내 글 ─────────────────────────
+
+/// `terminalGatewayNote(project, mode)`(`packages/agent/src/gateway-tools.ts`). 훅의 덧붙임으로 들어가는 안내 글이다.
+/// 서비스 이름은 `project.managed`의 이름들이고, 도구 이름은 `gatewayToolSpecs(project)`(= `buildTools(project)` 중 샌드박스 도구)의 순서 그대로다:
+/// 기본 다섯 개 뒤에 등록한 외부 API가 있으면 `call_external_api`, 계약을 내는 서비스가 있으면 `get_contract`.
+/// 프로젝트 값의 모양이 Node가 읽는 모양이 아니면(Node는 거기서 던진다) 글을 지어 내지 않고 `Err`다
+pub fn terminal_gateway_note(project: &JsValue, host: bool) -> Result<String, String> {
+    let Some(JsValue::Arr(managed)) = project.prop("managed") else { return Err("프로젝트 값의 managed를 읽지 못했습니다".to_owned()) };
+    let mut services: Vec<&str> = Vec::with_capacity(managed.len());
+    let mut has_contract = false;
+    for entry in managed {
+        // `[name, service]` 꼴이어야 Node의 구조 분해와 `service.contract` 읽기가 던지지 않는다
+        let JsValue::Arr(pair) = entry else { return Err("managed 항목이 [이름, 서비스] 꼴이 아닙니다".to_owned()) };
+        let (Some(JsValue::Str(name)), Some(service)) = (pair.first(), pair.get(1)) else { return Err("managed 항목이 [이름, 서비스] 꼴이 아닙니다".to_owned()) };
+        if matches!(service, JsValue::Null) {
+            return Err("managed 항목의 서비스가 비어 있습니다".to_owned());
+        }
+        services.push(name);
+        if service.prop("contract").is_some_and(JsValue::truthy) {
+            has_contract = true;
+        }
+    }
+    let externals = match project.prop("external") {
+        None | Some(JsValue::Null) => 0,
+        Some(JsValue::Arr(entries)) => {
+            if entries.iter().any(|entry| !matches!(entry, JsValue::Arr(_))) {
+                return Err("external 항목이 [이름, 서비스] 꼴이 아닙니다".to_owned());
+            }
+            entries.len()
+        }
+        Some(_) => return Err("프로젝트 값의 external이 배열이 아닙니다".to_owned()),
+    };
+    let mut names = vec!["run_in_service", "restart_service", "service_logs", "service_stats", "http_request"];
+    if externals > 0 {
+        names.push("call_external_api");
+    }
+    if has_contract {
+        names.push("get_contract");
+    }
+    let tools = names.iter().map(|name| format!("mcp__{SERVER}__{name}")).collect::<Vec<_>>().join(", ");
+    let joined = services.join(", ");
+    let listed = if joined.is_empty() { "없음" } else { joined.as_str() };
+    let lines: Vec<String> = if host {
+        vec![
+            "# b-studio".to_owned(),
+            format!("이 작업 폴더는 b-studio 세션의 작업 복사본이고, 이 CLI는 이 컴퓨터에서 돈다. 프로젝트의 서비스({listed})는 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다."),
+            format!("빌드·테스트·서버 명령은 mcp__{SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다(검증 게이트가 보는 환경이 그쪽이다). 쓸 수 있는 b-studio 도구: {tools}."),
+            "커밋하지 않는다. git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 b-studio가 검증을 통과시켜 남긴다.".to_owned(),
+            "작업 폴더 밖의 파일을 바꾸지 않는다.".to_owned(),
+            "검증이 실패하면 결과가 \"Stop hook feedback\"으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다.".to_owned(),
+            "끝내 통과하지 못하면 b-studio가 이번 요청의 변경을 되돌린다(기록에서 되살릴 수 있다).".to_owned(),
+            "사용자에게 보이는 글은 한국어로 쓴다.".to_owned(),
+        ]
+    } else {
+        vec![
+            "# b-studio".to_owned(),
+            format!("이 작업 폴더는 b-studio 세션의 작업 복사본이다. 프로젝트의 서비스({listed})는 이 컨테이너가 아니라 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다."),
+            format!("이 컨테이너에는 프로젝트의 런타임과 의존성이 없다. 빌드·테스트·서버 명령은 여기의 셸이 아니라 mcp__{SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다. 쓸 수 있는 b-studio 도구: {tools}."),
+            ".git은 읽기 전용이다. 커밋하지 않는다. 턴을 끝내면 b-studio가 검증 게이트(서비스 재시작, API 계약, 선언한 확인)를 돌리고, 통과하면 체크포인트(커밋)를 남긴다.".to_owned(),
+            "검증이 실패하면 결과가 \"Stop hook feedback\"으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다.".to_owned(),
+            "끝내 통과하지 못하면 b-studio가 이번 요청의 변경을 되돌린다(보관본은 남는다). 되돌렸다는 알림을 받으면 파일을 다시 읽는다.".to_owned(),
+            "사용자에게 보이는 글은 한국어로 쓴다.".to_owned(),
+        ]
+    };
+    Ok(lines.join("\n"))
+}
+
+/// `terminalCliKind(session)`: 세션 터미널에서 띄울 CLI 이름. 컨테이너 방식은 claude와 codex뿐이고, 이 컴퓨터 방식의 실험 CLI는 실험 스위치가 켜졌을 때만이다(아니면 claude다)
+pub fn terminal_cli_kind(env: &Env, mode: TerminalMode, backend: &str) -> &'static str {
+    if mode != TerminalMode::Host {
+        return if backend == "codex" { "codex" } else { "claude" };
+    }
+    match backend {
+        "codex" => "codex",
+        "commandcode" if experimental_enabled(env) => "commandcode",
+        "opencode" if experimental_enabled(env) => "opencode",
+        "gemini" if experimental_enabled(env) => "gemini",
+        _ => "claude",
+    }
+}
+
+/// Node가 CLI 표시나 시계만 만지고 열린 실행을 닫지 않는 실험 CLI의 끝 갈래인가(commandcode의 reload, opencode의 dispose)
+fn experimental_end(reason: Option<&str>, kind: &str) -> bool {
+    (reason == Some("reload") && kind == "commandcode") || (reason == Some("dispose") && kind == "opencode")
+}
+
+// ───────────────────────── 처리기 ─────────────────────────
+
+/// 처리기가 읽는 세션 한 장면(`terminalSession(id)`을 지난 것)
+struct Live {
+    boot: Arc<LiveBoot>,
+    mode: TerminalMode,
+    backend: String,
+}
+
+/// 세션 하나의 훅 처리기. 세션은 부를 때마다 id로 찾는다(Node가 `terminalSession(id)`로 매번 찾는 것과 같다)
+pub struct TerminalHooks {
+    id: String,
+    shared: Shared,
+    terminals: TerminalCore,
+    env: Env,
+    /// 대화 id를 저장하려고 띄운 쓰기들(시험이 끝을 기다린다)
+    persists: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+}
+
+impl TerminalHooks {
+    pub(super) fn new(shared: Shared, terminals: TerminalCore, env: Env, id: &str) -> Self {
+        TerminalHooks { id: id.to_owned(), shared, terminals, env, persists: Mutex::new(Vec::new()) }
+    }
+
+    /// `terminalSession(id)`: 이 서버에서 터미널을 쓸 수 있고(403), 세션이 있고(404·보관 409), 멈추지 않았다(409). 세션의 켜기 값이 없으면(만드는 중) 모른다
+    fn session(&self) -> Result<Live, String> {
+        let terminal = create::resolve_terminal(&self.env);
+        if !terminal.allowed {
+            return Err(create::terminal_closed_message(&self.env));
+        }
+        let mode = terminal.mode.unwrap_or(TerminalMode::Host);
+        let table = locked(&self.shared);
+        let Some(entry) = table.get(&self.id) else { return Err(NOT_FOUND.to_owned()) };
+        if !entry.is_created_here() {
+            return Err(STOPPED.to_owned());
+        }
+        let Some(boot) = entry.live_boot() else { return Err("이 프로세스가 만드는 중인 세션이라 훅을 처리할 수 없습니다".to_owned()) };
+        let Some(view) = entry.view() else { return Err("세션 스냅샷을 읽지 못했습니다".to_owned()) };
+        if boot.is_cancelled() || view.status_text() == "stopped" {
+            return Err(STOPPED_SESSION.to_owned());
+        }
+        let backend = view.backend().and_then(JsValue::as_str).unwrap_or("").to_owned();
+        Ok(Live { boot, mode, backend })
+    }
+
+    /// `clearTerminalAttention(session)`: 사람을 기다린다는 표시가 있으면 지우고 알린다(CLI가 끝났으면 기다릴 일도 없다)
+    fn clear_attention(&self) {
+        let mut table = locked(&self.shared);
+        let Some(entry) = table.entry_mut(&self.id) else { return };
+        if !entry.snapshot().prop("terminalAttention").is_some_and(JsValue::truthy) {
+            return;
+        }
+        if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
+            snapshot.remove("terminalAttention");
+        }
+        let at = iso_now();
+        let event = object(vec![("type", Some(JsValue::str("terminal_attention"))), ("at", Some(JsValue::str(&at)))]);
+        if let Err(reason) = entry.emit_event(&event, at) {
+            eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
+        }
+    }
+
+    /// 저장 쓰기가 모두 끝나기를 기다린다(시험이 쓴다)
+    pub async fn settle(&self) {
+        let handles: Vec<_> = self.persists.lock().unwrap_or_else(PoisonError::into_inner).drain(..).collect();
+        for handle in handles {
+            let _ = handle.await;
+        }
+    }
+
+    fn persist_later(&self, boot: Arc<LiveBoot>) {
+        let (shared, id) = (self.shared.clone(), self.id.clone());
+        let work = move || {
+            // Node는 저장을 예약하고(500ms 모음) 실패해도 세션을 계속한다. 이 엔진은 바로 쓴다. 실패는 서버 로그에 남긴다
+            if let Err(reason) = boot.persist_now(&shared, &id, TempName::Random) {
+                eprintln!("[b-studio] 세션 {id}의 CLI 대화를 저장하지 못했습니다: {reason}");
+            }
+        };
+        let mut pending = self.persists.lock().unwrap_or_else(PoisonError::into_inner);
+        pending.retain(|handle| !handle.is_finished());
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => pending.push(runtime.spawn_blocking(work)),
+            // 실행 환경 밖에서 불렸다(시험의 동기 호출): 바로 쓴다
+            Err(_) => work(),
+        }
+    }
+}
+
+impl GatewayHandlers for TerminalHooks {
+    /// SessionStart: 안내 글을 주고 CLI가 떴다고 표시한다(화면은 그때부터 다른 패널의 글을 터미널에 붙여 넣는다).
+    /// `noteModStarted`(Command Code mod가 불러와졌다는 신호로 시계를 세운다)는 옮기지 않았다: 시계를 거는 것은 실험 CLI를 여는 길이고 이 엔진은 그 길을 열지 않는다
+    fn note(&self) -> BoxFut<'_, Result<Option<String>, String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            let note = terminal_gateway_note(live.boot.project(), live.mode == TerminalMode::Host)?;
+            self.terminals.note_cli(&self.id, true);
+            Ok(Some(note))
+        })
+    }
+
+    /// SessionEnd. 갈래는 `SESSION_END_BRANCHES`
+    fn session_end<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(async move {
+            let reason = input.prop("reason").and_then(JsValue::as_str);
+            // 실험 CLI의 갈래: Node는 CLI 표시나 시계만 만지고 열린 실행을 닫지 않는다. 이 엔진은 그 일을 옮기지 않았으므로 통과로 처리하지 않는다.
+            // (Node는 이 판정에서 `terminalSession`을 부르므로 세션 오류가 먼저다)
+            if matches!(reason, Some("reload" | "dispose")) {
+                let live = self.session()?;
+                let kind = terminal_cli_kind(&self.env, live.mode, &live.backend);
+                if experimental_end(reason, kind) {
+                    return Err(format!("{kind} CLI의 {} 갈래는 이 엔진이 옮기지 않았습니다", reason.unwrap_or("")));
+                }
+            }
+            // CLI는 끝났다. 뒤에서 무엇이 실패하든 표시는 내린다(Node도 `terminalCliEnded` 앞에서 내린다)
+            self.terminals.note_cli(&self.id, false);
+            let live = self.session()?;
+            self.clear_attention();
+            // 열린 실행이 있으면 닫아야 한다(검사 중이면 미루고, 아니면 되돌린다). 이 엔진에는 터미널 실행을 닫는 길이 없다: 통과로 처리하지 않는다.
+            // 점유가 실행이면(어느 단계든) 열렸다고 본다. 모르는 쪽(열렸다)으로 기운다
+            if live.boot.state().claim_view().kind.as_deref() == Some("run") {
+                return Err("열린 터미널 실행이 있어 CLI 종료로 닫아야 하지만 이 엔진은 그 실행을 닫는 길을 옮기지 않았습니다".to_owned());
+            }
+            Ok(())
+        })
+    }
+
+    /// 훅 입력에 실린 CLI 대화 id를 기억한다. 꼴이 맞는 것만 받고(옵션처럼 보이는 값·셸 글자는 버린다), 바뀌었을 때만 저장한다. 판정에는 쓰지 않는다
+    fn conversation(&self, id: &str) {
+        if !is_resumable_conversation(id) {
+            return;
+        }
+        // 세션이 없거나 멈췄으면 기억하지 않는다(Node는 `terminalSession`이 던진다)
+        let Ok(live) = self.session() else { return };
+        // 자체 CLI(api 백엔드의 이 컴퓨터 방식)의 대화는 이어 붙이지 않으므로 기억하지 않는다. 컨테이너 방식의 api는 터미널을 열지 못하는 조합이다(모델 프록시 설정을 이 엔진은 모른다): 기억하지 않는다
+        if live.backend == "api" {
+            return;
+        }
+        let cli = terminal_cli_kind(&self.env, live.mode, &live.backend);
+        if live.boot.note_terminal_conversation(cli, id) {
+            self.persist_later(live.boot);
+        }
+    }
+}
+
+impl EngineApp {
+    /// 세션 하나의 관문 처리기. 터미널 열기를 켜는 조각이 `start_with_handlers(|| handlers, host)`에 넘긴다(ADR-279). 세션 표를 읽지 못하는 서버는 처리기를 만들지 않는다
+    pub async fn terminal_handlers(&self, id: &str) -> Result<Arc<TerminalHooks>, String> {
+        let shared = match &*self.state().await {
+            State::Ready(shared) => shared.clone(),
+            State::Refused(reason) => return Err(reason.clone()),
+        };
+        Ok(Arc::new(TerminalHooks::new(shared, self.terminals().clone(), self.env().clone(), id)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 실험_cli의_끝_갈래는_정확히_둘이다() {
+        assert!(experimental_end(Some("reload"), "commandcode"));
+        assert!(experimental_end(Some("dispose"), "opencode"));
+        for (reason, kind) in [(Some("reload"), "claude"), (Some("reload"), "opencode"), (Some("dispose"), "commandcode"), (Some("dispose"), "claude"), (Some("other"), "commandcode"), (None, "opencode")] {
+            assert!(!experimental_end(reason, kind), "{reason:?} {kind}");
+        }
+    }
+
+    #[test]
+    fn cli_종류는_node의_terminal_cli_kind와_같다() {
+        let on = Env::from_pairs([("B_STUDIO_EXPERIMENTAL", "1")]);
+        let off = Env::default();
+        let table = [
+            (&off, TerminalMode::Host, "claude-code", "claude"),
+            (&off, TerminalMode::Host, "codex", "codex"),
+            (&off, TerminalMode::Host, "commandcode", "claude"),
+            (&on, TerminalMode::Host, "commandcode", "commandcode"),
+            (&on, TerminalMode::Host, "opencode", "opencode"),
+            (&on, TerminalMode::Host, "gemini", "gemini"),
+            (&on, TerminalMode::Container, "commandcode", "claude"),
+            (&on, TerminalMode::Container, "codex", "codex"),
+            (&on, TerminalMode::Host, "api", "claude"),
+        ];
+        for (env, mode, backend, expected) in table {
+            assert_eq!(terminal_cli_kind(env, mode, backend), expected, "{backend}");
+        }
+    }
+}
