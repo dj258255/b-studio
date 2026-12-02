@@ -10104,3 +10104,11 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 고친 것은 시험이다: 켜는 호출(`build`·`up`·`down`·`start`)과 켜기 이벤트만 세고, 열 비교에서 `usage`를 빼고, 응답 본문의 `usage`는 뺀 뒤 견준다. 이 시험들이 감시 호출을 일부러 걸러 내므로 "이미 ready면 감시를 다시 시작하지 않는다"는 `engine_boot_watchers`가 `docker logs --follow` 호출 수와 살아 있는 자식 수로 따로 본다.
 - 엔진 코드가 틀린 것이 아니라 시험의 전제가 바뀐 것이다. 켠 직후 한 번 읽는 사용량이 응답 본문에 실리는지는 읽기가 끝난 때에 달려 있어 응답마다 다르다(Node도 같다).
 - 맥에서는 통과하고 CI(리눅스)에서 둘이 더 실패했다. 두 응답 본문을 그대로 견주는 시험(사이에 첫 `usage`가 끼어 한쪽에만 실렸다)과, 마지막 이벤트가 ready가 되기를 기다리는 시험(ready 뒤에 `usage`가 와서 끝내 마지막이 되지 않았다)이다. 본문은 `usage`를 뺀 뒤 견주고, 기다림은 "마지막 이벤트"가 아니라 "ready 상태 이벤트가 있는가"로 바꿨다. 같은 꼴의 기다림 세 곳(`engine_boot_route` 하나, `engine_boot_run` 둘)도 함께 고쳤다. failed를 기다리는 곳은 감시가 켜지지 않아 그대로 두었다. 기다림을 바꾸자 `engine_boot_run`의 기준 사진 열 비교가 끝에 붙은 `usage` 때문에 한 번 더 실패해(마지막이 ready가 될 때까지 기다리던 때에는 가려져 있었다), 그 비교도 감시 이벤트(`usage`·`log`·`sandbox_link`)를 뺀 뒤 견주게 했다.
+
+## 433. 고친 줄 알았던 ETXTBSY가 다른 시험 파일에서 다시 났다(#1590)
+- CI(리눅스)에서 `engine_create_reads`의 `cli_로그인_확인이_진짜_ts와_같다`가 한 번 실패했다. 경우는 "PATH의 상대 항목은 건너뛴다"였고 메시지는 `Unknown("…(ExecutableFileBusy)")`이었다. 트러블슈팅 414(#1573)와 같은 원인이다: 시험이 가짜 `claude`를 쓰고 권한을 준 직후 제품 코드가 그것을 실행하는데, 그 사이 다른 시험 스레드가 띄운 자식이 쓰기 fd를 물려받아 쥐고 있었다.
+- #1574는 `tests/common`의 `write_executable`로 기다리게 했지만, 이 파일의 두 자리(`run_preflight_case`, `signal_request`)는 아직 `std::fs::write` + `set_permissions`를 직접 쓰고 있었다. 도움 함수를 만들 때 같은 꼴의 자리를 전수로 찾지 않았다.
+- 두 자리를 도움 함수로 바꿨다. 예외가 하나 있다: "인터프리터가 없다" 경우(`#!/nonexistent/interpreter`)는 확인 실행이 ENOENT로 실패해 `write_executable`이 패닉한다. 그래서 ETXTBSY만 기다리는 `write_failing_executable`을 따로 두었다. 커널은 쓰기 fd 검사(ETXTBSY)를 `#!` 해석보다 먼저 하므로, ETXTBSY가 아닌 실패는 파일이 바쁘지 않다는 뜻이다.
+- 함께 고친 것: 제한 시간 시험이 가짜 파일을 쓰고 확인하는 시간까지 `started`부터 재고 있었다. 기계가 바쁠 때 4.4초가 나와 "4초 안에 실패를 알린다" 단언이 깨졌다. 요청을 만든 뒤에 재기 시작한다.
+- 같은 꼴을 `git grep -n "set_permissions" -- 'crates/*/tests/*.rs'`로 전수로 찾았다. 실행 파일을 쓰고 곧바로 제품 코드에 넘기는데 기다리지 않던 자리가 하나 더 있었다(`engine_boot_route`의 가짜 `claude`). 가짜 docker를 쓰는 세 파일(`engine_boot_route`·`engine_sandbox_boot`·`engine_sandbox_create`)은 이미 바로 뒤에서 따로 기다리고 있어 그대로 두었다. `exec_helper.rs`는 도움 함수 자체를 시험하는 자리이고, `binary.rs`는 폴더 권한이다.
+- 맥에서는 ETXTBSY가 재현되지 않아 고치기 전 실패를 다시 보이지 못했다.
