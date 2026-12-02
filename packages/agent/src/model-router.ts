@@ -139,16 +139,13 @@ export function estimateCost(profile: ModelProfile, usage: { inputTokens: number
 
 /**
  * 요청 글자 수에서 토큰을 대충 잡는다(라우팅용 추정, 실제 비용은 공급자 usage로 따로 기록한다).
- * 계획-실행 분리(ADR-075)의 "계획을 건너뛸 만큼 작은 요청인가" 판정도 이 추정을 그대로 재사용한다(plan-brief.ts).
  */
 export function estimateTokens(text: string): number {
   return native.estimateTokens(text);
 }
 
 /**
- * 요청의 복잡도를 simple/normal/complex로 나눈다. 모델 라우팅(routeModel)의 비용·품질 가중치뿐 아니라
- * 계획-실행 분리(ADR-075)가 "계획 호출을 할 만큼 큰 요청인가"를 판정할 때도 그대로 재사용한다(plan-brief.ts의 shouldPlanBrief) —
- * "크다/작다"의 뜻을 두 곳에서 따로 정의하지 않는다.
+ * 요청의 복잡도를 simple/normal/complex로 나눈다. 모델 라우팅(routeModel)의 비용·품질 가중치에 쓴다.
  */
 export function classifyComplexity(prompt: string, inputTokens: number): RoutingDecision['complexity'] {
   return native.classifyComplexity(prompt, inputTokens) as RoutingDecision['complexity'];

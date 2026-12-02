@@ -19,8 +19,6 @@ export interface Args {
   freeOnly?: boolean;
   onRateLimit?: string;
   rateLimitWaitMinutes?: number;
-  /** 컨텍스트 비우기(on|off). 기본 off */
-  contextClearing?: string;
   topology?: string;
   /** 통합 게이트에 api 값 확인을 덧붙일지. 기본 꺼짐 */
   integrationChecks?: boolean;
@@ -29,22 +27,10 @@ export interface Args {
   selfCheck?: string;
   /** 레인 사이 계약의 출처(human|model). 기본 human. model은 S2에서만 */
   contracts?: string;
-  escalateTo?: string;
-  escalateAfter?: number;
-  /** 서명과 무관하게 게이트 실패 N번이면 승격(선택). 기본 없음 */
-  escalateAfterFailures?: number;
-  /** 승격 뒤 새로 주는 게이트 재시도 횟수. 기본 2 */
-  escalateRetryBudget?: number;
   /** `--lane-backend <레인 그룹>=<백엔드>[:<모델>]` 반복. 레인마다 백엔드를 고른다 */
   laneBackends?: string[];
   /** 모델 이름 일부 → 단가 표 JSON 파일. 모델별 API 환산 비용을 계산한다 */
   prices?: string;
-  /** 계획-실행 분리(ADR-075). 큰 모델로 계획을 한 번 받은 뒤 실행은 --model(또는 --execute-model)로 돈다. claude-code에서만 */
-  planModel?: string;
-  /** 계획-실행 분리의 실행 모델. 없으면 --model을 그대로 실행에도 쓴다(지금과 같다) */
-  executeModel?: string;
-  /** --plan-always. 요청 복잡도와 무관하게 계획을 세운다(B_STUDIO_PLAN_BRIEF=always). 벤치 과제는 짧아 기본 auto면 계획을 건너뛴다 */
-  planAlways?: boolean;
   /** --concurrency N. 기본 1(지금과 같은 직렬 실행). N>1이면 run.ts가 스스로를 자식 프로세스로 띄워 최대 N개를 동시에 돈다 */
   concurrency?: number;
   /**
@@ -93,16 +79,8 @@ export function parseArgs(argv: string[]): Args {
     else if (arg === '--rate-limit-wait-minutes') args.rateLimitWaitMinutes = Number(next(argv, index++, '--rate-limit-wait-minutes'));
     else if (arg === '--topology') args.topology = next(argv, index++, '--topology');
     else if (arg === '--contracts') args.contracts = next(argv, index++, '--contracts');
-    else if (arg === '--context-clearing') args.contextClearing = next(argv, index++, '--context-clearing');
-    else if (arg === '--escalate-to') args.escalateTo = next(argv, index++, '--escalate-to');
-    else if (arg === '--escalate-after') args.escalateAfter = Number(next(argv, index++, '--escalate-after'));
-    else if (arg === '--escalate-after-failures') args.escalateAfterFailures = Number(next(argv, index++, '--escalate-after-failures'));
-    else if (arg === '--escalate-retry-budget') args.escalateRetryBudget = Number(next(argv, index++, '--escalate-retry-budget'));
     else if (arg === '--lane-backend') (args.laneBackends ??= []).push(next(argv, index++, '--lane-backend'));
     else if (arg === '--prices') args.prices = next(argv, index++, '--prices');
-    else if (arg === '--plan-model') args.planModel = next(argv, index++, '--plan-model');
-    else if (arg === '--execute-model') args.executeModel = next(argv, index++, '--execute-model');
-    else if (arg === '--plan-always') args.planAlways = true;
     else if (arg === '--concurrency') args.concurrency = Number(next(argv, index++, '--concurrency'));
     else if (arg === '--child-concurrency') args.childConcurrency = Number(next(argv, index++, '--child-concurrency'));
     else if (arg === '--repeat-index') args.repeatIndex = Number(next(argv, index++, '--repeat-index'));
@@ -118,18 +96,11 @@ export function parseArgs(argv: string[]): Args {
     else if (arg.startsWith('--rate-limit-wait-minutes=')) args.rateLimitWaitMinutes = Number(arg.slice('--rate-limit-wait-minutes='.length));
     else if (arg.startsWith('--topology=')) args.topology = arg.slice('--topology='.length);
     else if (arg.startsWith('--contracts=')) args.contracts = arg.slice('--contracts='.length);
-    else if (arg.startsWith('--context-clearing=')) args.contextClearing = arg.slice('--context-clearing='.length);
     else if (arg.startsWith('--handoff-tests=')) args.handoffTests = arg.slice('--handoff-tests='.length);
     else if (arg.startsWith('--verify=')) args.verify = arg.slice('--verify='.length);
     else if (arg.startsWith('--self-check=')) args.selfCheck = arg.slice('--self-check='.length);
-    else if (arg.startsWith('--escalate-to=')) args.escalateTo = arg.slice('--escalate-to='.length);
-    else if (arg.startsWith('--escalate-after=')) args.escalateAfter = Number(arg.slice('--escalate-after='.length));
-    else if (arg.startsWith('--escalate-after-failures=')) args.escalateAfterFailures = Number(arg.slice('--escalate-after-failures='.length));
-    else if (arg.startsWith('--escalate-retry-budget=')) args.escalateRetryBudget = Number(arg.slice('--escalate-retry-budget='.length));
     else if (arg.startsWith('--lane-backend=')) (args.laneBackends ??= []).push(arg.slice('--lane-backend='.length));
     else if (arg.startsWith('--prices=')) args.prices = arg.slice('--prices='.length);
-    else if (arg.startsWith('--plan-model=')) args.planModel = arg.slice('--plan-model='.length);
-    else if (arg.startsWith('--execute-model=')) args.executeModel = arg.slice('--execute-model='.length);
     else if (arg.startsWith('--concurrency=')) args.concurrency = Number(arg.slice('--concurrency='.length));
     else if (arg.startsWith('--child-concurrency=')) args.childConcurrency = Number(arg.slice('--child-concurrency='.length));
     else if (arg.startsWith('--repeat-index=')) args.repeatIndex = Number(arg.slice('--repeat-index='.length));

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canRead, type Topology } from './coordination/topology';
 import { noteBytes, type Note } from './coordination/notes';
 import { failureNotesFromEvents, failureNotesFromReport, normalizeMessage, signatureFromCheck, signatureKey, signaturesFromReport } from './coordination/signature';
-import { escalationPrompt, retryBudgetFor, shouldEscalate, shouldPromote, signatureSetKey } from './escalation';
+import { escalationPrompt } from './escalation';
 
 /**
  * coordination·escalation을 Rust로 옮기면서(ADR-191 3i) JS와 Rust가 다르게 읽기 쉬운 입력을 고정한다.
@@ -25,10 +25,6 @@ const IMPLS: Record<string, (...args: never[]) => unknown> = {
   signatureFromCheck,
   failureNotesFromReport,
   failureNotesFromEvents,
-  signatureSetKey,
-  shouldEscalate,
-  shouldPromote,
-  retryBudgetFor,
   escalationPrompt,
   noteBytes,
 } as never;
@@ -150,74 +146,6 @@ const VECTORS: Vector[] = [
   { fn: 'failureNotesFromEvents', note: "빈 목록", args: [[]], expected: "[]" },
   { fn: 'failureNotesFromEvents', note: "이벤트가 null이면 던진다", args: [[null]], expected: "throws" },
   { fn: 'failureNotesFromEvents', note: "verify_result의 report 모양이 어긋나면 던진다", args: [[{ type: "a", event: { type: "verify_result", report: { restarted: null } } }]], expected: "throws" },
-  { fn: 'signatureSetKey', note: "보고서도 확인도 없다", args: [undefined, []], expected: "\"\"" },
-  { fn: 'signatureSetKey', note: "같은 실패 둘은 한 번", args: [{ ok: false, sync: { elapsedMs: 1 }, restarted: [{ service: "a", ready: false, error: "x 1" }, { service: "a", ready: false, error: "x 2" }], contracts: [], unverifiedFiles: [], secretLeaks: [], skippedOff: [] }, undefined], expected: "\"run|a|x N|\"" },
-  { fn: 'signatureSetKey', note: "정렬한다", args: [{ ok: false, sync: { elapsedMs: 1 }, restarted: [{ service: "b", ready: false, error: "x" }, { service: "a", ready: false, error: "y" }], contracts: [], unverifiedFiles: [], secretLeaks: [], skippedOff: [] }, [{ stage: "test", name: "n", ok: false, attempts: 1, detail: "z" }]], expected: "\"run|a|y|\\nrun|b|x|\\ntest||z|\"" },
-  { fn: 'signatureSetKey', note: "입력 순서가 달라도 같은 글자", args: [{ ok: false, sync: { elapsedMs: 1 }, restarted: [{ service: "a", ready: false, error: "y" }, { service: "b", ready: false, error: "x" }], contracts: [], unverifiedFiles: [], secretLeaks: [], skippedOff: [] }, [{ stage: "test", name: "n", ok: false, attempts: 1, detail: "z" }]], expected: "\"run|a|y|\\nrun|b|x|\\ntest||z|\"" },
-  { fn: 'signatureSetKey', note: "통과한 확인은 넣지 않는다", args: [undefined, [{ stage: "test", name: "n", ok: true, attempts: 1, detail: "z" }, { stage: "test", name: "m", ok: false, attempts: 1, detail: "w" }]], expected: "\"test||w|\"" },
-  { fn: 'signatureSetKey', note: "줄 번호만 다른 실패는 같은 키", args: [{ ok: false, sync: { elapsedMs: 1 }, restarted: [{ service: "a", ready: false, error: "err at line 10" }], contracts: [], unverifiedFiles: [], secretLeaks: [], skippedOff: [] }, undefined], expected: "\"run|a|err at line N|\"" },
-  { fn: 'signatureSetKey', note: "줄 번호만 다른 실패는 같은 키(둘째)", args: [{ ok: false, sync: { elapsedMs: 1 }, restarted: [{ service: "a", ready: false, error: "err at line 99" }], contracts: [], unverifiedFiles: [], secretLeaks: [], skippedOff: [] }, undefined], expected: "\"run|a|err at line N|\"" },
-  { fn: 'signatureSetKey', note: "UTF-16 순서: 한글·서로게이트 쌍·BMP 끝 글자", args: [{ ok: false, sync: { elapsedMs: 1 }, restarted: [{ service: "가", ready: false, error: "a" }, { service: "😀", ready: false, error: "a" }, { service: "～", ready: false, error: "a" }, { service: "z", ready: false, error: "a" }, { service: "", ready: false, error: "a" }], contracts: [], unverifiedFiles: [], secretLeaks: [], skippedOff: [] }, undefined], expected: "\"run|z|a|\\nrun|가|a|\\nrun|😀|a|\\nrun||a|\\nrun|～|a|\"" },
-  { fn: 'signatureSetKey', note: "보고서가 null", args: [null, [{ stage: "test", name: "n", ok: false, attempts: 1, detail: "w" }]], expected: "\"test||w|\"" },
-  { fn: 'signatureSetKey', note: "확인 목록이 문자열이면 글자마다", args: [undefined, "ab"], expected: "throws" },
-  { fn: 'signatureSetKey', note: "확인 목록이 빈 문자열", args: [undefined, ""], expected: "\"\"" },
-  { fn: 'signatureSetKey', note: "확인에 이름이 없으면 던진다", args: [undefined, [{ stage: "x", ok: false }]], expected: "throws" },
-  { fn: 'shouldEscalate', note: "두 번 같다", args: [["a", "a"], 2], expected: "true" },
-  { fn: 'shouldEscalate', note: "두 번 다르다", args: [["a", "b"], 2], expected: "false" },
-  { fn: 'shouldEscalate', note: "앞이 다르고 뒤 둘이 같다", args: [["a", "b", "b"], 2], expected: "true" },
-  { fn: 'shouldEscalate', note: "뒤 둘이 다르다", args: [["a", "a", "b"], 2], expected: "false" },
-  { fn: 'shouldEscalate', note: "기록이 times보다 한 개 짧다", args: [["a"], 2], expected: "false" },
-  { fn: 'shouldEscalate', note: "기록이 times와 같고 모두 같다", args: [["a", "a", "a"], 3], expected: "true" },
-  { fn: 'shouldEscalate', note: "기록이 times와 같고 하나 다르다", args: [["a", "b", "a"], 3], expected: "false" },
-  { fn: 'shouldEscalate', note: "times가 기록보다 크다", args: [["a", "a"], 3], expected: "false" },
-  { fn: 'shouldEscalate', note: "빈 기록", args: [[], 2], expected: "false" },
-  { fn: 'shouldEscalate', note: "times 1에 기록 한 개", args: [["a"], 1], expected: "true" },
-  { fn: 'shouldEscalate', note: "times 1에 기록 둘(마지막만 본다)", args: [["a", "b"], 1], expected: "true" },
-  { fn: 'shouldEscalate', note: "times 0", args: [["a"], 0], expected: "false" },
-  { fn: 'shouldEscalate', note: "times -1", args: [["a", "a"], -1], expected: "false" },
-  { fn: 'shouldEscalate', note: "times 0.5", args: [["a"], 0.5], expected: "false" },
-  { fn: 'shouldEscalate', note: "times 1.5(정수가 아니라 history[소수]가 undefined)", args: [["a", "a"], 1.5], expected: "false" },
-  { fn: 'shouldEscalate', note: "times 2.5", args: [["a", "a", "a"], 2.5], expected: "false" },
-  { fn: 'shouldEscalate', note: "times NaN은 반복문이 돌지 않아 참", args: [["a", "b"], Number.NaN], expected: "true" },
-  { fn: 'shouldEscalate', note: "times NaN에 빈 기록도 참", args: [[], Number.NaN], expected: "true" },
-  { fn: 'shouldEscalate', note: "times Infinity", args: [["a", "a"], Number.POSITIVE_INFINITY], expected: "false" },
-  { fn: 'shouldEscalate', note: "times 1e9", args: [["a"], 1000000000], expected: "false" },
-  { fn: 'shouldEscalate', note: "빈 글자 서명이 이어진다", args: [["", ""], 2], expected: "true" },
-  { fn: 'shouldEscalate', note: "긴 기록의 끝 셋", args: [["x", "y", "q", "q", "q"], 3], expected: "true" },
-  { fn: 'shouldEscalate', note: "긴 기록의 끝 셋이 다르다", args: [["x", "y", "q", "r", "q"], 3], expected: "false" },
-  { fn: 'shouldPromote', note: "기본 2번: 같은 서명이 두 번", args: [{ to: "m" }, ["a", "a"]], expected: "true" },
-  { fn: 'shouldPromote', note: "기본 2번: 한 번뿐", args: [{ to: "m" }, ["a"]], expected: "false" },
-  { fn: 'shouldPromote', note: "기본 2번: 두 번 다르다", args: [{ to: "m" }, ["a", "b"]], expected: "false" },
-  { fn: 'shouldPromote', note: "times 3: 두 번만", args: [{ to: "m", sameSignatureTimes: 3 }, ["a", "a"]], expected: "false" },
-  { fn: 'shouldPromote', note: "times 3: 세 번", args: [{ to: "m", sameSignatureTimes: 3 }, ["a", "a", "a"]], expected: "true" },
-  { fn: 'shouldPromote', note: "afterFailures 2: 기록 2(경계 =)", args: [{ to: "m", afterFailures: 2 }, ["a", "b"]], expected: "true" },
-  { fn: 'shouldPromote', note: "afterFailures 3: 기록 2(경계 -1)", args: [{ to: "m", afterFailures: 3 }, ["a", "b"]], expected: "false" },
-  { fn: 'shouldPromote', note: "afterFailures 3: 기록 3", args: [{ to: "m", afterFailures: 3 }, ["a", "b", "c"]], expected: "true" },
-  { fn: 'shouldPromote', note: "afterFailures 3: 기록 4(경계 +1)", args: [{ to: "m", afterFailures: 3 }, ["a", "b", "c", "d"]], expected: "true" },
-  { fn: 'shouldPromote', note: "afterFailures 0: 빈 기록(0 >= 0)", args: [{ to: "m", afterFailures: 0 }, []], expected: "true" },
-  { fn: 'shouldPromote', note: "afterFailures 1: 기록 1", args: [{ to: "m", afterFailures: 1 }, ["a"]], expected: "true" },
-  { fn: 'shouldPromote', note: "afterFailures가 NaN이면 거짓", args: [{ to: "m", afterFailures: Number.NaN }, ["a", "b"]], expected: "false" },
-  { fn: 'shouldPromote', note: "afterFailures 2.5: 기록 3", args: [{ to: "m", afterFailures: 2.5 }, ["a", "b", "c"]], expected: "true" },
-  { fn: 'shouldPromote', note: "afterFailures 2.5: 기록 2", args: [{ to: "m", afterFailures: 2.5 }, ["a", "b"]], expected: "false" },
-  { fn: 'shouldPromote', note: "afterFailures Infinity", args: [{ to: "m", afterFailures: Number.POSITIVE_INFINITY }, ["a", "b"]], expected: "false" },
-  { fn: 'shouldPromote', note: "afterFailures -1", args: [{ to: "m", afterFailures: -1 }, []], expected: "true" },
-  { fn: 'shouldPromote', note: "afterFailures 없음이고 서명이 달라도 승격 없음", args: [{ to: "m", sameSignatureTimes: 5 }, ["a", "b", "c"]], expected: "false" },
-  { fn: 'shouldPromote', note: "두 규칙의 OR", args: [{ to: "m", afterFailures: 5, sameSignatureTimes: 2 }, ["a", "a"]], expected: "true" },
-  { fn: 'shouldPromote', note: "sameSignatureTimes NaN이면 승격", args: [{ to: "m", sameSignatureTimes: Number.NaN }, ["a", "b"]], expected: "true" },
-  { fn: 'shouldPromote', note: "sameSignatureTimes 0이면 서명 규칙 없음", args: [{ to: "m", sameSignatureTimes: 0 }, ["a", "a"]], expected: "false" },
-  { fn: 'shouldPromote', note: "sameSignatureTimes 1.5이면 서명 규칙 없음", args: [{ to: "m", sameSignatureTimes: 1.5 }, ["a", "a"]], expected: "false" },
-  { fn: 'retryBudgetFor', note: "정책에 없으면 기본 2", args: [{ to: "m" }], expected: "2" },
-  { fn: 'retryBudgetFor', note: "4", args: [{ to: "m", retryBudget: 4 }], expected: "4" },
-  { fn: 'retryBudgetFor', note: "0은 예산 없음", args: [{ to: "m", retryBudget: 0 }], expected: "0" },
-  { fn: 'retryBudgetFor', note: "-1", args: [{ to: "m", retryBudget: -1 }], expected: "0" },
-  { fn: 'retryBudgetFor', note: "2.9는 내림", args: [{ to: "m", retryBudget: 2.9 }], expected: "2" },
-  { fn: 'retryBudgetFor', note: "0.5는 내림해서 0", args: [{ to: "m", retryBudget: 0.5 }], expected: "0" },
-  { fn: 'retryBudgetFor', note: "1은 1", args: [{ to: "m", retryBudget: 1 }], expected: "1" },
-  { fn: 'retryBudgetFor', note: "NaN은 0", args: [{ to: "m", retryBudget: Number.NaN }], expected: "0" },
-  { fn: 'retryBudgetFor', note: "Infinity는 0", args: [{ to: "m", retryBudget: Number.POSITIVE_INFINITY }], expected: "0" },
-  { fn: 'retryBudgetFor', note: "-Infinity는 0", args: [{ to: "m", retryBudget: Number.NEGATIVE_INFINITY }], expected: "0" },
-  { fn: 'retryBudgetFor', note: "1e21은 그대로", args: [{ to: "m", retryBudget: 1e+21 }], expected: "1e+21" },
-  { fn: 'retryBudgetFor', note: "5e-324는 0", args: [{ to: "m", retryBudget: 5e-324 }], expected: "0" },
   { fn: 'escalationPrompt', note: "피드백이 있다", args: ["요약", "실패 12"], expected: "\"요약\\n\\n직전 검증 결과를 다시 보냅니다.\\n\\n실패 12\"" },
   { fn: 'escalationPrompt', note: "피드백이 없다", args: ["요약", undefined], expected: "\"요약\"" },
   { fn: 'escalationPrompt', note: "피드백이 빈 글자", args: ["요약", ""], expected: "\"요약\"" },
@@ -240,11 +168,11 @@ describe('벡터: 옛 TS 구현이 낸 값과 같은 글자를 낸다', () => {
   it('벡터 수와 함수별 분포', () => {
     const counts = new Map<string, number>();
     for (const vector of VECTORS) counts.set(vector.fn, (counts.get(vector.fn) ?? 0) + 1);
-    expect(VECTORS.length).toBeGreaterThanOrEqual(190);
+    expect(VECTORS.length).toBeGreaterThanOrEqual(120);
     for (const fn of Object.keys(IMPLS)) expect(counts.get(fn) ?? 0, fn).toBeGreaterThanOrEqual(5);
     // 던지는 벡터와 값을 내는 벡터가 모두 있다
     expect(VECTORS.some((vector) => vector.expected === 'throws')).toBe(true);
-    expect(VECTORS.filter((vector) => vector.expected !== 'throws').length).toBeGreaterThan(150);
+    expect(VECTORS.filter((vector) => vector.expected !== 'throws').length).toBeGreaterThan(100);
   });
 
   for (const vector of VECTORS) {
@@ -307,11 +235,6 @@ describe('의도한 차이: 옛 TS 구현과 다르다', () => {
     // 옛: `'error' in report.sync`가 참이라 normalizeMessage(undefined)에서 던진다. 새: 키가 없어 서명을 만들지 않는다(선언한 타입은 error: string)
     const report = { ok: false, sync: { error: undefined }, restarted: [], contracts: [], unverifiedFiles: [], secretLeaks: [], skippedOff: [] };
     expect(signaturesFromReport(report as never)).toEqual([]);
-  });
-
-  it('afterFailures가 null이면 없는 것으로 읽는다', () => {
-    // 옛: `null !== undefined`가 참이고 `length >= null`(0)이 참이라 승격한다. 새: 없다. 선언한 타입은 number | undefined
-    expect(shouldPromote({ to: 'm', afterFailures: null as never }, ['a', 'b'])).toBe(false);
   });
 });
 

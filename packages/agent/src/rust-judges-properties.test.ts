@@ -6,7 +6,6 @@ import { Gen } from './differential-kit';
 import { judge, toPageCheckSteps, type QaActionRecord, type QaDiagnostics, type QaReview } from './explore-qa';
 import { buildContractSystem } from './lane-contracts';
 import { routeModel, type ModelProfile } from './model-router';
-import { buildPlanBriefSystem } from './plan-brief';
 import { servicesForFiles } from './services';
 
 /**
@@ -105,10 +104,9 @@ describe('explore-qa: 던지는 입력', () => {
   });
 });
 
-describe('plan-brief·lane-contracts: 던지는 입력', () => {
+describe('lane-contracts: 던지는 입력', () => {
   it('서비스 정의가 없는 프로젝트는 던진다(옛 구현도 던졌다)', () => {
     const broken = { spec: { name: 'x' }, managed: [['web', undefined]] } as unknown as LoadedProject;
-    expect(() => buildPlanBriefSystem(broken, '요청')).toThrow();
     expect(() => buildContractSystem(broken)).toThrow();
   });
 });

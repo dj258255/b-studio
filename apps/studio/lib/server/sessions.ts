@@ -97,11 +97,7 @@ import {
   scopedExecutionPolicy,
   maxTurnsFor,
   restartServicesFor,
-  higherCliTier,
-  nextCliTier,
   classifyTask,
-  type CliRouteDecision,
-  type CliTier,
   verifyChanges,
   workflowStages,
   WORKFLOW_TRAILER,
@@ -142,7 +138,6 @@ import {
   type DiscardBackup,
   type DocEvidence,
   type Effort,
-  type EscalationPolicy,
   type GateCheckResult,
   type GitAuthor,
   type ImplementedRequirementRef,
@@ -871,8 +866,6 @@ async function startSession({
     {
       // 아무것도 만들기 전에 거절할 것을 먼저 본다
       validate_start: () => {
-        // 승격 대상 모델 id가 레지스트리에 없으면 샌드박스를 띄우기 전에 거부한다(조용히 승격 없이 돌지 않게)
-        if (backend === 'api') apiEscalation();
         // 같은 id의 세션이 이미 있으면 덮어쓰지 않는다(8자 id가 겹치는 일은 드물지만 겹치면 다른 세션을 잃는다)
         if (store.sessions.has(id) || archived.has(id)) throw new StudioError(500, `세션 id가 이미 쓰이고 있어 만들지 않았습니다: ${id}`);
       },
@@ -1993,18 +1986,11 @@ type RunPlan = (
       allowBreaking: boolean;
       maxVerifyAttempts?: number;
       intent: Intent;
-      /** 게이트 실패 서명이 반복되면 쓸 승격 클라이언트. 설정하지 않으면 승격 없음 */
-      escalation?: EscalationPolicy & { client: ModelClient };
     }
   | {
       kind: 'claude-code';
       allowBreaking: boolean;
       intent: Intent;
-      escalation?: EscalationPolicy;
-      /** 계획-실행 분리(ADR-075)로 정한 실행 모델. session.snapshot.modelId(레인이 고른 모델)보다는 아래고, B_STUDIO_CLAUDE_CODE_MODEL보다는 위다 */
-      executeModel?: string;
-      /** claude-code 자동 모델 선택(ADR-091). 세션에서 고른 모델이 'auto'일 때만 있다. tier가 실제로 넘길 모델 이름이다 */
-      autoRoute?: CliRouteDecision;
     }
   | { kind: 'codex'; allowBreaking: boolean; intent: Intent }
   | { kind: 'commandcode'; allowBreaking: boolean; intent: Intent }
@@ -2036,24 +2022,6 @@ export function planKindForBackend(backend: SessionMode): RunPlan['kind'] | unde
 }
 
 /**
- * 승격한 뒤 게이트 재시도를 새로 주는 횟수(기본 2). 승격을 켠 실행에서만 뜻이 있다.
- * 0이면 새 예산을 주지 않는다(승격해도 남은 횟수만 쓴다 — 승격 규칙을 넣기 전과 같은 동작)
- */
-function escalateRetryBudget(): number {
-  return integerEnv('B_STUDIO_ESCALATE_RETRY_BUDGET', 0) ?? 2;
-}
-
-/** 서명과 무관하게 게이트 실패가 이만큼이면 올린다. 설정하지 않으면 그 규칙을 쓰지 않는다 */
-function escalateAfterFailures(): number | undefined {
-  return integerEnv('B_STUDIO_ESCALATE_AFTER_FAILURES', 1);
-}
-
-/** 승격 임계치. 같은 실패 서명 집합이 이만큼 연속으로 나오면 올린다(기본 2) */
-function escalateAfter(): number {
-  return integerEnv('B_STUDIO_ESCALATE_AFTER', 1) ?? 2;
-}
-
-/**
  * 에이전트의 자가 확인 범위(B_STUDIO_SELF_CHECK=lean|full, 기본 lean — ADR-064).
  * lean은 게이트가 하는 전체 빌드·테스트와 끝난 변경의 재시작·HTTP 확인을 되풀이하지 말라고 안내하고, 성공한 명령 출력을 짧게 돌려준다.
  * E7에서 성공은 9/9로 같고 성공 1건당 토큰은 41% 적었다. full은 이전 동작이다
@@ -2063,110 +2031,6 @@ export function selfCheckMode(env: Record<string, string | undefined> = process.
   if (!raw || raw === 'lean') return 'lean';
   if (raw === 'full') return 'full';
   throw new StudioError(500, `B_STUDIO_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: ${raw})`);
-}
-
-function integerEnv(name: string, min: number): number | undefined {
-  const raw = process.env[name]?.trim();
-  if (!raw) return undefined;
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < min) throw new StudioError(500, `${name}은 ${min} 이상의 정수여야 합니다 (지금 값: ${raw})`);
-  return value;
-}
-
-/**
- * API 모드 승격 대상. 모델 레지스트리 id(B_STUDIO_ESCALATE_MODEL_ID)로 지정한다.
- * 없는 id면 기동 시 오류를 내고, 설정하지 않으면 승격하지 않는다(지금 동작과 같다).
- * planModelId: 계획-실행 분리(ADR-075)의 계획 모델 id. 명시적 승격 대상이 없으면 이쪽으로 올린다
- * (이미 계획을 세운 큰 모델이니 실행 모델이 게이트를 반복해서 실패하면 다시 불러오는 것이 자연스럽다).
- */
-export function apiEscalation(
-  planModelId?: string,
-  env: Record<string, string | undefined> = process.env,
-  skipIfSameAs?: string,
-): (EscalationPolicy & { client: ModelClient }) | undefined {
-  const id = env.B_STUDIO_ESCALATE_MODEL_ID?.trim() || planModelId;
-  if (!id) return undefined;
-  // 사람이 대화에서 이미 이 모델을 실행 모델로 골랐으면, 올려도 같은 모델이라 승격은 아무 효과가 없다(no-op)
-  if (skipIfSameAs && id === skipIfSameAs) return undefined;
-  const model = (() => {
-    try {
-      return modelById(id);
-    } catch (error) {
-      throw new StudioError(500, `B_STUDIO_ESCALATE_MODEL_ID=${id}: ${describe(error)}`);
-    }
-  })();
-  // 로컬 Claude 모드와 같은 임계치를 쓴다. 사람이 읽는 이름은 모델 라벨을 쓴다
-  return { ...escalationRules(), to: model.label || model.id, client: clientForModel(model) };
-}
-
-/**
- * 로컬 Claude 모드 승격 대상. Claude Code에 넘기는 모델 이름이다(예: sonnet).
- * planModel: 계획-실행 분리(ADR-075)의 계획 모델 이름. 명시적 승격 대상(B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL)이
- * 없으면 이쪽으로 올린다 — 계획 모델로 기본 승격 대상을 삼는다.
- */
-export function claudeCodeEscalation(
-  planModel?: string,
-  env: Record<string, string | undefined> = process.env,
-  skipIfSameAs?: string,
-): EscalationPolicy | undefined {
-  const to = env.B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL?.trim() || planModel;
-  if (!to) return undefined;
-  // 사람이 대화에서 이미 이 모델(별칭)을 실행 모델로 골랐으면, 올려도 같은 모델이라 승격은 아무 효과가 없다(no-op)
-  if (skipIfSameAs && to === skipIfSameAs) return undefined;
-  return { ...escalationRules(), to };
-}
-
-/**
- * claude-code 자동 모델 선택(ADR-091)의 승격 대상. 계획 모델이나 환경 변수가 아니라 고른 단계의 바로 위 단계로 올린다
- * (haiku→sonnet, sonnet→opus). 이미 opus(최고 단계)면 더 올릴 곳이 없어 승격하지 않는다(fable은 자동 후보가 아니다).
- * 두 승격 러너와 같은 임계치(escalationRules)를 쓴다 — 서명이 반복되는 규칙은 단계 선택 방식과 무관하다.
- */
-export function claudeCodeAutoEscalation(tier: CliTier): EscalationPolicy | undefined {
-  const to = nextCliTier(tier);
-  if (!to) return undefined;
-  return { ...escalationRules(), to };
-}
-
-/**
- * 자동 모델 선택(ADR-091)의 stickiness 갱신. 요청이 끝난 뒤 한 번 부른다.
- * 질문(ask)이거나 검증 게이트를 통과하지 못했으면(done이 아니면) 아무것도 기억하지 않고 지금 값을 그대로 돌려준다
- * (ADR-047과 같은 원칙 — 질문 완료·실패한 시도는 구현 품질의 증거가 아니다).
- * 승격이 일어났으면(게이트가 반복 실패해 한 단계 올렸으면) 그 올라간 단계를 기억한다.
- */
-export function nextAutoTier(current: CliTier | undefined, autoRoute: CliRouteDecision, outcome: { intent: Intent; status: 'done' | 'failed' | 'awaiting_input'; escalated: boolean }): CliTier | undefined {
-  if (outcome.intent !== 'build' || outcome.status !== 'done') return current;
-  const usedTier = outcome.escalated ? (nextCliTier(autoRoute.tier) ?? autoRoute.tier) : autoRoute.tier;
-  return higherCliTier(current, usedTier);
-}
-
-/**
- * 계획-실행 분리(ADR-075) 설정. studio.yaml의 `models`가 같은 이름의 환경 변수보다 우선한다.
- * 값의 뜻은 세션 백엔드에 따라 다르다 — claude-code는 Claude Code에 넘기는 모델 이름, api는 모델 레지스트리 id다.
- * 둘 다 없으면(기본) 이 함수가 항상 undefined만 돌려주므로 나머지 로직은 지금과 같이 움직인다.
- */
-export function planExecuteConfig(project: LoadedProject, env: Record<string, string | undefined> = process.env): { plan?: string; execute?: string; always?: boolean } {
-  const models = project.spec.models;
-  const plan = models?.plan?.trim() || env.B_STUDIO_PLAN_MODEL?.trim() || undefined;
-  const execute = models?.execute?.trim() || env.B_STUDIO_EXECUTE_MODEL?.trim() || undefined;
-  // B_STUDIO_PLAN_BRIEF=always면 요청 복잡도와 무관하게 계획을 세운다(실험·짧은 요청이 많은 프로젝트용). 기본 auto는 simple을 건너뛴다
-  const when = env.B_STUDIO_PLAN_BRIEF?.trim() || 'auto';
-  if (when !== 'auto' && when !== 'always') throw new StudioError(500, `B_STUDIO_PLAN_BRIEF는 auto 또는 always여야 합니다 (지금 값: ${when})`);
-  return { ...(plan ? { plan } : {}), ...(execute ? { execute } : {}), ...(when === 'always' ? { always: true } : {}) };
-}
-
-/** 두 러너가 함께 쓰는 승격 규칙(임계치·실패 횟수·재시도 예산) */
-function escalationRules(): Pick<EscalationPolicy, 'sameSignatureTimes' | 'afterFailures' | 'retryBudget'> {
-  const afterFailures = escalateAfterFailures();
-  return {
-    sameSignatureTimes: escalateAfter(),
-    ...(afterFailures === undefined ? {} : { afterFailures }),
-    retryBudget: escalateRetryBudget(),
-  };
-}
-
-/** 계획 호출(ADR-075)을 할 수 있는 세션 백엔드. 도구 없이 한 번 묻는 경로가 있는 api·claude-code만 되고, 데모·그 밖의 백엔드는 undefined */
-export function planBriefBackend(backend: SessionMode): 'api' | 'claude-code' | undefined {
-  return backend === 'api' || backend === 'claude-code' ? backend : undefined;
 }
 
 /**

@@ -50,16 +50,8 @@ export interface BenchIntegrationRow {
   repair?: { attempted: boolean; status: string };
 }
 
-/** 한 실행의 승격 결과. 승격을 설정하지 않은 실행은 to가 없다 */
+/** 한 실행의 승격 결과(세션 기록의 model_escalated 이벤트에서 읽는다) */
 export interface BenchEscalation {
-  /** --escalate-to. 없으면 승격을 설정하지 않은 실행 */
-  to?: string;
-  /** --escalate-after */
-  after: number;
-  /** --escalate-after-failures. 서명과 무관하게 실패 N번이면 올리는 규칙(설정하지 않으면 없다) */
-  afterFailures?: number;
-  /** --escalate-retry-budget. 승격 뒤 새로 주는 게이트 재시도 횟수(기본 2) */
-  retryBudget: number;
   /** 이 실행에서 한 번이라도 승격이 일어났는지 */
   escalated: boolean;
   /** 승격이 일어난 뒤의 게이트 시도(실패) 횟수 */
@@ -143,10 +135,8 @@ export interface BenchRow {
   verify: BenchVerify;
   /** 자가 확인 범위(--self-check). 이 필드가 생기기 전 결과에는 없다(full과 같다) */
   selfCheck?: SelfCheckMode;
-  /** 모델 승격 설정과 이 실행의 승격 결과 */
+  /** 이 실행의 승격 결과 */
   escalation: BenchEscalation;
-  /** 계획-실행 분리(ADR-075, --plan-model·--execute-model) 설정. 둘 다 없으면 이 실행은 계획 호출을 하지 않았다 */
-  planExecute?: { plan?: string; execute?: string };
   /** 이 실행에서 세션이 남긴 계획 원문(모델·글·사용량·시간). 계획 호출이 없거나 실패했으면 없다(E8은 이 값이 없어 도구 호출 수로만 추론했다) */
   planBriefs?: PlanBriefRecord[];
   metrics?: TaskPlanMetrics;
@@ -171,16 +161,10 @@ export interface BenchRow {
 export interface SummaryMeta {
   backend: string;
   requestedModel: string;
-  /** 오래된 도구 결과 비우기를 켰는지. 기본 off(ADR-055 보강) */
-  contextClearing?: boolean;
   /** 레인 사이 계약(S2)의 출처. 기본 human */
   contracts?: 'human' | 'model';
   /** 검증 범위(--verify). 기본 full */
   verify?: BenchVerify;
-  /** 계획-실행 분리(ADR-075, --plan-model). 없으면 계획 호출 없이 지금과 같이 실행만 한다 */
-  planModel?: string;
-  /** 계획-실행 분리의 실행 모델(--execute-model). 없으면 requestedModel을 그대로 실행에도 쓴다 */
-  executeModel?: string;
   /** --concurrency N. 1(기본, 직렬)보다 크면 이 실행의 시간 지표는 직렬 실행과 비교할 수 없다 */
   concurrency?: number;
 }
@@ -290,7 +274,7 @@ export function summarize(rows: BenchRow[], meta: SummaryMeta): string {
   return [
     '# 협업 벤치마크 요약',
     '',
-    `백엔드 ${meta.backend} · 요청한 모델 ${meta.requestedModel} · 관측한 모델 ${observed.length > 0 ? observed.join(', ') : '없음'} · 실행 ${rows.length}회 · 검증 ${meta.verify === 'light' ? 'light(가볍게)' : 'full'} · 컨텍스트 비우기 ${meta.contextClearing ? 'on' : 'off'} · 계약 ${meta.contracts ?? 'human'}${meta.planModel ? ` · 계획-실행 분리: 계획 ${meta.planModel} → 실행 ${meta.executeModel ?? meta.requestedModel}` : ''}${meta.concurrency && meta.concurrency > 1 ? ` · 동시 실행 ${meta.concurrency}(시간 지표는 직렬 실행과 비교할 수 없음)` : ''}`,
+    `백엔드 ${meta.backend} · 요청한 모델 ${meta.requestedModel} · 관측한 모델 ${observed.length > 0 ? observed.join(', ') : '없음'} · 실행 ${rows.length}회 · 검증 ${meta.verify === 'light' ? 'light(가볍게)' : 'full'} · 계약 ${meta.contracts ?? 'human'}${meta.concurrency && meta.concurrency > 1 ? ` · 동시 실행 ${meta.concurrency}(시간 지표는 직렬 실행과 비교할 수 없음)` : ''}`,
     ...(planBriefLine ? ['', planBriefLine] : []),
     '',
     '## 과제 × 전략',

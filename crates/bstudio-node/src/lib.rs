@@ -1324,9 +1324,9 @@ pub fn format_contract_changes(changes_json: String) -> Result<String> {
     fail(contract_diff::format_contract_changes(&input(&changes_json, "계약 변경 목록")?))
 }
 
-// ── 토큰 예산·모델 선택(ADR-191 3f). 큰 구조는 JSON 문자열(NaN·Infinity는 표시 객체). TS 껍데기: packages/agent/src/{tool-output,context-clearing,model-router,cli-router}.ts
+// ── 토큰 예산·모델 선택(ADR-191 3f). 큰 구조는 JSON 문자열(NaN·Infinity는 표시 객체). TS 껍데기: packages/agent/src/{tool-output,model-router,cli-router}.ts
 
-use bstudio_guard::{cli_router, context_clearing, model_router, tool_output};
+use bstudio_guard::{cli_router, model_router, tool_output};
 
 #[napi]
 pub fn clip_command_output(text: String, budget: f64) -> String {
@@ -1361,32 +1361,6 @@ pub fn repeat_note(call: f64) -> String {
 #[napi]
 pub fn is_repeat_note(text: String) -> bool {
     tool_output::is_repeat_note(&text)
-}
-
-#[napi]
-pub fn cleared_tool_result_prefix() -> String {
-    context_clearing::CLEARED_TOOL_RESULT_PREFIX.to_owned()
-}
-
-#[napi]
-pub fn cleared_tool_result_note(chars: f64) -> String {
-    context_clearing::cleared_tool_result_note(chars)
-}
-
-#[napi]
-pub fn is_cleared_tool_result(text: String) -> bool {
-    context_clearing::is_cleared_tool_result(&text)
-}
-
-/// 비울 자리의 계획(JSON). 메시지는 읽기만 한다
-#[napi]
-pub fn plan_clear_old_tool_results(messages_json: String, keep_recent: f64, clear_at_least_chars: f64) -> Result<String> {
-    fail(context_clearing::plan_clear_old_tool_results(&messages_json, keep_recent, clear_at_least_chars))
-}
-
-#[napi]
-pub fn is_context_clearing_on(value: Option<String>) -> bool {
-    context_clearing::is_context_clearing_on(value.as_deref())
 }
 
 #[napi]
@@ -1496,31 +1470,6 @@ pub fn coord_note_bytes(body: String) -> f64 {
 #[napi]
 pub fn coord_can_read(topology: String, reader_lane: String, reader_group: Option<String>, note_by: String, note_lane: String, note_group: Option<String>, hub: String) -> bool {
     coordination::can_read(&topology, &reader_lane, reader_group.as_deref(), &note_by, &note_lane, note_group.as_deref(), &hub)
-}
-
-/// `reportJson`이 없으면(undefined) 보고서 없이 확인 목록만 본다
-#[napi]
-pub fn escalation_signature_set_key(report_json: Option<String>, checks_json: String) -> Result<String> {
-    let report = match report_json {
-        Some(text) => Some(input(&text, "검증 보고서")?),
-        None => None,
-    };
-    fail(escalation::signature_set_key(report.as_ref(), &input(&checks_json, "워크플로 확인 목록")?))
-}
-
-#[napi]
-pub fn escalation_should_escalate(history: Vec<String>, times: f64) -> bool {
-    escalation::should_escalate(&history, times)
-}
-
-#[napi]
-pub fn escalation_should_promote(same_signature_times: Option<f64>, default_times: f64, after_failures: Option<f64>, history: Vec<String>) -> bool {
-    escalation::should_promote(same_signature_times, default_times, after_failures, &history)
-}
-
-#[napi]
-pub fn escalation_retry_budget_for(retry_budget: Option<f64>, default_budget: f64) -> f64 {
-    escalation::retry_budget_for(retry_budget, default_budget)
 }
 
 #[napi]
@@ -1923,16 +1872,6 @@ pub fn req_core_extraction_retry_note(reason: String) -> String {
 }
 
 #[napi]
-pub fn req_core_summarize_requirements_for_guide(requirements_json: String, max_chars: f64) -> Result<String> {
-    fail(rq::summarize_requirements_for_guide(&input(&requirements_json, "요구사항 목록")?, max_chars))
-}
-
-#[napi]
-pub fn req_core_summarize_manual_steps_for_guide(manual_steps: Vec<String>, max_chars: f64) -> String {
-    rq::summarize_manual_steps_for_guide(&manual_steps, max_chars)
-}
-
-#[napi]
 pub fn req_core_work_prefill(requirement_json: String) -> Result<String> {
     fail(rq::build_requirement_work_prefill(&input(&requirement_json, "요구사항")?))
 }
@@ -2066,29 +2005,8 @@ pub fn docs_regenerate_docs_readme(existing: Option<String>, docs_json: String) 
     fail(docs::regenerate_docs_readme(existing.as_deref(), &docs_json))
 }
 
-// ── 계획 요약·레인 계약(ADR-191 3m). project·lanes는 읽는 필드만 담은 JSON 문자열. TS 껍데기: packages/agent/src/{plan-brief,lane-contracts}.ts
+// ── 레인 계약(ADR-191 3m). project·lanes는 읽는 필드만 담은 JSON 문자열. TS 껍데기: packages/agent/src/lane-contracts.ts
 use bstudio_guard::plan_brief;
-
-#[napi]
-pub fn should_plan_brief(request: String) -> bool {
-    plan_brief::should_plan_brief(&request)
-}
-
-#[napi]
-pub fn plan_word_limit(request: String, short: f64, long: f64) -> f64 {
-    plan_brief::plan_word_limit(&request, short, long)
-}
-
-/// project: `{ name, managed: [[이름, { template, path }]] }`
-#[napi]
-pub fn build_plan_brief_system(project_json: String, request: String, short: f64, long: f64) -> Result<String> {
-    fail(plan_brief::build_plan_brief_system(&input(&project_json, "프로젝트 요약")?, &request, short, long))
-}
-
-#[napi]
-pub fn append_plan_to_request(request: String, plan: String, max_chars: f64) -> String {
-    plan_brief::append_plan_to_request(&request, &plan, max_chars)
-}
 
 #[napi]
 pub fn build_contract_system(project_json: String, max_contracts: f64) -> Result<String> {

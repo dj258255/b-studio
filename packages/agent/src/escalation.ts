@@ -10,14 +10,7 @@
  * 판정은 Rust(crates/bstudio-guard/src/escalation.rs, ADR-191 3단계)가 한다. 이 파일은 타입·기본값과
  * 같은 이름·시그니처의 껍데기다(기본값은 여기서 정해 Rust에 넘긴다).
  */
-import { encodeNative, native } from '@b-studio/sandbox';
-import type { VerificationReport } from './verify';
-import type { WorkflowCheck } from './workflow';
-
-/** 같은 실패 서명 집합이 연속 몇 번 나오면 승격할지의 기본값 */
-export const DEFAULT_SAME_SIGNATURE_TIMES = 2;
-/** 승격한 뒤 게이트 재시도를 새로 주는 횟수의 기본값 */
-export const DEFAULT_ESCALATION_RETRY_BUDGET = 2;
+import { native } from '@b-studio/sandbox';
 
 export interface EscalationPolicy {
   /** 승격할 모델 이름. 로컬 Claude Agent 러너는 SDK 모델 이름, API 루프는 사람이 읽는 이름을 쓴다 */
@@ -32,41 +25,9 @@ export interface EscalationPolicy {
   /**
    * 승격한 뒤 게이트 재시도를 **새로** 주는 횟수. 기존 남은 횟수에 더하지 않고 "지금까지 시도한 수 + 이 값"으로
    * 상한을 다시 잡는다(E4에서 2번째 실패 뒤 승격하고도 비싼 모델에게 한 번밖에 남지 않았던 것을 겨냥).
-   * 기본값은 DEFAULT_ESCALATION_RETRY_BUDGET. 승격을 설정하지 않은 실행에는 아무 영향이 없다
+   * 기본값은 2. 승격을 설정하지 않은 실행에는 아무 영향이 없다
    */
   retryBudget?: number;
-}
-
-/**
- * 게이트 보고서와 실패한 워크플로 확인에서 이번 시도의 실패 서명 키 집합을 만든다.
- * 키를 정렬·중복 제거해 합친 문자열 하나로 두어, 두 시도의 "실패한 것의 집합"이 같은지를 문자열 비교로 볼 수 있게 한다.
- */
-export function signatureSetKey(report: VerificationReport | undefined, checks: readonly WorkflowCheck[] = []): string {
-  return native.escalationSignatureSetKey(encodeNative(report), encodeNative(checks));
-}
-
-/**
- * 마지막 `times`번의 실패 서명 집합이 모두 같으면 true(같은 실패가 연속으로 반복).
- * history는 게이트 실패마다 signatureSetKey로 만든 값을 시도 순서대로 담는다.
- * "한 번 승격하면 다시 승격하지 않는다"는 규칙은 호출자가 기억한다. 이 함수는 기록만 보고 판단한다.
- */
-export function shouldEscalate(history: readonly string[], times: number): boolean {
-  return native.escalationShouldEscalate([...history], times);
-}
-
-/**
- * 이번 실패로 승격할지. 두 규칙의 OR다.
- *  - 같은 실패 서명 집합이 `sameSignatureTimes`번(기본 2) 반복됐다
- *  - `afterFailures`가 있고 게이트 실패 횟수가 거기에 이르렀다(서명이 매번 달라도 올린다)
- * "한 실행에 한 번만 승격"은 호출자가 기억한다(기존 규칙 그대로).
- */
-export function shouldPromote(policy: EscalationPolicy, history: readonly string[]): boolean {
-  return native.escalationShouldPromote(policy.sameSignatureTimes, DEFAULT_SAME_SIGNATURE_TIMES, policy.afterFailures, [...history]);
-}
-
-/** 승격한 뒤 줄 재시도 횟수. 정책에 없으면 기본값을 쓰고, 0 이하이거나 숫자가 아니면 0(예산 없음) */
-export function retryBudgetFor(policy: EscalationPolicy): number {
-  return native.escalationRetryBudgetFor(policy.retryBudget, DEFAULT_ESCALATION_RETRY_BUDGET);
 }
 
 /**
