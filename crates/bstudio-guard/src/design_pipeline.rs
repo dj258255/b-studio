@@ -109,4 +109,10 @@ mod tests {
         assert!(check_design_approval(&ids, r#"{"status":"draft"}"#).is_err());
     }
 
+    #[test]
+    fn review_independence_families() {
+        assert_eq!(review_independence("unknown", "claude"), "unknown");
+        assert_eq!(review_independence("claude", "claude"), "same-family");
+        assert_eq!(review_independence("claude", "openai"), "independent");
+    }
 }

@@ -5257,10 +5257,6 @@ async function collectParsedRun(
   return plan.format === 'junit-xml' ? parseJUnitXml(reportText) : parseJestLikeJson(reportText);
 }
 
-/**
- * 검증 게이트가 test 단계를 돌린 뒤(게이트 결과에 checks가 있을 때) 다시 실행하지 않고 같은 보고서 파일을 모아 본다.
- * 사람이 지금 그 서비스의 테스트를 돌리고 있으면 건드리지 않는다. 무엇을 모으든 실패해도 요청 결과에 영향이 없다(최선만 한다)
- */
 /** 서비스 폴더에 빌드 도구 래퍼(gradlew·mvnw)가 있는지. 없으면 테스트도 이미지의 gradle·mvn으로 돌린다 */
 async function hasBuildWrapper(session: Session, servicePath: string, runner: string): Promise<boolean> {
   const name = runner === 'gradle' ? 'gradlew' : runner === 'maven' ? 'mvnw' : undefined;
