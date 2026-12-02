@@ -1,6 +1,6 @@
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative } from '@b-studio/sandbox';
 import { describe, expect, it } from 'vitest';
-import { CLI_TIERS, higherCliTier, nextCliTier, routeCliTier, tierLabel } from './cli-router';
+import { routeCliTier } from './cli-router';
 import { aggregateModelStats, classifyComplexity, classifyRisk, classifyTask, estimateCost, estimateTokens, routeModel, validateModelProfiles, type ModelProfile } from './model-router';
 import { clipCommandOutput, clipText, isHtmlContent, isRepeatNote, REPEAT_NOTE_PREFIX, repeatNote, visibleHtml } from './tool-output';
 
@@ -1231,36 +1231,6 @@ const VECTORS: Array<[string, string, string]> = [
   ["routeCliTier", "{\"request\":{\"prompt\":\"결제 🙂\",\"intent\":\"evaluate\",\"stickyTier\":\"fable\"}}", "ok:{\"tier\":\"opus\",\"reason\":\"인증·결제·마이그레이션 등 위험 신호가 있어 Opus을 선택합니다\",\"complexity\":\"simple\",\"risk\":\"high\",\"stuckTo\":false}"],
   ["routeCliTier", "{\"request\":{\"prompt\":\"결제 🙂\",\"intent\":\"evaluate\",\"stickyTier\":\"\"}}", "ok:{\"tier\":\"opus\",\"reason\":\"인증·결제·마이그레이션 등 위험 신호가 있어 Opus을 선택합니다\",\"complexity\":\"simple\",\"risk\":\"high\",\"stuckTo\":false}"],
   ["routeCliTier", "{\"request\":{\"prompt\":\"결제 🙂\",\"intent\":\"evaluate\",\"stickyTier\":\"Opus\"}}", "ok:{\"tier\":\"opus\",\"reason\":\"인증·결제·마이그레이션 등 위험 신호가 있어 Opus을 선택합니다\",\"complexity\":\"simple\",\"risk\":\"high\",\"stuckTo\":false}"],
-  ["tiers", "{\"b\":\"haiku\"}", "ok:{\"higher\":\"haiku\",\"next\":\"sonnet\",\"label\":\"Haiku\"}"],
-  ["tiers", "{\"b\":\"sonnet\"}", "ok:{\"higher\":\"sonnet\",\"next\":\"opus\",\"label\":\"Sonnet 5\"}"],
-  ["tiers", "{\"b\":\"opus\"}", "ok:{\"higher\":\"opus\",\"label\":\"Opus\"}"],
-  ["tiers", "{\"b\":\"fable\"}", "ok:{\"higher\":\"fable\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"b\":\"x\"}", "ok:{\"higher\":\"x\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"haiku\",\"b\":\"haiku\"}", "ok:{\"higher\":\"haiku\",\"next\":\"sonnet\",\"label\":\"Haiku\"}"],
-  ["tiers", "{\"a\":\"haiku\",\"b\":\"sonnet\"}", "ok:{\"higher\":\"sonnet\",\"next\":\"opus\",\"label\":\"Sonnet 5\"}"],
-  ["tiers", "{\"a\":\"haiku\",\"b\":\"opus\"}", "ok:{\"higher\":\"opus\",\"label\":\"Opus\"}"],
-  ["tiers", "{\"a\":\"haiku\",\"b\":\"fable\"}", "ok:{\"higher\":\"haiku\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"haiku\",\"b\":\"x\"}", "ok:{\"higher\":\"haiku\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"sonnet\",\"b\":\"haiku\"}", "ok:{\"higher\":\"sonnet\",\"next\":\"sonnet\",\"label\":\"Haiku\"}"],
-  ["tiers", "{\"a\":\"sonnet\",\"b\":\"sonnet\"}", "ok:{\"higher\":\"sonnet\",\"next\":\"opus\",\"label\":\"Sonnet 5\"}"],
-  ["tiers", "{\"a\":\"sonnet\",\"b\":\"opus\"}", "ok:{\"higher\":\"opus\",\"label\":\"Opus\"}"],
-  ["tiers", "{\"a\":\"sonnet\",\"b\":\"fable\"}", "ok:{\"higher\":\"sonnet\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"sonnet\",\"b\":\"x\"}", "ok:{\"higher\":\"sonnet\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"opus\",\"b\":\"haiku\"}", "ok:{\"higher\":\"opus\",\"next\":\"sonnet\",\"label\":\"Haiku\"}"],
-  ["tiers", "{\"a\":\"opus\",\"b\":\"sonnet\"}", "ok:{\"higher\":\"opus\",\"next\":\"opus\",\"label\":\"Sonnet 5\"}"],
-  ["tiers", "{\"a\":\"opus\",\"b\":\"opus\"}", "ok:{\"higher\":\"opus\",\"label\":\"Opus\"}"],
-  ["tiers", "{\"a\":\"opus\",\"b\":\"fable\"}", "ok:{\"higher\":\"opus\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"opus\",\"b\":\"x\"}", "ok:{\"higher\":\"opus\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"fable\",\"b\":\"haiku\"}", "ok:{\"higher\":\"haiku\",\"next\":\"sonnet\",\"label\":\"Haiku\"}"],
-  ["tiers", "{\"a\":\"fable\",\"b\":\"sonnet\"}", "ok:{\"higher\":\"sonnet\",\"next\":\"opus\",\"label\":\"Sonnet 5\"}"],
-  ["tiers", "{\"a\":\"fable\",\"b\":\"opus\"}", "ok:{\"higher\":\"opus\",\"label\":\"Opus\"}"],
-  ["tiers", "{\"a\":\"fable\",\"b\":\"fable\"}", "ok:{\"higher\":\"fable\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"fable\",\"b\":\"x\"}", "ok:{\"higher\":\"fable\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"\",\"b\":\"haiku\"}", "ok:{\"higher\":\"haiku\",\"next\":\"sonnet\",\"label\":\"Haiku\"}"],
-  ["tiers", "{\"a\":\"\",\"b\":\"sonnet\"}", "ok:{\"higher\":\"sonnet\",\"next\":\"opus\",\"label\":\"Sonnet 5\"}"],
-  ["tiers", "{\"a\":\"\",\"b\":\"opus\"}", "ok:{\"higher\":\"opus\",\"label\":\"Opus\"}"],
-  ["tiers", "{\"a\":\"\",\"b\":\"fable\"}", "ok:{\"higher\":\"fable\",\"next\":\"haiku\"}"],
-  ["tiers", "{\"a\":\"\",\"b\":\"x\"}", "ok:{\"higher\":\"x\",\"next\":\"haiku\"}"],
   ["visibleHtml", "{\"html\":\"a\"}", "ok:\"a\""],
   ["visibleHtml", "{\"html\":\"a\"}", "ok:\"a\""],
   ["visibleHtml", "{\"html\":\"\"}", "ok:\"\""],
@@ -1306,7 +1276,6 @@ const CALLS: Record<string, (a: Args) => unknown> = {
   },
   validateModelProfiles: (a) => validateModelProfiles(a['input']),
   routeCliTier: (a) => routeCliTier(a['request']),
-  tiers: (a) => ({ higher: higherCliTier(a['a'], a['b']), next: nextCliTier(a['b']), label: tierLabel(a['b']) }),
 };
 
 describe('토큰 예산·모델 선택 벡터(옛 TS 구현이 낸 값)', () => {
@@ -1381,8 +1350,7 @@ describe('의도한 차이와 참조', () => {
     expect(() => validateModelProfiles([{ ...profile('a'), baseUrl: ['https://x.com'] }])).toThrow('a.baseUrl이 올바른 URL이 아닙니다');
   });
 
-  it('상수와 문구는 Rust가 정한 값을 읽고, 단계 목록은 TS와 Rust가 같다', () => {
+  it('상수와 문구는 Rust가 정한 값을 읽는다', () => {
     expect(REPEAT_NOTE_PREFIX).toBe('(앞의 ');
-    expect([...CLI_TIERS]).toEqual(native.cliTiers());
   });
 });

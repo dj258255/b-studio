@@ -522,10 +522,6 @@ interface NativeGuard {
   routeModel(profilesJson: string, requestJson: string, statsJson: string): string;
   aggregateModelStats(observationsJson: string): string;
   validateModelProfiles(inputJson: string, urlFactsJson: string): string;
-  cliTiers(): string[];
-  tierLabel(tier: string): string | null | undefined;
-  nextCliTier(tier: string): string | null | undefined;
-  higherCliTier(a: string | null | undefined, b: string): string;
   routeCliTier(prompt: string, intent: string, stickyTier?: string | null): string;
   // ── agent: coordination·escalation(3단계 3i). 객체는 JSON 문자열(encodeNative·decodeNative). 선언한 모양이 어긋난 입력은 던진다
   coordNormalizeMessage(text: string): string;
@@ -537,7 +533,6 @@ interface NativeGuard {
   coordNoteBytes(body: string): number;
   coordCanRead(topology: string, readerLane: string, readerGroup: string | undefined | null, noteBy: string, noteLane: string, noteGroup: string | undefined | null, hub: string): boolean;
   // reportJson이 undefined면 보고서 없이 확인 목록만 본다. 기본값(sameSignatureTimes·retryBudget)은 호출하는 TS가 정해 넘긴다
-  escalationPrompt(summary: string, lastFeedback: string | undefined | null): string;
   // ── agent: commit-message·pr-review(3단계 3g). 지적·입력 객체는 encodeNative한 JSON 문자열, 결과 객체는 JSON 문자열. 어긋난 입력은 던진다
   // files·kinds는 PendingChange의 file·change를 같은 순서로 나눈 배열이다. maxChars·round는 아무 수나 받는다
   classifyCommit(request: string, files: string[], kinds: string[]): string;

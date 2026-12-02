@@ -2478,7 +2478,7 @@ orders 예제를 독립 Git 저장소로 만들고, 로컬 bare 저장소를 원
 
 ## ADR-060 모델 승격은 게이트의 실패 서명으로 정한다
 
-> **지금 상태(2026-12-02): 지나감.** 승격 판정(서명 집합·횟수 규칙)과 환경 변수(`B_STUDIO_ESCALATE_*`·`B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL`)가 지워짐(#1555). `escalationPrompt`·`EscalationPolicy`만 남았고 부르는 곳이 없다. 대체 결정 없음. [ADR 지도](adr-map.md#바뀌었거나-지나간-adr)
+> **지금 상태(2026-12-02): 지나감.** 승격 판정(서명 집합·횟수 규칙)과 환경 변수(`B_STUDIO_ESCALATE_*`·`B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL`)가 지워짐(#1555). 승격 뒤 다시 보낼 말(`escalationPrompt`)과 `EscalationPolicy`도 함께 지워서 코드에 남은 것이 없다. 대체 결정 없음. [ADR 지도](adr-map.md#바뀌었거나-지나간-adr)
 
 상태: 채택(켤 때만 동작하고 기본은 끔. E4에서 Haiku로 시작해 승격한 조건이 Sonnet 단독보다 나빴다)
 
@@ -3646,7 +3646,7 @@ E4가 남긴 두 원인을 규칙으로 겨냥합니다. **둘 다 선택이고 
 
 ## ADR-091 CLI 백엔드 자동 모델 선택
 
-> **지금 상태(2026-12-02): 일부 바뀜.** 자동 모델 선택의 승격 대상(`claudeCodeAutoEscalation`)과 단계 기억 갱신(`nextAutoTier`)이 지워짐(#1555). 단계 고르기(`routeCliTier`)는 남음. [ADR 지도](adr-map.md#바뀌었거나-지나간-adr)
+> **지금 상태(2026-12-02): 일부 바뀜.** 자동 모델 선택의 승격 대상(`claudeCodeAutoEscalation`)과 단계 기억 갱신(`nextAutoTier`)이 지워짐(#1555). 단계 이름·다음 단계·더 높은 단계 도우미(`tierLabel`·`nextCliTier`·`higherCliTier`)의 TS·napi 노출도 지워짐. 단계 고르기(`routeCliTier`)는 남음. [ADR 지도](adr-map.md#바뀌었거나-지나간-adr)
 
 상태: 채택(1단계, 같은 세션 안에서만)
 관련: ADR-047, ADR-075, [E8](experiments/2026-09-30-e8-plan-execute-split.md), [E9](experiments/2026-10-01-e9-narrow-plan.md), [E10](experiments/2026-10-07-e10-cli-auto-router.md)

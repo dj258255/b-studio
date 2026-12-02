@@ -156,7 +156,6 @@ import {
   type RequirementEvidence,
   type RequirementStatus,
   type RepositoryInfo,
-  type RoutingDecision,
   type RunMetrics,
   type ParsedTestCase,
   type ParsedTestRun,
@@ -171,7 +170,6 @@ import {
   type TestRow,
   type TestRunEvidence,
   type TestTarget,
-  type VerifyMode,
   type WorkflowCheck,
   lintRequirement,
   requirementIsReady,
@@ -1973,52 +1971,6 @@ async function boot(session: Session, generation: number, resumed?: BootResume):
 function finishBoot(session: Session, generation: number, outcome: { ok: true } | { ok: false; error: string }): void {
   const change = session.life.bootFinished(generation, outcome);
   if (change) applyStatus(session, change);
-}
-
-/** build: 파일을 바꾸고 검증 게이트를 거치는 요청, ask: 파일을 바꾸지 않고 답과 계획만 받는 질문 */
-type Intent = 'build' | 'ask';
-
-type RunPlan = (
-  | {
-      kind: 'model';
-      client: ModelClient;
-      route?: RoutingDecision;
-      allowBreaking: boolean;
-      maxVerifyAttempts?: number;
-      intent: Intent;
-    }
-  | {
-      kind: 'claude-code';
-      allowBreaking: boolean;
-      intent: Intent;
-    }
-  | { kind: 'codex'; allowBreaking: boolean; intent: Intent }
-  | { kind: 'commandcode'; allowBreaking: boolean; intent: Intent }
-  | { kind: 'opencode'; allowBreaking: boolean; intent: Intent }
-  | { kind: 'gemini'; allowBreaking: boolean; intent: Intent }
-) & {
-  writableScope?: readonly string[];
-  board?: BoardAccess;
-  interactive?: boolean;
-  verify?: VerifyMode;
-  allowCheckChanges?: boolean;
-  research?: boolean;
-  /** 턴 상한 요청 옵션(ADR-131). studio.yaml(workflow.maxTurns)보다 우선한다. 생략하면 studio.yaml 값이나 실행기 기본값(60)을 쓴다 */
-  maxTurns?: number;
-};
-
-/**
- * 세션 백엔드 → 실행 방식. 데모는 준비된 대본이라 여기 없다(호출자가 시나리오를 고른다).
- * 실행 방식이 늘어나면 이 표를 먼저 늘린다 — 빠뜨리면 아래 데모 경로로 조용히 떨어지므로 테스트로 고정한다.
- */
-export function planKindForBackend(backend: SessionMode): RunPlan['kind'] | undefined {
-  if (backend === 'api') return 'model';
-  if (backend === 'claude-code') return 'claude-code';
-  if (backend === 'codex') return 'codex';
-  if (backend === 'commandcode') return 'commandcode';
-  if (backend === 'opencode') return 'opencode';
-  if (backend === 'gemini') return 'gemini';
-  return undefined;
 }
 
 /**

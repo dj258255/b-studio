@@ -22,21 +22,6 @@ import type { RouteIntent, RoutingDecision } from './model-router';
 export const CLI_TIERS = ['haiku', 'sonnet', 'opus'] as const;
 export type CliTier = (typeof CLI_TIERS)[number];
 
-/** 사람이 읽는 단계 이름(대화 이벤트·화면 문구용). 이름은 Rust가 정한다 */
-export function tierLabel(tier: CliTier): string {
-  return (native.tierLabel(tier) ?? undefined) as string;
-}
-
-/** tier보다 한 단계 위. 이미 최고 단계(opus)면 더 올릴 곳이 없어 undefined(승격 대상 없음) */
-export function nextCliTier(tier: CliTier): CliTier | undefined {
-  return (native.nextCliTier(tier) ?? undefined) as CliTier | undefined;
-}
-
-/** 두 단계 중 더 높은(더 비싼) 쪽. undefined는 "아직 쓴 적 없음"을 뜻해 있는 쪽을 그대로 돌려준다 */
-export function higherCliTier(a: CliTier | undefined, b: CliTier): CliTier {
-  return native.higherCliTier(a, b) as CliTier;
-}
-
 export interface CliRouteRequest {
   prompt: string;
   /** 'ask' = 읽기만 하는 질문(파일을 바꾸지 않음). 'build'만 만들기 요청으로 본다 */

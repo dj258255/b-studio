@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { canRead, type Topology } from './coordination/topology';
 import { noteBytes, type Note } from './coordination/notes';
 import { failureNotesFromEvents, failureNotesFromReport, normalizeMessage, signatureFromCheck, signatureKey, signaturesFromReport } from './coordination/signature';
-import { escalationPrompt } from './escalation';
 
 /**
- * coordination·escalation을 Rust로 옮기면서(ADR-191 3i) JS와 Rust가 다르게 읽기 쉬운 입력을 고정한다.
+ * coordination을 Rust로 옮기면서(ADR-191 3i) JS와 Rust가 다르게 읽기 쉬운 입력을 고정한다.
  * 기대값은 옮기기 전 TS 구현이 낸 값이다(JSON.stringify 글자 — 키 순서와 선택 필드 생략 포함. 던지면 'throws').
- * 승격 판정의 경계(횟수 임계값 -1·=·+1, `>=`·`<`)와 서명 정규화(해시 6·7글자, 숫자열, 첫 줄, trim, 200자)를 한 칸씩 밟는다.
+ * 서명 정규화(해시 6·7글자, 숫자열, 첫 줄, trim, 200자)를 한 칸씩 밟는다.
  * "의도한 차이"라고 적은 테스트만 옛 구현과 다르다. 보이지 않는 글자는 \\u 이스케이프로 적었다.
  */
 
@@ -25,7 +24,6 @@ const IMPLS: Record<string, (...args: never[]) => unknown> = {
   signatureFromCheck,
   failureNotesFromReport,
   failureNotesFromEvents,
-  escalationPrompt,
   noteBytes,
 } as never;
 
@@ -146,11 +144,6 @@ const VECTORS: Vector[] = [
   { fn: 'failureNotesFromEvents', note: "빈 목록", args: [[]], expected: "[]" },
   { fn: 'failureNotesFromEvents', note: "이벤트가 null이면 던진다", args: [[null]], expected: "throws" },
   { fn: 'failureNotesFromEvents', note: "verify_result의 report 모양이 어긋나면 던진다", args: [[{ type: "a", event: { type: "verify_result", report: { restarted: null } } }]], expected: "throws" },
-  { fn: 'escalationPrompt', note: "피드백이 있다", args: ["요약", "실패 12"], expected: "\"요약\\n\\n직전 검증 결과를 다시 보냅니다.\\n\\n실패 12\"" },
-  { fn: 'escalationPrompt', note: "피드백이 없다", args: ["요약", undefined], expected: "\"요약\"" },
-  { fn: 'escalationPrompt', note: "피드백이 빈 글자", args: ["요약", ""], expected: "\"요약\"" },
-  { fn: 'escalationPrompt', note: "요약이 비어 있다", args: ["", "실패"], expected: "\"\\n\\n직전 검증 결과를 다시 보냅니다.\\n\\n실패\"" },
-  { fn: 'escalationPrompt', note: "줄바꿈이 든 글자", args: ["a\n", "\nb"], expected: "\"a\\n\\n\\n직전 검증 결과를 다시 보냅니다.\\n\\n\\nb\"" },
   { fn: 'noteBytes', note: "빈 글자", args: [""], expected: "0" },
   { fn: 'noteBytes', note: "ASCII", args: ["abc"], expected: "3" },
   { fn: 'noteBytes', note: "한글 3바이트", args: ["한글"], expected: "6" },
@@ -168,7 +161,7 @@ describe('벡터: 옛 TS 구현이 낸 값과 같은 글자를 낸다', () => {
   it('벡터 수와 함수별 분포', () => {
     const counts = new Map<string, number>();
     for (const vector of VECTORS) counts.set(vector.fn, (counts.get(vector.fn) ?? 0) + 1);
-    expect(VECTORS.length).toBeGreaterThanOrEqual(120);
+    expect(VECTORS.length).toBeGreaterThanOrEqual(115);
     for (const fn of Object.keys(IMPLS)) expect(counts.get(fn) ?? 0, fn).toBeGreaterThanOrEqual(5);
     // 던지는 벡터와 값을 내는 벡터가 모두 있다
     expect(VECTORS.some((vector) => vector.expected === 'throws')).toBe(true);

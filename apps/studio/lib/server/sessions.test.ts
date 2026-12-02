@@ -18,7 +18,6 @@ import {
   parseIssueInput,
   parseIssueList,
   reviewerChoice,
-  planKindForBackend,
   resolveSessionBackend,
   selfCheckMode,
   sessionBackend,
@@ -320,16 +319,6 @@ describe('세션 백엔드', () => {
   it('레거시 기록(backend 없음)은 mode를 백엔드로 읽는다', () => {
     expect(sessionBackend({ mode: 'claude-code' })).toBe('claude-code');
     expect(sessionBackend({ mode: 'api', backend: 'codex' })).toBe('codex');
-  });
-
-  it('백엔드마다 자기 실행 방식으로 가고, 데모만 실행 방식이 없다(대본 경로)', () => {
-    expect(planKindForBackend('api')).toBe('model');
-    expect(planKindForBackend('claude-code')).toBe('claude-code');
-    expect(planKindForBackend('codex')).toBe('codex');
-    expect(planKindForBackend('commandcode')).toBe('commandcode');
-    expect(planKindForBackend('opencode')).toBe('opencode');
-    // demo는 준비된 대본이라 표에 없다 → planRun이 데모 시나리오 경로로 처리한다
-    expect(planKindForBackend('demo')).toBeUndefined();
   });
 
   it('CLI 백엔드는 세션을 만들기 전에 로그인을 확인하고, 실패하면 이유와 함께 거부한다', async () => {

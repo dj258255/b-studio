@@ -1404,32 +1404,12 @@ pub fn validate_model_profiles(input_json: String, url_facts_json: String) -> Re
 }
 
 #[napi]
-pub fn cli_tiers() -> Vec<String> {
-    cli_router::CLI_TIERS.iter().map(|t| (*t).to_owned()).collect()
-}
-
-#[napi]
-pub fn tier_label(tier: String) -> Option<String> {
-    cli_router::tier_label(&tier).map(str::to_owned)
-}
-
-#[napi]
-pub fn next_cli_tier(tier: String) -> Option<String> {
-    cli_router::next_cli_tier(&tier).map(str::to_owned)
-}
-
-#[napi]
-pub fn higher_cli_tier(a: Option<String>, b: String) -> String {
-    cli_router::higher_cli_tier(a.as_deref(), &b).to_owned()
-}
-
-#[napi]
 pub fn route_cli_tier(prompt: String, intent: String, sticky_tier: Option<String>) -> Result<String> {
     fail(cli_router::route_cli_tier(&prompt, &intent, sticky_tier.as_deref()))
 }
 
-// ── agent: coordination·escalation(3단계 3i). 객체는 JSON 문자열(encodeNative·decodeNative). 선언한 모양이 어긋난 입력은 던진다
-use bstudio_guard::{coordination, escalation};
+// ── agent: coordination(3단계 3i). 객체는 JSON 문자열(encodeNative·decodeNative). 선언한 모양이 어긋난 입력은 던진다
+use bstudio_guard::coordination;
 
 #[napi]
 pub fn coord_normalize_message(text: String) -> String {
@@ -1470,11 +1450,6 @@ pub fn coord_note_bytes(body: String) -> f64 {
 #[napi]
 pub fn coord_can_read(topology: String, reader_lane: String, reader_group: Option<String>, note_by: String, note_lane: String, note_group: Option<String>, hub: String) -> bool {
     coordination::can_read(&topology, &reader_lane, reader_group.as_deref(), &note_by, &note_lane, note_group.as_deref(), &hub)
-}
-
-#[napi]
-pub fn escalation_prompt(summary: String, last_feedback: Option<String>) -> String {
-    escalation::escalation_prompt(&summary, last_feedback.as_deref())
 }
 
 // ── 커밋 메시지 만들기·PR 리뷰의 순수 판정(ADR-191 3g). TS 껍데기: packages/agent/src/commit-message.ts, pr-review.ts

@@ -25,26 +25,6 @@ pub fn tier_label(tier: &str) -> Option<&'static str> {
     }
 }
 
-/// tier보다 한 단계 위. 이미 최고 단계면 None. 모르는 값은 `indexOf`가 -1이라 첫 단계가 된다(옛 구현 그대로)
-pub fn next_cli_tier(tier: &str) -> Option<&'static str> {
-    let next = tier_index(tier) + 1;
-    CLI_TIERS.get(next as usize).copied()
-}
-
-/// 두 단계 중 더 높은 쪽. `a`가 없거나 빈 문자열이면 `b`
-pub fn higher_cli_tier<'a>(a: Option<&'a str>, b: &'a str) -> &'a str {
-    match a.filter(|a| !a.is_empty()) {
-        None => b,
-        Some(a) => {
-            if tier_index(a) >= tier_index(b) {
-                a
-            } else {
-                b
-            }
-        }
-    }
-}
-
 /// `routeCliTier`. 결과는 `{tier, reason, complexity, risk, stuckTo}` JSON
 pub fn route_cli_tier(
     prompt: &str,
@@ -106,16 +86,6 @@ pub fn route_cli_tier(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tiers() {
-        assert_eq!(next_cli_tier("haiku"), Some("sonnet"));
-        assert_eq!(next_cli_tier("opus"), None);
-        assert_eq!(next_cli_tier("fable"), Some("haiku"));
-        assert_eq!(higher_cli_tier(None, "sonnet"), "sonnet");
-        assert_eq!(higher_cli_tier(Some("opus"), "sonnet"), "opus");
-        assert_eq!(higher_cli_tier(Some("sonnet"), "sonnet"), "sonnet");
-    }
 
     #[test]
     fn routes() {

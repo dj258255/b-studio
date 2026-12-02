@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLI_TIERS, higherCliTier, nextCliTier, routeCliTier } from './cli-router';
+import { CLI_TIERS, routeCliTier } from './cli-router';
 
 describe('routeCliTier', () => {
   it('읽기만 하는 질문은 haiku를 고른다', () => {
@@ -51,28 +51,6 @@ describe('routeCliTier', () => {
 
   it('빈 요청은 오류를 던진다', () => {
     expect(() => routeCliTier({ prompt: '   ', intent: 'build' })).toThrow();
-  });
-});
-
-describe('nextCliTier', () => {
-  it('haiku 다음은 sonnet, sonnet 다음은 opus다', () => {
-    expect(nextCliTier('haiku')).toBe('sonnet');
-    expect(nextCliTier('sonnet')).toBe('opus');
-  });
-
-  it('opus는 이미 최고 단계라 더 올릴 곳이 없다', () => {
-    expect(nextCliTier('opus')).toBeUndefined();
-  });
-});
-
-describe('higherCliTier', () => {
-  it('아직 쓴 적 없으면(undefined) 새 값을 그대로 쓴다', () => {
-    expect(higherCliTier(undefined, 'sonnet')).toBe('sonnet');
-  });
-
-  it('더 높은(비싼) 쪽을 남긴다', () => {
-    expect(higherCliTier('sonnet', 'haiku')).toBe('sonnet');
-    expect(higherCliTier('haiku', 'opus')).toBe('opus');
   });
 });
 

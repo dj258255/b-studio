@@ -11,7 +11,6 @@ export type {
 export { apiKeyEnvName, clientForProfile } from './client-for-profile';
 export { keylessLocal } from './model-key';
 export { AnthropicModelClient, DEFAULT_MODEL, type AnthropicModelClientOptions, type Effort } from './anthropic-client';
-export type { EscalationPolicy } from './escalation';
 export {
   ClaudeCodeUsageTracker,
   CLAUDE_CODE_MODELS_UNSUPPORTED,
@@ -388,7 +387,7 @@ export {
   type RoutingDecision,
 } from './model-router';
 export { createProviderClient, GoogleModelClient, OpenAICompatibleModelClient } from './provider-clients';
-export { CLI_TIERS, higherCliTier, nextCliTier, routeCliTier, tierLabel, type CliRouteDecision, type CliRouteRequest, type CliTier } from './cli-router';
+export { routeCliTier, type CliRouteDecision, type CliRouteRequest, type CliTier } from './cli-router';
 export {
   buildPrReviewComment,
   buildPrReviewExternalContext,
