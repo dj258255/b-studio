@@ -136,6 +136,27 @@ export function createLimiter(max: number): Limiter {
   };
 }
 
+/**
+ * 서로 대체하는 세션인가(같은 Fleet의 후보들). Fleet은 같은 요청을 여러 에이전트에게 주고 사람이 하나만 고르므로 후보끼리는 합칠 대상이 아니다.
+ * 세션은 자기 Fleet을 모르고 `fleets.ts`가 `sessions.ts`를 읽으므로(순환), `fleets.ts`가 이 자리에 조회 함수를 등록한다. 등록이 없으면 모두 합칠 대상이다.
+ * 조회가 던지면 짝을 짓지 않는다(알림이 없는 쪽으로 닫는다)
+ */
+let alternativeLookup: ((a: string, b: string) => boolean) | undefined;
+
+export function setAlternativeLookup(lookup: ((a: string, b: string) => boolean) | undefined): void {
+  alternativeLookup = lookup;
+}
+
+function areAlternatives(a: string, b: string): boolean {
+  if (!alternativeLookup) return false;
+  try {
+    return alternativeLookup(a, b);
+  } catch (error) {
+    console.error('[b-studio] 병합 미리 재생의 대체 관계 조회가 실패해 짝을 짓지 않았습니다', error instanceof Error ? error.message : String(error));
+    return true;
+  }
+}
+
 const replayLimiter = createLimiter(MERGE_PREVIEW_CONCURRENCY);
 
 function entryOf(peer: PreviewParty, mine: string, theirs: string, result: ReplayResult, at: string): MergePreviewEntry {
@@ -173,7 +194,7 @@ export async function previewAfterCheckpoint(input: { me: PreviewParty; all: rea
   const start = me.head();
   if (!start || !me.alive()) return;
   const peers = input.all
-    .filter((party) => party.id !== me.id && party.projectId === me.projectId && party.owner === me.owner && party.alive() && party.head() !== undefined)
+    .filter((party) => party.id !== me.id && party.projectId === me.projectId && party.owner === me.owner && !areAlternatives(me.id, party.id) && party.alive() && party.head() !== undefined)
     // 가장 최근에 체크포인트를 남긴 세션부터 본다(상한을 넘으면 오래 조용한 세션이 밀린다)
     .sort((x, y) => Date.parse(y.head()!.at) - Date.parse(x.head()!.at) || x.id.localeCompare(y.id));
 

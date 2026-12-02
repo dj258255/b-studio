@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MergePreviewEntry } from '../studio-events';
-import { createLimiter, forgetPeer, MERGE_PREVIEW_PEER_LIMIT, MergePreviewBook, previewAfterCheckpoint, readReplay, replayNative, type PreviewParty, type Replay, type ReplayResult } from './merge-preview';
+import { createLimiter, forgetPeer, setAlternativeLookup, MERGE_PREVIEW_PEER_LIMIT, MergePreviewBook, previewAfterCheckpoint, readReplay, replayNative, type PreviewParty, type Replay, type ReplayResult } from './merge-preview';
 
 interface FakeParty extends PreviewParty {
   notices: string[];
@@ -302,6 +302,40 @@ describe('소유자·표시·전역 상한', () => {
     free();
     await blocker;
     await pending;
+    expect(calls).toEqual([]);
+    expect(me.state.entries).toEqual([]);
+    expect(me.notices).toEqual([]);
+  });
+});
+
+describe('서로 대체하는 세션(Fleet 후보)', () => {
+  afterEach(() => setAlternativeLookup(undefined));
+
+  it('같은 묶음의 후보끼리는 짝을 짓지 않고, 다른 묶음·묶음 밖 세션과는 짝을 짓는다', async () => {
+    const group: Record<string, string> = { a: 'f1', b: 'f1', c: 'f2' };
+    setAlternativeLookup((x, y) => group[x] !== undefined && group[x] === group[y]);
+    const me = party('a', sha(1));
+    const sameFleet = party('b', sha(2));
+    const otherFleet = party('c', sha(3));
+    const outside = party('d', sha(4));
+    const { replay, calls } = fakeReplay(() => conflict('f'));
+    await previewAfterCheckpoint({ me, all: [me, sameFleet, otherFleet, outside], book: new MergePreviewBook(), replay });
+    expect(calls).toHaveLength(2);
+    expect(me.state.entries.map((entry) => entry.peer).sort()).toEqual(['c', 'd']);
+    expect(sameFleet.state.entries).toEqual([]);
+    expect(sameFleet.notices).toEqual([]);
+  });
+
+  it('조회가 던지면 짝을 짓지 않는다', async () => {
+    setAlternativeLookup(() => {
+      throw new Error('조회 실패');
+    });
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const me = party('a', sha(1));
+    const peer = party('b', sha(2));
+    const { replay, calls } = fakeReplay(() => conflict('f'));
+    await previewAfterCheckpoint({ me, all: [me, peer], book: new MergePreviewBook(), replay });
+    spy.mockRestore();
     expect(calls).toEqual([]);
     expect(me.state.entries).toEqual([]);
     expect(me.notices).toEqual([]);
