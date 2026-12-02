@@ -5,6 +5,7 @@
  * 세션 카드(스페이스 화면)의 사용량 막대도 여기서 잇는다: 세션의 계정, 없으면 그 CLI의 기본 계정(id가 CLI 이름)이다
  */
 import { ART_NARROW, artSize, resetText } from './cards';
+import { concurrentUsage, concurrentUsageOf } from './concurrent-usage';
 import type { DeskState } from './keys';
 import type { KittyImages } from './kitty';
 import { fit, fitAnsi, stringWidth, stripAnsi, type Rect } from './screen';
@@ -53,14 +54,16 @@ export function toDeskLimits(account: DeskAccountLimits): DeskLimits | undefined
 }
 
 /** 세션 id마다의 사용량 막대: 세션의 계정, 없으면 그 CLI의 기본 계정. 계정을 모르거나 읽은 창이 없으면 빠진다 */
-export function sessionLimits(items: readonly DeskItem[], accounts: readonly DeskAccountLimits[]): Record<string, DeskLimits> {
+export function sessionLimits(items: readonly DeskItem[], accounts: readonly DeskAccountLimits[], now = Date.now()): Record<string, DeskLimits> {
   const byId = new Map(accounts.map((account) => [account.id, account]));
+  const notices = concurrentUsage(items, accounts, now);
   const result: Record<string, DeskLimits> = {};
   for (const item of items) {
     const id = item.accountId ?? item.backend;
     const account = id ? byId.get(id) : undefined;
     const limits = account ? toDeskLimits(account) : undefined;
-    if (limits) result[item.id] = limits;
+    const notice = concurrentUsageOf(item, notices);
+    if (limits) result[item.id] = notice ? { ...limits, concurrent: notice.running.length } : limits;
   }
   return result;
 }

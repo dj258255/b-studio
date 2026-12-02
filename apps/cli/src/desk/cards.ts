@@ -421,7 +421,20 @@ function modelChangeNotice(item: DeskItem, width: number, theme: Theme): string 
  * 그것도 없으면 모델이 바뀐 알림을 보인다(#1439)
  */
 function limitWarning(limits: DeskLimits | undefined, item: DeskItem, width: number, theme: Theme, now: number): string {
-  return subscriptionWarning(limits, width, theme, now) || gateRepeatWarning(item, width, theme) || tokenLimitWarning(item, width, theme) || changeSizeWarning(item, width, theme) || modelChangeNotice(item, width, theme);
+  return concurrentWarning(limits, width, theme, now) || subscriptionWarning(limits, width, theme, now) || gateRepeatWarning(item, width, theme) || tokenLimitWarning(item, width, theme) || changeSizeWarning(item, width, theme) || modelChangeNotice(item, width, theme);
+}
+
+/**
+ * 같은 계정으로 여럿이 동시에 돌고 5시간 창이 문턱을 넘었을 때의 한 줄(#1579). 알림만이다: 세션 만들기·실행·게이트는 그대로다.
+ * 값은 `sessionLimits`가 판정해 `concurrent`로 실어 준다(없으면 알릴 것이 없거나 사용량을 모르는 것)
+ */
+function concurrentWarning(limits: DeskLimits | undefined, width: number, theme: Theme, now: number): string {
+  const window = limits?.fiveHour;
+  if (!limits?.concurrent || !window) return '';
+  const pct = Math.round(Math.min(100, window.usedPercent));
+  const reset = resetText(window.resetsAt, now);
+  const resetNote = reset === '곧 다시 참' ? '곧 초기화' : `${reset} 초기화`;
+  return compose([{ text: `⚠ 같은 계정 ${limits.concurrent}개 동시 실행 · 5시간 ${pct}%`, color: pct >= 95 ? 'red' : 'yellow' }, ...(reset ? [SEP, { text: resetNote, color: 'muted' as const, flex: true }] : [])], width, theme);
 }
 
 /** 이 계정의 구독 한도(5시간·주간)가 80%를 넘었을 때만 한 줄 경고(#934) */
