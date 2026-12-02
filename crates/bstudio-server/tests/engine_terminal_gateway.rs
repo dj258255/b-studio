@@ -585,13 +585,20 @@ async fn 시작이_실패하면_자리를_비워_다음에_다시_해_본다_기
         }
     });
     started.notified().await;
-    let waiter = tokio::spawn({
+    // 기다리는 쪽이 첫 시작에 붙은 뒤에만 풀어 준다. spawn하면 그 작업이 `ensure`에 닿기 전에 첫 시작이 실패해 자리가 비고,
+    // 기다리는 쪽이 새로 시작해 버린다(#1603). `ensure`는 첫 poll에서 진행 중 항목을 잡으므로 여기서 한 번 poll한다
+    let mut waiter = Box::pin({
         let gateways = gateways.clone();
         async move { gateways.ensure("s1", never_started()).await }
     });
+    tokio::select! {
+        biased;
+        _ = &mut waiter => panic!("첫 시작이 끝나기 전에 기다리는 쪽이 끝났다"),
+        _ = std::future::ready(()) => {}
+    }
     release.notify_one();
     assert_eq!(failing.await.unwrap().unwrap_err(), "띄우지 못했습니다");
-    assert_eq!(waiter.await.unwrap().unwrap_err(), "띄우지 못했습니다");
+    assert_eq!(waiter.await.unwrap_err(), "띄우지 못했습니다");
     assert_eq!(gateways.len(), 0, "실패한 시작은 자리를 남기지 않는다");
 
     // 다음 부름은 새로 시작한다
