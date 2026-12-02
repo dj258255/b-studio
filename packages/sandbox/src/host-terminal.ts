@@ -660,6 +660,11 @@ export interface ProcessEntry {
 /** `ps -A -o pid=,ppid=,args=`로 이 컴퓨터의 프로세스 목록을 읽는다(macOS와 리눅스 둘 다 된다) */
 export async function listProcesses(): Promise<ProcessEntry[]> {
   const { stdout } = await execChecked('ps', ['-A', '-o', 'pid=,ppid=,args=']);
+  return parseProcessList(stdout);
+}
+
+/** `ps -A -o pid=,ppid=,args=`의 출력을 읽는다(Rust 엔진의 `terminal_watch::parse_ps`가 같은 입력을 견준다) */
+export function parseProcessList(stdout: string): ProcessEntry[] {
   const entries: ProcessEntry[] = [];
   for (const line of stdout.split('\n')) {
     const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
