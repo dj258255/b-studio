@@ -1,0 +1,115 @@
+// b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import http from 'node:http';
+
+const TIMEOUT_SECONDS = {"session-start":15,"prompt":60,"pre-tool":1800,"stop":3600,"session-end":10,"stop-failure":120,"notification":15,"activity":5,"statusline":3,"ping":8};
+const event = process.argv[2] ?? '';
+
+function finish(output) {
+  if (output !== undefined) process.stdout.write(JSON.stringify(output));
+  process.exit(0);
+}
+
+// 읽기만 요청인가. 서버와 같은 규칙이다(Rust 코어의 classify, 같은 꼴의 isReadOnlyPrompt) — 붙여 넣은 요청의 감싸개를 더 벗길 것이 없을 때까지 벗기며 단계마다 본다
+function readOnlyPrompt() {
+  try {
+    const prompt = JSON.parse(body.toString('utf8')).prompt;
+    if (typeof prompt !== 'string') return false;
+    let current = prompt;
+    for (let step = 0; step < 64; step += 1) {
+      const next = current.replace(new RegExp("<pasted_content(?:\\s+id=\"[^\"]*\")?>\\r?\\n?", 'g'), '').replace(new RegExp("\\r?\\n?</pasted_content(?:\\s+id=\"[^\"]*\")?>", 'g'), '');
+      if (next.normalize('NFC').replace(new RegExp("^[\\s\\u200b-\\u200f\\u2060\\ufeff\\u202a-\\u202e\\u2066-\\u2069]+"), '').startsWith("[읽기만]")) return true;
+      if (next === current) return false;
+      current = next;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function unreachable(why) {
+  if (event === 'ping') process.exit(1);
+  // 읽기만 요청은 등록하지 못하면 보내지 않는다. 그냥 보내면 서버는 이 요청이 읽기만인 줄 모르고, 뒤따르는 쓰기 도구를 보통 요청의 것으로 받아 준다
+  if (event === 'prompt' && readOnlyPrompt()) finish({ decision: 'block', reason: '[b-studio] 읽기만 요청을 등록하지 못해 보내지 않았습니다(' + why + '). 다시 보내 주세요.' });
+  if (event === 'prompt') finish({ systemMessage: '[b-studio] 관문에 닿지 못했습니다(' + why + '). 이 요청의 변경은 검증되지 않고 체크포인트도 생기지 않습니다.' });
+  if (event === 'pre-tool') finish({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: '[b-studio] 관문에 닿지 못해(' + why + ') 파일을 바꿀 수 있는 도구를 막았습니다. 변경 전 기준을 잡을 수 없습니다.' } });
+  finish();
+}
+
+if (!Object.hasOwn(TIMEOUT_SECONDS, event)) finish();
+// 입력을 먼저 읽는다. 관문에 닿지 못했을 때도 요청 글을 보고 판단할 것이 있다(읽기만 요청)
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const body = Buffer.concat(chunks);
+
+let base;
+let token;
+try {
+  const address = JSON.parse(readFileSync(new URL('./b-studio-gateway.json', import.meta.url), 'utf8'));
+  base = address.url;
+  token = address.token;
+} catch {
+  // 아래에서 주소가 없는 것으로 다룬다
+}
+// 상태 줄(#920): 입력을 관문에 알리고(닿지 못해도 상관없다) 옆 파일에 적힌 사용자의 원래 상태 줄을 같은 입력으로 불러 그 출력을 낸다
+if (event === 'statusline') {
+  await new Promise((resolve) => {
+    if (typeof base !== 'string' || typeof token !== 'string' || !base || !token) return resolve();
+    try {
+      const notice = http.request(new URL(base + '/statusline'), { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': body.length, authorization: 'Bearer ' + token } }, (response) => {
+        response.resume();
+        response.on('end', resolve);
+        response.on('error', resolve);
+      });
+      notice.setTimeout(1000, () => notice.destroy());
+      notice.on('error', resolve);
+      notice.end(body);
+    } catch {
+      resolve();
+    }
+  });
+  let command;
+  try {
+    command = JSON.parse(readFileSync(new URL('./statusline.json', import.meta.url), 'utf8')).command;
+  } catch {
+    // 원래 상태 줄이 없다
+  }
+  if (typeof command !== 'string' || !command.trim()) process.exit(0);
+  const line = spawn('/bin/sh', ['-c', command], { stdio: ['pipe', 'inherit', 'inherit'] });
+  line.on('error', () => process.exit(0));
+  line.on('exit', (code) => process.exit(code ?? 0));
+  line.stdin.on('error', () => {});
+  line.stdin.end(body);
+  // 원래 상태 줄이 끝나면(exit) 끝난다. 그때까지 아래의 훅 처리로 내려가지 않는다
+  await new Promise(() => {});
+} else if (typeof base !== 'string' || typeof token !== 'string' || !base || !token) unreachable('관문의 주소를 읽지 못했습니다');
+
+let url;
+try {
+  url = new URL(base + '/' + event);
+} catch {
+  unreachable('관문의 주소를 읽지 못했습니다');
+}
+if (event !== 'statusline') send();
+
+function send() {
+const request = http.request(url, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': body.length, authorization: 'Bearer ' + token } }, (response) => {
+  const parts = [];
+  response.on('data', (part) => parts.push(part));
+  response.on('error', () => unreachable('응답이 끊겼습니다'));
+  response.on('end', () => {
+    if (response.statusCode !== 200) unreachable('HTTP ' + response.statusCode);
+    try {
+      finish(JSON.parse(Buffer.concat(parts).toString('utf8')));
+    } catch {
+      unreachable('응답을 읽지 못했습니다');
+    }
+  });
+});
+// 훅의 상한보다 조금 먼저 끊는다. CLI가 훅을 죽이기 전에 스스로 끝나야 출력이 남는다
+request.setTimeout(Math.max(1, TIMEOUT_SECONDS[event] - 3) * 1000, () => request.destroy(new Error('시간 초과')));
+request.on('error', (error) => unreachable(error.code ?? error.message));
+request.end(body);
+}
