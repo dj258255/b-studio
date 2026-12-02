@@ -139,6 +139,7 @@ import {
   type Landed,
   type SaveFailureKind,
 } from './session-terminal-turn-end-rest';
+import { exhaustReasonSuffix } from './session-gate-exhaust-reason';
 import { gateRepeatNotice, gateRepeatView, stepGateRepeat, type GateRepeatState, type GateRepeatView } from './session-gate-repeat';
 import { decideSilence, decideStall, decideUsage, EARLY_USAGE_MS, LATE_USAGE_MS, stallIntervalMs } from './session-terminal-usage';
 import { beginTerminalClose, cliEnded, retryRoute, runTerminalClose, terminalRunClosed, terminalRunOpen, turnFailed, violationRoute, type CloseActions } from './session-terminal-close';
@@ -8378,18 +8379,20 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         return await retryOrClose(session, run, outcome.kind === 'retry' ? outcome.feedback : '[b-studio 검증 게이트] 검증을 통과하지 못했습니다.');
       case 'exhaust': {
         // 턴 상한에 닿은 실행은 재시도하지 않는다(#B5, ADR-131). 게이트를 통과하지 못하면 대화 실행처럼 실패로 닫고 되돌린다
+        // 게이트가 이번 턴에 직접 상한으로 닫은 결과(outcome.kind === 'exhausted')일 때만 마지막 실패 검사와 이유를 덧붙인다. 앞 시도·게이트 밖 사유의 결과를 싣지 않는다
+        const lastFailure = outcome.kind === 'exhausted' && gate.lastOutcome === 'exhausted' ? exhaustReasonSuffix(gate) : '';
         const summary = gated.maxTurns
           ? `최대 턴 수(${maxTurnsFor(session.project) ?? 0})를 넘었습니다`
           : gated.attempts
             ? (unsettledSummaries.get(outcome) ??
-              attemptsExhaustedSummary(
-                gate.attempts,
-                state.unsettledAttempts,
-                clipText(outcome.kind === 'retry' ? outcome.feedback : '', 800),
-                TERMINAL_MAX_VERIFY_ATTEMPTS,
-              ))
+                attemptsExhaustedSummary(
+                  gate.attempts,
+                  state.unsettledAttempts,
+                  clipText(outcome.kind === 'retry' ? outcome.feedback : '', 800),
+                  TERMINAL_MAX_VERIFY_ATTEMPTS,
+                )) + lastFailure
             : outcome.kind === 'exhausted'
-              ? outcome.summary
+              ? outcome.summary + lastFailure
               : (unsettledSummaries.get(outcome) ?? '검증을 통과하지 못했습니다');
         const result = terminalResult(run, verification, 'failed', summary, 'exhausted', started);
         onEvent({ type: 'failed', result });
