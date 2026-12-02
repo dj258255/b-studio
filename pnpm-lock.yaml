@@ -147,6 +147,7 @@ importers:
       dotenv:
         specifier: 17.1.0
         version: 17.1.0
+    devDependencies:
       yaml:
         specifier: ^2.9.0
         version: 2.9.0

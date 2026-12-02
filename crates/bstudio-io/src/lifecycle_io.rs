@@ -801,7 +801,7 @@ mod tests {
         input.path = "".into();
         assert_eq!(call_external(&input, None).await, ExternalOutcome::PathNotAbsolute);
         input.path = "//evil.example/x".into();
-        // 슬래시 둘로 시작하는 경로의 해석은 호출 스크립트(`externalCallScript`)가 한다. 여기는 옛 코드처럼 `/` 시작만 본다
+        // 슬래시 둘로 시작하는 경로의 해석은 호출 스크립트(`external_call_script`)가 한다. 여기는 옛 코드처럼 `/` 시작만 본다
         assert!(matches!(call_external(&input, None).await, ExternalOutcome::Done { .. } | ExternalOutcome::Failed { .. }));
         assert_eq!(fake.calls().len(), 1);
     }

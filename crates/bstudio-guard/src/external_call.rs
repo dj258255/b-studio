@@ -4,7 +4,7 @@
 //!
 //! 요청 값은 JSON 리터럴로만 넣으므로 코드로 해석되지 않는다. 그 JSON은 부르는 쪽이 만든다(Node는 `JSON.stringify`) —
 //! 이 모듈은 받은 글자를 그대로 이어 붙일 뿐이라 따옴표·개행·NUL·`$`·역따옴표·역슬래시를 다시 해석하지 않는다.
-//! 대본 본문(`CALL_BODY`)은 옛 TS 템플릿 리터럴을 풀어 쓴 것이고 바이트까지 같아야 한다(차등 시험이 확인한다).
+//! 대본 본문(`CALL_BODY`)은 옛 TS 템플릿 리터럴을 풀어 쓴 것이고 바이트까지 같아야 했다(옛 TS는 #1558에서 지웠다. 지금은 아래 시험이 `edge.mjs`와 함께 `node`로 돌려 확인한다).
 
 /// 요청 뒤에 붙는 고정 본문
 const CALL_BODY: &str = r####"
@@ -83,5 +83,93 @@ mod tests {
         // 옛 TS 템플릿의 `'\\n'`이 만든 글자. 실제 개행으로 바뀌면 출력 줄이 깨진다
         assert!(CALL_BODY.contains(r"process.stdout.write('\n' + JSON.stringify(result) + '\n')"));
         assert!(CALL_BODY.contains(r"+ '\n');"));
+    }
+
+    // 옛 TS 시험(external-call.test.ts)에서 옮긴 실행 시험. 대본의 실제 동작(정책·인증·가림·감사 줄 없이 마지막 줄 JSON)은 edge.mjs와 함께
+    // node로 돌려야 확인된다. 이 시험만 `node`가 필요하다(CI와 개발 기계에는 있다). 없으면 조용히 건너뛰지 않고 실패한다
+    const EDGE_MJS: &str = include_str!("../../../packages/sandbox/edge/edge.mjs");
+
+    /// 요청을 한 번 받아 `phone`이 든 JSON을 돌려주고, 받은 Authorization 머리글을 내보내는 가짜 상위 서버
+    fn spawn_upstream() -> (u16, std::sync::mpsc::Receiver<Option<String>>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).to_string();
+                let auth = head.lines().find_map(|l| l.to_ascii_lowercase().starts_with("authorization:").then(|| l.split_once(':').unwrap().1.trim().to_owned()));
+                let _ = tx.send(auth);
+                let body = r#"{"id":1,"phone":"010-1234-5678"}"#;
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}", body.len(), body);
+            }
+        });
+        (port, rx)
+    }
+
+    /// 컨테이너에서처럼 표준 입력으로 받은 모듈을 실행하고 표준 출력의 마지막 줄 JSON을 돌려준다. 10초 안에 안 끝나면 죽이고 실패한다
+    fn run_script(script: &str, env: &[(&str, String)]) -> serde_json::Value {
+        use std::io::{Read, Write};
+        let mut cmd = std::process::Command::new("node");
+        cmd.args(["--input-type=module", "-"]).env_clear();
+        if let Some(path) = std::env::var_os("PATH") {
+            cmd.env("PATH", path);
+        }
+        for (k, v) in env {
+            cmd.env(k, v);
+        }
+        let mut child = cmd.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().expect("node를 실행하지 못했습니다");
+        child.stdin.take().unwrap().write_all(script.as_bytes()).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let status = loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                break status;
+            }
+            if std::time::Instant::now() > deadline {
+                let _ = child.kill();
+                panic!("대본이 10초 안에 끝나지 않았습니다");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        let (mut out, mut err) = (String::new(), String::new());
+        child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+        child.stderr.take().unwrap().read_to_string(&mut err).unwrap();
+        assert!(status.success(), "종료 코드 {status:?}: {err}");
+        serde_json::from_str(out.trim().lines().last().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn edge_서버를_띄우지_않고_studio_호출자로_정책_인증_가림을_적용해_마지막_줄에_결과를_낸다() {
+        let (port, received) = spawn_upstream();
+        let externals = serde_json::json!([{
+            "name": "legacy-users",
+            "baseUrl": format!("http://127.0.0.1:{port}"),
+            "policy": {
+                "allow": [{ "callers": ["studio"], "methods": ["GET"], "paths": ["/api/users/*"] }],
+                "mask": ["phone"],
+                "auth": { "header": "Authorization", "secret": "LEGACY_USERS_TOKEN", "prefix": "Bearer " }
+            }
+        }]);
+        // edge 컨테이너 환경에는 EDGE_MAIN=1이 있다. 대본이 서버 시작을 끄지 못하면 포트를 잡고 끝나지 않는다
+        let env = [("EDGE_MAIN", "1".to_owned()), ("EDGE_EXTERNALS", externals.to_string()), ("LEGACY_USERS_TOKEN", "tok_live_1234567890".to_owned())];
+        let call = |via: &str, method: &str| {
+            let request = serde_json::json!({ "name": "legacy-users", "via": via, "method": method, "path": "/api/users/1" });
+            run_script(&external_call_script(EDGE_MJS, &request.to_string()), &env)
+        };
+
+        let allowed = call("agent", "GET");
+        assert_eq!(allowed["decision"], "allow");
+        assert_eq!(allowed["status"], 200);
+        assert_eq!(allowed["masked"], 1);
+        assert_eq!(allowed["body"], r#"{"id":1,"phone":"[가림]"}"#);
+        assert_eq!(received.try_recv().unwrap().as_deref(), Some("Bearer tok_live_1234567890"));
+
+        let denied = call("explorer", "DELETE");
+        assert_eq!(denied["decision"], "deny");
+        assert_eq!(denied["status"], 403);
+        assert!(received.try_recv().is_err(), "거부한 호출이 상위 서버에 닿았습니다");
     }
 }
