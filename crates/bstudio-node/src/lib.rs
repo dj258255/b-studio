@@ -7347,3 +7347,23 @@ pub fn gate_requirement_record_checks(
     })
     .build(&env)
 }
+
+// ── 같은 프로젝트 세션끼리 병합 미리 재생(ADR-267). 재생은 bstudio-io::merge_preview, 결과를 화면·이벤트에 싣는 일은 TS가 한다
+use bstudio_io::merge_preview as mp;
+
+/// 두 세션의 최신 체크포인트를 병합해 보고 `{kind:'clean'}`·`{kind:'conflict',files,total}`·`{kind:'unknown',reason}` JSON을 돌려준다.
+/// 던지지 않는다(확인하지 못한 것은 `unknown`이다). `git_dir_*`는 각 세션 체크포인트 저장소의 git 디렉터리(절대 경로)
+#[napi]
+pub fn merge_preview_replay(env: Env, git_dir_a: String, head_a: String, git_dir_b: String, head_b: String, timeout_ms: f64) -> Result<AsyncBlock<String>> {
+    AsyncBlockBuilder::new(async move {
+        let timeout = if timeout_ms.is_finite() && timeout_ms >= 1.0 { timeout_ms as u64 } else { mp::DEFAULT_TIMEOUT_MS };
+        let result = mp::merge_preview("git", &mp::Side { git_dir: &git_dir_a, head: &head_a }, &mp::Side { git_dir: &git_dir_b, head: &head_b }, timeout).await;
+        Ok(match result {
+            mp::MergePreview::Clean => serde_json::json!({ "kind": "clean" }),
+            mp::MergePreview::Conflict { files, total } => serde_json::json!({ "kind": "conflict", "files": files, "total": total }),
+            mp::MergePreview::Unknown { reason } => serde_json::json!({ "kind": "unknown", "reason": reason }),
+        }
+        .to_string())
+    })
+    .build(&env)
+}

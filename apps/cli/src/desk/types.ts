@@ -3,6 +3,13 @@
  * desk는 스튜디오의 얇은 손님이고, 옛 서버가 주지 않는 필드(terminal·gate·costUsd)는 없을 수 있다
  */
 
+/** 병합 미리 재생 요약(서버 `MergePreviewSummary`와 같은 모양) */
+export interface DeskMergePreview {
+  conflicts: Array<{ peer: string; peerLabel?: string; files: string[]; total: number }>;
+  unknown: Array<{ peer: string; peerLabel?: string; reason: string }>;
+  clean: number;
+}
+
 /** `/api/agents` 항목(AgentItem)에서 desk가 쓰는 것 */
 export interface DeskItem {
   kind: 'session' | 'lane' | 'fleet';
@@ -23,6 +30,8 @@ export interface DeskItem {
   bootingSince?: string;
   /** 이번(끝났으면 마지막) 요청에서 관문이 거절한 쓰기 수(#955). 거절이 없었으면 없다. 옛 서버는 주지 않는다 */
   turnDenied?: number;
+  /** 같은 프로젝트의 다른 세션과 최신 체크포인트를 합치면 충돌하거나 확인하지 못한 상대가 있다. 알림만 한다(게이트·상태에 영향 없음). 옛 서버는 주지 않는다 */
+  mergePreview?: DeskMergePreview;
   /**
    * 터미널 세션일 때: CLI가 떠 있는가, 무엇을 기다리는가(권한·질문·입력 필요·쉬며 기다림), 그 까닭 한 줄(#920).
    * 옛 서버는 권한만 준다

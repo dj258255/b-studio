@@ -371,6 +371,9 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
   if (gateOf(item) === 'failed' && !item.attention) needs.push(`gate_failed${item.reason ? `: ${clean(item.reason)}` : ''}`);
   if (item.gateRepeat) needs.push(repeatLine(item.gateRepeat));
   if (item.turnDenied) needs.push(`관문이 쓰기 ${item.turnDenied}건을 거절했습니다`);
+  // 병합 미리 재생(알림만, 게이트·종료 코드에 영향 없음). 충돌만 확인 필요에 넣는다. 확인 못 함은 영구히 모르는 쌍이 늘 확인 필요를 채우므로 넣지 않고
+  // `mergePreview` 필드와 아래 사람용 줄에만 남긴다(충돌 없음이 아니다)
+  for (const conflict of item.mergePreview?.conflicts ?? []) needs.push(`세션 ${clean(conflict.peerLabel) || conflict.peer}와 합치면 충돌하는 것으로 보입니다(${conflict.total}개: ${conflict.files.map(clean).join(', ')}${conflict.total > conflict.files.length ? ' …' : ''})`);
   if (item.terminal?.draft) needs.push('입력창에 되살리지 못한 쓰다 만 글이 있습니다');
   for (const checkpoint of checkpoints ?? []) if (checkpoint.incomplete) needs.push(`체크포인트 ${checkpoint.shortSha}: ${clean(checkpoint.incomplete)}`);
   if (ctx.json) {
@@ -383,6 +386,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
       changedFiles: changed === undefined ? { unknown: 'error' in live ? live.error : true } : changed.map((entry) => ({ file: entry.file, change: entry.change, added: entry.added, removed: entry.removed })),
       ...(item.tokens ? { tokens: item.tokens } : {}),
       ...(item.costUsd === undefined ? {} : { costUsd: item.costUsd }),
+      ...(item.mergePreview ? { mergePreview: item.mergePreview } : {}),
       needsAttention: needs,
     });
     return EXIT.ok;
@@ -403,6 +407,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
   if (item.tokens) ctx.out(`토큰   입력 ${item.tokens.inputTokens} · 출력 ${item.tokens.outputTokens} · 캐시 읽기 ${item.tokens.cacheReadTokens}${item.costUsd === undefined ? '' : ` · $${item.costUsd.toFixed(2)}`}`);
   ctx.out(needs.length === 0 ? '확인 필요 없음' : `확인 필요 ${needs.length}건`);
   for (const line of needs) ctx.out(`  - ${line}`);
+  for (const unknown of item.mergePreview?.unknown ?? []) ctx.out(`병합 확인 못 함: 세션 ${clean(unknown.peerLabel) || unknown.peer}(${clean(unknown.reason)}) — 충돌 없음이 아닙니다`);
   return EXIT.ok;
 }
 
@@ -423,11 +428,20 @@ interface Seen {
   gate: string;
   /** 같은 게이트 실패가 되풀이되는 중이었는가(#1568) */
   repeating: boolean;
+  /** 병합 미리 재생 요약의 지문(충돌·모름 상대와 파일 수). 바뀌면 `merge` 이벤트를 낸다 */
+  merge: string;
+}
+
+/** 병합 미리 재생 요약을 이벤트 비교용 글로. 충돌도 모름도 없으면 빈 글 */
+function mergeSignature(item: DeskItem): string {
+  const preview = item.mergePreview;
+  if (!preview) return '';
+  return [...preview.conflicts.map((entry) => `c:${entry.peer}:${entry.total}`), ...preview.unknown.map((entry) => `u:${entry.peer}`)].sort().join(',');
 }
 
 export interface SessionEventLine {
   at: string;
-  type: 'snapshot' | 'added' | 'phase' | 'gate' | 'gate_repeat' | 'removed';
+  type: 'snapshot' | 'added' | 'phase' | 'gate' | 'gate_repeat' | 'merge' | 'removed';
   session: string;
   project?: string;
   title?: string;
@@ -437,6 +451,9 @@ export interface SessionEventLine {
   prevGate?: string;
   /** 같은 게이트 실패가 연속으로 되풀이되어 알린 상태(#1568). 연속 하나에 한 줄이다 */
   gateRepeat?: { count: number; checks: string };
+  /** merge 이벤트: 지금 합치면 충돌하는 상대 세션과, 확인하지 못한 상대 세션. 둘 다 비면 풀렸다 */
+  conflicts?: string[];
+  unknown?: string[];
 }
 
 /** 목록 두 개의 차이를 이벤트 줄로. first면 지금 있는 세션을 snapshot으로 알린다 */
@@ -449,7 +466,8 @@ export function diffEvents(previous: ReadonlyMap<string, Seen> | undefined, item
     const phase = phaseOf(item);
     const gate = gateOf(item);
     const repeat = item.gateRepeat ? { count: item.gateRepeat.count, checks: clean(item.gateRepeat.checks) } : undefined;
-    next.set(item.id, { phase, gate, repeating: repeat !== undefined });
+    const merge = mergeSignature(item);
+    next.set(item.id, { phase, gate, repeating: repeat !== undefined, merge });
     const base = { at: now, session: item.id, project: item.projectName, title: clean(item.title) };
     const before = previous?.get(item.id);
     if (!previous) events.push({ ...base, type: 'snapshot', phase, gate });
@@ -459,6 +477,7 @@ export function diffEvents(previous: ReadonlyMap<string, Seen> | undefined, item
       if (before.gate !== gate) events.push({ ...base, type: 'gate', phase, gate, prevGate: before.gate });
       // 연속이 새로 시작해 알린 때 한 줄. 횟수가 늘어나는 것은 줄을 더하지 않는다
       if (repeat && !before.repeating) events.push({ ...base, type: 'gate_repeat', phase, gate, gateRepeat: repeat });
+      if (before.merge !== merge) events.push({ ...base, type: 'merge', phase, conflicts: (item.mergePreview?.conflicts ?? []).map((entry) => entry.peer), unknown: (item.mergePreview?.unknown ?? []).map((entry) => entry.peer) });
     }
   }
   if (previous) for (const id of previous.keys()) if (!next.has(id)) events.push({ at: now, type: 'removed', session: id });
@@ -474,7 +493,7 @@ export async function events(ctx: Ctx, options: { session?: string }): Promise<n
   const print = (line: SessionEventLine): void => {
     if (ctx.json) return emitJson(ctx, line);
     const label = line.phase ? PHASE_LABEL[line.phase] : '';
-    const change = line.type === 'phase' && line.prevPhase ? `${PHASE_LABEL[line.prevPhase]} → ${label}` : line.type === 'gate' ? `게이트 ${GATE_LABEL[(line.prevGate ?? 'none') as keyof typeof GATE_LABEL]} → ${GATE_LABEL[(line.gate ?? 'none') as keyof typeof GATE_LABEL]}` : line.type === 'removed' ? '목록에서 사라짐' : line.type === 'gate_repeat' && line.gateRepeat ? `같은 게이트 실패 ${line.gateRepeat.count}번 연속${line.gateRepeat.checks ? `: ${line.gateRepeat.checks}` : ''}` : label;
+    const change = line.type === 'merge' ? (line.conflicts?.length ? `병합 충돌: ${line.conflicts.join(', ')}` : line.unknown?.length ? `병합 확인 못 함: ${line.unknown.join(', ')}` : '병합 충돌 없음') : line.type === 'phase' && line.prevPhase ? `${PHASE_LABEL[line.prevPhase]} → ${label}` : line.type === 'gate' ? `게이트 ${GATE_LABEL[(line.prevGate ?? 'none') as keyof typeof GATE_LABEL]} → ${GATE_LABEL[(line.gate ?? 'none') as keyof typeof GATE_LABEL]}` : line.type === 'removed' ? '목록에서 사라짐' : line.type === 'gate_repeat' && line.gateRepeat ? `같은 게이트 실패 ${line.gateRepeat.count}번 연속${line.gateRepeat.checks ? `: ${line.gateRepeat.checks}` : ''}` : label;
     ctx.out(`${line.at}\t${line.type}\t${line.session}\t${change}${line.title ? `\t${line.title}` : ''}`);
   };
   await watchSessions(
