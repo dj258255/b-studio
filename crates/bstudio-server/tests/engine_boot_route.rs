@@ -3,7 +3,7 @@
 //! 프로세스 환경(`TMPDIR`)을 바꾸므로 시험은 한 번에 하나씩 돈다(`SERIAL`).
 //!
 //! Node와의 견줌: 기준 사진 `desk-boot.json`을 **읽어서** 견준다(응답 상태 202, 켠 뒤 `status`·`services`·`bootNetwork`, 이벤트 열, 이미 켜진 세션의 두 번째 요청). 기준 사진은 감시(로그·사용량)를
-//! 켠 Node가 적은 것이라 이 엔진(감시 없음)과 다른 곳은 시험이 "다른 곳"으로 따로 적는다. 나머지 상태 코드(403·404·409·501·502)는 `sessions.ts`·`boot/route.ts`를 읽고 기대값을 적었다.
+//! 켠 Node가 적은 것이다. ADR-272가 감시를 이어 이 엔진도 같은 감시를 돌리지만, 사진 도구는 사용량을 소음으로 빼고 로그 줄은 가짜 docker가 내지 않아 사진에 감시 이벤트가 없다. 다른 곳은 시험이 "다른 곳"으로 따로 적는다. 나머지 상태 코드(403·404·409·501·502)는 `sessions.ts`·`boot/route.ts`를 읽고 기대값을 적었다.
 //! 기계에 달린 값(임시 경로·포트·시각·샌드박스 id)은 기대값에 넣지 않는다.
 mod common;
 
@@ -399,6 +399,14 @@ fn normalized(mut value: Value) -> Value {
     value
 }
 
+/// 스냅샷에서 5초 타이머가 쓰는 `usage`를 뺀다(ADR-272)
+fn without_timer_usage(mut value: Value) -> Value {
+    if let Some(map) = value.as_object_mut() {
+        map.remove("usage");
+    }
+    value
+}
+
 fn baseline() -> Value {
     serde_json::from_str(BASELINE).unwrap()
 }
@@ -428,9 +436,10 @@ async fn 켜면_202와_스냅샷을_돌려주고_이벤트_열과_저장_파일�
     let response = boot(&engine, &session.id).await;
     assert_eq!(response.status(), 202, "{}", String::from_utf8_lossy(&response.body));
     assert!(response.head.to_ascii_lowercase().contains("application/json"), "{}", response.head);
-    let body = json_of(&response);
+    // 5초 타이머가 읽은 사용량(`usage`)은 응답에 있고 없다(켠 직후 한 번 읽는 때에 달렸다). 기준 사진 도구도 본문에서 뺀다(`withoutTimerUsage`, #1316)
+    let body = without_timer_usage(json_of(&response));
     // 응답은 켠 뒤의 스냅샷이다(같은 요청 뒤의 읽기와 같다)
-    assert_eq!(body, snapshot(&engine, &session.id).await);
+    assert_eq!(body, without_timer_usage(snapshot(&engine, &session.id).await));
 
     let base = baseline();
     assert_eq!(base["http"][1]["step"], "지금 켜기");
@@ -440,7 +449,7 @@ async fn 켜면_202와_스냅샷을_돌려주고_이벤트_열과_저장_파일�
         assert_eq!(normalized(body[key].clone()), normalized(base_body[key].clone()), "응답의 {key}");
     }
     assert!(body.get("error").is_none(), "{body}");
-    // 기준 사진과 최상위 키가 다른 곳(감시를 켠 Node와 이 엔진의 차이): 시험이 눈에 띄게 적는다
+    // 기준 사진과 최상위 키가 다른 곳: 시험이 눈에 띄게 적는다
     let (only_here, only_node) = key_diff(&body, base_body);
     eprintln!("응답 키 차이: 이 엔진에만={only_here:?} Node에만={only_node:?}");
     assert_eq!(only_here, Vec::<String>::new(), "이 엔진에만 있는 키");
@@ -452,7 +461,8 @@ async fn 켜면_202와_스냅샷을_돌려주고_이벤트_열과_저장_파일�
     let base_frames = base["events"]["platform"].as_array().unwrap();
     let sync_at = base_frames.iter().position(|frame| frame["type"] == "snapshot_sync").unwrap();
     let expected: Vec<Value> = base_frames[sync_at + 1..].iter().cloned().map(normalized).collect();
-    let got: Vec<Value> = tap.after_sync().into_iter().map(normalized).collect();
+    // 기준 사진 도구는 5초 타이머의 `usage`를 소음으로 빼고 적는다(harness `NOISE_EVENTS`). 같게 뺀다. 이 시나리오의 가짜 docker는 로그 줄을 내지 않는다
+    let got: Vec<Value> = tap.after_sync().into_iter().filter(|frame| frame["type"] != "usage").map(normalized).collect();
     assert_eq!(got, expected, "기준 사진(desk-boot)의 이벤트 열과 다릅니다");
 
     // 저장 파일의 상태는 ready
@@ -472,7 +482,9 @@ async fn 이미_켜진_세션을_다시_켜도_202이고_docker도_이벤트도_
     let first = boot(&engine, &session.id).await;
     assert_eq!(first.status(), 202);
     let tap = EventTap::open(&engine, &session.id).await;
-    let calls_before = world.calls();
+    // ready 뒤 감시(로그·사용량 읽기, ADR-272)의 호출은 빼고 켜는 호출(build·up·down)만 본다
+    let boot_calls = || world.count("build") + world.count("up") + world.count("down") + world.count("start");
+    let calls_before = boot_calls();
     let stored_before = std::fs::read(world.stored_path(&session.id)).unwrap();
 
     let second = boot(&engine, &session.id).await;
@@ -482,9 +494,10 @@ async fn 이미_켜진_세션을_다시_켜도_202이고_docker도_이벤트도_
     let base = baseline();
     assert_eq!((base["http"][2]["step"].as_str(), base["http"][2]["status"].as_u64()), (Some("이미 켜진 세션 켜기"), Some(202)));
     assert_eq!(base["http"][2]["body"], base["http"][1]["body"]);
-    assert_eq!(world.calls(), calls_before, "이미 켜진 세션인데 docker를 더 불렀습니다");
+    assert_eq!(boot_calls(), calls_before, "이미 켜진 세션인데 켜는 docker 호출을 더했습니다");
     tokio::time::sleep(Duration::from_millis(200)).await;
-    assert!(tap.after_sync().is_empty(), "{:?}", tap.after_sync());
+    let platform: Vec<Value> = tap.after_sync().into_iter().filter(|frame| !matches!(frame["type"].as_str(), Some("usage" | "log" | "sandbox_link"))).collect();
+    assert!(platform.is_empty(), "{platform:?}");
     assert_eq!(std::fs::read(world.stored_path(&session.id)).unwrap(), stored_before);
 }
 
@@ -687,17 +700,18 @@ async fn 요청이_끊겨도_켜기는_끝까지_돌아_ready와_저장이_남�
 }
 
 #[tokio::test]
-async fn 켠_뒤_로그와_사용량_감시는_아직_없어_감시_이벤트가_더해지지_않는다() {
+async fn 켠_뒤_로그_따라가기와_사용량_감시가_시작된다() {
+    // ADR-271은 감시가 없는 지금 상태를 못 박아 두었다. ADR-272가 감시를 이었으므로 거꾸로다(자세한 대조는 `engine_boot_watchers`)
     let _serial = SERIAL.lock().await;
     let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
     let engine = start(&world).await;
     let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
-    assert_eq!(boot(&engine, &session.id).await.status(), 202);
     let tap = EventTap::open(&engine, &session.id).await;
-    let calls_after_boot = world.calls();
-    tokio::time::sleep(Duration::from_millis(700)).await;
-    // Node는 ready 뒤 로그를 따라가고(`logs --follow`) 5초마다 사용량을 읽는다. 이 엔진은 아직 하지 않는다(다음 조각): 이벤트도 docker 호출도 더하지 않는다
-    assert!(tap.after_sync().is_empty(), "{:?}", tap.after_sync());
-    assert_eq!(world.calls(), calls_after_boot);
-    assert_eq!(world.count("logs"), 0);
+    assert_eq!(boot(&engine, &session.id).await.status(), 202);
+    // Node는 ready 뒤 로그를 따라가고(`logs --follow --tail 100`) 시작하자마자 사용량을 읽는다
+    wait_until("사용량 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "usage")).await;
+    let follows: Vec<Vec<String>> = world.calls().into_iter().filter(|args| args.iter().any(|arg| arg == "--follow")).collect();
+    assert_eq!(follows.len(), 1, "{follows:?}");
+    assert!(follows[0].ends_with(&["logs", "--follow", "--no-color", "--timestamps", "--tail", "100"].map(String::from)), "{:?}", follows[0]);
+    assert_eq!(world.count("stats"), 2, "부팅 네트워크 한 번과 시작하자마자 읽은 한 번");
 }

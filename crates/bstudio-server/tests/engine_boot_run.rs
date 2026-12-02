@@ -467,13 +467,16 @@ async fn 이미_ready면_docker를_부르지_않고_이벤트도_더하지_않�
     let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
     ensure(&engine, &session.id).await.unwrap();
     let tap = EventTap::open(&engine, &session.id).await;
-    let calls = world.calls().len();
+    // ready가 되면 감시(로그·사용량 읽기, ADR-272)가 돈다. 켜기 쪽의 호출(build·up·down)과 이벤트만 본다
+    let boot_calls = || world.count("build") + world.count("up") + world.count("down") + world.count("start");
+    let calls = boot_calls();
     let stored = std::fs::read(world.stored_path(&session.id)).unwrap();
     ensure(&engine, &session.id).await.unwrap();
     ensure(&engine, &session.id).await.unwrap();
-    assert_eq!(world.calls().len(), calls, "ready인데 docker를 불렀습니다");
+    assert_eq!(boot_calls(), calls, "ready인데 켜는 docker 호출을 더했습니다");
     tokio::time::sleep(Duration::from_millis(200)).await;
-    assert!(tap.after_sync().is_empty(), "{:?}", tap.after_sync());
+    let platform: Vec<Value> = tap.after_sync().into_iter().filter(|frame| !matches!(frame["type"].as_str(), Some("usage" | "log" | "sandbox_link"))).collect();
+    assert!(platform.is_empty(), "{platform:?}");
     assert_eq!(std::fs::read(world.stored_path(&session.id)).unwrap(), stored);
 }
 
