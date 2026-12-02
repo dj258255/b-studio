@@ -623,32 +623,7 @@ async fn 요청이_끊겨도_실패하면_반쯤_만든_것이_남지_않는다(
 }
 
 // ───────────────────────── 살아 있는 세션을 바꾸는 요청 ─────────────────────────
-
-#[tokio::test]
-async fn 만든_세션의_이름_바꾸기_멈추기_지우기는_501이고_아무것도_바꾸지_않는다() {
-    let _serial = SERIAL.lock().await;
-    let world = World::new();
-    let engine = start(&world, &[]).await;
-    let id = session_id(&json(&create(&engine, r#"{"projectId":"demo"}"#).await));
-    let before = world.tree();
-    let calls = world.docker_calls();
-    for (name, method, path, body) in [
-        ("이름 바꾸기", "PATCH", format!("/api/sessions/{id}"), Some(r#"{"label":"새 이름"}"#)),
-        ("멈추기", "DELETE", format!("/api/sessions/{id}"), None),
-        ("지우기", "POST", format!("/api/sessions/{id}/delete"), Some("{}")),
-    ] {
-        let r = send(&engine, method, &path, body).await;
-        assert_eq!(r.status(), 501, "{name}: {}", String::from_utf8_lossy(&r.body));
-        assert!(error_of(&r).contains("옮기지 않아 아무것도 바꾸지 않았습니다"), "{name}: {}", error_of(&r));
-        assert_eq!(world.tree(), before, "{name}: 디스크가 바뀌었다");
-        assert_eq!(world.docker_calls(), calls, "{name}: docker를 불렀다");
-    }
-    // 본문이 틀렸으면 세션을 찾기 전에 Node와 같이 400이다
-    assert_eq!(send(&engine, "PATCH", &format!("/api/sessions/{id}"), Some(r#"{"label":5}"#)).await.status(), 400);
-    // 세션은 그대로 있다
-    assert_eq!(send(&engine, "GET", &format!("/api/sessions/{id}"), None).await.status(), 200);
-    assert_eq!(world.session_dirs().len(), 1);
-}
+// 이 프로세스가 만든 세션의 이름 바꾸기·멈추기·지우기는 `engine_stop.rs`가 본다(ADR-266: 전에는 501이었다).
 
 // ───────────────────────── 종료 정리 ─────────────────────────
 
