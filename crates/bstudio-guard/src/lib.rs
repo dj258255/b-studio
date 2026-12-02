@@ -29,6 +29,7 @@ pub mod external_call;
 pub mod explore_qa;
 pub mod gate_assets;
 pub mod gate_helpers;
+pub mod gate_repeat;
 pub mod git_mask;
 pub mod import_graph;
 pub mod js;

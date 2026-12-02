@@ -365,3 +365,25 @@ describe('토큰 한도 표시(#1427)', () => {
     expect(text).not.toContain('한도');
   });
 });
+
+describe('같은 게이트 실패의 되풀이 표시(#1568)', () => {
+  const draw = (target: DeskItem, patch: Partial<Parameters<typeof cardLines>[0]> = {}) =>
+    cardLines({ item: target, selected: false, flagged: false, withLimits: true, sprite: defaultSprite('claude-code'), ...patch }, 84, DEFAULT_THEME, NOW).map(stripAnsi).join('\n');
+
+  it('연속 횟수와 실패한 검사를 ⚠ 줄로 보인다', () => {
+    const text = draw(item('a', { gateRepeat: { count: 2, checks: 'test/unit' } }));
+    expect(text).toContain('⚠ 같은 게이트 실패 2번 연속');
+    expect(text).toContain('test/unit');
+  });
+  it('표시가 없으면(옛 서버 포함) 줄을 내지 않는다', () => {
+    expect(draw(item('a'))).not.toContain('같은 게이트 실패');
+  });
+  it('검사 이름의 제어 문자·이스케이프는 화면에 그대로 나가지 않는다', () => {
+    const text = draw(item('a', { gateRepeat: { count: 2, checks: 'test/\u001b[2Jx\u0007' } }));
+    expect(text).not.toContain('\u001b');
+    expect(text).not.toContain('\u0007');
+  });
+  it('구독 한도 경고가 있으면 그것이 먼저다', () => {
+    expect(draw(item('a', { gateRepeat: { count: 2, checks: 'test/unit' } }), { limits: { weekly: { usedPercent: 90 } } })).not.toContain('같은 게이트 실패');
+  });
+});

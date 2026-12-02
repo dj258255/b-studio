@@ -311,6 +311,7 @@ import {
   type Landed,
   type SaveFailureKind,
 } from './session-terminal-turn-end-rest';
+import { gateRepeatNotice, gateRepeatView, stepGateRepeat, type GateRepeatState, type GateRepeatView } from './session-gate-repeat';
 import { decideSilence, decideStall, decideUsage, EARLY_USAGE_MS, LATE_USAGE_MS, stallIntervalMs } from './session-terminal-usage';
 import { beginTerminalClose, cliEnded, retryRoute, runTerminalClose, terminalRunClosed, terminalRunOpen, turnFailed, violationRoute, type CloseActions } from './session-terminal-close';
 import { activityLog, activityView, cleanModelName, clearActivityLog, newTerminalActivity, noteActivityHook, noteActivityPing, noteCliEnded, noteStatusline, noteToolDenied, noteToolUse, noteTurnEnded, noteTurnStarted, notificationMessage, permissionMessage, type ActivityLogView, type TerminalActivity, type TerminalActivityView } from './terminal-activity';
@@ -6448,6 +6449,11 @@ interface TerminalRunState {
   /** 게이트 밖의 이유(다룰 수 없는 경로가 바뀜, 검증하는 동안 파일이 바뀜)로 돌려보낸 횟수 */
   unsettledAttempts: number;
   /**
+   * 같은 게이트 실패가 이어지는 정도(#1568). 알림에만 쓴다 — 게이트 판정·돌려보내기·시도 상한은 이 값을 읽지 않는다.
+   * 실행마다 새로 시작하므로 새 사람 요청·세션 멈춤·실행 닫힘이 곧 초기화다. 통과하면 지운다
+   */
+  gateRepeat?: GateRepeatState;
+  /**
    * 턴 끝 검증의 시간 상한이 지났을 때 서는 신호(ADR-217, N8). Stop 훅은 상한(`AGENT_HOOK_EVENTS.stop`)에 닿으면 CLI가 답을 버리고 턴을 끝낸다. 그 뒤 끝난 검사가 체크포인트를 남기지 않도록
    * 상한보다 먼저 이 신호를 세우고 실행을 실패로 닫는다. 한 번 서면 이 실행에서는 꺼지지 않는다(실행은 그대로 닫힌다)
    */
@@ -8681,6 +8687,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         // 게이트가 도는 동안 위반이 왔으면(큐를 기다리지 않고 state.violation에 적혔다) 통과시키지 않는다
         return failTerminalRunForViolation(session, run, state.violation ?? '감지된 위반');
       case 'retry':
+        if (outcome.kind === 'retry') noteGateRepeat(session, run, outcome.feedback);
         return await retryOrClose(session, run, outcome.kind === 'retry' ? outcome.feedback : '[b-studio 검증 게이트] 검증을 통과하지 못했습니다.');
       case 'exhaust': {
         // 턴 상한에 닿은 실행은 재시도하지 않는다(#B5, ADR-131). 게이트를 통과하지 못하면 대화 실행처럼 실패로 닫고 되돌린다
@@ -8708,6 +8715,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[b-studio] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
     }
     // 통과: 여기부터는 취소를 받지 않는다(대화 창의 요청과 같다)
+    state.gateRepeat = undefined;
     detachRun(session, run);
     session.terminalSaving = run;
     const head = session.snapshot.checkpoints[0]?.sha;
@@ -8844,6 +8852,27 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
     state.checking = false;
     if (session.terminalSaving === run) session.terminalSaving = undefined;
   }
+}
+
+/**
+ * 돌려보낸 게이트 결과가 앞의 것과 같은 실패인지 세고, 문턱에 처음 닿으면 세션 알림을 낸다(#1568). **알리기만 한다** — 돌려보내는 글·시도 상한은 건드리지 않고,
+ * 여기서 던져도 돌려보내기가 막히지 않도록 오류를 삼켜 로그로 남긴다(알림이 없는 쪽이 돌려보내기가 막히는 쪽보다 낫다)
+ */
+function noteGateRepeat(session: Session, run: ActiveRun & { terminal: TerminalRunState }, feedback: string): void {
+  try {
+    const step = stepGateRepeat(run.terminal.gateRepeat, feedback);
+    run.terminal.gateRepeat = step.state;
+    if (step.notify) emit(session, { type: 'notice', text: gateRepeatNotice(step.notify), at: new Date().toISOString() });
+  } catch (error) {
+    console.error('[b-studio] 같은 게이트 실패 알림을 내지 못했습니다', describe(error));
+  }
+}
+
+/** 열린 터미널 실행의 "같은 게이트 실패가 이어지는 중" 표시(#1568). 알린 연속만 있고, 실행이 닫혔거나 열린 실행이 없으면 없다 */
+export function sessionGateRepeat(id: string): GateRepeatView | undefined {
+  const session = store.sessions.get(id);
+  const run = session ? openTerminalRun(session) : undefined;
+  return gateRepeatView(run?.terminal.gateRepeat);
 }
 
 /**

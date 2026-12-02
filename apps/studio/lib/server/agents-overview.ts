@@ -14,11 +14,12 @@ import { mismatchLine } from '@/lib/mismatch';
 import type { SessionMode, SessionSnapshot, StudioEvent } from '@/lib/studio-events';
 import type { TaskPlanView } from '@/lib/task-plan-types';
 import { listFleets } from './fleets';
+import type { GateRepeatView } from './session-gate-repeat';
 import { sessionTerminalPresence } from './session-terminal';
 import { cleanDraftText } from './session-terminal-draft';
 import type { ActivityContext, ActivityNow, ActivitySubagent, ActivityTodos, ActivityUsage, TerminalActivityView } from './terminal-activity';
 import type { AgentCapabilities, TerminalAgentRow } from './terminal-agents';
-import { overviewSessions, sessionBackend, sessionCapabilities, sessionHistory, sessionTerminalActivity, sessionTerminalAgents } from './sessions';
+import { overviewSessions, sessionBackend, sessionCapabilities, sessionGateRepeat, sessionHistory, sessionTerminalActivity, sessionTerminalAgents } from './sessions';
 import { listTaskPlans } from './task-plans';
 import { totalTokens } from '@/lib/usage';
 import { userLimitSetting } from './session-limits';
@@ -102,6 +103,11 @@ export interface AgentItem {
    * percent·used가 없으면 사용량을 읽지 못한 것(모름)이지 0%가 아니다
    */
   tokenLimit?: TokenLimitView;
+  /**
+   * 같은 게이트 실패가 연속으로 되풀이되어 사람에게 알린 상태(#1568): 연속 횟수와 실패한 검사. 열린 터미널 실행에서만 있고, 알림만 한다(게이트는 그대로 돈다).
+   * 연속이 끊기거나 게이트를 통과하거나 실행이 닫히면 없어진다
+   */
+  gateRepeat?: GateRepeatView;
 }
 
 /** 에이전트 내역 한 행(#843). studio desk와 작업 화면이 그대로 그린다 */
@@ -176,6 +182,8 @@ export interface SessionOverviewSource {
   live?: TerminalActivityView;
   /** 토큰 한도 사용 비율(withDeskFacts가 붙인다, #1427) */
   tokenLimit?: TokenLimitView;
+  /** 같은 게이트 실패의 되풀이(withDeskFacts가 붙인다, #1568) */
+  gateRepeat?: GateRepeatView;
 }
 
 /** studio desk 사이드바의 사실을 모으는 곳. 테스트가 바꿔 끼운다 */
@@ -190,6 +198,8 @@ export interface DeskFactDeps {
   live?: (sessionId: string) => TerminalActivityView | undefined;
   /** 토큰 한도 사용 비율(#1427). 주지 않으면 붙이지 않는다 */
   tokenLimit?: (snapshot: SessionSnapshot) => TokenLimitView | undefined;
+  /** 같은 게이트 실패의 되풀이(#1568). 주지 않으면 붙이지 않는다 */
+  gateRepeat?: (sessionId: string) => GateRepeatView | undefined;
 }
 
 /** 수집한 세션에 터미널 CLI 상태와 비용을 붙인다(#835). 모르는 값은 붙이지 않는다 */
@@ -201,6 +211,7 @@ export function withDeskFacts(sessions: readonly SessionOverviewSource[], deps: 
     const capabilities = deps.capabilities?.(source.snapshot.id);
     const live = deps.live?.(source.snapshot.id);
     const tokenLimit = deps.tokenLimit?.(source.snapshot);
+    const gateRepeat = deps.gateRepeat?.(source.snapshot.id);
     return {
       ...source,
       ...(terminal ? { terminal } : {}),
@@ -209,6 +220,7 @@ export function withDeskFacts(sessions: readonly SessionOverviewSource[], deps: 
       ...(capabilities ? { capabilities } : {}),
       ...(live ? { live } : {}),
       ...(tokenLimit ? { tokenLimit } : {}),
+      ...(gateRepeat ? { gateRepeat } : {}),
     };
   });
 }
@@ -254,6 +266,7 @@ interface AgentRow {
   capabilities?: AgentCapabilities;
   live?: TerminalActivityView;
   tokenLimit?: TokenLimitView;
+  gateRepeat?: GateRepeatView;
 }
 
 function emptyUsage(): AgentUsage {
@@ -355,7 +368,7 @@ export function buildAgentOverview(input: AgentOverviewInput): { items: AgentIte
   return { items, totals: totalsOf(items) };
 }
 
-function deskFactsOf(source: SessionOverviewSource): Pick<AgentRow, 'terminal' | 'costUsd' | 'agents' | 'capabilities' | 'live' | 'tokenLimit'> {
+function deskFactsOf(source: SessionOverviewSource): Pick<AgentRow, 'terminal' | 'costUsd' | 'agents' | 'capabilities' | 'live' | 'tokenLimit' | 'gateRepeat'> {
   return {
     ...(source.live ? { live: source.live } : {}),
     ...(source.terminal ? { terminal: source.terminal } : {}),
@@ -363,6 +376,7 @@ function deskFactsOf(source: SessionOverviewSource): Pick<AgentRow, 'terminal' |
     ...(source.agents ? { agents: source.agents } : {}),
     ...(source.capabilities ? { capabilities: source.capabilities } : {}),
     ...(source.tokenLimit ? { tokenLimit: source.tokenLimit } : {}),
+    ...(source.gateRepeat ? { gateRepeat: source.gateRepeat } : {}),
   };
 }
 
@@ -387,6 +401,7 @@ export async function listAgentOverview(user: string): Promise<{ items: AgentIte
     capabilities: (id) => sessionCapabilities(id),
     live: (id) => sessionTerminalActivity(id),
     tokenLimit: (snapshot) => sessionTokenLimitView(snapshot),
+    gateRepeat: (id) => sessionGateRepeat(id),
   });
   return buildAgentOverview({ sessions, plans: listTaskPlans(user), fleets: listFleets(user) });
 }
@@ -470,6 +485,7 @@ function evaluate(row: AgentRow, now: number): AgentItem {
     ...(row.live?.model ? { model: row.live.model } : {}),
     ...(row.live?.modelChange ? { modelChange: row.live.modelChange } : {}),
     ...(row.tokenLimit ? { tokenLimit: row.tokenLimit } : {}),
+    ...(row.gateRepeat ? { gateRepeat: row.gateRepeat } : {}),
   };
 }
 

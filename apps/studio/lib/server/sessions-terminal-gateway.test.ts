@@ -54,6 +54,8 @@ const fake = vi.hoisted(() => ({
   execsWhilePaused: 0,
   /** 남은 횟수만큼 시크릿 검사가 던진다(게이트를 예외로 끝내는 데 쓴다) */
   findSecretsFailures: 0,
+  /** 실패시킨 명령이 내놓는 오류 글 */
+  failStderr: 'FAILED: OrderTest',
 }));
 
 vi.mock('@b-studio/sandbox', async (importOriginal) => {
@@ -96,7 +98,7 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
       if (fake.pauses.length > fake.unpauses.length) fake.execsWhilePaused += 1;
       fake.execCalls.push(command);
       if (fake.holdWord && command.includes(fake.holdWord)) await fake.hold;
-      if (fake.failCommands.some((word) => command.includes(word))) return { exitCode: 1, stdout: '', stderr: 'FAILED: OrderTest' };
+      if (fake.failCommands.some((word) => command.includes(word))) return { exitCode: 1, stdout: '', stderr: fake.failStderr };
       return { exitCode: 0, stdout: 'ok', stderr: '' };
     },
     async execToFile() {
@@ -156,7 +158,7 @@ import { sessionFile, stateDirOf } from './session-store';
 import { agentRows, restoreAgentLedger } from './terminal-agents';
 import { authenticateModelProxyToken } from './model-proxy';
 import { ensureModelProxyListener } from './model-proxy-listener';
-import { cancelRun, createSession, getSnapshot, setTerminalCheckChanges, rememberedGitForTest, restoreCheckpoint, resumeSession, sessionCapabilities, sessionHistory, sessionTerminalActivity, sessionTerminalAgents, sessionTerminalTarget, setGitMemoryForTest, setTerminalBoard, setTerminalTaskContext, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
+import { cancelRun, createSession, getSnapshot, setTerminalCheckChanges, rememberedGitForTest, restoreCheckpoint, resumeSession, sessionCapabilities, sessionGateRepeat, sessionHistory, sessionTerminalActivity, sessionTerminalAgents, sessionTerminalTarget, setGitMemoryForTest, setTerminalBoard, setTerminalTaskContext, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
 const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
 
@@ -251,6 +253,7 @@ beforeEach(async () => {
   fake.unpauseFails = undefined;
   fake.execsWhilePaused = 0;
   fake.findSecretsFailures = 0;
+  fake.failStderr = 'FAILED: OrderTest';
   await serveContract();
   process.env.B_STUDIO_MODE = 'api';
   process.env.B_STUDIO_AUTH = 'none';
@@ -3179,6 +3182,128 @@ describe('터미널 실행도 끝날 때 모델 관측을 남긴다 (이슈 #135
     expect(await session.gateway.stop({ last_assistant_message: 'api 서비스 하나로 된 프로젝트입니다.' })).toEqual({});
     expect(session.ofType('run_finished')).toHaveLength(1);
     expect(await recorded()).toEqual([]);
+    await stopSession(session.id);
+  }, 30_000);
+});
+
+describe('같은 게이트 실패가 이어지면 시도 상한 전에 알린다', () => {
+  const repeatNotices = (session: Opened) => session.ofType('notice').filter((event) => event.text.includes('같은 게이트 실패'));
+
+  it('같은 실패가 두 번 이어지면 알림을 한 번 내고 돌려보내기는 그대로다. 상한에 닿으면 실패로 닫는다', async () => {
+    const session = await open();
+    await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
+    await write(session, 'api/src/Order.java', 'class Order { String memo }\n');
+    fake.failCommands = ['test'];
+
+    const first = await session.gateway.stop({});
+    expect(first.feedback).toContain('[b-studio 검증 게이트]');
+    expect(repeatNotices(session)).toHaveLength(0);
+    expect(sessionGateRepeat(session.id)).toBeUndefined();
+
+    const second = await session.gateway.stop({});
+    // 돌려보내는 글은 알림이 없을 때와 같다: 에이전트에게는 아무것도 더해지지 않는다
+    expect(second.feedback).toContain('[b-studio 검증 게이트]');
+    expect(second.feedback).not.toContain('같은 게이트 실패');
+    expect(repeatNotices(session)).toHaveLength(1);
+    expect(repeatNotices(session)[0]!.text).toContain('test/unit');
+    expect(sessionGateRepeat(session.id)).toEqual({ count: 2, checks: 'test/unit' });
+
+    // 세 번째는 시도 상한이다: 알림은 더 늘지 않고 실패로 닫힌다
+    const third = await session.gateway.stop({});
+    expect(third.feedback).toBeUndefined();
+    expect(third.message).toContain('검증 게이트를 3번 통과하지 못했습니다');
+    expect(repeatNotices(session)).toHaveLength(1);
+    expect(sessionGateRepeat(session.id)).toBeUndefined();
+    await stopSession(session.id);
+  }, 30_000);
+
+  it('실패 내용이 다르면 연속으로 세지 않는다', async () => {
+    const session = await open();
+    await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
+    await write(session, 'api/src/Order.java', 'class Order { String memo }\n');
+    fake.failCommands = ['test'];
+    fake.failStderr = 'FAILED: OrderTest';
+    expect((await session.gateway.stop({})).feedback).toBeDefined();
+    fake.failStderr = 'FAILED: PaymentTest';
+    expect((await session.gateway.stop({})).feedback).toBeDefined();
+    expect(repeatNotices(session)).toHaveLength(0);
+    expect(sessionGateRepeat(session.id)).toBeUndefined();
+    await stopSession(session.id);
+  }, 30_000);
+
+  it('바뀌는 값(시각·시간·임시 경로)만 다른 같은 실패는 같은 것으로 센다', async () => {
+    const session = await open();
+    await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
+    await write(session, 'api/src/Order.java', 'class Order { String memo }\n');
+    fake.failCommands = ['test'];
+    fake.failStderr = 'FAILED: OrderTest at 10:01:02 after 1.5s in /tmp/run-ab12cd/out';
+    expect((await session.gateway.stop({})).feedback).toBeDefined();
+    fake.failStderr = 'FAILED: OrderTest at 10:07:59 after 900ms in /tmp/run-zz99yy/out';
+    expect((await session.gateway.stop({})).feedback).toBeDefined();
+    expect(repeatNotices(session)).toHaveLength(1);
+    await stopSession(session.id);
+  }, 30_000);
+
+  it('새 사람 요청은 처음부터 센다: 앞 요청의 연속을 이어 받지 않는다', async () => {
+    const session = await open();
+    fake.failCommands = ['test'];
+    await session.gateway.prompt({ prompt: '첫 요청' });
+    await write(session, 'api/src/Order.java', 'class Order { String a }\n');
+    await session.gateway.stop({});
+    await session.gateway.stop({});
+    expect(repeatNotices(session)).toHaveLength(1);
+    await session.gateway.stop({}); // 상한: 실패로 닫힘
+    expect(session.ofType('run_finished')).toHaveLength(1);
+
+    await session.gateway.prompt({ prompt: '둘째 요청' });
+    await write(session, 'api/src/Order.java', 'class Order { String b }\n');
+    await session.gateway.stop({});
+    // 앞 요청의 두 번을 이어 받았다면 여기서 이미 알렸을 것이다
+    expect(repeatNotices(session)).toHaveLength(1);
+    await session.gateway.stop({});
+    expect(repeatNotices(session)).toHaveLength(2);
+    await stopSession(session.id);
+  }, 30_000);
+
+  it('게이트를 통과하면 표시가 사라진다', async () => {
+    const session = await open();
+    await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
+    await write(session, 'api/src/Order.java', 'class Order { String memo }\n');
+    fake.failCommands = ['test'];
+    await session.gateway.stop({});
+    await session.gateway.stop({});
+    expect(sessionGateRepeat(session.id)).toMatchObject({ count: 2 });
+    fake.failCommands = [];
+    await write(session, 'api/src/Order.java', 'class Order { String memo; }\n');
+    const passed = await session.gateway.stop({});
+    expect(passed.feedback).toBeUndefined();
+    expect(sessionGateRepeat(session.id)).toBeUndefined();
+    await stopSession(session.id);
+  }, 30_000);
+
+  it('게이트 실패 사이에 낀 게이트 밖 사유는 연속을 늘리지도 끊지도 않는다', async () => {
+    const session = await open();
+    await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
+    await write(session, 'api/src/Order.java', 'class Order { String memo }\n');
+    fake.failCommands = ['test'];
+    expect((await session.gateway.stop({})).feedback).toContain('[b-studio 검증 게이트]');
+    await edit(session, '.env', 'API_KEY=secret\n');
+    expect((await session.gateway.stop({})).feedback).toContain('게이트가 검증할 수 없는 경로');
+    // 게이트 실패는 한 번뿐이다: 알림도 표시도 없다
+    expect(repeatNotices(session)).toHaveLength(0);
+    expect(sessionGateRepeat(session.id)).toBeUndefined();
+    await stopSession(session.id);
+  }, 30_000);
+
+  it('게이트 밖 사유(검증할 수 없는 경로)로 돌려보낸 것은 같은 실패로 세지 않는다', async () => {
+    const session = await open();
+    await session.gateway.prompt({ prompt: '설정 파일 추가' });
+    await write(session, 'api/src/Order.java', 'class Order { String memo; }\n');
+    await edit(session, '.env', 'API_KEY=secret\n');
+    expect((await session.gateway.stop({})).feedback).toContain('게이트가 검증할 수 없는 경로');
+    expect((await session.gateway.stop({})).feedback).toContain('게이트가 검증할 수 없는 경로');
+    expect(repeatNotices(session)).toHaveLength(0);
+    expect(sessionGateRepeat(session.id)).toBeUndefined();
     await stopSession(session.id);
   }, 30_000);
 });

@@ -87,6 +87,12 @@ export function summaryOf(item: DeskItem): Record<string, unknown> {
   };
 }
 
+/** 같은 게이트 실패가 되풀이되는 중이라는 한 줄(#1568). 서버가 거른 글이어도 한 번 더 거른다(원격 서버·옛 서버) */
+function repeatLine(repeat: NonNullable<DeskItem['gateRepeat']>): string {
+  const checks = clean(repeat.checks);
+  return `같은 게이트 실패 ${repeat.count}번 연속${checks ? `: ${checks}` : ''}`;
+}
+
 // ─── ls ───
 
 export async function ls(ctx: Ctx, options: { project?: string }): Promise<number> {
@@ -363,6 +369,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
   if (item.attention) needs.push(`${item.attention}${item.reason ? `: ${clean(item.reason)}` : ''}`);
   if (item.terminal?.waiting && item.terminal.waiting !== 'idle') needs.push(`${item.terminal.waiting}${item.terminal.message ? `: ${clean(item.terminal.message)}` : ''}`);
   if (gateOf(item) === 'failed' && !item.attention) needs.push(`gate_failed${item.reason ? `: ${clean(item.reason)}` : ''}`);
+  if (item.gateRepeat) needs.push(repeatLine(item.gateRepeat));
   if (item.turnDenied) needs.push(`관문이 쓰기 ${item.turnDenied}건을 거절했습니다`);
   if (item.terminal?.draft) needs.push('입력창에 되살리지 못한 쓰다 만 글이 있습니다');
   for (const checkpoint of checkpoints ?? []) if (checkpoint.incomplete) needs.push(`체크포인트 ${checkpoint.shortSha}: ${clean(checkpoint.incomplete)}`);
@@ -371,6 +378,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
       ...summaryOf(item),
       ...(item.reason ? { reason: clean(item.reason) } : {}),
       gateDetail: { state: gateOf(item), checkpoints: item.gate?.checkpoints ?? 0 },
+      ...(item.gateRepeat ? { gateRepeat: { count: item.gateRepeat.count, checks: clean(item.gateRepeat.checks) } } : {}),
       checkpoints: checkpoints === undefined ? { unknown: 'error' in detail ? detail.error : true } : checkpoints.map((entry) => ({ sha: entry.sha, shortSha: entry.shortSha, message: clean(entry.message), createdAt: entry.createdAt, files: entry.files, ...(entry.verify ? { verify: entry.verify } : {}), ...(entry.incomplete ? { incomplete: clean(entry.incomplete) } : {}) })),
       changedFiles: changed === undefined ? { unknown: 'error' in live ? live.error : true } : changed.map((entry) => ({ file: entry.file, change: entry.change, added: entry.added, removed: entry.removed })),
       ...(item.tokens ? { tokens: item.tokens } : {}),
@@ -413,11 +421,13 @@ export async function stopSession(ctx: Ctx, ref: string): Promise<number> {
 interface Seen {
   phase: Phase;
   gate: string;
+  /** 같은 게이트 실패가 되풀이되는 중이었는가(#1568) */
+  repeating: boolean;
 }
 
 export interface SessionEventLine {
   at: string;
-  type: 'snapshot' | 'added' | 'phase' | 'gate' | 'removed';
+  type: 'snapshot' | 'added' | 'phase' | 'gate' | 'gate_repeat' | 'removed';
   session: string;
   project?: string;
   title?: string;
@@ -425,6 +435,8 @@ export interface SessionEventLine {
   prevPhase?: Phase;
   gate?: string;
   prevGate?: string;
+  /** 같은 게이트 실패가 연속으로 되풀이되어 알린 상태(#1568). 연속 하나에 한 줄이다 */
+  gateRepeat?: { count: number; checks: string };
 }
 
 /** 목록 두 개의 차이를 이벤트 줄로. first면 지금 있는 세션을 snapshot으로 알린다 */
@@ -436,7 +448,8 @@ export function diffEvents(previous: ReadonlyMap<string, Seen> | undefined, item
     if (only !== undefined && item.id !== only) continue;
     const phase = phaseOf(item);
     const gate = gateOf(item);
-    next.set(item.id, { phase, gate });
+    const repeat = item.gateRepeat ? { count: item.gateRepeat.count, checks: clean(item.gateRepeat.checks) } : undefined;
+    next.set(item.id, { phase, gate, repeating: repeat !== undefined });
     const base = { at: now, session: item.id, project: item.projectName, title: clean(item.title) };
     const before = previous?.get(item.id);
     if (!previous) events.push({ ...base, type: 'snapshot', phase, gate });
@@ -444,6 +457,8 @@ export function diffEvents(previous: ReadonlyMap<string, Seen> | undefined, item
     else {
       if (before.phase !== phase) events.push({ ...base, type: 'phase', phase, prevPhase: before.phase, gate });
       if (before.gate !== gate) events.push({ ...base, type: 'gate', phase, gate, prevGate: before.gate });
+      // 연속이 새로 시작해 알린 때 한 줄. 횟수가 늘어나는 것은 줄을 더하지 않는다
+      if (repeat && !before.repeating) events.push({ ...base, type: 'gate_repeat', phase, gate, gateRepeat: repeat });
     }
   }
   if (previous) for (const id of previous.keys()) if (!next.has(id)) events.push({ at: now, type: 'removed', session: id });
@@ -459,7 +474,7 @@ export async function events(ctx: Ctx, options: { session?: string }): Promise<n
   const print = (line: SessionEventLine): void => {
     if (ctx.json) return emitJson(ctx, line);
     const label = line.phase ? PHASE_LABEL[line.phase] : '';
-    const change = line.type === 'phase' && line.prevPhase ? `${PHASE_LABEL[line.prevPhase]} → ${label}` : line.type === 'gate' ? `게이트 ${GATE_LABEL[(line.prevGate ?? 'none') as keyof typeof GATE_LABEL]} → ${GATE_LABEL[(line.gate ?? 'none') as keyof typeof GATE_LABEL]}` : line.type === 'removed' ? '목록에서 사라짐' : label;
+    const change = line.type === 'phase' && line.prevPhase ? `${PHASE_LABEL[line.prevPhase]} → ${label}` : line.type === 'gate' ? `게이트 ${GATE_LABEL[(line.prevGate ?? 'none') as keyof typeof GATE_LABEL]} → ${GATE_LABEL[(line.gate ?? 'none') as keyof typeof GATE_LABEL]}` : line.type === 'removed' ? '목록에서 사라짐' : line.type === 'gate_repeat' && line.gateRepeat ? `같은 게이트 실패 ${line.gateRepeat.count}번 연속${line.gateRepeat.checks ? `: ${line.gateRepeat.checks}` : ''}` : label;
     ctx.out(`${line.at}\t${line.type}\t${line.session}\t${change}${line.title ? `\t${line.title}` : ''}`);
   };
   await watchSessions(

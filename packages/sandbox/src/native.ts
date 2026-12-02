@@ -777,6 +777,8 @@ interface NativeGuard {
   gateSampledValues(pageFile: string, sampleParams: string[][]): string | null | undefined;
   gateStripHtml(html: string): string;
   gateFormatFailedChecks(checksJson: string): string;
+  /** 돌려보낸 게이트 결과 글의 실패 지문(ADR-268). 지문을 만들 수 없으면 null */
+  gateFailureFingerprint(feedback: string): { key: string; checks: string[] } | null;
   // ── 게이트의 남은 I/O(D2): 평가 자산 지문·훑기와 화면 확인 관측 ──
   /** 선언한 평가 자산의 지문. `{kind:'ok',digests:[[경로,sha256]]}` 또는 `{kind:'error',detail}` JSON */
   gateFingerprintEvaluationAssets(root: string, assets: string[]): Promise<string>;

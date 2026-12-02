@@ -2663,6 +2663,20 @@ pub fn gate_format_failed_checks(checks_json: String) -> Result<String> {
     fail(gh::format_failed_checks(&input(&checks_json, "실패한 검사 목록")?))
 }
 
+#[napi(object)]
+pub struct GateFingerprintJs {
+    /// 같으면 같은 실패다
+    pub key: String,
+    /// 실패한 검사의 `단계/이름`(정규화한 글). 보이기 전에 TS가 길이를 줄인다
+    pub checks: Vec<String>,
+}
+
+/// 게이트가 돌려보낸 결과 글에서 실패 지문을 만든다(ADR-268). 만들 수 없으면 null(반복으로 세지 않는다)
+#[napi]
+pub fn gate_failure_fingerprint(feedback: String) -> Option<GateFingerprintJs> {
+    bstudio_guard::gate_repeat::fingerprint(&feedback).map(|fp| GateFingerprintJs { key: fp.key, checks: fp.checks })
+}
+
 /// `{successCount?: {exactly?, atMost?}, allStatusIn?: number[]}` JSON
 #[napi]
 pub fn gate_describe_concurrency_expect(expect_json: String) -> Result<String> {
