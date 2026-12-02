@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   setSessionModel: vi.fn(async () => ({})),
   restoreCheckpoint: vi.fn(),
   reverifySession: vi.fn(async () => ({})),
-  restoreDiscardedBackup: vi.fn(),
   resumeSession: vi.fn(async () => ({})),
   setSessionServiceSelection: vi.fn(async () => ({})),
   resolveReviewFinding: vi.fn(async () => ({ review: {} })),
@@ -25,7 +24,6 @@ vi.mock('@/lib/server/sessions', () => ({
   sessionModelPicker: async () => ({}),
   restoreCheckpoint: mocks.restoreCheckpoint,
   reverifySession: mocks.reverifySession,
-  restoreDiscardedBackup: mocks.restoreDiscardedBackup,
   resumeSession: mocks.resumeSession,
   setSessionServiceSelection: mocks.setSessionServiceSelection,
   resolveReviewFinding: mocks.resolveReviewFinding,
@@ -41,7 +39,6 @@ vi.mock('@/lib/server/explore-qa-runs', () => ({
 
 import { POST as restoreCheckpoint } from './checkpoints/[sha]/restore/route';
 import { POST as reverify } from './checkpoints/[sha]/reverify/route';
-import { POST as restoreDiscarded } from './discarded/[backupId]/restore/route';
 import { POST as exploreQa } from './explore-qa/route';
 import { POST as model } from './model/route';
 import { POST as resume } from './resume/route';
@@ -79,7 +76,6 @@ const actions: Action[] = [
   { name: '모델 바꾸기', ok: 200, send: call(model, { modelId: 'sonnet' }, {}), reached: () => mocks.setSessionModel.mock.calls.length > 0 },
   { name: '체크포인트로 되돌리기', ok: 202, send: call(restoreCheckpoint, {}, { sha: 'abc1234' }), reached: () => mocks.restoreCheckpoint.mock.calls.length > 0 },
   { name: '체크포인트 다시 검증', ok: 202, send: call(reverify, {}, { sha: 'abc1234' }), reached: () => mocks.reverifySession.mock.calls.length > 0 },
-  { name: '버린 변경 되살리기', ok: 202, send: call(restoreDiscarded, {}, { backupId: 'b1' }), reached: () => mocks.restoreDiscardedBackup.mock.calls.length > 0 },
   { name: '세션 이어서 작업', ok: 202, send: call(resume, {}, {}), reached: () => mocks.resumeSession.mock.calls.length > 0 },
   { name: '서비스 선택 바꾸기', ok: 200, send: call(selection, { on: false }, { service: 'api' }), reached: () => mocks.setSessionServiceSelection.mock.calls.length > 0 },
   { name: '탐색형 QA 중지/시작', ok: 200, send: call(exploreQa, { action: 'stop' }, {}), reached: () => mocks.stopExploreQa.mock.calls.length > 0 },

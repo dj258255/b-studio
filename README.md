@@ -138,7 +138,7 @@ pnpm studio wait "$id" --for idle --timeout 900               # 0이면 쉬는 �
 pnpm studio read "$id" --lines 40                             # 터미널 화면의 마지막 40줄
 ```
 
-모델 호출 없이 둘러보려면 `pnpm studio --mode demo`로 띄웁니다. 스크립트에서 바로 요청하려면 위의 `pnpm studio new`·`wait`·`read`를 씁니다.
+스크립트에서 바로 요청하려면 위의 `pnpm studio new`·`wait`·`read`를 씁니다.
 
 휴대폰에서는 Expo 앱(`apps/mobile`)으로 같은 와이파이의 세션 카드·터미널을 보고 키를 보냅니다. 설치와 쓰는 법은 [휴대폰 앱](docs/phone-app.md)에 있습니다(실제 기기 확인 전).
 

@@ -51,7 +51,6 @@ pnpm studio up examples/orders --keep
 
 ```bash
 pnpm studio                 # 서버를 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 desk를 연다
-pnpm studio --mode demo     # 모델 없이 흐름만
 pnpm studio stop            # 뒤에서 도는 서버 끄기
 ```
 
@@ -88,7 +87,7 @@ pnpm studio desk logout --url https://서버:포트   # 서버 세션을 끝내�
 pnpm studio stop
 ```
 
-- `--mode`: `local`(기본, `B_STUDIO_MODE=claude-code`) · `demo` · `commandcode` · `codex`
+- `--mode`: `local`(기본, `B_STUDIO_MODE=claude-code`) · `commandcode` · `codex`
 - `--port`: 기본 3000
 - 로그: `~/.cache/b-studio/launch/studio.log`, PID: `~/.cache/b-studio/launch/studio.pid`
 - 떠 있는지는 `/api/health`의 b-studio 표지로 봅니다. 서버의 `/`는 화면 대신 "웹 화면은 없습니다"라는 JSON(404)을 줍니다.

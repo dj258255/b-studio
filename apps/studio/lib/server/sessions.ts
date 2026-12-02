@@ -62,7 +62,6 @@ import {
   MAX_MANUAL_STEPS,
   MAX_REQUIREMENTS,
   mergeManagedPullRequestBody,
-  ORDERS_DEMO_SCENARIOS,
   parseJestLikeJson,
   parseJUnitXml,
   parsePullRequestNumber,
@@ -140,7 +139,6 @@ import {
   type CheckpointRef,
   type Checkpoint,
   type DatabaseState,
-  type DemoScenario,
   type DiscardBackup,
   type DocEvidence,
   type Effort,
@@ -978,8 +976,6 @@ async function startSession({
             tokenLimit,
             owner,
             ...projectViews(project, lazy ? 'stopped' : 'starting', project.offServices),
-            nextDemoRequest: mode === 'demo' ? demoScenarios(project)[0]?.request : undefined,
-            nextDemoQuestion: mode === 'demo' ? demoScenarios(project)[0]?.question?.request : undefined,
             runtime: provider.isolation,
             checkpoints: [firstCheckpoint],
             repository,
@@ -1395,7 +1391,7 @@ export async function resumeSession(id: string): Promise<SessionSnapshot> {
     // 실행 경로는 이 세션이 저장한 backend를 따른다. 다만 **지금 서버가 허용하는 백엔드**여야 한다.
     // 예전의 "만들 때 모드와 같아야 한다" 검사가 막던 것(예: 개인 PC에서 claude-code로 만든 세션을 API 모드 공유 서버에서
     // 이어서 돌리면 서버에서 로컬 CLI를 부르게 된다)을 허용 목록으로 계속 막는다
-    const backend = assertResumableBackend(data.snapshot);
+    assertResumableBackend(data.snapshot);
     // 저장 파일이 가리키는 폴더(workDir·stateDir)가 이 세션을 만들거나 읽어 온 폴더가 아니면 그 폴더를 건드리지 않는다(되돌리기·체크포인트가 그 폴더에서 돈다)
     const home = live ? live.home : entry!.home;
     assertResumableHome(home, data.snapshot);
@@ -1480,8 +1476,6 @@ export async function resumeSession(id: string): Promise<SessionSnapshot> {
         runtime: provider.isolation,
         checkpoints: list,
         repository: await describeRepository(checkpoints, data.sourceDirtyFiles),
-        nextDemoRequest: backend === 'demo' ? demoScenarios(project)[data.demoIndex]?.request : undefined,
-        nextDemoQuestion: backend === 'demo' ? demoScenarios(project)[data.demoIndex]?.question?.request : undefined,
       },
       project,
       sandbox,
@@ -3037,8 +3031,6 @@ export function restoreCheckpoint(id: string, sha: string): void {
         // 데모 시나리오는 앞 단계의 파일을 전제로 하므로, 남은 요청 체크포인트 수에 맞춰 다음 요청을 다시 정한다.
         // 내 폴더 세션의 직접 수정 체크포인트는 요청이 아니므로 세지 않는다
         session.demoIndex = session.snapshot.checkpoints.filter((checkpoint) => checkpoint.message.startsWith('요청: ')).length;
-        session.snapshot.nextDemoRequest = demoScenarios(session.project)[session.demoIndex]?.request;
-        session.snapshot.nextDemoQuestion = demoScenarios(session.project)[session.demoIndex]?.question?.request;
       }
       event = {
         type: 'restored',
@@ -3054,40 +3046,6 @@ export function restoreCheckpoint(id: string, sha: string): void {
       };
     } catch (error) {
       event = { type: 'restore_failed', checkpoint: target, error: describe(error) };
-    }
-    // 새로 연결한 브라우저가 실행 중 상태에 멈추지 않도록 이벤트보다 먼저 푼다(이 작업의 표로만 푼다)
-    releaseTicket(session, ticket);
-    if (!session.stop.signal.aborted) emit(session, event);
-  })();
-}
-
-/**
- * discard()·restore()가 버리기 직전에 남긴 백업(ADR-099)을 작업 복사본에 되살린다. 그 사이에 같은 파일이
- * 다시 바뀌어 깨끗하게 들어가지 않으면(git apply 충돌) 거부한다 — 일부만 들어가 상태를 더 헷갈리게 만들지 않는다.
- */
-export function restoreDiscardedBackup(id: string, backupId: string): void {
-  const session = requireSession(id);
-  session.life.claims.checkTask('restore_backup');
-
-  // 되살리는 동안(git apply + 서비스 재시작, Spring Boot면 수십 초) 새 요청이 끼어들지 못하게 잡아 둔다(ADR-150)
-  const ticket = session.life.claims.beginTask('restore_backup');
-  mirrorBusy(session);
-  emit(session, { type: 'backup_restore_started', backupId });
-
-  void (async () => {
-    let event: StudioEvent;
-    try {
-      const { files } = await session.checkpoints.restoreBackup(backupId);
-      // 되살린 파일에 studio.yaml이 있으면 재시작 전에 project를 다시 읽는다(되돌리기 경로와 같다). 안 읽으면 이어지는 실행의
-      // 게이트가 되살리기 전 선언(화면 확인·테스트 명령)으로 돈다 — 되살린 선언은 다음에 설정을 읽을 때까지 쓰이지 않는다
-      if (files.includes(SPEC_FILE)) await reloadSessionProject(session);
-      const report =
-        files.length > 0
-          ? await restartServicesFor(session.sandbox, session.project, files, { signal: session.stop.signal, onStatus: (status) => onServiceStatus(session, status) })
-          : undefined;
-      event = { type: 'backup_restored', backupId, files, restarted: report?.restarted ?? [] };
-    } catch (error) {
-      event = { type: 'backup_restore_failed', backupId, error: describe(error) };
     }
     // 새로 연결한 브라우저가 실행 중 상태에 멈추지 않도록 이벤트보다 먼저 푼다(이 작업의 표로만 푼다)
     releaseTicket(session, ticket);
@@ -7527,7 +7485,7 @@ async function changesOutsideTools(session: Session): Promise<string[]> {
 
 /**
  * 통과하지 못한 채 끝나는 실행을 닫는다. 대화 창의 요청(execute)과 같은 규칙이다:
- *  - 이번 실행의 변경을 마지막 체크포인트로 되돌린다. 보관본이 남아 화면에서 되살릴 수 있다. 서비스도 되돌린 코드로 다시 뜬다
+ *  - 이번 실행의 변경을 마지막 체크포인트로 되돌린다. 보관본이 남는다. 서비스도 되돌린 코드로 다시 뜬다
  *  - 샌드박스·도커 쪽 문제로 검증하지 못한 것(platformFailure)은 되돌리지 않는다. 바꾼 코드의 문제가 아니다(트러블슈팅 117)
  *  - 샌드박스를 한 번도 켜지 않은 세션(지연 기동, bootPromise 없음)은 컨테이너가 없어 DB 복원과 서비스 재시작 없이 작업 복사본만 되돌린다.
  *    읽기만 요청은 샌드박스를 켜지 않으므로, 훅을 우회한 변경을 알아보는 때가 바로 이 경우다(트러블슈팅 185)
@@ -9439,10 +9397,6 @@ function requireSession(id: string): Session {
   if (session) return session;
   if (archived.has(id)) throw new StudioError(409, '중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다');
   throw new StudioError(404, '세션을 찾을 수 없습니다');
-}
-
-function demoScenarios(project: LoadedProject): readonly DemoScenario[] {
-  return project.spec.name === 'orders' ? ORDERS_DEMO_SCENARIOS : [];
 }
 
 /**

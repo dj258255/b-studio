@@ -20,7 +20,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { ORDERS_DEMO_SCENARIOS } from '@b-studio/agent';
+import { ORDERS_DEMO_SCENARIOS } from './orders-scenarios';
 
 type FileCall = { name: string; input: { path: string; content?: string; old_text?: string; new_text?: string } };
 type ChatMessage = { role?: string; content?: unknown };

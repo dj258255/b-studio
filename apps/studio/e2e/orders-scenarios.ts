@@ -1,8 +1,8 @@
-import type { ScriptedTurn } from '../scripted-client';
+import type { ScriptedTurn } from '@b-studio/agent';
 
 /**
  * examples/orders 프로젝트용 스크립트 시나리오.
- * API 키 없이 e2e 검증과 스튜디오 UI 시연에 같은 시나리오를 쓴다.
+ * 터미널 e2e(`e2e:terminal-orders`·`e2e:api-terminal-orders`)가 가짜 CLI 대본의 쓰기 내용을 만들 때만 쓴다.
  * 모델의 코딩 능력이 아니라 루프·도구·검증 게이트·샌드박스가 맞물리는지를 보여 주는 용도다.
  */
 export interface DemoScenario {

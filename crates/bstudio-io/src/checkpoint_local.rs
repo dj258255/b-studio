@@ -999,53 +999,6 @@ impl Repo {
         Ok(backup)
     }
 
-    /// 백업에 담은 생성 파일을 되살린다. manifest 이름은 백업 폴더가 손으로 바뀔 수 있어 경계에서 다시 검사하고,
-    /// 파일 쓰기·지우기·링크 만들기는 프로젝트 폴더에서 nofollow로 한다. 확인하지 못하면 오류다.
-    /// 링크는 대상 글자만 기록되어 있으므로 같은 대상의 링크를 다시 만들고, 너머의 내용은 읽거나 쓰지 않는다
-    async fn restore_backup_excluded(&mut self, backup_dir: &str) -> Res<Value> {
-        let text = match crate::workspace_io::read_project_file(Path::new(backup_dir), "excluded-manifest.json", f64::MAX) {
-            crate::workspace_io::FileRead::Missing => return Ok(json!([])),
-            crate::workspace_io::FileRead::Bytes { content, complete } if complete => String::from_utf8_lossy(&content).into_owned(),
-            crate::workspace_io::FileRead::Bytes { .. } => return fail("백업의 생성 파일 목록을 읽는 동안 바뀌었습니다"),
-            crate::workspace_io::FileRead::Irregular(reason) => return fail(format!("백업의 생성 파일 목록을 읽지 못했습니다 — {reason}")),
-        };
-        let value: Value = serde_json::from_str(&text).map_err(|_| Fail::Checkpoint("백업의 생성 파일 목록을 읽지 못했습니다".to_owned()))?;
-        let Value::Object(manifest) = value else {
-            return fail("백업의 생성 파일 목록이 객체가 아닙니다");
-        };
-        let project_root = project_root(self).await;
-        let backup_root = Path::new(backup_dir);
-        let mut applied = Vec::new();
-        for (file, entry) in manifest {
-            if let Some(reason) = crate::checkpoint_names::excluded_name_problem(&file) {
-                return fail(format!("백업의 생성 파일 이름이 올바르지 않습니다: {file:?} — {reason}"));
-            }
-            if let Some(target) = entry.as_str().and_then(|text| text.strip_prefix("link:")) {
-                remove_excluded(&project_root, &file)?;
-                link_excluded(&project_root, &file, target)?;
-            } else if entry.as_bool() == Some(true) {
-                let relative = format!("excluded/{file}");
-                let content = match crate::workspace_io::read_project_file(backup_root, &relative, f64::MAX) {
-                    crate::workspace_io::FileRead::Bytes { content, complete } if complete => content,
-                    crate::workspace_io::FileRead::Missing => return fail(format!("백업의 생성 파일이 없습니다: {file}")),
-                    crate::workspace_io::FileRead::Bytes { .. } => return fail(format!("백업의 생성 파일을 읽는 동안 바뀌었습니다: {file}")),
-                    crate::workspace_io::FileRead::Irregular(reason) => return fail(format!("백업의 생성 파일을 읽지 못했습니다: {file} — {reason}")),
-                };
-                // 스냅샷이 파일인데 지금 자리가 링크면 링크 자체를 지우고 파일을 만든다(너머에 쓰지 않는다)
-                if matches!(inspect_excluded(&project_root, &file)?, ExcludedState::Link(_)) {
-                    remove_excluded(&project_root, &file)?;
-                }
-                write_excluded(&project_root, &file, &content, true)?;
-            } else if entry.as_bool() == Some(false) {
-                remove_excluded(&project_root, &file)?;
-            } else {
-                return fail(format!("백업의 생성 파일 항목을 읽지 못했습니다: {file}"));
-            }
-            applied.push(file);
-        }
-        Ok(json!(applied))
-    }
-
     /// 개수·용량 한도를 넘으면 오래된 백업부터 지운다. 방금 만든 백업(`keep_id`)은 지우지 않는다
     async fn prune_backups(&self, keep_id: &str) -> Res<()> {
         let root = backup_root(self);
@@ -1795,7 +1748,6 @@ pub(crate) async fn dispatch(repo: &mut Repo, op: &str, input: &Value) -> Option
             repo.backup_changes(&string_array(input.get("trackedFiles")), &excluded, &text(input, "base")).await
         }
         "pruneBackups" => repo.prune_backups(&text(input, "keepId")).await.map(|()| Value::Null),
-        "restoreBackupExcluded" => repo.restore_backup_excluded(&text(input, "backupDir")).await,
         "configure" => repo.configure().await.map(|()| Value::Null),
         "init" => repo.init(&text(input, "message")).await,
         "commit" => repo.commit(input).await,
@@ -2284,45 +2236,6 @@ mod tests {
         let remove = repo.apply_excluded_diff(&[json!({ "file": "apps/web/target.txt", "after": Value::Null })]).await;
         assert!(remove.is_err(), "중간 폴더 링크를 따라가지 않는다");
         assert_eq!(std::fs::read_to_string(&nested).unwrap(), "outside-target\n");
-    }
-
-    /// 백업 되살리기도 nofollow다. 백업 폴더의 manifest 이름은 손으로 바뀔 수 있어 경계에서 다시 검사하고,
-    /// 프로젝트의 중간 폴더가 링크면 너머에 쓰지 않고 오류다
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn 백업_되살리기도_링크_너머를_건드리지_않는다() {
-        let base = tempfile::tempdir().unwrap();
-        let project = base.path().join("order");
-        let outside = base.path().join("outside");
-        let backup = base.path().join("backup");
-        std::fs::create_dir_all(project.join("spec")).unwrap();
-        std::fs::create_dir_all(outside.join("web")).unwrap();
-        std::fs::create_dir_all(backup.join("excluded/apps/web")).unwrap();
-        std::fs::write(project.join("spec/real.yaml"), "real\n").unwrap();
-        let decoy = outside.join("web/Dockerfile.b-studio");
-        std::fs::write(&decoy, "outside\n").unwrap();
-        std::fs::write(backup.join("excluded/apps/web/Dockerfile.b-studio"), "backup\n").unwrap();
-        std::os::unix::fs::symlink(&outside, project.join("apps")).unwrap();
-
-        let manifest = backup.join("excluded-manifest.json");
-        std::fs::write(&manifest, json!({ "apps/web/Dockerfile.b-studio": true }).to_string()).unwrap();
-        let mut repo = repo(&project);
-        let result = repo.restore_backup_excluded(&backup.to_string_lossy()).await;
-        assert!(result.is_err(), "프로젝트의 링크 폴더를 따라 쓰지 않는다");
-        assert_eq!(std::fs::read_to_string(&decoy).unwrap(), "outside\n");
-
-        // 백업 manifest의 이름도 다시 검사한다
-        std::fs::write(&manifest, json!({ "../outside.txt": true }).to_string()).unwrap();
-        let result = repo.restore_backup_excluded(&backup.to_string_lossy()).await;
-        assert!(result.is_err(), "백업 manifest의 `..` 이름을 거부한다");
-        assert_eq!(std::fs::read_to_string(&decoy).unwrap(), "outside\n");
-
-        // 링크 백업은 같은 대상의 링크로 되살린다
-        std::fs::write(project.join("studio.yaml"), "file\n").unwrap();
-        std::fs::write(&manifest, json!({ "studio.yaml": "link:spec/real.yaml" }).to_string()).unwrap();
-        repo.restore_backup_excluded(&backup.to_string_lossy()).await.expect("링크를 되살린다");
-        assert_eq!(std::fs::read_link(project.join("studio.yaml")).unwrap(), std::path::Path::new("spec/real.yaml"));
-        assert_eq!(std::fs::read_to_string(project.join("spec/real.yaml")).unwrap(), "real\n");
     }
 
     #[tokio::test]
