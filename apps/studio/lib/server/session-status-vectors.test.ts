@@ -1,7 +1,6 @@
 import { mkdir, mkdtemp, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { native } from '@b-studio/sandbox';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { SessionStatus } from '../studio-events';
 import { SessionLife, SessionRegistry, type StopActions } from './session-status';
@@ -218,10 +217,6 @@ async function stopped(): Promise<SessionLife> {
 }
 
 describe('멈추기 순서 벡터(단계 이름·순서·실패 처리·남는 상태)', () => {
-  it('단계 이름 목록과 순서, 삼킴·던짐이 옛 `stopSession`과 같다', () => {
-    expect(native.sessionStopSteps()).toEqual(LEGACY_STOP_STEPS.map((step) => ({ name: step.name, swallow: step.swallow })));
-  });
-
   async function both(initial: 'idle' | 'starting', failing: ReadonlySet<string>) {
     const key = `stop ${initial} ${[...failing].join(',')}`;
     const recorded = OLD.get(key) as { calls: number; error: string | null; status: SessionStatus; modelError: string | null };

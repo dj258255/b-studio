@@ -2,28 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { parseDependsOn, startWaves, awaitedCondition, type DependsOn } from './compose-deps';
 import { composeEnvironment } from './compose-env';
 import { describeDockerFailure, DOCKER_OUT_OF_SPACE } from './compose-provider';
-import { externalCallScript } from './external-call';
 import { LOAD_DEADLINE_MS, LOAD_REQUEST_TIMEOUT_MS, LOAD_RUNNER_SERVICE, loadConfig, loadRunArgs, parseLoadOutput } from './load-runner';
 
 /**
  * 샌드박스 조율의 순수 도우미를 Rust로 옮기면서(ADR-195 4f A4a) 옛 TS 구현과 견주던 시험에서, 옛 구현과 무관한 확인만 남겼다(#1347에서 옛 구현을 지웠다).
- * 남긴 것: 요청 값이 대본에서 JSON 리터럴로만 나타나는 성질, 시크릿·허용 목록, depends_on의 `__proto__` 방어, 고정 사례, Rust와 맞는 상수.
+ * 남긴 것: 시크릿·허용 목록, depends_on의 `__proto__` 방어, 고정 사례, Rust와 맞는 상수.
  */
-
-describe('externalCallScript', () => {
-  it('의도한 차이: edge 본문에 짝 없는 서로게이트가 있으면 napi 경계에서 U+FFFD가 된다(파일을 utf8로 읽은 글자에는 생기지 않는다). 요청의 것은 \\udXXX 이스케이프라 그대로다', () => {
-    const request = { name: '\ud83d', via: 'v', method: 'GET', path: '/' };
-    expect(externalCallScript('//\ud83d', request)).toBe(externalCallScript('//\ufffd', request));
-    expect(externalCallScript('', request)).toContain('"name":"\\ud83d"');
-  });
-
-  it('요청 값은 대본 안에서 JSON 문자열 리터럴 하나로만 나타난다', () => {
-    const body = '"+process.exit(1)+"\'`${x}\\';
-    const script = externalCallScript('', { name: 'n', via: 'v', method: 'POST', path: '/', body });
-    const line = script.split('\n').find((candidate) => candidate.startsWith('const studioRequest = '))!;
-    expect(JSON.parse(line.slice('const studioRequest = '.length, -1)).body).toBe(body);
-  });
-});
 
 describe('composeEnvironment', () => {
   it('빈 값은 남기고 값이 없는 이름(undefined)은 뺀다', () => {

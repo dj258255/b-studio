@@ -1,6 +1,6 @@
 //! 로컬 CLI 러너의 판정과 사용량 계산(ADR-191 3단계 3ac). 옮기기 전 TS는 `packages/agent/src/claude-code-runner.ts`의 `describeResultFailure`·
 //! `mcpSetupFailure`·`noResultMessage`와 사용량 도우미(`setUsage`·`addUsageInto`·`usageByModelOf`·
-//! `mergeUsageByModel`·`apiDurationOf`)였다. 입력은 CLI가 준 JSON을 `JSON.parse`한 값이라 모양이 어긋날 수 있고, JS는 그것을 조용히 읽거나 던졌다.
+//! `mergeUsageByModel`·`apiDurationOf`)였다. 합치기·API 시간은 TS가 그대로 하고 Rust에는 없다(#1558에서 부르는 곳 없는 Rust 쪽을 지웠다). 입력은 CLI가 준 JSON을 `JSON.parse`한 값이라 모양이 어긋날 수 있고, JS는 그것을 조용히 읽거나 던졌다.
 //!
 //! 호출부마다 막는 쪽인지 여는 쪽인지가 다르다.
 //! - 닫는 쪽("실패"로 이어진다): `describe_result_failure`, `mcp_setup_failure`. 모르는 모양은 실패로 본다. 옛 "실패"가 새 "성공(`None`)"이 되면 안 된다
@@ -153,12 +153,6 @@ impl Usage {
             ("cacheWriteTokens", Some(JsValue::Num(self.cache_write))),
         ])
     }
-
-    /// `AgentUsage` 모양의 값에서 읽는다(우리 코드가 만든 값이라 숫자다)
-    pub fn from_agent(value: &JsValue) -> Usage {
-        let read = |key: &str| value.prop(key).map_or(0.0, JsValue::to_number);
-        Usage { input: read("inputTokens"), output: read("outputTokens"), cache_read: read("cacheReadTokens"), cache_write: read("cacheWriteTokens") }
-    }
 }
 
 fn token(entry: &JsValue, key: &str) -> f64 {
@@ -205,36 +199,6 @@ pub fn by_model_value(by_model: &[(String, Usage)]) -> JsValue {
     JsValue::Obj(object)
 }
 
-/// 끝난 query들의 모델별 사용량(`base`)과 지금 query의 것(`query`)을 더해 실행 전체로 만든다. 순서는 `base`의 키, 그 뒤에 새 키
-pub fn merge_usage_by_model(base: &JsValue, query: &JsValue) -> JsValue {
-    let mut out = JsObject::new();
-    let read = |value: &JsValue| -> Vec<(String, Usage)> {
-        match value {
-            JsValue::Obj(object) => object.entries_js_order().into_iter().map(|(key, entry)| (key.to_owned(), Usage::from_agent(entry))).collect(),
-            _ => Vec::new(),
-        }
-    };
-    for (model, usage) in read(base) {
-        out.set(&model, usage.to_value());
-    }
-    for (model, usage) in read(query) {
-        let merged = match out.get(&model) {
-            Some(existing) => Usage::from_agent(existing).add(usage),
-            None => Usage::default().add(usage),
-        };
-        out.set(&model, merged.to_value());
-    }
-    JsValue::Obj(out)
-}
-
-/// result가 알려 주는 API 호출 시간 합(ms). 유한한 0 이상의 수가 아니면 재지 않은 것으로 본다
-pub fn api_duration_of(value: Option<&JsValue>) -> Option<f64> {
-    match value {
-        Some(JsValue::Num(n)) if n.is_finite() && *n >= 0.0 => Some(js::math_round(*n)),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -274,14 +238,6 @@ mod tests {
         assert_eq!(by_model.len(), 2);
         assert!(usage_of(Some(&json(r#"{"a":null}"#))).is_err());
         assert_eq!(usage_of(None).unwrap().0, Usage::default());
-    }
-
-    #[test]
-    fn api_시간은_유한한_0_이상만() {
-        assert_eq!(api_duration_of(Some(&JsValue::Num(1.5))), Some(2.0));
-        assert_eq!(api_duration_of(Some(&JsValue::Num(-1.0))), None);
-        assert_eq!(api_duration_of(Some(&JsValue::Num(f64::NAN))), None);
-        assert_eq!(api_duration_of(Some(&JsValue::str("1"))), None);
     }
 
     #[test]

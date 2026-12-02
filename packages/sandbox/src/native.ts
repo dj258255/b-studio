@@ -80,7 +80,6 @@ interface NativeGuard {
   awaitedCondition(service: string, later: string[], dependsOnJson: string): string | null | undefined;
   /** 이름과 값은 같은 자리끼리 짝. 허용 목록을 거른 뒤 시크릿을 얹은 [이름, 값] 목록 */
   composeEnvironment(secretNames: string[], secretValues: string[], envNames: string[], envValues: string[]): string[][];
-  externalCallScript(edgeScript: string, requestJson: string): string;
   loadThreads(concurrent: number, daemonCpus: number | undefined | null): number;
   loadRunArgs(name: string, network: string, sandboxId: string, threads: number, image: string): string[];
   loadConfig(requestJson: string, port: number, threads: number): string;
@@ -259,11 +258,7 @@ interface NativeGuard {
   SessionState: new (initial: string) => NativeSessionState;
   /** 세션 맵 수준의 상태: 실행 중인 세션의 상태, 이어받는 중인 세션, 내 폴더 세션의 폴더 점유 */
   SessionRegistry: new () => NativeSessionRegistry;
-  /** 멈추기의 단계 목록(순서대로). 마지막이 `flush_persist`다 */
-  sessionStopSteps(): NativeStopStep[];
   // ── 세션 만들기의 순서와 치우기(ADR-206, 4f B2c) ──
-  /** 만들기의 단계 목록(순서대로)과 단계마다의 치우기 콜백 이름 */
-  sessionCreateSteps(): NativeCreateStep[];
   /**
    * 세션을 만든다. 단계마다 `hook(단계 이름)`을, 실패하면 끝낸 단계의 치우기를 거꾸로 `hook(치우기 이름)`으로 부른다. 세션 폴더(`make_home`)는 코어가 배타적으로 만들고
    * 실패하면 B2a의 `removeSessionHome` 규칙으로 지운다(이 호출이 만든 폴더만). hook은 성공하면 null, 실패하면 이유를 돌려준다(던지지 않는다)
@@ -792,9 +787,6 @@ interface NativeGuard {
   runnerNoResultMessage(hasExit: boolean, errorMessage: string | undefined | null, signal: string | undefined | null, code: number | undefined | null, stderr: string): string;
   // 입력은 result의 modelUsage(없으면 'null'). `{ total, byModel }` JSON. null 항목이 있으면 던진다(옛 TS도 던졌다)
   runnerUsageOf(modelUsageJson: string): string;
-  runnerMergeUsageByModel(baseJson: string, queryJson: string): string;
-  runnerAddUsage(targetJson: string, sourceJson: string): string;
-  runnerApiDurationOf(valueJson: string): number | null | undefined;
   // ── agent: 요구사항 문서 읽기·쓰기(3단계 3ab). 글자는 모두 encodeLoneSurrogates한 것이고 결과도 같은 인코딩이다(decodeLoneSurrogates로 푼다). 객체는 encodeNative한 JSON, 결과는 decodeNative로 읽는다.
   // reqMdParseBody는 던지지 않고 `{drafts, jsonBlock, assumptions, manualSteps}`를 돌려준다(zod 검증 앞의 초안과 첫 JSON 블록의 글자). reqMdMerge(몸통 요구사항, 블록 요구사항)는 합친 목록,
   // reqMdSerialize `{requirements, statusById, assumptions, manualSteps}`는 마크다운(모양이 어긋나면 던진다)
@@ -1008,14 +1000,6 @@ export interface NativeStoredSession {
   historyError?: string | null;
 }
 
-export interface NativeCreateStep {
-  name: string;
-  /** 이 단계를 끝낸 뒤 만들기가 실패하면 부르는 치우기 콜백 이름 */
-  undo?: string | null;
-  /** 이 단계 자신이 실패해도 치우기를 부른다 */
-  undoIfFailed: boolean;
-}
-
 export interface NativeCreateRunInput {
   root: string;
   home: string;
@@ -1031,12 +1015,6 @@ export interface NativeCreateResult {
   message?: string | null;
   /** 치우다 실패한 것(원래 오류가 아니다) */
   undoErrors: Array<{ name: string; message: string }>;
-}
-
-export interface NativeStopStep {
-  name: string;
-  /** 실패해도 다음 단계로 간다 */
-  swallow: boolean;
 }
 
 export interface NativeStatusChange {

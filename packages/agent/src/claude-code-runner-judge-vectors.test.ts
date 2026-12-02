@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ClaudeCodeUsageTracker, describeResultFailure, mcpSetupFailure, noResultMessage } from './claude-code-shared';
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
 
 /**
  * 러너 판정·사용량 벡터(ADR-191 3ac). 기대값은 옛 TS(`claude-code-runner-legacy.ts`, #1347에서 지움)가 낸 값이다. 옛 TS와 다른 것은 `intended`로 표시한 의도한 차이뿐이고,
@@ -16,8 +15,6 @@ import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
 const FROZEN = JSON.parse(readFileSync(new URL('./claude-code-runner-judge-frozen.json', import.meta.url), 'utf8')) as {
   noResult: string[];
   usage: Array<{ usage: string; byModel: string; input: string }>;
-  api: string[];
-  merge: { merged1: string; merged2: string; added: unknown };
 };
 const enc = (v: unknown): string => (Object.is(v, -0) ? '-0' : typeof v === 'undefined' ? 'undefined' : String(v));
 
@@ -180,25 +177,6 @@ describe('사용량', () => {
     expect(tracker.usage.inputTokens).toBe(3);
     tracker.observeResult({} as never);
     expect(tracker.usage).toEqual({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 });
-  });
-
-  it('API 시간', () => {
-    const values = [undefined, 0, -0, 1.4, 1.5, 2.5, -1, Number.NaN, Number.POSITIVE_INFINITY, '5', null, 1e21, 0.49999999999999994, 4503599627370495.5];
-    expect(FROZEN.api).toHaveLength(values.length);
-    values.forEach((value, index) => {
-      const now = native.runnerApiDurationOf(encodeNative(value ?? null));
-      expect(enc(now ?? undefined), String(value)).toBe(FROZEN.api[index]);
-    });
-  });
-
-  it('모델별 합치기', () => {
-    const base = { a: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4 }, b: { inputTokens: 5, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 } };
-    const query = { b: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 1, cacheWriteTokens: 1 }, c: { inputTokens: 9, outputTokens: 9, cacheReadTokens: 9, cacheWriteTokens: 9 } };
-    const now = decodeNative(native.runnerMergeUsageByModel(encodeNative(base), encodeNative(query)));
-    expect(JSON.stringify(now)).toBe(FROZEN.merge.merged1);
-    expect(JSON.stringify(decodeNative(native.runnerMergeUsageByModel(encodeNative({}), encodeNative(query))))).toBe(FROZEN.merge.merged2);
-    const target = { inputTokens: 1, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4 };
-    expect(decodeNative(native.runnerAddUsage(encodeNative(target), encodeNative(query.b)))).toEqual(FROZEN.merge.added);
   });
 
   it('의도한 차이(옛 구현은 문자열 토큰 수를 이어 붙여 \'05\'를 냈고 __proto__ 모델을 버렸다): 문자열 토큰 수·문자열 modelUsage·__proto__ 모델', () => {

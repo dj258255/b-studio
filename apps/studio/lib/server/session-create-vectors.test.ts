@@ -1,7 +1,6 @@
 import { mkdir, mkdtemp, readdir, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { native } from '@b-studio/sandbox';
 import { afterAll, describe, expect, it } from 'vitest';
 import { StudioError } from './errors';
 import { runCreate, type CreateActions } from './session-create';
@@ -82,19 +81,6 @@ async function runNew(plan: Plan, undoPlan: UndoPlan = {}, setup?: (f: Fixture) 
 function forwardOnly(calls: string[]): string[] {
   return calls.filter((name) => !(UNDO as readonly string[]).includes(name));
 }
-
-describe('단계 이름 목록과 순서', () => {
-  it('Rust 코어의 단계 목록은 옛 순서에 세션 폴더 만들기(make_home)가 validate_start 바로 뒤에 더해진 것이다', () => {
-    const steps = native.sessionCreateSteps();
-    const names = steps.map((step) => step.name);
-    expect(names).toEqual(['validate_start', 'make_home', ...FORWARD.slice(1)]);
-    expect(names.filter((name) => name !== 'make_home')).toEqual([...FORWARD]);
-    expect(steps.filter((step) => step.undo).map((step) => [step.name, step.undo, step.undoIfFailed])).toEqual([
-      ['create_sandbox', 'destroy_sandbox', false],
-      ['register_session', 'unregister_session', true],
-    ]);
-  });
-});
 
 describe('성공과 단계마다의 실패가 옛 코드가 낸 값과 같다', () => {
   it('성공: 같은 콜백 순서, 치우기를 부르지 않고 세션 폴더가 남는다', async () => {

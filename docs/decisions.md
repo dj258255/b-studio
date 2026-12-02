@@ -9808,6 +9808,8 @@ F0의 사진은 터미널 시나리오가 7개뿐이라, desk가 실제로 부�
 - 시험 순서에 관한 정직한 기록: 껍데기가 아직 옛 구현이던 때의 차등 시험은 자기 자신과 견주는 것이라 통과하므로 "고치기 전 실패 출력"을 만들 수 없다. 그 역할은 위 변이 확인이 한다.
 - 하지 않은 것: `LocalDockerProvider` 조율(A4b·A4c), `prune.ts`, 실험 경로(`agent-terminal.ts`, `kubernetes/`). `kubernetes-provider.ts`가 `externalCallScript`를 부르므로 공통 코드의 수정으로 실험 경로도 따라오지만(타입 검사로만 확인) 그 경로만을 위한 확인은 하지 않았다. 진짜 docker·진짜 compose 출력은 쓰지 않았다(가짜 입력만). `docs/status.md`의 "마지막 실제 확인"은 그대로 둔다(테스트만 돌림). 새 ADR·트러블슈팅 번호는 만들지 않았다.
 
+- **2026-12-02 덧붙임(#1558)**: `external-call.ts` 껍데기와 napi `externalCallScript`는 부르는 곳이 시험뿐이어서 지웠다(Rust `lifecycle_io`가 `external_call::external_call_script`를 직접 부른다). 대본의 실제 동작(정책·인증·가림·마지막 줄 JSON)을 `edge.mjs`와 함께 `node`로 돌려 보던 시험은 `external_call.rs`의 Rust 단위 시험으로 옮겼다(`node`가 필요하다). `withRemovedDirectories`(`sync-paths.ts`)도 Rust `with_removed_directories`로 옮겨진 뒤 남은 TS 쪽을 지웠다(Rust 시험이 같은 사례를 확인한다).
+
 ### 덧붙임: A3 결과 — 작업 공간의 파일 I/O를 Rust로 (2026-11-11, [#1169](https://github.com/dj258255/b-studio/issues/1169))
 `Workspace`(`packages/agent/src/workspace.ts`)와 `ChangeTracker`(`change-tracker.ts`)의 파일 시스템 I/O를 `crates/bstudio-io/src/workspace_io.rs`로 옮겼다. 두 TS 파일에는 `node:fs` 직접 사용이 남지 않는다(`node:crypto`·`node:path`만). TS 시그니처는 그대로라 기존 시험이 회귀 시험으로 돌았다. 새 ADR은 쓰지 않았다(ADR-196 결정 5의 "pin과 비교는 같은 구현"을 그대로 따른다).
 
@@ -11175,6 +11177,9 @@ F0의 사진은 터미널 시나리오가 7개뿐이라, desk가 실제로 부�
 - 이 컴퓨터의 실제 세션 저장소에 저장 파일 없는 옛 폴더가 있다는 관찰(이슈 #1261)은 이 변경이 치우지 않는다. 지금 돌고 있는 다른 프로세스가 만드는 중일 수 있어 일괄 청소하지 않는다.
 - 만들기의 마지막 단계(`begin_boot`)는 실패하지 않는다고 본다(저장 예약과 켜기 시작은 던지지 않는다). 등록 뒤 단계가 실패할 때는 맵에서 빼기 전에 예약된 저장을 지우고 기다리므로 저장이 지운 폴더를 다시 만들지 않는다. `begin_boot`가 시작한 켜기는 이 기다림 밖이라, 이 단계가 던지는 일이 생기면 다시 본다.
 - 다른 러너·실험 경로는 이 변경의 대상이 아니다(만들기는 공통 경로라 따라오지만 실험 경로만을 위한 확인은 하지 않았다). Windows는 돌려 보지 않았다.
+
+### 덧붙임: 2026-12-02(#1558)
+- napi `sessionCreateSteps`(와 멈추기의 `sessionStopSteps`)는 부르는 곳이 TS 시험뿐이어서 지웠다. 단계 이름·순서·치우기 콜백 이름은 `crates/bstudio-session/src/create/tests.rs`의 글자 그대로 적은 목록이 고정한다(멈추기는 `status/tests.rs`).
 
 ## ADR-207 세션의 바쁨은 수명 코어의 점유로 들고, 잡은 표로만 푼다
 
