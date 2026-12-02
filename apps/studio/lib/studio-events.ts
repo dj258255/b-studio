@@ -70,6 +70,27 @@ export interface ExternalApiView {
   authenticated: boolean;
 }
 
+/** 같은 프로젝트의 다른 세션과 최신 체크포인트를 합쳐 본 미리 재생의 결과 하나(ADR-267). 알림만 한다 */
+export interface MergePreviewEntry {
+  /** 상대 세션 id */
+  peer: string;
+  /** 상대 세션에 사람이 붙인 이름 */
+  peerLabel?: string;
+  /** 이 세션의 체크포인트 sha(재생한 것) */
+  mine: string;
+  /** 상대 세션의 체크포인트 sha(재생한 것) */
+  theirs: string;
+  /** conflict: 합치면 충돌한다. unknown: 확인하지 못했다(충돌 없음이 아니다). clean: 충돌하지 않는다 */
+  state: 'clean' | 'conflict' | 'unknown';
+  /** 충돌한 파일 이름(최대 50개). state가 conflict일 때만 있다 */
+  files?: string[];
+  /** 충돌한 파일 수(files보다 많으면 잘린 것이다) */
+  total?: number;
+  /** 확인하지 못한 까닭. state가 unknown일 때만 있다 */
+  reason?: string;
+  at: string;
+}
+
 export interface SessionSnapshot {
   id: string;
   projectId: string;
@@ -141,6 +162,11 @@ export interface SessionSnapshot {
   nextDemoQuestion?: string;
   /** 게이트를 통과해 남긴 체크포인트. 최신이 먼저 온다 */
   checkpoints: Checkpoint[];
+  /**
+   * 같은 프로젝트의 다른 살아 있는 세션과 최신 체크포인트를 합쳐 본 결과(ADR-267). 알림만 하고 게이트·체크포인트에는 영향이 없다.
+   * 재생한 상대가 없으면 없다. 멈춘 세션에서는 지운다
+   */
+  mergePreview?: MergePreviewEntry[];
   /**
    * "다시 검증"(#798, ADR-181)의 기록. 최신이 먼저 오고 REVERIFY_LIMIT개까지 둔다. 체크포인트를 새로 만들거나 트레일러를
    * 바꾸지 않으므로 새 체크포인트나 검증 기록의 근거가 되지 않는다. 지금 그 체크포인트가 같은 게이트를 지나는지 보는 기록일 뿐이다

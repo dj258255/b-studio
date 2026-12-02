@@ -25,6 +25,7 @@ pub mod lifecycle_io;
 pub mod log_stream;
 pub mod loopback_server;
 pub mod mcp_server;
+pub mod merge_preview;
 pub mod process;
 pub mod process_argv;
 pub mod process_bytes;
