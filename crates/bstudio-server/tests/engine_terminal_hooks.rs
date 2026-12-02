@@ -592,9 +592,11 @@ async fn 관문_서버에_꽂으면_훅_요청이_처리기에_닿고_멈추면_
     assert!(cli_alive(&engine, &id));
     concrete.settle().await;
     assert_eq!(serde_json::from_str::<Value>(&world.stored_text(&id)).unwrap()["terminalConversation"]["id"], "conv-7");
-    // 요청 시작·쓰기 직전은 옮기지 않았다: 막는 답이다(처리기가 없을 때와 같다)
-    let prompt = post("/prompt", json!({ "prompt": "x" }).to_string()).await;
-    assert!(json_of(&prompt).to_string().contains("block") || json_of(&prompt).to_string().contains("[b-studio]"), "{}", String::from_utf8_lossy(&prompt.body));
+    // 요청 시작은 H3(ADR-282)가 옮겼다: `/` 명령은 아무것도 하지 않고 `{}`다(실행을 열지 않는다). 쓰기 직전은 아직 옮기지 않았다: 막는 답이다(처리기가 없을 때와 같다)
+    let prompt = post("/prompt", json!({ "prompt": "/model" }).to_string()).await;
+    assert_eq!((prompt.status(), json_of(&prompt)), (200, json!({})), "{}", String::from_utf8_lossy(&prompt.body));
+    let pre_tool = post("/pre-tool", json!({ "tool_name": "Write", "tool_input": {} }).to_string()).await;
+    assert!(json_of(&pre_tool).to_string().contains("deny"), "{}", String::from_utf8_lossy(&pre_tool.body));
     let ended = post("/session-end", json!({ "reason": "other" }).to_string()).await;
     assert_eq!(ended.status(), 200, "{}", String::from_utf8_lossy(&ended.body));
     assert!(!cli_alive(&engine, &id));

@@ -1,5 +1,6 @@
 //! 세션 관문의 훅 처리기 중 **판정과 무관한 것**(ADR-279, #1606, T6): 대화가 시작될 때 주는 안내 글과 "CLI가 떴다" 표시(`note`), CLI 대화 id 기억(`conversation`), CLI가 끝났다(`session_end`).
 //! `apps/studio/lib/server/sessions.ts`의 `terminalGatewayHandlers`(`note`·`conversation`·`sessionEnd`), `terminalGatewayNote`(`packages/agent/src/gateway-tools.ts`), `noteTerminalConversation`, `terminalCliEnded`를 옮겼다.
+//! 요청 시작(`prompt`, H3, ADR-282)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 쓰기 직전(`pre_tool`)·턴 끝(`stop`)은 아직 기본 구현(실패)이다.
 //! **어디에도 잇지 않았다**: 관문을 띄우는 것은 터미널 열기의 성공 길이고 그 길은 아직 501이다(ADR-278). 열기를 켜는 조각이 `EngineApp::terminal_handlers(id)`로 처리기를 만들어
 //! `start_with_handlers(|| handlers, host)`에 넘긴다. 시험만 이 처리기를 부른다.
 //!
@@ -24,7 +25,10 @@ use super::create::{self, TerminalMode};
 use super::mutate::STOPPED;
 use super::serve::{experimental_enabled, locked, EngineApp, Shared, State, NOT_FOUND};
 use super::terminal_core::{BoxFut, TerminalCore};
-use super::terminal_gateway::{GatewayHandlers, HookInput};
+use super::terminal_gateway::{GatewayHandlers, HookInput, PromptOutcome};
+use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
+use super::terminal_run::EngineRunHost;
+use super::terminal_watch::WatchRegistry;
 use crate::auth::Env;
 
 /// 안내 글의 도구 이름 앞머리(`mcp__<서버 이름>__`). Node의 `SERVER`
@@ -143,13 +147,22 @@ pub struct TerminalHooks {
     shared: Shared,
     terminals: TerminalCore,
     env: Env,
+    /// 열린 터미널의 감시 등록부(요청 시작이 새 실행을 열 때 살아 있는 위반을 읽는다, ADR-282). 이어지지 않았으면 `None`이고, 그때는 "읽을 수 없음"을 위반으로 적는다
+    watches: Option<Arc<WatchRegistry>>,
     /// 대화 id를 저장하려고 띄운 쓰기들(시험이 끝을 기다린다)
     persists: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl TerminalHooks {
     pub(super) fn new(shared: Shared, terminals: TerminalCore, env: Env, id: &str) -> Self {
-        TerminalHooks { id: id.to_owned(), shared, terminals, env, persists: Mutex::new(Vec::new()) }
+        TerminalHooks { id: id.to_owned(), shared, terminals, env, watches: None, persists: Mutex::new(Vec::new()) }
+    }
+
+    /// 열린 터미널의 감시 등록부를 잇는다. 열기를 켜는 조각이 감시를 만드는 쪽의 등록부를 넘긴다
+    #[must_use]
+    pub fn with_watches(mut self, watches: Arc<WatchRegistry>) -> Self {
+        self.watches = Some(watches);
+        self
     }
 
     /// `terminalSession(id)`: 이 서버에서 터미널을 쓸 수 있고(403), 세션이 있고(404·보관 409), 멈추지 않았다(409). 세션의 켜기 값이 없으면(만드는 중) 모른다
@@ -225,6 +238,27 @@ impl GatewayHandlers for TerminalHooks {
             let note = terminal_gateway_note(live.boot.project(), live.mode == TerminalMode::Host)?;
             self.terminals.note_cli(&self.id, true);
             Ok(Some(note))
+        })
+    }
+
+    /// UserPromptSubmit(ADR-282, H3). `terminalGatewayHandlers`의 `prompt` 갈래: 입력창 신호·사람 답 기다림 표시를 거두고, CLI가 떠 있다고 표시하고, `terminalPromptSubmitted`를 돈다.
+    /// 처리 전체를 `tokio::spawn`으로 돌린다: 훅 연결이 끊겨 이 Future가 버려져도 끝까지 돈다(Node와 같다, ADR-282). 실패(`Err`)는 관문이 막는 답으로 바꾼다.
+    /// 화면용인 "쓰다 만 글"·"지금 하는 일"은 옮기지 않았다(E6)
+    fn prompt<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<PromptOutcome, String>> {
+        Box::pin(async move {
+            // `terminalSession`: 이 서버에서 터미널을 쓸 수 있고, 세션이 있고, 멈추지 않았다. 아니면 막는다
+            let live = self.session()?;
+            let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            note_prompt_arrived(&*host);
+            self.terminals.note_cli(&self.id, true);
+            let effects: Arc<dyn PromptEffects> = Arc::new(EnginePromptEffects::new(live.boot.clone(), &self.id, self.watches.clone()));
+            let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
+            let prompt = input.prop("prompt").and_then(JsValue::as_str).map(str::to_owned);
+            let host: Arc<dyn PromptHost> = host;
+            match tokio::spawn(prompt_submitted(host, effects, usage, prompt)).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err("요청 시작 처리가 비정상으로 끝났습니다".to_owned()),
+            }
         })
     }
 

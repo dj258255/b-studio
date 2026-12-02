@@ -143,6 +143,15 @@ pub struct LiveBoot {
     terminal_conversation: Mutex<Option<(String, String)>>,
     /// 열린 터미널 실행(`session.run`)과 연 횟수(`session.runsStarted`, ADR-281). 어디에도 잇지 않았다
     run_slot: super::terminal_run::RunSlot,
+    /// 마지막 요청 글(`session.terminalLabel`)과 CLI가 모르는 채 되돌려진 변경의 알림(`session.terminalNotes`, ADR-282). 메모리에만 있다
+    terminal_memory: Mutex<TerminalMemory>,
+}
+
+/// `session.terminalLabel`·`session.terminalNotes`
+#[derive(Default)]
+struct TerminalMemory {
+    label: Option<String>,
+    notes: Vec<String>,
 }
 
 impl std::fmt::Debug for LiveBoot {
@@ -178,6 +187,7 @@ impl LiveBoot {
             watchers: Watchers::default(),
             terminal_conversation: Mutex::new(None),
             run_slot: super::terminal_run::RunSlot::default(),
+            terminal_memory: Mutex::new(TerminalMemory::default()),
         }
     }
 
@@ -227,6 +237,36 @@ impl LiveBoot {
     /// 열린 터미널 실행의 자리(`session.run`, ADR-281)
     pub(super) fn run_slot(&self) -> &super::terminal_run::RunSlot {
         &self.run_slot
+    }
+
+    /// 마지막으로 받은 요청 글을 기억한다(`session.terminalLabel = prompt`). 도구가 여는 실행의 이름이 된다
+    pub(super) fn set_terminal_label(&self, label: &str) {
+        lock(&self.terminal_memory).label = Some(label.to_owned());
+    }
+
+    /// 기억한 마지막 요청 글
+    pub fn terminal_label(&self) -> Option<String> {
+        lock(&self.terminal_memory).label.clone()
+    }
+
+    /// 되돌려진 변경의 알림을 쌓는다(`session.terminalNotes.push`). 닫는 쪽(H6)이 쓴다
+    pub fn push_terminal_note(&self, note: &str) {
+        lock(&self.terminal_memory).notes.push(note.to_owned());
+    }
+
+    /// 쌓인 알림을 모두 꺼낸다(`session.terminalNotes?.splice(0) ?? []`)
+    pub(super) fn take_terminal_notes(&self) -> Vec<String> {
+        std::mem::take(&mut lock(&self.terminal_memory).notes)
+    }
+
+    /// 만들 때 기억한 Git(`session.git`). 없으면 Git 상태를 읽지 못한 채 만든 세션이다
+    pub(super) fn git_memory(&self) -> Option<&GitMemory> {
+        self.persist.git.as_ref()
+    }
+
+    /// 이 세션의 샌드박스 id. 터미널의 감시가 이 이름으로 등록된다
+    pub(super) fn sandbox_id(&self) -> &str {
+        &self.sandbox_id
     }
 
     /// 내릴 때 쓰는 샌드박스(ADR-266)

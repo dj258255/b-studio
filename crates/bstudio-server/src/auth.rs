@@ -31,7 +31,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 39] = [
+const ENV_KEYS: [&str; 45] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -77,6 +77,14 @@ const ENV_KEYS: [&str; 39] = [
     "B_STUDIO_GITEA_TOKEN",
     "B_STUDIO_GITLAB_TOKEN",
     "B_STUDIO_GIT_PROVIDER",
+    // 터미널 요청 시작(ADR-282)이 읽는다: 사람별 토큰 한도·기간·사용량 파일 폴더. **이 목록에 없으면 값이 늘 없는 것으로 읽혀 한도가 조용히 꺼진다**
+    "B_STUDIO_USER_TOKEN_LIMIT",
+    "B_STUDIO_USER_TOKEN_WINDOW",
+    "B_STUDIO_USAGE_DIR",
+    // 터미널 실행 열기(ADR-281)가 읽는다: 정체 감시 시간과 재촉(오타면 열지 않고 던진다)
+    "B_STUDIO_TERMINAL_STALL_SECONDS",
+    "B_STUDIO_TERMINAL_STALL_NUDGE",
+    "B_STUDIO_TERMINAL_STALL_NUDGE_MAX",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
@@ -891,6 +899,23 @@ mod tests {
     }
 
     use super::*;
+
+    /// 엔진 처리기가 환경에서 읽는 이름은 이 목록에 있어야 한다. 없으면 값이 늘 "없음"으로 읽혀 한도·오타 검사가 조용히 꺼진다(ADR-282)
+    #[test]
+    fn 한도와_정체_감시_설정은_환경_목록에_있다() {
+        for name in [
+            "B_STUDIO_USER_TOKEN_LIMIT",
+            "B_STUDIO_USER_TOKEN_WINDOW",
+            "B_STUDIO_USAGE_DIR",
+            "B_STUDIO_SESSION_TOKEN_LIMIT",
+            "B_STUDIO_TERMINAL_STALL_SECONDS",
+            "B_STUDIO_TERMINAL_STALL_NUDGE",
+            "B_STUDIO_TERMINAL_STALL_NUDGE_MAX",
+            "HOME",
+        ] {
+            assert!(ENV_KEYS.contains(&name), "{name}이(가) 환경 목록에 없다");
+        }
+    }
 
     #[test]
     fn js_trim은_feff를_떼고_0085는_떼지_않는다() {
