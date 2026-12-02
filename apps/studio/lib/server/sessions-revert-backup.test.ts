@@ -7,9 +7,9 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * 실행이 실패·중단(모델 오류, 턴 상한 등)해 작업 트리를 되돌릴 때, 그 실행이 바꾼 파일을 조용히 버리지 않고
- * DiscardBackup으로 보관한 뒤 대화에 안내하며, 되살리면 작업 트리에 돌아오되 체크포인트가 아니라 미검증
+ * DiscardBackup으로 보관한 뒤 대화에 안내하며, 같은 변경이 작업 트리에 다시 생기면 체크포인트가 아니라 미검증
  * 상태로 남아(git에 아직 커밋되지 않은 pending 변경) 다음 요청의 검증 게이트를 거쳐야 체크포인트로 남는지 본다.
- * 진짜로 하는 것: 파일 시스템의 git 저장소, 체크포인트, discard()의 백업·되살리기. 가짜로 바꾸는 것: 샌드박스(Docker).
+ * 진짜로 하는 것: 파일 시스템의 git 저장소, 체크포인트, discard()의 백업. 가짜로 바꾸는 것: 샌드박스(Docker).
  */
 const fake = vi.hoisted(() => ({ root: '', failRestart: false, restartGate: undefined as Promise<void> | undefined }));
 
@@ -66,7 +66,7 @@ vi.mock('./projects', () => ({
 
 vi.mock('./session-terminal', async () => (await import('./test-support/session-terminal-stub')).sessionTerminalStub());
 
-import { createSession, getSnapshot, openTerminalRunId, restoreDiscardedBackup, stopSession, subscribe } from './sessions';
+import { createSession, getSnapshot, stopSession, subscribe } from './sessions';
 import { failTerminalTurn, openTerminalRunWithFiles, stopTerminalTurn, terminalRunOf } from './test-support/terminal-run';
 
 let root: string;
@@ -183,11 +183,8 @@ describe('실행 실패로 되돌릴 때 바꾼 파일을 보관하고 안내하
     expect(reverted.files).toEqual(['api/src/Order.java']);
     expect(reverted.backup).toMatchObject({ files: ['api/src/Order.java'] });
 
-    // 되살리면 작업 트리로 돌아온다
-    restoreDiscardedBackup(id, reverted.backup!.id);
-    const restored = await waitFor(() => events.find((event): event is Extract<StudioEvent, { type: 'backup_restored' }> => event.type === 'backup_restored'));
-    expect(restored.files).toEqual(['api/src/Order.java']);
-    expect(await readFile(path.join(workDir, 'api/src/Order.java'), 'utf8')).toBe('class Order { String memo; }\n');
+    // 사람이 같은 변경을 작업 트리에 다시 넣는다(검증을 거치지 않은 변경이 체크포인트 없이 남는 상태)
+    await writeFile(path.join(workDir, 'api/src/Order.java'), 'class Order { String memo; }\n');
 
     // 되살린 변경은 아직 체크포인트가 아니다(검증을 거치지 않은 미검증 상태)
     expect(getSnapshot(id)!.checkpoints.length).toBe(startCheckpoints);
@@ -227,8 +224,8 @@ describe('실행 실패로 되돌릴 때 바꾼 파일을 보관하고 안내하
 
     await failWriteAndWaitFinished(id, '메모 필드 추가', { 'api/src/Order.java': 'class Order { String memo; }\n' }, events);
     const reverted = await waitFor(() => events.find((event): event is Extract<StudioEvent, { type: 'reverted' }> => event.type === 'reverted'));
-    restoreDiscardedBackup(id, reverted.backup!.id);
-    await waitFor(() => events.find((event): event is Extract<StudioEvent, { type: 'backup_restored' }> => event.type === 'backup_restored'));
+    expect(reverted.backup).toBeDefined();
+    await writeFile(path.join(workDir, 'api/src/Order.java'), 'class Order { String memo; }\n');
     expect(getSnapshot(id)!.checkpoints.length).toBe(startCheckpoints);
 
     // 이번에는 되살린 변경이 검증 게이트(서비스 재시작)를 통과하지 못하게 한다. 모델은 여전히 파일을 하나도 쓰지 않는다
@@ -255,74 +252,4 @@ describe('실행 실패로 되돌릴 때 바꾼 파일을 보관하고 안내하
     unsubscribe();
     await stopSession(id).catch(() => {});
   }, 20_000);
-
-  describe('백업을 되살리는 동안 running을 잡는다', () => {
-    /** 백업이 만들어진 세션을 준비한다: 실행이 실패해 Order.java 변경을 보관한 상태 */
-    async function sessionWithBackup(): Promise<{ id: string; events: StudioEvent[]; backupId: string; unsubscribe: () => void }> {
-      await setupProject();
-      const id = (await createSession('verifyproj', 'kim', 'copy')).id;
-      expect(await waitForReady(id)).toBe('ready');
-      const events: StudioEvent[] = [];
-      const unsubscribe = subscribe(id, (event) => events.push(event));
-      await failWriteAndWaitFinished(id, '메모 필드 추가', { 'api/src/Order.java': 'class Order { String memo; }\n' }, events);
-      const reverted = await waitFor(() => events.find((event): event is Extract<StudioEvent, { type: 'reverted' }> => event.type === 'reverted'));
-      return { id, events, backupId: reverted.backup!.id, unsubscribe };
-    }
-
-    it('서비스 재시작이 끝나기 전에는 터미널의 새 요청(UserPromptSubmit)을 막고, backup_restored 뒤에는 받아들인다', async () => {
-      const { id, events, backupId, unsubscribe } = await sessionWithBackup();
-      let release!: () => void;
-      fake.restartGate = new Promise<void>((resolve) => (release = resolve));
-      try {
-        restoreDiscardedBackup(id, backupId);
-        expect(getSnapshot(id)!.running).toBe(true);
-        expect(events.some((event) => event.type === 'backup_restore_started')).toBe(true);
-        // 터미널 경로에서는 같은 점유 때문에 요청 훅이 blocked로 답하고 실행을 열지 않는다
-        const rejected = await terminalRunOf(id).gateway.prompt({ prompt: '끼어드는 요청' });
-        expect(rejected.blocked).toBeTruthy();
-        expect(openTerminalRunId(id)).toBeUndefined();
-        expect(events.some((event) => event.type === 'backup_restored')).toBe(false);
-
-        release();
-        await waitFor(() => events.find((event) => event.type === 'backup_restored'));
-        expect(getSnapshot(id)!.running).toBe(false);
-        // 풀린 뒤에는 같은 요청 훅이 받아들이고 실행이 열린다
-        const accepted = await terminalRunOf(id).gateway.prompt({ prompt: '이어서 요청' });
-        expect(accepted.blocked).toBeUndefined();
-        expect(openTerminalRunId(id)).toBeDefined();
-        await stopTerminalTurn(terminalRunOf(id));
-        await waitFor(() => events.filter((event) => event.type === 'run_finished').length >= 2 || undefined);
-      } finally {
-        release();
-        fake.restartGate = undefined;
-        unsubscribe();
-        await stopSession(id).catch(() => {});
-      }
-    }, 20_000);
-
-    it('되살리기가 실패해도 backup_restore_failed보다 먼저 running을 풀어 다음 요청을 받는다', async () => {
-      const { id, events, unsubscribe } = await sessionWithBackup();
-      try {
-        // 없는 백업 id라 restoreBackup이 예외로 끝난다
-        restoreDiscardedBackup(id, 'missing-backup');
-        expect(getSnapshot(id)!.running).toBe(true);
-        let runningAtFailure: boolean | undefined;
-        const stop = subscribe(id, (event) => {
-          if (event.type === 'backup_restore_failed') runningAtFailure = getSnapshot(id)!.running;
-        });
-        await waitFor(() => events.find((event) => event.type === 'backup_restore_failed'));
-        stop();
-        expect(runningAtFailure).toBe(false);
-        expect(getSnapshot(id)!.running).toBe(false);
-        const accepted = await terminalRunOf(id).gateway.prompt({ prompt: '이어서 요청' });
-        expect(accepted.blocked).toBeUndefined();
-        expect(openTerminalRunId(id)).toBeDefined();
-        await stopTerminalTurn(terminalRunOf(id));
-        await waitFor(() => events.filter((event) => event.type === 'run_finished').length >= 2 || undefined);
-      } finally {
-        unsubscribe();
-        await stopSession(id).catch(() => {});
-      }
-    }, 20_000);
-  });
 });

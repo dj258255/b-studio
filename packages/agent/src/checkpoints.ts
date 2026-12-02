@@ -323,7 +323,7 @@ const BACKUP_DIRNAME = 'b-studio/discarded';
 /** 체크포인트마다 생성 파일(제외됨) 스냅샷을 이 안에 둔다(ADR-141). 체크포인트 sha별 하위 폴더 하나씩이다 */
 const EXCLUDED_DIRNAME = 'b-studio/excluded';
 // 백업·제외 스냅샷의 나머지 모양(한도 10개/200MB·스냅샷 200개, staging 폴더 이름)은 Rust(`crates/bstudio-io/src/checkpoint_local.rs`)가 안다.
-// TS는 `excludedSnapshotFile`·`restoreBackup`이 읽는 폴더 이름만 안다.
+// TS는 `excludedSnapshotFile`이 읽는 폴더 이름만 안다.
 
 /**
  * 세션 작업 복사본의 Git 기록으로 체크포인트를 관리한다.
@@ -794,44 +794,6 @@ export class CheckpointStore {
   async restore(sha: string): Promise<{ checkpoint: Checkpoint; files: string[]; backup?: DiscardBackup }> {
     const result = await this.#remote<{ checkpoint: Checkpoint; files: string[]; backup: DiscardBackup | null }>('restore', { sha }, { ...this.#excludedFilesHooks(), ...this.#backupIdentityHooks() });
     return { checkpoint: result.checkpoint, files: result.files, backup: result.backup ?? undefined };
-  }
-
-  /**
-   * 되살리기 백업 하나를 작업 복사본에 그대로 되돌린다. 그 사이에 같은 파일이 다시 바뀌어 패치가 깨끗하게
-   * 들어가지 않으면(git apply --check 실패) 거부한다 — 일부만 들어가 상태를 더 헷갈리게 만들지 않는다.
-   */
-  async restoreBackup(id: string): Promise<{ files: string[] }> {
-    if (!native.checkpointIsBackupId(id)) throw new CheckpointError('백업 id 형식이 올바르지 않습니다');
-    const dir = this.#backupDir(id);
-    const patchFile = path.join(dir, 'changes.patch');
-    const meta = await readFile(path.join(dir, 'meta.json'), 'utf8').then(
-      (text) => JSON.parse(text) as DiscardBackup,
-      () => {
-        throw new CheckpointError('백업을 찾을 수 없습니다. 이미 지워졌을 수 있습니다');
-      },
-    );
-    const patch = await readFile(patchFile, 'utf8').catch(() => '');
-    const excludedManifestText = await readFile(path.join(dir, 'excluded-manifest.json'), 'utf8').catch(() => undefined);
-    if (!patch.trim() && excludedManifestText === undefined) return { files: [] };
-
-    if (patch.trim()) {
-      try {
-        await this.#git(['apply', '--check', patchFile]);
-      } catch (error) {
-        throw new CheckpointError(
-          `그 사이 바뀐 파일과 충돌해 되살리지 못했습니다: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-      await this.#git(['apply', patchFile]);
-    }
-
-    if (excludedManifestText !== undefined) {
-      // 생성 파일(제외됨)은 git 기록이 없어 충돌을 확인할 길이 없다 — 백업한 내용으로 그대로 되살린다.
-      // 경로의 어느 조각이 링크여도 따라가지 않도록 쓰기·지우기·링크 만들기는 Rust(`workspace_io`)가 한다.
-      // 백업 폴더는 손으로 바뀔 수 있으므로 manifest 이름도 그 자리에서 다시 검사한다
-      await this.#remote('restoreBackupExcluded', { backupDir: dir });
-    }
-    return { files: meta.files };
   }
 
   /** 지금까지 남은 되살리기 백업. 최신순 */

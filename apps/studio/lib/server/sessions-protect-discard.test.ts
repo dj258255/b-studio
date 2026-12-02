@@ -68,7 +68,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { createSession, getSnapshot, resumeSession, restoreDiscardedBackup, stopSession, subscribe } from './sessions';
+import { createSession, getSnapshot, resumeSession, stopSession, subscribe } from './sessions';
 
 let root: string;
 const saved = {
@@ -181,14 +181,6 @@ describe('이어서 작업하기가 버리기 전에 지키고 백업한다(ADR-
     const resumed = await waitFor(() => events.find((event): event is Extract<StudioEvent, { type: 'resumed' }> => event.type === 'resumed'));
     expect(resumed.discarded).toEqual(['api/src/Order.java']);
     expect(resumed.backup).toMatchObject({ files: ['api/src/Order.java'] });
-
-    // 3) 백업을 되살리면 버린 코드 변경이 작업 복사본으로 그대로 돌아온다
-    restoreDiscardedBackup(id, resumed.backup!.id);
-    const restored = await waitFor(() =>
-      events.find((event): event is Extract<StudioEvent, { type: 'backup_restored' }> => event.type === 'backup_restored'),
-    );
-    expect(restored.files).toEqual(['api/src/Order.java']);
-    expect(await readFile(path.join(workDir, 'api/src/Order.java'), 'utf8')).toBe('class Order { String broken; }\n');
 
     unsubscribe();
     await stopSession(id).catch(() => {});
