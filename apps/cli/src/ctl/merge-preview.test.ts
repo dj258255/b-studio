@@ -27,17 +27,19 @@ const preview = (): NonNullable<DeskItem['mergePreview']> => ({
 });
 
 describe('status는 병합 미리 재생 결과를 보인다', () => {
-  it('충돌과 확인 못 함을 확인 필요에 적고 --json에도 싣는다. 종료 코드는 그대로 0이다', async () => {
+  it('충돌만 확인 필요에 적고 확인 못 함은 따로 적고 --json에도 싣는다. 종료 코드는 그대로 0이다', async () => {
     const session = studio.addSession({ id: 'mine', mergePreview: preview() });
     const text = await run(['status', session.item.id]);
     expect(text.code).toBe(0);
     const all = text.out.join('\n');
-    expect(all).toContain('확인 필요 2건');
-    expect(all).toContain('세션 결제 고치기와 합치면 충돌합니다(7개: src/a.ts, src/b.ts …)');
-    expect(all).toContain('세션 peer-2와 합치면 충돌하는지 확인하지 못했습니다: 2.39은 병합 재생을 지원하지 않습니다');
+    expect(all).toContain('확인 필요 1건');
+    expect(all).toContain('세션 결제 고치기와 합치면 충돌하는 것으로 보입니다(7개: src/a.ts, src/b.ts …)');
+    // 모름은 확인 필요에 세지 않고 사람용 줄로만 남는다
+    expect(all).toContain('병합 확인 못 함: 세션 peer-2(2.39은 병합 재생을 지원하지 않습니다)');
+    expect(all).not.toMatch(/- .*peer-2/);
     const json = JSON.parse((await run(['status', 'mine', '--json'])).out[0]!);
     expect(json.mergePreview).toEqual(preview());
-    expect(json.needsAttention).toHaveLength(2);
+    expect(json.needsAttention).toHaveLength(1);
   });
 
   it('결과가 없으면 아무 줄도 더하지 않는다', async () => {

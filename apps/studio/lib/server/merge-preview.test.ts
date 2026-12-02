@@ -4,19 +4,20 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MergePreviewEntry } from '../studio-events';
-import { forgetPeer, MERGE_PREVIEW_PEER_LIMIT, MergePreviewBook, previewAfterCheckpoint, readReplay, replayNative, type PreviewParty, type Replay, type ReplayResult } from './merge-preview';
+import { createLimiter, forgetPeer, MERGE_PREVIEW_PEER_LIMIT, MergePreviewBook, previewAfterCheckpoint, readReplay, replayNative, type PreviewParty, type Replay, type ReplayResult } from './merge-preview';
 
 interface FakeParty extends PreviewParty {
   notices: string[];
   state: { sha: string | undefined; alive: boolean; entries: MergePreviewEntry[] };
 }
 
-function party(id: string, sha: string | undefined, over: Partial<{ projectId: string; at: string; label: string }> = {}): FakeParty {
+function party(id: string, sha: string | undefined, over: Partial<{ projectId: string; at: string; label: string; owner: string }> = {}): FakeParty {
   const state = { sha, alive: true, entries: [] as MergePreviewEntry[] };
   const notices: string[] = [];
   return {
     id,
     projectId: over.projectId ?? 'p1',
+    ...(over.owner ? { owner: over.owner } : {}),
     ...(over.label ? { label: over.label } : {}),
     head: () => (state.sha ? { sha: state.sha, at: over.at ?? '2026-12-02T00:00:00.000Z' } : undefined),
     gitDir: `/repos/${id}/.git`,
@@ -54,7 +55,7 @@ describe('previewAfterCheckpoint', () => {
     await previewAfterCheckpoint({ me, all: [me, peer], book: new MergePreviewBook(), replay, now: () => 'T' });
     expect(calls).toEqual(['01+02']);
     for (const side of [me, peer]) expect(side.notices).toHaveLength(1);
-    expect(me.notices[0]).toContain('충돌합니다(2개 파일: src/a.ts, src/b.ts)');
+    expect(me.notices[0]).toContain('충돌하는 것으로 보입니다(2개 파일: src/a.ts, src/b.ts)');
     expect(me.notices[0]).toContain('아무것도 바꾸지 않았습니다');
     expect(peer.notices[0]).toContain('결제 고치기');
     expect(me.state.entries).toEqual([{ peer: 'bbbb2222', mine: sha(1), theirs: sha(2), state: 'conflict', files: ['src/a.ts', 'src/b.ts'], total: 2, at: 'T' }]);
@@ -218,6 +219,92 @@ describe('previewAfterCheckpoint', () => {
     me.state.sha = sha(5);
     await previewAfterCheckpoint({ me, all: [me, peer], book, replay });
     expect(me.state.entries.map((entry) => entry.peer)).toEqual(['b']);
+  });
+});
+
+describe('소유자·표시·전역 상한', () => {
+  it('인증을 켠 서버에서는 만든 사람이 같은 세션끼리만 짝을 짓는다', async () => {
+    const me = party('a', sha(1), { owner: 'kim' });
+    const same = party('b', sha(2), { owner: 'kim' });
+    const other = party('c', sha(3), { owner: 'lee' });
+    const anonymous = party('d', sha(4));
+    const { replay, calls } = fakeReplay(() => conflict('f'));
+    await previewAfterCheckpoint({ me, all: [me, same, other, anonymous], book: new MergePreviewBook(), replay });
+    expect(calls).toHaveLength(1);
+    expect(me.state.entries.map((entry) => entry.peer)).toEqual(['b']);
+    for (const untouched of [other, anonymous]) {
+      expect(untouched.state.entries).toEqual([]);
+      expect(untouched.notices).toEqual([]);
+    }
+  });
+
+  it('인증을 끈 모드(소유자 없음)는 같은 프로젝트 전부와 짝을 짓는다', async () => {
+    const me = party('a', sha(1));
+    const peer = party('b', sha(2));
+    const { calls, replay } = fakeReplay(() => ({ kind: 'clean' }));
+    await previewAfterCheckpoint({ me, all: [me, peer], book: new MergePreviewBook(), replay });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('파일 이름·세션 이름의 줄 구분·bidi·형식 문자는 알림과 스냅샷 항목에서 지우고 길이를 줄인다', async () => {
+    const bad = 'a\u2028b\u2029c\u202ed\u2066e\u200bf\ufeffg\u0085h\nz';
+    const me = party('a', sha(1), { label: `내${bad}` });
+    const peer = party('b', sha(2), { label: `상${bad}` });
+    const long = 'y'.repeat(500);
+    const { replay } = fakeReplay(() => conflict(bad, long));
+    await previewAfterCheckpoint({ me, all: [me, peer], book: new MergePreviewBook(), replay });
+    const forbidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/;
+    for (const side of [me, peer]) {
+      for (const text of side.notices) expect(text).not.toMatch(forbidden);
+      for (const entry of side.state.entries) {
+        expect(JSON.stringify([entry.files, entry.peerLabel])).not.toMatch(forbidden);
+        expect(entry.peerLabel).toBeDefined();
+        for (const file of entry.files ?? []) expect(file.length).toBeLessThanOrEqual(201);
+      }
+    }
+    expect(me.state.entries[0]?.files?.[1]?.length).toBe(201);
+  });
+
+  it('전역 상한: 동시에 셋을 걸면 둘만 돈다', async () => {
+    const limiter = createLimiter(2);
+    let running = 0;
+    let peak = 0;
+    const release: Array<() => void> = [];
+    const job = () =>
+      limiter.run(async () => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise<void>((resolve) => release.push(resolve));
+        running -= 1;
+      });
+    const all = [job(), job(), job()];
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(running).toBe(2);
+    release.shift()!();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(running).toBe(2);
+    expect(release).toHaveLength(2);
+    for (const done of release.splice(0)) done();
+    await Promise.all(all);
+    expect(peak).toBe(2);
+  });
+
+  it('상한에서 오래 기다리는 동안 상대가 바뀌면 기다리던 재생은 돌지 않고 버린다', async () => {
+    const limiter = createLimiter(1);
+    let free!: () => void;
+    const blocker = limiter.run(() => new Promise<void>((resolve) => (free = resolve)));
+    const me = party('a', sha(1));
+    const peer = party('b', sha(2));
+    const { replay, calls } = fakeReplay(() => conflict('f'));
+    const pending = previewAfterCheckpoint({ me, all: [me, peer], book: new MergePreviewBook(), replay, limiter });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    peer.state.sha = sha(9);
+    free();
+    await blocker;
+    await pending;
+    expect(calls).toEqual([]);
+    expect(me.state.entries).toEqual([]);
+    expect(me.notices).toEqual([]);
   });
 });
 

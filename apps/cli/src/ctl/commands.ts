@@ -364,9 +364,9 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
   if (item.terminal?.waiting && item.terminal.waiting !== 'idle') needs.push(`${item.terminal.waiting}${item.terminal.message ? `: ${clean(item.terminal.message)}` : ''}`);
   if (gateOf(item) === 'failed' && !item.attention) needs.push(`gate_failed${item.reason ? `: ${clean(item.reason)}` : ''}`);
   if (item.turnDenied) needs.push(`관문이 쓰기 ${item.turnDenied}건을 거절했습니다`);
-  // 병합 미리 재생(알림만, 게이트·종료 코드에 영향 없음). 충돌과 확인 못 함을 모두 적는다: 확인 못 함은 충돌 없음이 아니다
-  for (const conflict of item.mergePreview?.conflicts ?? []) needs.push(`세션 ${clean(conflict.peerLabel) || conflict.peer}와 합치면 충돌합니다(${conflict.total}개: ${conflict.files.map(clean).join(', ')}${conflict.total > conflict.files.length ? ' …' : ''})`);
-  for (const unknown of item.mergePreview?.unknown ?? []) needs.push(`세션 ${clean(unknown.peerLabel) || unknown.peer}와 합치면 충돌하는지 확인하지 못했습니다: ${clean(unknown.reason)}`);
+  // 병합 미리 재생(알림만, 게이트·종료 코드에 영향 없음). 충돌만 확인 필요에 넣는다. 확인 못 함은 영구히 모르는 쌍이 늘 확인 필요를 채우므로 넣지 않고
+  // `mergePreview` 필드와 아래 사람용 줄에만 남긴다(충돌 없음이 아니다)
+  for (const conflict of item.mergePreview?.conflicts ?? []) needs.push(`세션 ${clean(conflict.peerLabel) || conflict.peer}와 합치면 충돌하는 것으로 보입니다(${conflict.total}개: ${conflict.files.map(clean).join(', ')}${conflict.total > conflict.files.length ? ' …' : ''})`);
   if (item.terminal?.draft) needs.push('입력창에 되살리지 못한 쓰다 만 글이 있습니다');
   for (const checkpoint of checkpoints ?? []) if (checkpoint.incomplete) needs.push(`체크포인트 ${checkpoint.shortSha}: ${clean(checkpoint.incomplete)}`);
   if (ctx.json) {
@@ -399,6 +399,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
   if (item.tokens) ctx.out(`토큰   입력 ${item.tokens.inputTokens} · 출력 ${item.tokens.outputTokens} · 캐시 읽기 ${item.tokens.cacheReadTokens}${item.costUsd === undefined ? '' : ` · $${item.costUsd.toFixed(2)}`}`);
   ctx.out(needs.length === 0 ? '확인 필요 없음' : `확인 필요 ${needs.length}건`);
   for (const line of needs) ctx.out(`  - ${line}`);
+  for (const unknown of item.mergePreview?.unknown ?? []) ctx.out(`병합 확인 못 함: 세션 ${clean(unknown.peerLabel) || unknown.peer}(${clean(unknown.reason)}) — 충돌 없음이 아닙니다`);
   return EXIT.ok;
 }
 

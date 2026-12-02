@@ -12,6 +12,10 @@
 //! 병합 기준: 두 커밋의 공통 조상이 있으면(같은 원본 저장소의 복제) git이 정한다. 없으면(세션이 폴더를 각자 `git init`한 경우) 각 저장소의 유일한
 //! 루트 커밋(= 세션 시작 체크포인트)의 트리가 **같을 때만** 그 루트를 기준으로 쓴다. 다르면 합칠 기준을 알 수 없어 `Unknown`이다.
 //!
+//! **한계(믿는 범위):** 세션 저장소는 에이전트가 쓸 수 있다. git은 loose 객체를 읽을 때 내용 해시를 다시 계산하지 않으므로, 저장소의 객체 파일을 바꿔 둔 에이전트는
+//! 충돌을 숨기거나 거짓 충돌·파일 이름을 만들 수 있다(해시를 확인하지 않는다). 그래서 이 결과는 알림용 **추정**이다: 게이트·체크포인트·완료 판정은 이 값을 읽지 않는다.
+//! 메모리·CPU 상한(rlimit)도 없고 시간(마감)과 출력 4MiB 상한뿐이다.
+//!
 //! 읽을 값 규칙: 커밋 id는 소문자 16진 40·64자만 받는다(`-`로 시작하는 값이 옵션으로 읽히지 않게). 경로는 인자 배열로 넘기고 셸을 거치지 않는다.
 
 use std::path::{Path, PathBuf};
@@ -57,13 +61,31 @@ pub fn is_commit_id(text: &str) -> bool {
 
 /// 두 체크포인트를 병합해 보고 충돌 여부를 돌려준다. 던지지 않는다. `timeout_ms`는 전체 상한이다
 pub async fn merge_preview(git_bin: &str, a: &Side<'_>, b: &Side<'_>, timeout_ms: u64) -> MergePreview {
-    match tokio::time::timeout(Duration::from_millis(timeout_ms), replay(git_bin, a, b)).await {
+    let budget = Budget { deadline: tokio::time::Instant::now() + Duration::from_millis(timeout_ms), seconds: timeout_ms as f64 / 1000.0 };
+    // 시간이 넘으면 git 자식을 먼저 죽이고 끝난 것을 확인한 뒤 임시 폴더를 지우도록 각 호출이 마감을 직접 본다(Future를 버리면 자식 종료가 비동기라
+    // 살아 있는 git이 지워지는 폴더에 쓰다 찌꺼기를 남길 수 있다). 바깥 `timeout`은 마감이 듣지 않는 경우를 위한 뒷받침일 뿐이다
+    match tokio::time::timeout(Duration::from_millis(timeout_ms) + BACKSTOP_GRACE, replay(git_bin, a, b, budget)).await {
         Ok(result) => result,
-        Err(_) => unknown(format!("{}초 안에 끝나지 않았습니다", timeout_ms as f64 / 1000.0)),
+        Err(_) => unknown(budget.message()),
     }
 }
 
-async fn replay(git_bin: &str, a: &Side<'_>, b: &Side<'_>) -> MergePreview {
+/// 마감을 듣지 않는 호출(이미 끝나가는 일)을 위한 여유
+const BACKSTOP_GRACE: Duration = Duration::from_secs(5);
+
+#[derive(Clone, Copy)]
+struct Budget {
+    deadline: tokio::time::Instant,
+    seconds: f64,
+}
+
+impl Budget {
+    fn message(&self) -> String {
+        format!("{}초 안에 끝나지 않았습니다", self.seconds)
+    }
+}
+
+async fn replay(git_bin: &str, a: &Side<'_>, b: &Side<'_>, budget: Budget) -> MergePreview {
     if !is_commit_id(a.head) || !is_commit_id(b.head) {
         return unknown("체크포인트 id 형식이 맞지 않습니다");
     }
@@ -74,17 +96,18 @@ async fn replay(git_bin: &str, a: &Side<'_>, b: &Side<'_>) -> MergePreview {
         (Ok(a), Ok(b)) => (a, b),
         (Err(reason), _) | (_, Err(reason)) => return unknown(reason),
     };
-    match git_version(git_bin).await {
-        Some(version) if version >= MIN_GIT => {}
-        Some((major, minor)) => return unknown(format!("git {major}.{minor}은 병합 재생을 지원하지 않습니다({}.{} 이상 필요)", MIN_GIT.0, MIN_GIT.1)),
-        None => return unknown("git 버전을 읽지 못했습니다"),
+    match git_version(git_bin, budget).await {
+        Ok(Some(version)) if version >= MIN_GIT => {}
+        Ok(Some((major, minor))) => return unknown(format!("git {major}.{minor}은 병합 재생을 지원하지 않습니다({}.{} 이상 필요)", MIN_GIT.0, MIN_GIT.1)),
+        Ok(None) => return unknown("git 버전을 읽지 못했습니다"),
+        Err(reason) => return unknown(reason),
     }
     let scratch = match Scratch::create() {
         Ok(scratch) => scratch,
         Err(reason) => return unknown(reason),
     };
     let alternates = format!("{}:{}", objects_a.display(), objects_b.display());
-    let run = Runner { git_bin, git_dir: scratch.path(), alternates };
+    let run = Runner { git_bin, git_dir: scratch.path(), alternates, budget };
     if let Err(reason) = run.ok(&["init", "--bare", "--quiet", &scratch.path().to_string_lossy()], false).await {
         return unknown(format!("임시 저장소를 만들지 못했습니다: {reason}"));
     }
@@ -103,12 +126,16 @@ fn objects_dir(git_dir: &str) -> Result<PathBuf, String> {
     }
 }
 
-async fn git_version(git_bin: &str) -> Option<(u32, u32)> {
-    let out = run_command_bytes(git_bin, &["--version".to_owned()], None, Some(&git_env()), None, std::future::pending::<()>(), 4096).await;
-    if out.exit_code != Some(0) {
-        return None;
+/// `Err`은 마감이 넘은 것, `Ok(None)`은 읽지 못한 것
+async fn git_version(git_bin: &str, budget: Budget) -> Result<Option<(u32, u32)>, String> {
+    let out = run_command_bytes(git_bin, &["--version".to_owned()], None, Some(&git_env()), None, tokio::time::sleep_until(budget.deadline), 4096).await;
+    if out.aborted {
+        return Err(budget.message());
     }
-    parse_git_version(&String::from_utf8_lossy(&out.stdout))
+    if out.exit_code != Some(0) {
+        return Ok(None);
+    }
+    Ok(parse_git_version(&String::from_utf8_lossy(&out.stdout)))
 }
 
 /// `git version 2.48.0` · `git version 2.39.5 (Apple Git-154)`
@@ -157,6 +184,7 @@ struct Runner<'a> {
     git_bin: &'a str,
     git_dir: &'a Path,
     alternates: String,
+    budget: Budget,
 }
 
 impl Runner<'_> {
@@ -178,9 +206,12 @@ impl Runner<'_> {
         if with_alternates {
             set("GIT_ALTERNATE_OBJECT_DIRECTORIES", &self.alternates);
         }
-        let out = run_command_bytes(self.git_bin, &full, None, Some(&env), None, std::future::pending::<()>(), OUTPUT_LIMIT).await;
+        let out = run_command_bytes(self.git_bin, &full, None, Some(&env), None, tokio::time::sleep_until(self.budget.deadline), OUTPUT_LIMIT).await;
         if let Some(spawn) = out.spawn_error {
             return Err(spawn);
+        }
+        if out.aborted {
+            return Err(self.budget.message());
         }
         if out.overflowed {
             return Err("git 출력이 너무 큽니다".to_owned());
@@ -531,7 +562,8 @@ mod tests {
         let (sa, sb) = (side(&a, &ha, &mut x), side(&b, &hb, &mut y));
         // 느린 git: 버전만 정상으로 답하고 나머지는 오래 잔다(init도 먼저 임시 폴더를 만든 뒤에 잔다 — 폴더는 우리가 먼저 만든다)
         let dir = tempfile::tempdir().unwrap();
-        let (fake, log) = spy_git(dir.path(), "exec sleep 30");
+        let pids = dir.path().join("pids");
+        let (fake, log) = spy_git(dir.path(), &format!("echo $$ >> '{}'\nexec sleep 30", pids.display()));
         // 기계가 바쁘면 시간 상한이 임시 저장소를 만들기도 전에 닫힐 수 있다(그러면 지울 폴더가 아직 없다). 그럴 때만 상한을 늘려 다시 한다
         for timeout in [1500, 5000, 15_000] {
             let started = std::time::Instant::now();
@@ -545,6 +577,11 @@ mod tests {
         let scratch = scratch_in(&log);
         assert!(scratch.starts_with(std::env::temp_dir()), "{scratch:?}");
         assert!(!scratch.exists(), "임시 폴더가 남았습니다: {scratch:?}");
+        // 돌아온 시점에 git 자식은 이미 끝나 있다(살아 있는 git이 지워지는 폴더에 쓰지 않는다)
+        for pid in std::fs::read_to_string(&pids).unwrap().lines() {
+            let alive = std::process::Command::new("kill").args(["-0", pid]).stderr(std::process::Stdio::null()).status().unwrap().success();
+            assert!(!alive, "git 자식 {pid}이 돌아온 뒤에도 살아 있습니다");
+        }
     }
 
     #[tokio::test]

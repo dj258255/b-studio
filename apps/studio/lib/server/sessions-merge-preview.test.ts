@@ -193,7 +193,7 @@ describe('같은 프로젝트 세션끼리 병합 미리 재생(ADR-267)', () =>
     await runWrite(a, 'class Order { String fromA; }\n');
     // 상대는 아직 시작 체크포인트뿐이라 충돌이 없다
     await waitFor(() => getSnapshot(a)!.mergePreview?.[0]?.state === 'clean', 'A의 첫 재생');
-    expect(notices(a).some((text) => text.includes('충돌합니다'))).toBe(false);
+    expect(notices(a).some((text) => text.includes('충돌하는 것으로 보입니다'))).toBe(false);
 
     await runWrite(b, 'class Order { String fromB; }\n');
     await waitFor(() => getSnapshot(b)!.mergePreview?.[0]?.state === 'conflict', 'B의 재생');
@@ -204,8 +204,8 @@ describe('같은 프로젝트 세션끼리 병합 미리 재생(ADR-267)', () =>
     expect(forB.mine).toBe(getSnapshot(b)!.checkpoints[0]!.sha);
     expect(forB.theirs).toBe(getSnapshot(a)!.checkpoints[0]!.sha);
     expect(getSnapshot(a)!.mergePreview![0]).toMatchObject({ peer: b, state: 'conflict' });
-    expect(notices(b).filter((text) => text.includes('충돌합니다'))).toHaveLength(1);
-    expect(notices(a).filter((text) => text.includes('충돌합니다'))).toHaveLength(1);
+    expect(notices(b).filter((text) => text.includes('충돌하는 것으로 보입니다'))).toHaveLength(1);
+    expect(notices(a).filter((text) => text.includes('충돌하는 것으로 보입니다'))).toHaveLength(1);
 
     // 알림만: 체크포인트는 시작 + 요청 하나씩이고 검증 기록은 그대로다
     for (const id of [a, b]) {

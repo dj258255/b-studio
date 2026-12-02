@@ -1246,7 +1246,7 @@ export async function stopSession(id: string): Promise<SessionSnapshot> {
   session.stop.abort();
   // 병합 미리 재생(ADR-267): 이 세션의 표시를 지우고 다른 세션에서도 이 세션 항목을 뺀다. 도는 재생의 늦은 결과는 `alive()`가 버린다
   session.snapshot.mergePreview = undefined;
-  forgetPeer(previewParties(), id);
+  forgetMergePreviewPeer(id);
   // 켜 둔 확인 선언 변경 허용은 멈추면 지운다(N2, ADR-215). 허용은 사람이 "다음 요청 하나"에 켠 것이다. 멈춘 세션을 나중에 이어서 작업할 때 그 사이의 첫 요청이 가져가면 사람이 모르는 요청의 선언 변경이 받아들여진다
   session.snapshot.allowCheckChangesNext = undefined;
   await session.life.runStop({
@@ -1336,7 +1336,7 @@ export async function deleteSession(id: string): Promise<void> {
     live.persist.cancel();
     store.sessions.delete(id);
     registry.unregister(id);
-    forgetPeer(previewParties(), id);
+    forgetMergePreviewPeer(id);
     notifyAgentsChanged();
   }
   if (entry) archived.delete(id);
@@ -5926,6 +5926,7 @@ function previewParty(session: Session): PreviewParty {
   return {
     id,
     projectId: session.snapshot.projectId,
+    ...(session.snapshot.owner ? { owner: session.snapshot.owner } : {}),
     ...(session.snapshot.label ? { label: session.snapshot.label } : {}),
     head: () => {
       const latest = session.snapshot.checkpoints[0];
@@ -5949,6 +5950,15 @@ function previewParty(session: Session): PreviewParty {
 
 function previewParties(): PreviewParty[] {
   return [...store.sessions.values()].map(previewParty);
+}
+
+/** 멈추거나 지울 때 다른 세션의 병합 미리 재생 항목에서 이 세션을 뺀다. 알림 기능이라 실패해도 멈추기·지우기를 막지 않는다(로그만 남긴다) */
+function forgetMergePreviewPeer(id: string): void {
+  try {
+    forgetPeer(previewParties(), id);
+  } catch (error) {
+    console.error('[b-studio] 병합 미리 재생 항목을 정리하지 못했습니다', describe(error));
+  }
 }
 
 /**

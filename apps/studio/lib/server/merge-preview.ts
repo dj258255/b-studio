@@ -22,6 +22,8 @@ export type ReplayResult = { kind: 'clean' } | { kind: 'conflict'; files: string
 export interface PreviewParty {
   id: string;
   projectId: string;
+  /** 세션을 만든 사람(인증을 켠 서버). 없으면 인증을 끈 모드다. 같을 때(둘 다 없음 포함)만 짝을 짓는다: 다른 사용자의 세션에 알림·표시를 쓰지 않는다 */
+  owner?: string;
   /** 사람이 붙인 이름. 없으면 id를 보인다 */
   label?: string;
   /** 지금 최신 체크포인트. 없으면 비교하지 않는다 */
@@ -90,31 +92,68 @@ export class MergePreviewBook {
   }
 }
 
-function describe(party: PreviewParty): string {
-  return party.label?.trim() || party.id;
+/**
+ * 알림·스냅샷에 싣는 글(파일 이름은 에이전트가 쓴 저장소에서, 세션 이름은 사람이 붙인 값에서 온다)의 제어·형식 문자를 `?`로 바꾸고 길이를 줄인다.
+ * 규칙은 desk의 `cleanText`와 같다: C0·DEL·C1, 너비 없는 글자·방향 표시(U+200B–200F), 줄·문단 구분과 bidi 제어(U+2028–202E), 단어 결합·보이지 않는 연산자·bidi 격리(U+2060–2069), BOM
+ */
+const UNSAFE_TEXT = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+export const PLAIN_TEXT_MAX = 200;
+
+export function plainText(text: string): string {
+  const clean = text.replace(UNSAFE_TEXT, '?');
+  return clean.length > PLAIN_TEXT_MAX ? `${clean.slice(0, PLAIN_TEXT_MAX)}…` : clean;
 }
+
+function describe(party: PreviewParty): string {
+  return plainText(party.label?.trim() || party.id);
+}
+
+/** 서버 전체에서 동시에 도는 재생 수의 상한. 세션마다만 직렬화하면 세션 수만큼 git이 동시에 돈다 */
+export const MERGE_PREVIEW_CONCURRENCY = 2;
+
+export interface Limiter {
+  run: <T>(job: () => Promise<T>) => Promise<T>;
+}
+
+/** 동시에 `max`개까지만 돌리는 줄. 기다리는 일은 먼저 온 순서로 시작한다. `job`이 던져도 자리를 돌려준다 */
+export function createLimiter(max: number): Limiter {
+  let running = 0;
+  const waiting: Array<() => void> = [];
+  const next = (): void => {
+    if (running < max) waiting.shift()?.();
+  };
+  return {
+    run: async (job) => {
+      if (running >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+      running += 1;
+      try {
+        return await job();
+      } finally {
+        running -= 1;
+        next();
+      }
+    },
+  };
+}
+
+const replayLimiter = createLimiter(MERGE_PREVIEW_CONCURRENCY);
 
 function entryOf(peer: PreviewParty, mine: string, theirs: string, result: ReplayResult, at: string): MergePreviewEntry {
-  const base = { peer: peer.id, ...(peer.label ? { peerLabel: peer.label } : {}), mine, theirs, at };
+  const base = { peer: peer.id, ...(peer.label ? { peerLabel: plainText(peer.label) } : {}), mine, theirs, at };
   if (result.kind === 'clean') return { ...base, state: 'clean' };
-  if (result.kind === 'conflict') return { ...base, state: 'conflict', files: result.files, total: result.total };
-  return { ...base, state: 'unknown', reason: result.reason };
-}
-
-/** 파일 이름은 세션 저장소(에이전트가 쓴 것)에서 온다. 알림 글에 제어 문자(터미널 이스케이프 등)가 섞이지 않게 하고 길면 줄인다 */
-function plainName(name: string): string {
-  const clean = name.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
-  return clean.length > 200 ? `${clean.slice(0, 200)}…` : clean;
+  // 항목은 JSON·`/api/agents`·SSE로 나가므로 이름은 정리한 값만 싣는다
+  if (result.kind === 'conflict') return { ...base, state: 'conflict', files: result.files.map(plainText), total: result.total };
+  return { ...base, state: 'unknown', reason: plainText(result.reason) };
 }
 
 function conflictText(other: PreviewParty, result: Extract<ReplayResult, { kind: 'conflict' }>): string {
-  const shown = result.files.slice(0, 5).map(plainName).join(', ');
+  const shown = result.files.slice(0, 5).map(plainText).join(', ');
   const more = result.total > 5 ? ` 외 ${result.total - 5}개` : '';
-  return `세션 ${describe(other)}의 최신 체크포인트와 합치면 충돌합니다(${result.total}개 파일: ${shown}${more}). 알림만 하고 아무것도 바꾸지 않았습니다`;
+  return `세션 ${describe(other)}의 최신 체크포인트와 합치면 충돌하는 것으로 보입니다(${result.total}개 파일: ${shown}${more}). 미리 재생한 추정이며 아무것도 바꾸지 않았습니다`;
 }
 
 function unknownText(other: PreviewParty, reason: string): string {
-  return `세션 ${describe(other)}와 합치면 충돌하는지 확인하지 못했습니다(충돌 없음이 아닙니다): ${reason}`;
+  return `세션 ${describe(other)}와 합치면 충돌하는지 확인하지 못했습니다(충돌 없음이 아닙니다): ${plainText(reason)}`;
 }
 
 function limitReason(limit: number): string {
@@ -126,7 +165,7 @@ function limitReason(limit: number): string {
  * 넘는 상대는 `unknown`으로 남긴다. 결과는 양쪽 세션의 `entries`에 싣고 충돌이 처음 알려질 때 양쪽에 notice를 낸다.
  * 재생이 도는 사이 어느 쪽이든 멈췄거나 새 체크포인트가 생겼으면 그 상대의 늦은 결과는 버린다(새 체크포인트가 다시 부른다). 던지지 않는다
  */
-export async function previewAfterCheckpoint(input: { me: PreviewParty; all: readonly PreviewParty[]; book: MergePreviewBook; replay?: Replay; limit?: number; now?: () => string }): Promise<void> {
+export async function previewAfterCheckpoint(input: { me: PreviewParty; all: readonly PreviewParty[]; book: MergePreviewBook; replay?: Replay; limit?: number; now?: () => string; limiter?: Limiter }): Promise<void> {
   const { me, book } = input;
   const replay = input.replay ?? replayNative;
   const limit = input.limit ?? MERGE_PREVIEW_PEER_LIMIT;
@@ -134,7 +173,7 @@ export async function previewAfterCheckpoint(input: { me: PreviewParty; all: rea
   const start = me.head();
   if (!start || !me.alive()) return;
   const peers = input.all
-    .filter((party) => party.id !== me.id && party.projectId === me.projectId && party.alive() && party.head() !== undefined)
+    .filter((party) => party.id !== me.id && party.projectId === me.projectId && party.owner === me.owner && party.alive() && party.head() !== undefined)
     // 가장 최근에 체크포인트를 남긴 세션부터 본다(상한을 넘으면 오래 조용한 세션이 밀린다)
     .sort((x, y) => Date.parse(y.head()!.at) - Date.parse(x.head()!.at) || x.id.localeCompare(y.id));
 
@@ -147,7 +186,21 @@ export async function previewAfterCheckpoint(input: { me: PreviewParty; all: rea
     if (index >= limit) {
       result = { kind: 'unknown', reason: limitReason(limit) };
     } else {
-      result = book.result(key) ?? (await replay({ gitDir: me.gitDir, head: start.sha }, { gitDir: peer.gitDir, head: theirsStart.sha }));
+      const cached = book.result(key);
+      if (cached) {
+        result = cached;
+      } else {
+        // 전역 상한에서 기다리는 동안 상태가 바뀔 수 있다. 자리를 받은 뒤 다시 보고, 바뀌었으면 돌리지 않는다(아래 늦은 결과 확인이 버린다)
+        const ran = await (input.limiter ?? replayLimiter).run(async (): Promise<ReplayResult | undefined> => {
+          if (!me.alive() || me.head()?.sha !== start.sha || !peer.alive() || peer.head()?.sha !== theirsStart.sha) return undefined;
+          return replay({ gitDir: me.gitDir, head: start.sha }, { gitDir: peer.gitDir, head: theirsStart.sha });
+        });
+        if (!ran) {
+          if (!me.alive() || me.head()?.sha !== start.sha) return;
+          continue;
+        }
+        result = ran;
+      }
       book.remember(key, result);
     }
     // 늦은 결과: 재생하는 사이 어느 쪽이든 멈췄거나 최신 체크포인트가 바뀌었으면 싣지 않는다
