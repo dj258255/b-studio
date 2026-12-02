@@ -707,6 +707,11 @@ interface NativeGuard {
   gateEvaluateEvaluationAssets(root: string, assets: string[], baseline: string, hasTests: boolean): Promise<string>;
   /** 게이트가 끝에 다시 읽는 studio.yaml의 workflow. `{kind:'ok',workflow?}`·`{kind:'missing'}`·`{kind:'irregular',reason}`·`{kind:'specError',message,issues}` JSON */
   gateLatestWorkflow(root: string): Promise<string>;
+  /**
+   * 같은 프로젝트 두 세션의 최신 체크포인트를 병합해 보는 미리 재생(ADR-267). 던지지 않는다.
+   * `{kind:'clean'}`·`{kind:'conflict',files,total}`·`{kind:'unknown',reason}` JSON. gitDir은 각 세션 체크포인트 저장소의 git 디렉터리(절대 경로)
+   */
+  mergePreviewReplay(gitDirA: string, headA: string, gitDirB: string, headB: string, timeoutMs: number): Promise<string>;
   /** 게이트가 끝에 다시 읽는 요구사항 문서의 기록 판정. `hook`은 두 글자에서 판정에 넘길 id 목록(JSON)을 돌려준다. 결과는 검사 JSON 배열 */
   gateRequirementRecordChecks(root: string, beforeText: string | undefined | null, hook: (request: string) => Promise<string>): Promise<string>;
   /** 화면 확인이 요청해도 되는 출처(JSON 배열). `hook`은 `{op:'endpoint',name}`에 `{ok:true,url}` 또는 `{ok:false}`로 답한다 */

@@ -160,6 +160,15 @@ function unverified(item: DeskItem): boolean {
   return item.gate?.state === 'none' && Boolean(item.lastMessage) && item.state !== 'working' && agentStatus(item).tone !== 'busy';
 }
 
+/** 같은 프로젝트의 다른 세션과 합치면 충돌하면 카드 줄 끝에 적는다(알림만, 상태·게이트와 무관). 확인하지 못한 것은 충돌 없음과 다르게 적는다 */
+export function mergeSegs(item: DeskItem): Seg[] {
+  const preview = item.mergePreview;
+  if (!preview) return [];
+  if (preview.conflicts.length > 0) return [SEP, { text: `병합 충돌 ${preview.conflicts.length}`, color: 'yellow' }];
+  if (preview.unknown.length > 0) return [SEP, { text: `병합 확인 못 함 ${preview.unknown.length}`, color: 'muted' }];
+  return [];
+}
+
 /** 사람을 기다리는 동안 이 요청에서 이미 거절된 쓰기(#959). 끝난 요청의 거절은 머리가 보인다(deniedWrites) */
 function waitingDenied(item: DeskItem): Seg[] {
   const denied = item.turnDenied ?? 0;
@@ -212,7 +221,7 @@ export function nowLine(item: DeskItem, width: number, theme: Theme, now: number
   // 검증을 통과했어도 거절된 쓰기가 있었으면 남긴다(#956). 끝난 카드의 결과 줄에 붙인다
   const settled = item.state !== 'working' && agentStatus(item).tone !== 'busy';
   const deniedSeg: Seg[] = settled && (item.turnDenied ?? 0) > 0 ? [SEP, { text: `쓰기 ${item.turnDenied}번 거절`, color: 'yellow' }] : [];
-  const tail = [...deniedSeg, ...noCheck];
+  const tail = [...deniedSeg, ...noCheck, ...mergeSegs(item)];
   // 거절·실패한 도구는 정상 진행처럼 "· 17초 전"을 붙이지 않고 까닭을 빨강으로(#953)
   if (item.now?.error) return errorLine(item.now, width, theme);
   if (item.now) {
