@@ -10098,6 +10098,15 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 처음 쓴 `/boot` 시험이 `repository` 키가 "기준 사진에만 있다"로 실패했다. 기준 사진을 적은 시나리오의 원본 프로젝트는 git 저장소(`remote`가 원본 폴더)이고, 이 시험의 원본은 `git init`하지 않은 폴더라 엔진이 `repository`를 만들지 않는다(원본이 저장소가 아니면 없음, ADR-263).
 - 엔진 차이가 아니라서 시험이 "키 차이는 `repository` 하나뿐"이라고 이유와 함께 못 박도록 고쳤다. 원본을 `git init`하는 길은 시험이 `core.ignorecase`·`precomposeunicode` 같은 기계에 달린 값을 읽게 만들어 택하지 않았다.
 
+## 432. 켠 세션에 감시를 붙이자 "ready 뒤에는 아무 일도 없다"를 전제로 쓴 켜기 시험 셋이 실패했다(#1587)
+- 로그 따라가기·사용량 읽기를 `ready` 직후에 시작하자(ADR-272) 기존 시험 셋이 실패했다. `engine_boot_route`의 "이미 켜진 세션을 다시 켜도 docker도 이벤트도 더하지 않는다"는 `world.calls()` 전체와 이벤트 열이 비어 있기를 요구했는데 읽기 호출(`ps`·`inspect`·`stats`)과 `usage` 이벤트가 끼었고, `engine_boot_run`의 같은 이름의 시험도 같았다. ADR-271이 일부러 못 박아 둔 "켠 뒤 감시 이벤트가 없음" 시험은 거꾸로 뒤집었다.
+- 같은 뿌리의 흔들림이 하나 더 있었다: 기준 사진(`desk-boot`)과 이벤트 열을 견주는 시험은 `ready`가 마지막 이벤트가 되기를 기다린 뒤 견주는데, 켠 직후 한 번 읽는 `usage` 이벤트가 그 뒤에 끼면 열이 달라진다. Node의 기준 사진 도구도 같은 이유로 `usage`를 소음으로 빼고 본문의 타이머 사용량(`usage`)도 뺀다(`harness.ts`의 `NOISE_EVENTS`·`withoutTimerUsage`, #1316).
+- 고친 것은 시험이다: 켜는 호출(`build`·`up`·`down`·`start`)과 켜기 이벤트만 세고, 열 비교에서 `usage`를 빼고, 응답 본문의 `usage`는 뺀 뒤 견준다. 이 시험들이 감시 호출을 일부러 걸러 내므로 "이미 ready면 감시를 다시 시작하지 않는다"는 `engine_boot_watchers`가 `docker logs --follow` 호출 수와 살아 있는 자식 수로 따로 본다.
+- 엔진 코드가 틀린 것이 아니라 시험의 전제가 바뀐 것이다. 켠 직후 한 번 읽는 사용량이 응답 본문에 실리는지는 읽기가 끝난 때에 달려 있어 응답마다 다르다(Node도 같다).
+- 맥에서는 통과하고 CI(리눅스)에서 둘이 더 실패했다. 두 응답 본문을 그대로 견주는 시험(사이에 첫 `usage`가 끼어 한쪽에만 실렸다)과, 마지막 이벤트가 ready가 되기를 기다리는 시험(ready 뒤에 `usage`가 와서 끝내 마지막이 되지 않았다)이다. 본문은 `usage`를 뺀 뒤 견주고, 기다림은 "마지막 이벤트"가 아니라 "ready 상태 이벤트가 있는가"로 바꿨다. 같은 꼴의 기다림 세 곳(`engine_boot_route` 하나, `engine_boot_run` 둘)도 함께 고쳤다. failed를 기다리는 곳은 감시가 켜지지 않아 그대로 두었다. 기다림을 바꾸자 `engine_boot_run`의 기준 사진 열 비교가 끝에 붙은 `usage` 때문에 한 번 더 실패해(마지막이 ready가 될 때까지 기다리던 때에는 가려져 있었다), 그 비교도 감시 이벤트(`usage`·`log`·`sandbox_link`)를 뺀 뒤 견주게 했다.
+- CI에서 한 번 더 실패했다. docker 호출 열 전체를 견주던 두 시험(`engine_boot_route`의 "요청이 끊겨도…", `engine_boot_run`의 "켠 뒤에 종료 신호가 오면…")에 켠 직후의 사용량 읽기 호출이 끼었다. 켜는 호출(`build`·`up`·`down`·`start`)만 세거나 감시의 읽기 호출(`ps`·`inspect`·`stats`·`logs`)을 뺀 뒤 센다. 교훈: 감시처럼 뒤에서 계속 도는 것을 붙이면, "호출·이벤트 전체가 같다"는 시험을 처음에 전부 찾아 한 번에 고쳐야 한다. 이 PR은 CI 실패를 하나씩 보고 네 번에 나눠 고쳤다(네 번째는 `engine_stop`의 멈춘 뒤 이벤트 열에 멈추기 직전의 `usage`가 섞인 것). 네 번째에 비로소 켠 세션을 쓰는 엔진 시험 넷(`engine_boot_route`·`engine_boot_run`·`engine_boot_watchers`·`engine_stop`)에서 `after_sync()`·`types()`·`calls()` 전체 비교를 전수로 찾았고, 남은 자리는 개수 세기·위치 찾기거나 감시가 켜지지 않는 실패·거절 경우였다.
+- 그 전수 검색도 처음에는 출력을 60줄로 잘라 `engine_stop`의 뒷부분을 보지 못했고, 다섯 번째 실패(같은 시험의 `after_sync().len() == 2`)로 드러났다. 자르지 않고 다시 찾자 하나가 더 나왔다: `engine_stop`의 `ready_session`이 켠 직후 docker 호출 기록을 비우는데, 감시의 첫 읽기(로그 따라가기·첫 사용량)가 비운 뒤에 기록될 수 있었다("켠 채 지우면 docker 호출이 0" 단언이 흔들림). 첫 읽기가 끝나 스냅샷에 `usage`가 실린 뒤에 비운다(다음 읽기는 5초 뒤).
+
 ## 433. 고친 줄 알았던 ETXTBSY가 다른 시험 파일에서 다시 났다(#1590)
 - CI(리눅스)에서 `engine_create_reads`의 `cli_로그인_확인이_진짜_ts와_같다`가 한 번 실패했다. 경우는 "PATH의 상대 항목은 건너뛴다"였고 메시지는 `Unknown("…(ExecutableFileBusy)")`이었다. 트러블슈팅 414(#1573)와 같은 원인이다: 시험이 가짜 `claude`를 쓰고 권한을 준 직후 제품 코드가 그것을 실행하는데, 그 사이 다른 시험 스레드가 띄운 자식이 쓰기 fd를 물려받아 쥐고 있었다.
 - #1574는 `tests/common`의 `write_executable`로 기다리게 했지만, 이 파일의 두 자리(`run_preflight_case`, `signal_request`)는 아직 `std::fs::write` + `set_permissions`를 직접 쓰고 있었다. 도움 함수를 만들 때 같은 꼴의 자리를 전수로 찾지 않았다.
@@ -10154,3 +10163,30 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 둘째: `reachable`이 `violations()`로 쓴 그대로인지 본 뒤 디스크의 `b-studio-hook.mjs`를 다시 열어 node로 돌렸다. 그 사이 파일이 바뀌면 확인하지 않은 바이트가 실행된다(확인-잡기 틈. 438을 막은 곳에 남은 틈). 고치기 전 시험(확인 직후 갈고리가 디스크의 스크립트를 표식 파일을 만드는 것으로 바꿈)이 `확인하지 않은 바이트가 실행됐다`로 실패했다.
   - 고침: 확인에 쓴 `saved.expected`의 훅 스크립트 본문을 `node --input-type=module -e <본문> b-studio-hook.mjs ping`으로 돌리고 `current_dir`을 관문 폴더로 둔다(`process.argv[2]`가 `ping`, 주소 파일은 `import.meta.url`이 현재 폴더 기준으로 풀린다). `current_dir`을 빼면 `reachable` 시험들이 실패한다.
   - 한계: 주소 파일은 여전히 디스크에서 읽는다. 확인 뒤의 변조는 감시(T4)가 맡는다.
+
+## 442. 변이로 되돌림 코드를 끈 시험이 끝나지 않고 CPU를 태웠다(#1594)
+- 세션 닫기가 아무것도 하지 않게 바꾼 변이(`close`가 자리를 안 지움)에서 관문 시험이 끝나지 않았다. 시험 하나가 "닫기가 자리를 비울 때까지" `while gateways.len() != 0 { yield_now().await }`로 기다렸는데, 변이에서는 자리가 비지 않으니 영원히 돌았다. 변이를 돌리던 스크립트도 같이 멈춰 사람이 작업을 멈추고 복원해야 했다(변이 파일은 복사본으로 되돌렸다).
+- 고침: 그 기다림에 5초 상한(`tokio::time::timeout`)을 걸었고, 시험 파일에 감시 스레드(`watchdog`)를 두어 90초 안에 끝나지 않으면 프로세스째 실패시킨다. 정상일 때 이 파일은 1초 안에 끝난다.
+- 교훈: 변이는 "원래 지키던 조건"을 끄므로, 조건이 풀리길 기다리는 시험은 상한 없이 쓰면 실패가 아니라 멈춤이 된다. 기다림은 처음부터 상한을 둔다.
+
+## 443. 도구 서버 시험이 가끔 실패했다: 응답이 SSE 스트림이라 길이 머리가 없었다(#1594)
+- 도구 서버(MCP)의 `tools/list` 응답은 `text/event-stream`이고 청크로 보내 `content-length`가 없다. 시험 도우미(`read_response`)는 머리를 읽은 뒤 길이 0의 본문으로 보고 돌아와, 본문이 첫 읽기에 같이 오면 통과하고 따로 오면 빈 글이어서 실패했다. 파일 전체를 병렬로 돌릴 때 30번 중 10번 실패했고, 그 시험만 60번 돌릴 때는 0번이었다. 또 이 흔들림 때문에 도구 서버와 무관한 변이(패닉을 안 잡음 등)의 결과에 이 시험의 실패가 섞여 보였다.
+- 고침: 도구 서버 호출은 연결이 닫힐 때까지(`Connection: close`) 읽는 도우미를 따로 썼다. 고친 뒤 같은 파일을 60번 돌려 0번 실패했다.
+- 한계: 이 시험은 SSE 본문을 풀지 않고 글이 들어 있는지만 본다(`Method not found`·`isError`).
+
+## 444. 요청 대상이 경로 꼴이 아니면 404가 아니라 응답 없이 연결이 끊긴다(#1594)
+- 라우트 시험에서 `POST prompt`(앞 슬래시 없음)를 404로 기대했는데 서버가 응답 없이 연결을 끊어 "머리가 오기 전에 연결이 닫혔다"로 실패했다. 전송(`loopback_server.rs`)은 요청 대상이 `/`로 시작하지 않거나 `*`·절대 주소가 아니면 모르는 꼴로 보고 끊는다(Node의 `clientError`와 같다). 라우트 이름과 글자가 다른 나머지(끝 슬래시, 대소문자, 쿼리, `#`, `%`)는 404다.
+- 고침: 시험의 기대값을 고쳤다(경로 꼴이 아닌 것은 응답이 없거나 404, 처리기에 닿지 않음). 막는 쪽으로 틀리는 차이가 아니라 시험 기대의 오류였다.
+
+## 445. 새 worktree에서 벡터 생성기가 돌지 않았다(#1594)
+- 새 worktree에는 `node_modules`와 napi 바이너리(`packages/sandbox/native/bstudio_node.node`)가 없었고, 생성기가 `@b-studio/sandbox`를 이름으로 불러 `crates/` 아래에서 풀리지 않았다(`ERR_MODULE_NOT_FOUND`).
+- 고침: 생성기는 다른 `gen-*`처럼 상대 경로(`../../../../packages/sandbox/src/index`)로 부른다. worktree에는 `pnpm install --offline --frozen-lockfile --ignore-scripts`로 의존성을 깔고, 같은 저장소의 다른 worktree에서 빌드해 둔 napi 바이너리(`.gitignore`된 파일)를 복사했다. 이 바이너리가 이 브랜치의 Rust와 같은 빌드인지는 확인하지 않았다(생성기는 `terminalHookResponse` 하나만 불러 쓴다).
+
+## 446. 관문 확인(`ping`)이 고쳐 쓴 훅 스크립트에도 닿았다고 답했고, 작업 폴더의 상태 줄 명령이 호스트에서 게이트 없이 실행됐다(#1595)
+
+- 증상: Node `probeHostGateway`(터미널을 열기 전 "관문에 닿는가")는 관문 폴더의 훅 스크립트를 디스크에서 다시 열어 `ping`으로 돌리고 종료 코드만 봤다. 스크립트를 `process.exit(0);`로 바꿔 쓰면 `true`였다. 또 `userStatusLineCommand`가 작업 폴더의 `.claude/settings.local.json`·`settings.json`의 `statusLine.command`를 읽어, 에이전트가 세션 중에 써 둔 명령이 다음 터미널 열기부터 b-studio 상태 줄을 거쳐 게이트 없이 호스트에서 실행됐다.
+- 원인: 근거(`ping`의 종료 코드)를 읽는 대상(디스크의 스크립트)이 쓴 그대로라는 확인이 없었고, 확인과 실행이 서로 다른 시점에 디스크를 열 수 있었다(AGENTS.md "게이트와 판정을 고칠 때"). 상태 줄은 에이전트가 쓸 수 있는 폴더를 실행 표면으로 읽었다.
+- 고침: `probeHostGateway`가 감시와 같은 `expected`(기억한 관문)를 받아 `checkHostGatewayConfig`로 쓴 그대로인지 먼저 보고, 다르거나 기억이 없거나 확인이 던지면 스크립트를 돌리지 않고 거짓이다. 돌리는 것은 확인에 쓴 기대 본문(`node --input-type=module -e <본문> b-studio-hook.mjs ping`, 현재 폴더는 관문 폴더, codex는 관문 루트)이다. `userStatusLineCommand`는 계정 폴더(없으면 `<home>/.claude`)의 `settings.json`만 읽고 `projectDir` 인자를 지웠다. Rust 쪽 같은 고침은 #1593(트러블슈팅 438·441)이다.
+- 고치기 전 실패: 임시 폴더의 가짜 관문 서버(200으로 답함)에 `b-studio-hook.mjs`를 `process.exit(0);`로 바꿔 쓰고 `probeHostGateway(dir)`를 부르면 `expected false, received true`였다(2026-12-02, 한 번 잰 값). 작업 폴더 상태 줄은 고치기 전 시험이 `userStatusLineCommand(undefined, home, project)`에서 `local-line`을 돌려받는 것을 기대값으로 적고 있었다.
+- 변이로 확인: 쓴 그대로인지 보는 줄을 지우면 고쳐 쓴 스크립트·권한·주소 파일·codex 시험 네 개가 실패한다. 확인에 쓴 본문 대신 디스크의 스크립트를 다시 열게 하면 "확인 직후 바뀐 스크립트" 시험(claude·codex)이 실패한다. `cwd`를 빼거나 codex의 `cwd`를 관문 폴더로 바꾸면 참이어야 할 시험이 실패한다. 확인이 던질 때 삼키고 계속하게 하면 해당 시험이, 기억이 없을 때 그냥 돌리게 하면 기억 없음 시험이 실패한다. 상태 줄이 작업 폴더 파일을 다시 읽게 하면 그 시험이 실패한다.
+- 한계: 주소 파일은 확인 뒤에도 디스크에서 읽는다. 확인 직후 주소 파일이 바뀌면 `ping`은 닿지 못해 거짓이 되거나 다른 주소로 갈 뿐이며, 이후 변조는 감시가 맡는다. commandcode·gemini·opencode는 훅 스크립트 자리가 claude와 같아 같은 갈래로 가짜 서버에만 시험했고, 진짜 CLI로 열어 보지 않았다.

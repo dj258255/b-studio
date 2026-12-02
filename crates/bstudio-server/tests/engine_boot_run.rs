@@ -424,12 +424,13 @@ async fn 성공하면_이벤트_열과_스냅샷과_저장_파일이_기준_사�
     ensure(&engine, &session.id).await.unwrap();
 
     // 이벤트 열: 기준 사진의 `events.platform`에서 `snapshot_sync` 뒤
-    wait_until("ready 이벤트", || tap.types().last().is_some_and(|last| last == "status") && tap.after_sync().last().is_some_and(|frame| frame["status"] == "ready")).await;
+    wait_until("ready 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "status" && frame["status"] == "ready")).await;
     let base = baseline();
     let base_frames = base["events"]["platform"].as_array().unwrap();
     let sync_at = base_frames.iter().position(|frame| frame["type"] == "snapshot_sync").unwrap();
     let expected: Vec<Value> = base_frames[sync_at + 1..].iter().cloned().map(normalized).collect();
-    let got: Vec<Value> = tap.after_sync().into_iter().map(normalized).collect();
+    // ready 뒤 감시(ADR-272)의 이벤트는 켜기 열이 아니다. 기준 사진 도구도 `usage`를 소음으로 뺀다(트러블슈팅 432)
+    let got: Vec<Value> = tap.after_sync().into_iter().filter(|frame| !matches!(frame["type"].as_str(), Some("usage" | "log" | "sandbox_link"))).map(normalized).collect();
     assert_eq!(got, expected, "기준 사진(desk-boot)의 이벤트 열과 다릅니다");
     assert_eq!(expected.iter().map(|frame| frame["type"].as_str().unwrap()).collect::<Vec<_>>(), ["notice", "status", "service", "service", "service", "boot_network", "status"], "기준 사진의 열이 이 시험이 기대한 모양이 아닙니다");
 
@@ -467,13 +468,16 @@ async fn 이미_ready면_docker를_부르지_않고_이벤트도_더하지_않�
     let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
     ensure(&engine, &session.id).await.unwrap();
     let tap = EventTap::open(&engine, &session.id).await;
-    let calls = world.calls().len();
+    // ready가 되면 감시(로그·사용량 읽기, ADR-272)가 돈다. 켜기 쪽의 호출(build·up·down)과 이벤트만 본다
+    let boot_calls = || world.count("build") + world.count("up") + world.count("down") + world.count("start");
+    let calls = boot_calls();
     let stored = std::fs::read(world.stored_path(&session.id)).unwrap();
     ensure(&engine, &session.id).await.unwrap();
     ensure(&engine, &session.id).await.unwrap();
-    assert_eq!(world.calls().len(), calls, "ready인데 docker를 불렀습니다");
+    assert_eq!(boot_calls(), calls, "ready인데 켜는 docker 호출을 더했습니다");
     tokio::time::sleep(Duration::from_millis(200)).await;
-    assert!(tap.after_sync().is_empty(), "{:?}", tap.after_sync());
+    let platform: Vec<Value> = tap.after_sync().into_iter().filter(|frame| !matches!(frame["type"].as_str(), Some("usage" | "log" | "sandbox_link"))).collect();
+    assert!(platform.is_empty(), "{platform:?}");
     assert_eq!(std::fs::read(world.stored_path(&session.id)).unwrap(), stored);
 }
 
@@ -642,7 +646,7 @@ async fn 동시에_두_번_불러도_켜기는_한_번이고_둘_다_같은_결�
     let (a, b, c) = tokio::join!(ensure(&engine, &session.id), ensure(&engine, &session.id), ensure(&engine, &session.id));
     assert_eq!((a, b, c), (Ok(()), Ok(()), Ok(())));
     assert_eq!(world.count("build"), 1, "켜기가 한 번보다 많이 돌았습니다: {:?}", world.calls());
-    wait_until("ready 이벤트", || tap.after_sync().last().is_some_and(|frame| frame["status"] == "ready")).await;
+    wait_until("ready 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "status" && frame["status"] == "ready")).await;
     assert_eq!(tap.after_sync().iter().filter(|frame| frame["type"] == "notice").count(), 1);
     assert_eq!(tap.after_sync().iter().filter(|frame| frame["type"] == "status" && frame["status"] == "starting").count(), 1);
 
@@ -902,14 +906,20 @@ async fn 켠_뒤에_종료_신호가_오면_정리_호출은_같고_저장_파�
     let before = world.calls().len();
     shutdown_within(&engine, Duration::from_secs(5));
     wait_cleanup_calls(&world, &session.sandbox).await;
-    let shutdown_calls: Vec<String> = world.calls()[before..].iter().map(|args| args.join(" ")).collect();
+    // ready 뒤 감시(ADR-272)가 켠 직후 읽는 호출(`ps`·`inspect`·`stats`·`logs`)이 `before` 뒤에 닿을 수 있어 뺀다
+    let shutdown_calls: Vec<String> = world.calls()[before..].iter().filter(|args| !is_watch_read(args)).map(|args| args.join(" ")).collect();
     assert_eq!(shutdown_calls.len(), 2, "{shutdown_calls:?}");
     assert_eq!(world.stored(&session.id)["snapshot"]["status"], "ready", "상태를 stopped로 바꾸거나 저장하지 않았습니다");
     assert_eq!(snapshot(&engine, &session.id).await["status"], "ready");
     // 두 번째 신호는 아무것도 하지 않는다
     shutdown_within(&engine, Duration::from_secs(5));
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(world.calls().len(), before + 2);
+    assert_eq!(world.calls()[before..].iter().filter(|args| !is_watch_read(args)).count(), 2);
+}
+
+/// ready 뒤 감시의 읽기 호출(사용량 `ps`·`inspect`·`stats`, 로그 따라가기 `logs`)인가
+fn is_watch_read(args: &[String]) -> bool {
+    args.iter().any(|arg| matches!(arg.as_str(), "ps" | "inspect" | "stats" | "logs"))
 }
 
 // ───────────────────────── 세션이 쥔 값 ─────────────────────────

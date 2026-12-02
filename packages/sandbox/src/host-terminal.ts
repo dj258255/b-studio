@@ -132,21 +132,13 @@ export function selfAgentLauncher(dir: string, nodePath: string, agent: Pick<Sel
 }
 
 /**
- * 사용자가 쓰던 Claude 상태 줄 명령을 읽기만 한다(#920). Claude의 설정 순서(사용자 < 프로젝트 < 로컬)대로
- * 작업 폴더의 `.claude/settings.local.json`, `.claude/settings.json`(#942), 계정 폴더(없으면 ~/.claude)의 settings.json에서
- * 처음 맞는 `statusLine.command`를 고른다. 터미널을 열 때 한 번만 읽는다(세션 중에 작업 폴더의 파일이 바뀌어도 이번 터미널에는 닿지 않는다).
- * 없거나 꼴이 틀리거나, b-studio 훅 스크립트를 부르는 명령이면(자기 자신을 다시 부르게 된다) 다음 것을 보고, 모두 아니면 undefined
+ * 사용자가 쓰던 Claude 상태 줄 명령을 읽기만 한다(#920). 계정 폴더(없으면 ~/.claude)의 settings.json에서만 읽는다.
+ * 작업 폴더의 `.claude/settings.local.json`·`settings.json`은 읽지 않는다(#1595): 에이전트가 쓸 수 있는 폴더라, 세션 중에 거기 써 둔 명령이
+ * 다음 터미널을 열 때 b-studio 상태 줄을 거쳐 게이트(pre-tool 훅) 없이 호스트에서 실행된다.
+ * 터미널을 열 때 한 번만 읽는다. 없거나 꼴이 틀리거나, b-studio 훅 스크립트를 부르는 명령이면(자기 자신을 다시 부르게 된다) undefined
  */
-export async function userStatusLineCommand(configDir: string | undefined, home: string = homedir(), projectDir?: string): Promise<string | undefined> {
-  const files = [
-    ...(projectDir ? [path.join(projectDir, '.claude', 'settings.local.json'), path.join(projectDir, '.claude', 'settings.json')] : []),
-    path.join(configDir ?? path.join(home, '.claude'), 'settings.json'),
-  ];
-  for (const file of files) {
-    const command = await statusLineIn(file);
-    if (command) return command;
-  }
-  return undefined;
+export async function userStatusLineCommand(configDir: string | undefined, home: string = homedir()): Promise<string | undefined> {
+  return statusLineIn(path.join(configDir ?? path.join(home, '.claude'), 'settings.json'));
 }
 
 async function statusLineIn(file: string): Promise<string | undefined> {
@@ -621,13 +613,38 @@ export async function removeHostGatewayConfig(sandboxId: string, root: string = 
 
 /**
  * 훅이 관문에 닿는가. 터미널의 훅이 쓰는 바로 그 스크립트와 주소 파일로 묻는다.
- * codex는 관문 루트의 공용 스크립트를 쓰고, 세션의 관문 폴더를 환경 변수로 넘긴다(감싸개와 같은 방식, #825)
+ * codex는 관문 루트의 공용 스크립트를 쓰고, 세션의 관문 폴더를 환경 변수로 넘긴다(감싸개와 같은 방식, #825).
+ *
+ * 막는 확인이라 스크립트를 디스크에서 믿고 돌리지 않는다(#1595). 열린 쪽으로 틀리지 않게:
+ * - `expected`(그 관문을 쓸 때의 기대 파일, 감시가 쓰는 것과 같다)가 없으면 거짓이다.
+ * - 돌리기 전에 그 폴더가 쓴 그대로인지 본다(`checkHostGatewayConfig`). 다르거나 보지 못하면 스크립트를 돌리지 않고 거짓이다.
+ * - 돌리는 것은 확인에 쓴 기대 본문이다. 디스크의 스크립트를 다시 열지 않는다(확인과 실행 사이에 바뀌어도 확인하지 않은 바이트가 돌지 않는다).
+ *   `node --input-type=module -e <본문> <스크립트 이름> ping`이면 `process.argv[2]`가 `ping`이고, 스크립트가 옆의 주소 파일을 읽는
+ *   `new URL('./…', import.meta.url)`은 현재 폴더 기준으로 풀린다. 그래서 현재 폴더를 스크립트가 있을 자리(codex는 관문 루트)로 둔다.
+ *   주소 파일은 여전히 디스크에서 읽는다 — 확인 뒤의 변조는 감시가 맡는다.
+ * `beforeRun`은 확인과 실행 사이를 시험에서 강제하려는 주입 지점이다.
  */
-export async function probeHostGateway(dir: string, nodePath: string = process.execPath, kind: HostCliKind = 'claude'): Promise<boolean> {
-  const script = kind === 'codex' ? path.join(path.dirname(dir), CODEX_HOOK_SCRIPT_NAME) : path.join(dir, HOOK_SCRIPT_NAME);
+export async function probeHostGateway(
+  dir: string,
+  expected: Record<string, { content: string; mode: number }> | undefined,
+  nodePath: string = process.execPath,
+  kind: HostCliKind = 'claude',
+  beforeRun?: () => void | Promise<void>,
+): Promise<boolean> {
+  if (!expected) return false;
+  const scriptEntry = kind === 'codex' ? CODEX_HOOK_SCRIPT_ENTRY : HOOK_SCRIPT_NAME;
+  const body = expected[scriptEntry]?.content;
+  if (body === undefined) return false;
+  try {
+    if ((await checkHostGatewayConfig(dir, expected)).length > 0) return false;
+  } catch {
+    return false;
+  }
+  await beforeRun?.();
+  const cwd = kind === 'codex' ? path.dirname(dir) : dir;
   const env = kind === 'codex' ? { ...process.env, [CODEX_GATEWAY_DIR_ENV]: dir } : process.env;
-  // 훅 스크립트는 ping에서도 표준 입력을 다 읽는다. `runCommand`는 입력이 없어도 stdin을 바로 닫아 준다
-  return execChecked(nodePath, [script, 'ping'], { timeoutMs: (HOST_PING_SECONDS + 10) * 1000, env }).then(
+  // 훅 스크립트는 ping에서도 표준 입력을 다 읽는다. `execChecked`는 입력이 없어도 stdin을 바로 닫아 준다
+  return execChecked(nodePath, ['--input-type=module', '-e', body, path.basename(scriptEntry), 'ping'], { cwd, timeoutMs: (HOST_PING_SECONDS + 10) * 1000, env }).then(
     () => true,
     () => false,
   );
