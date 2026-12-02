@@ -457,7 +457,7 @@ async fn 켜면_202와_스냅샷을_돌려주고_이벤트_열과_저장_파일�
     assert_eq!(only_node, ["repository"], "Node 기준 사진에만 있는 키");
 
     // 이벤트 열: 기준 사진의 `events.platform`에서 `snapshot_sync` 뒤. 켜기 코어가 낸 열이 그대로 `/boot`로 일어난다
-    wait_until("ready 이벤트", || tap.after_sync().last().is_some_and(|frame| frame["status"] == "ready")).await;
+    wait_until("ready 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "status" && frame["status"] == "ready")).await;
     let base_frames = base["events"]["platform"].as_array().unwrap();
     let sync_at = base_frames.iter().position(|frame| frame["type"] == "snapshot_sync").unwrap();
     let expected: Vec<Value> = base_frames[sync_at + 1..].iter().cloned().map(normalized).collect();
@@ -489,7 +489,8 @@ async fn 이미_켜진_세션을_다시_켜도_202이고_docker도_이벤트도_
 
     let second = boot(&engine, &session.id).await;
     assert_eq!(second.status(), 202);
-    assert_eq!(json_of(&second), json_of(&first));
+    // 두 응답 사이에 5초 타이머가 처음 읽은 사용량(`usage`)이 끼어들 수 있다(켠 직후 한 번 읽는 때에 달렸다)
+    assert_eq!(without_timer_usage(json_of(&second)), without_timer_usage(json_of(&first)));
     // 기준 사진의 같은 단계도 202이고 본문이 앞과 같다
     let base = baseline();
     assert_eq!((base["http"][2]["step"].as_str(), base["http"][2]["status"].as_u64()), (Some("이미 켜진 세션 켜기"), Some(202)));
@@ -653,9 +654,10 @@ async fn 켜는_중에_같은_요청이_또_오면_같은_켜기의_끝을_기�
     let (a, b) = tokio::join!(first, second);
     assert_eq!((a.status(), b.status()), (202, 202), "{} / {}", String::from_utf8_lossy(&a.body), String::from_utf8_lossy(&b.body));
     assert_eq!(json_of(&a)["status"], "ready");
-    assert_eq!(json_of(&b), json_of(&a));
+    assert_eq!(without_timer_usage(json_of(&b)), without_timer_usage(json_of(&a)));
     assert_eq!(world.count("build"), 1, "{:?}", world.calls());
-    wait_until("ready 이벤트", || tap.after_sync().last().is_some_and(|frame| frame["status"] == "ready")).await;
+    // ready 뒤에는 감시 이벤트(usage·log·sandbox_link)가 이어질 수 있어 마지막 틀이 아니라 ready 상태 이벤트가 있는지 본다
+    wait_until("ready 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "status" && frame["status"] == "ready")).await;
     assert_eq!(tap.after_sync().iter().filter(|frame| frame["type"] == "notice").count(), 1);
 }
 

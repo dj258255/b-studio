@@ -424,7 +424,7 @@ async fn 성공하면_이벤트_열과_스냅샷과_저장_파일이_기준_사�
     ensure(&engine, &session.id).await.unwrap();
 
     // 이벤트 열: 기준 사진의 `events.platform`에서 `snapshot_sync` 뒤
-    wait_until("ready 이벤트", || tap.types().last().is_some_and(|last| last == "status") && tap.after_sync().last().is_some_and(|frame| frame["status"] == "ready")).await;
+    wait_until("ready 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "status" && frame["status"] == "ready")).await;
     let base = baseline();
     let base_frames = base["events"]["platform"].as_array().unwrap();
     let sync_at = base_frames.iter().position(|frame| frame["type"] == "snapshot_sync").unwrap();
@@ -645,7 +645,7 @@ async fn 동시에_두_번_불러도_켜기는_한_번이고_둘_다_같은_결�
     let (a, b, c) = tokio::join!(ensure(&engine, &session.id), ensure(&engine, &session.id), ensure(&engine, &session.id));
     assert_eq!((a, b, c), (Ok(()), Ok(()), Ok(())));
     assert_eq!(world.count("build"), 1, "켜기가 한 번보다 많이 돌았습니다: {:?}", world.calls());
-    wait_until("ready 이벤트", || tap.after_sync().last().is_some_and(|frame| frame["status"] == "ready")).await;
+    wait_until("ready 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "status" && frame["status"] == "ready")).await;
     assert_eq!(tap.after_sync().iter().filter(|frame| frame["type"] == "notice").count(), 1);
     assert_eq!(tap.after_sync().iter().filter(|frame| frame["type"] == "status" && frame["status"] == "starting").count(), 1);
 
