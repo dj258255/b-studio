@@ -344,8 +344,7 @@ async fn git은_읽는_명령만_부른다() {
     // 진짜 git을 부르는 껍데기 스크립트: 부른 인자를 기록한다
     let log = root.join("git-calls.log");
     let wrapper = root.join("git-wrapper");
-    std::fs::write(&wrapper, format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexec git \"$@\"\n", log.display())).unwrap();
-    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    common::write_executable(&wrapper, &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexec git \"$@\"\n", log.display()));
     let env = Env::from_pairs([("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", "P".repeat(32).as_str()), ("HOME", home.to_str().unwrap())]);
     let place = RepoPlace { root: prepared.work_dir.clone(), git_bin: wrapper.to_str().unwrap().to_owned() };
     describe_repository(&env, &place, 0).await.unwrap();

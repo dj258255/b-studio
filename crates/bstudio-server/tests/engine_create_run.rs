@@ -4,7 +4,6 @@
 //! Node와 같은 답인지는 기준 사진(`apps/studio/server/baseline/create-success-baseline.test.ts`)이 견주고, 여기는 Rust 쪽 구조(되돌리기, 요청이 끊겨도 끝까지, 종료 정리, 읽기 라우트)를 본다.
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -42,26 +41,16 @@ impl World {
         }
         // 가짜 docker: 부르면 기록을 남기고, `compose config`에는 서비스 하나를 답한다. `docker-config.hook`이 있으면 그 셸 조각을 먼저 실행한다(시험이 만드는 도중에 끼어든다)
         let docker = bin.join("docker");
-        std::fs::write(
-            &docker,
-            format!(
+        common::write_executable(&docker, &format!(
                 "#!/bin/sh\necho \"$@\" >> '{0}/docker-calls.log'\ncase \"$*\" in *\" config --format json\"*)\n  [ -f '{0}/docker-config.hook' ] && . '{0}/docker-config.hook'\n  [ -f '{0}/docker-config.fail' ] && {{ echo 'config 실패' >&2; exit 1; }}\n  echo '{{\"name\":\"x\",\"services\":{{\"app\":{{}}}}}}';;\nesac\nexit 0\n",
                 root.display()
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+            ));
         // 가짜 claude: 기록을 남기고 `auth status`에 답한다. `claude-logged-out`: 로그인 안 됨, `claude-sleep`: 그 초만큼 기다림, `claude-huge`: 너무 긴 출력
         let claude = bin.join("claude");
-        std::fs::write(
-            &claude,
-            format!(
+        common::write_executable(&claude, &format!(
                 "#!/bin/sh\necho \"$(pwd -P) $@\" >> '{0}/claude-calls.log'\n[ -f '{0}/claude-sleep' ] && sleep \"$(cat '{0}/claude-sleep')\"\nif [ -f '{0}/claude-huge' ]; then head -c 70000 /dev/zero | tr '\\0' 'x'; exit 0; fi\nif [ -f '{0}/claude-logged-out' ]; then echo '{{\"loggedIn\":false}}'; else echo '{{\"loggedIn\":true}}'; fi\nexit 0\n",
                 root.display()
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+            ));
         let world = World { _temp: temp, root, sessions, home, projects, docker };
         world.project(&world.projects.join("demo"), STUDIO_YAML);
         world
@@ -529,16 +518,11 @@ async fn 마지막_저장에서_실패하면_적은_폴더_신뢰도_거두고_�
     let before = std::fs::read(&file).unwrap();
     // 샌드박스를 만든 뒤 git을 부를 때(`remember_git`) 저장 폴더 자리를 파일로 바꿔 마지막 저장을 실패시킨다
     let git = world.root.join("bin/git-wrapper");
-    std::fs::write(
-        &git,
-        format!(
+    common::write_executable(&git, &format!(
             "#!/bin/sh\nif ls '{tmp}'/b-studio-*/compose.override.yaml >/dev/null 2>&1; then for d in '{sessions}'/demo-*; do if [ -d \"$d/.git/b-studio\" ]; then rm -rf \"$d/.git/b-studio\"; echo x > \"$d/.git/b-studio\"; fi; done; fi\nexec /usr/bin/git \"$@\"\n",
             tmp = world.root.join("tmp").display(),
             sessions = world.sessions.display()
-        ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+        ));
     let engine = start_with_git(&world, &[], Some(&git)).await;
     let r = create(&engine, r#"{"projectId":"demo"}"#).await;
     assert_eq!(r.status(), 501, "{}", String::from_utf8_lossy(&r.body));

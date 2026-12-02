@@ -5,7 +5,7 @@
 //! 임시 폴더만 쓴다. HOME·git 전역 설정은 임시 폴더로 바꾼다(`common::workdir_shape::world_home`). 원격·docker·실제 CLI를 쓰지 않는다.
 mod common;
 
-use std::os::unix::fs::{symlink, PermissionsExt};
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use bstudio_server::engine::workdir::{claim_local_folder, ensure_id_free, git_author, new_session_id, prepare_workdir, remove_workdir, session_dir, Prepared, WorkdirFailure, WorkdirKind, WorkdirRequest, Workspace};
@@ -184,8 +184,7 @@ fn plain_project(base: &Path) -> PathBuf {
 
 fn script(dir: &Path, name: &str, body: &str) -> String {
     let path = dir.join(name);
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    common::write_executable(&path, &format!("#!/bin/sh\n{body}\n"));
     s(&path).to_owned()
 }
 
@@ -540,8 +539,7 @@ async fn 복제는_원본의_설정을_가져오지_않는다() {
     git(&project, &["commit", "-q", "-m", "first"]).unwrap();
     // 위험한 설정은 없지만 복제 과정이 읽을 수 있는 자리(훅·uploadpack)에 표식을 건다: 설정 검사에 걸리지 않는 것만(훅 파일은 설정이 아니다)
     let hook = project.join(".git/hooks/post-checkout");
-    std::fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", s(&marker))).unwrap();
-    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    common::write_executable(&hook, &format!("#!/bin/sh\ntouch '{}'\n", s(&marker)));
     git(&project, &["config", "--local", "uploadpack.packObjectsHook", &format!("touch {}", s(&marker))]).ok();
     let root = dir.path().join("sessions");
     let registry = Registry::new();
