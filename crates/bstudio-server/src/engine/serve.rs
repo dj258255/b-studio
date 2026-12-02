@@ -101,6 +101,8 @@ pub struct EngineApp {
     /// 시험용: 멈추기의 이 단계에서 한 번 패닉한다
     stop_panic: Option<&'static str>,
     stop_panic_used: AtomicBool,
+    /// 멈추기가 "켜기가 끝난 뒤 한 번 더 내리기"를 맡긴 샌드박스(번호, 세션 id, 샌드박스 id). 표 밖에 둔다: 세션이 멈췄거나 지워져도 종료 정리가 이 샌드박스를 내린다(ADR-266)
+    pending_down: Arc<Mutex<Vec<(u64, String, String)>>>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -242,6 +244,7 @@ impl EngineApp {
             stop_limits: super::stop_run::StopLimits::default(),
             stop_panic: None,
             stop_panic_used: AtomicBool::new(false),
+            pending_down: Arc::default(),
         }
     }
 
@@ -315,6 +318,10 @@ impl EngineApp {
     pub fn with_stop_panic(mut self, step: &'static str) -> Self {
         self.stop_panic = Some(step);
         self
+    }
+
+    pub(super) fn pending_down(&self) -> Arc<Mutex<Vec<(u64, String, String)>>> {
+        self.pending_down.clone()
     }
 
     pub(super) fn stop_limits(&self) -> super::stop_run::StopLimits {
@@ -403,6 +410,13 @@ impl EngineApp {
             let status = entry.view().and_then(|view| view.status()).and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default();
             sessions.push(ShutdownSession { session_id: entry.id().to_owned(), sandbox_id: meta.sandbox_id.clone(), status });
             boots.push(meta.boot.clone());
+        }
+        // 멈춘 뒤 끝난 켜기가 만들었을 수 있는 컨테이너: 세션 상태와 무관하게 내린다(같은 샌드박스가 이미 `stopped`가 아닌 세션으로 들어 있으면 거기서 한 번 내린다)
+        for (_, session_id, sandbox_id) in self.pending_down.lock().unwrap_or_else(PoisonError::into_inner).iter() {
+            if !sessions.iter().any(|known| known.sandbox_id == *sandbox_id && known.status != "stopped") {
+                sessions.push(ShutdownSession { session_id: session_id.clone(), sandbox_id: sandbox_id.clone(), status: "pending-down".to_owned() });
+                boots.push(None);
+            }
         }
         if sessions.is_empty() || !self.shutdown.claim() {
             return;

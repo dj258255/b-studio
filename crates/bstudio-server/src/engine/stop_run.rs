@@ -87,6 +87,8 @@ struct StopCtx {
     limits: StopLimits,
     /// 시험용: 이 단계에서 패닉한다
     panic_step: Option<&'static str>,
+    /// 한 번 더 내리기를 맡긴 샌드박스 목록(`EngineApp::pending_down`)
+    pending: Arc<std::sync::Mutex<Vec<(u64, String, String)>>>,
 }
 
 impl StopCtx {
@@ -136,11 +138,16 @@ impl StopCtx {
         let result = self.destroy_once().await;
         if let Some(mut done) = late {
             let ctx = self.clone();
+            // 이 작업이 끝나기 전에 서버가 종료되면 사라진다: 종료 정리가 이 목록의 샌드박스도 내린다(세션이 `stopped`여도, 지워져도)
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let token = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            ctx.pending.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((token, ctx.id.clone(), ctx.boot.base().id.clone()));
             tokio::spawn(async move {
                 let _ = done.wait_for(|finished| *finished).await;
                 if let Err(reason) = ctx.destroy_once().await {
                     eprintln!("[b-studio] 세션 {}를 멈춘 뒤 끝난 켜기의 샌드박스를 다시 내리지 못했습니다: {reason}", ctx.id);
                 }
+                ctx.pending.lock().unwrap_or_else(std::sync::PoisonError::into_inner).retain(|(at, _, _)| *at != token);
             });
         }
         if let Err(reason) = &result {
@@ -279,7 +286,7 @@ impl EngineApp {
                         snapshot.remove("allowCheckChangesNext");
                     }
                 }
-                let ctx = Arc::new(StopCtx { shared: shared.clone(), id: id.to_owned(), boot: boot.clone(), config, limits: self.stop_limits(), panic_step: self.take_stop_panic() });
+                let ctx = Arc::new(StopCtx { shared: shared.clone(), id: id.to_owned(), boot: boot.clone(), config, limits: self.stop_limits(), panic_step: self.take_stop_panic(), pending: self.pending_down() });
                 let task = tokio::spawn(run_steps(ctx));
                 match task.await {
                     Ok(Ok(())) => snapshot_text().map_or(StopResult::NotLive, StopResult::Snapshot),

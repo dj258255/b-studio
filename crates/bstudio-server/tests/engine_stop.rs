@@ -681,6 +681,27 @@ async fn 멈춘_뒤_늦게_도착한_부팅_네트워크는_스냅샷과_이벤�
     assert_eq!(world.stored(&session.id)["snapshot"]["status"], "stopped");
 }
 
+#[tokio::test]
+async fn 켜기가_끝나기_전에_서버가_종료되면_멈춘_세션의_샌드박스도_종료_정리가_내린다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start_with(&world, Opts { limits: Some(short_limits()), ..Opts::default() }).await;
+    let session = make_session(&world, &engine, &config_answer(false), with(success_answers(), &[("state.app.hang", "x")])).await;
+    let app = engine.app.clone();
+    let id = session.id.clone();
+    let caller = tokio::spawn(async move { app.ensure_booted(&id).await });
+    wait_until("멈춘 호출", || world.bin.join("hang.pid").exists()).await;
+    assert_eq!(stop(&engine, &session.id).await.status(), 200);
+    assert_eq!(world.calls().iter().filter(|args| is_down(args)).count(), 1);
+    // 켜기가 아직 끝나지 않았다(두 번째 내리기를 맡긴 작업이 기다린다). 세션은 이미 stopped다. 이때 서버가 종료된다
+    engine.app.shutdown();
+    wait_until("종료 정리의 down", || world.calls().iter().filter(|args| is_down(args)).count() == 2).await;
+    let calls = world.calls();
+    assert!(calls.iter().filter(|args| is_down(args)).all(|args| args.join(" ").contains(&session.sandbox)), "{calls:?}");
+    world.kill_hung();
+    let _ = timed("켜기", caller).await;
+}
+
 // ───────────────────────── 멈추기: 실패와 패닉 ─────────────────────────
 
 #[tokio::test]
