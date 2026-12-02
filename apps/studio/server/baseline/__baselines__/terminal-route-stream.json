@@ -1,0 +1,260 @@
+{
+  "http": [],
+  "events": {
+    "streams": [
+      {
+        "frames": [
+          {
+            "kind": "status",
+            "state": "closed"
+          },
+          {
+            "alive": false,
+            "kind": "cli"
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/sessions/<s>/terminal",
+        "status": 200,
+        "step": "한 세션 통로"
+      },
+      {
+        "frames": [
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "alive": false,
+              "kind": "cli"
+            }
+          },
+          {
+            "id": "no-such-session",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=<s>,no-such-session",
+        "status": 200,
+        "step": "묶음 통로: 세션과 모르는 id"
+      },
+      {
+        "frames": [
+          {
+            "id": "zz",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "alive": false,
+              "kind": "cli"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=zz,<s>",
+        "status": 200,
+        "step": "묶음 통로: id 순서가 조각 순서다"
+      },
+      {
+        "frames": [
+          {
+            "id": "a",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "b",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "c",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "d",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=a,,b,%20a%20,c,d,e",
+        "status": 200,
+        "step": "묶음 통로: 네 개까지, 빈 값·중복·앞뒤 공백"
+      },
+      {
+        "frames": [
+          {
+            "id": "a b",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "c",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=a+b,c",
+        "status": 200,
+        "step": "묶음 통로: +는 공백이다"
+      },
+      {
+        "frames": [
+          {
+            "id": "first",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=first&ids=second",
+        "status": 200,
+        "step": "묶음 통로: 첫 ids만 쓴다"
+      },
+      {
+        "frames": [
+          {
+            "id": "a",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "b",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=a%2Cb",
+        "status": 200,
+        "step": "묶음 통로: 퍼센트로 쓴 쉼표는 나뉘지 않는다"
+      },
+      {
+        "frames": [
+          {
+            "id": "a/b",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "..",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "x",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=a%2Fb,..,%E3%80%80x%E3%80%80",
+        "status": 200,
+        "step": "묶음 통로: 이상한 글자의 id도 그 글자 그대로 찾는다"
+      }
+    ]
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

@@ -20,6 +20,7 @@
 //! - `terminal_core`: 세션 터미널 상태기계(재생 버퍼·구독자·열기의 동시성·세대·정리). 백엔드는 trait이라 어디에도 잇지 않았다(ADR-273)
 //! - `watch_run`: 켠 세션의 ready 뒤 감시(서비스 로그 따라가기·5초 사용량·샌드박스 연결 상태). 멈추기·지우기·종료가 끊는다(ADR-272)
 //! - `terminal_gateway`: 세션마다 훅 서버·도구 서버를 띄우고 닫는 모듈과 훅 라우트·처리기 trait. 처리기가 없거나 실패하면 막는다. 어디에도 잇지 않았다(ADR-275)
+//! - `terminal_route`: 세션 터미널 라우트(`GET /api/sessions/:id/terminal`·`GET /api/terminals/stream`·`POST /api/sessions/:id/terminal`). 거절 갈래·구독·입력·크기·닫기를 잇고 열기의 성공 길은 501(ADR-278)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
@@ -45,6 +46,7 @@ pub mod table;
 pub mod terminal_core;
 pub mod terminal_host;
 pub mod terminal_gateway;
+pub mod terminal_route;
 pub mod trust;
 pub mod trust_write;
 pub mod watch_run;

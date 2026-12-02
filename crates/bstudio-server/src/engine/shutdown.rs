@@ -24,6 +24,8 @@ use bstudio_io::lifecycle_io::is_sandbox_id;
 use std::os::unix::process::CommandExt;
 
 use super::sandbox_create::SandboxConfig;
+use super::terminal_core::TerminalCore;
+use super::terminal_gateway::SessionGateways;
 
 /// 종료 때 치울 세션 하나
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,4 +128,16 @@ pub fn shutdown_cleanup(config: &SandboxConfig, sessions: &[ShutdownSession]) ->
         }
     }
     report
+}
+
+/// 서버가 종료 신호를 받았을 때 열린 세션 터미널(PTY)을 모두 닫는다(Node `disposeSessionTerminal`을 세션마다 부르는 정리의 서버 쪽 몫, ADR-278).
+/// 기다리지 않는다: 닫기는 자식에게 SIGHUP을 보내는 일이고, 여는 중인 터미널은 열리는 즉시 닫힌다. 이 뒤의 열기는 거절한다. 닫은 개수를 돌려준다.
+/// **지우는 쪽이 아니라 닫는 쪽이다**: 세션 폴더·관문 설정 파일은 건드리지 않는다(관문 파일의 정리는 세션이 멈출 때의 몫이다)
+pub fn dispose_terminals(core: &TerminalCore) -> usize {
+    core.dispose_all()
+}
+
+/// 세션마다 띄운 관문(훅 서버·도구 서버)을 모두 닫는다(기다린다, 띄우는 중인 것은 끝나기를 기다렸다가 닫는다). 이 뒤의 관문 시작은 거절한다. 닫은 개수를 돌려준다
+pub async fn close_gateways(gateways: &SessionGateways) -> usize {
+    gateways.close_all().await
 }

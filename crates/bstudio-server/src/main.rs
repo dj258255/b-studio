@@ -138,6 +138,8 @@ async fn run_rust(config: &cli::Config) -> Result<ExitCode, String> {
     log(&format!("{name} 신호를 받아 닫습니다"));
     // 이 프로세스가 만든 세션의 샌드박스를 치우는 명령을 따로 띄운다(Node의 `registerCleanup`, 기다리지 않는다)
     app.shutdown();
+    // 세션마다 띄운 관문(훅·도구 서버)도 닫는다(기다린다: 프로세스가 끝나기 전에 닫혀야 한다)
+    let _ = app.close_gateways().await;
     let _ = stop_serving.send(());
     server.abort();
     Ok(ExitCode::SUCCESS)

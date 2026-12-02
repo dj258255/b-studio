@@ -1,0 +1,91 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "세션 터미널은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 화면에서만 씁니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 403,
+      "step": "다른 이름: 닫기"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 화면에서만 씁니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{",
+      "status": 403,
+      "step": "다른 이름: 본문이 틀려도 403이 앞이다"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 화면에서만 씁니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/no-such/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 403,
+      "step": "다른 이름: 없는 세션도 403이 앞이다"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 화면에서만 씁니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/<s>/terminal",
+      "status": 403,
+      "step": "다른 이름: 구독"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 화면에서만 씁니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/terminals/stream?ids=<s>",
+      "status": 403,
+      "step": "다른 이름: 묶음 통로"
+    },
+    {
+      "body": {
+        "error": "인증 없이 띄운 스튜디오는 로컬 토큰이 있는 요청만 받습니다. `studio` 명령이나 터미널 작업대(desk)로 부르세요"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 403,
+      "step": "토큰 없음: 앞단이 거절한다"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 200,
+      "step": "이 컴퓨터 주소는 지난다"
+    }
+  ],
+  "events": {
+    "streams": []
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

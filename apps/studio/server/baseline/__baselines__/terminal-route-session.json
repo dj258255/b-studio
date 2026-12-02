@@ -1,0 +1,140 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/no-such/terminal",
+      "status": 404,
+      "step": "없는 세션: 구독"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/no-such/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 404,
+      "step": "없는 세션: 올바른 본문"
+    },
+    {
+      "body": {
+        "error": "세션을 찾을 수 없습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/no-such/terminal",
+      "sent": "{",
+      "status": 404,
+      "step": "없는 세션: 본문이 틀려도 404가 앞이다"
+    },
+    {
+      "body": {
+        "error": "멈춘 세션에서는 터미널을 열 수 없습니다. 이어서 작업(Ctrl-b r)한 뒤 다시 여세요"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/<s>/terminal",
+      "status": 409,
+      "step": "멈춘 세션: 구독"
+    },
+    {
+      "body": {
+        "error": "멈춘 세션에서는 터미널을 열 수 없습니다. 이어서 작업(Ctrl-b r)한 뒤 다시 여세요"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 409,
+      "step": "멈춘 세션: 닫기도 거절한다"
+    },
+    {
+      "body": {
+        "error": "멈춘 세션에서는 터미널을 열 수 없습니다. 이어서 작업(Ctrl-b r)한 뒤 다시 여세요"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{",
+      "status": 409,
+      "step": "멈춘 세션: 본문이 틀려도 409가 앞이다"
+    },
+    {
+      "body": {
+        "error": "멈춘 세션에서는 터미널을 열 수 없습니다. 이어서 작업(Ctrl-b r)한 뒤 다시 여세요"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"input\",\"data\":\"x\"}",
+      "status": 409,
+      "step": "멈춘 세션: 입력"
+    }
+  ],
+  "events": {
+    "streams": [
+      {
+        "frames": [
+          {
+            "id": "no-such",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=no-such",
+        "status": 200,
+        "step": "없는 세션: 묶음 통로"
+      },
+      {
+        "frames": [
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "message": "멈춘 세션에서는 터미널을 열 수 없습니다. 이어서 작업(Ctrl-b r)한 뒤 다시 여세요",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "no-such",
+            "message": {
+              "kind": "status",
+              "message": "세션을 찾을 수 없습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=<s>,no-such",
+        "status": 200,
+        "step": "멈춘 세션: 묶음 통로는 그 id만 닫힘"
+      }
+    ]
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/no-such/terminal",
+      "status": 403,
+      "step": "구독"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/no-such/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 403,
+      "step": "닫기"
+    },
+    {
+      "body": {
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/no-such/terminal",
+      "sent": "{",
+      "status": 403,
+      "step": "본문이 틀려도 403이 앞이다"
+    }
+  ],
+  "events": {
+    "streams": [
+      {
+        "frames": [
+          {
+            "id": "a",
+            "message": {
+              "kind": "status",
+              "message": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "b",
+            "message": {
+              "kind": "status",
+              "message": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=a,b",
+        "status": 200,
+        "step": "묶음 통로: id마다 닫힘 조각"
+      }
+    ]
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}
