@@ -96,8 +96,8 @@ impl World {
             }
         }
         let claude = bin.join("claude");
-        std::fs::write(&claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\nexit 0\n").unwrap();
-        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // 가짜 docker와 달리 아래에서 기다리지 않던 자리다(#1590)
+        common::write_executable(&claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\nexit 0\n");
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let http_port = listener.local_addr().unwrap().port();
         let status = Arc::new(AtomicU16::new(200));
