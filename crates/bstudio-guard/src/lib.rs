@@ -34,7 +34,6 @@ pub mod import_graph;
 pub mod js;
 pub mod js_json;
 pub mod js_locale;
-pub mod json_summary;
 pub mod load_check;
 pub mod load_runner;
 pub mod model_router;

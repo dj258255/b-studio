@@ -4146,7 +4146,7 @@ export function evaluateRequirement(
  * 문서 체크포인트가 맨 앞에 놓여도 "그 실행이 찍힌 sha"를 비교하는 기준은 옮겨 가지 않아야 한다.
  * `Workflow-Verify: light` 체크포인트는 코드를 바꾸고 테스트를 안 돌렸으므로 건너뛰지 않는다(근거가 닫히는 게 맞다).
  * 체크포인트가 전부 문서 체크포인트면 가장 오래된 것을 쓴다 — 그 위에 문서 체크포인트가 더 쌓여도 기준이 움직이지 않는다.
- * 근거를 찍는 쪽(runSessionTests·collectGateTestReports)과 비교하는 쪽(요구사항 상태·올리기 전 점검)이 모두 이 함수를 쓴다.
+ * 근거를 찍는 쪽(collectGateTestReports)과 비교하는 쪽(요구사항 상태·올리기 전 점검)이 모두 이 함수를 쓴다.
  * 입력은 최신순(session.snapshot.checkpoints의 순서)이다.
  *
  * 건너뛰는 것은 문서 체크포인트 전부가 아니라, **b-studio가 직접 쓰는 요구사항 기록**(EVIDENCE_NEUTRAL_FILES)만 바꾼 것뿐이다.
@@ -4462,9 +4462,8 @@ export async function clearRequirementManualVerification(id: string, requirement
 
 // ---------------------------------------------------------------------------
 // "문서" 탭(ADR-094): 세션 작업 복사본의 docs/**/*.md·README.md·CHANGELOG.md·CONTRIBUTING.md를 보여 주고,
-// 그 자리에서 고쳐 쓰거나(저장 즉시 작업 복사본에 반영 — 다음 체크포인트·PR에 그대로 실린다) 템플릿으로 새 문서를
-// 만든다. "색인 갱신"은 docs/README.md의 관리 구간(DOCS_INDEX_START~END)만 다시 만들고, 그 밖의 손으로 쓴 글은
-// 그대로 둔다(packages/agent/src/docs.ts가 템플릿·색인을 만드는 순수 함수를 맡고, 여기는 파일 IO만 한다).
+// 그 자리에서 고쳐 쓴다(저장 즉시 작업 복사본에 반영 — 다음 체크포인트·PR에 그대로 실린다). 새 문서 템플릿·색인 갱신은
+// 웹 화면과 함께 쓸 곳이 없어 지웠다(#1560). packages/agent/src/docs.ts는 문서 요약(제목 뽑기)만 맡고, 여기는 파일 IO만 한다.
 // ---------------------------------------------------------------------------
 
 /** 문서로 보는 세션 작업 복사본 루트의 파일 이름(docs/ 밖에서는 이 세 개만) */

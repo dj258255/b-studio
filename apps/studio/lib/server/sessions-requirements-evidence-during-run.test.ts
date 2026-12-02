@@ -81,7 +81,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { createSession, evidencePendingFilesCount, getSessionRequirements, getSessionTests, getSnapshot, stopSession, submissionReport } from './sessions';
+import { createSession, evidencePendingFilesCount, getSessionRequirements, getSnapshot, stopSession, submissionReport } from './sessions';
 
 let root: string;
 const saved = {
