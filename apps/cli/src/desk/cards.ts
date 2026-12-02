@@ -399,6 +399,14 @@ function gateRepeatWarning(item: DeskItem, width: number, theme: Theme): string 
   return compose([{ text: `⚠ 같은 게이트 실패 ${repeat.count}번 연속`, color: 'yellow' }, SEP, { text: checks || '에이전트가 고치지 못하는 문제일 수 있음', color: 'muted' as const, flex: true }], width, theme);
 }
 
+/** 최근 체크포인트의 변경이 클 때의 한 줄(ADR-269). 알림만이다: 게이트·체크포인트는 그대로다. 파일 이름은 서버가 거른 글이어도 여기서 한 번 더 거른다 */
+function changeSizeWarning(item: DeskItem, width: number, theme: Theme): string {
+  const size = item.changeSize;
+  if (!size) return '';
+  const top = size.top ? cleanText(size.top).replace(/\s+/g, ' ').trim() : '';
+  return compose([{ text: '⚠ 최근 체크포인트의 변경이 큼', color: 'yellow' }, SEP, { text: `파일 ${size.files}개 · ${size.lines}줄${top ? ` · ${top}` : ''}`, color: 'muted' as const, flex: true }], width, theme);
+}
+
 /**
  * 같은 세션에서 모델이 바뀐 것을 보았을 때의 한 줄(#1439). 바뀐 뒤 캐시를 처음부터 다시 계산한다는 사실만 적는다 —
  * 한도에 얼마나 영향을 주는지는 재지 않았으므로 말하지 않는다
@@ -413,7 +421,7 @@ function modelChangeNotice(item: DeskItem, width: number, theme: Theme): string 
  * 그것도 없으면 모델이 바뀐 알림을 보인다(#1439)
  */
 function limitWarning(limits: DeskLimits | undefined, item: DeskItem, width: number, theme: Theme, now: number): string {
-  return subscriptionWarning(limits, width, theme, now) || gateRepeatWarning(item, width, theme) || tokenLimitWarning(item, width, theme) || modelChangeNotice(item, width, theme);
+  return subscriptionWarning(limits, width, theme, now) || gateRepeatWarning(item, width, theme) || tokenLimitWarning(item, width, theme) || changeSizeWarning(item, width, theme) || modelChangeNotice(item, width, theme);
 }
 
 /** 이 계정의 구독 한도(5시간·주간)가 80%를 넘었을 때만 한 줄 경고(#934) */

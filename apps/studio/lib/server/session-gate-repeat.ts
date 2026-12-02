@@ -76,7 +76,7 @@ function describeChecks(checks: readonly string[]): string {
 }
 
 /** CSI·OSC 이스케이프 시퀀스를 통째로 지운다(ESC 한 글자만 지우면 `[31m` 같은 꼬리가 남는다) */
-function stripEscapes(text: string): string {
+export function stripEscapes(text: string): string {
   return text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, '');
 }
 
