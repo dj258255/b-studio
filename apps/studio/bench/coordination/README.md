@@ -125,12 +125,6 @@ pnpm bench:coordination --backend openai
 # claude-code: 이 PC에 로그인된 구독 CLI (유료 API 없이 E1을 돌린다)
 pnpm bench:coordination --backend claude-code --model sonnet --tasks orders-list --strategies S0,S1 --repeats 1
 
-# claude-code 승격(H5): haiku로 시작해 게이트가 같은 실패 서명을 2번 내면 sonnet으로 올린다
-pnpm bench:coordination --backend claude-code --model haiku --escalate-to sonnet --tasks orders-list --strategies S0 --repeats 1
-
-# 계획-실행 분리(ADR-075, E8): opus가 계획을 한 번 쓰고, haiku가 그 계획을 붙여 실행한다
-pnpm bench:coordination --backend claude-code --model haiku --plan-model opus --execute-model haiku --tasks orders-list --strategies S0,S1 --repeats 3
-
 # 가볍게 확인(E5): 레인·통합 게이트가 서비스 재시작·준비·계약만 확인한다(테스트·화면·리뷰는 건너뜀)
 pnpm bench:coordination --backend claude-code --model sonnet --strategies S0 --verify light --tasks orders-list,order-detail,order-summary --repeats 3
 
@@ -169,16 +163,9 @@ pnpm bench:coordination --backend openai --tasks orders-list,independent --strat
 - `--tasks a,b`, `--strategies P0,S0,S1,S2,S3,S4,S5`, `--repeats N`(기본 3, `--dry`는 1), `--out <dir>`, `--force`
   - `--strategies`의 기본값은 `S0,S1`이고 P0는 넣어야 돕니다. `P0`는 `--backend claude-code`에서만 쓸 수 있습니다. `--dry`는 P0를 모릅니다(항상 `S0,S1`만 돕니다)
 - `--on-rate-limit stop|wait`(기본 `stop`), `--rate-limit-wait-minutes N`(기본 30)
-- `--context-clearing on|off`(기본 `off`) — 컨텍스트가 커지면 오래된 도구 결과를 묶어서 비웁니다(`B_STUDIO_CONTEXT_CLEARING=on`으로 넘어갑니다). `--backend openai`(API 루프)에서만 쓸 수 있습니다. 행의 `contextCleared`와 요약표의 "비운 도구 결과 중앙값"으로 몇 개를 비웠는지 봅니다
 - `--integration-checks`(기본 꺼짐) — 엮인 과제 3개의 **통합 게이트**에만, 과제 요청에 적힌 샘플 값이 web 화면에 보이는지 확인(`pageChecks.expectAllText`·`expectAnyText`)을 덧붙입니다(orders-list `김민수`·`이영희`·`박철수` 모두, order-detail `김민수`·`문 앞에 놓아 주세요` 모두, order-summary `45000`/`45,000` 중 하나). 인수 검사와 **같은 값을 같은 규칙(모두/하나라도)으로** 봅니다 — E4 첫 묶음에서 첫 값 하나만 보던 확인은 '김민수'만 보이는 화면을 통과시켰습니다. 필드 이름은 쓰지 않습니다. 이 값들은 인수 검사(`runAcceptance`)와 **같은 값**이라, 이 확인은 "통합 게이트가 인수 검사와 같은 신호를 보게 되면 S4 수리가 시작되는가"를 재는 것입니다([#124](https://github.com/dj258255/b-studio/issues/124), E2 H10). 각 실행 행에 `integrationChecks: true/false`를 남기고 `meta.json`에도 기록합니다. 레인 게이트는 그대로이고 통합 게이트만 바뀝니다(서버 안에서만 넘기는 `createTaskPlan.integrationChecks`)
 - `--verify full|light`(기본 `full`) — `light`(가볍게 확인)면 작업 분해의 **레인 실행과 통합 실행**(S4 수리 포함)에 `verify=light`를 넘겨, 게이트가 서비스 재시작·준비 판정·계약 비교만 하고 테스트·화면 확인·리뷰를 건너뜁니다. 전체 검증(E0~E4)과 가볍게 확인을 같은 과제·모델로 비교하는 E5용입니다. 각 실행 행에 `verify`, `meta.json`에 `verify`, 요약 맨 위 줄에 `검증 full` 또는 `검증 light(가볍게)`가 남습니다. 사람이 보낸 세션 메시지가 아니라 **서버 안에서만** 넘깁니다(HTTP 라우트는 받지 않음, `createTaskPlan.verify`). `P0`(그냥 Claude Code)는 b-studio 게이트를 쓰지 않으므로 light와 함께 주면 무시하고 경고 한 줄만 남깁니다
 - `--contracts human|model`(기본 `human`) — S2에서 레인 사이 계약을 누가 쓰는지 정합니다. `model`은 계획 모델에게 한 번 받아 씁니다(S2에서만, `--backend openai|claude-code`에서만). 위의 "레인 사이 계약" 절을 보세요
-- `--escalate-to <모델>` — claude-code 백엔드(계획 기본 또는 레인 중 하나)가 있을 때만. `--model`로 시작해 게이트가 **같은 실패 서명**을 `--escalate-after`번 내면 이 모델로 올린다(`B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL`). claude-code가 하나도 없는데 주면 시작 전에 오류를 낸다
-- `--escalate-after <n>` — 기본 2. `--escalate-to`와 함께 쓴다(`B_STUDIO_ESCALATE_AFTER`)
-- `--escalate-after-failures <n>` — 서명과 무관하게 게이트 실패가 N번이면 올린다(기본 없음). 서명이 매번 달라 승격 계기가 없는 실행(E4의 5회)을 재기 위한 규칙이다(`B_STUDIO_ESCALATE_AFTER_FAILURES`)
-- `--escalate-retry-budget <n>` — 기본 2. 승격한 뒤 게이트 재시도를 **새로** 주는 횟수다. 남은 횟수에 더하지 않고 "지금까지 시도한 수 + N"으로 상한을 다시 잡는다(E4에서 승격 뒤 한 번밖에 남지 않던 것을 겨냥). `0`이면 새 예산 없음 = 승격 규칙을 넣기 전과 같다(`B_STUDIO_ESCALATE_RETRY_BUDGET`)
-- `--plan-model <모델>`, `--execute-model <모델>` — 계획-실행 분리(ADR-075, "계획은 큰 모델, 실행은 작은 모델"). claude-code 백엔드(계획 기본 또는 레인 중 하나)가 있을 때만 쓸 수 있다(`--escalate-to`와 같은 제약 — 계획 호출 경로가 claude-code·api에만 있고, 벤치 openai는 실행마다 단일 모델 레지스트리라 계획 모델을 끼울 자리가 없다). `--plan-model`만 주면 계획은 그 모델이 쓰고 실행은 `--model`을 그대로 쓴다. 둘 다 서버 프로세스 환경 변수(`B_STUDIO_PLAN_MODEL`·`B_STUDIO_EXECUTE_MODEL`)로 넘어가 스튜디오 코드와 같은 경로(`planExecuteConfig`)를 탄다. 행마다 `planExecute: { plan?, execute? }`로 남고, `meta.json`에도 `planModel`·`executeModel`로, 요약 맨 위 줄에도 `계획-실행 분리: 계획 X → 실행 Y`로 남는다
-- `--plan-always` — 요청 복잡도와 무관하게 계획을 세운다(`B_STUDIO_PLAN_BRIEF=always`). 벤치 과제는 짧아 기본(auto)이면 `simple`로 분류돼 계획을 건너뛴다. 계획-실행 분리를 재려면 함께 준다
 - `--lane-backend <레인 그룹>=<백엔드>[:<모델>]` — 반복할 수 있습니다. 레인 그룹은 `api`·`web`(레인의 첫 쓰기 경로)입니다. 모르는 그룹·백엔드면 시작 전에 오류를 냅니다. 쓰는 CLI는 시작 전에 각각 로그인을 확인합니다. 요약표 "레인 백엔드" 열(예 `api:claude-code web:commandcode`)과 행의 레인별 `backend`·`model`로 남습니다. `--backend`는 계획 기본(통합 세션)으로 남습니다
   - 조율 전략(`S2`·`S3`·`S5`)에서 레인 조율 게시판(`post_note`·`read_notes`)은 `claude-code`·`codex`·`commandcode`·`opencode`·`gemini`·`openai` 모두 지원합니다. 이슈 [#428](https://github.com/dj258255/b-studio/issues/428)(E12) 전에는 `commandcode`·`opencode`·`gemini` 러너가 게시판을 실행기에 넘기지 않아 혼합 레인에서 도구 목록에 아예 오르지 않았습니다(모델이 `post_note`·`read_notes`를 0/9회 호출). 지금은 세 러너도 다른 러너와 같은 규칙으로 게시판을 받고, 지원 여부 판정은 `@b-studio/agent`의 `backendSupportsBoard` 한 곳에서만 합니다 — 지원하지 않는 백엔드로 `S2`·`S3`·`S5`를 돌리면 `assertCoordinationBackend`가 Docker·모델을 건드리기 전에 막습니다
 - `--prices <json 파일>` — 모델 이름 일부 → 단가 표(아래 형식). 있으면 행의 모델별 사용량(`metrics.usageByModel`)으로 `costUsd`(모델별 합)를 계산하고, 요약표의 "API 환산 비용($)" 열에 합계/중앙값(달러)을 냅니다. 단가가 없는 모델이 하나라도 있으면 비용 대신 `costNote: "단가 없음: <모델>"`을 남깁니다. **단가 값은 코드에 적지 않고 파일로만 받습니다**
@@ -244,12 +231,12 @@ pnpm bench:coordination --backend claude-code --model sonnet --strategies S0,S1 
 
 `--out`(기본 `~/.cache/b-studio/bench/coordination/<YYYYMMDD-HHmmss>`) 아래에 남깁니다.
 
-- `results.jsonl`: 실행 한 번이 한 줄입니다(계획·레인·통합 지표, 모델별 사용량 `metrics.usageByModel`, 수용 확인, 분류, 프록시 통계, 관측한 모델, 승격 결과, 계획-실행 분리 설정 `planExecute`, 추정 비용 `estimatedCostUsd`, `--prices`가 있으면 모델별 API 환산 비용 `costUsd` 또는 사유 `costNote`, 계약 `contracts`)
+- `results.jsonl`: 실행 한 번이 한 줄입니다(계획·레인·통합 지표, 모델별 사용량 `metrics.usageByModel`, 수용 확인, 분류, 프록시 통계, 관측한 모델, 승격 결과, 추정 비용 `estimatedCostUsd`, `--prices`가 있으면 모델별 API 환산 비용 `costUsd` 또는 사유 `costNote`, 계약 `contracts`)
 - `contracts/`: `--contracts model`일 때 모델이 쓴 계약 원문(`<과제>-r<반복>-<순번>.json`). 불일치 원인을 나중에 보려고 남깁니다.
 - `summary.md`: 백엔드·요청한 모델·관측한 모델·실행 수, 과제 × 전략 표, 전략별 실패 원인 표. 과제 × 전략 표에는 **성공 1건당 토큰**(입력+캐시읽기+캐시쓰기+출력 합 ÷ 성공 수, 성공 0이면 `—`), "승격 건수", "수리(시도/성공)"(S4가 통합 실패 뒤 모델 수리를 요청한 실행 수 / 수리 실행이 done으로 끝난 수), "API 환산 비용($)" 열이 있습니다.
-- `meta.json`: 시작·끝 시각, Docker 메모리, 백엔드, 요청한 모델, 관측한 모델, 과제·전략·반복, topology, 계약 출처(`contracts`), 승격 설정(`escalateTo`·`escalateAfter`·`escalateAfterFailures`·`escalateRetryBudget`), 계획-실행 분리 설정(`planModel`·`executeModel`), 단가 파일 경로(`pricesPath`), git 커밋, 동시성(`concurrency`, `--concurrency`를 안 줬으면 1).
+- `meta.json`: 시작·끝 시각, Docker 메모리, 백엔드, 요청한 모델, 관측한 모델, 과제·전략·반복, topology, 계약 출처(`contracts`), 단가 파일 경로(`pricesPath`), git 커밋, 동시성(`concurrency`, `--concurrency`를 안 줬으면 1).
 
-행의 `escalation`은 `{ to, after, afterFailures?, retryBudget, escalated, attempt? }`입니다. `to`·`after`·`afterFailures`·`retryBudget`는 설정값이고, `escalated`·`attempt`는 세션 기록의 `model_escalated` 이벤트에서 읽습니다(설정하지 않았으면 `escalated: false`).
+행의 `escalation`은 `{ escalated, attempt? }`입니다. 세션 기록의 `model_escalated` 이벤트에서 읽습니다(승격 설정 인자는 채팅 경로와 함께 지웠습니다. 옛 결과 행에는 `to`·`after`·`afterFailures`·`retryBudget`가 더 있습니다).
 
 원자료에는 레인·통합 세션마다의 탐색·실패 흔적도 남깁니다.
 

@@ -74,7 +74,7 @@ export function parseDesignBundlesTable(markdown: string): DesignBundle[] {
 
 /**
  * 설계 문서를 받을 때 쓰는 "조사"(읽기만) 모드 질문. 사람이 대화 입력창에 이 글을 채우고(읽기만 스위치와 함께)
- * 직접 보낸다 — 모델은 이 턴에서 파일을 바꾸지 않는다(plan-brief.ts가 계획 모델에 쓰는 것과 같은 "계획은 안내,
+ * 직접 보낸다 — 모델은 이 턴에서 파일을 바꾸지 않는다(옛 계획 요약이 계획 모델에 쓰던 것과 같은 "계획은 안내,
  * 구현은 따로"라는 경계). 답은 사람이 검토해 설계 문서로 저장한다.
  */
 export function buildDesignPipelineRequestPrompt(input: { title: string; requirementIds: readonly string[]; detail?: string }): string {

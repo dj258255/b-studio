@@ -685,11 +685,8 @@ export const CheckpointsSchema = z.object({
 });
 
 /**
- * 계획-실행 분리(ADR-075)에서 쓸 모델. 절이 없거나 필드를 생략하면 같은 이름의 환경 변수
- * (`B_STUDIO_PLAN_MODEL`·`B_STUDIO_EXECUTE_MODEL`)를 쓰고, 그것도 없으면 계획 호출 없이 지금과 같이 실행만 한다.
- * 값의 뜻은 세션 백엔드에 따라 다르다 — claude-code는 Claude Code에 넘기는 모델 이름(예: `opus`),
- * api는 모델 레지스트리 id다. 그 밖의 백엔드(codex·commandcode·opencode)는 아직 도구 없는 단발 호출 경로가 없어
- * (PR 리뷰·작업 계획과 같은 제약) 이 설정이 있어도 계획 호출을 하지 않는다.
+ * 모델 설정. `plan`·`execute`는 계획-실행 분리(ADR-075)의 모델이었다. 그 경로는 채팅 경로와 함께 지워 지금은 읽는 코드가 없고,
+ * 옛 studio.yaml이 검증을 통과하도록 필드만 남겼다. 지금 쓰는 것은 `review`(AI 리뷰)뿐이다.
  */
 export const ModelsSchema = z.object({
   /** 계획을 쓰는 모델(보통 크고 비싼 모델) */

@@ -833,7 +833,8 @@ impl<'a> Run<'a> {
                 Box::pin(async move {
                     let result = match Guarded(Box::pin(self.await_ready(name))).await {
                         Ok(result) => result,
-                        Err(panic) => Err(failure(format!("서비스 {name}의 준비 확인 중 내부 오류가 났습니다: {panic}"), None, true)),
+                        // 패닉은 샌드박스·도커 쪽 실패가 아니다: Node에서도 준비 확인에서 던진 일반 예외는 `SandboxError`가 아니라 플랫폼 표시가 없다(게이트가 에이전트 탓이 아니라고 읽지 않게, ADR-217)
+                        Err(panic) => Err(failure(format!("서비스 {name}의 준비 확인 중 내부 오류가 났습니다: {panic}"), None, false)),
                     };
                     if let Err(error) = &result {
                         self.give_up(name, error);

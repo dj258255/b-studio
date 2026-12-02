@@ -11,7 +11,6 @@ export type {
 export { apiKeyEnvName, clientForProfile } from './client-for-profile';
 export { keylessLocal } from './model-key';
 export { AnthropicModelClient, DEFAULT_MODEL, type AnthropicModelClientOptions, type Effort } from './anthropic-client';
-export { DEFAULT_SAME_SIGNATURE_TIMES, shouldEscalate, signatureSetKey, type EscalationPolicy } from './escalation';
 export {
   ClaudeCodeUsageTracker,
   CLAUDE_CODE_MODELS_UNSUPPORTED,
@@ -333,17 +332,6 @@ export {
   type SelfCheckMode,
   type ToolResultCache,
 } from './tool-output';
-export {
-  clearedToolResultNote,
-  clearOldToolResults,
-  CLEARED_TOOL_RESULT_PREFIX,
-  contextClearingFromEnv,
-  DEFAULT_CONTEXT_CLEARING,
-  isClearedToolResult,
-  resolveContextClearing,
-  type ClearToolResults,
-  type ContextClearingPolicy,
-} from './context-clearing';
 export { DEFAULT_DENIED_COMMANDS, checkToolPolicy, isProtectedPath, isWithinScope, type ApprovalRequest, type ExecutionPolicy, type PolicyDecision } from './policy';
 export {
   COVERAGE_GAP_PREFIX,
@@ -399,19 +387,7 @@ export {
   type RoutingDecision,
 } from './model-router';
 export { createProviderClient, GoogleModelClient, OpenAICompatibleModelClient } from './provider-clients';
-export { CLI_TIERS, higherCliTier, nextCliTier, routeCliTier, tierLabel, type CliRouteDecision, type CliRouteRequest, type CliTier } from './cli-router';
-export {
-  appendPlanToRequest,
-  buildPlanBriefSystem,
-  PLAN_BRIEF_MAX_CHARS,
-  PLAN_BRIEF_MAX_WORDS_LONG,
-  PLAN_BRIEF_MAX_WORDS_SHORT,
-  planWordLimit,
-  PlanBriefError,
-  requestPlanBrief,
-  shouldPlanBrief,
-  type PlanBrief,
-} from './plan-brief';
+export { routeCliTier, type CliRouteDecision, type CliRouteRequest, type CliTier } from './cli-router';
 export {
   buildPrReviewComment,
   buildPrReviewExternalContext,
@@ -497,7 +473,6 @@ export {
   lintRequirement,
   ManualStepItemSchema,
   ManualVerificationSchema,
-  MANUAL_STEPS_GUIDE_MAX_CHARS,
   matrixVerificationBadge,
   MAX_ASSUMPTIONS,
   MAX_CLARIFYING_QUESTIONS,
@@ -522,7 +497,6 @@ export {
   REQUIREMENT_MENTION_PATTERN,
   REQUIREMENT_PRIORITIES,
   REQUIREMENTS_FILE,
-  REQUIREMENTS_GUIDE_MAX_CHARS,
   requirementContentDrifted,
   RequirementSchema,
   requestQuestionRecommendations,
@@ -542,8 +516,6 @@ export {
   serializeRequirementsMarkdown,
   summarizeCoverage,
   summarizeJsonPreview,
-  summarizeManualStepsForGuide,
-  summarizeRequirementsForGuide,
   textSimilarity,
   TraceSchema,
   verifySpecQuote,
@@ -583,7 +555,6 @@ export {
   type Trace,
   type TraceabilityMatrix,
 } from './requirements';
-export { loadProjectGuide, type ProjectGuide } from './project-guide';
 export {
   adrFilePath,
   appendExperimentEntry,

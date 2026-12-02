@@ -1,11 +1,10 @@
 import type { LoadedProject } from '@b-studio/spec';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { StudioError } from './errors';
 import {
   allowedBackends,
   annotateAllMustHavesPrefill,
   annotateWithIssue,
-  apiEscalation,
   assertBackendReady,
   assertResumableBackend,
   buildChecklistAddendum,
@@ -15,16 +14,10 @@ import {
   buildMatrixTestRunRows,
   buildRequirementTestRunEvidence,
   gateReportNotFoundEntry,
-  claudeCodeAutoEscalation,
-  claudeCodeEscalation,
   cliModelOverride,
-  nextAutoTier,
   parseIssueInput,
   parseIssueList,
-  planBriefBackend,
-  planExecuteConfig,
   reviewerChoice,
-  planKindForBackend,
   resolveSessionBackend,
   selfCheckMode,
   sessionBackend,
@@ -328,16 +321,6 @@ describe('세션 백엔드', () => {
     expect(sessionBackend({ mode: 'api', backend: 'codex' })).toBe('codex');
   });
 
-  it('백엔드마다 자기 실행 방식으로 가고, 데모만 실행 방식이 없다(대본 경로)', () => {
-    expect(planKindForBackend('api')).toBe('model');
-    expect(planKindForBackend('claude-code')).toBe('claude-code');
-    expect(planKindForBackend('codex')).toBe('codex');
-    expect(planKindForBackend('commandcode')).toBe('commandcode');
-    expect(planKindForBackend('opencode')).toBe('opencode');
-    // demo는 준비된 대본이라 표에 없다 → planRun이 데모 시나리오 경로로 처리한다
-    expect(planKindForBackend('demo')).toBeUndefined();
-  });
-
   it('CLI 백엔드는 세션을 만들기 전에 로그인을 확인하고, 실패하면 이유와 함께 거부한다', async () => {
     const ready = {
       claudeCode: async () => ({ ok: true as const }),
@@ -394,26 +377,6 @@ describe('세션 백엔드 확정은 두 번 불러도 같다', () => {
   });
 });
 
-describe('계획-실행 분리(ADR-075) 설정', () => {
-  const fakeProject = (models?: { plan?: string; execute?: string }): LoadedProject => ({ spec: { name: 'orders', models } }) as unknown as LoadedProject;
-
-  it('studio.yaml의 models가 같은 이름의 환경 변수보다 우선한다', () => {
-    const env = { B_STUDIO_PLAN_MODEL: 'env-plan', B_STUDIO_EXECUTE_MODEL: 'env-execute' };
-    expect(planExecuteConfig(fakeProject({ plan: 'yaml-plan', execute: 'yaml-execute' }), env)).toEqual({ plan: 'yaml-plan', execute: 'yaml-execute' });
-  });
-
-  it('studio.yaml에 없으면 환경 변수를 쓴다', () => {
-    const env = { B_STUDIO_PLAN_MODEL: 'env-plan', B_STUDIO_EXECUTE_MODEL: 'env-execute' };
-    expect(planExecuteConfig(fakeProject(), env)).toEqual({ plan: 'env-plan', execute: 'env-execute' });
-    expect(planExecuteConfig(fakeProject(), { ...env, B_STUDIO_PLAN_BRIEF: 'always' })).toEqual({ plan: 'env-plan', execute: 'env-execute', always: true });
-    expect(() => planExecuteConfig(fakeProject(), { ...env, B_STUDIO_PLAN_BRIEF: 'sometimes' })).toThrow(/auto 또는 always/);
-  });
-
-  it('둘 다 없으면 빈 객체를 돌려준다(계획 호출을 하지 않는, 지금과 같은 동작)', () => {
-    expect(planExecuteConfig(fakeProject(), {})).toEqual({});
-  });
-});
-
 describe('AI 리뷰 모델 고르기(#1452)', () => {
   const fakeProject = (models?: { review?: string }): LoadedProject => ({ spec: { name: 'orders', models } }) as unknown as LoadedProject;
 
@@ -442,85 +405,6 @@ describe('AI 리뷰 모델 고르기(#1452)', () => {
   });
 });
 
-describe('모델 승격의 기본 대상(ADR-075: 계획 모델로 올린다)', () => {
-  afterEach(() => {
-    delete process.env.B_STUDIO_MODEL_REGISTRY;
-  });
-
-  it('로컬 Claude 모드: 명시적 승격 대상(B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL)이 있으면 그것을 쓴다', () => {
-    const env = { B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL: 'opus' };
-    expect(claudeCodeEscalation('sonnet', env)?.to).toBe('opus');
-  });
-
-  it('로컬 Claude 모드: 명시적 승격 대상이 없으면 계획 모델로 올린다', () => {
-    expect(claudeCodeEscalation('opus', {})?.to).toBe('opus');
-  });
-
-  it('로컬 Claude 모드: 계획 모델도 없으면 승격하지 않는다(지금과 같은 동작)', () => {
-    expect(claudeCodeEscalation(undefined, {})).toBeUndefined();
-  });
-
-  it('API 모드: 명시적 승격 대상(B_STUDIO_ESCALATE_MODEL_ID)이 있으면 그것을 쓴다', () => {
-    const env = { B_STUDIO_ESCALATE_MODEL_ID: 'anthropic-default' };
-    expect(apiEscalation('other-plan-id', env)?.to).toBe('Claude 기본 모델');
-  });
-
-  it('API 모드: 명시적 승격 대상이 없으면 계획 모델 id로 올린다', () => {
-    expect(apiEscalation('anthropic-default', {})?.to).toBe('Claude 기본 모델');
-  });
-
-  it('API 모드: 계획 모델도 없으면 승격하지 않는다(지금과 같은 동작)', () => {
-    expect(apiEscalation(undefined, {})).toBeUndefined();
-  });
-
-  it('로컬 Claude 모드: 사람이 대화에서 이미 승격 대상과 같은 모델을 실행 모델로 골랐으면 승격하지 않는다(no-op)', () => {
-    const env = { B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL: 'opus' };
-    expect(claudeCodeEscalation('sonnet', env, 'opus')).toBeUndefined();
-    // 다른 모델을 골랐으면 그대로 승격한다
-    expect(claudeCodeEscalation('sonnet', env, 'haiku')?.to).toBe('opus');
-    // 아무것도 고르지 않았으면(undefined) 지금과 같이 승격한다
-    expect(claudeCodeEscalation('sonnet', env, undefined)?.to).toBe('opus');
-  });
-
-  it('API 모드: 사람이 대화에서 이미 승격 대상과 같은 모델을 실행 모델로 골랐으면 승격하지 않는다(no-op)', () => {
-    const env = { B_STUDIO_ESCALATE_MODEL_ID: 'anthropic-default' };
-    expect(apiEscalation('other-plan-id', env, 'anthropic-default')).toBeUndefined();
-    expect(apiEscalation('other-plan-id', env, 'other-model')?.to).toBe('Claude 기본 모델');
-  });
-});
-
-describe('claude-code 자동 모델 선택(ADR-091)', () => {
-  it('승격은 고른 단계의 바로 위 단계다(haiku→sonnet, sonnet→opus)', () => {
-    expect(claudeCodeAutoEscalation('haiku')?.to).toBe('sonnet');
-    expect(claudeCodeAutoEscalation('sonnet')?.to).toBe('opus');
-  });
-
-  it('이미 opus(최고 단계)면 더 올릴 곳이 없어 승격하지 않는다', () => {
-    expect(claudeCodeAutoEscalation('opus')).toBeUndefined();
-  });
-
-  it('stickiness: 검증을 통과한(done) 만들기 요청만 기억하고, 승격 없이 끝났으면 고른 단계를 그대로 기억한다', () => {
-    const route = { tier: 'sonnet', reason: 'x', complexity: 'simple', risk: 'normal', stuckTo: false } as const;
-    expect(nextAutoTier(undefined, route, { intent: 'build', status: 'done', escalated: false })).toBe('sonnet');
-  });
-
-  it('stickiness: 승격이 일어났으면(게이트 반복 실패) 올라간 단계를 기억한다', () => {
-    const route = { tier: 'sonnet', reason: 'x', complexity: 'simple', risk: 'normal', stuckTo: false } as const;
-    expect(nextAutoTier(undefined, route, { intent: 'build', status: 'done', escalated: true })).toBe('opus');
-  });
-
-  it('stickiness: 이미 더 높은 단계를 기억하고 있으면 내리지 않는다', () => {
-    const route = { tier: 'sonnet', reason: 'x', complexity: 'simple', risk: 'normal', stuckTo: false } as const;
-    expect(nextAutoTier('opus', route, { intent: 'build', status: 'done', escalated: false })).toBe('opus');
-  });
-
-  it('stickiness: 질문(ask)이나 실패한 시도는 기억하지 않는다(구현 품질의 증거가 아니다)', () => {
-    const route = { tier: 'opus', reason: 'x', complexity: 'complex', risk: 'high', stuckTo: false } as const;
-    expect(nextAutoTier('haiku', route, { intent: 'ask', status: 'done', escalated: false })).toBe('haiku');
-    expect(nextAutoTier('haiku', route, { intent: 'build', status: 'failed', escalated: false })).toBe('haiku');
-  });
-});
-
 describe('cliModelOverride(CLI 러너에 넘길 모델)', () => {
   it('대화에서 고른 모델(별칭·id)을 그대로 넘긴다', () => {
     expect(cliModelOverride('opus')).toBe('opus');
@@ -545,16 +429,6 @@ describe('자가 확인 범위(B_STUDIO_SELF_CHECK)', () => {
   it('모르는 값은 조용히 full로 떨어뜨리지 않고 설정 오류로 알린다', () => {
     expect(() => selfCheckMode({ B_STUDIO_SELF_CHECK: 'LEAN' })).toThrow(StudioError);
     expect(() => selfCheckMode({ B_STUDIO_SELF_CHECK: 'on' })).toThrow(/full 또는 lean/);
-  });
-});
-
-describe('planBriefBackend', () => {
-  it('계획 호출은 api·claude-code 세션에서만 하고, 데모(대본)·다른 백엔드는 건너뛴다', () => {
-    expect(planBriefBackend('api')).toBe('api');
-    expect(planBriefBackend('claude-code')).toBe('claude-code');
-    expect(planBriefBackend('demo')).toBeUndefined();
-    expect(planBriefBackend('codex')).toBeUndefined();
-    expect(planBriefBackend('opencode')).toBeUndefined();
   });
 });
 

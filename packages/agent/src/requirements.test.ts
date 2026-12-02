@@ -43,7 +43,6 @@ import {
   RecommendationReplySchema,
   requestQuestionRecommendations,
   requirementContentDrifted,
-  REQUIREMENTS_GUIDE_MAX_CHARS,
   RequirementsError,
   requirementConfidence,
   requirementIsReady,
@@ -57,8 +56,6 @@ import {
   serializeRequirementsMarkdown,
   summarizeCoverage,
   summarizeJsonPreview,
-  summarizeManualStepsForGuide,
-  summarizeRequirementsForGuide,
   verifySpecQuote,
   type DocEvidence,
   type GateCheckResult,
@@ -413,30 +410,6 @@ describe('summarizeCoverage', () => {
   it('must가 모두 검증됐으면 mustGapText가 없다', () => {
     const coverage = summarizeCoverage([sample], { R1: '검증됨' });
     expect(coverage.mustGapText).toBeUndefined();
-  });
-});
-
-describe('summarizeRequirementsForGuide', () => {
-  it('must/should만 담고 could는 뺀다', () => {
-    const requirements: Requirement[] = [sample, { ...sample, id: 'R2', priority: 'could', title: '보너스' }];
-    const guide = summarizeRequirementsForGuide(requirements);
-    expect(guide).toContain('R1');
-    expect(guide).not.toContain('보너스');
-  });
-
-  it('상한을 넘지 않는다', () => {
-    const requirements: Requirement[] = Array.from({ length: 200 }, (_, index) => ({
-      ...sample,
-      id: `R${index + 1}`,
-      title: `요구사항 제목이 꽤 길게 반복되는 문장 ${index + 1}`,
-    }));
-    const guide = summarizeRequirementsForGuide(requirements);
-    expect(guide.length).toBeLessThanOrEqual(REQUIREMENTS_GUIDE_MAX_CHARS);
-    expect(guide).toContain('개 생략');
-  });
-
-  it('요구사항이 없으면 빈 문자열', () => {
-    expect(summarizeRequirementsForGuide([])).toBe('');
   });
 });
 
@@ -1457,18 +1430,6 @@ describe('isManualStepText / partitionManualSteps — 사람이 할 일 가드(A
   it('모델이 이미 manualSteps에 낸 항목은 그대로 유지하면서(중복 없이) 이어 붙인다', () => {
     const { manualSteps } = partitionManualSteps([{ ...withEars, id: 'R2' }], ['기존 사람이 할 일']);
     expect(manualSteps).toEqual(['기존 사람이 할 일']);
-  });
-});
-
-describe('summarizeManualStepsForGuide', () => {
-  it('비어 있으면 빈 문자열', () => {
-    expect(summarizeManualStepsForGuide([])).toBe('');
-  });
-
-  it('에이전트에게 절대 하지 말라고 못박는 안내를 만든다', () => {
-    const guide = summarizeManualStepsForGuide(['private 저장소 생성']);
-    expect(guide).toContain('절대 하지 않는다');
-    expect(guide).toContain('private 저장소 생성');
   });
 });
 

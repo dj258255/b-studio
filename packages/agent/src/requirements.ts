@@ -961,33 +961,6 @@ export function summarizeCoverage(requirements: readonly Requirement[], statusBy
 }
 
 // ---------------------------------------------------------------------------
-// 에이전트 인지(ADR-077 project-guide.ts가 붙이는 절): 요구사항 요약
-// ---------------------------------------------------------------------------
-
-/** project-guide.ts가 docs/requirements.md 요약에 쓰는 글자 수 상한 */
-export const REQUIREMENTS_GUIDE_MAX_CHARS = 1_500;
-
-/**
- * 요구사항 목록을 모델이 매 실행마다 참고할 수 있는 짧은 목록으로 줄인다: id·제목·우선순위만, must/should만(could는 뺀다).
- * 상한을 넘으면 앞에서부터 채우고 "…외 N개 생략"으로 마무리한다 — project-guide.ts의 AGENTS.md 자르기와 같은 태도다.
- */
-export function summarizeRequirementsForGuide(requirements: readonly Requirement[], maxChars: number = REQUIREMENTS_GUIDE_MAX_CHARS): string {
-  return native.reqCoreSummarizeRequirementsForGuide(encodeNative(requirements), maxChars);
-}
-
-/** project-guide.ts가 "사람이 할 일" 안내에 쓰는 글자 수 상한 */
-export const MANUAL_STEPS_GUIDE_MAX_CHARS = 800;
-
-/**
- * "## 사람이 할 일" 목록을 모델이 매 실행마다 참고할 금지 안내로 줄인다. 이 목록은 요구사항이 아니므로
- * summarizeRequirementsForGuide와 별개로 만든다 — 에이전트가 저장소 권한·협업자·공개 범위를 바꾸거나 이메일로
- * 제출하는 절차를 요구사항으로 착각해 시도하지 않도록, 매 실행마다 "절대 하지 마라"는 문장으로 못박는다.
- */
-export function summarizeManualStepsForGuide(manualSteps: readonly string[], maxChars: number = MANUAL_STEPS_GUIDE_MAX_CHARS): string {
-  return native.reqCoreSummarizeManualStepsForGuide([...manualSteps], maxChars);
-}
-
-// ---------------------------------------------------------------------------
 // 대화 입력창 채우기(chat-draft-context.tsx가 채우고, 절대 자동으로 보내지 않는다)
 // ---------------------------------------------------------------------------
 

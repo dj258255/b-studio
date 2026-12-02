@@ -106,21 +106,13 @@ describe('serializeArgv ↔ parseArgs 왕복', () => {
       model: 'sonnet',
       onRateLimit: 'wait',
       rateLimitWaitMinutes: 15,
-      contextClearing: 'on',
       topology: 'star',
       integrationChecks: true,
       verify: 'light',
       selfCheck: 'lean',
       contracts: 'model',
-      escalateTo: 'opus',
-      escalateAfter: 2,
-      escalateAfterFailures: 3,
-      escalateRetryBudget: 1,
       laneBackends: ['api=claude-code:sonnet', 'web=commandcode'],
       prices: '/tmp/prices.json',
-      planModel: 'opus',
-      executeModel: 'haiku',
-      planAlways: true,
       handoffTests: 'conflict',
       protectHandoff: true,
     };
@@ -164,7 +156,7 @@ describe('buildChildArgv', () => {
 describe('synthesizeCrashRow', () => {
   it('order·과제·전략을 담아 실패 행을 만든다(자식이 결과를 못 남겨도 실험에서 그 자리를 잃지 않는다)', () => {
     const unit = { order: 7, repeat: 1, task: summary!, strategy: 'S0' as const };
-    const row = synthesizeCrashRow(unit, 'claude-code', 'sonnet', { after: 2, retryBudget: 2 }, '종료 코드 1');
+    const row = synthesizeCrashRow(unit, 'claude-code', 'sonnet', '종료 코드 1');
     expect(row.order).toBe(7);
     expect(row.taskId).toBe('order-summary');
     expect(row.strategy).toBe('S0');
@@ -178,7 +170,7 @@ describe('synthesizeCrashRow', () => {
 
   it('테스트를 건넨 실행의 대체 행에는 조건을 남기고 센 값은 모두 unknown으로 둔다(0으로 적지 않는다)', () => {
     const unit = { order: 7, repeat: 1, task: orders!, strategy: 'S0' as const };
-    const row = synthesizeCrashRow(unit, 'claude-code', 'sonnet', { after: 2, retryBudget: 2 }, '종료 코드 1', { variant: 'conflict', protect: true });
+    const row = synthesizeCrashRow(unit, 'claude-code', 'sonnet', '종료 코드 1', { variant: 'conflict', protect: true });
     expect(row.handoff).toEqual({
       variant: 'conflict',
       protected: true,
@@ -193,7 +185,7 @@ describe('synthesizeCrashRow', () => {
 
 describe('readChildRow', () => {
   let childOut: string;
-  const fakeOptions = { backend: 'claude-code', requestedModel: 'sonnet', escalation: { after: 2, retryBudget: 2 } } as unknown as RunConcurrentOptions;
+  const fakeOptions = { backend: 'claude-code', requestedModel: 'sonnet' } as unknown as RunConcurrentOptions;
 
   beforeEach(async () => {
     childOut = await mkdtemp(path.join(tmpdir(), 'b-studio-concurrent-run-test-'));
