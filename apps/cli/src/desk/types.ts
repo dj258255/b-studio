@@ -69,6 +69,10 @@ export interface DeskItem {
    * 세션·사람 토큰 한도에 대한 사용 비율(#1427). percent가 없으면 사용량을 읽지 못한 것(모름)이다. 한도가 없거나 옛 서버면 없다
    */
   tokenLimit?: { kind: 'session' | 'user'; limit: number; used?: number; percent?: number };
+  /**
+   * 같은 게이트 실패가 연속으로 되풀이되어 사람에게 알린 상태(#1568). checks는 실패한 검사 이름(서버가 거른 글). 없으면 되풀이가 아니거나 옛 서버다
+   */
+  gateRepeat?: { count: number; checks: string };
 }
 
 export interface DeskNow {
