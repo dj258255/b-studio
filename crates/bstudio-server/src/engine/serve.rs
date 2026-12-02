@@ -31,8 +31,10 @@ use tokio::time::{interval_at, Instant, Interval, MissedTickBehavior};
 use super::cleanup::{self, CleanupConfig};
 use super::sandbox_boot::BootOptions;
 use super::sandbox_create::{process_env, SandboxConfig};
-use super::shutdown::{shutdown_cleanup, Shutdown, ShutdownSession};
-use super::{create, mutate};
+use super::shutdown::{close_gateways, dispose_terminals, shutdown_cleanup, Shutdown, ShutdownSession};
+use super::terminal_core::TerminalCore;
+use super::terminal_gateway::SessionGateways;
+use super::{create, mutate, terminal_route};
 use super::{to_json, Cleanup, Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
 use crate::auth::{self, Env};
 use crate::routes::has_body;
@@ -105,6 +107,12 @@ pub struct EngineApp {
     stop_panic_used: AtomicBool,
     /// 멈추기가 "켜기가 끝난 뒤 한 번 더 내리기"를 맡긴 샌드박스(번호, 세션 id, 샌드박스 id). 표 밖에 둔다: 세션이 멈췄거나 지워져도 종료 정리가 이 샌드박스를 내린다(ADR-266)
     pending_down: Arc<Mutex<Vec<(u64, String, String)>>>,
+    /// 세션 터미널 상태(재생 버퍼·구독자·열린 PTY, ADR-273). 라우트(ADR-278)가 구독·입력·크기·닫기에 쓴다. 열기는 아직 잇지 않았다
+    terminals: TerminalCore,
+    /// 세션마다 하나인 관문(훅·도구 서버) 표(ADR-275). 열기를 잇는 조각이 쓴다. 종료 때 모두 닫는다
+    gateways: SessionGateways,
+    /// 터미널 구독 연결마다 쌓아 둘 수 있는 조각 수(ADR-278)
+    terminal_queue: usize,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -141,12 +149,18 @@ enum Route<'a> {
     Boot(&'a str),
     /// `POST /api/sessions`(세션 만들기, ADR-258): 거절하는 갈래만 답하고 만들기가 시작될 자리에서 501
     Create,
+    /// `GET /api/sessions/:id/terminal`(세션 터미널 구독, ADR-278)
+    TerminalRead(&'a str),
+    /// `POST /api/sessions/:id/terminal`(열기·입력·크기·닫기, ADR-278): 열기의 성공 길은 501
+    TerminalWrite(&'a str),
+    /// `GET /api/terminals/stream`(터미널 묶음 구독, ADR-278)
+    TerminalStream,
     Other,
 }
 
 /// 세션 id로 받는 글자. Node의 라우터는 구간을 퍼센트 디코드해 `[id]`로 넘기고 `new URL`이 점 구간을 정규화한다.
 /// 퍼센트·역슬래시·점 구간이 없는 안전한 글자만 받으면 Node가 넘기는 id와 원문이 같다. 그 밖은 같은 id라고 확신할 수 없어 받지 않는다(여는 쪽이라 좁게 맞춘다)
-fn plain_id(segment: &str) -> bool {
+pub(super) fn plain_id(segment: &str) -> bool {
     !segment.is_empty() && !segment.bytes().all(|b| b == b'.') && segment.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
 }
 
@@ -156,6 +170,7 @@ fn classify<'a>(method: &Method, path: &'a str) -> Route<'a> {
             (&Method::GET, "/api/health") => Route::Health,
             (&Method::GET, "/api/sessions") => Route::List,
             (&Method::POST, "/api/sessions") => Route::Create,
+            (&Method::GET, "/api/terminals/stream") => Route::TerminalStream,
             _ => Route::Other,
         };
     };
@@ -166,6 +181,8 @@ fn classify<'a>(method: &Method, path: &'a str) -> Route<'a> {
         (&Method::DELETE, None) if plain_id(rest) => Route::Stop(rest),
         (&Method::POST, Some((id, "delete"))) if plain_id(id) => Route::Delete(id),
         (&Method::POST, Some((id, "boot"))) if plain_id(id) => Route::Boot(id),
+        (&Method::GET, Some((id, "terminal"))) if plain_id(id) => Route::TerminalRead(id),
+        (&Method::POST, Some((id, "terminal"))) if plain_id(id) => Route::TerminalWrite(id),
         _ => Route::Other,
     }
 }
@@ -251,7 +268,34 @@ impl EngineApp {
             stop_panic: None,
             stop_panic_used: AtomicBool::new(false),
             pending_down: Arc::default(),
+            terminals: TerminalCore::default(),
+            gateways: SessionGateways::new(),
+            terminal_queue: super::terminal_route::STREAM_QUEUE,
         }
+    }
+
+    /// 시험용: 터미널 구독 연결마다 쌓아 둘 수 있는 조각 수(넘으면 그 연결을 끊는다)
+    pub fn with_terminal_queue(mut self, limit: usize) -> Self {
+        self.terminal_queue = limit;
+        self
+    }
+
+    /// 세션 터미널 상태. 시험이 가짜 터미널을 여는 데도 쓴다
+    pub fn terminals(&self) -> &TerminalCore {
+        &self.terminals
+    }
+
+    /// 세션 관문 표
+    pub fn gateways(&self) -> &SessionGateways {
+        &self.gateways
+    }
+
+    pub(super) fn terminal_queue(&self) -> usize {
+        self.terminal_queue
+    }
+
+    pub(super) fn ping_every(&self) -> Duration {
+        self.ping_every
     }
 
     /// 시험용: 연결을 열어 두는 동안 주석 줄을 보내는 간격
@@ -418,6 +462,8 @@ impl EngineApp {
     ///  3. 지금 상태를 저장 파일에 **동기로** 쓴다(`flushSync(persistState)`). 상태를 `stopped`로 바꾸지 않는다: 켜는 중이었으면 `starting`이 남아 다음 시작의 복구가 컨테이너를 치운다.
     /// 한 번만 한다(두 번째 신호는 아무것도 하지 않는다). 아직 한 번도 세션을 만들지 않았으면 할 일이 없다
     pub fn shutdown(&self) {
+        // 열린 PTY를 모두 닫는다(샌드박스 정리보다 앞이고 표나 세션이 없어도 한다: 터미널은 세션 표와 따로 산다). 이 뒤의 열기는 거절한다. 관문은 `close_gateways`가 닫는다
+        dispose_terminals(&self.terminals);
         let Some(shared) = self.table() else { return };
         let mut sessions: Vec<ShutdownSession> = Vec::new();
         let mut boots: Vec<Option<std::sync::Arc<super::boot_run::LiveBoot>>> = Vec::new();
@@ -465,6 +511,11 @@ impl EngineApp {
                 eprintln!("[b-studio] 종료할 때 세션을 정리하지 못했습니다 {}: {reason}", session.session_id);
             }
         }
+    }
+
+    /// 서버가 종료 신호를 받았을 때 세션 관문을 모두 닫는다(`shutdown` 뒤에 부른다, 기다린다). 이 뒤의 관문 시작은 거절한다. 닫은 개수를 돌려준다
+    pub async fn close_gateways(&self) -> usize {
+        close_gateways(&self.gateways).await
     }
 
     /// 지금까지 저장 폴더를 읽어 복구한 횟수(시험용). 첫 세션 요청 때 한 번만이어야 한다
@@ -515,7 +566,7 @@ impl EngineApp {
         // 읽기 라우트는 GET뿐이고 본문이 있을 수 있는 요청은 받지 않는다(Node는 GET 본문을 읽지 않아 연결을 다르게 다룬다).
         // 바꾸는 라우트는 본문을 상한까지 읽는다(Node도 본문을 쓰지 않는 DELETE·POST에서 읽는다)
         let route = match classify(method, uri.path()) {
-            Route::Health | Route::List | Route::Snapshot(_) | Route::Events(_) if has_body(headers) => Route::Other,
+            Route::Health | Route::List | Route::Snapshot(_) | Route::Events(_) | Route::TerminalRead(_) | Route::TerminalStream if has_body(headers) => Route::Other,
             route => route,
         };
         match route {
@@ -575,6 +626,28 @@ impl EngineApp {
                 };
                 create::handle(self, headers, body, user).await
             }
+            Route::TerminalRead(_) | Route::TerminalStream => {
+                let user = match Self::open_for(&access) {
+                    Ok(user) => user,
+                    Err(response) => return response,
+                };
+                match route {
+                    Route::TerminalRead(id) => terminal_route::read_one(self, user, id, headers).await,
+                    _ => terminal_route::read_many(self, user, uri, headers).await,
+                }
+            }
+            Route::TerminalWrite(id) => {
+                let user = match Self::open_for(&access) {
+                    Ok(user) => user,
+                    Err(response) => return response,
+                };
+                // 413은 라우트보다 앞이다(앞단의 거절 → 413 → 라우트). 선언한 길이는 읽기 전에 본다
+                let body = match mutate::read_body(headers, body).await {
+                    Ok(body) => body,
+                    Err(response) => return response,
+                };
+                terminal_route::write(self, user, id, headers, body).await
+            }
             Route::Other => not_implemented("이 엔진은 아직 이 경로나 메서드를 처리하지 않습니다"),
         }
     }
@@ -628,14 +701,19 @@ impl EngineApp {
         let frames = events.into_iter().map(|event| Bytes::from(format!("data: {event}\n\n"))).collect();
         let mut ping = interval_at(Instant::now() + self.ping_every, self.ping_every);
         ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        let mut response = Response::new(Body::new(EventStream { frames, live, ping }));
-        let headers = response.headers_mut();
-        headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/event-stream; charset=utf-8"));
-        headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache, no-transform"));
-        headers.insert(CONNECTION, HeaderValue::from_static("keep-alive"));
-        headers.insert(HeaderName::from_static("x-accel-buffering"), HeaderValue::from_static("no"));
-        response
+        sse_response(Body::new(EventStream { frames, live, ping }))
     }
+}
+
+/// 서버가 보내는 이벤트 통로의 응답 머리(`events`·터미널 구독이 같다)
+pub(super) fn sse_response(body: Body) -> Response {
+    let mut response = Response::new(body);
+    let headers = response.headers_mut();
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/event-stream; charset=utf-8"));
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache, no-transform"));
+    headers.insert(CONNECTION, HeaderValue::from_static("keep-alive"));
+    headers.insert(HeaderName::from_static("x-accel-buffering"), HeaderValue::from_static("no"));
+    response
 }
 
 pub(super) const NOT_FOUND: &str = "세션을 찾을 수 없습니다";

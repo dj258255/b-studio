@@ -840,6 +840,18 @@ pub fn local_token_loader(env: &Env) -> impl FnMut() -> Result<String, LoadError
     }
 }
 
+/// `hasLocalToken(cookieValue(headers, LOCAL_TOKEN_COOKIE))`: 요청의 로컬 토큰 쿠키가 서버가 쓴 토큰 파일과 같은가(시간 일정 비교).
+/// **막는 쪽(허용 목록)**: 쿠키가 없거나 비었거나, 파일을 읽지 못하거나(자리를 모름·없음·빔) 다르면 거짓이다. 읽지 못한 것을 "맞다"로 세지 않는다.
+/// 앞단(`decide`)은 읽지 못하면 Node로 넘기지만 이 엔진에는 넘길 Node가 없으므로 여기서는 거절이다. `headers`는 이름을 소문자로 적은 (이름, 값) 목록이다
+pub fn has_local_token(env: &Env, headers: &[(String, String)]) -> bool {
+    let cookie = header_value(headers, "cookie");
+    let Some(presented) = cookie.as_deref().and_then(|header| cookie_value(header, LOCAL_TOKEN_COOKIE)).filter(|value| !value.is_empty()) else { return false };
+    match local_token_loader(env)() {
+        Ok(token) => constant_time_eq(presented, &token),
+        Err(_) => false,
+    }
+}
+
 /// `readRevocations(dir)`. 파일이 없으면(ENOENT) 무효화한 것이 없다. 읽을 수 없으면 막는다.
 /// 의도한 차이: 파일 읽기 오류 글의 뒷부분은 Node의 fs 오류 글이 아니라 Rust 오류 글이고, 본문을 읽다 실패한 경우에도 같은 앞머리를 붙인다
 pub fn read_revocations(dir: &Path) -> Result<Revocations, LoadError> {

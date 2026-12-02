@@ -286,7 +286,7 @@ pub(super) fn resolve_terminal(env: &Env) -> Terminal {
 }
 
 /// `terminalClosedMessage()`
-fn terminal_closed_message(env: &Env) -> String {
+pub(super) fn terminal_closed_message(env: &Env) -> String {
     let resolved = resolve_terminal(env);
     if !resolved.allowed && resolved.server {
         return resolved.reason;
@@ -297,7 +297,7 @@ fn terminal_closed_message(env: &Env) -> String {
 /// `assertLocalRequest(headers)`: 인증을 켠 서버 방식(token·proxy)이면 운영자가 서버 방식 터미널을 켰을 때(`resolved.allowed`)는 어느 주소든, 아니면 이 컴퓨터 주소만 받는다.
 /// 인증을 끈 개인 PC(설정을 읽지 못한 경우 포함)는 이 컴퓨터의 주소만 받는다. `B_STUDIO_ALLOWED_HOSTS`의 이름은 앞단(`decide`)은 받지만 이 검사는 받지 않는다.
 /// **막는 쪽**: 주소를 모르면(Host 없음·모르는 꼴) 이 컴퓨터 주소가 아니다
-fn assert_local_request(env: &Env, headers: &HeaderMap) -> Check<()> {
+pub(super) fn assert_local_request(env: &Env, headers: &HeaderMap) -> Check<()> {
     let host: Vec<(String, String)> = headers.get_all("host").iter().map(|value| ("host".to_string(), auth::latin1(value.as_bytes()))).collect();
     let loopback = auth::is_loopback_host(&host);
     let resolved = resolve_terminal(env);
@@ -314,7 +314,7 @@ fn assert_local_request(env: &Env, headers: &HeaderMap) -> Check<()> {
 }
 
 /// `terminalBackends(mode)(backend)`: 터미널로 띄울 수 없는 까닭. 띄울 수 있으면 `None`
-fn terminal_backend_reason(env: &Env, mode: TerminalMode, backend: &str) -> Option<String> {
+pub(super) fn terminal_backend_reason(env: &Env, mode: TerminalMode, backend: &str) -> Option<String> {
     let experimental_cli = |name: &str, label: &str| -> Option<String> {
         if mode != TerminalMode::Host {
             return Some(format!("{name} 세션은 이 컴퓨터 방식 터미널(B_STUDIO_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다"));

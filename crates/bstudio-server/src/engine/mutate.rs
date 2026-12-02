@@ -43,7 +43,7 @@ pub const MAX_BODY_BYTES: usize = 10 * 1024 * 1024;
 /// 10MB 상한의 413(`MAX_BODY_BYTES`)은 이보다 앞이다
 pub const MAX_LABEL_BODY_BYTES: usize = 64 * 1024;
 
-const STOPPED: &str = "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다";
+pub(super) const STOPPED: &str = "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다";
 const LABEL_NOT_STRING: &str = "label은 문자열이어야 합니다";
 
 /// 요청 본문 상한을 넘었을 때의 응답(`server/app.ts`)
@@ -78,8 +78,33 @@ pub async fn read_body(headers: &HeaderMap, mut body: axum::body::Body) -> Resul
     Ok(Bytes::from(out))
 }
 
+/// 권한을 거절하거나 판정할 수 없는 까닭. 응답이 되기도 하고(`authorize`), 터미널 묶음 통로에서는 그 id의 닫힘 조각의 글이 되기도 한다
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Refusal {
+    /// Node가 던지는 `StudioError`(상태 코드와 글)
+    Deny(u16, String),
+    /// Node와 같은 답을 확신할 수 없다(501). 열지 않는 쪽이다
+    Unknown(String),
+}
+
+impl Refusal {
+    pub(super) fn into_response(self) -> Response {
+        match self {
+            Refusal::Deny(status, message) => error_json(status, &message),
+            Refusal::Unknown(message) => not_implemented(&message),
+        }
+    }
+
+    /// 화면(닫힘 조각)에 보일 글
+    pub(super) fn message(&self) -> &str {
+        match self {
+            Refusal::Deny(_, message) | Refusal::Unknown(message) => message,
+        }
+    }
+}
+
 /// 세션을 바꾸는 권한(`authorizeSession`): 없는 세션은 그냥 지난다(각 동작이 404로 알린다)
-fn authorize(engine: &Engine, id: &str, user: &str, policy: &ManagePolicy) -> Result<(), Response> {
+pub(super) fn manage_refusal(engine: &Engine, id: &str, user: &str, policy: &ManagePolicy) -> Result<(), Refusal> {
     let Some(entry) = engine.get(id) else { return Ok(()) };
     let owner = entry.view().and_then(|view| view.owner());
     if auth::can_manage(user, owner.and_then(JsValue::as_str), policy) {
@@ -90,11 +115,15 @@ fn authorize(engine: &Engine, id: &str, user: &str, policy: &ManagePolicy) -> Re
         Some(value) if value.truthy() => match value.as_str() {
             Some(name) => format!("이 세션은 {name}님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"),
             // 글자가 아닌 만든 사람: JS가 글자로 바꾼 값을 확신할 수 없다
-            None => return Err(not_implemented("만든 사람이 글자가 아닌 세션이라 Node와 같은 답을 확신할 수 없어 답하지 않습니다")),
+            None => return Err(Refusal::Unknown("만든 사람이 글자가 아닌 세션이라 Node와 같은 답을 확신할 수 없어 답하지 않습니다".to_owned())),
         },
         _ => "만든 사람이 기록되지 않은 세션이라 관리자만 바꿀 수 있습니다".to_owned(),
     };
-    Err(error_json(403, &message))
+    Err(Refusal::Deny(403, message))
+}
+
+fn authorize(engine: &Engine, id: &str, user: &str, policy: &ManagePolicy) -> Result<(), Response> {
+    manage_refusal(engine, id, user, policy).map_err(Refusal::into_response)
 }
 
 /// 이 프로세스가 만드는 중인(켜기 값을 아직 쥐지 않은) 세션을 바꾸는 요청의 501 글(아무것도 바꾸지 않았다)

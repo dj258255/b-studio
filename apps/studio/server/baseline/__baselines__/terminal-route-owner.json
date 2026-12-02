@@ -1,0 +1,225 @@
+{
+  "http": [
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"input\",\"data\":\"ls\\n\"}",
+      "status": 403,
+      "step": "eve: 입력"
+    },
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"resize\",\"cols\":90,\"rows\":30}",
+      "status": 403,
+      "step": "eve: 크기"
+    },
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 403,
+      "step": "eve: 닫기"
+    },
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{",
+      "status": 403,
+      "step": "eve: 본문이 틀리면 400이 만든 사람 검사보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "이 세션의 터미널은 dev님만 움직일 수 있습니다. 관리자는 보고 닫을 수만 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"input\",\"data\":\"ls\\n\"}",
+      "status": 403,
+      "step": "root: 입력"
+    },
+    {
+      "body": {
+        "error": "이 세션의 터미널은 dev님만 움직일 수 있습니다. 관리자는 보고 닫을 수만 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"resize\",\"cols\":90,\"rows\":30}",
+      "status": 403,
+      "step": "root: 크기"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 200,
+      "step": "root: 닫기"
+    },
+    {
+      "body": {
+        "error": "터미널 요청이 올바르지 않습니다: Invalid input: expected object, received undefined"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{",
+      "status": 400,
+      "step": "root: 본문이 틀리면 400이 만든 사람 검사보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "터미널이 열려 있지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"input\",\"data\":\"ls\\n\"}",
+      "status": 409,
+      "step": "dev: 입력"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"resize\",\"cols\":90,\"rows\":30}",
+      "status": 200,
+      "step": "dev: 크기"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 200,
+      "step": "dev: 닫기"
+    },
+    {
+      "body": {
+        "error": "터미널 요청이 올바르지 않습니다: Invalid input: expected object, received undefined"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{",
+      "status": 400,
+      "step": "dev: 본문이 틀리면 400이 만든 사람 검사보다 앞이다"
+    },
+    {
+      "body": {
+        "error": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다"
+      },
+      "contentType": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/<s>/terminal",
+      "status": 403,
+      "step": "eve: 구독"
+    }
+  ],
+  "events": {
+    "streams": [
+      {
+        "frames": [
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "message": "이 세션은 dev님이 만들었습니다. 만든 사람이나 관리자만 바꿀 수 있습니다",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=<s>",
+        "status": 200,
+        "step": "eve: 묶음 통로는 그 id만 닫힘"
+      },
+      {
+        "frames": [
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "alive": false,
+              "kind": "cli"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=<s>",
+        "status": 200,
+        "step": "root: 묶음 통로는 관리자도 본다"
+      },
+      {
+        "frames": [
+          {
+            "kind": "status",
+            "state": "closed"
+          },
+          {
+            "alive": false,
+            "kind": "cli"
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/sessions/<s>/terminal",
+        "status": 200,
+        "step": "dev: 한 세션 통로"
+      }
+    ]
+  },
+  "disk": {
+    "changed": []
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

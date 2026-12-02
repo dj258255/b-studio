@@ -63,7 +63,7 @@ pub fn clamp_size(cols: Option<f64>, rows: Option<f64>) -> TerminalSize {
 }
 
 /// 열기·크기 요청의 날 값(검사 전). 숫자가 아니면 `None`
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct SizeRequest {
     pub cols: Option<f64>,
     pub rows: Option<f64>,
