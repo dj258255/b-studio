@@ -222,6 +222,7 @@ import type {
   ExportResult,
   RepositoryView,
   ReviewRoundView,
+  MergePreviewEntry,
   ReverifyRecord,
   ReviewStateView,
   SessionMode,
@@ -367,6 +368,7 @@ import { ACCESS_PATH, createPreviewGateway, previewHost, safePreviewPath, type P
 import { findProject } from './projects';
 import { generatedFilePaths, overlayGeneratedFiles } from './project-registry';
 import { notifyAgentsChanged, pulseAfterCalls } from './agents-pulse';
+import { forgetPeer, MergePreviewBook, previewAfterCheckpoint, type PreviewParty } from './merge-preview';
 import { SessionRecord } from './session-record';
 import { SessionPersist } from './session-persist';
 import { computeOffServices, serviceSelectionFor, serviceSelectionStateDir, writeServiceSelection } from './service-selection';
@@ -595,6 +597,9 @@ interface Session {
   keptAgentChanges?: string[];
   /** 서버가 게이트를 거쳐(Workflow-Passed 트레일러를 남기며) 만든 체크포인트의 커밋 sha들. PR 초안이 이 커밋의 게이트 기록만 읽는다(저장한다) */
   gatedCheckpoints?: string[];
+  /** 병합 미리 재생(ADR-267)이 돌고 있다. 도는 사이 새 체크포인트가 생기면 `mergePreviewAgain`을 켜 끝난 뒤 한 번 더 돈다. 기억에만 둔다 */
+  mergePreviewBusy?: boolean;
+  mergePreviewAgain?: boolean;
 }
 
 /** 서비스 하나의 마지막 테스트 실행 결과 */
@@ -1239,6 +1244,9 @@ export async function stopSession(id: string): Promise<SessionSnapshot> {
   }
   // 중지 신호는 멈추기를 시작한 호출이 바로 올린다(호출이 돌아오기 전에 올라가 있어야 한다). 이 뒤의 단계와 그 순서·실패 처리는 Rust 수명 코어가 정한다(STOP_STEPS)
   session.stop.abort();
+  // 병합 미리 재생(ADR-267): 이 세션의 표시를 지우고 다른 세션에서도 이 세션 항목을 뺀다. 도는 재생의 늦은 결과는 `alive()`가 버린다
+  session.snapshot.mergePreview = undefined;
+  forgetPeer(previewParties(), id);
   // 켜 둔 확인 선언 변경 허용은 멈추면 지운다(N2, ADR-215). 허용은 사람이 "다음 요청 하나"에 켠 것이다. 멈춘 세션을 나중에 이어서 작업할 때 그 사이의 첫 요청이 가져가면 사람이 모르는 요청의 선언 변경이 받아들여진다
   session.snapshot.allowCheckChangesNext = undefined;
   await session.life.runStop({
@@ -1328,6 +1336,7 @@ export async function deleteSession(id: string): Promise<void> {
     live.persist.cancel();
     store.sessions.delete(id);
     registry.unregister(id);
+    forgetPeer(previewParties(), id);
     notifyAgentsChanged();
   }
   if (entry) archived.delete(id);
@@ -1462,6 +1471,8 @@ export async function resumeSession(id: string): Promise<SessionSnapshot> {
         cancelling: undefined,
         // 이어받은 세션은 허용 없이 시작한다. 멈춘 사이 켜졌거나 옛 파일(읽어 온 기록)에 실려 있어도 지운다(N2, ADR-215)
         allowCheckChangesNext: undefined,
+        // 병합 미리 재생은 살아 있는 세션끼리 본 결과라 이어받으면 비운다(ADR-267)
+        mergePreview: undefined,
         tokenLimit,
         usage: undefined,
         runtime: provider.isolation,
@@ -2333,6 +2344,7 @@ async function saveCheckpoint(
   // 게이트를 지나 체크포인트가 됐다. 남긴 에이전트 변경은 이제 검증된 내용이다(ADR-218)
   session.keptAgentChanges = undefined;
   emit(session, { type: 'checkpoint', runId, checkpoint });
+  scheduleMergePreview(session);
   await noticeIgnoredChanges(session, head, '이번 실행에서 체크포인트에 들어가지 않는 무시된(.gitignore) 파일이 생기거나 바뀌었습니다. 검사 결과에 영향을 줬을 수 있으니 확인하세요');
   // 에이전트가 이번 실행에서 studio.yaml을 바꿨으면(includes·systemPackages·workflow 등) 다음 요청부터 그 선언을 쓴다(도그푸딩 마찰 121)
   if (specChanged || excludedChanged.includes(SPEC_FILE)) await reloadSessionProject(session);
@@ -5906,6 +5918,63 @@ function followLogs(session: Session, tail: number): void {
   })();
 }
 
+const mergePreviewBook = new MergePreviewBook();
+
+/** 세션을 병합 미리 재생이 읽는 모양으로 바꾼다(ADR-267) */
+function previewParty(session: Session): PreviewParty {
+  const id = session.snapshot.id;
+  return {
+    id,
+    projectId: session.snapshot.projectId,
+    ...(session.snapshot.label ? { label: session.snapshot.label } : {}),
+    head: () => {
+      const latest = session.snapshot.checkpoints[0];
+      return latest ? { sha: latest.sha, at: latest.createdAt } : undefined;
+    },
+    gitDir: session.checkpoints.gitDir,
+    // 멈추거나 지워졌거나 켜지 못한 세션은 비교하지 않고, 도는 사이 그렇게 되면 늦은 결과를 버린다
+    alive: () => store.sessions.get(id) === session && !session.stop.signal.aborted && session.snapshot.status !== 'stopped' && session.snapshot.status !== 'failed',
+    entries: () => session.snapshot.mergePreview ?? [],
+    setEntries: (entries) => {
+      const before = session.snapshot.mergePreview ?? [];
+      const same = (a: MergePreviewEntry, b: MergePreviewEntry): boolean => a.peer === b.peer && a.mine === b.mine && a.theirs === b.theirs && a.state === b.state && a.total === b.total && a.reason === b.reason && a.peerLabel === b.peerLabel;
+      if (before.length === entries.length && before.every((entry, index) => same(entry, entries[index]!))) return;
+      session.snapshot.mergePreview = entries.length > 0 ? entries : undefined;
+      schedulePersist(session);
+      notifyAgentsChanged();
+    },
+    notice: (text) => emit(session, { type: 'notice', text, at: new Date().toISOString() }),
+  };
+}
+
+function previewParties(): PreviewParty[] {
+  return [...store.sessions.values()].map(previewParty);
+}
+
+/**
+ * 새 체크포인트가 생긴 직후 같은 프로젝트의 다른 세션과 병합을 미리 재생해 충돌이면 알린다(ADR-267). 기다리지 않는다: 체크포인트·게이트·세션 응답은
+ * 이 결과와 상관없다. 도는 사이 새 체크포인트가 생기면 끝난 뒤 한 번 더 돈다. 어떤 실패도 세션에 번지지 않는다(콘솔에만 남긴다)
+ */
+function scheduleMergePreview(session: Session): void {
+  if (session.mergePreviewBusy) {
+    session.mergePreviewAgain = true;
+    return;
+  }
+  session.mergePreviewBusy = true;
+  void (async () => {
+    try {
+      do {
+        session.mergePreviewAgain = false;
+        await previewAfterCheckpoint({ me: previewParty(session), all: previewParties(), book: mergePreviewBook });
+      } while (session.mergePreviewAgain && !session.stop.signal.aborted);
+    } catch (error) {
+      console.error('[b-studio] 병합 미리 재생에 실패했습니다', describe(error));
+    } finally {
+      session.mergePreviewBusy = false;
+    }
+  })();
+}
+
 function emit(session: Session, event: StudioEvent): void {
   // 기록에 쌓는 일은 SessionRecord가 한다(Rust, ADR-203): 자주 오는 사용량·파일 변경 알림은 쌓지 않고, log는 logs에, 나머지는 history에 쌓는다.
   // 돌려주는 값은 "updatedAt을 바꾸고 저장을 예약할 것인가"(쌓았고 log가 아닐 때)다
@@ -8912,6 +8981,7 @@ async function landedCheckpoint(session: Session, runId: string, committedSha: s
       session.snapshot.checkpoints = [latest, ...session.snapshot.checkpoints];
       await rememberGit(session, latest.sha);
       emit(session, { type: 'checkpoint', runId, checkpoint: latest });
+      scheduleMergePreview(session);
     }
     return { state: 'yes', checkpoint: latest };
   } catch {

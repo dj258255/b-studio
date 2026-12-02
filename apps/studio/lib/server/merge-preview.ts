@@ -1,0 +1,193 @@
+import { decodeNative, native } from '@b-studio/sandbox';
+import type { MergePreviewEntry } from '../studio-events';
+
+/**
+ * 같은 프로젝트의 살아 있는 세션끼리 최신 체크포인트의 병합을 미리 재생해 충돌이면 알린다(ADR-267).
+ *
+ * 알림만 한다. 게이트 판정·체크포인트 생성·완료의 뜻은 이 결과로 바뀌지 않고, 이 모듈을 부르는 쪽도 결과를 기다리지 않는다.
+ * 재생 자체(git 실행·판정)는 Rust(`bstudio-io/merge_preview.rs`)가 하고 여기는 대상을 고르고 결과를 세션에 싣는 일만 한다.
+ * 확인하지 못한 것(git 실패·시간 초과·상한 초과·세션 저장소를 읽지 못함)은 `unknown`이다. "충돌 없음"으로 세지 않는다.
+ */
+
+/** 한 번에 재생하는 상대 세션 수의 상한. 넘은 만큼은 재생하지 않고 `unknown`으로 남긴다 */
+export const MERGE_PREVIEW_PEER_LIMIT = 8;
+/** 재생 하나의 시간 상한(ms). Rust가 git 호출 전체에 건다 */
+export const MERGE_PREVIEW_TIMEOUT_MS = 15_000;
+/** 결과를 기억하는 쌍의 수(오래된 것부터 버린다) */
+const BOOK_LIMIT = 1_000;
+
+export type ReplayResult = { kind: 'clean' } | { kind: 'conflict'; files: string[]; total: number } | { kind: 'unknown'; reason: string };
+
+/** 재생에 필요한 세션 쪽의 것. 세션 객체를 몰라도 시험할 수 있게 sessions.ts가 이 모양으로 바꿔 넘긴다 */
+export interface PreviewParty {
+  id: string;
+  projectId: string;
+  /** 사람이 붙인 이름. 없으면 id를 보인다 */
+  label?: string;
+  /** 지금 최신 체크포인트. 없으면 비교하지 않는다 */
+  head: () => { sha: string; at: string } | undefined;
+  /** 체크포인트 저장소의 git 디렉터리(절대 경로) */
+  gitDir: string;
+  /** 멈추지도 지워지지도 않았다 */
+  alive: () => boolean;
+  entries: () => readonly MergePreviewEntry[];
+  setEntries: (entries: MergePreviewEntry[]) => void;
+  notice: (text: string) => void;
+}
+
+export type Replay = (a: { gitDir: string; head: string }, b: { gitDir: string; head: string }) => Promise<ReplayResult>;
+
+/** Rust 재생을 부른다. 던지지 않는다: 부르지 못했거나 모르는 모양이면 `unknown`이다 */
+export const replayNative: Replay = async (a, b) => {
+  try {
+    const raw = decodeNative<unknown>(await native.mergePreviewReplay(a.gitDir, a.head, b.gitDir, b.head, MERGE_PREVIEW_TIMEOUT_MS));
+    return readReplay(raw);
+  } catch (error) {
+    return { kind: 'unknown', reason: `재생을 부르지 못했습니다: ${error instanceof Error ? error.message : String(error)}` };
+  }
+};
+
+/** 모르는 모양은 `unknown`이다(충돌 없음으로 읽지 않는다) */
+export function readReplay(raw: unknown): ReplayResult {
+  const value = raw as { kind?: unknown; files?: unknown; total?: unknown; reason?: unknown } | null;
+  if (value?.kind === 'clean') return { kind: 'clean' };
+  if (value?.kind === 'conflict' && Array.isArray(value.files) && typeof value.total === 'number') {
+    return { kind: 'conflict', files: value.files.filter((file): file is string => typeof file === 'string'), total: value.total };
+  }
+  if (value?.kind === 'unknown' && typeof value.reason === 'string') return { kind: 'unknown', reason: value.reason };
+  return { kind: 'unknown', reason: '재생 결과를 읽지 못했습니다' };
+}
+
+/**
+ * 재생한 쌍과 이미 알린 쌍의 기억. 쌍은 두 체크포인트 sha(순서 없음)다: 같은 쌍은 다시 재생하지도 다시 알리지도 않고, 어느 쪽이든
+ * 새 체크포인트가 생기면 새 쌍이라 다시 본다. 확인하지 못한 결과(`unknown`)는 기억하지 않아 다음에 다시 재생한다
+ */
+export class MergePreviewBook {
+  readonly #results = new Map<string, ReplayResult>();
+  readonly #told = new Set<string>();
+
+  static pairKey(a: string, b: string): string {
+    return a < b ? `${a}:${b}` : `${b}:${a}`;
+  }
+
+  result(key: string): ReplayResult | undefined {
+    return this.#results.get(key);
+  }
+
+  remember(key: string, result: ReplayResult): void {
+    if (result.kind === 'unknown') return;
+    this.#results.delete(key);
+    this.#results.set(key, result);
+    while (this.#results.size > BOOK_LIMIT) this.#results.delete(this.#results.keys().next().value as string);
+  }
+
+  /** 처음 알리는 것이면 true. 알렸다고 적는다 */
+  tell(key: string): boolean {
+    if (this.#told.has(key)) return false;
+    this.#told.add(key);
+    while (this.#told.size > BOOK_LIMIT * 4) this.#told.delete(this.#told.values().next().value as string);
+    return true;
+  }
+}
+
+function describe(party: PreviewParty): string {
+  return party.label?.trim() || party.id;
+}
+
+function entryOf(peer: PreviewParty, mine: string, theirs: string, result: ReplayResult, at: string): MergePreviewEntry {
+  const base = { peer: peer.id, ...(peer.label ? { peerLabel: peer.label } : {}), mine, theirs, at };
+  if (result.kind === 'clean') return { ...base, state: 'clean' };
+  if (result.kind === 'conflict') return { ...base, state: 'conflict', files: result.files, total: result.total };
+  return { ...base, state: 'unknown', reason: result.reason };
+}
+
+/** 파일 이름은 세션 저장소(에이전트가 쓴 것)에서 온다. 알림 글에 제어 문자(터미널 이스케이프 등)가 섞이지 않게 하고 길면 줄인다 */
+function plainName(name: string): string {
+  const clean = name.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
+  return clean.length > 200 ? `${clean.slice(0, 200)}…` : clean;
+}
+
+function conflictText(other: PreviewParty, result: Extract<ReplayResult, { kind: 'conflict' }>): string {
+  const shown = result.files.slice(0, 5).map(plainName).join(', ');
+  const more = result.total > 5 ? ` 외 ${result.total - 5}개` : '';
+  return `세션 ${describe(other)}의 최신 체크포인트와 합치면 충돌합니다(${result.total}개 파일: ${shown}${more}). 알림만 하고 아무것도 바꾸지 않았습니다`;
+}
+
+function unknownText(other: PreviewParty, reason: string): string {
+  return `세션 ${describe(other)}와 합치면 충돌하는지 확인하지 못했습니다(충돌 없음이 아닙니다): ${reason}`;
+}
+
+function limitReason(limit: number): string {
+  return `한 번에 확인하는 세션 수(${limit}개)를 넘어 재생하지 않았습니다`;
+}
+
+/**
+ * `me`에 새 체크포인트가 생긴 직후 부른다. 같은 프로젝트의 다른 살아 있는 세션(최신 체크포인트가 있는 것만) 최대 `limit`개와 재생하고,
+ * 넘는 상대는 `unknown`으로 남긴다. 결과는 양쪽 세션의 `entries`에 싣고 충돌이 처음 알려질 때 양쪽에 notice를 낸다.
+ * 재생이 도는 사이 어느 쪽이든 멈췄거나 새 체크포인트가 생겼으면 그 상대의 늦은 결과는 버린다(새 체크포인트가 다시 부른다). 던지지 않는다
+ */
+export async function previewAfterCheckpoint(input: { me: PreviewParty; all: readonly PreviewParty[]; book: MergePreviewBook; replay?: Replay; limit?: number; now?: () => string }): Promise<void> {
+  const { me, book } = input;
+  const replay = input.replay ?? replayNative;
+  const limit = input.limit ?? MERGE_PREVIEW_PEER_LIMIT;
+  const now = input.now ?? (() => new Date().toISOString());
+  const start = me.head();
+  if (!start || !me.alive()) return;
+  const peers = input.all
+    .filter((party) => party.id !== me.id && party.projectId === me.projectId && party.alive() && party.head() !== undefined)
+    // 가장 최근에 체크포인트를 남긴 세션부터 본다(상한을 넘으면 오래 조용한 세션이 밀린다)
+    .sort((x, y) => Date.parse(y.head()!.at) - Date.parse(x.head()!.at) || x.id.localeCompare(y.id));
+
+  const mineEntries: MergePreviewEntry[] = [];
+  let overflow = 0;
+  for (const [index, peer] of peers.entries()) {
+    const theirsStart = peer.head()!;
+    let result: ReplayResult;
+    const key = MergePreviewBook.pairKey(start.sha, theirsStart.sha);
+    if (index >= limit) {
+      result = { kind: 'unknown', reason: limitReason(limit) };
+    } else {
+      result = book.result(key) ?? (await replay({ gitDir: me.gitDir, head: start.sha }, { gitDir: peer.gitDir, head: theirsStart.sha }));
+      book.remember(key, result);
+    }
+    // 늦은 결과: 재생하는 사이 어느 쪽이든 멈췄거나 최신 체크포인트가 바뀌었으면 싣지 않는다
+    const nowMe = me.head();
+    const nowPeer = peer.head();
+    if (!me.alive() || nowMe?.sha !== start.sha) return;
+    if (!peer.alive() || nowPeer?.sha !== theirsStart.sha) continue;
+    const at = now();
+    const mine = entryOf(peer, start.sha, theirsStart.sha, result, at);
+    mineEntries.push(mine);
+    const previous = peer.entries().find((entry) => entry.peer === me.id);
+    const theirs = entryOf(me, theirsStart.sha, start.sha, result, at);
+    peer.setEntries([...peer.entries().filter((entry) => entry.peer !== me.id), theirs]);
+    if (index >= limit) {
+      overflow += 1;
+      continue;
+    }
+    if (result.kind === 'conflict' && book.tell(`${key}:conflict`)) {
+      me.notice(conflictText(peer, result));
+      peer.notice(conflictText(me, result));
+    } else if (result.kind === 'unknown' && book.tell(`${[me.id, peer.id].sort().join('+')}:unknown:${result.reason}`)) {
+      // 확인하지 못한 것은 재생을 시작한 쪽에만 알린다(상대 세션의 대화를 확인 못 한 일로 채우지 않는다). 상대 쪽은 스냅샷 표시에 있다.
+      // 같은 두 세션이 같은 까닭으로 계속 모를 때는 체크포인트마다 알리지 않는다(까닭이 바뀌면 다시 알린다)
+      me.notice(unknownText(peer, result.reason));
+    } else if (result.kind === 'clean' && previous?.state === 'conflict' && book.tell(`${key}:clean`)) {
+      const text = `세션 ${describe(peer)}와 합쳐도 이제 충돌하지 않습니다`;
+      me.notice(text);
+      peer.notice(`세션 ${describe(me)}와 합쳐도 이제 충돌하지 않습니다`);
+    }
+  }
+  if (overflow > 0 && book.tell(`${me.id}:${start.sha}:limit`)) me.notice(`같은 프로젝트의 다른 세션 ${peers.length}개 가운데 ${overflow}개는 ${limitReason(limit)}. 충돌 없음이 아니라 모름으로 표시했습니다`);
+  // 이 세션이 가진 항목은 이번에 본 상대들로 다시 만든다(사라진 세션의 항목은 떨어진다). 재생이 끝난 뒤의 상태를 한 번에 바꾼다
+  if (me.alive() && me.head()?.sha === start.sha) me.setEntries(mineEntries);
+}
+
+/** 세션 하나가 멈추거나 지워질 때 다른 세션의 항목에서 그 세션을 뺀다 */
+export function forgetPeer(all: readonly PreviewParty[], id: string): void {
+  for (const party of all) {
+    if (party.id === id) continue;
+    const kept = party.entries().filter((entry) => entry.peer !== id);
+    if (kept.length !== party.entries().length) party.setEntries(kept);
+  }
+}
