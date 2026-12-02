@@ -10,6 +10,7 @@
 ## 아직 릴리스하지 않음
 
 ### 고침
+- 에이전트가 만든 글을 표시하기 전에 거르는 정리(서버 `cleanDraftText`, CLI `cleanText`, 휴대폰 이름 정리)가 보이지 않는 형식 문자 일부(U+061C, U+180E, U+2060~2064, U+FFF9~FFFB)를 지우지 못하던 것을 고쳤습니다(#1571). 유니코드 `Cf` 전체가 아니라 목록으로 더했습니다. 그 문자가 든 옛 초안은 다시 읽히지 않습니다(닫히는 쪽). 세 정리의 시험이 같은 문자 목록을 돌립니다.
 - 웹 화면 시절에만 부르던 서버 코드를 지웠습니다(#1560): 문서 템플릿·번호·색인 함수, 설계 문서 빈 틀·작업 묶음 표 읽기·성공 판정, 요구사항 재추출 병합·추적표 조립·CSV·모델 추출 답 읽기, 요구사항 이슈를 만들어 발행하는 코드(`publishRequirementIssues`와 발행 계획·라벨 만들기), 원격 커밋 가져오기 `syncRemote`, 서비스 테스트를 직접 돌리는 `runSessionTests`와 그것만 쓰던 napi·Rust 판정 함수·시험. 설계 승인 확인(`checkDesignApproval`), 이슈 상태 동기화, `GET /api/sessions/:id/tests`, 저장 형식은 그대로입니다. 이슈 발행 기록 파일을 새로 쓰는 코드가 없어져, 상태 동기화는 옛 버전이 남긴 기록이 있을 때만 일합니다.
 - 읽는 코드가 없던 `templates/`(nextjs-web·spring-boot-api·fastapi-api)와 그것을 빌드하던 CI "운영 이미지 빌드" 셋, E2E 워크플로의 `templates/**` 경로 조건, README 설명을 지웠습니다(#1561). `studio.yaml`의 `template` 필드는 옛 파일이 검증을 통과하도록 스키마에 남깁니다.
 - 부르는 곳이 시험뿐이던 TS 껍데기·napi 함수를 지웠습니다(#1558): `sync-paths.ts`(`withRemovedDirectories`), `docker/external-call.ts`와 napi `externalCallScript`, napi `runnerMergeUsageByModel`·`runnerAddUsage`·`runnerApiDurationOf`(와 부르는 곳이 없던 Rust `merge_usage_by_model`·`api_duration_of`), `sessionStopSteps`·`sessionCreateSteps`. 호출 대본의 실제 동작 시험은 Rust 단위 시험으로 옮겼고, 단계 목록은 Rust 시험의 글자 그대로 적은 목록이 고정합니다. `packages/sandbox`의 `yaml`은 시험만 써서 `devDependencies`로 옮겼습니다. 막는 검사와 살아 있는 Rust 판정을 확인하는 벡터가 부르는 napi 함수는 그대로 둡니다.

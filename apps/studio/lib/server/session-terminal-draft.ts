@@ -107,8 +107,11 @@ export function restoreRefusal(text: string): string | undefined {
   return undefined;
 }
 
-/** 저장·표시하는 글에서 뺄 것: ESC를 포함한 제어 문자(줄바꿈은 남긴다), DEL, C1, 글 방향을 뒤집는 문자와 보이지 않는 문자, 줄·문단 구분자 */
-const UNSAFE_KEEP_NEWLINE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/gu;
+/**
+ * 저장·표시하는 글에서 뺄 것: ESC를 포함한 제어 문자(줄바꿈은 남긴다), DEL, C1, 글 방향을 뒤집는 문자와 보이지 않는 문자, 줄·문단 구분자.
+ * 목록으로 적는다 — 유니코드 `Cf` 전체를 거르면 soft hyphen처럼 표시에 쓰는 글자까지 지워진다(#1571)
+ */
+const UNSAFE_KEEP_NEWLINE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u180e\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufff9-\ufffb]/gu;
 
 /** 저장하거나 화면·API에 내보낼 글: 제어 문자·방향 문자를 뺀다(줄바꿈은 남는다) */
 export function cleanDraftText(text: string): string {
