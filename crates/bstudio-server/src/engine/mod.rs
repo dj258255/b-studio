@@ -18,6 +18,7 @@
 //! - `sandbox_boot`: 만든 샌드박스를 켜는 모듈(build → up → 준비 확인 → 프로세스 기준선 → stats). 어디에도 잇지 않았다(ADR-264)
 //! - `stop_run`: 이 프로세스가 만든 살아 있는 세션 멈추기(`DELETE /api/sessions/:id`, 지우기 앞의 failed 멈추기). 수명 코어의 단계 순서대로(ADR-266)
 //! - `terminal_core`: 세션 터미널 상태기계(재생 버퍼·구독자·열기의 동시성·세대·정리). 백엔드는 trait이라 어디에도 잇지 않았다(ADR-273)
+//! - `terminal_gateway`: 세션마다 훅 서버·도구 서버를 띄우고 닫는 모듈과 훅 라우트·처리기 trait. 처리기가 없거나 실패하면 막는다. 어디에도 잇지 않았다(ADR-275)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
@@ -41,6 +42,7 @@ pub mod snapshot;
 pub mod stop_run;
 pub mod table;
 pub mod terminal_core;
+pub mod terminal_gateway;
 pub mod trust;
 pub mod trust_write;
 pub mod workdir;
