@@ -66,7 +66,7 @@ const CHECK_CHARS = 60;
 const CHECKS_SHOWN = 3;
 
 /** 화면·알림에 낼 검사 이름. 에이전트가 만든 글이 섞일 수 있어 제어 문자·이스케이프를 거르고 줄이며 셋까지만 적는다 */
-function describeChecks(checks: readonly string[]): string {
+export function describeChecks(checks: readonly string[]): string {
   const clean = checks
     .map((check) => cleanDraftText(stripEscapes(check)).replace(/\s+/g, ' ').trim())
     .filter(Boolean)
@@ -76,7 +76,7 @@ function describeChecks(checks: readonly string[]): string {
 }
 
 /** CSI·OSC 이스케이프 시퀀스를 통째로 지운다(ESC 한 글자만 지우면 `[31m` 같은 꼬리가 남는다) */
-function stripEscapes(text: string): string {
+export function stripEscapes(text: string): string {
   return text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, '');
 }
 
