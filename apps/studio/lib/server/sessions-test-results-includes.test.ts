@@ -16,7 +16,7 @@ const execFileAsync = promisify(execFile);
  * 붙이므로 그 결과는 어디에도 나타나지 않고 조용히 버려졌다. BE-commerce 세션에서 실측한 증상(요구사항 id만
  * 단 테스트가 includes 경로에만 있으면 통과해도 "작업 중"에 머문다)을 가장 작은 재현으로 옮긴 것이다.
  *
- * 진짜로 하는 것: 파일 시스템의 git 저장소, 세션 전체 수명(createSession→runSessionTests→getSessionTests/
+ * 진짜로 하는 것: 파일 시스템의 git 저장소, 세션 전체 수명(createSession→결과 사이드카 심기→getSessionTests/
  * getSessionRequirements). 가짜로 바꾸는 것: 샌드박스(Docker) exec — 실제 Gradle을 돌리지 않고, 보고서를
  * 모으는 `sh -c` 명령에만 미리 만들어 둔 JUnit XML을 돌려준다(실제 테스트 실행 자체는 보지 않는다).
  */
@@ -84,7 +84,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { createSession, getSessionRequirements, getSessionTests, getSnapshot, runSessionTests, stopSession } from './sessions';
+import { createSession, getSessionRequirements, getSessionTests, getSnapshot, stopSession } from './sessions';
 
 let root: string;
 const saved = {
@@ -197,13 +197,31 @@ async function waitForReady(id: string, timeoutMs = 10_000): Promise<string> {
   }
 }
 
+/**
+ * 게이트가 남긴 것과 같은 모양의 사이드카를 심는다(서비스 폴더 안과 밖의 시험 결과가 함께 있다).
+ * 테스트를 직접 돌리던 코드는 지웠으므로, 결과를 발견한 행에 붙이고 근거로 삼는 쪽만 시험한다
+ */
+async function seedGateReport(id: string): Promise<void> {
+  const workDir = getSnapshot(id)!.workDir;
+  const sha = getSnapshot(id)!.checkpoints[0]!.sha;
+  const sidecar = path.join(workDir, '.git', 'b-studio', 'test-results.json');
+  await mkdir(path.dirname(sidecar), { recursive: true });
+  const run = {
+    cases: [
+      { classOrFile: 'com.example.api.ApiControllerTest', name: 'R1: 주문 생성은 201을 반환한다', result: { status: 'pass' } },
+      { classOrFile: 'com.example.extra.ExtraServiceTest', name: 'R9: 보조 모듈 테스트', result: { status: 'pass' } },
+    ],
+  };
+  await writeFile(sidecar, JSON.stringify({ version: 1, savedAt: '2026-01-01T00:00:00.000Z', results: { api: { at: '2026-01-01T00:00:00.000Z', source: 'gate', runner: 'gradle', run, sha } } }));
+}
+
 describe('includes 경로의 테스트가 "테스트" 탭·요구사항 증거에 나타난다(다그푸딩 마찰 140)', () => {
-  it('"전체 실행"을 돌리면 서비스 폴더 밖(includes) 테스트도 발견돼 통과 결과가 붙는다', async () => {
+  it('게이트 보고서를 모으면 서비스 폴더 밖(includes) 테스트도 발견돼 통과 결과가 붙는다', async () => {
     await setupRepo();
     const id = (await createSession('verifyproj', 'kim', 'copy')).id;
     expect(await waitForReady(id)).toBe('ready');
 
-    await runSessionTests(id, { service: 'api' });
+    await seedGateReport(id);
 
     const snapshot = await getSessionTests(id);
     const api = snapshot.services.find((service) => service.service === 'api')!;
@@ -224,7 +242,7 @@ describe('includes 경로의 테스트가 "테스트" 탭·요구사항 증거�
     const id = (await createSession('verifyproj', 'kim', 'copy')).id;
     expect(await waitForReady(id)).toBe('ready');
 
-    await runSessionTests(id, { service: 'api' });
+    await seedGateReport(id);
 
     const snapshot = await getSessionRequirements(id);
     const r9 = snapshot.requirements.find((requirement) => requirement.id === 'R9')!;

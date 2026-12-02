@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { parseJUnitXml } from '@b-studio/agent';
 import type { Sandbox } from '@b-studio/sandbox';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,7 +14,7 @@ const execFileAsync = promisify(execFile);
  * 검증됨 -> 실행 시작 뒤 0개)를 실제 sessions.ts 코드로 끝까지 재현한다. 원인은 테스트 근거 판정이 "체크포인트에 없는
  * 변경이 0개"일 때만 근거를 인정해, 에이전트가 작업 중이면(미체크포인트 변경이 항상 있다) 근거가 0이 되던 것이다.
  *
- * 진짜로 하는 것: 임시 폴더의 git 저장소, 세션 수명(createSession -> runSessionTests -> getSessionRequirements).
+ * 진짜로 하는 것: 임시 폴더의 git 저장소, 세션 수명(createSession -> 결과 사이드카 심기 -> getSessionRequirements).
  * 가짜로 바꾸는 것: 샌드박스 exec(미리 만든 JUnit XML을 돌려준다). 에이전트 실행은 모델을 부르지 않고 세션의
  * run 객체만 세워 "실행 중" 상태를 만든다. 실제 Docker·GitHub·모델·네트워크 호출은 없다.
  */
@@ -80,7 +81,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { createSession, evidencePendingFilesCount, getSessionRequirements, getSessionTests, getSnapshot, runSessionTests, stopSession, submissionReport } from './sessions';
+import { createSession, evidencePendingFilesCount, getSessionRequirements, getSnapshot, stopSession, submissionReport } from './sessions';
 
 let root: string;
 const saved = {
@@ -215,12 +216,24 @@ async function editWorkingCopy(id: string): Promise<void> {
   await writeFile(path.join(internals(id).project.root, 'api', 'src', 'wip.txt'), 'agent is working\n');
 }
 
+/**
+ * "전체 실행"이 남기던 것과 같은 모양의 사이드카를 심는다(보고서는 위의 CANNED_JUNIT_XML을 읽은 것과 같다).
+ * 테스트를 직접 돌리던 코드는 지웠으므로, 남은 결과를 근거로 삼는 쪽만 시험한다
+ */
+async function seedRun(id: string): Promise<void> {
+  const session = getSnapshot(id)!;
+  const sidecar = path.join(session.workDir, '.git', 'b-studio', 'test-results.json');
+  await mkdir(path.dirname(sidecar), { recursive: true });
+  const stored = { at: '2026-01-01T00:00:00.000Z', source: 'run', runner: 'gradle', run: parseJUnitXml(CANNED_JUNIT_XML), sha: session.checkpoints[0]!.sha };
+  await writeFile(sidecar, JSON.stringify({ version: 1, savedAt: '2026-01-01T00:00:00.000Z', results: { api: stored } }));
+}
+
 async function readyVerifiedSession(): Promise<string> {
   await setupRepo();
   const id = (await createSession('verifyproj', 'kim', 'copy')).id;
   expect(await waitForReady(id)).toBe('ready');
-  // 지금 체크포인트(HEAD)에서 테스트 탭 "전체 실행"을 돌려 R12.1 통과 기록을 남긴다
-  await runSessionTests(id, { service: 'api' });
+  // 지금 체크포인트(HEAD)에서 R12.1 통과 기록을 남긴다
+  await seedRun(id);
   return id;
 }
 
@@ -280,23 +293,7 @@ describe('에이전트 실행 중에도 마지막 체크포인트의 테스트 �
     await stopSession(id).catch(() => {});
   }, 20_000);
 
-  it('에이전트 실행이 걸쳐 있는 동안 돌린 테스트 탭 실행은 작업 복사본이 깨끗해 보여도 sha를 남기지 않는다', async () => {
-    const id = await readyVerifiedSession();
-    const sha = getSnapshot(id)!.checkpoints[0]!.sha;
-
-    // 에이전트가 아직 파일을 쓰기 전이라 전후 모두 변경이 없지만, 도는 사이에 고쳤다가 되돌렸을 수 있다
-    startFakeAgentRun(id);
-    await runSessionTests(id, { service: 'api' });
-    stopFakeAgentRun(id);
-    const overlapped = (await getSessionTests(id)).services.find((service) => service.service === 'api');
-    expect(overlapped?.lastRunAt).toBeDefined();
-    expect(overlapped?.lastRunSha).toBeUndefined();
-
-    // 실행이 없을 때 깨끗한 상태에서 돌리면 지금 체크포인트의 증거로 남는다(기존 동작)
-    await runSessionTests(id, { service: 'api' });
-    const clean = (await getSessionTests(id)).services.find((service) => service.service === 'api');
-    expect(clean?.lastRunSha).toBe(sha);
-  }, 20_000);
+  
 });
 
 describe('evidencePendingFilesCount', () => {

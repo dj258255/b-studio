@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import * as cur from './requirements';
-
 /**
  * 추적표·시험 파일 훑기 벡터(ADR-191 3단계 3z). `out`은 새 구현이 내야 할 값이고, `intended`가 아닌 벡터는 옛 TS(requirements-legacy.ts, #1347에서 지움)가 낸 값과 같다.
  * `intended`가 붙은 벡터(옛 TS가 열린 쪽으로 틀린 자리를 닫은 것)만 옛 TS와 다르게 답했다.
@@ -18,7 +17,6 @@ interface Vector {
   out: unknown;
   intended?: boolean;
 }
-
 interface F {
   path: string;
   content: string;
@@ -26,25 +24,17 @@ interface F {
 const ts = (content: string, path = 'a.test.ts'): F => ({ path, content });
 const java = (body: string, path = 'AT.java'): F => ({ path: path === 'AT.java' ? 'OrderTest.java' : path, content: `class OrderTest {\n${body}\n}\n` });
 const hit = (file: string, ...names: string[]) => names.map((name) => ({ file, name }));
-
 const CALLS: Record<string, (m: Mod, ...a: any[]) => unknown> = {
   scanReq: (m, files, id) => m.scanTestFilesForRequirementId(files, id),
-  scanScenario: (m, files, id) => m.scanTestFilesForScenarioId(files, id),
-  scanOrphans: (m, files) => m.scanTestFilesForOrphans(files),
-  scenarioEvidence: (m, params) => m.buildScenarioEvidence(params),
   unverified: (m, requirement, checkpoints, files, gateChecks, rows, parent) => m.findUnverifiedScenarioIds(requirement, checkpoints, files, gateChecks, rows, parent),
-  matrix: (m, input) => m.buildTraceabilityMatrix(input),
 };
-
 const cp = (message: string, createdAt?: string) => ({ sha: 'a'.repeat(40), shortSha: 'aaaaaaa', message, ...(createdAt ? { createdAt } : {}) });
 const gate = (name: string, ok = true) => ({ name, ok });
 const run = (id: string, name: string, status: string, extra: Record<string, unknown> = {}) => ({ id, file: 'a.test.ts', name, status, at: '2026-06-01T00:00:00.000Z', sha: 'b'.repeat(40), shortSha: 'bbbbbbb', ...extra });
 const req = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: `${id} 제목`, kind: 'api', priority: 'must', acceptance: ['동작한다'], ...extra });
 const scenario = (id: string) => ({ id, given: 'g', when: 'w', then: 't' });
-
 const A = 'a.test.ts';
 const J = 'OrderTest.java';
-
 const VECTORS: Vector[] = [
   // ── 요구사항 id 훑기: 접두·시나리오·대소문자·보이지 않는 글자
   { name: '정확히 같다', call: 'scanReq', args: [[ts("it('R1 로그인', () => {});")], 'R1'], out: hit(A, 'R1 로그인') },
@@ -103,70 +93,8 @@ const VECTORS: Vector[] = [
   { name: '메서드 이름 뒤에 괄호가 없으면 훑지 않는다', call: 'scanReq', args: [[java('  public void testR1A;')], 'R1'], out: [] },
   { name: '이름과 메서드가 같은 이름이면 한 번만', call: 'scanReq', args: [[java('  @DisplayName("R1x")\n  @Test void a() {}\n  @DisplayName("testR1A")\n  @Test void testR1A() {}')], 'R1'], out: hit(J, 'testR1A') },
   // ── 시나리오 id 훑기
-  { name: '시나리오 id를 정확히 언급한 시험', call: 'scanScenario', args: [[ts("it('R1.2 x', () => {});\nit('R1.20 y', () => {});\nit('R1 z', () => {});")], 'R1.2'], out: hit(A, 'R1.2 x') },
-  { name: '시나리오 훑기는 묶음 제목의 id도 받는다', call: 'scanScenario', args: [[ts("describe('R1.2 묶음', () => {\n  it('works', () => {});\n});")], 'R1.2'], out: hit(A, 'works') },
-  { name: '시나리오 id R1.2는 R1을 찾지 않는다', call: 'scanScenario', args: [[ts("it('R1 z', () => {});")], 'R1.2'], out: [] },
   // ── 주인 없는 시험
-  { name: '주인 없는 시험', call: 'scanOrphans', args: [[ts("it('plain', () => {});\nit('R1 owned', () => {});\nit('R1~R3 range', () => {});")]], out: hit(A, 'plain', 'R1~R3 range') },
-  { name: '묶음 제목의 id가 주인이다', call: 'scanOrphans', args: [[ts("describe('R1', () => {\n  it('works', () => {});\n});")]], out: [] },
-  { name: '시험 파일이 아니면 주인 없는 시험도 없다', call: 'scanOrphans', args: [[ts("it('plain', () => {});", 'a.ts')]], out: [] },
   // ── 시나리오 증거
-  {
-    name: '시나리오 증거: 이 시나리오의 체크포인트·시험·게이트·실행만 센다',
-    call: 'scenarioEvidence',
-    args: [
-      {
-        scenarioId: 'R1.1',
-        checkpoints: [cp('R1.1 저장', '2026-06-02T00:00:00.000Z'), cp('R1 저장'), cp('R1.10 다른')],
-        testFiles: [ts("it('R1.1 x', () => {});\nit('R1 y', () => {});")],
-        gateChecks: [gate('R1.1 게이트'), gate('R1.2 게이트')],
-        testRunRows: [run('R1.1', 'R1.1 x', 'pass'), run('R1.1', 'R1.1 x', 'fail', { at: '2026-06-03T00:00:00.000Z' }), run('R1.1', 'z', 'skip'), run('R1', 'R1 y', 'pass')],
-      },
-    ],
-    out: {
-      checkpoints: [cp('R1.1 저장', '2026-06-02T00:00:00.000Z')],
-      tests: hit(A, 'R1.1 x'),
-      gateChecks: [gate('R1.1 게이트')],
-      testRun: { at: '2026-06-03T00:00:00.000Z', sha: 'b'.repeat(40), shortSha: 'bbbbbbb', passed: 1, failed: 1 },
-    },
-  },
-  {
-    name: '시나리오 증거: 첫 행이 skip이어도 sha는 첫 행 것',
-    call: 'scenarioEvidence',
-    args: [{ scenarioId: 'R1.1', checkpoints: [], testFiles: [], gateChecks: [], testRunRows: [run('R1.1', 'a', 'skip', { sha: 'c'.repeat(40), shortSha: 'ccccccc' }), run('R1.1', 'b', 'pass')] }],
-    out: { checkpoints: [], tests: [], gateChecks: [], testRun: { at: '2026-06-01T00:00:00.000Z', sha: 'c'.repeat(40), shortSha: 'ccccccc', passed: 1, failed: 0 } },
-  },
-  {
-    name: '시나리오 증거: 통과·실패가 없으면 testRun이 없다',
-    call: 'scenarioEvidence',
-    args: [{ scenarioId: 'R1.1', checkpoints: [], testFiles: [], gateChecks: [], testRunRows: [run('R1.1', 'a', 'skip'), run('R1.1', 'b', 'not-run')] }],
-    out: { checkpoints: [], tests: [], gateChecks: [] },
-  },
-  {
-    name: '시나리오 증거: 부모 문서 확인은 전부 만족일 때만 물려받는다',
-    call: 'scenarioEvidence',
-    args: [{ scenarioId: 'R1.1', checkpoints: [], testFiles: [], gateChecks: [], testRunRows: [], parentEvidence: { checkpoints: [], tests: [], gateChecks: [], docEvidence: { matched: ['a'], missing: ['b'], satisfied: false } } }],
-    out: { checkpoints: [], tests: [], gateChecks: [] },
-  },
-  {
-    name: '시나리오 증거: 부모 문서 확인이 만족이면 그대로 물려받는다',
-    call: 'scenarioEvidence',
-    args: [{ scenarioId: 'R1.1', checkpoints: [], testFiles: [], gateChecks: [], testRunRows: [], parentEvidence: { checkpoints: [], tests: [], gateChecks: [], docEvidence: { matched: ['a'], missing: [], satisfied: true } } }],
-    out: { checkpoints: [], tests: [], gateChecks: [], docEvidence: { matched: ['a'], missing: [], satisfied: true } },
-  },
-  {
-    name: '시나리오 증거: 이 id의 실행 행만 센다(R1.1 ≠ R1.10)',
-    call: 'scenarioEvidence',
-    args: [{ scenarioId: 'R1.1', checkpoints: [], testFiles: [], gateChecks: [], testRunRows: [run('R1.10', 'a', 'pass'), run('R1', 'b', 'pass')] }],
-    out: { checkpoints: [], tests: [], gateChecks: [] },
-  },
-  {
-    name: 'U+FFFD가 든 id끼리는 같다고 보지 않는다(짝 없는 서로게이트가 합쳐진 글자)',
-    call: 'scenarioEvidence',
-    args: [{ scenarioId: 'R1.1\ufffd', checkpoints: [], testFiles: [], gateChecks: [], testRunRows: [run('R1.1\ufffd', 'a', 'pass')] }],
-    out: { checkpoints: [], tests: [], gateChecks: [] },
-    intended: true,
-  },
   // ── 아직 검증되지 않은 시나리오
   { name: '시나리오가 없으면 빈 목록', call: 'unverified', args: [req('R1'), [], [], [], [], { checkpoints: [], tests: [], gateChecks: [] }], out: [] },
   {
@@ -212,167 +140,7 @@ const VECTORS: Vector[] = [
     out: ['R1.1'],
   },
   // ── 추적표
-  {
-    name: '추적표: 게이트가 통과하면 검증됨·게이트',
-    call: 'matrix',
-    args: [{ requirements: [req('R1')], checkpoints: [cp('R1 저장')], testFiles: [ts("it('R1 a', () => {});")], gateChecks: [gate('R1 게이트')] }],
-    out: {
-      rows: [{ kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 1, priority: 'must', checkpoints: [cp('R1 저장')], tests: hit(A, 'R1 a'), gateChecks: [gate('R1 게이트')], status: '검증됨', verifiedBy: '게이트' }],
-      orphanTests: [],
-      mustHavesWithoutTests: [],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
-  {
-    name: '추적표: R10의 시험은 R1의 근거가 아니다(공백·미착수)',
-    call: 'matrix',
-    args: [{ requirements: [req('R1')], checkpoints: [], testFiles: [ts("it('R10 a', () => {});")], gateChecks: [gate('R10 게이트')] }],
-    out: {
-      rows: [{ kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 1, priority: 'must', checkpoints: [], tests: [], gateChecks: [], status: '미착수', verifiedBy: 'none' }],
-      orphanTests: [],
-      mustHavesWithoutTests: [req('R1')],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
-  {
-    name: '추적표: 시나리오 행과 남은 시나리오(요구사항은 작업 중)',
-    call: 'matrix',
-    args: [{ requirements: [req('R1', { scenarios: [scenario('R1.1'), scenario('R1.2')], rev: 2, trace: { issue: 7 } })], checkpoints: [], testFiles: [ts("it('R1.1 x', () => {});")], gateChecks: [gate('R1.1 통과')] }],
-    out: {
-      rows: [
-        { kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 2, priority: 'must', issue: 7, checkpoints: [], tests: hit(A, 'R1.1 x'), gateChecks: [gate('R1.1 통과')], status: '작업 중', verifiedBy: 'none' },
-        { kind: 'scenario', id: 'R1.1', parentId: 'R1', title: '(Given) g (When) w (Then) t', rev: 2, priority: 'must', issue: 7, checkpoints: [], tests: hit(A, 'R1.1 x'), gateChecks: [gate('R1.1 통과')], status: '검증됨', verifiedBy: '게이트' },
-        { kind: 'scenario', id: 'R1.2', parentId: 'R1', title: '(Given) g (When) w (Then) t', rev: 2, priority: 'must', issue: 7, checkpoints: [], tests: [], gateChecks: [], status: '미착수', verifiedBy: 'none' },
-      ],
-      orphanTests: [],
-      mustHavesWithoutTests: [],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
-  {
-    name: '추적표: 테스트 없는 필수가 사람 확인으로 검증됨이면 따로 모은다',
-    call: 'matrix',
-    args: [{ requirements: [req('R1', { manualVerification: { by: 'a', at: '2026-06-01', sha: 'abc', note: 'ok' } }), req('R2'), req('R3', { priority: 'should' })], checkpoints: [], testFiles: [], gateChecks: [] }],
-    out: {
-      rows: [
-        { kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 1, priority: 'must', checkpoints: [], tests: [], gateChecks: [], status: '검증됨', verifiedBy: '사람 확인' },
-        { kind: 'requirement', id: 'R2', title: 'R2 제목', rev: 1, priority: 'must', checkpoints: [], tests: [], gateChecks: [], status: '미착수', verifiedBy: 'none' },
-        { kind: 'requirement', id: 'R3', title: 'R3 제목', rev: 1, priority: 'should', checkpoints: [], tests: [], gateChecks: [], status: '미착수', verifiedBy: 'none' },
-      ],
-      orphanTests: [],
-      mustHavesWithoutTests: [req('R2')],
-      mustHavesVerifiedWithoutTests: [req('R1', { manualVerification: { by: 'a', at: '2026-06-01', sha: 'abc', note: 'ok' } })],
-    },
-  },
-  {
-    name: '추적표: 실행 결과를 이름으로 붙이고 실행에만 있는 시험도 보여 준다(skip은 안 돌림)',
-    call: 'matrix',
-    args: [
-      {
-        requirements: [req('R1')],
-        checkpoints: [],
-        testFiles: [ts("it('R1 a', () => {});\nit('R1 b', () => {});")],
-        gateChecks: [],
-        testRunRows: [run('R1', 'R1 a', 'pass'), run('R1', 'R1 c', 'fail', { file: 'c.test.ts' }), run('R1', 'R1 d', 'skip', { file: 'd.test.ts' }), run('R10', 'R1 b', 'pass')],
-      },
-    ],
-    out: {
-      rows: [
-        {
-          kind: 'requirement',
-          id: 'R1',
-          title: 'R1 제목',
-          rev: 1,
-          priority: 'must',
-          checkpoints: [],
-          tests: [
-            { file: A, name: 'R1 a', result: 'pass' },
-            { file: A, name: 'R1 b' },
-            { file: 'c.test.ts', name: 'R1 c', result: 'fail' },
-            { file: 'd.test.ts', name: 'R1 d', result: 'not-run' },
-          ],
-          gateChecks: [],
-          status: '작업 중',
-          verifiedBy: 'none',
-        },
-      ],
-      orphanTests: [],
-      mustHavesWithoutTests: [],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
-  {
-    name: '추적표: 같은 이름의 실행 행은 뒤의 것이 이긴다',
-    call: 'matrix',
-    args: [{ requirements: [req('R1')], checkpoints: [], testFiles: [ts("it('R1 a', () => {});")], gateChecks: [], testRunRows: [run('R1', 'R1 a', 'pass'), run('R1', 'R1 a', 'fail')] }],
-    out: {
-      rows: [{ kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 1, priority: 'must', checkpoints: [], tests: [{ file: A, name: 'R1 a', result: 'fail' }], gateChecks: [], status: '작업 중', verifiedBy: 'none' }],
-      orphanTests: [],
-      mustHavesWithoutTests: [],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
-  {
-    name: '추적표: 주인 없는 시험을 모은다',
-    call: 'matrix',
-    args: [{ requirements: [req('R1')], checkpoints: [], testFiles: [ts("it('plain', () => {});\nit('R1 a', () => {});")], gateChecks: [] }],
-    out: {
-      rows: [{ kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 1, priority: 'must', checkpoints: [], tests: hit(A, 'R1 a'), gateChecks: [], status: '작업 중', verifiedBy: 'none' }],
-      orphanTests: hit(A, 'plain'),
-      mustHavesWithoutTests: [],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
-  {
-    name: '추적표: studio 평가가 있으면 증거·상태를 그대로 쓴다',
-    call: 'matrix',
-    args: [
-      {
-        requirements: [req('R1', { scenarios: [scenario('R1.1')] })],
-        checkpoints: [],
-        testFiles: [ts("it('R1.1 x', () => {});")],
-        gateChecks: [],
-        evaluationByRequirementId: { R1: { status: '검증됨', evidence: { checkpoints: [cp('R1 저장')], tests: hit(A, 'R1 e'), gateChecks: [], docEvidence: { matched: ['a'], missing: [], satisfied: true } }, verifiedBy: 'docs' } },
-        testRunRows: [run('R1', 'R1 e', 'pass')],
-      },
-    ],
-    out: {
-      rows: [
-        { kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 1, priority: 'must', checkpoints: [cp('R1 저장')], tests: [{ file: A, name: 'R1 e', result: 'pass' }], gateChecks: [], status: '검증됨', verifiedBy: '문서 확인' },
-        { kind: 'scenario', id: 'R1.1', parentId: 'R1', title: '(Given) g (When) w (Then) t', rev: 1, priority: 'must', checkpoints: [], tests: hit(A, 'R1.1 x'), gateChecks: [], status: '검증됨', verifiedBy: '문서 확인' },
-      ],
-      orphanTests: [],
-      mustHavesWithoutTests: [],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
-  {
-    name: '추적표: 평가가 없는 요구사항만 직접 계산한다',
-    call: 'matrix',
-    args: [{ requirements: [req('R1'), req('R2')], checkpoints: [cp('R2 저장')], testFiles: [], gateChecks: [], evaluationByRequirementId: { R1: { status: '실패', evidence: { checkpoints: [], tests: [], gateChecks: [gate('x', false)] }, verifiedBy: 'none' } } }],
-    out: {
-      rows: [
-        { kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 1, priority: 'must', checkpoints: [], tests: [], gateChecks: [gate('x', false)], status: '실패', verifiedBy: 'none' },
-        { kind: 'requirement', id: 'R2', title: 'R2 제목', rev: 1, priority: 'must', checkpoints: [cp('R2 저장')], tests: [], gateChecks: [], status: '작업 중', verifiedBy: 'none' },
-      ],
-      orphanTests: [],
-      mustHavesWithoutTests: [req('R1'), req('R2')],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
-  {
-    name: '추적표: 내용 해시가 달라지면 재확인 필요',
-    call: 'matrix',
-    args: [{ requirements: [req('R1', { hash: 'deadbeef00000000' })], checkpoints: [], testFiles: [], gateChecks: [gate('R1 통과')] }],
-    out: {
-      rows: [{ kind: 'requirement', id: 'R1', title: 'R1 제목', rev: 1, priority: 'must', checkpoints: [], tests: [], gateChecks: [gate('R1 통과')], status: '재확인 필요', verifiedBy: 'none' }],
-      orphanTests: [],
-      mustHavesWithoutTests: [req('R1', { hash: 'deadbeef00000000' })],
-      mustHavesVerifiedWithoutTests: [],
-    },
-  },
 ];
-
 function runVector(m: Mod, vector: Vector): unknown {
   try {
     return JSON.parse(JSON.stringify(CALLS[vector.call]!(m, ...vector.args)) ?? 'null');
@@ -380,15 +148,12 @@ function runVector(m: Mod, vector: Vector): unknown {
     return { __throws: error instanceof Error ? error.message : String(error) };
   }
 }
-
 const same = (vector: Vector, actual: unknown) => JSON.stringify(actual) === JSON.stringify(vector.out);
-
 describe('추적표·시험 훑기 벡터 (ADR-191 3z)', () => {
   it('모든 벡터가 기대한 값과 글자까지 같다', () => {
     const failures = VECTORS.filter((vector) => !same(vector, runVector(cur as unknown as Mod, vector))).map((vector) => `${vector.name}: ${JSON.stringify(runVector(cur as unknown as Mod, vector)).slice(0, 300)}`);
     expect(failures).toEqual([]);
   });
-
   it('함수마다 값이 있는 결과와 빈 결과를 둘 다 담는다', () => {
     const slots = new Map<string, { empty: number; filled: number }>();
     for (const vector of VECTORS) {
@@ -401,6 +166,6 @@ describe('추적표·시험 훑기 벡터 (ADR-191 3z)', () => {
     }
     expect([...slots.keys()].sort()).toEqual(Object.keys(CALLS).sort());
     for (const [call, slot] of slots) expect(slot.filled, call).toBeGreaterThan(0);
-    for (const call of ['scanReq', 'scanScenario', 'scanOrphans', 'unverified']) expect(slots.get(call)!.empty, call).toBeGreaterThan(0);
+    for (const call of ['scanReq', 'unverified']) expect(slots.get(call)!.empty, call).toBeGreaterThan(0);
   });
 });

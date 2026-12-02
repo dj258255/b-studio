@@ -14,7 +14,7 @@
  * (`crates/bstudio-guard/src/design_pipeline.rs`, ADR-191 3단계 3o)가 한다. 여기에는 zod 스키마·타입·상수와 같은 이름·시그니처의
  * 껍데기만 남았다. 옛 구현은 시험 안에 두었다가 #1347에서 지웠다.
  */
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { encodeNative, native } from '@b-studio/sandbox';
 import { z } from 'zod';
 
 // ---------------------------------------------------------------------------
@@ -22,11 +22,6 @@ import { z } from 'zod';
 // ---------------------------------------------------------------------------
 
 export const DESIGN_PIPELINE_DIR = 'docs/design';
-
-/** 기존 설계 파이프라인 문서 경로들에서 다음 번호를 고른다(비어 있으면 1부터) */
-export function nextDesignPipelineDocNumber(existingPaths: readonly string[]): number {
-  return native.designPipelineNextDocNumber([...existingPaths]);
-}
 
 /** `docs/design/NN-제목.md` 경로 */
 export function designPipelineDocPath(number: number, title: string): string {
@@ -36,10 +31,6 @@ export function designPipelineDocPath(number: number, title: string): string {
 /** 설계 문서 옆에 두는 사이드카(요구사항 id·작업 묶음·승인 상태). 본문은 사람이 읽는 글이고, 이 파일만 서버가 판정에 쓴다 */
 export function designPipelineSidecarPath(docPath: string): string {
   return native.designPipelineSidecarPath(docPath);
-}
-
-export function isDesignPipelineDocPath(file: string): boolean {
-  return native.designPipelineIsDocPath(file);
 }
 
 // ---------------------------------------------------------------------------
@@ -57,41 +48,12 @@ export const DesignBundleSchema = z.object({
   /** 이 묶음이 쓸 수 있는 경로(레인 쓰기 범위와 같은 모양) */
   writableScope: z.array(z.string().min(1)).max(50),
 });
-export type DesignBundle = z.infer<typeof DesignBundleSchema>;
-
-/**
- * 설계 문서 본문의 "작업 묶음" 표(`| 묶음 | 완료 조건 | 예상 시간(분) | 결과물 | 쓰기 범위 |`)를 구조화된 목록으로 뽑는다.
- * 모델(또는 사람)이 자유 형식으로 쓴 본문에서 서버가 예상 vs 실제 시간을 비교하려면 이 표만은 정해진 모양을
- * 따라야 한다 — buildDesignPipelineRequestPrompt가 이 모양을 지시한다. 표를 찾지 못하면 빈 배열(차단하지 않는다).
- */
-export function parseDesignBundlesTable(markdown: string): DesignBundle[] {
-  return decodeNative<DesignBundle[]>(native.designPipelineParseBundlesTable(markdown));
-}
-
-// ---------------------------------------------------------------------------
-// 요청 프롬프트 · 템플릿
-// ---------------------------------------------------------------------------
-
-/**
- * 설계 문서를 받을 때 쓰는 "조사"(읽기만) 모드 질문. 사람이 대화 입력창에 이 글을 채우고(읽기만 스위치와 함께)
- * 직접 보낸다 — 모델은 이 턴에서 파일을 바꾸지 않는다(옛 계획 요약이 계획 모델에 쓰던 것과 같은 "계획은 안내,
- * 구현은 따로"라는 경계). 답은 사람이 검토해 설계 문서로 저장한다.
- */
-export function buildDesignPipelineRequestPrompt(input: { title: string; requirementIds: readonly string[]; detail?: string }): string {
-  return native.designPipelineBuildRequestPrompt(input.title, [...input.requirementIds], input.detail);
-}
-
-/** 모델에게 묻지 않고 빈 틀로 바로 만들 때 쓰는 기본 틀(docs.ts의 buildDesignDocTemplate과 같은 구조, 다른 자리) */
-export function buildDesignPipelineDocTemplate(number: number, title: string, requirementIds: readonly string[] = []): string {
-  return native.designPipelineBuildDocTemplate(number, title, [...requirementIds]);
-}
 
 // ---------------------------------------------------------------------------
 // 설계 문서 레코드(사이드카)
 // ---------------------------------------------------------------------------
 
 export const DesignDocStatusSchema = z.enum(['draft', 'approved']);
-export type DesignDocStatus = z.infer<typeof DesignDocStatusSchema>;
 
 export const DesignDocRecordSchema = z.object({
   path: z.string().min(1),
@@ -148,80 +110,3 @@ export function reviewIndependence(implementer: ModelFamily, reviewer: ModelFami
   return native.designPipelineReviewIndependence(implementer, reviewer) as ReviewIndependence;
 }
 
-// ---------------------------------------------------------------------------
-// 파이프라인 단계 판정 — "완료"(구현이 끝났다)와 "성공"(독립 검토 + 검증 재실행 통과)을 나눈다
-// ---------------------------------------------------------------------------
-
-export interface DesignPipelineReviewInput {
-  /** 리뷰 호출이 실제로 돌았는지. 백엔드가 지원하지 않거나 한도에 걸려 못 돌았으면 false(침묵 통과시키지 않는다) */
-  ran: boolean;
-  passed: boolean;
-  independence: ReviewIndependence;
-  findingsCount?: number;
-  reviewerLabel?: string;
-}
-
-export interface DesignPipelineVerificationInput {
-  /** 마지막 변경 뒤 검증 게이트가 다시 돌았는지 */
-  ran: boolean;
-  ok: boolean;
-  /** 그 검증에 테스트 재실행이 포함됐는지(workflow.tests가 없으면 테스트가 없는 프로젝트이므로 true로 본다) */
-  testsRerun: boolean;
-}
-
-export interface DesignPipelineCoder {
-  sessionId?: string;
-  backend?: string;
-  model?: string;
-  /** 이 작업 묶음을 도는 동안 모델이 승격(에스컬레이션)됐는지. true면 "같은 코더 유지" 원칙의 예외로 보여 준다 */
-  escalated: boolean;
-}
-
-export interface DesignPipelineBundleActual {
-  bundle: DesignBundle;
-  /** 실제로 걸린 시간(분). 아직 실행한 적이 없으면 없음 */
-  actualMinutes?: number;
-  coder?: DesignPipelineCoder;
-}
-
-export interface DesignPipelineInput {
-  design: DesignDocRecord;
-  /** 이 설계 범위의 구현 체크포인트가 있는지("완료"의 유일한 조건) */
-  implementationCheckpointExists: boolean;
-  review?: DesignPipelineReviewInput;
-  verification?: DesignPipelineVerificationInput;
-}
-
-export interface DesignPipelineResult {
-  designApproved: boolean;
-  /** 완료: 구현 체크포인트가 있다 */
-  completed: boolean;
-  /** 성공: 완료 + 다른 계열 모델이 검토를 통과 + 검증(테스트 재실행 포함)이 마지막 변경 뒤 통과 */
-  succeeded: boolean;
-  /** 성공이 아닐 때 그 이유들(사람이 읽는 문구). 성공이면 빈 배열 */
-  reasons: string[];
-}
-
-/**
- * "완료"와 "성공"을 나눠 판정한다. 완료는 구현 체크포인트의 존재만 본다 — 검토·검증 전에도 "구현이 끝났다"는
- * 사실은 그대로다. 성공은 그 위에 독립 검토(다른 모델 계열이 통과)와 검증 재실행 통과를 모두 요구한다.
- * 검토를 못 돌렸거나(review.ran === false) 같은 계열이었으면 성공으로 세지 않고 이유를 남긴다(침묵 통과 금지).
- */
-export function deriveDesignPipelineResult(input: DesignPipelineInput): DesignPipelineResult {
-  const review = input.review;
-  const verification = input.verification;
-  return decodeNative<DesignPipelineResult>(
-    native.designPipelineDeriveResult(
-      typeof input.design.status === 'string' ? input.design.status : '',
-      Boolean(input.implementationCheckpointExists),
-      Boolean(review),
-      Boolean(review?.ran),
-      Boolean(review?.passed),
-      typeof review?.independence === 'string' ? review.independence : '',
-      Boolean(verification),
-      Boolean(verification?.ran),
-      Boolean(verification?.ok),
-      Boolean(verification?.testsRerun),
-    ),
-  );
-}

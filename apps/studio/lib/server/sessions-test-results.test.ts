@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -73,7 +73,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { buildChecklistTestEvidence, createSession, getSessionTests, getSnapshot, resumeSession, runSessionTests, stopSession } from './sessions';
+import { buildChecklistTestEvidence, createSession, getSessionTests, getSnapshot, resumeSession, stopSession } from './sessions';
 
 let root: string;
 const saved = {
@@ -151,30 +151,27 @@ async function waitForReady(id: string, timeoutMs = 10_000): Promise<string> {
   }
 }
 
+/**
+ * 사이드카에 "테스트" 탭 실행 결과 하나를 심는다. 테스트를 직접 돌리던 코드(웹 화면)는 지웠지만 옛 세션이 남긴 사이드카는 그대로 읽어야 하므로,
+ * 읽는 쪽(복원·증거 규칙)을 옛 형식의 파일로 시험한다
+ */
+async function seedRun(workDir: string, sha: string | undefined): Promise<void> {
+  const file = path.join(workDir, '.git', 'b-studio', 'test-results.json');
+  await mkdir(path.dirname(file), { recursive: true });
+  const run = { cases: [{ classOrFile: 'web/src/App.test.ts', name: '[R7] 메모 필드를 저장한다', result: { status: 'pass' } }] };
+  await writeFile(file, JSON.stringify({ version: 1, savedAt: '2026-01-01T00:00:00.000Z', results: { web: { at: '2026-01-01T00:00:00.000Z', source: 'run', runner: 'vitest', run, ...(sha ? { sha } : {}) } } }));
+}
+
 describe('테스트 탭 실행 결과 사이드카(.git/b-studio/test-results.json, 다그푸딩 불편 55)', () => {
-  it('"전체 실행"을 돌리면 체크포인트 sha와 함께 사이드카 파일에 남긴다', async () => {
-    await setupRepo();
-    const id = (await createSession('verifyproj', 'kim', 'copy')).id;
-    expect(await waitForReady(id)).toBe('ready');
-    const workDir = getSnapshot(id)!.workDir;
-    const sha = getSnapshot(id)!.checkpoints[0]!.sha;
-
-    await runSessionTests(id, { service: 'web' });
-
-    const file = path.join(workDir, '.git', 'b-studio', 'test-results.json');
-    const persisted = JSON.parse(await readFile(file, 'utf8')) as { version: number; results: Record<string, { sha?: string; source: string }> };
-    expect(persisted.version).toBe(1);
-    expect(persisted.results.web).toMatchObject({ source: 'run', sha });
-
-    await stopSession(id).catch(() => {});
-  }, 20_000);
+  
 
   it('세션을 멈췄다가 이어서 작업해도(세션 객체를 통째로 새로 만들어도) 저장해 둔 실행 결과를 복원해 보여준다', async () => {
     await setupRepo();
     const id = (await createSession('verifyproj', 'kim', 'copy')).id;
     expect(await waitForReady(id)).toBe('ready');
+    const workDir = getSnapshot(id)!.workDir;
     const sha = getSnapshot(id)!.checkpoints[0]!.sha;
-    await runSessionTests(id, { service: 'web' });
+    await seedRun(workDir, sha);
 
     await stopSession(id);
     await resumeSession(id);
@@ -202,7 +199,7 @@ describe('테스트 탭 실행 결과 사이드카(.git/b-studio/test-results.js
     expect(await waitForReady(id)).toBe('ready');
     const workDir = getSnapshot(id)!.workDir;
     const oldSha = getSnapshot(id)!.checkpoints[0]!.sha;
-    await runSessionTests(id, { service: 'web' });
+    await seedRun(workDir, oldSha);
 
     await stopSession(id);
     // 세션 밖에서(혹은 다른 체크포인트로) 코드가 바뀌어 체크포인트 sha가 달라진 상황을 흉내 낸다
@@ -227,30 +224,7 @@ describe('테스트 탭 실행 결과 사이드카(.git/b-studio/test-results.js
     await stopSession(id).catch(() => {});
   }, 20_000);
 
-  it('체크포인트에 없는 변경이 있는 채로 돌린 실행은 sha를 남기지 않아, 그 변경을 치운 뒤에도 증거로 치지 않는다', async () => {
-    await setupRepo();
-    const id = (await createSession('verifyproj', 'kim', 'copy')).id;
-    expect(await waitForReady(id)).toBe('ready');
-    const workDir = getSnapshot(id)!.workDir;
-    const sha = getSnapshot(id)!.checkpoints[0]!.sha;
-    const original = await readFile(path.join(workDir, 'web/src/App.tsx'), 'utf8');
-
-    // 아직 어느 체크포인트에도 없는 변경(되살린 보관본, 직접 고친 파일)이 있는 상태에서 테스트를 돌린다
-    await writeFile(path.join(workDir, 'web/src/App.tsx'), 'export default function App() { return <p>고친 중</p>; }\n');
-    await runSessionTests(id, { service: 'web' });
-
-    const dirtyRun = (await getSessionTests(id)).services.find((service) => service.service === 'web');
-    expect(dirtyRun?.lastRunAt).toBeDefined();
-    expect(dirtyRun?.lastRunSha).toBeUndefined();
-
-    // 그 변경을 치워 작업 복사본이 다시 HEAD와 같아져도, 그 실행은 HEAD의 코드를 돌린 것이 아니므로 증거가 아니다
-    await writeFile(path.join(workDir, 'web/src/App.tsx'), original);
-    const snapshot = await getSessionTests(id);
-    const evidence = buildChecklistTestEvidence(snapshot.services, sha, 0);
-    expect(evidence.find((entry) => entry.service === 'web')?.matchesHead).toBe(false);
-
-    await stopSession(id).catch(() => {});
-  }, 20_000);
+  
 
   it('사이드카 파일이 깨져 있으면 조용히 무시하고(테스트 탭이 그대로 뜬다) 로그만 남긴다', async () => {
     await setupRepo();
