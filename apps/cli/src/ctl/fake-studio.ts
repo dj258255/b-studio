@@ -59,6 +59,8 @@ export class FakeStudio {
   readonly sessionUsers = new Map<string, string>();
   /** 로그아웃 요청의 기록(`logout:사용자`) */
   readonly requestUsers: string[] = [];
+  /** `GET /api/usage/limits`가 돌려줄 계정. 없으면 404(옛 스튜디오) */
+  limitAccounts?: unknown[];
   #sessionCounter = 0;
   options: FakeOptions = { workMs: 150, gateMs: 150, gateResult: 'passed', dropEnters: 0 };
   readonly #server: Server;
@@ -219,6 +221,7 @@ export class FakeStudio {
       this.notify();
       return;
     }
+    if (url.pathname === '/api/usage/limits') return this.limitAccounts ? json(200, { accounts: this.limitAccounts }) : json(404, { error: '없음' });
     if (url.pathname === '/api/projects') return json(200, [{ id: 'p1', name: 'demo' }]);
     if (url.pathname === '/api/sessions' && req.method === 'POST') {
       const body = await this.#body(req);
