@@ -15417,14 +15417,14 @@ Node 서버(앞단 + Node)가 낸 사진으로 고정하고 같은 시나리오�
 
 ### 확인-잡기 틈을 찾아본 자리
 - **쓰는 쪽 = 검사하는 쪽**: 기억한 `expected`가 디스크에 쓴 것과 같고(시험이 파일마다 읽어 견줌), 고치면 같은 맵이 위반을 알리고, 같은 맵으로 복구하면 깨끗하다(`준비는_옛_ts와_같은_나무를_쓰고…`). 같은 폴더를 다시 준비하면 기억도 새 맵으로 바뀐다.
-- **`ping`의 근거 = 터미널이 쓰는 파일**: Node의 `probeHostGateway`는 디스크의 훅 스크립트를 그대로 돌린다. 고쳐 쓴 스크립트(`process.exit(0);`)를 Node `probeHostGateway`에 넣어 보니 **`true`**였다(2026-12-02, 한 번 잰 값). 이 구현은 `ping`을 돌리기 전에 그 폴더가 쓴 그대로인지 같은 `expected`로 먼저 보고, 아니면 스크립트를 돌리지도 않고 거짓이다(트러블슈팅 438). Node 쪽은 이 조각에서 고치지 않았다.
+- **`ping`의 근거 = 터미널이 쓰는 파일**: Node의 `probeHostGateway`는 디스크의 훅 스크립트를 그대로 돌린다. 고쳐 쓴 스크립트(`process.exit(0);`)를 Node `probeHostGateway`에 넣어 보니 **`true`**였다(2026-12-02, 한 번 잰 값). 이 구현은 `ping`을 돌리기 전에 그 폴더가 쓴 그대로인지 같은 `expected`로 먼저 보고, 아니면 스크립트를 돌리지도 않고 거짓이다(트러블슈팅 438). Node 쪽은 #1595(ADR-276)에서 같게 고쳤다(확인한 바이트만 돌린다).
 - **확인한 것 = 실행하는 것**: `reachable`은 `saved.expected`의 훅 스크립트 본문을 `node -e`로 돌린다. 확인과 실행 사이에 디스크의 스크립트를 바꾸는 시험(갈고리로 순서를 강제)에서 바뀐 바이트는 돌지 않는다.
 - **링크**: 쓰기·검사·지우기는 `bstudio_io::host_gateway`가 링크를 따라가지 않는다(하위 폴더가 링크면 링크 자리만 지우고 너머의 파일은 남는다: 시험). 상태 줄 파일은 Node와 같이 링크를 따라가 읽는다(읽기만 한다).
 - **조용히 건너뛰는 자리**: 상태 줄 읽기 실패는 다음 파일로 가는 Node와 같은 동작이다(판정에 쓰이지 않음). 그 밖에는 삼키는 `catch`·`let _ =` 없이 오류로 돌려준다. `command -v` 출력이 상한을 넘거나 UTF-8이 아니면 찾지 못한 것이다.
 - **기계에 달린 값**: 벡터·시험 기대값에 inode·`core.ignorecase`·대소문자 무시 볼륨에 기대는 값이 없다(관문 폴더는 `canonicalize`한 진짜 경로를 시험이 받아 쓴다). `command -v`의 상대 경로 결과는 cwd에 기대므로 순수 함수(`first_absolute_line`)로 떼어 시험했다(트러블슈팅 440).
 
 ### Node와 다르게 한 것
-1. **작업 폴더의 상태 줄은 읽지 않는다**(보안 검토 지적). 작업 폴더의 `.claude/settings*.json`은 에이전트가 쓸 수 있고, 거기 `statusLine.command`를 써 두면 다음 터미널 열기부터 b-studio 상태 줄이 그 명령을 호스트 셸에서 게이트(pre-tool 훅)를 거치지 않고 이어 부른다. 신뢰 모듈(`trust_write.rs`의 `EXEC_SURFACE`, ADR-262)이 이 두 파일을 실행 표면으로 따로 다루는 것과 같은 이유다(트러블슈팅 441). Node의 `userStatusLineCommand`는 지금도 읽는다. 고치는 일은 이슈 #1595다. 벡터의 작업 폴더 사례 셋은 Rust 기대값을 시험에서 따로 적었다(벡터는 고치지 않았다).
+1. **작업 폴더의 상태 줄은 읽지 않는다**(보안 검토 지적). 작업 폴더의 `.claude/settings*.json`은 에이전트가 쓸 수 있고, 거기 `statusLine.command`를 써 두면 다음 터미널 열기부터 b-studio 상태 줄이 그 명령을 호스트 셸에서 게이트(pre-tool 훅)를 거치지 않고 이어 부른다. 신뢰 모듈(`trust_write.rs`의 `EXEC_SURFACE`, ADR-262)이 이 두 파일을 실행 표면으로 따로 다루는 것과 같은 이유다(트러블슈팅 441). Node 쪽은 #1595(ADR-276)에서 같게 고쳤다(계정 폴더만 읽는다). 그 뒤 벡터를 다시 뽑아 작업 폴더 사례 셋(Node 값이 `line-local`·`line-project`였던 것)도 이제 Node 값 그대로 견준다.
 1b. **상태 줄 파일은 1MiB까지만, 일반 파일일 때만** 읽고 열 때 `O_NONBLOCK`을 쓴다(작업 폴더의 파일은 에이전트가 쓸 수 있다). Node `readFile`은 FIFO에서 멈추지 않았다(한 번 잼, 트러블슈팅 439). 상한이 없던 Node와 다르다.
 2. **`reachable`이 쓴 그대로인지 먼저 보고, 확인한 바이트를 돌린다**(위). 확인 뒤 디스크의 스크립트를 다시 열어 돌리면 그 사이 바뀐 바이트가 실행된다(보안 검토 지적, 트러블슈팅 441). 기억한 관문이 없으면 Node는 claude로 보고 `ping`을 돌렸지만 여기서는 거짓이다.
 3. **관문 없이 준비한 자리(`""`)는 열지 못한다**: `TerminalBackend::open`이 `target`을 받지 않아 작업 폴더·모델을 `prepare` 때 기억한 관문에서 읽는데, 관문이 없으면 기억할 열쇠가 없다. 이 엔진은 늘 관문을 먼저 띄운다. Node는 훅 없이 터미널을 열 수 있다.
@@ -15434,7 +15434,7 @@ Node 서버(앞단 + Node)가 낸 사진으로 고정하고 같은 시나리오�
 7. `path.join`처럼 경로를 정규화하지 않는다(`Path::join`). 부르는 쪽이 `canonicalize`한 관문 폴더를 주므로 같다(`prepare_gateway_dir`가 돌려준 경로). 정규화되지 않은 경로를 직접 주는 경우는 비교하지 않았다.
 
 ### 시험(재어 본 것, 2026-12-02, macOS, 한 번 잰 값)
-- `engine_terminal_host` 36개 통과: 파일 맵(이름·순서·권한·바이트)·관문 폴더 나무(`host-terminal-gateway-tree.json`)·PTY 띄우기 33개·상태 줄 18개(진짜 TS 벡터. 작업 폴더 사례 셋은 Rust 기대값을 따로 적음), CLI 찾기, FIFO·상한·링크, 403·실험 CLI 거절·준비·기억 맵·지우기, `reachable`(진짜 node로 훅 스크립트 `ping`, 임의 포트의 루프백 가짜 관문), 열기(진짜 PTY에 가짜 claude 스크립트: 인자 순서·계정·비밀 차단·작업 폴더).
+- `engine_terminal_host` 36개 통과: 파일 맵(이름·순서·권한·바이트)·관문 폴더 나무(`host-terminal-gateway-tree.json`)·PTY 띄우기 33개·상태 줄 18개(진짜 TS 벡터, #1597 뒤에 다시 뽑음), CLI 찾기, FIFO·상한·링크, 403·실험 CLI 거절·준비·기억 맵·지우기, `reachable`(진짜 node로 훅 스크립트 `ping`, 임의 포트의 루프백 가짜 관문), 열기(진짜 PTY에 가짜 claude 스크립트: 인자 순서·계정·비밀 차단·작업 폴더).
 - 새 벡터 생성기: `tests/vectors/gen-terminal-host-vectors.ts`(진짜 `openHostTerminal`에 가짜 PTY 띄우기를, 진짜 `userStatusLineCommand`를 끼워 값을 뽑는다. 손으로 쓰지 않았다).
 - **고치기 전 실패**(보안 검토 지적 둘, 2026-12-02): `작업_폴더의_상태_줄은_이어_부르지_않는다`가 `left: Some("agent-local") right: None`, `reachable은_확인한_바이트를…`가 `확인하지 않은 바이트가 실행됐다`로 실패했다.
 - **고치기 전 실패**: 모듈이 없는 상태에서 `unresolved import bstudio_server::engine::terminal_host`·`bstudio_session::terminal::host_files`(E0432), `cannot find terminal_host in engine`(E0433)로 컴파일되지 않았다.

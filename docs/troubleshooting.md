@@ -10143,7 +10143,7 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 증상: Node의 `probeHostGateway`(터미널을 열기 전 "관문에 닿는가")는 관문 폴더의 훅 스크립트를 그대로 `ping`으로 돌려 종료 코드로만 본다. 스크립트가 `process.exit(0);` 한 줄로 바뀌어 있어도 `true`다(2026-12-02에 Node `probeHostGateway`에 그 스크립트를 넣어 `true`를 확인했다. 한 번 잰 값). "닿지 못하게 만들기 = 검증 끄기"를 막으려는 확인이 쓰는 파일을 믿어서 뚫린다. 쓴 뒤 감시가 같은 폴더를 견주지만, 그 사이 열기는 통과한다.
 - 원인: 근거(`ping`의 종료 코드)를 읽는 대상(디스크의 스크립트)이 쓴 그대로라는 확인이 없다. 확인-잡기 틈(AGENTS.md "게이트와 판정을 고칠 때").
 - 고침(Rust 쪽만): `HostTerminalBackend::reachable`이 `ping` 전에 같은 `expected`로 그 폴더를 견주고(`SavedGateway::violations`) 다르면 스크립트를 돌리지 않고 거짓이다. 기억한 관문이 없어도 거짓이다. 시험은 `process.exit(0);`로 바꿔 쓰면 거짓이고 가짜 관문이 `ping`을 받지 않았음을 보고, 같은 맵으로 복구하면 다시 참, 권한만 바뀌어도 거짓이다. 그 확인을 지우면 시험이 실패한다.
-- 한계: Node의 `probeHostGateway`는 이 조각에서 고치지 않았다(쓰던 길이라 별도 PR).
+- Node 쪽은 #1595(ADR-276, 트러블슈팅 446)에서 같게 고쳤다.
 
 ## 439. 에이전트가 쓸 수 있는 폴더의 설정 파일이 FIFO면 열다가 멈출 거라 가정했는데 Node는 멈추지 않았고 Rust 표준 라이브러리는 멈췄다(#1593)
 
@@ -10159,7 +10159,7 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 ## 441. 상태 줄이 에이전트가 쓸 수 있는 설정에서 호스트 셸로 이어졌고, `ping` 확인과 실행 사이에 틈이 있었다(#1593, 커밋 보안 검토가 찾음)
 
 - 첫째: `user_status_line_command`가 작업 폴더의 `.claude/settings.local.json`·`settings.json`의 `statusLine.command`를 읽었다(Node `userStatusLineCommand`가 하던 대로). 에이전트가 세션 중에 그 파일을 써 두면 다음 터미널 열기부터 b-studio 상태 줄(훅 스크립트)이 그 명령을 `/bin/sh -c`로 호스트에서 돌린다. pre-tool 훅(게이트)을 거치지 않는다. 신뢰 모듈이 이 두 파일을 실행 표면(`EXEC_SURFACE`, ADR-262)으로 다루는 것과 같은 표면이다. 고치기 전 시험이 `Some("agent-local")`을 돌려받아 실패했다.
-  - 고침(Rust 쪽만): 계정 폴더(없으면 `<home>/.claude`)의 `settings.json`만 읽고 `project_dir` 인자를 지웠다. 벡터의 작업 폴더 사례 셋은 Rust 기대값을 시험에서 따로 적었다. Node는 그대로이고 고치는 일은 #1595다.
+  - 고침(Rust 쪽만): 계정 폴더(없으면 `<home>/.claude`)의 `settings.json`만 읽고 `project_dir` 인자를 지웠다. Node 쪽은 #1595(ADR-276)에서 같게 고쳤고, 그 뒤 벡터를 다시 뽑아 작업 폴더 사례 셋도 Node 값 그대로 견준다(바뀐 사례 셋).
 - 둘째: `reachable`이 `violations()`로 쓴 그대로인지 본 뒤 디스크의 `b-studio-hook.mjs`를 다시 열어 node로 돌렸다. 그 사이 파일이 바뀌면 확인하지 않은 바이트가 실행된다(확인-잡기 틈. 438을 막은 곳에 남은 틈). 고치기 전 시험(확인 직후 갈고리가 디스크의 스크립트를 표식 파일을 만드는 것으로 바꿈)이 `확인하지 않은 바이트가 실행됐다`로 실패했다.
   - 고침: 확인에 쓴 `saved.expected`의 훅 스크립트 본문을 `node --input-type=module -e <본문> b-studio-hook.mjs ping`으로 돌리고 `current_dir`을 관문 폴더로 둔다(`process.argv[2]`가 `ping`, 주소 파일은 `import.meta.url`이 현재 폴더 기준으로 풀린다). `current_dir`을 빼면 `reachable` 시험들이 실패한다.
   - 한계: 주소 파일은 여전히 디스크에서 읽는다. 확인 뒤의 변조는 감시(T4)가 맡는다.

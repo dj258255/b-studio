@@ -3,7 +3,7 @@
  *
  * - `launch`: `openHostTerminal`에 가짜 PTY 띄우기를 끼워, PTY에 넘긴 실행 파일·인자·창 크기·**환경(순서까지)**과 던진 오류의 글을 적는다.
  *   Rust(`tests/engine_terminal_host.rs`의 `pty_launch`)가 같은 입력으로 같은 값을 내는지 견준다. 환경 합성 순서(허용 이름 → 계정 → 셸 → 첫 요청·대화·모델)가 여기서 고정된다.
- * - `statusLine`: `userStatusLineCommand`. 임시 세계(`project/`·`account/`·`home/`)에 파일을 만들고 부른다. 고르는 순서·거르는 규칙·꼴이 틀린 파일을 본다.
+ * - `statusLine`: `userStatusLineCommand`. 임시 세계(`project/`·`account/`·`home/`)에 파일을 만들고 부른다. 계정 폴더(없으면 `home/.claude`)만 읽고 작업 폴더의 파일은 읽지 않는다(ADR-276). 거르는 규칙·꼴이 틀린 파일을 본다.
  *
  * 기계에 달린 값은 적지 않는다: 임시 경로는 쓰지 않는다(사례의 파일은 세계 안의 상대 경로). 사용자의 `~/.claude`는 읽지 않는다: 모든 호출에 임시 폴더를 `home`·`configDir`로 넘긴다.
  *
@@ -120,30 +120,29 @@ interface StatusCase {
   files: Record<string, string>;
   /** 계정 폴더를 주는가(없으면 기본 계정: `home/.claude`) */
   account: boolean;
-  project: boolean;
 }
 
 const settings = (command: unknown): string => JSON.stringify({ statusLine: { type: 'command', command } });
 
 const statusCases: StatusCase[] = [
-  { name: '아무 파일도 없다', files: {}, account: false, project: true },
-  { name: '기본 계정: home/.claude/settings.json', files: { 'home/.claude/settings.json': settings('line-home') }, account: false, project: false },
-  { name: '계정 폴더가 있으면 home/.claude는 보지 않는다', files: { 'home/.claude/settings.json': settings('line-home'), 'account/settings.json': settings('line-account') }, account: true, project: false },
-  { name: '계정 폴더에 없으면 home/.claude로 가지 않는다', files: { 'home/.claude/settings.json': settings('line-home') }, account: true, project: false },
-  { name: '프로젝트 로컬이 먼저', files: { 'project/.claude/settings.local.json': settings('line-local'), 'project/.claude/settings.json': settings('line-project'), 'account/settings.json': settings('line-account') }, account: true, project: true },
-  { name: '프로젝트 로컬에 없으면 프로젝트', files: { 'project/.claude/settings.json': settings('line-project'), 'account/settings.json': settings('line-account') }, account: true, project: true },
-  { name: '프로젝트 파일이 있어도 projectDir를 안 주면 보지 않는다', files: { 'project/.claude/settings.json': settings('line-project'), 'account/settings.json': settings('line-account') }, account: true, project: false },
-  { name: '꼴이 틀린 JSON은 건너뛴다', files: { 'project/.claude/settings.local.json': '{not json', 'project/.claude/settings.json': settings('line-project') }, account: false, project: true },
-  { name: '빈 명령은 건너뛴다', files: { 'project/.claude/settings.local.json': settings('   '), 'account/settings.json': settings('line-account') }, account: true, project: true },
-  { name: '문자열이 아닌 명령은 건너뛴다', files: { 'project/.claude/settings.local.json': settings(42), 'account/settings.json': settings('line-account') }, account: true, project: true },
-  { name: 'statusLine이 객체가 아니면 건너뛴다', files: { 'project/.claude/settings.local.json': JSON.stringify({ statusLine: 'plain' }), 'account/settings.json': settings('line-account') }, account: true, project: true },
-  { name: '최상위가 배열이면 건너뛴다', files: { 'project/.claude/settings.local.json': '[1,2]', 'account/settings.json': settings('line-account') }, account: true, project: true },
-  { name: 'null이면 건너뛴다', files: { 'project/.claude/settings.local.json': 'null', 'account/settings.json': settings('line-account') }, account: true, project: true },
-  { name: 'b-studio 훅 스크립트를 부르는 명령은 건너뛴다', files: { 'project/.claude/settings.local.json': settings("'/usr/bin/env' -i node '/gw/b-studio-hook.mjs' statusline"), 'account/settings.json': settings('line-account') }, account: true, project: true },
-  { name: '명령은 앞뒤 공백을 지우지 않고 돌려준다', files: { 'account/settings.json': settings('  spaced  ') }, account: true, project: false },
-  { name: '한글·줄바꿈이 든 명령', files: { 'account/settings.json': settings('echo 한글\nsecond') }, account: true, project: false },
-  { name: '같은 키가 두 번이면 뒤의 것', files: { 'account/settings.json': '{"statusLine":{"command":"first"},"statusLine":{"command":"second"}}' }, account: true, project: false },
-  { name: 'BOM이 앞에 붙은 파일은 읽지 못한 것이다', files: { 'account/settings.json': `﻿${settings('line-bom')}` }, account: true, project: false },
+  { name: '아무 파일도 없다', files: {}, account: false },
+  { name: '기본 계정: home/.claude/settings.json', files: { 'home/.claude/settings.json': settings('line-home') }, account: false },
+  { name: '계정 폴더가 있으면 home/.claude는 보지 않는다', files: { 'home/.claude/settings.json': settings('line-home'), 'account/settings.json': settings('line-account') }, account: true },
+  { name: '계정 폴더에 없으면 home/.claude로 가지 않는다', files: { 'home/.claude/settings.json': settings('line-home') }, account: true },
+  { name: '프로젝트 로컬이 먼저', files: { 'project/.claude/settings.local.json': settings('line-local'), 'project/.claude/settings.json': settings('line-project'), 'account/settings.json': settings('line-account') }, account: true },
+  { name: '프로젝트 로컬에 없으면 프로젝트', files: { 'project/.claude/settings.json': settings('line-project'), 'account/settings.json': settings('line-account') }, account: true },
+  { name: '작업 폴더의 파일은 보지 않는다', files: { 'project/.claude/settings.json': settings('line-project'), 'account/settings.json': settings('line-account') }, account: true },
+  { name: '꼴이 틀린 JSON은 건너뛴다', files: { 'project/.claude/settings.local.json': '{not json', 'project/.claude/settings.json': settings('line-project') }, account: false },
+  { name: '빈 명령은 건너뛴다', files: { 'project/.claude/settings.local.json': settings('   '), 'account/settings.json': settings('line-account') }, account: true },
+  { name: '문자열이 아닌 명령은 건너뛴다', files: { 'project/.claude/settings.local.json': settings(42), 'account/settings.json': settings('line-account') }, account: true },
+  { name: 'statusLine이 객체가 아니면 건너뛴다', files: { 'project/.claude/settings.local.json': JSON.stringify({ statusLine: 'plain' }), 'account/settings.json': settings('line-account') }, account: true },
+  { name: '최상위가 배열이면 건너뛴다', files: { 'project/.claude/settings.local.json': '[1,2]', 'account/settings.json': settings('line-account') }, account: true },
+  { name: 'null이면 건너뛴다', files: { 'project/.claude/settings.local.json': 'null', 'account/settings.json': settings('line-account') }, account: true },
+  { name: 'b-studio 훅 스크립트를 부르는 명령은 건너뛴다', files: { 'project/.claude/settings.local.json': settings("'/usr/bin/env' -i node '/gw/b-studio-hook.mjs' statusline"), 'account/settings.json': settings('line-account') }, account: true },
+  { name: '명령은 앞뒤 공백을 지우지 않고 돌려준다', files: { 'account/settings.json': settings('  spaced  ') }, account: true },
+  { name: '한글·줄바꿈이 든 명령', files: { 'account/settings.json': settings('echo 한글\nsecond') }, account: true },
+  { name: '같은 키가 두 번이면 뒤의 것', files: { 'account/settings.json': '{"statusLine":{"command":"first"},"statusLine":{"command":"second"}}' }, account: true },
+  { name: 'BOM이 앞에 붙은 파일은 읽지 못한 것이다', files: { 'account/settings.json': `﻿${settings('line-bom')}` }, account: true },
 ];
 
 async function runStatus(world: string, input: StatusCase): Promise<string | null> {
@@ -154,7 +153,8 @@ async function runStatus(world: string, input: StatusCase): Promise<string | nul
     writeFileSync(file, content);
   }
   mkdirSync(path.join(dir, 'home'), { recursive: true });
-  const result = await userStatusLineCommand(input.account ? path.join(dir, 'account') : undefined, path.join(dir, 'home'), input.project ? path.join(dir, 'project') : undefined);
+  // 작업 폴더(`project/`)의 파일은 만들어 두되 넘기지 않는다: 둘 다 계정 폴더만 읽는다(ADR-276)
+  const result = await userStatusLineCommand(input.account ? path.join(dir, 'account') : undefined, path.join(dir, 'home'));
   return result ?? null;
 }
 

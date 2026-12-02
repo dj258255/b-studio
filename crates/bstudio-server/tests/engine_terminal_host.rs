@@ -208,17 +208,8 @@ fn 상태_줄_읽기는_진짜_ts와_같다() {
         }
         let account = case["account"].as_bool().unwrap().then(|| base.join("account").to_string_lossy().into_owned());
         let actual = user_status_line_command(account.as_deref(), Some(&base.join("home").to_string_lossy()));
-        // 작업 폴더 갈래는 Rust가 Node와 일부러 다르다(에이전트가 쓸 수 있는 파일이라 읽지 않는다, 트러블슈팅 441). Node가 작업 폴더의 파일에서 값을 골랐던 사례만
-        // Rust 기대값을 따로 적는다(나머지는 Node와 같다: 작업 폴더를 보지 않아도 같은 결과인 사례)
-        let name = case["name"].as_str().unwrap();
-        let rust_differs: [(&str, Option<&str>); 3] = [("프로젝트 로컬이 먼저", Some("line-account")), ("프로젝트 로컬에 없으면 프로젝트", Some("line-account")), ("꼴이 틀린 JSON은 건너뛴다", None)];
-        let expected = match rust_differs.iter().find(|(differs, _)| *differs == name) {
-            Some((_, rust)) => {
-                assert_ne!(case["expected"].as_str(), *rust, "{name}: Node의 값과 같아야 다른 취급이 필요 없다");
-                rust.map(str::to_owned)
-            }
-            None => case["expected"].as_str().map(str::to_owned),
-        };
+        // 작업 폴더의 파일은 둘 다 읽지 않는다(ADR-276): 사례에는 작업 폴더 파일이 들어 있어도 Node 값과 같아야 한다
+        let expected = case["expected"].as_str().map(str::to_owned);
         if actual != expected {
             bad.push(format!("{}: {actual:?} != {expected:?}", case["name"]));
         }
