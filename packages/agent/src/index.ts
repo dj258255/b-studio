@@ -133,7 +133,6 @@ export {
   type LaneContract,
   type LaneContractsResult,
 } from './lane-contracts';
-export { ORDERS_DEMO_SCENARIOS, type DemoScenario } from './demo/orders-scenarios';
 export { diffContracts, formatContractChanges, summarizeContract, type ContractChange, type OpenApiDocument } from './contract-diff';
 export {
   captureBaselines,

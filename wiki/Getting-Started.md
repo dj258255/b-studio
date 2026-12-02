@@ -33,9 +33,6 @@ pnpm studio up examples/orders
 ```bash
 # 스튜디오를 뒤에서 띄우고 터미널 작업대를 연다(개인 PC의 Claude Code 로그인 사용)
 pnpm studio
-
-# 모델을 호출하지 않는 시연 모드
-pnpm studio --mode demo
 ```
 
 웹 화면은 없습니다. `Ctrl-b n`으로 프로젝트를 고르고 새 요청을 보냅니다. 로컬 로그인 모드는 개인 PC 전용입니다.

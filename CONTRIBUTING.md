@@ -17,7 +17,7 @@ pnpm typecheck
 pnpm test
 ```
 
-CI도 이 순서로 돌립니다(`.github/workflows/ci.yml`의 `check`). `pnpm --filter @b-studio/studio lint`와 `pnpm --filter @b-studio/studio build`까지 돌립니다. 이 `build`는 라우트 코드젠이 최신인지 보는 `gen-routes --check`이고 production 번들 빌드가 아닙니다. 스튜디오 서버나 터미널 작업대를 고칠 때는 `pnpm studio --mode demo`로 띄워 보고 lint와 이 확인도 돌립니다.
+CI도 이 순서로 돌립니다(`.github/workflows/ci.yml`의 `check`). `pnpm --filter @b-studio/studio lint`와 `pnpm --filter @b-studio/studio build`까지 돌립니다. 이 `build`는 라우트 코드젠이 최신인지 보는 `gen-routes --check`이고 production 번들 빌드가 아닙니다. 스튜디오 서버나 터미널 작업대를 고칠 때는 `pnpm studio`로 띄워 보고 lint와 이 확인도 돌립니다.
 
 ## 작업 흐름
 

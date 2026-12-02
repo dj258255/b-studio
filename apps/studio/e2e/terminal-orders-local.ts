@@ -12,7 +12,7 @@
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { ORDERS_DEMO_SCENARIOS } from '@b-studio/agent';
+import { ORDERS_DEMO_SCENARIOS } from './orders-scenarios';
 
 const FAKE_CLI = path.resolve(import.meta.dirname, '../server/baseline/fake-claude-agent.mjs');
 type FileCall = { name: string; input: { path: string; content?: string; old_text?: string; new_text?: string } };

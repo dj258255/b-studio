@@ -24,7 +24,7 @@ b-studio는 앱 하나처럼 보이지만, 안을 열면 "에이전트의 결과
 pnpm studio verify <프로젝트 경로>
 ```
 
-재시작, 준비 판정, 화면, 테스트, 리뷰를 그대로 돌리고 판정만 합니다(체크포인트는 만들지 않습니다). 구현은 [`apps/cli/src/commands/verify.ts`](../apps/cli/src/commands/verify.ts)에 있고, 모델 없이 전체 흐름을 보려면 `pnpm studio --mode demo`로 터미널 작업대를 열어 볼 수 있습니다([시작하기 4장](getting-started.md#4-스튜디오-띄우기)).
+재시작, 준비 판정, 화면, 테스트, 리뷰를 그대로 돌리고 판정만 합니다(체크포인트는 만들지 않습니다). 구현은 [`apps/cli/src/commands/verify.ts`](../apps/cli/src/commands/verify.ts)에 있습니다.
 
 ## 왜 이 문서인가
 
