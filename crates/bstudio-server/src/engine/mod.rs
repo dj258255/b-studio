@@ -16,6 +16,7 @@
 //! - `workdir`·`workdir_files`: 세션 폴더 만들기와 작업 복사본 준비, 그 되돌리기. `create_run`이 부른다(ADR-259·263)
 //! - `create_reads`·`backend_ready`: 세션 만들기의 읽기만 하는 단계(모델 기본값·서비스 선택·저장소 설명·git 기억·스냅샷·저장 본문)와 `claude auth status` 확인. `create_run`이 부른다(ADR-261·263)
 //! - `sandbox_boot`: 만든 샌드박스를 켜는 모듈(build → up → 준비 확인 → 프로세스 기준선 → stats). 어디에도 잇지 않았다(ADR-264)
+//! - `stop_run`: 이 프로세스가 만든 살아 있는 세션 멈추기(`DELETE /api/sessions/:id`, 지우기 앞의 failed 멈추기). 수명 코어의 단계 순서대로(ADR-266)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
@@ -36,6 +37,7 @@ pub mod sandbox_create;
 pub mod serve;
 pub mod shutdown;
 pub mod snapshot;
+pub mod stop_run;
 pub mod table;
 pub mod trust;
 pub mod trust_write;

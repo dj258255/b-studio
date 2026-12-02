@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -96,6 +96,11 @@ pub struct EngineApp {
     boot_panic_probe: bool,
     /// 시험용: 첫 `failed`를 코어에 알린 뒤 거울에 옮기기 전에 붙잡는다
     finish_pause: Option<Arc<super::boot_run::FinishPause>>,
+    /// 멈추기의 기다림 상한(ADR-266)
+    stop_limits: super::stop_run::StopLimits,
+    /// 시험용: 멈추기의 이 단계에서 한 번 패닉한다
+    stop_panic: Option<&'static str>,
+    stop_panic_used: AtomicBool,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -234,6 +239,9 @@ impl EngineApp {
             boot_panic: false,
             boot_panic_probe: false,
             finish_pause: None,
+            stop_limits: super::stop_run::StopLimits::default(),
+            stop_panic: None,
+            stop_panic_used: AtomicBool::new(false),
         }
     }
 
@@ -295,6 +303,28 @@ impl EngineApp {
     pub fn with_finish_pause(mut self, pause: Arc<super::boot_run::FinishPause>) -> Self {
         self.finish_pause = Some(pause);
         self
+    }
+
+    /// 시험용: 멈추기의 기다림 상한(켜기 작업을 기다리는 시간, 내리는 호출 하나의 시간)
+    pub fn with_stop_limits(mut self, limits: super::stop_run::StopLimits) -> Self {
+        self.stop_limits = limits;
+        self
+    }
+
+    /// 시험용: 멈추기의 이 단계에서 한 번 패닉하게 한다
+    pub fn with_stop_panic(mut self, step: &'static str) -> Self {
+        self.stop_panic = Some(step);
+        self
+    }
+
+    pub(super) fn stop_limits(&self) -> super::stop_run::StopLimits {
+        self.stop_limits
+    }
+
+    /// 시험이 정한 패닉 단계를 한 번만 돌려준다(다시 멈출 때는 패닉하지 않는다)
+    pub(super) fn take_stop_panic(&self) -> Option<&'static str> {
+        let step = self.stop_panic?;
+        (!self.stop_panic_used.swap(true, Ordering::SeqCst)).then_some(step)
     }
 
     pub(super) fn finish_pause(&self) -> Option<Arc<super::boot_run::FinishPause>> {
@@ -497,8 +527,8 @@ impl EngineApp {
                 };
                 match route {
                     Route::Rename(id) => mutate::rename(shared, id, user, &policy, body).await,
-                    Route::Stop(id) => mutate::stop(shared, id, user, &policy),
-                    Route::Delete(id) => mutate::delete(shared, &self.env, &self.sessions_dir, id, user, &policy).await,
+                    Route::Stop(id) => mutate::stop(self, shared, id, user, &policy).await,
+                    Route::Delete(id) => mutate::delete(self, shared, id, user, &policy).await,
                     _ => unreachable!(),
                 }
             }
