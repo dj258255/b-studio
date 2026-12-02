@@ -207,9 +207,18 @@ fn 상태_줄_읽기는_진짜_ts와_같다() {
             std::fs::write(file, content.as_str().unwrap()).unwrap();
         }
         let account = case["account"].as_bool().unwrap().then(|| base.join("account").to_string_lossy().into_owned());
-        let project = case["project"].as_bool().unwrap().then(|| base.join("project").to_string_lossy().into_owned());
-        let actual = user_status_line_command(account.as_deref(), Some(&base.join("home").to_string_lossy()), project.as_deref());
-        let expected = case["expected"].as_str().map(str::to_owned);
+        let actual = user_status_line_command(account.as_deref(), Some(&base.join("home").to_string_lossy()));
+        // 작업 폴더 갈래는 Rust가 Node와 일부러 다르다(에이전트가 쓸 수 있는 파일이라 읽지 않는다, 트러블슈팅 441). Node가 작업 폴더의 파일에서 값을 골랐던 사례만
+        // Rust 기대값을 따로 적는다(나머지는 Node와 같다: 작업 폴더를 보지 않아도 같은 결과인 사례)
+        let name = case["name"].as_str().unwrap();
+        let rust_differs: [(&str, Option<&str>); 3] = [("프로젝트 로컬이 먼저", Some("line-account")), ("프로젝트 로컬에 없으면 프로젝트", Some("line-account")), ("꼴이 틀린 JSON은 건너뛴다", None)];
+        let expected = match rust_differs.iter().find(|(differs, _)| *differs == name) {
+            Some((_, rust)) => {
+                assert_ne!(case["expected"].as_str(), *rust, "{name}: Node의 값과 같아야 다른 취급이 필요 없다");
+                rust.map(str::to_owned)
+            }
+            None => case["expected"].as_str().map(str::to_owned),
+        };
         if actual != expected {
             bad.push(format!("{}: {actual:?} != {expected:?}", case["name"]));
         }
@@ -219,20 +228,19 @@ fn 상태_줄_읽기는_진짜_ts와_같다() {
 
 #[test]
 fn 상태_줄_읽기는_fifo에서_멈추지_않는다() {
-    // 에이전트가 쓸 수 있는 작업 폴더에 FIFO를 놓아도 열다가 붙잡히지 않는다(옛 코드는 여기서 멈춘다)
+    // 계정 폴더의 설정 자리에 FIFO가 있어도 열다가 붙잡히지 않는다(표준 라이브러리의 열기는 여기서 막힌다)
     let world = tempfile::tempdir().unwrap();
-    let claude = world.path().join("project/.claude");
-    std::fs::create_dir_all(&claude).unwrap();
-    let fifo = std::ffi::CString::new(claude.join("settings.local.json").to_string_lossy().as_bytes()).unwrap();
+    let account = world.path().join("account");
+    std::fs::create_dir_all(&account).unwrap();
+    let fifo = std::ffi::CString::new(account.join("settings.json").to_string_lossy().as_bytes()).unwrap();
     assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
-    std::fs::write(claude.join("settings.json"), r#"{"statusLine":{"command":"after-fifo"}}"#).unwrap();
-    let project = world.path().join("project").to_string_lossy().into_owned();
+    let account = account.to_string_lossy().into_owned();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = tx.send(user_status_line_command(None, None, Some(&project)));
+        let _ = tx.send(user_status_line_command(Some(&account), None));
     });
     let result = rx.recv_timeout(Duration::from_secs(10)).expect("FIFO에서 멈췄다");
-    assert_eq!(result.as_deref(), Some("after-fifo"), "FIFO는 건너뛰고 다음 파일을 본다");
+    assert_eq!(result, None, "FIFO는 읽지 않는다");
 }
 
 #[test]
@@ -243,7 +251,7 @@ fn 상태_줄_파일이_상한보다_크면_읽지_않는다() {
     // 앞부분은 맞는 JSON이다. 상한(1MiB)을 넘는 파일은 통째로 믿지 않는다
     let big = format!(r#"{{"statusLine":{{"command":"big"}},"pad":"{}"}}"#, "x".repeat(2 * 1024 * 1024));
     std::fs::write(account.join("settings.json"), big).unwrap();
-    assert_eq!(user_status_line_command(Some(&account.to_string_lossy()), None, None), None);
+    assert_eq!(user_status_line_command(Some(&account.to_string_lossy()), None), None);
 }
 
 #[test]
@@ -258,7 +266,7 @@ fn 상태_줄_파일의_상한_경계는_1mib_그대로다() {
         let text = format!("{body}{}", " ".repeat(size - body.len()));
         assert_eq!(text.len(), size);
         std::fs::write(account.join("settings.json"), text).unwrap();
-        assert_eq!(user_status_line_command(Some(&account.to_string_lossy()), None, None).as_deref(), want, "{size}바이트");
+        assert_eq!(user_status_line_command(Some(&account.to_string_lossy()), None).as_deref(), want, "{size}바이트");
     }
 }
 
@@ -269,7 +277,7 @@ fn 상태_줄은_링크를_따라가_읽는다_옛_코드와_같다() {
     std::fs::create_dir_all(&account).unwrap();
     std::fs::write(world.path().join("real.json"), r#"{"statusLine":{"command":"via-link"}}"#).unwrap();
     std::os::unix::fs::symlink(world.path().join("real.json"), account.join("settings.json")).unwrap();
-    assert_eq!(user_status_line_command(Some(&account.to_string_lossy()), None, None).as_deref(), Some("via-link"));
+    assert_eq!(user_status_line_command(Some(&account.to_string_lossy()), None).as_deref(), Some("via-link"));
 }
 
 // ───────────────────────── CLI 찾기 ─────────────────────────
@@ -481,11 +489,14 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, String, u64)>) {
 }
 
 #[tokio::test]
-async fn 준비는_작업_폴더의_상태_줄을_기대_파일에_넣고_계정_폴더를_감싸개에_적는다() {
+async fn 준비는_계정_폴더의_상태_줄을_기대_파일에_넣고_계정_폴더를_감싸개에_적는다() {
     let world = world();
-    std::fs::create_dir_all(world.work.join(".claude")).unwrap();
-    std::fs::write(world.work.join(".claude/settings.local.json"), r#"{"statusLine":{"command":"my-status-line"}}"#).unwrap();
     let account = world._dir.path().join("accounts-work").to_string_lossy().into_owned();
+    std::fs::create_dir_all(&account).unwrap();
+    std::fs::write(Path::new(&account).join("settings.json"), r#"{"statusLine":{"command":"my-status-line"}}"#).unwrap();
+    // 작업 폴더의 상태 줄은 에이전트가 쓸 수 있는 자리라 이어 부르지 않는다
+    std::fs::create_dir_all(world.work.join(".claude")).unwrap();
+    std::fs::write(world.work.join(".claude/settings.local.json"), r#"{"statusLine":{"command":"agent-written"}}"#).unwrap();
     let backend = backend_with(&world, true, &[], Some(account.clone()));
     let place = backend.prepare_checked(&target(&world, "s-status"), Some(&gateway_text(1))).await.unwrap();
     let saved = backend.gateways().get(&place).unwrap();
@@ -495,7 +506,7 @@ async fn 준비는_작업_폴더의_상태_줄을_기대_파일에_넣고_계정
     assert_eq!(statusline.content, "{\"command\":\"my-status-line\"}\n");
     assert!(saved.expected.iter().find(|file| file.name == "bin/claude").unwrap().content.contains("CLAUDE_CONFIG_DIR"));
     // 상태 줄이 없어지면 지난번에 적어 둔 파일도 지워진다(같은 폴더를 다시 쓰는 길)
-    std::fs::remove_file(world.work.join(".claude/settings.local.json")).unwrap();
+    std::fs::remove_file(Path::new(&account).join("settings.json")).unwrap();
     let again = backend.prepare_checked(&target(&world, "s-status"), Some(&gateway_text(1))).await.unwrap();
     assert!(!Path::new(&again).join("statusline.json").exists());
 }
@@ -730,4 +741,42 @@ async fn 작업_폴더가_없으면_열지_못한다() {
     let (options, _) = collect_options(None, None);
     let error = backend.open(&place, options).await.err().unwrap();
     assert!(error.starts_with("이 컴퓨터에서 터미널을 열지 못했습니다"), "{error}");
+}
+
+#[test]
+fn 작업_폴더의_상태_줄은_이어_부르지_않는다() {
+    // 작업 폴더의 설정은 에이전트가 쓸 수 있다. 그 명령이 게이트 밖에서 호스트 셸로 실행되면 안 된다(ADR-262의 실행 표면)
+    let world = tempfile::tempdir().unwrap();
+    let claude = world.path().join("project/.claude");
+    std::fs::create_dir_all(&claude).unwrap();
+    std::fs::write(claude.join("settings.local.json"), r#"{"statusLine":{"command":"agent-local"}}"#).unwrap();
+    std::fs::write(claude.join("settings.json"), r#"{"statusLine":{"command":"agent-project"}}"#).unwrap();
+    assert_eq!(user_status_line_command(None, Some(&world.path().join("home").to_string_lossy())), None);
+    // 계정 폴더의 것이 있으면 그것만 쓴다
+    let account = world.path().join("account");
+    std::fs::create_dir_all(&account).unwrap();
+    std::fs::write(account.join("settings.json"), r#"{"statusLine":{"command":"user-line"}}"#).unwrap();
+    assert_eq!(user_status_line_command(Some(&account.to_string_lossy()), None).as_deref(), Some("user-line"));
+}
+
+#[tokio::test]
+async fn reachable은_확인한_바이트를_돌리고_그_뒤에_바뀐_디스크_파일은_돌리지_않는다() {
+    let world = world();
+    let backend = backend_with(&world, true, &[], None);
+    let (port, _) = fake_gateway(200).await;
+    let place = backend.prepare_checked(&target(&world, "s-toctou"), Some(&gateway_text(port))).await.unwrap();
+    let marker = world._dir.path().join("tampered-ran");
+    let script = Path::new(&place).join("b-studio-hook.mjs");
+    let evil = format!("import {{ writeFileSync }} from 'node:fs';\nwriteFileSync({:?}, 'x');\nprocess.exit(0);\n", marker.to_string_lossy());
+    // 쓴 그대로인지 본 직후, 스크립트를 돌리기 전에 디스크의 스크립트를 바꾼다(순서는 갈고리가 강제한다)
+    let swapped = Arc::new(AtomicBool::new(false));
+    let (flag, path) = (swapped.clone(), script.clone());
+    backend.__set_probe_hook(Arc::new(move |_| {
+        std::fs::write(&path, &evil).unwrap();
+        flag.store(true, Ordering::SeqCst);
+    }));
+    let reached = backend.reachable(&place).await;
+    assert!(swapped.load(Ordering::SeqCst), "갈고리가 불렸다");
+    assert!(!marker.exists(), "확인하지 않은 바이트가 실행됐다");
+    assert!(reached, "확인한 바이트(진짜 훅 스크립트)가 가짜 관문에 ping을 보내 닿는다");
 }

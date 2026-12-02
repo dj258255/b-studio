@@ -12,7 +12,7 @@
 //! - 읽지 못한 것은 "없다"로 말하지 않는다. 상태 줄만은 옛 코드와 같이 읽지 못하면 다음 파일로 간다(상태 줄은 사용자의 것을 이어 부를 뿐 판정에 쓰지 않는다).
 //!
 //! 옛 Node와 다르게 한 곳(의도)
-//! - 상태 줄 파일은 1MiB까지만, 일반 파일일 때만 읽는다(작업 폴더의 파일을 에이전트가 쓸 수 있다: FIFO를 놓으면 옛 코드는 열다가 멈춘다. 파일을 열 때 막히지 않게 `O_NONBLOCK`).
+//! - 상태 줄은 계정 폴더의 설정만 읽는다(작업 폴더의 것은 에이전트가 쓸 수 있어 읽지 않는다). 상태 줄 파일은 1MiB까지만, 일반 파일일 때만 읽는다(작업 폴더의 파일을 에이전트가 쓸 수 있다: FIFO를 놓으면 옛 코드는 열다가 멈춘다. 파일을 열 때 막히지 않게 `O_NONBLOCK`).
 //! - 관문 없이(`gateway = None`) 준비한 자리(`""`)는 열지 못한다: `TerminalBackend::open`이 `target`을 받지 않아 작업 폴더를 모른다. 이 엔진은 늘 관문을 먼저 띄운다.
 //! - 이 컴퓨터 방식이 아닌 서버의 403은 `prepare_checked`가 상태 코드와 함께 준다. `TerminalBackend::prepare`는 글만 돌려준다(코어의 `prepare` 오류는 글이다).
 
@@ -132,21 +132,17 @@ fn status_line_in(file: &Path) -> Option<String> {
     Some(command.clone())
 }
 
-/// 사용자가 쓰던 Claude 상태 줄 명령을 읽기만 한다(옛 `userStatusLineCommand`, #920). Claude의 설정 순서(사용자 < 프로젝트 < 로컬)대로
-/// 작업 폴더의 `.claude/settings.local.json`, `.claude/settings.json`, 계정 폴더(없으면 `<home>/.claude`)의 `settings.json`에서 처음 맞는 값을 고른다.
+/// 사용자가 쓰던 Claude 상태 줄 명령을 읽기만 한다(옛 `userStatusLineCommand`, #920). **계정 폴더(없으면 `<home>/.claude`)의 `settings.json`만 읽는다.**
+/// 옛 코드는 작업 폴더의 `.claude/settings.local.json`·`settings.json`도 읽었지만, 그 파일은 에이전트가 쓸 수 있고 명령이 훅 스크립트를 거쳐 호스트 셸에서 게이트 없이 실행된다
+/// (신뢰 모듈이 이 두 파일을 실행 표면으로 따로 다루는 이유와 같다, ADR-262). 그래서 작업 폴더는 읽지 않는다(트러블슈팅 441).
 /// `home`을 모르면(환경에 `HOME`이 없다) 기본 계정 폴더는 건너뛴다: 상태 줄을 이어 부르지 못할 뿐이고 판정에는 쓰이지 않는다
-pub fn user_status_line_command(config_dir: Option<&str>, home: Option<&str>, project_dir: Option<&str>) -> Option<String> {
-    let mut files: Vec<PathBuf> = Vec::new();
-    if let Some(project) = project_dir {
-        files.push(Path::new(project).join(".claude").join("settings.local.json"));
-        files.push(Path::new(project).join(".claude").join("settings.json"));
-    }
-    match (config_dir, home) {
-        (Some(dir), _) => files.push(Path::new(dir).join("settings.json")),
-        (None, Some(home)) => files.push(Path::new(home).join(".claude").join("settings.json")),
-        (None, None) => {}
-    }
-    files.iter().find_map(|file| status_line_in(file))
+pub fn user_status_line_command(config_dir: Option<&str>, home: Option<&str>) -> Option<String> {
+    let file = match (config_dir, home) {
+        (Some(dir), _) => Path::new(dir).join("settings.json"),
+        (None, Some(home)) => Path::new(home).join(".claude").join("settings.json"),
+        (None, None) => return None,
+    };
+    status_line_in(&file)
 }
 
 // ───────────────────────── 기억 맵 ─────────────────────────
@@ -244,6 +240,8 @@ impl HostPrepareError {
 pub struct HostTerminalBackend {
     config: Arc<HostBackendConfig>,
     gateways: Arc<HostGateways>,
+    /// 시험용: `reachable`이 쓴 그대로인지 본 뒤, 스크립트를 돌리기 전에 부른다(그 사이의 변조를 시험이 끼워 넣는다)
+    probe_hook: Mutex<Option<Arc<dyn Fn(&str) + Send + Sync>>>,
 }
 
 fn parse_gateway_address(text: &str) -> Result<GatewayAddress, String> {
@@ -263,7 +261,12 @@ fn io_error_text(error: host_gateway::GatewayIoError) -> String {
 
 impl HostTerminalBackend {
     pub fn new(config: HostBackendConfig) -> Self {
-        Self { config: Arc::new(config), gateways: Arc::new(HostGateways::default()) }
+        Self { config: Arc::new(config), gateways: Arc::new(HostGateways::default()), probe_hook: Mutex::new(None) }
+    }
+
+    #[doc(hidden)]
+    pub fn __set_probe_hook(&self, hook: Arc<dyn Fn(&str) + Send + Sync>) {
+        *self.probe_hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(hook);
     }
 
     /// 기억 맵. 감시(T4)와 복구가 같은 `expected`를 읽는다
@@ -289,8 +292,8 @@ impl HostTerminalBackend {
         let cli_path = find_host_cli(&self.config.env, kind).await.map_err(|message| HostPrepareError::new(409, message))?;
         // 사용자의 Claude 상태 줄은 b-studio 상태 줄이 이어 부른다(#920). 읽기만 한다
         let status_line = {
-            let (config_dir, home, root) = (config_dir.clone(), env_get(&self.config.env, "HOME").map(str::to_owned), target.root.clone());
-            tokio::task::spawn_blocking(move || user_status_line_command(config_dir.as_deref(), home.as_deref(), Some(&root)))
+            let (config_dir, home) = (config_dir.clone(), env_get(&self.config.env, "HOME").map(str::to_owned));
+            tokio::task::spawn_blocking(move || user_status_line_command(config_dir.as_deref(), home.as_deref()))
                 .await
                 .map_err(|_| HostPrepareError::new(500, "사용자 상태 줄을 읽다 멈췄습니다"))?
         };
@@ -363,11 +366,23 @@ impl HostTerminalBackend {
             Ok(bad) if bad.is_empty() => {}
             _ => return false,
         }
-        let script = Path::new(place).join(HOOK_SCRIPT_NAME);
+        let hook = self.probe_hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        if let Some(hook) = hook {
+            hook(place);
+        }
+        // 확인한 바이트를 그대로 돌린다: 디스크의 스크립트를 다시 열지 않는다(확인과 실행 사이에 바뀌어도 확인하지 않은 바이트가 돌지 않는다).
+        // `node --input-type=module -e <본문> b-studio-hook.mjs ping`이면 `process.argv[2]`가 `ping`이고, 스크립트가 옆의 주소 파일을
+        // `new URL('./b-studio-gateway.json', import.meta.url)`로 읽는 자리는 현재 폴더(관문 폴더)로 풀린다. 주소 파일은 여전히 디스크에서 읽는다(감시가 맡는다)
+        let Some(body) = saved.expected.iter().find(|file| file.name == HOOK_SCRIPT_NAME).map(|file| file.content.clone()) else {
+            return false;
+        };
         let mut command = Command::new(&self.config.node_path);
         command
-            .arg(script)
+            .args(["--input-type=module", "-e"])
+            .arg(body)
+            .arg(HOOK_SCRIPT_NAME)
             .arg("ping")
+            .current_dir(place)
             .env_clear()
             .envs(self.config.env.iter().map(|(key, value)| (key.as_str(), value.as_str())))
             // 훅 스크립트는 `ping`에서도 표준 입력을 다 읽는다. 입력이 없어도 바로 닫아 준다

@@ -10146,3 +10146,11 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 
 - "`command -v`가 상대 경로를 돌려주면 믿지 않는다"를 PATH에 `rel` 같은 상대 항목을 넣어 시험했다. 그러나 시험 프로세스의 cwd(`crates/bstudio-server`)에는 그 폴더가 없어 `command -v`가 아무것도 찍지 않았고, 절대 경로 확인을 지워도 시험이 통과했다(변이 생존).
 - 고침: 출력 해석을 순수 함수 `first_absolute_line`으로 떼어 입력 문자열로 직접 시험한다(상대 경로·별칭 이름·빈 출력·첫 줄이 절대 경로가 아니면 둘째 줄을 쓰지 않음). 같은 변이가 이제 실패한다. 프로세스의 cwd를 바꾸는 시험은 다른 시험과 경합해서 쓰지 않았다.
+
+## 441. 상태 줄이 에이전트가 쓸 수 있는 설정에서 호스트 셸로 이어졌고, `ping` 확인과 실행 사이에 틈이 있었다(#1593, 커밋 보안 검토가 찾음)
+
+- 첫째: `user_status_line_command`가 작업 폴더의 `.claude/settings.local.json`·`settings.json`의 `statusLine.command`를 읽었다(Node `userStatusLineCommand`가 하던 대로). 에이전트가 세션 중에 그 파일을 써 두면 다음 터미널 열기부터 b-studio 상태 줄(훅 스크립트)이 그 명령을 `/bin/sh -c`로 호스트에서 돌린다. pre-tool 훅(게이트)을 거치지 않는다. 신뢰 모듈이 이 두 파일을 실행 표면(`EXEC_SURFACE`, ADR-262)으로 다루는 것과 같은 표면이다. 고치기 전 시험이 `Some("agent-local")`을 돌려받아 실패했다.
+  - 고침(Rust 쪽만): 계정 폴더(없으면 `<home>/.claude`)의 `settings.json`만 읽고 `project_dir` 인자를 지웠다. 벡터의 작업 폴더 사례 셋은 Rust 기대값을 시험에서 따로 적었다. Node는 그대로이고 고치는 일은 #1595다.
+- 둘째: `reachable`이 `violations()`로 쓴 그대로인지 본 뒤 디스크의 `b-studio-hook.mjs`를 다시 열어 node로 돌렸다. 그 사이 파일이 바뀌면 확인하지 않은 바이트가 실행된다(확인-잡기 틈. 438을 막은 곳에 남은 틈). 고치기 전 시험(확인 직후 갈고리가 디스크의 스크립트를 표식 파일을 만드는 것으로 바꿈)이 `확인하지 않은 바이트가 실행됐다`로 실패했다.
+  - 고침: 확인에 쓴 `saved.expected`의 훅 스크립트 본문을 `node --input-type=module -e <본문> b-studio-hook.mjs ping`으로 돌리고 `current_dir`을 관문 폴더로 둔다(`process.argv[2]`가 `ping`, 주소 파일은 `import.meta.url`이 현재 폴더 기준으로 풀린다). `current_dir`을 빼면 `reachable` 시험들이 실패한다.
+  - 한계: 주소 파일은 여전히 디스크에서 읽는다. 확인 뒤의 변조는 감시(T4)가 맡는다.
