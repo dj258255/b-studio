@@ -98,10 +98,37 @@ export interface AgentItem {
   /** 이번(끝났으면 마지막) 요청에서 관문이 거절한 쓰기 수(#955). 거절이 없었으면 없다 */
   turnDenied?: number;
   /**
+   * 같은 프로젝트의 다른 세션과 최신 체크포인트를 합쳐 본 결과(ADR-267). 충돌이거나 확인하지 못한 상대가 있을 때만 있다.
+   * 알림만 한다: 게이트 판정·상태·확인 필요에 들어가지 않는다
+   */
+  mergePreview?: MergePreviewSummary;
+  /**
    * 세션·사람 토큰 한도에 대한 사용 비율(#1427). 두 한도가 모두 걸려 있으면 더 빠듯한 쪽이다. 한도가 없으면 없다.
    * percent·used가 없으면 사용량을 읽지 못한 것(모름)이지 0%가 아니다
    */
   tokenLimit?: TokenLimitView;
+}
+
+/** `studio status`·desk가 보이는 병합 미리 재생 요약. 파일 이름은 앞 다섯 개만 싣는다(전체 수는 total) */
+export interface MergePreviewSummary {
+  conflicts: Array<{ peer: string; peerLabel?: string; files: string[]; total: number }>;
+  unknown: Array<{ peer: string; peerLabel?: string; reason: string }>;
+  /** 충돌하지 않는다고 확인한 상대 수 */
+  clean: number;
+}
+
+/** 스냅샷의 병합 미리 재생 항목을 요약으로 바꾼다. 충돌도 모름도 없으면 없다(깨끗한 것만으로는 알릴 것이 없다) */
+export function mergePreviewSummary(snapshot: Pick<SessionSnapshot, 'mergePreview' | 'status'> | undefined): MergePreviewSummary | undefined {
+  const entries = snapshot?.mergePreview;
+  if (!entries || entries.length === 0 || snapshot?.status === 'stopped') return undefined;
+  const summary: MergePreviewSummary = { conflicts: [], unknown: [], clean: 0 };
+  for (const entry of entries) {
+    const who = { peer: entry.peer, ...(entry.peerLabel ? { peerLabel: entry.peerLabel } : {}) };
+    if (entry.state === 'conflict') summary.conflicts.push({ ...who, files: (entry.files ?? []).slice(0, 5), total: entry.total ?? entry.files?.length ?? 0 });
+    else if (entry.state === 'unknown') summary.unknown.push({ ...who, reason: entry.reason ?? '모름' });
+    else summary.clean += 1;
+  }
+  return summary.conflicts.length > 0 || summary.unknown.length > 0 ? summary : undefined;
 }
 
 /** 에이전트 내역 한 행(#843). studio desk와 작업 화면이 그대로 그린다 */
@@ -430,6 +457,7 @@ function evaluate(row: AgentRow, now: number): AgentItem {
   const attention = attentionOf(row);
   const reason = attention ? reasonOf(row, attention) : undefined;
   const tokens = row.tokens ?? row.snapshot?.tokens;
+  const mergePreview = mergePreviewSummary(row.snapshot);
   const runningForMs = state === 'working' && row.runningSince ? Math.max(0, now - Date.parse(row.runningSince)) : undefined;
   return {
     kind: row.kind,
@@ -467,6 +495,7 @@ function evaluate(row: AgentRow, now: number): AgentItem {
     ...(row.live?.workingSince ? { workingSince: row.live.workingSince } : {}),
     ...(state === 'booting' && row.bootingSince ? { bootingSince: row.bootingSince } : {}),
     ...(row.live?.turnDenied ? { turnDenied: row.live.turnDenied } : {}),
+    ...(mergePreview ? { mergePreview } : {}),
     ...(row.live?.model ? { model: row.live.model } : {}),
     ...(row.live?.modelChange ? { modelChange: row.live.modelChange } : {}),
     ...(row.tokenLimit ? { tokenLimit: row.tokenLimit } : {}),

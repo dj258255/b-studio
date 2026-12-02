@@ -257,13 +257,15 @@ async fn remove_agent_container(config: &CleanupConfig, sandbox_id: &str) {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
+        // 부른 쪽이 시간 상한으로 이 호출을 버리면(멈추기, ADR-266) 자식도 죽는다
+        .kill_on_drop(true)
         .status()
         .await;
     drop(status);
 }
 
 /// 컨테이너 백엔드의 `remove`(`removeContainerAndConfig`): 컨테이너를 지우고, 실패해도 토큰이 든 관문 설정은 지운다
-async fn remove_container_backend(config: &CleanupConfig, sandbox_id: &str) {
+pub(super) async fn remove_container_backend(config: &CleanupConfig, sandbox_id: &str) {
     // 부르는 쪽도 확인하지만 지우는 함수가 스스로 다시 본다(이 컴퓨터 방식 쪽과 같게)
     if !is_sandbox_id(sandbox_id) {
         return;
@@ -274,7 +276,7 @@ async fn remove_container_backend(config: &CleanupConfig, sandbox_id: &str) {
 }
 
 /// 이 컴퓨터 방식 백엔드의 `remove`(`removeHostGatewayConfig`). 실패는 삼킨다
-async fn remove_host_backend(config: &CleanupConfig, sandbox_id: &str) {
+pub(super) async fn remove_host_backend(config: &CleanupConfig, sandbox_id: &str) {
     if !is_sandbox_id(sandbox_id) {
         return;
     }

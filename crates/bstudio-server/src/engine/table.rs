@@ -127,6 +127,11 @@ impl Entry {
         self.updated_at.as_ref()
     }
 
+    /// `session.updatedAt = new Date().toISOString()`(이름 바꾸기가 쓴다)
+    pub(super) fn set_updated_at(&mut self, at: String) {
+        self.updated_at = Some(JsValue::Str(at));
+    }
+
     pub fn record(&self) -> &SessionRecord {
         &self.record
     }

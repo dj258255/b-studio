@@ -121,6 +121,8 @@ pub struct LiveBoot {
     sandbox_id: String,
     provider: &'static str,
     state: Arc<SessionState>,
+    /// 만든 그대로의 샌드박스(멈추기가 내릴 때 쓴다. 켜기가 `created`를 쥐고 있어도 읽을 수 있게 따로 쥔다: 내리는 데 쓰는 값(id·작업 폴더·override 경로·compose 대상)은 켜는 동안 바뀌지 않는다, ADR-266)
+    base: CreatedSandbox,
     project: JsValue,
     selection: ServiceSelection,
     /// 만들 때 시크릿 값을 받았는가(`created`는 켜는 동안 잠겨 있어 따로 쥔다)
@@ -155,6 +157,7 @@ impl LiveBoot {
             sandbox_id: created.id.clone(),
             provider: created.provider,
             has_secrets: created.has_secrets(),
+            base: created.clone(),
             state,
             project,
             selection,
@@ -174,6 +177,31 @@ impl LiveBoot {
     /// 종료 신호(`session.stop.abort()`): 켜는 중인 작업을 취소한다. 기다리지 않는다
     pub(super) fn cancel(&self) {
         self.cancel.cancel();
+    }
+
+    pub(super) fn state(&self) -> &Arc<SessionState> {
+        &self.state
+    }
+
+    /// 내릴 때 쓰는 샌드박스(ADR-266)
+    pub(super) fn base(&self) -> &CreatedSandbox {
+        &self.base
+    }
+
+    /// 저장 파일이 있는 세션 폴더(작업 복사본)
+    pub(super) fn state_dir(&self) -> &str {
+        &self.persist.state_dir
+    }
+
+    /// 지금(또는 마지막) 켜기의 끝 신호. 켠 적이 없으면 없다. 켜기 작업이 어떤 끝이든(정상·패닉·버려짐) `true`가 된다
+    pub(super) fn boot_done(&self) -> Option<watch::Receiver<bool>> {
+        lock(&self.slot).current.clone()
+    }
+
+    /// 저장 쓰기가 모두 끝나기를 기다린다(`persist_lock`을 한 번 쥐었다 놓는다). 세션을 표에서 뺀 **뒤에** 부르면 이미 시작한 쓰기는 끝났고
+    /// 새 쓰기는 표에 세션이 없어 파일을 쓰지 않는다: 지운 세션 폴더를 되살리지 못한다(ADR-266)
+    pub(super) fn quiesce_persist(&self) {
+        drop(lock(&self.persist_lock));
     }
 
     fn request(&self) -> BootRequest {
@@ -283,6 +311,11 @@ struct Run {
 impl Run {
     fn emit(&self, event: &JsValue, at: String) {
         let mut table = locked(&self.shared);
+        // 멈추기가 시작됐거나 서버가 끝나는 중이면 이 켜기의 알림은 늦은 결과다: 멈춘 세션의 기록과 스냅샷을 바꾸지 않는다.
+        // 표 잠금 안에서 본다: 멈추기의 `mark_services_stopped`는 취소 신호를 올린 뒤 이 잠금을 잡으므로, 이 확인을 지난 알림은 그 앞에서 끝나 거기서 덮이고 뒤에 오는 알림은 여기서 걸린다(ADR-266)
+        if self.silent() {
+            return;
+        }
         if let Some(entry) = table.entry_mut(&self.id) {
             // Node는 기록에 쌓지 못해도 구독자에게 그대로 전달한다. 이 엔진은 기록에 쌓지 못한 사실을 로그에 남긴다
             if let Err(reason) = entry.emit_event(event, at) {
@@ -305,15 +338,7 @@ impl Run {
             return;
         }
         let Some(entry) = table.entry_mut(&self.id) else { return };
-        if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
-            snapshot.set("status", JsValue::str(change.status.as_str()));
-            match &change.error {
-                Some(error) => snapshot.set("error", JsValue::str(error.clone())),
-                None => snapshot.remove("error"),
-            }
-        }
-        let event = object(vec![("type", Some(JsValue::str("status"))), ("status", Some(JsValue::str(change.status.as_str()))), ("error", change.error.clone().map(JsValue::Str))]);
-        if let Err(reason) = entry.emit_event(&event, iso_now()) {
+        if let Err(reason) = mirror_status(entry, change) {
             eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
         }
     }
@@ -321,6 +346,9 @@ impl Run {
     /// `onServiceStatus`
     fn on_service_status(&self, service_name: &str, phase: ServicePhase) {
         let mut table = locked(&self.shared);
+        if self.silent() {
+            return;
+        }
         let Some(entry) = table.entry_mut(&self.id) else { return };
         let Some(service) = service_mut(entry.snapshot_mut(), service_name) else { return };
         match phase {
@@ -387,6 +415,9 @@ impl Run {
                 let Ok(network) = js_json::parse(&json) else { return };
                 {
                     let mut table = locked(&self.shared);
+                    if self.silent() {
+                        return;
+                    }
                     if let Some(entry) = table.entry_mut(&self.id) {
                         if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
                             snapshot.set("bootNetwork", network.clone());
@@ -428,6 +459,10 @@ impl Run {
 
     /// `boot` 본체. 켜기 시작 알림 → 저장 → 컨테이너 켜기 → 끝 알림
     async fn go(&self, change: Option<Change>) {
+        // 작업이 첫 걸음을 떼기 전에 멈추기가 시작됐으면 아무것도 하지 않는다(알림·저장·docker 모두): 멈춘 세션에 켜기의 흔적을 더하지 않는다(ADR-266)
+        if self.silent() {
+            return;
+        }
         // `ensureBooted`의 순서: notice → 상태 거울(`starting`)
         self.emit_now(vec![("type", Some(JsValue::str("notice"))), ("text", Some(JsValue::str(NOTICE_TEXT))), ("at", Some(JsValue::Str(iso_now())))]);
         if let Some(change) = change {
@@ -625,7 +660,20 @@ impl EngineApp {
 
 // ───────────────────────── 스냅샷 거울의 도우미 ─────────────────────────
 
-fn service_mut<'a>(snapshot: &'a mut JsValue, name: &str) -> Option<&'a mut JsObject> {
+/// 상태 변화를 스냅샷에 옮기고 `status` 이벤트를 낸다(`applyStatus`). 켜기 작업과 멈추기가 같은 모양으로 쓴다. 기록에 쌓지 못하면 까닭을 돌려준다
+pub(super) fn mirror_status(entry: &mut super::table::Entry, change: &Change) -> Result<(), String> {
+    if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
+        snapshot.set("status", JsValue::str(change.status.as_str()));
+        match &change.error {
+            Some(error) => snapshot.set("error", JsValue::str(error.clone())),
+            None => snapshot.remove("error"),
+        }
+    }
+    let event = object(vec![("type", Some(JsValue::str("status"))), ("status", Some(JsValue::str(change.status.as_str()))), ("error", change.error.clone().map(JsValue::Str))]);
+    entry.emit_event(&event, iso_now())
+}
+
+pub(super) fn service_mut<'a>(snapshot: &'a mut JsValue, name: &str) -> Option<&'a mut JsObject> {
     let JsValue::Obj(snapshot) = snapshot else { return None };
     let Some(JsValue::Arr(services)) = snapshot.get_mut("services") else { return None };
     services.iter_mut().find_map(|service| match service {

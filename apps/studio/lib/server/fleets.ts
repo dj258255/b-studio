@@ -7,6 +7,7 @@ import type { SessionMode, StudioEvent } from '@/lib/studio-events';
 import { accountProcessEnv, resolveSessionAccount, type AiAccount } from './ai-accounts';
 import { StudioError } from './errors';
 import { listModelOptions } from './model-registry';
+import { setAlternativeLookup } from './merge-preview';
 import { findProject } from './projects';
 import { isTerminalRunnableBackend } from './session-terminal';
 import { terminalClosedMessage } from './terminal-allowed';
@@ -391,6 +392,17 @@ function failMember(fleet: FleetView, member: FleetMemberView, summary: string):
   member.finishedAt = new Date().toISOString();
   persist(fleet);
 }
+
+/** 같은 Fleet의 후보끼리는 서로 대체라 병합 미리 재생(ADR-267)이 짝을 짓지 않는다. 이 모듈이 읽힐 때 등록한다 */
+export function sameFleet(a: string, b: string): boolean {
+  ensureLoaded();
+  for (const fleet of fleets.values()) {
+    const ids = new Set(fleet.members.map((member) => member.sessionId));
+    if (ids.has(a) && ids.has(b)) return true;
+  }
+  return false;
+}
+setAlternativeLookup(sameFleet);
 
 function ensureLoaded(): void {
   if (fleetStore.loaded) return;
