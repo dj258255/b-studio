@@ -1,4 +1,4 @@
-//! 세션이 만든 샌드박스를 켠다(`ensureBooted`·`boot`·`finishBoot`, `apps/studio/lib/server/sessions.ts`, ⑤e-2, ADR-265, #1547). **어떤 라우트에도 잇지 않았다**(시험이 `EngineApp::ensure_booted`를 부른다).
+//! 세션이 만든 샌드박스를 켠다(`ensureBooted`·`boot`·`finishBoot`, `apps/studio/lib/server/sessions.ts`, ⑤e-2, ADR-265, #1547). `POST /api/sessions/:id/boot`가 이 함수를 부른다(`mutate::boot`, ADR-271). 쓰기 훅·턴 끝 게이트는 아직 잇지 않았다.
 //!
 //! 컨테이너 일은 `sandbox_boot::boot_sandbox`(ADR-264)가 한다. 이 모듈은 그것을 **세션의 상태·이벤트·스냅샷·저장 파일**과 엮는다:
 //! 1. 켜기 전 거름(`screen_project`와 시크릿·끊긴 켜기 표시)을 **상태 코어를 건드리기 전에** 본다. 걸리면 "모름"이고 표·이벤트·저장 파일·docker가 모두 그대로다.
