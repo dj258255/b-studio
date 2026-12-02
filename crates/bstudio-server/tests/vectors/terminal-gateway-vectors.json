@@ -1,0 +1,3763 @@
+{
+ "generatedBy": "gen-terminal-gateway-vectors.ts",
+ "missingMessage": "관문의 처리기가 없습니다",
+ "constants": {
+  "FAILED_PRE_TOOL_DENY": "[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.",
+  "FAILED_PROMPT_BLOCK": "[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.",
+  "UNREADABLE_PRE_TOOL_DENY": "[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.",
+  "UNREADABLE_PROMPT_BLOCK": "[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요."
+ },
+ "routeNames": [
+  "/v1/logs",
+  "/ping",
+  "/session-start",
+  "/prompt",
+  "/pre-tool",
+  "/stop",
+  "/session-end",
+  "/stop-failure",
+  "/notification",
+  "/activity",
+  "/statusline",
+  "/startup-check"
+ ],
+ "handlerSets": {
+  "missing": {
+   "note": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "prompt": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "preTool": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "stop": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "sessionEnd": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "stopFailure": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "notification": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "activity": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "statusline": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "telemetry": {
+    "throw": "관문의 처리기가 없습니다"
+   },
+   "startupCheck": "absent"
+  },
+  "empty": {
+   "note": {
+    "ret": null
+   },
+   "prompt": {
+    "ret": {}
+   },
+   "preTool": {
+    "ret": {}
+   },
+   "stop": {
+    "ret": {}
+   },
+   "sessionEnd": {
+    "ret": null
+   },
+   "stopFailure": {
+    "ret": null
+   },
+   "notification": {
+    "ret": null
+   },
+   "activity": {
+    "ret": null
+   },
+   "statusline": {
+    "ret": null
+   },
+   "telemetry": {
+    "ret": null
+   },
+   "startupCheck": {
+    "ret": null
+   }
+  },
+  "plain": {
+   "note": {
+    "ret": "안내"
+   },
+   "prompt": {
+    "ret": {
+     "note": "덧붙임"
+    }
+   },
+   "preTool": {
+    "ret": {
+     "message": "알림"
+    }
+   },
+   "stop": {
+    "ret": {
+     "message": "통과"
+    }
+   },
+   "sessionEnd": {
+    "ret": null
+   },
+   "stopFailure": {
+    "ret": null
+   },
+   "notification": {
+    "ret": null
+   },
+   "activity": {
+    "ret": null
+   },
+   "statusline": {
+    "ret": null
+   },
+   "telemetry": {
+    "ret": null
+   },
+   "startupCheck": {
+    "ret": null
+   }
+  },
+  "blocking": {
+   "note": {
+    "ret": "안내"
+   },
+   "prompt": {
+    "ret": {
+     "blocked": "실행 중",
+     "note": "버려진 덧붙임"
+    }
+   },
+   "preTool": {
+    "ret": {
+     "deny": "범위 밖",
+     "message": "버려진 알림"
+    }
+   },
+   "stop": {
+    "ret": {
+     "feedback": "검증 실패",
+     "message": "버려진 글"
+    }
+   },
+   "sessionEnd": {
+    "ret": null
+   },
+   "stopFailure": {
+    "ret": null
+   },
+   "notification": {
+    "ret": null
+   },
+   "activity": {
+    "ret": null
+   },
+   "statusline": {
+    "ret": null
+   },
+   "telemetry": {
+    "ret": null
+   },
+   "startupCheck": {
+    "ret": "이 폴더에서는 띄우지 않습니다"
+   }
+  },
+  "falsy": {
+   "note": {
+    "ret": ""
+   },
+   "prompt": {
+    "ret": {
+     "blocked": "",
+     "note": ""
+    }
+   },
+   "preTool": {
+    "ret": {
+     "deny": "",
+     "message": ""
+    }
+   },
+   "stop": {
+    "ret": {
+     "feedback": "",
+     "message": ""
+    }
+   },
+   "sessionEnd": {
+    "ret": null
+   },
+   "stopFailure": {
+    "ret": null
+   },
+   "notification": {
+    "ret": null
+   },
+   "activity": {
+    "ret": null
+   },
+   "statusline": {
+    "ret": null
+   },
+   "telemetry": {
+    "ret": null
+   },
+   "startupCheck": {
+    "ret": ""
+   }
+  },
+  "nasty": {
+   "note": {
+    "ret": "한글 😀 é \"따옴표\" \\ \n 줄바꿈  "
+   },
+   "prompt": {
+    "ret": {
+     "blocked": "'$`${x}`\"\\\n한글 😀"
+    }
+   },
+   "preTool": {
+    "ret": {
+     "deny": "--settings x\t\u0001"
+    }
+   },
+   "stop": {
+    "ret": {
+     "feedback": "\u0000 끝"
+    }
+   },
+   "sessionEnd": {
+    "ret": null
+   },
+   "stopFailure": {
+    "ret": null
+   },
+   "notification": {
+    "ret": null
+   },
+   "activity": {
+    "ret": null
+   },
+   "statusline": {
+    "ret": null
+   },
+   "telemetry": {
+    "ret": null
+   },
+   "startupCheck": {
+    "ret": "한글 😀 \n"
+   }
+  },
+  "throwing": {
+   "note": {
+    "throw": "note 실패"
+   },
+   "prompt": {
+    "throw": "/secret/path/tokens.json을 읽지 못했습니다"
+   },
+   "preTool": {
+    "throw": "쓰기 범위를 읽지 못했습니다"
+   },
+   "stop": {
+    "throw": "닫지 못했습니다"
+   },
+   "sessionEnd": {
+    "throw": "sessionEnd 실패"
+   },
+   "stopFailure": {
+    "throw": "stopFailure 실패"
+   },
+   "notification": {
+    "throw": "notification 실패"
+   },
+   "activity": {
+    "throw": "activity 실패"
+   },
+   "statusline": {
+    "throw": "statusline 실패"
+   },
+   "telemetry": {
+    "throw": "telemetry 실패"
+   },
+   "startupCheck": {
+    "throw": "startupCheck 실패"
+   }
+  }
+ },
+ "cases": [
+  {
+   "set": "missing",
+   "route": "/ping",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/ping",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/ping",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/ping",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/session-start",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/session-start",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/session-start",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/session-start",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/prompt",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/prompt",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/prompt",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/prompt",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/pre-tool",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/pre-tool",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/pre-tool",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/pre-tool",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/stop",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/stop",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/stop",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/stop",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/notification",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/notification",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/notification",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/notification",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/session-end",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/session-end",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/session-end",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/session-end",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/stop-failure",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/stop-failure",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/stop-failure",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/stop-failure",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/activity",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/activity",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/activity",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/activity",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/statusline",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/statusline",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/statusline",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/statusline",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/v1/logs",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "관문의 처리기가 없습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/v1/logs",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/v1/logs",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/v1/logs",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/startup-check",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"시작 파일을 검사할 수 없어 띄우지 않았습니다\"}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/startup-check",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"시작 파일을 검사할 수 없어 띄우지 않았습니다\"}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/startup-check",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"시작 파일을 검사할 수 없어 띄우지 않았습니다\"}"
+   }
+  },
+  {
+   "set": "missing",
+   "route": "/startup-check",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"시작 파일을 검사할 수 없어 띄우지 않았습니다\"}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/ping",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/ping",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/ping",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/ping",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/session-start",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/session-start",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/session-start",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/session-start",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/prompt",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/prompt",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/prompt",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/prompt",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/pre-tool",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/pre-tool",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/pre-tool",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/pre-tool",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/stop",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/stop",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/stop",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/stop",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/notification",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/notification",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/notification",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/notification",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/session-end",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/session-end",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/session-end",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/session-end",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/stop-failure",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/stop-failure",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/stop-failure",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/stop-failure",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/activity",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/activity",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/activity",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/activity",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/statusline",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/statusline",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/statusline",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/statusline",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/v1/logs",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/v1/logs",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/v1/logs",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/v1/logs",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/startup-check",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/startup-check",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/startup-check",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "empty",
+   "route": "/startup-check",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/ping",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/ping",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/ping",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/ping",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/session-start",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/session-start",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/session-start",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/session-start",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/prompt",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"덧붙임\"}}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/prompt",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/prompt",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/prompt",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/pre-tool",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"systemMessage\":\"알림\"}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/pre-tool",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/pre-tool",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/pre-tool",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/stop",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"systemMessage\":\"통과\"}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/stop",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"systemMessage\":\"통과\"}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/stop",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"systemMessage\":\"통과\"}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/stop",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"systemMessage\":\"통과\"}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/notification",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/notification",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/notification",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/notification",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/session-end",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/session-end",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/session-end",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/session-end",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/stop-failure",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/stop-failure",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/stop-failure",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/stop-failure",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/activity",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/activity",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/activity",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/activity",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/statusline",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/statusline",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/statusline",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/statusline",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/v1/logs",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/v1/logs",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/v1/logs",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/v1/logs",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/startup-check",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/startup-check",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/startup-check",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "plain",
+   "route": "/startup-check",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/ping",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/ping",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/ping",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/ping",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/session-start",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/session-start",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/session-start",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/session-start",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/prompt",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"실행 중\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/prompt",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/prompt",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/prompt",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/pre-tool",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"범위 밖\"}}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/pre-tool",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/pre-tool",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/pre-tool",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/stop",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"검증 실패\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/stop",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"검증 실패\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/stop",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"검증 실패\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/stop",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"검증 실패\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/notification",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/notification",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/notification",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/notification",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/session-end",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/session-end",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/session-end",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/session-end",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/stop-failure",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/stop-failure",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/stop-failure",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/stop-failure",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/activity",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/activity",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/activity",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/activity",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/statusline",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/statusline",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/statusline",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/statusline",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/v1/logs",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/v1/logs",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/v1/logs",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/v1/logs",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/startup-check",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"이 폴더에서는 띄우지 않습니다\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/startup-check",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"이 폴더에서는 띄우지 않습니다\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/startup-check",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"이 폴더에서는 띄우지 않습니다\"}"
+   }
+  },
+  {
+   "set": "blocking",
+   "route": "/startup-check",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"이 폴더에서는 띄우지 않습니다\"}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/ping",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/ping",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/ping",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/ping",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/session-start",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/session-start",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/session-start",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/session-start",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/prompt",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/prompt",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/prompt",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/prompt",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/pre-tool",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/pre-tool",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/pre-tool",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/pre-tool",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/stop",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/stop",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/stop",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/stop",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/notification",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/notification",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/notification",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/notification",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/session-end",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/session-end",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/session-end",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/session-end",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/stop-failure",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/stop-failure",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/stop-failure",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/stop-failure",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/activity",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/activity",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/activity",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/activity",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/statusline",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/statusline",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/statusline",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/statusline",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/v1/logs",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/v1/logs",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/v1/logs",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/v1/logs",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/startup-check",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/startup-check",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/startup-check",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "falsy",
+   "route": "/startup-check",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/ping",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/ping",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/ping",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/ping",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/session-start",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"한글 😀 é \\\"따옴표\\\" \\\\ \\n 줄바꿈  \"}}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/session-start",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"한글 😀 é \\\"따옴표\\\" \\\\ \\n 줄바꿈  \"}}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/session-start",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"한글 😀 é \\\"따옴표\\\" \\\\ \\n 줄바꿈  \"}}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/session-start",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"한글 😀 é \\\"따옴표\\\" \\\\ \\n 줄바꿈  \"}}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/prompt",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"'$`${x}`\\\"\\\\\\n한글 😀\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/prompt",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/prompt",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/prompt",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/pre-tool",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"--settings x\\t\\u0001\"}}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/pre-tool",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/pre-tool",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/pre-tool",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/stop",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"\\u0000 끝\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/stop",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"\\u0000 끝\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/stop",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"\\u0000 끝\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/stop",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"\\u0000 끝\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/notification",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/notification",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/notification",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/notification",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/session-end",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/session-end",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/session-end",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/session-end",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/stop-failure",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/stop-failure",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/stop-failure",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/stop-failure",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/activity",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/activity",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/activity",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/activity",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/statusline",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/statusline",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/statusline",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/statusline",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/v1/logs",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/v1/logs",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/v1/logs",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/v1/logs",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/startup-check",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"한글 😀 \\n\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/startup-check",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"한글 😀 \\n\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/startup-check",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"한글 😀 \\n\"}"
+   }
+  },
+  {
+   "set": "nasty",
+   "route": "/startup-check",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"refusal\":\"한글 😀 \\n\"}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/ping",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/ping",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/ping",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/ping",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/session-start",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "note 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/session-start",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "note 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/session-start",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "note 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/session-start",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "note 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/prompt",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/prompt",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/prompt",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/prompt",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/pre-tool",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/pre-tool",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/pre-tool",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/pre-tool",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/stop",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "닫지 못했습니다"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/stop",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "닫지 못했습니다"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/stop",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "닫지 못했습니다"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/stop",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "닫지 못했습니다"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/notification",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "notification 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/notification",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "notification 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/notification",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "notification 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/notification",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "notification 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/session-end",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "sessionEnd 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/session-end",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "sessionEnd 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/session-end",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "sessionEnd 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/session-end",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "sessionEnd 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/stop-failure",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "stopFailure 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/stop-failure",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "stopFailure 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/stop-failure",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "stopFailure 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/stop-failure",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "stopFailure 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/activity",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/activity",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/activity",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/activity",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/statusline",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/statusline",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/statusline",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/statusline",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/v1/logs",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "telemetry 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/v1/logs",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/v1/logs",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/v1/logs",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "텔레메트리 본문을 읽지 못했습니다"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/startup-check",
+   "kind": "object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "startupCheck 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/startup-check",
+   "kind": "empty",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "startupCheck 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/startup-check",
+   "kind": "not_object",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "startupCheck 실패"
+   }
+  },
+  {
+   "set": "throwing",
+   "route": "/startup-check",
+   "kind": "invalid",
+   "withSession": false,
+   "expect": {
+    "status": 500,
+    "message": "startupCheck 실패"
+   }
+  }
+ ],
+ "conversation": [
+  {
+   "route": "/ping",
+   "seenAfter": 0,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "route": "/session-start",
+   "seenAfter": 1,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"안내\"}}"
+   }
+  },
+  {
+   "route": "/prompt",
+   "seenAfter": 1,
+   "expect": {
+    "status": 200,
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"덧붙임\"}}"
+   }
+  },
+  {
+   "route": "/pre-tool",
+   "seenAfter": 1,
+   "expect": {
+    "status": 200,
+    "text": "{\"systemMessage\":\"알림\"}"
+   }
+  },
+  {
+   "route": "/stop",
+   "seenAfter": 1,
+   "expect": {
+    "status": 200,
+    "text": "{\"systemMessage\":\"통과\"}"
+   }
+  },
+  {
+   "route": "/notification",
+   "seenAfter": 1,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "route": "/session-end",
+   "seenAfter": 1,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "route": "/stop-failure",
+   "seenAfter": 1,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "route": "/activity",
+   "seenAfter": 1,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "route": "/statusline",
+   "seenAfter": 0,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "route": "/v1/logs",
+   "seenAfter": 0,
+   "expect": {
+    "status": 200,
+    "text": "{}"
+   }
+  },
+  {
+   "route": "/startup-check",
+   "seenAfter": 0,
+   "expect": {
+    "status": 200,
+    "text": "{\"ok\":true}"
+   }
+  }
+ ],
+ "conversationThrows": {
+  "status": 200,
+  "text": "{\"decision\":\"block\",\"reason\":\"검증 실패\"}"
+ }
+}
