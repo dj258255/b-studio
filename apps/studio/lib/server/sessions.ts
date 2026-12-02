@@ -3053,40 +3053,6 @@ export function restoreCheckpoint(id: string, sha: string): void {
   })();
 }
 
-/**
- * discard()·restore()가 버리기 직전에 남긴 백업(ADR-099)을 작업 복사본에 되살린다. 그 사이에 같은 파일이
- * 다시 바뀌어 깨끗하게 들어가지 않으면(git apply 충돌) 거부한다 — 일부만 들어가 상태를 더 헷갈리게 만들지 않는다.
- */
-export function restoreDiscardedBackup(id: string, backupId: string): void {
-  const session = requireSession(id);
-  session.life.claims.checkTask('restore_backup');
-
-  // 되살리는 동안(git apply + 서비스 재시작, Spring Boot면 수십 초) 새 요청이 끼어들지 못하게 잡아 둔다(ADR-150)
-  const ticket = session.life.claims.beginTask('restore_backup');
-  mirrorBusy(session);
-  emit(session, { type: 'backup_restore_started', backupId });
-
-  void (async () => {
-    let event: StudioEvent;
-    try {
-      const { files } = await session.checkpoints.restoreBackup(backupId);
-      // 되살린 파일에 studio.yaml이 있으면 재시작 전에 project를 다시 읽는다(되돌리기 경로와 같다). 안 읽으면 이어지는 실행의
-      // 게이트가 되살리기 전 선언(화면 확인·테스트 명령)으로 돈다 — 되살린 선언은 다음에 설정을 읽을 때까지 쓰이지 않는다
-      if (files.includes(SPEC_FILE)) await reloadSessionProject(session);
-      const report =
-        files.length > 0
-          ? await restartServicesFor(session.sandbox, session.project, files, { signal: session.stop.signal, onStatus: (status) => onServiceStatus(session, status) })
-          : undefined;
-      event = { type: 'backup_restored', backupId, files, restarted: report?.restarted ?? [] };
-    } catch (error) {
-      event = { type: 'backup_restore_failed', backupId, error: describe(error) };
-    }
-    // 새로 연결한 브라우저가 실행 중 상태에 멈추지 않도록 이벤트보다 먼저 푼다(이 작업의 표로만 푼다)
-    releaseTicket(session, ticket);
-    if (!session.stop.signal.aborted) emit(session, event);
-  })();
-}
-
 /** PR에 연결할 이슈 번호. 생략은 undefined, 잘못된 값은 400이다 */
 export function parseIssueInput(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined;
@@ -7519,7 +7485,7 @@ async function changesOutsideTools(session: Session): Promise<string[]> {
 
 /**
  * 통과하지 못한 채 끝나는 실행을 닫는다. 대화 창의 요청(execute)과 같은 규칙이다:
- *  - 이번 실행의 변경을 마지막 체크포인트로 되돌린다. 보관본이 남아 화면에서 되살릴 수 있다. 서비스도 되돌린 코드로 다시 뜬다
+ *  - 이번 실행의 변경을 마지막 체크포인트로 되돌린다. 보관본이 남는다. 서비스도 되돌린 코드로 다시 뜬다
  *  - 샌드박스·도커 쪽 문제로 검증하지 못한 것(platformFailure)은 되돌리지 않는다. 바꾼 코드의 문제가 아니다(트러블슈팅 117)
  *  - 샌드박스를 한 번도 켜지 않은 세션(지연 기동, bootPromise 없음)은 컨테이너가 없어 DB 복원과 서비스 재시작 없이 작업 복사본만 되돌린다.
  *    읽기만 요청은 샌드박스를 켜지 않으므로, 훅을 우회한 변경을 알아보는 때가 바로 이 경우다(트러블슈팅 185)

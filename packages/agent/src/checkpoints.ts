@@ -150,7 +150,7 @@ export interface CheckpointBlob {
  * untracked 파일도 git add -A로 인덱스에 올린 뒤 떠서 새 파일 diff로 들어가므로 따로 보관할 필요가 없다).
  */
 export interface DiscardBackup {
-  /** 백업 폴더 이름(타임스탬프 기반). restoreBackup()에 그대로 넘긴다 */
+  /** 백업 폴더 이름(타임스탬프 기반). `gitDir/b-studio/discarded/<id>`에 남는다 */
   id: string;
   /** 백업에 담긴 파일(프로젝트 기준 경로) */
   files: string[];
@@ -323,7 +323,7 @@ const BACKUP_DIRNAME = 'b-studio/discarded';
 /** 체크포인트마다 생성 파일(제외됨) 스냅샷을 이 안에 둔다(ADR-141). 체크포인트 sha별 하위 폴더 하나씩이다 */
 const EXCLUDED_DIRNAME = 'b-studio/excluded';
 // 백업·제외 스냅샷의 나머지 모양(한도 10개/200MB·스냅샷 200개, staging 폴더 이름)은 Rust(`crates/bstudio-io/src/checkpoint_local.rs`)가 안다.
-// TS는 `excludedSnapshotFile`·`restoreBackup`이 읽는 폴더 이름만 안다.
+// TS는 `excludedSnapshotFile`이 읽는 폴더 이름만 안다.
 
 /**
  * 세션 작업 복사본의 Git 기록으로 체크포인트를 관리한다.
@@ -796,44 +796,6 @@ export class CheckpointStore {
     return { checkpoint: result.checkpoint, files: result.files, backup: result.backup ?? undefined };
   }
 
-  /**
-   * 되살리기 백업 하나를 작업 복사본에 그대로 되돌린다. 그 사이에 같은 파일이 다시 바뀌어 패치가 깨끗하게
-   * 들어가지 않으면(git apply --check 실패) 거부한다 — 일부만 들어가 상태를 더 헷갈리게 만들지 않는다.
-   */
-  async restoreBackup(id: string): Promise<{ files: string[] }> {
-    if (!native.checkpointIsBackupId(id)) throw new CheckpointError('백업 id 형식이 올바르지 않습니다');
-    const dir = this.#backupDir(id);
-    const patchFile = path.join(dir, 'changes.patch');
-    const meta = await readFile(path.join(dir, 'meta.json'), 'utf8').then(
-      (text) => JSON.parse(text) as DiscardBackup,
-      () => {
-        throw new CheckpointError('백업을 찾을 수 없습니다. 이미 지워졌을 수 있습니다');
-      },
-    );
-    const patch = await readFile(patchFile, 'utf8').catch(() => '');
-    const excludedManifestText = await readFile(path.join(dir, 'excluded-manifest.json'), 'utf8').catch(() => undefined);
-    if (!patch.trim() && excludedManifestText === undefined) return { files: [] };
-
-    if (patch.trim()) {
-      try {
-        await this.#git(['apply', '--check', patchFile]);
-      } catch (error) {
-        throw new CheckpointError(
-          `그 사이 바뀐 파일과 충돌해 되살리지 못했습니다: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-      await this.#git(['apply', patchFile]);
-    }
-
-    if (excludedManifestText !== undefined) {
-      // 생성 파일(제외됨)은 git 기록이 없어 충돌을 확인할 길이 없다 — 백업한 내용으로 그대로 되살린다.
-      // 경로의 어느 조각이 링크여도 따라가지 않도록 쓰기·지우기·링크 만들기는 Rust(`workspace_io`)가 한다.
-      // 백업 폴더는 손으로 바뀔 수 있으므로 manifest 이름도 그 자리에서 다시 검사한다
-      await this.#remote('restoreBackupExcluded', { backupDir: dir });
-    }
-    return { files: meta.files };
-  }
-
   /** 지금까지 남은 되살리기 백업. 최신순 */
   async discardedBackups(): Promise<DiscardBackup[]> {
     const backups = await this.#remote<DiscardBackup[]>('discardedBackups');
@@ -843,8 +805,8 @@ export class CheckpointStore {
   /**
    * git add -A로 이미 올린 인덱스 전체(base 대비)를 되살릴 수 있는 패치로 저장하고, 생성 파일(제외됨, 도그푸딩 마찰
    * 127)의 지금 내용도 같은 백업 id 아래에 함께 담는다. 버릴 변경이 전혀 없으면(둘 다 비어 있으면) 아무것도 쓰지
-   * 않는다. #git 호출에 -C root가 이미 들어가 있어 패치의 경로는 저장소 루트 기준이고, 되살릴 때(restoreBackup)도
-   * 같은 기준으로 적용한다 — 모노레포 하위 폴더 세션이어도 add -A가 이미 scope로 좁혔으므로 patch는 scope 안의
+   * 않는다. #git 호출에 -C root가 이미 들어가 있어 패치의 경로는 저장소 루트 기준이다(손으로
+   * 되살릴 때도 저장소 루트에서 적용한다) —모노레포 하위 폴더 세션이어도 add -A가 이미 scope로 좁혔으므로 patch는 scope 안의
    * 변경만 담는다. base는 견줄 기준 커밋(기본 HEAD). restoreRememberedHead는 기억한 체크포인트를 기준으로 준다
    */
   async #backupChanges(trackedFiles: readonly string[], excluded: readonly ExcludedChange[], base = 'HEAD'): Promise<DiscardBackup | undefined> {

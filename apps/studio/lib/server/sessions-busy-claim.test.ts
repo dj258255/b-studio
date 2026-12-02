@@ -162,8 +162,8 @@ describe('결함 2: 멈추는 중에는 보조 작업을 시작하지 않는다'
     const stopping = stopSession(id);
     try {
       await until(() => fake.destroyCalls === 1, '샌드박스 내리기 시작');
-      const { restoreDiscardedBackup } = await import('./sessions');
-      expect(() => restoreDiscardedBackup(id, 'nope')).toThrowError(expect.objectContaining({ status: 409, message: STOP_TEXT }));
+      const { restoreCheckpoint } = await import('./sessions');
+      expect(() => restoreCheckpoint(id, 'nope')).toThrowError(expect.objectContaining({ status: 409, message: STOP_TEXT }));
       expect(getSnapshot(id)?.running).toBe(false);
     } finally {
       gate.resolve();
