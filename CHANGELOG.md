@@ -10,6 +10,7 @@
 ## 아직 릴리스하지 않음
 
 ### 고침
+- 읽는 코드가 없던 `templates/`(nextjs-web·spring-boot-api·fastapi-api)와 그것을 빌드하던 CI "운영 이미지 빌드" 셋, E2E 워크플로의 `templates/**` 경로 조건, README 설명을 지웠습니다(#1561). `studio.yaml`의 `template` 필드는 옛 파일이 검증을 통과하도록 스키마에 남깁니다.
 - 부르는 곳이 시험뿐이던 TS 껍데기·napi 함수를 지웠습니다(#1558): `sync-paths.ts`(`withRemovedDirectories`), `docker/external-call.ts`와 napi `externalCallScript`, napi `runnerMergeUsageByModel`·`runnerAddUsage`·`runnerApiDurationOf`(와 부르는 곳이 없던 Rust `merge_usage_by_model`·`api_duration_of`), `sessionStopSteps`·`sessionCreateSteps`. 호출 대본의 실제 동작 시험은 Rust 단위 시험으로 옮겼고, 단계 목록은 Rust 시험의 글자 그대로 적은 목록이 고정합니다. `packages/sandbox`의 `yaml`은 시험만 써서 `devDependencies`로 옮겼습니다. 막는 검사와 살아 있는 Rust 판정을 확인하는 벡터가 부르는 napi 함수는 그대로 둡니다.
 - 시험용 Rust 엔진(`--engine rust`)의 세션이 만든 샌드박스를 쥐고 켜기의 상태·이벤트·저장을 엮었습니다(#1547, ADR-265, 트러블슈팅 399~403): 켜기 전 거름 → 상태 코어 → 따로 띄운 켜기 작업(notice, `starting`을 바로 저장, 서비스 상태·부팅 네트워크 거울, `ready`/`failed` 저장)이고, 동시에 부르면 켜기는 한 번, 부른 쪽이 끊기거나 패닉해도 끝까지 마무리합니다. 종료 신호는 켜는 작업을 취소하고 정리한 뒤 지금 상태를 저장합니다(ADR-263 덧붙임). 어떤 라우트에도 잇지 않아 `/boot`는 계속 501이고 동작은 바뀌지 않습니다.
 - 부르는 곳이 시험뿐이던 보관본 되살리기 `POST /api/sessions/:id/discarded/:backupId/restore`와 그것만 쓰던 `CheckpointStore.restoreBackup`·Rust `restoreBackupExcluded`, 쓰이지 않던 에이전트 이벤트 종류 `context_compacting`을 지웠습니다(#1553). 되돌리기가 버린 변경을 보관본(`.git/b-studio/discarded/<id>`)으로 남기는 것과 목록 읽기는 그대로입니다. 보관본은 이제 사람이 `git apply`로 되살립니다.
