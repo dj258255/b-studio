@@ -190,6 +190,22 @@ fn with_probe_guard(contents: &str) -> String {
     }
 }
 
+/// 실행 권한은 있지만 실행이 일부러 실패하는 파일(`#!`의 인터프리터가 없는 등)을 쓴다. 확인 인자로 실행해 보며
+/// ETXTBSY(26)만 기다리고 그 밖의 결과(성공·ENOENT 등)는 "쓰기 fd가 풀렸다"로 읽는다: 커널은 쓰기 fd 검사(ETXTBSY)를
+/// `#!` 해석보다 먼저 하므로, ETXTBSY가 아닌 실패는 파일이 바쁘지 않다는 뜻이다(이슈 #1590)
+pub fn write_failing_executable(path: &Path, contents: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::write(path, contents).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    for _ in 0..500 {
+        match std::process::Command::new(path).arg(EXEC_PROBE_ARG).env_clear().stdin(std::process::Stdio::null()).output() {
+            Err(error) if error.raw_os_error() == Some(26) => std::thread::sleep(Duration::from_millis(10)),
+            _ => return,
+        }
+    }
+    panic!("방금 쓴 실행 파일이 500번을 기다려도 ETXTBSY가 사라지지 않았습니다: {}", path.display());
+}
+
 /// 실행해 보며 ETXTBSY가 사라지기를 기다린다. 상한에 닿으면 조용히 넘어가지 않고 패닉한다
 pub fn wait_until_executable(path: &Path, tries: u32, pause: Duration) {
     for _ in 0..tries {
