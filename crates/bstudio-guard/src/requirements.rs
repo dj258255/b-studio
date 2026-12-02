@@ -28,9 +28,6 @@ use crate::snapshots::{hex, Sha256};
 pub type Res<T> = Result<T, String>;
 
 pub const REQUIREMENTS_FILE: &str = "docs/requirements.md";
-pub const MAX_REQUIREMENTS: usize = 60;
-pub const MERGE_MATCH_THRESHOLD: f64 = 0.35;
-pub const MERGE_SPLIT_HINT_THRESHOLD: f64 = 0.15;
 
 pub const WEAK_WORDS_KO: [&str; 10] = ["빠르게", "적절히", "적당히", "사용자 친화적", "가능하면", "기타", "신속히", "효율적으로", "즉시", "충분히"];
 pub const WEAK_WORDS_EN: [&str; 10] = ["fast", "user-friendly", "appropriate", "as needed", "tbd", "quickly", "efficient", "asap", "soon", "etc"];
@@ -148,11 +145,6 @@ fn str_value(s: impl Into<String>) -> Option<JsValue> {
     Some(JsValue::Str(s.into()))
 }
 
-/// `text.replace(/\s+/g, ' ').trim()`
-fn collapse_whitespace(text: &str) -> String {
-    text.split(js::is_js_whitespace).filter(|piece| !piece.is_empty()).collect::<Vec<_>>().join(" ")
-}
-
 pub(crate) fn without_key(o: &JsObject, key: &str) -> JsObject {
     let mut out = JsObject::new();
     for (k, v) in o.entries() {
@@ -236,25 +228,6 @@ static MANUAL_IN_REPO: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 });
 static REPO_CONTEXT: LazyLock<Regex> =
     LazyLock::new(|| compile(&format!(r"저장소|레포|(?i-u:\brepo(?:sitory)?\b|github)|깃허브|(?i-u:gitlab|organization)|조직{S}*설정|계정{S}*설정")));
-static HEADING_LINE: LazyLock<Regex> = LazyLock::new(|| compile(&format!("^#{{1,6}}{S}+({DOT}+?){S}*$")));
-static NUMBERED_LINE: LazyLock<Regex> = LazyLock::new(|| compile(&format!("^{S}*([0-9]+)[.)]{S}+({DOT}+?){S}*$")));
-static BULLET_LINE: LazyLock<Regex> = LazyLock::new(|| compile(&format!(r"^{S}*[-*]{S}+({DOT}+?){S}*$")));
-static KIND_KEYWORDS: LazyLock<Vec<(&'static str, Regex)>> = LazyLock::new(|| {
-    vec![
-        ("data", compile(r"(?i-u:\b(?:db|database|schema|migration)\b)|데이터베이스|스키마|마이그레이션|테이블")),
-        ("nonfunctional", compile(&format!("(?i-u:performance|security|scalab|availability|latency)|성능|보안|가용성|확장성|동시성|응답{S}*시간|부하"))),
-        ("ui", compile(r"(?i-u:\b(?:ui|component|page|layout|screen)\b)|화면|버튼|컴포넌트|페이지|레이아웃")),
-        ("api", compile(r"(?i-u:\b(?:api|endpoint|rest|http)\b)|엔드포인트|응답|요청")),
-        ("docs", compile(r"문서|(?i-u:readme|docs?\b)")),
-    ]
-});
-static PRIORITY_COULD: LazyLock<Regex> = LazyLock::new(|| compile(&format!("선택{S}*사항|보너스|(?i-u:bonus|optional|nice[- ]to[- ]have)")));
-static PRIORITY_SHOULD: LazyLock<Regex> = LazyLock::new(|| compile("권장|(?i-u:should)|추천"));
-/// `\b(?:[\w.-]+\/)*[\w-]+\.(?:json|ya?ml|sql|md|csv|txt|env|proto|graphql)\b` /gi
-static PATH_LIKE: LazyLock<Regex> =
-    LazyLock::new(|| compile(r"(?-u:\b)(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_-]+\.(?i-u:json|ya?ml|sql|md|csv|txt|env|proto|graphql)(?-u:\b)"));
-/// `\b(GET|POST|PUT|PATCH|DELETE)\s+(\/[^\s—–,(]+)` /i
-static API_SIGNATURE: LazyLock<Regex> = LazyLock::new(|| compile(&format!("(?i-u:\\b(GET|POST|PUT|PATCH|DELETE)){S}+(/[^{}—–,(]+)", js::WS_CLASS)));
 static TRAILING_SCENARIO_NUMBER: LazyLock<Regex> = LazyLock::new(|| compile(r"\.([0-9]+)$"));
 
 // ---------------------------------------------------------------------------
@@ -341,35 +314,6 @@ pub fn aligned_scenario_ids(requirement_id: &str, scenario_ids: &[String]) -> Re
         out.push(format!("{requirement_id}.{}", number_to_string(number)));
     }
     Ok(Some(out))
-}
-
-fn scenario_ids_of(requirement: &JsValue) -> Res<Option<(String, Vec<String>)>> {
-    let scenarios = match opt_member(Some(requirement), "scenarios") {
-        None | Some(JsValue::Null) => return Ok(None),
-        Some(JsValue::Arr(items)) => items,
-        Some(_) => return Err("scenarios는 배열이어야 합니다".to_owned()),
-    };
-    if scenarios.is_empty() {
-        return Ok(None);
-    }
-    let id = tpl(opt_member(Some(requirement), "id"));
-    let mut ids = Vec::with_capacity(scenarios.len());
-    for scenario in scenarios {
-        ids.push(string(member(Some(scenario), "id")?, "시나리오 id")?.to_owned());
-    }
-    Ok(Some((id, ids)))
-}
-
-/// `alignScenarioIds`(JsValue 판)
-pub fn align_requirement(requirement: &JsValue) -> Res<JsValue> {
-    let Some((id, ids)) = scenario_ids_of(requirement)? else { return Ok(requirement.clone()) };
-    let Some(new_ids) = aligned_scenario_ids(&id, &ids)? else { return Ok(requirement.clone()) };
-    let scenarios = array(opt_member(Some(requirement), "scenarios"), "scenarios")?;
-    let mut mapped = Vec::with_capacity(scenarios.len());
-    for (scenario, new_id) in scenarios.iter().zip(new_ids) {
-        mapped.push(with_key(scenario, "id", Some(JsValue::Str(new_id)))?);
-    }
-    with_key(requirement, "scenarios", Some(JsValue::Arr(mapped)))
 }
 
 // ---------------------------------------------------------------------------
@@ -617,29 +561,6 @@ pub fn requirement_verification_source(evidence: &JsValue, requirement: Option<&
     Ok("test")
 }
 
-pub fn matrix_verification_badge(status: &str, evidence: &JsValue, requirement: Option<&JsValue>) -> Res<&'static str> {
-    if status != STATUS_VERIFIED {
-        return Ok("none");
-    }
-    if !automatic_evidence_incomplete(evidence)? {
-        if evidence_len(evidence, "gateChecks")? > 0 {
-            return Ok("게이트");
-        }
-        if passing_test_run(evidence)? {
-            return Ok("테스트 탭");
-        }
-    }
-    if doc_satisfied(evidence)? {
-        return Ok("문서 확인");
-    }
-    if let Some(r) = requirement_of(requirement) {
-        if truthy(member(Some(r), "manualVerification")?) {
-            return Ok("사람 확인");
-        }
-    }
-    Ok("테스트 탭")
-}
-
 pub fn requirement_confidence(status: &str) -> &'static str {
     match status {
         STATUS_VERIFIED => "🟢",
@@ -851,252 +772,13 @@ pub fn partition_manual_steps(requirements: &JsValue, manual_steps: &[String]) -
 // 결정론적 대체 파서(명세 글 → 요구사항 초안)
 // ---------------------------------------------------------------------------
 
-struct Draft {
-    title: String,
-    acceptance: Vec<String>,
-}
-
-/// `text.split(/\r?\n/)`
-fn split_crlf(text: &str) -> Vec<&str> {
-    let pieces: Vec<&str> = text.split('\n').collect();
-    let last = pieces.len() - 1;
-    pieces.into_iter().enumerate().map(|(i, p)| if i < last { p.strip_suffix('\r').unwrap_or(p) } else { p }).collect()
-}
-
-/// `text.split(/\n{2,}/)`
-fn split_blank_runs(text: &str) -> Vec<&str> {
-    let bytes = text.as_bytes();
-    let mut pieces = Vec::new();
-    let mut start = 0;
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'\n' {
-            let mut j = i;
-            while j < bytes.len() && bytes[j] == b'\n' {
-                j += 1;
-            }
-            if j - i >= 2 {
-                pieces.push(&text[start..i]);
-                start = j;
-            }
-            i = j;
-        } else {
-            i += 1;
-        }
-    }
-    pieces.push(&text[start..]);
-    pieces
-}
-
-fn starts_with_ws(line: &str) -> bool {
-    line.chars().next().is_some_and(js::is_js_whitespace)
-}
-
-/// `/^\s+\S/`
-fn indented_text(line: &str) -> bool {
-    let rest = line.trim_start_matches(js::is_js_whitespace);
-    starts_with_ws(line) && !rest.is_empty()
-}
-
-fn draft_from_spec(spec_text: &str) -> Vec<Draft> {
-    let mut drafts: Vec<Draft> = Vec::new();
-    let mut current: Option<Draft> = None;
-    let flush = |current: &mut Option<Draft>, drafts: &mut Vec<Draft>| {
-        if let Some(draft) = current.take() {
-            if !js::trim(&draft.title).is_empty() {
-                drafts.push(draft);
-            }
-        }
-    };
-    for line in split_crlf(spec_text) {
-        if let Some(heading) = HEADING_LINE.captures(line) {
-            flush(&mut current, &mut drafts);
-            current = Some(Draft { title: heading[1].to_owned(), acceptance: Vec::new() });
-            continue;
-        }
-        if let Some(numbered) = NUMBERED_LINE.captures(line) {
-            if !starts_with_ws(line) {
-                flush(&mut current, &mut drafts);
-                current = Some(Draft { title: numbered[2].to_owned(), acceptance: Vec::new() });
-                continue;
-            }
-        }
-        if let Some(bullet) = BULLET_LINE.captures(line) {
-            if let Some(draft) = current.as_mut() {
-                draft.acceptance.push(bullet[1].to_owned());
-            }
-            continue;
-        }
-        if indented_text(line) {
-            if let Some(draft) = current.as_mut() {
-                if let Some(indented) = NUMBERED_LINE.captures(js::trim(line)) {
-                    draft.acceptance.push(indented[2].to_owned());
-                }
-            }
-        }
-    }
-    flush(&mut current, &mut drafts);
-    if drafts.is_empty() {
-        return split_blank_runs(spec_text)
-            .into_iter()
-            .map(js::trim)
-            .filter(|paragraph| !paragraph.is_empty())
-            .take(MAX_REQUIREMENTS)
-            .map(|paragraph| Draft { title: js::truncate_utf16(paragraph.split('\n').next().unwrap_or(""), 200), acceptance: vec![paragraph.to_owned()] })
-            .collect();
-    }
-    drafts
-}
-
-fn guess_kind(text: &str) -> &'static str {
-    KIND_KEYWORDS.iter().find(|(_, pattern)| pattern.is_match(text)).map_or("api", |(kind, _)| *kind)
-}
-
-fn guess_priority(text: &str) -> &'static str {
-    if PRIORITY_COULD.is_match(text) {
-        return "could";
-    }
-    if PRIORITY_SHOULD.is_match(text) {
-        return "should";
-    }
-    "must"
-}
-
-pub fn extract_requirements_heuristically(spec_text: &str) -> JsValue {
-    let drafts = draft_from_spec(spec_text);
-    let requirements = drafts
-        .iter()
-        .take(MAX_REQUIREMENTS)
-        .enumerate()
-        .map(|(index, draft)| {
-            let mut title = js::truncate_utf16(js::trim(&draft.title), 200);
-            if title.is_empty() {
-                title = format!("요구사항 {}", index + 1);
-            }
-            let acceptance: Vec<String> = if draft.acceptance.is_empty() {
-                vec![format!("{title}대로 동작한다")]
-            } else {
-                draft.acceptance.iter().map(|line| js::truncate_utf16(line, 500)).collect()
-            };
-            let combined = format!("{title} {}", acceptance.join(" "));
-            object(vec![
-                ("id", str_value(format!("R{}", index + 1))),
-                ("title", str_value(title)),
-                ("kind", str_value(guess_kind(&combined))),
-                ("acceptance", Some(JsValue::Arr(acceptance.into_iter().map(JsValue::Str).collect()))),
-                ("priority", str_value(guess_priority(&combined))),
-            ])
-        })
-        .collect();
-    JsValue::Arr(requirements)
-}
-
 // ---------------------------------------------------------------------------
 // 참조 파일
 // ---------------------------------------------------------------------------
 
-pub fn extract_path_references(spec_text: &str) -> Vec<String> {
-    let mut seen: HashSet<&str> = HashSet::new();
-    let mut results = Vec::new();
-    for m in PATH_LIKE.find_iter(spec_text) {
-        // 앞쪽 UTF-16 코드 단위 10개 안에 `://`가 있으면 URL의 일부다(서로게이트 쌍을 가르는 끝은 `://`를 만들 수 없다)
-        let mut units = 0;
-        let mut from = m.start();
-        for (offset, ch) in spec_text[..m.start()].char_indices().rev() {
-            if units >= 10 {
-                break;
-            }
-            units += ch.len_utf16();
-            from = offset;
-        }
-        if spec_text[from..m.start()].contains("://") {
-            continue;
-        }
-        if seen.insert(m.as_str()) {
-            results.push(m.as_str().to_owned());
-        }
-    }
-    results
-}
-
-pub fn build_missing_reference_question(path: &str) -> String {
-    format!("참조한 파일 {path}이(가) 작업 복사본에 없습니다. 어디서 가져와야 하나요, 아니면 새로 만들어야 하나요?")
-}
-
-pub fn build_referenced_files_context(files: &JsValue, max_chars: f64) -> Res<String> {
-    let mut lines: Vec<String> = Vec::new();
-    let mut used = 0.0f64;
-    for file in array(Some(files), "참조 파일 목록")? {
-        let path = tpl(member(Some(file), "path")?);
-        let line = if truthy(member(Some(file), "exists")?) {
-            let size = member(Some(file), "sizeBytes")?;
-            let size_text = if nullish(size) { "0".to_owned() } else { tpl(size) };
-            let preview = member(Some(file), "preview")?;
-            let preview_text = if nullish(preview) { String::new() } else { tpl(preview) };
-            format!("- {path} ({size_text} bytes): {preview_text}")
-        } else {
-            format!("- {path}: 파일 없음")
-        };
-        let length = js::utf16_len(&line) as f64;
-        if used + length + 1.0 > max_chars {
-            break;
-        }
-        lines.push(line);
-        used += length + 1.0;
-    }
-    Ok(lines.join("\n"))
-}
-
 // ---------------------------------------------------------------------------
 // 추천 인용·프롬프트 글
 // ---------------------------------------------------------------------------
-
-/// 인용이 명세 안에 실제로 있는 글인지(공백 정규화 후 부분 문자열). 여는 쪽이다("명세에 있음"이 붙는다).
-/// 인용의 앞이나 끝이 ASCII 낱말 글자(`[A-Za-z0-9_]`)인데 명세에서 그 옆도 낱말 글자이면(`연 1`이 `연 10회` 안에서, `e`가 `the` 안에서 맞는 것) 낱말 중간을 자른 것이라 그 자리는 세지 않는다
-/// (옛 TS는 그런 조각도 "있다"로 읽었다. 닫는 쪽으로만 다르다. 트러블슈팅 179).
-pub fn verify_spec_quote(spec_quote: &str, spec_text: &str) -> bool {
-    let quote = collapse_whitespace(spec_quote);
-    if quote.is_empty() {
-        return false;
-    }
-    let text = collapse_whitespace(spec_text);
-    let is_word = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let starts_word = quote.chars().next().is_some_and(is_word);
-    let ends_word = quote.chars().next_back().is_some_and(is_word);
-    let mut from = 0;
-    while let Some(found) = text[from..].find(&quote) {
-        let start = from + found;
-        let end = start + quote.len();
-        let cut_before = starts_word && text[..start].chars().next_back().is_some_and(is_word);
-        let cut_after = ends_word && text[end..].chars().next().is_some_and(is_word);
-        if !cut_before && !cut_after {
-            return true;
-        }
-        from = start + text[start..].chars().next().map_or(1, char::len_utf8);
-    }
-    false
-}
-
-pub fn build_extraction_user_prompt(spec_text: &str, referenced_files_context: Option<&str>) -> String {
-    let context = referenced_files_context.map(js::trim).unwrap_or("");
-    let tail = if context.is_empty() { String::new() } else { format!("\n\n[참조 파일 요약]\n{context}") };
-    format!("Product spec:\n\n{}{tail}", js::trim(spec_text))
-}
-
-pub fn build_recommendation_user_prompt(questions: &[String], spec_text: &str, stack_summary: Option<&str>) -> String {
-    let list = questions.iter().enumerate().map(|(index, question)| format!("{}. {question}", index + 1)).collect::<Vec<_>>().join("\n");
-    let stack = stack_summary.map(js::trim).unwrap_or("");
-    let stack_line = if stack.is_empty() { String::new() } else { format!("\n\n[프로젝트 스택]\n{stack}") };
-    format!("Product spec:\n\n{}{stack_line}\n\nOpen questions:\n{list}", js::trim(spec_text))
-}
-
-pub fn build_extraction_retry_note(reason: &str) -> String {
-    [
-        format!("[이전 답을 쓸 수 없었습니다] {}", js::truncate_utf16(reason, 600)),
-        "같은 형식의 JSON 객체 하나만 다시 출력하세요. 문자열 안의 큰따옴표는 반드시 \\\" 로 이스케이프하거나 작은따옴표·백틱으로 바꾸고, 해당 사항이 없는 선택 항목(ears·scenarios·nfr)은 null 대신 아예 빼세요.".to_owned(),
-    ]
-    .join("\n")
-}
 
 // ---------------------------------------------------------------------------
 // 에이전트 안내 요약·입력창 채우기
@@ -1150,207 +832,6 @@ pub fn build_all_must_haves_prefill(requirements: &JsValue) -> Res<String> {
 }
 
 // ---------------------------------------------------------------------------
-// 재추출 병합
-// ---------------------------------------------------------------------------
-
-fn char_bigrams(text: &str) -> HashSet<Vec<u16>> {
-    let normalized = collapse_whitespace(&text.to_lowercase());
-    let units: Vec<u16> = normalized.encode_utf16().collect();
-    if units.len() < 2 {
-        return if units.is_empty() { HashSet::new() } else { HashSet::from([units]) };
-    }
-    units.windows(2).map(<[u16]>::to_vec).collect()
-}
-
-pub fn text_similarity(a: &str, b: &str) -> f64 {
-    let (set_a, set_b) = (char_bigrams(a), char_bigrams(b));
-    if set_a.is_empty() && set_b.is_empty() {
-        return 1.0;
-    }
-    if set_a.is_empty() || set_b.is_empty() {
-        return 0.0;
-    }
-    let intersection = set_a.iter().filter(|gram| set_b.contains(*gram)).count();
-    let union = set_a.len() + set_b.len() - intersection;
-    if union == 0 {
-        0.0
-    } else {
-        intersection as f64 / union as f64
-    }
-}
-
-fn normalize_title(title: &str) -> String {
-    let lowered = title.to_lowercase();
-    let replaced: String = lowered.chars().map(|c| if "`'\"“”‘’()[]{}·,.:;!?—–-+/".contains(c) { ' ' } else { c }).collect();
-    collapse_whitespace(&replaced)
-}
-
-pub fn api_signature(title: &str) -> Option<String> {
-    let m = API_SIGNATURE.captures(title)?;
-    Some(format!("{} {}", m[1].to_ascii_uppercase(), m[2].trim_end_matches('/')))
-}
-
-fn similarity_text(requirement: &JsValue) -> Res<String> {
-    let title = tpl(member(Some(requirement), "title")?);
-    let ears = member(Some(requirement), "ears")?;
-    let statement = opt_member(ears, "statement");
-    let tail = if nullish(statement) { join_values(array(member(Some(requirement), "acceptance")?, "acceptance")?, " ") } else { tpl(statement) };
-    Ok(format!("{title} {tail}"))
-}
-
-pub fn requirement_similarity(a: &JsValue, b: &JsValue) -> Res<f64> {
-    let title_a = string(member(Some(a), "title")?, "title")?;
-    let title_b = string(member(Some(b), "title")?, "title")?;
-    let (signature_a, signature_b) = (api_signature(title_a), api_signature(title_b));
-    if let (Some(x), Some(y)) = (&signature_a, &signature_b) {
-        return Ok(if x == y { 1.0 } else { 0.0 });
-    }
-    let title_score = text_similarity(&normalize_title(title_a), &normalize_title(title_b));
-    let text_score = text_similarity(&similarity_text(a)?, &similarity_text(b)?);
-    let kind_bonus = if crate::js_json::opt_strict_equals(member(Some(a), "kind")?, member(Some(b), "kind")?) { 0.15 } else { 0.0 };
-    Ok((title_score.max(text_score) * 0.85 + kind_bonus).min(1.0))
-}
-
-fn requirement_id_number(requirement: &JsValue) -> Res<f64> {
-    let id = string(member(Some(requirement), "id")?, "id")?;
-    let mut chars = id.chars();
-    chars.next();
-    Ok(js::to_number(chars.as_str()))
-}
-
-struct DiffEntry {
-    status: &'static str,
-    id: JsValue,
-    requirement: JsValue,
-    previous: Option<JsValue>,
-}
-
-impl DiffEntry {
-    fn to_value(&self) -> JsValue {
-        object(vec![("status", str_value(self.status)), ("id", Some(self.id.clone())), ("requirement", Some(self.requirement.clone())), ("previous", self.previous.clone())])
-    }
-}
-
-fn revised_or_same(requirement: JsValue, now: &str) -> Res<JsValue> {
-    Ok(revise_raw(&requirement, now)?.unwrap_or(requirement))
-}
-
-/// `Math.max`(NaN이 끼면 NaN)
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
-}
-
-/// `{ merged, diff }`. `now`는 호출하는 쪽이 정한 시각(ISO 8601)
-pub fn merge_reextracted_requirements(incoming: &JsValue, existing: &JsValue, now: &str) -> Res<JsValue> {
-    let incoming = array(Some(incoming), "새 요구사항 목록")?;
-    let existing = array(Some(existing), "기존 요구사항 목록")?;
-    let mut pairs: Vec<(usize, usize, f64)> = Vec::new();
-    for (incoming_index, candidate) in incoming.iter().enumerate() {
-        for (existing_index, stored) in existing.iter().enumerate() {
-            let score = requirement_similarity(candidate, stored)?;
-            if score >= MERGE_MATCH_THRESHOLD {
-                pairs.push((incoming_index, existing_index, score));
-            }
-        }
-    }
-    let pairs = js::stable_sort_by(pairs, &|a, b| b.2 - a.2);
-    let mut matched_incoming: Vec<Option<usize>> = vec![None; incoming.len()];
-    let mut used_existing: HashSet<usize> = HashSet::new();
-    for (incoming_index, existing_index, _) in pairs {
-        if matched_incoming[incoming_index].is_some() || used_existing.contains(&existing_index) {
-            continue;
-        }
-        matched_incoming[incoming_index] = Some(existing_index);
-        used_existing.insert(existing_index);
-    }
-    let mut max_number = 0.0;
-    for requirement in existing {
-        max_number = js_max(max_number, requirement_id_number(requirement)?);
-    }
-    let mut next_id_number = 1.0 + max_number;
-    let (mut added, mut changed, mut unchanged): (Vec<DiffEntry>, Vec<DiffEntry>, Vec<DiffEntry>) = (Vec::new(), Vec::new(), Vec::new());
-    let mut merged: Vec<JsValue> = Vec::new();
-    for (incoming_index, candidate) in incoming.iter().enumerate() {
-        match matched_incoming[incoming_index] {
-            None => {
-                let id = format!("R{}", number_to_string(next_id_number));
-                next_id_number += 1.0;
-                let with_id = align_requirement(&with_key(candidate, "id", str_value(id))?)?;
-                let revised = revised_or_same(with_id, now)?;
-                merged.push(revised.clone());
-                added.push(DiffEntry { status: "added", id: member(Some(&revised), "id")?.cloned().unwrap_or(JsValue::Null), requirement: revised, previous: None });
-            }
-            Some(existing_index) => {
-                let prior = &existing[existing_index];
-                let prior_id = member(Some(prior), "id")?.cloned();
-                let aligned = align_requirement(&with_key(candidate, "id", prior_id)?)?;
-                let with_id = carry_forward_raw(&aligned, prior)?;
-                let revised = revised_or_same(with_id, now)?;
-                merged.push(revised.clone());
-                let id = member(Some(&revised), "id")?.cloned().unwrap_or(JsValue::Null);
-                if crate::js_json::opt_strict_equals(member(Some(&revised), "hash")?, member(Some(prior), "hash")?) {
-                    unchanged.push(DiffEntry { status: "unchanged", id, requirement: revised, previous: None });
-                } else {
-                    changed.push(DiffEntry { status: "changed", id, requirement: revised, previous: Some(prior.clone()) });
-                }
-            }
-        }
-    }
-    let mut removed: Vec<DiffEntry> = Vec::new();
-    for (existing_index, stored) in existing.iter().enumerate() {
-        if used_existing.contains(&existing_index) {
-            continue;
-        }
-        merged.push(stored.clone());
-        removed.push(DiffEntry { status: "removed", id: member(Some(stored), "id")?.cloned().unwrap_or(JsValue::Null), requirement: stored.clone(), previous: Some(stored.clone()) });
-    }
-    for entry in &mut added {
-        let mut best: Option<(JsValue, f64)> = None;
-        for removed_entry in &removed {
-            let same_kind = crate::js_json::opt_strict_equals(member(Some(&removed_entry.requirement), "kind")?, member(Some(&entry.requirement), "kind")?);
-            if !same_kind {
-                continue;
-            }
-            let score = requirement_similarity(&entry.requirement, &removed_entry.requirement)?;
-            if score >= MERGE_SPLIT_HINT_THRESHOLD && best.as_ref().is_none_or(|(_, best_score)| score > *best_score) {
-                best = Some((removed_entry.id.clone(), score));
-            }
-        }
-        if let Some((best_id, _)) = best {
-            let previous_trace = member(Some(&entry.requirement), "trace")?;
-            let mut trace = match previous_trace {
-                Some(JsValue::Obj(o)) => o.clone(),
-                _ => JsObject::new(),
-            };
-            trace.set("supersedes", best_id);
-            let with_supersedes = with_key(&entry.requirement, "trace", Some(JsValue::Obj(trace)))?;
-            entry.requirement = with_supersedes.clone();
-            let mut position = None;
-            for (i, requirement) in merged.iter().enumerate() {
-                if crate::js_json::opt_strict_equals(member(Some(requirement), "id")?, Some(&entry.id)) {
-                    position = Some(i);
-                    break;
-                }
-            }
-            if let Some(i) = position {
-                merged[i] = with_supersedes;
-            }
-        }
-    }
-    let mut keyed: Vec<(f64, JsValue)> = Vec::with_capacity(merged.len());
-    for requirement in merged {
-        keyed.push((requirement_id_number(&requirement)?, requirement));
-    }
-    let merged: Vec<JsValue> = js::stable_sort_by(keyed, &|a, b| a.0 - b.0).into_iter().map(|(_, requirement)| requirement).collect();
-    let diff: Vec<JsValue> = added.iter().chain(&changed).chain(&unchanged).chain(&removed).map(DiffEntry::to_value).collect();
-    Ok(strip_undefined(object(vec![("merged", Some(JsValue::Arr(merged))), ("diff", Some(JsValue::Arr(diff)))])))
-}
-
-// ---------------------------------------------------------------------------
 // 추적 매트릭스 보조
 // ---------------------------------------------------------------------------
 
@@ -1373,66 +854,6 @@ pub fn find_unexecuted_tests(requirement_id: &str, rows: &JsValue) -> Res<JsValu
     Ok(JsValue::Arr(result))
 }
 
-fn csv_cell(value: &str) -> String {
-    if value.contains(['"', ',', '\n']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
-    } else {
-        value.to_owned()
-    }
-}
-
-fn test_result_label(result: &JsValue) -> String {
-    match result {
-        JsValue::Str(s) if s == "pass" => "통과".to_owned(),
-        JsValue::Str(s) if s == "fail" => "실패".to_owned(),
-        JsValue::Str(s) if s == "not-run" => "안 돌림".to_owned(),
-        _ => "undefined".to_owned(),
-    }
-}
-
-/// 추적 매트릭스를 CSV(쉼표 구분, CRLF 줄바꿈)로 만든다
-pub fn build_matrix_csv(matrix: &JsValue) -> Res<String> {
-    let header = ["종류", "id", "상위 id", "제목", "개정", "우선순위", "이슈", "커밋", "테스트", "게이트", "검증 출처", "상태"];
-    let mut lines = vec![header.iter().map(|cell| csv_cell(cell)).collect::<Vec<_>>().join(",")];
-    for row in array(member(Some(matrix), "rows")?, "matrix.rows")? {
-        let kind = if is_str(member(Some(row), "kind")?, "requirement") { "요구사항" } else { "시나리오" };
-        let parent = member(Some(row), "parentId")?;
-        let issue = member(Some(row), "issue")?;
-        let mut checkpoints = Vec::new();
-        for checkpoint in array(member(Some(row), "checkpoints")?, "checkpoints")? {
-            checkpoints.push(tpl(member(Some(checkpoint), "shortSha")?));
-        }
-        let mut tests = Vec::new();
-        for test in array(member(Some(row), "tests")?, "tests")? {
-            let name = tpl(member(Some(test), "name")?);
-            let result = member(Some(test), "result")?;
-            tests.push(if truthy(result) { format!("{name}({})", test_result_label(result.expect("result"))) } else { name });
-        }
-        let mut gates = Vec::new();
-        for check in array(member(Some(row), "gateChecks")?, "gateChecks")? {
-            let ok = if truthy(member(Some(check), "ok")?) { "통과" } else { "실패" };
-            gates.push(format!("{}:{ok}", tpl(member(Some(check), "name")?)));
-        }
-        let verified_by = member(Some(row), "verifiedBy")?;
-        let cells = [
-            kind.to_owned(),
-            tpl(member(Some(row), "id")?),
-            if nullish(parent) { String::new() } else { tpl(parent) },
-            tpl(member(Some(row), "title")?),
-            tpl(member(Some(row), "rev")?),
-            tpl(member(Some(row), "priority")?),
-            if issue.is_some() { format!("#{}", tpl(issue)) } else { String::new() },
-            checkpoints.join(" "),
-            tests.join(" | "),
-            gates.join(" | "),
-            if is_str(verified_by, "none") { String::new() } else { tpl(verified_by) },
-            tpl(member(Some(row), "status")?),
-        ];
-        lines.push(cells.iter().map(|cell| csv_cell(cell)).collect::<Vec<_>>().join(","));
-    }
-    Ok(lines.join("\r\n"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1440,14 +861,6 @@ mod tests {
 
     fn v(text: &str) -> JsValue {
         parse(text).expect("JSON")
-    }
-
-    #[test]
-    fn 정규식이_컴파일된다() {
-        for pattern in [&*MENTION, &*RANGE_MENTION, &*IMPLEMENTS_TRAILER, &*TEST_FILE, &*WEAK_ETC, &*MUST_STATEMENT, &*REPO_CONTEXT, &*HEADING_LINE, &*NUMBERED_LINE, &*BULLET_LINE, &*PATH_LIKE, &*API_SIGNATURE, &*TRAILING_SCENARIO_NUMBER] {
-            let _ = pattern.is_match("");
-        }
-        assert_eq!(WEAK_KO.len() + WEAK_EN.len() + MANUAL_STANDALONE.len() + MANUAL_IN_REPO.len() + KIND_KEYWORDS.len(), 36);
     }
 
     #[test]

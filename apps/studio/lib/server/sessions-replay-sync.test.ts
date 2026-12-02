@@ -83,7 +83,7 @@ vi.mock('@b-studio/agent', async (importOriginal) => {
 
 vi.mock('./session-terminal', async () => (await import('./test-support/session-terminal-stub')).sessionTerminalStub());
 
-import { createSession, exportSession, getSnapshot, rememberedGitForTest, resumeSession, sessionHistory, setGitMemoryForTest, stopSession, subscribe, syncRemote } from './sessions';
+import { createSession, exportSession, getSnapshot, rememberedGitForTest, resumeSession, sessionHistory, setGitMemoryForTest, stopSession, subscribe } from './sessions';
 import { completeTerminalRun } from './test-support/terminal-run';
 
 let root: string;
@@ -218,36 +218,7 @@ describe('작업 복사본 밖에 기억한 Git 상태 (이슈 #699)', () => {
   const workDirOf = (id: string) => getSnapshot(id)!.workDir;
   const headOf = (id: string) => git(workDirOf(id), 'rev-parse', 'HEAD');
 
-  it('원격 병합(syncRemote) 뒤에 기억한 마지막 체크포인트가 실제 HEAD와 같다', async () => {
-    await setupRepo();
-    const id = (await createSession('replayproj', 'kim', 'copy')).id;
-    expect(await waitForReady(id)).toBe('ready');
-    await runWrite(id, 'class Order { String memo; }\n');
-    await exportSession(id, { pullRequest: false, review: false });
-    const branch = `b-studio/replayproj-${id}`;
-
-    // 리뷰어가 세션 브랜치에 커밋을 하나 올린다
-    const reviewer = await mkdtemp(path.join(root, 'reviewer-'));
-    await git(root, 'clone', '-q', '--branch', branch, fake.remote, reviewer);
-    await writeFile(path.join(reviewer, 'REVIEW.md'), 'reviewer\n');
-    await git(reviewer, 'add', '-A');
-    await git(reviewer, 'commit', '-q', '-m', 'reviewer note');
-    await git(reviewer, 'push', '-q', 'origin', 'HEAD');
-
-    const outcome = new Promise<string>((resolve) => {
-      const unsubscribe = subscribe(id, (event) => {
-        if (event.type === 'remote_synced' || event.type === 'remote_sync_failed') {
-          unsubscribe();
-          resolve(event.type);
-        }
-      });
-    });
-    syncRemote(id);
-    expect(await outcome).toBe('remote_synced');
-    // 병합 커밋이 생겼고 기억도 그 HEAD로 갱신된다
-    expect(rememberedGitForTest(id)!.lastCheckpoint).toBe(await headOf(id));
-    await stopSession(id).catch(() => {});
-  }, 30_000);
+  
 
   it('기억 기록이 없는 옛 세션을 이어서 작업하면 지금 값으로 채운다', async () => {
     await setupRepo();

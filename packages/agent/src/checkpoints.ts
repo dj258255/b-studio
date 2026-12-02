@@ -1227,7 +1227,7 @@ export class CheckpointStore {
    * 기존 체크포인트의 ID를 바꾸는 리베이스를 쓸 수 없다. 강제 푸시도 하지 않는다(세션 브랜치를 올릴 때는 그대로 push()를 쓴다).
    * 충돌하면 작업 복사본을 병합을 시작하기 전 그대로 두고 충돌한 파일을 알린다(RemoteConflictError).
    * 가져온 결과는 검증을 통과한 뒤에만 받아들여야 한다(runBaseCatchUp이 검증 게이트와 체크포인트/데이터베이스 스냅샷을
-   * integrateRemote·runRemoteSync와 같은 방식으로 잇는다)
+   * integrateRemote와 같은 방식으로 잇는다)
    * remembered는 필수다. 따라잡기 전에 지금 작업 복사본의 Git이 기억한 것과 같은지 본다(이슈 #699)
    */
   async integrateBase(remembered: RememberedGit): Promise<RemoteSyncResult> {

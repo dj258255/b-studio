@@ -14,7 +14,7 @@ const execFileAsync = promisify(execFile);
  * 게이트의 기본 test 태스크가 제외해 한 번도 실행되지 않았는데도, 같은 요구사항의 다른(단위) 테스트가 통과해
  * R12는 "검증됨"이 됐고 화면 어디에도 "그 핵심 테스트는 안 돌았다"는 사실이 보이지 않았다.
  *
- * 진짜로 하는 것: 파일 시스템의 git 저장소, 세션 전체 수명(createSession→runSessionTests→getSessionRequirements).
+ * 진짜로 하는 것: 파일 시스템의 git 저장소, 세션 전체 수명(createSession→결과 사이드카 심기→getSessionRequirements).
  * 가짜로 바꾸는 것: 샌드박스(Docker) exec — 보고서를 모으는 `sh -c` 명령에 미리 만든 JUnit XML을 돌려주되,
  * `@Tag("integration")`가 붙은 테스트 케이스는 그 XML에 아예 없게 해(진짜 Gradle이 excludeTags로 거른 것과 같은
  * 모양) "발견은 됐지만 보고서엔 없다"를 재현한다. 실제 Docker·Testcontainers·GitHub·모델 호출은 전혀 없다.
@@ -82,7 +82,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { createSession, getSessionRequirements, getSessionTests, getSnapshot, runSessionTests, stopSession } from './sessions';
+import { createSession, getSessionRequirements, getSessionTests, getSnapshot, stopSession } from './sessions';
 
 let root: string;
 const saved = {
@@ -198,13 +198,26 @@ async function waitForReady(id: string, timeoutMs = 10_000): Promise<string> {
   }
 }
 
+/**
+ * 게이트가 남긴 것과 같은 모양의 사이드카를 심는다(보고서에는 단위 테스트만 있고 @Tag("integration") 테스트는 없다).
+ * 테스트를 직접 돌리던 코드는 지웠으므로, 결과를 읽어 근거로 삼는 쪽만 시험한다
+ */
+async function seedGateReport(id: string): Promise<void> {
+  const workDir = getSnapshot(id)!.workDir;
+  const sha = getSnapshot(id)!.checkpoints[0]!.sha;
+  const sidecar = path.join(workDir, '.git', 'b-studio', 'test-results.json');
+  await mkdir(path.dirname(sidecar), { recursive: true });
+  const run = { cases: [{ classOrFile: 'com.example.api.LiveOrderServiceTest', name: 'R12: 재고가 음수가 되지 않는다', result: { status: 'pass' } }] };
+  await writeFile(sidecar, JSON.stringify({ version: 1, savedAt: '2026-01-01T00:00:00.000Z', results: { api: { at: '2026-01-01T00:00:00.000Z', source: 'gate', runner: 'gradle', run, sha } } }));
+}
+
 describe('발견은 됐지만 게이트 실행 결과가 없는 테스트가 요구사항 근거에 보인다(다그푸딩 마찰 152)', () => {
-  it('"전체 실행" 뒤 @Tag("integration") 테스트는 "테스트" 탭에 not-run으로 보인다', async () => {
+  it('게이트 보고서를 모은 뒤 @Tag("integration") 테스트는 "테스트" 탭에 not-run으로 보인다', async () => {
     await setupRepo();
     const id = (await createSession('verifyproj', 'kim', 'copy')).id;
     expect(await waitForReady(id)).toBe('ready');
 
-    await runSessionTests(id, { service: 'api' });
+    await seedGateReport(id);
 
     const snapshot = await getSessionTests(id);
     const api = snapshot.services.find((service) => service.service === 'api')!;
@@ -223,7 +236,7 @@ describe('발견은 됐지만 게이트 실행 결과가 없는 테스트가 요
     const id = (await createSession('verifyproj', 'kim', 'copy')).id;
     expect(await waitForReady(id)).toBe('ready');
 
-    await runSessionTests(id, { service: 'api' });
+    await seedGateReport(id);
 
     const snapshot = await getSessionRequirements(id);
     const r12 = snapshot.requirements.find((requirement) => requirement.id === 'R12')!;

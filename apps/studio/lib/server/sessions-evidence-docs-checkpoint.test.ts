@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { formatVerifyTrailer } from '@b-studio/agent';
+import { formatVerifyTrailer, parseJUnitXml } from '@b-studio/agent';
 import type { Sandbox } from '@b-studio/sandbox';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -78,7 +78,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { createSession, commitWorkingCopyDocs, evidenceBaseCheckpoint, getSessionRequirements, getSessionTests, getSnapshot, rememberedGitForTest, runSessionTests, setGitMemoryForTest, stopSession, markRequirementManualVerification, submissionReport } from './sessions';
+import { createSession, commitWorkingCopyDocs, evidenceBaseCheckpoint, getSessionRequirements, getSnapshot, rememberedGitForTest, setGitMemoryForTest, stopSession, markRequirementManualVerification, submissionReport } from './sessions';
 
 let root: string;
 const saved = {
@@ -201,11 +201,23 @@ function internals(id: string): TestSessionInternals {
   return session;
 }
 
+/**
+ * "전체 실행"이 남기던 것과 같은 모양의 사이드카를 심는다(보고서는 위의 CANNED_JUNIT_XML을 읽은 것과 같다).
+ * 테스트를 직접 돌리던 코드는 지웠으므로, 남은 결과를 근거로 삼는 쪽만 시험한다
+ */
+async function seedRun(id: string): Promise<void> {
+  const session = getSnapshot(id)!;
+  const sidecar = path.join(session.workDir, '.git', 'b-studio', 'test-results.json');
+  await mkdir(path.dirname(sidecar), { recursive: true });
+  const stored = { at: '2026-01-01T00:00:00.000Z', source: 'run', runner: 'gradle', run: parseJUnitXml(CANNED_JUNIT_XML), sha: session.checkpoints[0]!.sha };
+  await writeFile(sidecar, JSON.stringify({ version: 1, savedAt: '2026-01-01T00:00:00.000Z', results: { api: stored } }));
+}
+
 async function readyVerifiedSession(): Promise<string> {
   await setupRepo();
   const id = (await createSession('verifyproj', 'kim', 'copy')).id;
   expect(await waitForReady(id)).toBe('ready');
-  await runSessionTests(id, { service: 'api' });
+  await seedRun(id);
   return id;
 }
 
@@ -315,17 +327,7 @@ describe('문서 체크포인트가 생겨도 테스트 근거가 닫히지 않�
     await stopSession(id).catch(() => {});
   }, 30_000);
 
-  it('문서 체크포인트 뒤에 테스트 탭에서 돌린 실행이 근거로 인정된다(찍는 쪽과 비교하는 쪽이 같은 기준)', async () => {
-    const id = await readyVerifiedSession();
-    const codeSha = getSnapshot(id)!.checkpoints[0]!.sha;
-    await makeRequirementsCheckpoint(id);
-
-    await runSessionTests(id, { service: 'api' });
-    const api = (await getSessionTests(id)).services.find((service) => service.service === 'api');
-    expect(api?.lastRunSha).toBe(codeSha);
-    expect((await r12Status(id)).r12.status).toBe('검증됨');
-    await stopSession(id).catch(() => {});
-  }, 30_000);
+  
 
   it('올리기 전 점검의 테스트 항목도 문서 체크포인트 때문에 달라지지 않는다', async () => {
     const id = await readyVerifiedSession();

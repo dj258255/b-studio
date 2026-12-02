@@ -19,8 +19,8 @@
  *
  * 문안·판정은 Rust(`crates/bstudio-guard/src/requirement_issues.rs`, ADR-191 3단계 3c)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
  */
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
-import type { Ears, Nfr, RequirementKind, RequirementPriority, RequirementStatus, Scenario } from './requirements';
+import { encodeNative, native } from '@b-studio/sandbox';
+import type { Ears, Nfr, RequirementStatus, Scenario } from './requirements';
 
 // ---------------------------------------------------------------------------
 // 타입: `Requirement`(requirements.ts)와 같은 모양이되, 결합을 낮추려고 구조적으로만 호환시킨다
@@ -62,79 +62,11 @@ export interface RequirementForIssues {
   published?: RequirementPublishedRecord;
 }
 
-/** 안정적인 짧은 내용 해시(충돌 감지·변경 감지용이지 보안용이 아니다 — sha256 앞 12자로 충분하다) */
-export function contentHash(text: string): string {
-  return native.reqIssueContentHash(text);
-}
-
 export const REQUIREMENT_LABEL = native.reqIssueLabel();
-
-/**
- * 요구사항을 이슈 본문에 쓸 관리형 영역의 "내용" 부분(헤더·꼬리 마커 없이). EARS·시나리오·NFR 절은 값이 있을 때만 쓴다.
- * 한 줄 표기(`- EARS(pattern): …`, `- NFR: 지표 … · …`)는 docs/requirements.md의 몸통 줄과 같은 모양이라 draftManagedRequirement가 그대로 되읽는다
- */
-export function buildRegionContent(requirement: RequirementForIssues): string {
-  return native.reqIssueBuildRegionContent(encodeNative(requirement));
-}
-
-/** buildRegionContent가 만드는 내용만으로 계산한 해시. 이 값이 발행 계획(create/update/conflict)의 판단 기준이다 */
-export function requirementContentHash(requirement: RequirementForIssues): string {
-  return native.reqIssueRequirementContentHash(encodeNative(requirement));
-}
-
-/** 요구사항을 하위 이슈 본문 전체(관리형 영역 하나로 이뤄진다)로 렌더링한다 */
-export function buildManagedRegion(requirement: RequirementForIssues, rev: number): string {
-  return native.reqIssueBuildManagedRegion(encodeNative(requirement), rev);
-}
-
-export interface ParsedManagedRegion {
-  id: string;
-  rev: number;
-  hash: string;
-  content: string;
-}
-
-/** 이슈 본문에서 관리형 영역을 다시 읽는다. 마커가 없거나 짝이 안 맞으면 undefined */
-export function parseManagedRegion(body: string): ParsedManagedRegion | undefined {
-  const found = native.reqIssueParseManagedRegion(body);
-  return found ? decodeNative<ParsedManagedRegion>(found) : undefined;
-}
-
-export function subIssueTitle(requirement: Pick<RequirementForIssues, 'id' | 'title'>): string {
-  return native.reqIssueSubIssueTitle(encodeNative({ id: requirement.id, title: requirement.title }));
-}
-
-/** subIssueTitle이 붙인 "[R4] " 접두어에서 요구사항 id를 뽑는다. 저장소 탭 이슈 목록이 R-id 칩을 보여줄 때 쓴다 */
-export function requirementIdFromIssueTitle(title: string): string | undefined {
-  return native.reqIssueIdFromTitle(title) ?? undefined;
-}
-
-export function trackingIssueTitle(projectNameOrSpecTitle: string): string {
-  return native.reqIssueTrackingTitle(projectNameOrSpecTitle);
-}
-
-/**
- * 이미 발행한 추적 이슈를 저장소에서 찾는다. 발행 기록은 세션 작업 복사본에만 있어 다른 세션에서 다시 발행하면 없다 —
- * `b-studio:req` 라벨과 정확한 제목으로 찾는다. 열린 것을 먼저, 그중 가장 먼저 만든(번호가 작은) 것을 고른다
- */
-export function findTrackingIssue(
-  issues: ReadonlyArray<{ number: number; title: string; labels: readonly string[]; state: 'open' | 'closed'; url?: string }>,
-  projectName: string,
-): { issue: number; url?: string } | undefined {
-  const found = native.reqIssueFindTrackingIssue(
-    encodeNative(issues.map((issue) => ({ number: issue.number, title: issue.title, labels: issue.labels, state: issue.state, url: issue.url }))),
-    projectName,
-  );
-  return found ? decodeNative<{ issue: number; url?: string }>(found) : undefined;
-}
 
 /** 라벨 집합: b-studio:req, kind:<종류>, priority:<우선순위>, status:<상태>(그대로 한글). 없으면 저장소에 만든다(라벨 생성은 허용된 동작이다) */
 export function requirementLabelSet(requirement: Pick<RequirementForIssues, 'kind' | 'priority'>, status: RequirementStatus): string[] {
   return native.reqIssueLabelSet(encodeNative({ kind: requirement.kind, priority: requirement.priority }), status);
-}
-
-export function buildSubIssueBody(requirement: RequirementForIssues, rev: number): string {
-  return buildManagedRegion(requirement, rev);
 }
 
 export interface TrackingRow {
@@ -152,76 +84,6 @@ export function buildTrackingIssueBody(projectName: string, rows: readonly Track
   return native.reqIssueBuildTrackingBody(projectName, encodeNative(rows), options.updatedAt);
 }
 
-export type RequirementPlanAction = 'create' | 'update' | 'unchanged' | 'conflict' | 'reverify' | 'closed_but_requirement_exists';
-
-/** 원격 이슈 하나의 스냅샷(발행 계획 계산에 필요한 최소 정보). 실제 조회는 studio의 orchestrator가 한다 */
-export interface RemoteIssueSnapshot {
-  number: number;
-  state: 'open' | 'closed';
-  body: string;
-}
-
-export interface RequirementPlanInput {
-  requirement: RequirementForIssues;
-  status: RequirementStatus;
-}
-
-export interface RequirementPlanEntry {
-  id: string;
-  action: RequirementPlanAction;
-  issue?: number;
-  /** 지금 요구사항 내용으로 계산한 해시(이번에 발행하면 이 값을 published.hash로 저장한다) */
-  localHash: string;
-  /** 원격 이슈 본문의 관리형 영역에서 다시 계산한 해시(이슈가 없거나 관리형 영역이 없으면 없다) */
-  remoteHash?: string;
-  /** could 우선순위이거나 docs 종류 — 하위 이슈를 만들지 않고 추적 이슈의 체크리스트에만 넣는다 */
-  checklistOnly: boolean;
-  /** 미리보기 화면이 그대로 보여줄 한 줄 설명 */
-  note: string;
-}
-
-function remoteSnapshots(remoteIssues: readonly RemoteIssueSnapshot[]): string {
-  return encodeNative(remoteIssues.map((issue) => ({ number: issue.number, state: issue.state, body: issue.body })));
-}
-
-/** trace.issue가 있으면 그 번호로, 없으면 관리형 영역의 id 마커로 찾는다(재발행의 멱등성 — 기록을 잃어도 이슈로 다시 찾는다) */
-export function findExistingRemoteIssue(requirement: RequirementForIssues, remoteIssues: readonly RemoteIssueSnapshot[]): RemoteIssueSnapshot | undefined {
-  const position = native.reqIssueFindExistingRemote(encodeNative(requirement), remoteSnapshots(remoteIssues));
-  return position < 0 ? undefined : remoteIssues[position];
-}
-
-/**
- * 발행 계획을 계산한다(순수 함수 — 네트워크 호출 없음). 충돌 판정은 "지금 로컬 내용"이 아니라
- * "우리가 마지막으로 발행했을 때 쓴 해시"(requirement.published.hash)를 기준으로 삼는다:
- * 원격 이슈의 관리형 영역을 다시 해시했을 때 그 값과 다르면 누군가 GitHub에서 직접 고친 것이다
- * (헤더의 hash= 속성은 손으로 안 고치므로 헤더를 믿지 않고 내용을 다시 해시해 비교한다).
- */
-export function planRequirementPublish(inputs: readonly RequirementPlanInput[], remoteIssues: readonly RemoteIssueSnapshot[]): RequirementPlanEntry[] {
-  return decodeNative<RequirementPlanEntry[]>(native.reqIssuePlan(encodeNative(inputs), remoteSnapshots(remoteIssues)));
-}
-
-export interface RequirementPlanSummary {
-  total: number;
-  /** 하위 이슈를 실제로 새로 만드는 항목 수(체크리스트 전용은 빼고 센다 — could·docs는 하위 이슈를 만들지 않는다) */
-  create: number;
-  update: number;
-  unchanged: number;
-  conflict: number;
-  reverify: number;
-  closedButRequirementExists: number;
-  /**
-   * could 우선순위·docs 종류라 하위 이슈 없이 추적 이슈 체크리스트로만 남는 항목 수. 이 항목은 매번 action이 'create'로 계산되지만
-   * 실제로는 아무것도 새로 만들지 않으므로 `create`에 넣지 않고 따로 센다
-   */
-  checklistOnly: number;
-}
-
-export function summarizeRequirementPlan(entries: readonly RequirementPlanEntry[]): RequirementPlanSummary {
-  return decodeNative<RequirementPlanSummary>(native.reqIssueSummarizePlan(encodeNative(entries.map((entry) => ({ action: entry.action, checklistOnly: entry.checklistOnly })))));
-}
-
-export type ConflictResolution = 'import' | 'overwrite' | 'ignore';
-
 export interface RequirementEvidenceRow {
   scenario: string;
   test?: string;
@@ -233,11 +95,6 @@ export interface RequirementEvidenceRow {
 /** 하위 이슈에 고정할 상태 댓글 본문(표: 시나리오 | 테스트 | 결과 | 커밋 | 게이트). 매번 이 댓글을 통째로 다시 만들어 편집한다 */
 export function buildStatusComment(requirementId: string, status: RequirementStatus, rows: readonly RequirementEvidenceRow[]): string {
   return native.reqIssueBuildStatusComment(requirementId, status, encodeNative(rows));
-}
-
-/** 이 댓글이 우리의 고정 상태 댓글인지(requirementId를 주면 그 요구사항 것인지까지) */
-export function isStatusComment(body: string, requirementId?: string): boolean {
-  return native.reqIssueIsStatusComment(body, requirementId);
 }
 
 /** 댓글 목록에서 이 요구사항의 고정 상태 댓글을 찾는다(없으면 새로 만든다 — studio orchestrator가 처리) */
@@ -255,10 +112,6 @@ export interface ImplementedRequirementRef {
   rev?: number;
   issue?: number;
   status: RequirementStatus;
-}
-
-export function implementsTrailer(ref: Pick<ImplementedRequirementRef, 'id' | 'rev'>): string {
-  return native.reqIssueImplementsTrailer(encodeNative({ id: ref.id, rev: ref.rev }));
 }
 
 /** 세션 커밋 제목("요청: [R4] …" 등)에서 "[R4]" 형태로 언급된 요구사항 id를 순서대로, 중복 없이 뽑는다 */
@@ -279,68 +132,6 @@ export function buildRequirementsAddendum(refs: readonly ImplementedRequirementR
 /** AI 리뷰 라운드 프롬프트에 덧붙일 압축 목록: 이 PR이 구현한 요구사항의 제목·시나리오 */
 export function buildReviewRequirementsContext(entries: readonly Pick<RequirementForIssues, 'id' | 'title' | 'scenarios'>[]): string {
   return native.reqIssueBuildReviewContext(encodeNative(entries.map((entry) => ({ id: entry.id, title: entry.title, scenarios: entry.scenarios }))));
-}
-
-/** 사용자가 직접 `.github/ISSUE_TEMPLATE/requirement.yml`로 저장해 쓸 수 있는 GitHub 이슈 폼 내용 */
-export function buildRequirementIssueFormYaml(): string {
-  return native.reqIssueFormYaml();
-}
-
-export interface RequirementIssueDraft {
-  title: string;
-  kind: string;
-  priority: string;
-  acceptance: string[];
-  /** 구조화된 값을 하나라도 못 찾아 기본값으로 대신했다 — 화면이 "검토해 주세요"로 안내한다 */
-  guessed: boolean;
-}
-
-/** 이슈 폼(requirement.yml)으로 만든 이슈 본문을 요구사항 초안으로 파싱한다. 폼 구획을 하나도 못 찾으면 undefined */
-export function parseRequirementIssueForm(title: string, body: string): RequirementIssueDraft | undefined {
-  const found = native.reqIssueParseIssueForm(title, body);
-  return found ? decodeNative<RequirementIssueDraft>(found) : undefined;
-}
-
-/**
- * 이슈 하나(제목+본문)를 요구사항 초안으로 가져온다. 순서대로 시도한다:
- *  1) 우리가 이미 발행한 이슈(관리형 영역이 있다) — 종류·우선순위·인수 조건을 그대로 되읽는다(정확한 왕복)
- *  2) `requirement.yml` 이슈 폼으로 만든 이슈 — 폼 구획을 읽는다
- *  3) 평문 이슈 — 글머리 기호를 인수 조건으로 보고, 종류·우선순위는 기본값(api·must)으로 두고 "검토해 주세요"로 표시한다
- */
-export function draftRequirementFromIssue(title: string, body: string): RequirementIssueDraft {
-  return decodeNative<RequirementIssueDraft>(native.reqIssueDraftFromIssue(title, body));
-}
-
-/**
- * 관리형 영역에서 되읽은 완전한 요구사항 초안. `draftRequirementFromIssue`와 달리 관리형 영역이 있을 때만 값을 돌려주고
- * (없으면 undefined — 호출하는 쪽이 모델 추출로 넘어간다), id·rev·EARS·시나리오·NFR까지 전부 되읽는다.
- */
-export interface ManagedRequirementDraft {
-  id: string;
-  rev: number;
-  title: string;
-  kind: string;
-  priority: string;
-  acceptance: string[];
-  ears?: Ears;
-  scenarios?: Scenario[];
-  nfr?: Nfr;
-}
-
-/** 이슈 하나(제목+본문)가 b-studio의 관리형 영역을 담고 있으면 모델 호출 없이 완전한 요구사항으로 되읽는다 */
-export function draftManagedRequirement(title: string, body: string): ManagedRequirementDraft | undefined {
-  const found = native.reqIssueDraftManaged(title, body);
-  return found ? decodeNative<ManagedRequirementDraft>(found) : undefined;
-}
-
-/** 추적 이슈 본문 표의 `#N` 링크에서 하위 이슈 번호를 순서대로, 중복 없이 뽑는다(Gitea는 하위 이슈 API가 없어 표를 읽는다) */
-export function extractTrackingSubIssueNumbers(body: string): number[] {
-  return decodeNative<number[]>(native.reqIssueExtractTrackingNumbers(body));
-}
-
-/** `draftManagedRequirement`가 돌려준 초안을 docs/requirements.md에 저장할 수 있는 `RequirementForIssues`(=Requirement 호환) 모양으로 바꾼다 */
-export function managedRequirementToRequirement(draft: ManagedRequirementDraft): RequirementForIssues & { id: string; rev: number; kind: RequirementKind; priority: RequirementPriority } {
-  return decodeNative<RequirementForIssues & { id: string; rev: number; kind: RequirementKind; priority: RequirementPriority }>(native.reqIssueManagedToRequirement(encodeNative(draft)));
 }
 
 export class RequirementEndpointError extends Error {
