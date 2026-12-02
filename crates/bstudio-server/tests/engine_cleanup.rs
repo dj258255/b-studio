@@ -5,7 +5,6 @@
 //! 스크립트를 쓰고 바로 실행하는 시험이 같은 프로세스에서 겹치면 "text file busy"가 날 수 있어, 이 파일의 시험은 한 번에 하나씩 돈다(`SERIAL`).
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -80,8 +79,7 @@ impl World {
             log = log.display(),
             root = root.display()
         );
-        std::fs::write(&docker, script).unwrap();
-        std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        common::write_executable(&docker, &script);
         World { _temp: temp, root, sessions, gateway, tmp, docker, log }
     }
 

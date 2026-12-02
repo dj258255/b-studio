@@ -153,3 +153,51 @@ pub async fn read_response(stream: &mut TcpStream) -> RawResponse {
 
 pub const OK_EMPTY: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
 pub mod workdir_shape;
+
+/// 확인 호출의 첫 인자. 시험이 쓰는 가짜 스크립트는 이 인자를 받으면 아무 일도 하지 않고 0으로 끝난다
+pub const EXEC_PROBE_ARG: &str = "__b_studio_exec_probe__";
+
+/// 실행 파일을 방금 쓴 직후 제품 코드가 그것을 실행하면, 리눅스에서는 다른 시험 스레드가 그 사이 띄운 자식이
+/// 쓰기 fd를 물려받아 exec 전까지 쥐고 있을 때 ETXTBSY(26)로 실행이 실패한다(이슈 #1573).
+/// 파일을 쓰고 권한을 준 뒤, 실제로 실행해 보며 ETXTBSY가 사라질 때까지 기다린다.
+///
+/// 확인 호출이 가짜 스크립트의 흔적(호출 기록, 표식 파일, 멈춤)을 남기지 않도록, `#!`로 시작하는 내용이면
+/// 첫 줄 바로 뒤에 "확인 인자를 받으면 바로 0으로 끝난다"는 한 줄을 넣어 쓴다. 파일의 나머지 내용은 그대로다.
+/// 실행 권한이 없는 파일(0o644 등)은 실행되지 않으므로 확인하지 않는다.
+pub fn write_executable(path: &Path, contents: &str) {
+    write_with_mode(path, contents, 0o755);
+}
+
+pub fn write_with_mode(path: &Path, contents: &str, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    let executable = mode & 0o111 != 0;
+    let text = if executable { with_probe_guard(contents) } else { contents.to_owned() };
+    std::fs::write(path, text).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    if executable {
+        wait_until_executable(path, 500, Duration::from_millis(10));
+    }
+}
+
+fn with_probe_guard(contents: &str) -> String {
+    if !contents.starts_with("#!") {
+        return contents.to_owned();
+    }
+    let guard = format!("[ \"${{1-}}\" = {EXEC_PROBE_ARG} ] && exit 0\n");
+    match contents.find('\n') {
+        Some(at) => format!("{}{guard}{}", &contents[..=at], &contents[at + 1..]),
+        None => format!("{contents}\n{guard}"),
+    }
+}
+
+/// 실행해 보며 ETXTBSY가 사라지기를 기다린다. 상한에 닿으면 조용히 넘어가지 않고 패닉한다
+pub fn wait_until_executable(path: &Path, tries: u32, pause: Duration) {
+    for _ in 0..tries {
+        match std::process::Command::new(path).arg(EXEC_PROBE_ARG).env_clear().stdin(std::process::Stdio::null()).output() {
+            Err(error) if error.raw_os_error() == Some(26) => std::thread::sleep(pause),
+            Err(error) => panic!("방금 쓴 실행 파일을 실행하지 못했습니다({}): {error}", path.display()),
+            Ok(_) => return,
+        }
+    }
+    panic!("방금 쓴 실행 파일이 {tries}번을 기다려도 ETXTBSY가 사라지지 않았습니다: {}", path.display());
+}

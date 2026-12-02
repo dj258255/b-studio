@@ -3,7 +3,6 @@
 //! 사진(Node와 같은 답)은 `apps/studio/server/baseline/mutate-baseline.test.ts`가 맡고, 여기는 Node와 견줄 수 없는 것(501, 잠금, 413)과 Rust 쪽 구조를 본다.
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -41,8 +40,7 @@ impl World {
         let docker = bin.join("docker");
         // 부를 때마다 아무것도 하지 않고 성공한다. `slow` 파일이 있으면 `down`이 1초 걸린다
         let script = format!("#!/bin/sh\ncase \"$*\" in\n  *' down '*) [ -f '{root}/slow' ] && sleep 1;;\nesac\nexit 0\n", root = root.display());
-        std::fs::write(&docker, script).unwrap();
-        std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        common::write_executable(&docker, &script);
         World { _temp: temp, root, sessions, home, docker }
     }
 
