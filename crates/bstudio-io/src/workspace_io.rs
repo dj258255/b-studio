@@ -151,6 +151,50 @@ pub fn read_source(source: &impl Source, max: f64) -> FileRead {
     FileRead::Bytes { content: buffer, complete }
 }
 
+/// 스트리밍 해시의 결과(H1, #1608): 내용 전체를 메모리에 올리지 않고 조각으로 읽어 sha256(소문자 16진)을 낸다
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FileHash {
+    Missing,
+    /// `complete`가 거짓이면 읽는 동안 크기·수정 시각이 바뀌었거나 확인한 크기만큼 다 읽지 못했다
+    Hash { hex: String, complete: bool },
+    Irregular(String),
+}
+
+/// 한 번에 읽는 조각 크기(바이트)
+pub const HASH_CHUNK: usize = 64 * 1024;
+
+/// `read_source`와 같은 확인(연 파일 자체의 `fstat`, 읽은 뒤 크기·수정 시각 재확인)을 하되 조각(`chunk`바이트)으로 읽어 해시에 흘려 넣는다. 상한은 없다(내용 전체의 해시여야 지문이다)
+pub fn hash_source(source: &impl Source, chunk: usize) -> FileHash {
+    use sha2::{Digest, Sha256};
+    let Ok(first) = source.meta() else {
+        return FileHash::Irregular("읽을 수 없습니다".to_owned());
+    };
+    if !first.is_file {
+        return FileHash::Irregular("일반 파일이 아닙니다".to_owned());
+    }
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0u8; chunk.max(1)];
+    let mut offset = 0u64;
+    // 확인한 크기만큼만 읽는다(읽는 중 늘어난 부분은 `complete`가 거짓이 되게 둔다)
+    while offset < first.size {
+        let want = ((first.size - offset) as usize).min(buffer.len());
+        match source.read_at(&mut buffer[..want], offset) {
+            Ok(0) => break,
+            Ok(read) => {
+                hash.update(&buffer[..read]);
+                offset += read as u64;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return FileHash::Irregular("읽을 수 없습니다".to_owned()),
+        }
+    }
+    let Ok(after) = source.meta() else {
+        return FileHash::Irregular("읽을 수 없습니다".to_owned());
+    };
+    let complete = offset == first.size && after.size == first.size && after.mtime == first.mtime;
+    FileHash::Hash { hex: hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect(), complete }
+}
+
 /// 보호 경로 파일의 쓰기 직전 고정값과 비교(ADR-196). **같은 구현**이 읽는다: 고정할 때와 견줄 때 파일을 읽는 방법이 갈리면(링크, 상한, 읽기 실패) 같은 내용을 다르게 본다.
 /// 고정하지 못한 파일은 `Irregular`로 적어, 나중의 쓰기가 이미 바뀐 내용을 고정값으로 삼지 못하게 한다
 #[derive(Default)]
@@ -455,35 +499,53 @@ mod imp {
         }
     }
 
-    /// 프로젝트 루트 기준 경로의 파일을 읽는다. **경로의 어느 조각도 링크를 따라가지 않는다**(옛 구현은 상위 폴더의 `realpath`를 견줬다). 숨긴 이름은 걸지 않는다
-    pub fn read_project_file(root: &Path, relative: &str, max: f64) -> FileRead {
+    /// 프로젝트 루트 기준 경로의 파일을 읽기로 연다. **경로의 어느 조각도 링크를 따라가지 않는다.** 열지 못하면 그 까닭을 `FileRead`로 돌려준다
+    fn open_project_for_read(root: &Path, relative: &str) -> Result<File, FileRead> {
         let parts = match components(relative) {
             Ok(parts) => parts,
-            Err(Failure::Outside) => return FileRead::Irregular("프로젝트 밖 경로입니다".to_owned()),
-            Err(_) => return FileRead::Irregular("열 수 없습니다(UNKNOWN)".to_owned()),
+            Err(Failure::Outside) => return Err(FileRead::Irregular("프로젝트 밖 경로입니다".to_owned())),
+            Err(_) => return Err(FileRead::Irregular("열 수 없습니다(UNKNOWN)".to_owned())),
         };
         if !bstudio_guard::workspace_guard::is_inside_relative(relative, false) {
-            return FileRead::Irregular("프로젝트 밖 경로입니다".to_owned());
+            return Err(FileRead::Irregular("프로젝트 밖 경로입니다".to_owned()));
         }
         let Ok((_, root_fd)) = open_root(root) else {
-            return FileRead::Irregular("프로젝트 폴더를 열 수 없습니다".to_owned());
+            return Err(FileRead::Irregular("프로젝트 폴더를 열 수 없습니다".to_owned()));
         };
         let Some((leaf, parents)) = parts.split_last() else {
-            return FileRead::Irregular("일반 파일이 아닙니다".to_owned());
+            return Err(FileRead::Irregular("일반 파일이 아닙니다".to_owned()));
         };
         let parent = match descend(&root_fd, parents, false) {
             Ok(fd) => fd,
-            Err(Failure::Link) => return FileRead::Irregular("상위 폴더가 심볼릭 링크입니다".to_owned()),
-            Err(failure) if failure.is_missing() => return FileRead::Missing,
-            Err(Failure::Os(name)) => return FileRead::Irregular(format!("상위 폴더를 열 수 없습니다({name})")),
-            Err(_) => return FileRead::Irregular("상위 폴더를 열 수 없습니다(알 수 없는 오류)".to_owned()),
+            Err(Failure::Link) => return Err(FileRead::Irregular("상위 폴더가 심볼릭 링크입니다".to_owned())),
+            Err(failure) if failure.is_missing() => return Err(FileRead::Missing),
+            Err(Failure::Os(name)) => return Err(FileRead::Irregular(format!("상위 폴더를 열 수 없습니다({name})"))),
+            Err(_) => return Err(FileRead::Irregular("상위 폴더를 열 수 없습니다(알 수 없는 오류)".to_owned())),
         };
         let Ok(c) = cstring(leaf) else {
-            return FileRead::Irregular("열 수 없습니다(UNKNOWN)".to_owned());
+            return Err(FileRead::Irregular("열 수 없습니다(UNKNOWN)".to_owned()));
         };
         match openat(parent.as_raw_fd(), &c, READ_FLAGS, 0) {
-            Ok(fd) => read_source(&File::from(fd), max),
-            Err(code) => open_error_to_read(code),
+            Ok(fd) => Ok(File::from(fd)),
+            Err(code) => Err(open_error_to_read(code)),
+        }
+    }
+
+    /// 프로젝트 루트 기준 경로의 파일을 읽는다. **경로의 어느 조각도 링크를 따라가지 않는다**(옛 구현은 상위 폴더의 `realpath`를 견줬다). 숨긴 이름은 걸지 않는다
+    pub fn read_project_file(root: &Path, relative: &str, max: f64) -> FileRead {
+        match open_project_for_read(root, relative) {
+            Ok(file) => read_source(&file, max),
+            Err(read) => read,
+        }
+    }
+
+    /// `read_project_file`과 같이 열되 내용을 메모리에 올리지 않고 조각으로 읽어 sha256을 낸다(H1, #1608)
+    pub fn hash_project_file(root: &Path, relative: &str) -> FileHash {
+        match open_project_for_read(root, relative) {
+            Ok(file) => hash_source(&file, HASH_CHUNK),
+            Err(FileRead::Missing) => FileHash::Missing,
+            Err(FileRead::Irregular(reason)) => FileHash::Irregular(reason),
+            Err(FileRead::Bytes { .. }) => FileHash::Irregular("열 수 없습니다(UNKNOWN)".to_owned()),
         }
     }
 
@@ -835,6 +897,10 @@ mod imp {
         FileRead::Irregular("이 플랫폼은 지원하지 않습니다".to_owned())
     }
 
+    pub fn hash_project_file(_root: &Path, _relative: &str) -> FileHash {
+        FileHash::Irregular("이 플랫폼은 지원하지 않습니다".to_owned())
+    }
+
     pub fn resolve(_root: &Path, _relative: &str, _must_exist: bool) -> Result<String, Failure> {
         Err(unsupported())
     }
@@ -885,7 +951,7 @@ mod imp {
 }
 
 pub use imp::{
-    fingerprint, lstat, lstat_project_file, read_dir, read_file, read_project_file, read_regular_file, readlink_project_file, remove_file, remove_project_file, resolve, symlink_project_file,
+    fingerprint, hash_project_file, lstat, lstat_project_file, read_dir, read_file, read_project_file, read_regular_file, readlink_project_file, remove_file, remove_project_file, resolve, symlink_project_file,
     write_file, write_project_file,
 };
 
@@ -1191,5 +1257,87 @@ mod tests {
         assert_eq!(stored_segments(root, Err(std::io::Error::from(std::io::ErrorKind::NotFound)), &given).unwrap(), vec!["api".to_owned(), "src".to_owned(), "New.java".to_owned()]);
         // 실제 이름이 숨긴 이름이면 걸린다
         assert_eq!(stored_segments(root, Ok(root.join(".GIT")), &given[..1]), Err(Failure::Denied));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod hash_tests {
+    use super::*;
+    use sha2::{Digest, Sha256};
+    use std::cell::Cell;
+
+    fn hex_of(bytes: &[u8]) -> String {
+        Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// 읽기 요청의 가장 큰 버퍼와 횟수를 세는 가짜 파일. 내용은 바이트 `i % 251`
+    struct Fake {
+        size: u64,
+        biggest: Cell<usize>,
+        reads: Cell<u64>,
+        metas: Cell<u32>,
+        grow_after_read: bool,
+    }
+
+    impl Source for Fake {
+        fn meta(&self) -> std::io::Result<Meta> {
+            self.metas.set(self.metas.get() + 1);
+            // 두 번째 확인부터 크기가 달라진 것처럼 답한다
+            let size = if self.grow_after_read && self.metas.get() > 1 { self.size + 1 } else { self.size };
+            Ok(Meta { is_file: true, size, mtime: (1, 0) })
+        }
+        fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
+            self.biggest.set(self.biggest.get().max(buf.len()));
+            self.reads.set(self.reads.get() + 1);
+            let n = buf.len().min((self.size - offset.min(self.size)) as usize);
+            for (i, byte) in buf[..n].iter_mut().enumerate() {
+                *byte = ((offset + i as u64) % 251) as u8;
+            }
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn 조각으로_읽어_전체를_한_버퍼에_올리지_않는다() {
+        let fake = Fake { size: 4 * 1024 * 1024 + 7, biggest: Cell::new(0), reads: Cell::new(0), metas: Cell::new(0), grow_after_read: false };
+        let hashed = hash_source(&fake, 4096);
+        let whole: Vec<u8> = (0..fake.size).map(|i| (i % 251) as u8).collect();
+        assert_eq!(hashed, FileHash::Hash { hex: hex_of(&whole), complete: true });
+        assert!(fake.biggest.get() <= 4096, "조각보다 큰 버퍼로 읽었다: {}", fake.biggest.get());
+        assert!(fake.reads.get() >= fake.size / 4096, "조각으로 나눠 읽지 않았다: {}", fake.reads.get());
+    }
+
+    #[test]
+    fn 읽는_동안_크기가_바뀌면_완전하지_않다() {
+        let fake = Fake { size: 10_000, biggest: Cell::new(0), reads: Cell::new(0), metas: Cell::new(0), grow_after_read: true };
+        assert!(matches!(hash_source(&fake, 1024), FileHash::Hash { complete: false, .. }));
+    }
+
+    #[test]
+    fn 실제_파일의_해시가_전체_읽기와_같다() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for size in [0usize, 1, HASH_CHUNK - 1, HASH_CHUNK, HASH_CHUNK + 1, 3 * 1024 * 1024 + 5] {
+            let bytes: Vec<u8> = (0..size).map(|i| (i * 31 % 256) as u8).collect();
+            std::fs::write(root.join("f.bin"), &bytes).unwrap();
+            let full = read_project_file(root, "f.bin", f64::MAX);
+            assert_eq!(full, FileRead::Bytes { content: bytes.clone(), complete: true });
+            assert_eq!(hash_project_file(root, "f.bin"), FileHash::Hash { hex: hex_of(&bytes), complete: true }, "크기 {size}");
+        }
+    }
+
+    #[test]
+    fn 해시도_링크를_따라가지_않고_없는_것과_일반_파일이_아닌_것을_가른다() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(root.join("real"), "x").unwrap();
+        std::os::unix::fs::symlink("real", root.join("link")).unwrap();
+        std::fs::create_dir(root.join("d")).unwrap();
+        std::os::unix::fs::symlink("d", root.join("dl")).unwrap();
+        std::fs::write(root.join("d/f"), "y").unwrap();
+        assert!(matches!(hash_project_file(root, "link"), FileHash::Irregular(_)));
+        assert!(matches!(hash_project_file(root, "dl/f"), FileHash::Irregular(_)));
+        assert!(matches!(hash_project_file(root, "d"), FileHash::Irregular(_)));
+        assert_eq!(hash_project_file(root, "nope"), FileHash::Missing);
     }
 }
