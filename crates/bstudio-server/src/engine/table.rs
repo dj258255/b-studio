@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::boot_run::LiveBoot;
 use super::json_out;
 use super::snapshot::SnapshotView;
 
@@ -32,11 +33,13 @@ pub struct Entry {
     live: Option<LiveMeta>,
 }
 
-/// 이 프로세스가 만든 세션의 정리에 필요한 값
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// 이 프로세스가 만든 세션의 정리·켜기에 필요한 값
+#[derive(Debug, Clone)]
 pub struct LiveMeta {
     /// 샌드박스 id(`studio-<프로젝트>-<6자>`)
     pub sandbox_id: String,
+    /// 켜기에 쓰는 값(만든 샌드박스·읽은 프로젝트·서비스 선택·상태 핸들·취소 신호, ADR-265). 만들기가 끝날 때 붙는다. `Debug`는 이름과 상태만 찍는다
+    pub boot: Option<Arc<LiveBoot>>,
 }
 
 impl Entry {
@@ -49,7 +52,7 @@ impl Entry {
     /// 이 프로세스가 만든 세션(`createSession`이 맵에 넣는 것). 샌드박스 id를 쥔다
     pub fn created(snapshot: JsValue, record: SessionRecord, updated_at: String, sandbox_id: String) -> Option<Self> {
         let mut entry = Self::live(snapshot, record, updated_at)?;
-        entry.live = Some(LiveMeta { sandbox_id });
+        entry.live = Some(LiveMeta { sandbox_id, boot: None });
         Some(entry)
     }
 
@@ -60,6 +63,27 @@ impl Entry {
 
     pub fn live_meta(&self) -> Option<&LiveMeta> {
         self.live.as_ref()
+    }
+
+    /// 켜기에 쓰는 값(이 프로세스가 만든 세션이고 만들기가 끝났을 때만 있다)
+    pub fn live_boot(&self) -> Option<Arc<LiveBoot>> {
+        self.live.as_ref()?.boot.clone()
+    }
+
+    /// 만들기가 끝날 때 켜기에 쓰는 값을 붙인다. 이 프로세스가 만든 세션이 아니면 붙이지 않고 `false`
+    pub(super) fn set_boot(&mut self, boot: Arc<LiveBoot>) -> bool {
+        match &mut self.live {
+            Some(meta) => {
+                meta.boot = Some(boot);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// 스냅샷 거울을 고친다(`session.snapshot.x = …`). 켜기 흐름이 쓴다
+    pub(super) fn snapshot_mut(&mut self) -> &mut JsValue {
+        &mut self.snapshot
     }
 
     /// `emit(session, event)`: 기록에 쌓고 `updatedAt`을 바꾸고 듣는 쪽에 보낸다. `event`는 `JSON.stringify(event)` 글자다. 기록에 쌓지 못하면(JSON이 아님) 알린다

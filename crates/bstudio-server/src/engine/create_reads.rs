@@ -645,7 +645,7 @@ pub fn persisted_session_bytes_with(input: &PersistedInput<'_>, record: &Session
         ("previewToken", Some(JsValue::str(input.preview_token))),
         ("git", input.git.map(GitMemory::to_value)),
     ]);
-    build_session_bytes(record, &json_out::stringify(&head), &json_out::stringify(&tail), false).map_err(ReadFailure::Unknown)
+    build_session_bytes(record, &json_out::stringify(&head), &json_out::stringify(&tail), true).map_err(ReadFailure::Unknown)
 }
 
 /// `randomBytes(16).toString('hex')`: `/dev/urandom`의 16바이트를 16진수 32자로
