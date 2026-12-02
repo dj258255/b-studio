@@ -449,7 +449,11 @@ async fn 켠_뒤_멈추면_서비스와_상태가_stopped이고_이벤트_스냅
 
     // 이벤트 열: 서비스마다 `service` → `status`(Node의 `mark_services_stopped` → `apply_status` 순서)
     wait_until("status stopped 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "status")).await;
-    assert_eq!(tap.after_sync(), vec![json!({"type":"service","service":"app","state":"stopped"}), json!({"type":"status","status":"stopped"})]);
+    // 멈추기 직전에 ready 뒤 감시(ADR-272)가 낸 이벤트는 멈추기 열이 아니다
+    let stop_frames: Vec<Value> = tap.after_sync().into_iter().filter(|frame| !matches!(frame["type"].as_str(), Some("usage" | "log" | "sandbox_link"))).collect();
+    assert_eq!(stop_frames, vec![json!({"type":"service","service":"app","state":"stopped"}), json!({"type":"status","status":"stopped"})]);
+    // 멈춘 뒤에는 감시 이벤트도 더 오지 않는다(마지막 틀이 멈추기의 status다)
+    assert_eq!(tap.after_sync().last(), Some(&json!({"type":"status","status":"stopped"})));
 
     // 저장 파일: 상태·서비스·기록
     let stored = world.stored(&session.id);
