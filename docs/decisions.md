@@ -15199,3 +15199,86 @@ Node 서버(앞단 + Node)가 낸 사진으로 고정하고 같은 시나리오�
 - 감시를 이을 때: `boot_run`의 `finish` ready 갈래에 로그 따라가기·사용량 타이머를 붙이고, 멈추기의 빈 단계(`NO_TARGET` 중 `abort_log_follower`·`clear_usage_timer`)를 실제 정리로 바꾼다(ADR-266). 그러면 `engine_boot_route`의 "켠 뒤 감시 이벤트가 없음" 시험은 거꾸로 바뀌어야 한다(일부러 지금 상태를 못 박아 두었다).
 - 쓰기 훅·턴 끝 게이트가 `ensure_booted`를 부를 때 `Failed.platform`을 게이트가 읽는다(ADR-217). 이 입구는 읽지 않는다.
 - `/boot`가 켜는 도중 요청 연결이 끊기면 응답은 버려지지만 켜기는 끝난다. 클라이언트는 다시 요청하거나 이벤트를 보면 된다.
+
+## ADR-273 Rust 엔진이 세션 터미널 상태기계(재생 버퍼·구독자·열기의 동시성·세대 번호·정리)를 Node와 같은 메시지 열로 옮기되 어디에도 잇지 않고, 열기·정리는 부른 쪽이 Future를 버려도 패닉해도 끝까지 가며 서버 종료 때 살아 있는 PTY를 모두 닫는 `dispose_all`을 둔다
+
+상태: 채택(#1589, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 터미널 조각 T1). 시험용 인자(`--engine rust`) 안에서도 **아무 라우트에도 잇지 않은 모듈**이라 동작이 바뀌지 않는다. 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 CLI·docker로 돌리지 않았다)
+관련: ADR-173(이 컴퓨터 방식 세션 터미널), ADR-177(터미널 묶음 통로), ADR-193(PTY를 Rust로), ADR-265·266(여는 작업은 요청이 끊겨도 패닉해도 끝까지·종료 신호), ADR-237(쓰다 만 글, 뒤 조각), ADR-200(지원 범위: 실험 백엔드는 다루지 않음)
+
+### 맥락
+- 세션 터미널의 상태(재생 버퍼, 구독자, 열기, CLI 표시)는 Node의 `session-terminal.ts`(1036줄)에만 있다. PTY 자체(`bstudio-io/src/pty.rs`)와 관문 글·감시 판정은 이미 Rust다. 터미널 조각 T2(백엔드 준비)·T3(관문 서버)·T4(감시)·T5(라우트)가 모두 이 상태 위에 서므로 먼저 연결하지 않는 모듈로 Node와 같은 동작을 고정했다.
+- Node는 한 스레드라 "PTY가 출력을 흘리는 시각"과 "상태를 바꾸는 시각"이 겹치지 않는다. Rust는 PTY의 읽기·종료 스레드가 따로 돌므로 같은 동작을 얻으려면 세대 번호와 잠금 규칙이 필요했다.
+
+### 결정
+1. **모듈**: `engine/terminal_core.rs`. `TerminalCore`(세션 표 → 세션 상태, 둘 다 표준 `Mutex`)와 trait 둘: `TerminalBackend`(자리 준비·PTY 열기·지우기·닿는지 확인·감시, 모두 시험용 가짜로 대신한다)와 `PtyHandle`. 진짜 PTY는 `bstudio_io::pty::HostPty`에 `PtyHandle`을 구현하고 `spawn_host_pty`가 콜백을 잇는 어댑터까지만 두었다(시험만 부른다). 쓰다 만 글이 붙을 자리는 `OutputTap`(출력 바이트·크기·CLI 뜸·끝)이고 코어는 잠금을 놓은 뒤에 부른다.
+2. **재생 버퍼**(Node `remember`): 읽은 덩어리 단위로 512KiB를 넘으면 맨 앞 덩어리를 버리되 덩어리가 하나뿐이면 버리지 않는다. 빈 덩어리도 한 덩어리로 센다. 구독하면 곧바로 ① 버퍼 전체를 base64 한 덩어리 `data`(비어 있지 않을 때), ② `status`(열려 있으면 `size` 포함), ③ `cli`를 받는다. 메시지의 JSON 글자(키 순서 포함)는 `TerminalMessage::to_json`이 `JSON.stringify`와 같게 낸다.
+3. **열기의 동시성**: `open()`을 **부르는 즉시** 누가 여는 쪽인지 정해진다(상태 잠금 안에서 `opening`을 세우고 `status: opening`을 알린다). 나머지는 같은 결과를 기다리고(`false`를 받는다) 실패하면 같은 오류를 받는다. 여는 일은 `tokio::spawn`한 별도 작업이고 `CatchPanic`으로 감싼다.
+4. **세대 번호**: PTY를 만들기 전에 세대를 정하고 `latest_gen`으로 삼는다. 종료는 지금 열린 세대의 것만 터미널을 지우고(옛 터미널의 늦은 종료는 새 터미널을 지우지 않는다), 출력은 가장 나중 세대의 것만 받는다. **PTY를 만드는 동안 온 출력·종료**는 `incoming`에 담았다가 설치할 때 순서대로 흘린다(Node는 한 스레드라 이런 틈이 없다). 만드는 동안 이미 끝났으면 `exit`를 알리고 `open`은 말하지 않는다.
+5. **입력·크기**: 입력은 UTF-8 바이트로 256KiB까지(413, 글자 수가 아니다), 터미널이 없으면 409. 창 크기는 `clamp_size`(cols 20..400, rows 5..200, 소수는 내림, 숫자가 아니면 기본 100×30). 열려 있지 않으면 크기 변경은 조용히 넘긴다. 이미 열려 있는 터미널에 `open`이 오면 크기만 맞춘다.
+6. **정리**: `close`(PTY를 닫고 `cli`를 내리고 `status: closed`), `dispose`(여는 중이면 끝나기를 기다린 뒤 닫고 표에서 지우고 지우기 호출. 별도 작업), `dispose_all`(서버 종료: 살아 있는 PTY를 모두 닫고 이 뒤의 열기를 거절한다. 기다리지 않는다. 여는 중인 것은 만들어지자마자 닫는다).
+7. **옛 샌드박스**: 샌드박스가 바뀐 채 다시 열면 옛 터미널을 닫고 재생 버퍼·`opened`를 비우고 구독자는 둔다. 옛 것을 지우는 호출과 지난 대화 id 묻기는 여는 작업 안에서 Node와 같은 순서로 한다(트러블슈팅 434).
+
+### 이 Future가 버려지면·패닉하면·종료 신호가 오면
+| 상황 | 무엇이 남나 | 확인 |
+|---|---|---|
+| `open()`이 돌려준 Future를 버림 | 아무것도 남지 않는다: 여는 작업은 따로 돌아 터미널이 열리고 `opening`이 풀린다 | `dropping_the_open_future_does_not_cancel_the_open` |
+| `dispose()`의 Future를 버림 | 닫기·표 지우기·지우기 호출까지 끝난다 | `dropping_the_dispose_future_still_finishes_the_cleanup` |
+| 백엔드가 패닉함(준비 단계) | `opening`이 풀리고(`Drop` 보호자) 화면에 `closed` 사유, 기다리던 쪽도 같은 502. 다시 열 수 있다 | `a_panic_while_opening_ends_as_an_error_and_clears_the_opening_mark` |
+| 구독자 콜백이 패닉하거나 끊김 | 다른 구독자·잠금에 번지지 않는다(콜백 하나씩 `catch_unwind`, 끊긴 구독자는 치움). 잠금은 오염돼도 그대로 쓴다 | `a_panicking_or_closed_subscriber_does_not_hurt_the_others` |
+| 종료 신호(`dispose_all`) | 살아 있는 PTY는 모두 SIGHUP. 진짜 `sh`의 `exec sleep`으로 자식이 사라지는 것을 확인했다. 여는 중이던 터미널은 설치 직전에 닫는다 | `dispose_all_ends_a_real_child_process`, `a_terminal_created_after_dispose_all_started_…` |
+| 서버가 시그널 없이 죽음 | **재지 않았다**. 마스터 fd가 닫히면 커널이 세션 리더에게 SIGHUP을 주는 것이 일반적이지만 이 저장소에서 실측한 기록은 없다 | - |
+
+### 막는 쪽/여는 쪽
+- 이 모듈에는 허용·거절을 정하는 검사가 없다(권한·접근 검사는 T5). 닫는 쪽으로만 틀리게 했다: 세션이 멈췄으면 열지 않는다(두 번 확인, 두 번째가 지운다), 관문에 닿지 못하면 열지 않는다, 종료 중이면 열지 않는다. 모르는 입력(패닉·끊긴 작업)은 열린 채 남기지 않고 닫거나 오류로 끝낸다.
+
+### Node와 다르게 한 것
+1. 만드는 동안 온 출력·종료를 잃지 않는다(위 4). Node는 이 틈이 없다.
+2. 옛 터미널의 **늦은 출력**은 더 나중에 연 터미널이 있으면 버린다. Node는 옛 터미널의 `onData`를 걸러 내지 않아 새 재생 버퍼에 섞인다. 닫은 직후(새로 열기 전)의 마지막 출력은 Node와 같게 받는다(벡터가 확인).
+3. 열기 도중 실패하면(감시를 시작하다 패닉 등) 이미 설치한 PTY를 닫아 되돌린다. Node는 설치한 터미널을 남긴 채 `status: closed`를 알리고 던진다.
+4. 만드는 동안 이미 끝난 터미널은 `exit` 뒤에 `status: open`을 말하지 않는다(Node는 말한다).
+5. 감시가 부르는 위반 보고는 그 세대가 아직 열려 있을 때만 화면·`on_violation`으로 간다.
+6. 서버 종료 뒤의 열기는 거절한다(Node에는 이 개념이 없다).
+7. 같은 샌드박스가 바뀐 채 동시에 두 번 열면 Node는 둘 다 옛 샌드박스를 치우려 하고, Rust는 첫 호출만 치운다.
+
+### Node와 같은 것(벡터)
+`tests/vectors/gen-terminal-core-vectors.ts`가 진짜 `session-terminal.ts`에 가짜 백엔드를 끼워 29개 사례를 돌려 구독자별 메시지 열(`JSON.stringify` 글자, 구독자 사이 순서)·백엔드 호출 열·단계 결과(오류의 상태 코드와 글)를 적었다. 사례: 기본 흐름·동시 열기(성공·실패)·창 크기 규칙·재생 버퍼 자르기·늦은 종료·샌드박스 바뀜·거절 갈래(검사 거절 409, 관문·준비·닿지 않음 502, 세션 멈춤 앞뒤)·입력 상한(글자 수와 바이트)·CLI 표시·시작 대기·첫 요청·이어 붙이기·정리(여는 중·연 적 없음·지우기 실패)·구독 해제 때 표 지우기·경고·감시·세션 분리·열기 중 구독. `tests/engine_terminal_core.rs`가 같은 단계를 같은 모양의 가짜로 돌려 세 가지가 글자까지 같음을 견준다. 기계에 달린 값은 적지 않았다(시각은 "있는가"만).
+
+### 시험(재어 본 것, 2026-12-02, macOS, 한 번 잰 값)
+- `engine_terminal_core` 15개(벡터 1 + Rust 따로 14: 늦은 출력, 만드는 동안 출력·종료, `dispose_all` 둘, Future 버림 둘, 패닉, 종료 뒤에 만들어진 PTY, 작업이 버려질 때의 열기 표시, 구독자 패닉·끊김, 입력창 갈고리, 알림 갈고리, 진짜 PTY 둘) 통과. 단위 시험 1개(창 크기).
+- **고치기 전 실패**: 모듈을 `mod.rs`에서 빼 둔 상태에서 새 시험이 `unresolved import bstudio_server::engine::terminal_core`(E0432)와 `cannot find terminal_core in engine`(E0433)로 컴파일되지 않았다(`.delegate/logs/before.txt`).
+- 벡터 시험은 처음 돌렸을 때 28/29였고 하나가 달랐다: 지난 대화 id를 묻는 순서(트러블슈팅 434).
+- **변이 확인**(파일 복사본으로 바꾸고 되돌림, `git stash` 안 씀):
+
+| 바꾼 것 | 잡은 시험 |
+|---|---|
+| 재생 버퍼를 자르지 않음 | 벡터(`replay-cap`) |
+| 재생 버퍼가 마지막 덩어리까지 버림 | 벡터(`replay-cap`) |
+| 동시 열기의 기다리는 쪽을 없앰(둘 다 연다) | 벡터(`concurrent-open`) 실패, 패닉 시험은 멈춰 버림(20초 상한이 없는 시험이라 직접 종료했다) |
+| 종료가 세대를 보지 않음(옛 터미널의 늦은 종료가 새 터미널을 지움) | 벡터(`stale-exit`) |
+| 출력이 세대를 보지 않음 | `old_terminals_late_output_is_dropped_after_reopen` |
+| 창 크기 하한(`max(min)`) 빼기 | 벡터(`open-sizes`) |
+| `MAX_ROWS` 200 → 300 | 벡터(`open-sizes`) |
+| `dispose_all`이 닫지 않음 | `dispose_all_*` 둘과 진짜 PTY 자식 시험 |
+| 설치 때 종료 중이면 PTY를 닫는 갈래 빼기 | `a_pty_that_lands_after_dispose_all_is_closed_at_once` (**처음엔 살아남았다**: 앞의 시험은 PTY를 만들기 전에 거절돼 이 갈래에 닿지 않았다. PTY를 만드는 중에 멈추는 가짜를 더해 잡았다) |
+| 만들기 시작 때 종료 중이면 거절하는 갈래 빼기 | `a_terminal_created_after_dispose_all_started_is_closed_when_it_lands` |
+| 입력 상한을 글자 수로 | 벡터(`input-limits`) |
+| 준비한 뒤 세션이 멈췄는지 다시 보는 것 빼기 | 벡터(`alive-after-prepare`) |
+| 열기 보호자의 `Drop`이 기다리던 쪽을 풀지 않음 | `the_opening_mark_is_cleared_even_when_the_open_task_is_dropped` (**처음엔 살아남았다**: 작업이 끝나지 않은 채 버려지는 경우를 만들지 않았다. 런타임을 내려 만들어 잡았다) |
+| 만드는 동안 이미 끝난 터미널의 종료 처리 빼기 | `output_and_exit_while_the_pty_is_being_created_are_not_lost` |
+
+살아남은 변이는 없다(처음 살아남은 둘은 위 표대로 시험을 더해 잡았다). 처음 살아남은 둘은 시험을 더한 뒤 같은 변이를 다시 돌려 잡힌 것을 확인했다.
+
+### 알려진 한계·돌리지 않은 것
+- **어디에도 잇지 않았다**: 라우트·SSE·관문·감시·훅이 없어 이 모듈만으로는 터미널이 열리지 않는다. 진짜 백엔드(CLI 찾기·관문 파일·env 합성, T2)는 없다. 어댑터 `spawn_host_pty`는 `sh`로만 시험했다(진짜 `claude`·docker는 쓰지 않았다).
+- napi를 거친 Node의 PTY 덩어리 경계와 Rust 직접의 경계가 같은지는 재지 않았다(재생 버퍼가 덩어리 단위라 영향이 있을 수 있다). 벡터는 덩어리 크기를 사례가 정해 준다.
+- 서버가 시그널 없이 죽을 때 PTY 자식이 남는지 재지 않았다.
+- 백프레셔는 없다(Node와 같다). 구독자 채널은 무한이라 느린 구독자가 있으면 메모리가 늘 수 있다. 상한을 두면 Node와 달라지므로 T5의 결정으로 남겼다.
+- 모듈은 전역 하나가 아니라 값(`TerminalCore`)이다. 서버에서 하나를 만들어 쓰는 일(전역·엔진 상태에 두기)은 이은 조각이 정한다.
+- 쓰다 만 글·정체 재촉(T7), Command Code mod 시계·모델 프록시 토큰 거두기(실험 백엔드), 감시 등록(`registerWatch`, T4)은 옮기지 않았다. 확인하지 않은 실험 경로: codex·commandcode·opencode·gemini·api·컨테이너 방식 터미널.
+- `cargo test --workspace`·전체 `pnpm test`·기준 사진 폴더 전체·`cargo fmt`는 돌리지 않았다.
+
+### 다음 조각이 알아야 할 것
+- T2(백엔드 준비): `TerminalBackend`를 구현한다. `open`의 콜백(`on_data`·`on_exit`)은 PTY 스레드에서 부르고, `on_exit`는 마지막 출력 뒤에 한 번이어야 한다(`pty.rs`가 그렇게 한다). `prepare`가 돌려주는 자리(관문 폴더)와 `watch`가 쓰는 `expected`는 같은 값을 읽게 한다. `TerminalTarget`에 CLI 이름·모델 같은 값이 더 필요하면 필드를 더한다(코어는 읽지 않는다).
+- T3(관문 서버): `TerminalTarget.gateway`가 불투명한 글(주소)을 돌려주고 `prepare`가 받는다. 던지면 열기가 실패한다.
+- T5(라우트): 구독은 `subscribe_channel`(받는 쪽을 버리면 다음 메시지에서 치워진다)이나 `subscribe`를 쓴다. 콜백은 코어를 다시 부르면 안 된다(잠금 안에서 불린다). 응답 상태 코드는 `TerminalError.status`(413·409·502·500)다. `dispose_all`은 `engine/shutdown.rs`의 종료 신호에 잇는다(기다리지 않는다).
+- T7(쓰다 만 글): `OutputTap`을 `TerminalTarget.tap`에 단다. 지금은 입력창을 읽는 `inputState`가 없다.

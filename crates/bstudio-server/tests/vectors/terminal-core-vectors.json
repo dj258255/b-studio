@@ -1,0 +1,2793 @@
+{
+ "generatedBy": "gen-terminal-core-vectors.ts",
+ "scenarios": [
+  {
+   "name": "basic-flow: 구독 → 열기 → 출력 → 크기 → 입력 → 늦은 구독자 재생 → 끝 → 재접속 재생 → 다시 열기",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "emit",
+     "bytes": [
+      27,
+      91,
+      50,
+      74
+     ]
+    },
+    {
+     "op": "emit",
+     "text": "한글 출력\r\n"
+    },
+    {
+     "op": "subscribe",
+     "sub": "late"
+    },
+    {
+     "op": "resize",
+     "cols": 132,
+     "rows": 45
+    },
+    {
+     "op": "subscribe",
+     "sub": "after-resize"
+    },
+    {
+     "op": "input",
+     "data": "ls\r"
+    },
+    {
+     "op": "exit",
+     "code": 0
+    },
+    {
+     "op": "subscribe",
+     "sub": "after-exit"
+    },
+    {
+     "op": "input",
+     "data": "x"
+    },
+    {
+     "op": "open",
+     "cols": 80,
+     "rows": 24
+    },
+    {
+     "op": "emit",
+     "term": 1,
+     "text": "again"
+    },
+    {
+     "op": "unsubscribe",
+     "sub": "late"
+    },
+    {
+     "op": "emit",
+     "term": 1,
+     "text": "more"
+    },
+    {
+     "op": "presence"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"G1sySg==\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"7ZWc6riAIOy2nOugpQ0K\"}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"data\",\"data\":\"G1sySu2VnOq4gCDstpzroKUNCg==\"}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "after-resize",
+      "json": "{\"kind\":\"data\",\"data\":\"G1sySu2VnOq4gCDstpzroKUNCg==\"}"
+     },
+     {
+      "sub": "after-resize",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":132,\"rows\":45}}"
+     },
+     {
+      "sub": "after-resize",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"exit\",\"code\":0}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"exit\",\"code\":0}"
+     },
+     {
+      "sub": "after-resize",
+      "json": "{\"kind\":\"exit\",\"code\":0}"
+     },
+     {
+      "sub": "after-exit",
+      "json": "{\"kind\":\"data\",\"data\":\"G1sySu2VnOq4gCDstpzroKUNCg==\"}"
+     },
+     {
+      "sub": "after-exit",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "after-exit",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "after-resize",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "after-exit",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "after-resize",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "after-exit",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"YWdhaW4=\"}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"data\",\"data\":\"YWdhaW4=\"}"
+     },
+     {
+      "sub": "after-resize",
+      "json": "{\"kind\":\"data\",\"data\":\"YWdhaW4=\"}"
+     },
+     {
+      "sub": "after-exit",
+      "json": "{\"kind\":\"data\",\"data\":\"YWdhaW4=\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"bW9yZQ==\"}"
+     },
+     {
+      "sub": "after-resize",
+      "json": "{\"kind\":\"data\",\"data\":\"bW9yZQ==\"}"
+     },
+     {
+      "sub": "after-exit",
+      "json": "{\"kind\":\"data\",\"data\":\"bW9yZQ==\"}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:resize:132x45",
+     "term0:write:\"ls\\r\"",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:80x24:prompt=none:resume=none",
+     "term1:close",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     null,
+     null,
+     null,
+     {
+      "ok": null
+     },
+     null,
+     null,
+     {
+      "error": {
+       "status": 409,
+       "message": "터미널이 열려 있지 않습니다"
+      }
+     },
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     null,
+     {
+      "cliAlive": false,
+      "pending": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "concurrent-open: 동시에 열면 prepare·open은 한 번, 둘째는 같은 결과(false)",
+   "backend": {
+    "hold": true,
+    "acceptsPrompt": true
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "call": "o1",
+     "cols": 100,
+     "rows": 30,
+     "prompt": "first"
+    },
+    {
+     "op": "open",
+     "call": "o2",
+     "cols": 100,
+     "rows": 30,
+     "prompt": "second"
+    },
+    {
+     "op": "subscribe",
+     "sub": "mid"
+    },
+    {
+     "op": "release"
+    },
+    {
+     "op": "await",
+     "call": "o1"
+    },
+    {
+     "op": "await",
+     "call": "o2"
+    },
+    {
+     "op": "open",
+     "cols": 132,
+     "rows": 45,
+     "prompt": "third"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "mid",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "mid",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "mid",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=\"first\":resume=none",
+     "term0:resize:132x45",
+     "term0:close",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": true
+      }
+     },
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "concurrent-open-fails: 열기가 실패하면 기다리던 쪽도 같은 오류로 던지고, 다시 열 수 있다",
+   "backend": {
+    "hold": true,
+    "prepareThrows": "준비 실패(시험용)"
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "call": "o1",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "open",
+     "call": "o2",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "release"
+    },
+    {
+     "op": "await",
+     "call": "o1"
+    },
+    {
+     "op": "await",
+     "call": "o2"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "subscribe",
+     "sub": "after"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\",\"message\":\"준비 실패(시험용)\"}"
+     },
+     {
+      "sub": "after",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "after",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     null,
+     null,
+     {
+      "error": {
+       "status": 502,
+       "message": "터미널을 열지 못했습니다: 준비 실패(시험용)"
+      }
+     },
+     {
+      "error": {
+       "status": 502,
+       "message": "터미널을 열지 못했습니다: 준비 실패(시험용)"
+      }
+     },
+     {
+      "cliAlive": false,
+      "pending": false
+     },
+     null
+    ]
+   }
+  },
+  {
+   "name": "open-sizes: 열기·크기 변경의 창 크기 규칙(cols 20..400, rows 5..200, 소수는 내림, 숫자가 아니면 기본 100x30)",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "open",
+     "cols": 5,
+     "rows": 1
+    },
+    {
+     "op": "resize",
+     "cols": 1000,
+     "rows": 1000
+    },
+    {
+     "op": "resize",
+     "cols": 100.9,
+     "rows": 30.9
+    },
+    {
+     "op": "resize",
+     "cols": -3,
+     "rows": -3
+    },
+    {
+     "op": "resize",
+     "cols": "120",
+     "rows": null
+    },
+    {
+     "op": "resize",
+     "cols": 400,
+     "rows": 200
+    },
+    {
+     "op": "resize",
+     "cols": 20,
+     "rows": 5
+    },
+    {
+     "op": "resize"
+    },
+    {
+     "op": "open",
+     "cols": 99999,
+     "rows": 99999
+    },
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "close"
+    },
+    {
+     "op": "resize",
+     "cols": 50,
+     "rows": 50
+    },
+    {
+     "op": "open"
+    },
+    {
+     "op": "subscribe",
+     "sub": "b"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":400,\"rows\":200}}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:20x5:prompt=none:resume=none",
+     "term0:resize:400x200",
+     "term0:resize:100x30",
+     "term0:resize:20x5",
+     "term0:resize:100x30",
+     "term0:resize:400x200",
+     "term0:resize:20x5",
+     "term0:resize:100x30",
+     "term0:resize:400x200",
+     "term0:close",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term1:close",
+     "remove:sb1"
+    ],
+    "results": [
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null
+    ]
+   }
+  },
+  {
+   "name": "replay-cap: 재생 버퍼 512KiB 자르기(덩어리 단위, 맨 앞부터, 하나뿐이면 안 버림, 빈 덩어리도 센다)",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "emit",
+     "repeat": {
+      "text": "a",
+      "count": 204800
+     }
+    },
+    {
+     "op": "emit",
+     "repeat": {
+      "text": "b",
+      "count": 204800
+     }
+    },
+    {
+     "op": "subscribe",
+     "sub": "two-chunks"
+    },
+    {
+     "op": "emit",
+     "repeat": {
+      "text": "c",
+      "count": 204800
+     }
+    },
+    {
+     "op": "subscribe",
+     "sub": "dropped-first"
+    },
+    {
+     "op": "emit",
+     "repeat": {
+      "text": "d",
+      "count": 614400
+     }
+    },
+    {
+     "op": "subscribe",
+     "sub": "single-huge"
+    },
+    {
+     "op": "emit",
+     "text": ""
+    },
+    {
+     "op": "subscribe",
+     "sub": "empty-chunk-kept"
+    },
+    {
+     "op": "emit",
+     "text": "tail"
+    },
+    {
+     "op": "subscribe",
+     "sub": "tail"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "two-chunks",
+      "json": "<546161:f13e55d32aba1c1194a1098a0e016f9a8ba5f3c4fac034490f86d4e24ecda7ff>"
+     },
+     {
+      "sub": "two-chunks",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "two-chunks",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "two-chunks",
+      "json": "<273093:2b423d40eada26227e86c3c2cd524622178147633a75edf614f7a851343beb56>"
+     },
+     {
+      "sub": "dropped-first",
+      "json": "<546161:6334deffb6c95ce055096ebc39c351a85c6803a95c99243c83b5fec32cbcf253>"
+     },
+     {
+      "sub": "dropped-first",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "dropped-first",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "two-chunks",
+      "json": "<819225:a10a74cb744fc702dba00b127f31ea0d323581211fc0528faab63d17b973a01f>"
+     },
+     {
+      "sub": "dropped-first",
+      "json": "<819225:a10a74cb744fc702dba00b127f31ea0d323581211fc0528faab63d17b973a01f>"
+     },
+     {
+      "sub": "single-huge",
+      "json": "<819225:a10a74cb744fc702dba00b127f31ea0d323581211fc0528faab63d17b973a01f>"
+     },
+     {
+      "sub": "single-huge",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "single-huge",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "two-chunks",
+      "json": "{\"kind\":\"data\",\"data\":\"\"}"
+     },
+     {
+      "sub": "dropped-first",
+      "json": "{\"kind\":\"data\",\"data\":\"\"}"
+     },
+     {
+      "sub": "single-huge",
+      "json": "{\"kind\":\"data\",\"data\":\"\"}"
+     },
+     {
+      "sub": "empty-chunk-kept",
+      "json": "{\"kind\":\"data\",\"data\":\"\"}"
+     },
+     {
+      "sub": "empty-chunk-kept",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "empty-chunk-kept",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "two-chunks",
+      "json": "{\"kind\":\"data\",\"data\":\"dGFpbA==\"}"
+     },
+     {
+      "sub": "dropped-first",
+      "json": "{\"kind\":\"data\",\"data\":\"dGFpbA==\"}"
+     },
+     {
+      "sub": "single-huge",
+      "json": "{\"kind\":\"data\",\"data\":\"dGFpbA==\"}"
+     },
+     {
+      "sub": "empty-chunk-kept",
+      "json": "{\"kind\":\"data\",\"data\":\"dGFpbA==\"}"
+     },
+     {
+      "sub": "tail",
+      "json": "{\"kind\":\"data\",\"data\":\"dGFpbA==\"}"
+     },
+     {
+      "sub": "tail",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "tail",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1"
+    ],
+    "results": [
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "stale-exit: 닫고 새로 연 뒤 옛 터미널의 늦은 종료는 새 터미널을 지우지 않는다",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "cli",
+     "alive": true
+    },
+    {
+     "op": "close"
+    },
+    {
+     "op": "emit",
+     "term": 0,
+     "text": "late-after-close"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "cli",
+     "alive": true
+    },
+    {
+     "op": "exit",
+     "term": 0,
+     "code": 1
+    },
+    {
+     "op": "input",
+     "data": "still-new"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "exit",
+     "term": 1,
+     "code": null
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "input",
+     "data": "gone"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":true}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"bGF0ZS1hZnRlci1jbG9zZQ==\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":true}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"exit\",\"code\":null}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term1:write:\"still-new\"",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     {
+      "ok": null
+     },
+     {
+      "cliAlive": true,
+      "pending": false
+     },
+     null,
+     {
+      "cliAlive": false,
+      "pending": false
+     },
+     {
+      "error": {
+       "status": 409,
+       "message": "터미널이 열려 있지 않습니다"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "sandbox-change: 샌드박스가 바뀐 채 다시 열면 옛 터미널을 닫고 옛 것을 지우며 재생 버퍼를 비우고 구독자는 둔다",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "emit",
+     "text": "old-output"
+    },
+    {
+     "op": "cli",
+     "alive": true
+    },
+    {
+     "op": "open",
+     "sandbox": "sb2",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "emit",
+     "term": 1,
+     "text": "new-output"
+    },
+    {
+     "op": "subscribe",
+     "sub": "late"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"b2xkLW91dHB1dA==\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":true}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"bmV3LW91dHB1dA==\"}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"data\",\"data\":\"bmV3LW91dHB1dA==\"}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "late",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1",
+     "prepare:sb2:gw=false",
+     "open:sb2-place:main:100x30:prompt=none:resume=none",
+     "term1:close",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "open-refusals: 열기 전 거절과 실패(preflight 거절 409, 게이트웨이·prepare·닿지 않음 502)",
+   "backend": {
+    "preflight": "이 CLI는 띄울 수 없습니다(시험용 거절)"
+   },
+   "target": {
+    "gateway": true
+   },
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "presence"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\",\"message\":\"이 CLI는 띄울 수 없습니다(시험용 거절)\"}"
+     }
+    ],
+    "calls": [
+     "preflight",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "error": {
+       "status": 409,
+       "message": "이 CLI는 띄울 수 없습니다(시험용 거절)"
+      }
+     },
+     {
+      "cliAlive": false,
+      "pending": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "preflight-throws: 검사가 던지면 502",
+   "backend": {
+    "preflightThrows": "검사 실패(시험용)"
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\",\"message\":\"검사 실패(시험용)\"}"
+     }
+    ],
+    "calls": [
+     "preflight",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "error": {
+       "status": 502,
+       "message": "터미널을 열지 못했습니다: 검사 실패(시험용)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "gateway-fails: 관문을 못 띄우면 열지 않는다",
+   "backend": {
+    "gatewayThrows": "관문 실패(시험용)"
+   },
+   "target": {
+    "gateway": true
+   },
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\",\"message\":\"관문 실패(시험용)\"}"
+     }
+    ],
+    "calls": [
+     "gateway",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "error": {
+       "status": 502,
+       "message": "터미널을 열지 못했습니다: 관문 실패(시험용)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "unreachable: 관문에 닿지 못하면 안내 글로 거절하고 터미널을 만들지 않는다",
+   "backend": {
+    "unreachable": true
+   },
+   "target": {
+    "gateway": true
+   },
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "presence"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\",\"message\":\"관문에 닿지 못합니다(시험용 글)\"}"
+     }
+    ],
+    "calls": [
+     "gateway",
+     "prepare:sb1:gw=true",
+     "reachable:sb1-place",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "error": {
+       "status": 502,
+       "message": "터미널을 열지 못했습니다: 관문에 닿지 못합니다(시험용 글)"
+      }
+     },
+     {
+      "cliAlive": false,
+      "pending": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "gateway-ok: 관문이 있으면 먼저 띄우고 prepare에 넘기고 닿는지 확인한 뒤 연다",
+   "backend": {},
+   "target": {
+    "gateway": true
+   },
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     }
+    ],
+    "calls": [
+     "gateway",
+     "prepare:sb1:gw=true",
+     "reachable:sb1-place",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "alive-before: 세션이 이미 멈췄으면 아무것도 준비하지 않는다",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "setAlive",
+     "value": false
+    },
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\",\"message\":\"세션이 멈췄습니다\"}"
+     }
+    ],
+    "calls": [
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     {
+      "error": {
+       "status": 502,
+       "message": "터미널을 열지 못했습니다: 세션이 멈췄습니다"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "alive-after-prepare: 준비하는 동안 세션이 멈추면 방금 준비한 것을 지우고 열지 않는다",
+   "backend": {
+    "hold": true
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "call": "o1",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "setAlive",
+     "value": false
+    },
+    {
+     "op": "release"
+    },
+    {
+     "op": "await",
+     "call": "o1"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\",\"message\":\"세션이 멈췄습니다\"}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "remove:sb1",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     null,
+     null,
+     {
+      "error": {
+       "status": 502,
+       "message": "터미널을 열지 못했습니다: 세션이 멈췄습니다"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "alive-after-prepare-remove-throws: 그때 지우기가 던져도 같은 오류로 끝난다",
+   "backend": {
+    "hold": true,
+    "removeThrows": true
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "open",
+     "call": "o1",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "setAlive",
+     "value": false
+    },
+    {
+     "op": "release"
+    },
+    {
+     "op": "await",
+     "call": "o1"
+    }
+   ],
+   "expect": {
+    "events": [],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "remove:sb1",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     null,
+     {
+      "error": {
+       "status": 502,
+       "message": "터미널을 열지 못했습니다: 세션이 멈췄습니다"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "input-limits: 입력은 UTF-8 바이트로 256KiB까지(글자 수가 아니다), 터미널이 없으면 409, Esc 보내기",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "input",
+     "data": "no-terminal"
+    },
+    {
+     "op": "interrupt"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "input",
+     "repeat": {
+      "text": "한",
+      "count": 90000
+     }
+    },
+    {
+     "op": "input",
+     "repeat": {
+      "text": "a",
+      "count": 262144
+     }
+    },
+    {
+     "op": "input",
+     "repeat": {
+      "text": "a",
+      "count": 262145
+     }
+    },
+    {
+     "op": "input",
+     "repeat": {
+      "text": "한",
+      "count": 87381
+     }
+    },
+    {
+     "op": "input",
+     "repeat": {
+      "text": "한",
+      "count": 87382
+     }
+    },
+    {
+     "op": "input",
+     "data": ""
+    },
+    {
+     "op": "interrupt"
+    }
+   ],
+   "expect": {
+    "events": [],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:write:\"aaaaaaaaaaaaaaaa…(262144B)\"",
+     "term0:write:\"한한한한한한한한한한한한한한한한…(262143B)\"",
+     "term0:write:\"\"",
+     "term0:write:\"\\u001b\"",
+     "term0:close",
+     "remove:sb1"
+    ],
+    "results": [
+     {
+      "error": {
+       "status": 409,
+       "message": "터미널이 열려 있지 않습니다"
+      }
+     },
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     {
+      "error": {
+       "status": 413,
+       "message": "터미널 입력이 너무 깁니다"
+      }
+     },
+     {
+      "ok": null
+     },
+     {
+      "error": {
+       "status": 413,
+       "message": "터미널 입력이 너무 깁니다"
+      }
+     },
+     {
+      "ok": null
+     },
+     {
+      "error": {
+       "status": 413,
+       "message": "터미널 입력이 너무 깁니다"
+      }
+     },
+     {
+      "ok": null
+     },
+     null
+    ]
+   }
+  },
+  {
+   "name": "cli-flag: CLI가 떴다는 알림은 터미널이 열려 있을 때만 받고, 닫히거나 끝나면 거짓으로 돌린다",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "cli",
+     "alive": true
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "cli",
+     "alive": true
+    },
+    {
+     "op": "cli",
+     "alive": true
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "cli",
+     "alive": false
+    },
+    {
+     "op": "cli",
+     "alive": true
+    },
+    {
+     "op": "exit",
+     "code": 7
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "subscribe",
+     "sub": "b"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":true}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":true}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"exit\",\"code\":7}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     {
+      "cliAlive": false,
+      "pending": false
+     },
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     {
+      "cliAlive": true,
+      "pending": false
+     },
+     null,
+     null,
+     null,
+     {
+      "cliAlive": false,
+      "pending": false
+     },
+     null
+    ]
+   }
+  },
+  {
+   "name": "start-pending: 첫 요청을 인자로 넘겨 연 터미널은 CLI가 떴다고 알려 올 때까지 시작을 기다린다",
+   "backend": {
+    "acceptsPrompt": true
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30,
+     "prompt": "do it"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "cli",
+     "alive": true
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "close"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30,
+     "prompt": "again"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "close"
+    },
+    {
+     "op": "presence"
+    }
+   ],
+   "expect": {
+    "events": [],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=\"do it\":resume=none",
+     "term0:close",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=\"again\":resume=none",
+     "term1:close",
+     "remove:sb1"
+    ],
+    "results": [
+     {
+      "ok": {
+       "initialPromptUsed": true
+      }
+     },
+     {
+      "cliAlive": false,
+      "pending": true
+     },
+     null,
+     {
+      "cliAlive": true,
+      "pending": false
+     },
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": true
+      }
+     },
+     {
+      "cliAlive": false,
+      "pending": true
+     },
+     null,
+     {
+      "cliAlive": false,
+      "pending": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "prompt-not-accepted: 첫 요청을 받지 않는 백엔드에는 넘기지 않고 false를 돌려준다",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30,
+     "prompt": "ignored"
+    },
+    {
+     "op": "presence"
+    }
+   ],
+   "expect": {
+    "events": [],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1"
+    ],
+    "results": [
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     {
+      "cliAlive": false,
+      "pending": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "resume-rules: 지난 대화는 이 프로세스에서 처음 열 때만, 첫 요청이 없을 때만 이어 붙인다",
+   "backend": {
+    "acceptsResume": true,
+    "acceptsPrompt": true
+   },
+   "target": {
+    "resume": "conv-1"
+   },
+   "steps": [
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "close"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "close"
+    },
+    {
+     "op": "open",
+     "sandbox": "sb2",
+     "cols": 100,
+     "rows": 30,
+     "prompt": "p"
+    },
+    {
+     "op": "close"
+    },
+    {
+     "op": "open",
+     "sandbox": "sb3",
+     "cols": 100,
+     "rows": 30
+    }
+   ],
+   "expect": {
+    "events": [],
+    "calls": [
+     "resume-lookup",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=\"conv-1\"",
+     "term0:close",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term1:close",
+     "remove:sb1",
+     "prepare:sb2:gw=false",
+     "open:sb2-place:main:100x30:prompt=\"p\":resume=none",
+     "term2:close",
+     "remove:sb2",
+     "resume-lookup",
+     "prepare:sb3:gw=false",
+     "open:sb3-place:main:100x30:prompt=none:resume=\"conv-1\"",
+     "term3:close",
+     "remove:sb1"
+    ],
+    "results": [
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": true
+      }
+     },
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "resume-not-accepted: 받지 않는 백엔드는 대화 id를 묻지도 않는다",
+   "backend": {},
+   "target": {
+    "resume": "conv-1"
+   },
+   "steps": [
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    }
+   ],
+   "expect": {
+    "events": [],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1"
+    ],
+    "results": [
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "dispose-waits-opening: 여는 중에 정리가 오면 열기가 끝나기를 기다렸다가 닫고 지운다",
+   "backend": {
+    "hold": true
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "call": "o1",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "dispose",
+     "call": "d1",
+     "sandbox": "sb1"
+    },
+    {
+     "op": "release"
+    },
+    {
+     "op": "await",
+     "call": "o1"
+    },
+    {
+     "op": "await",
+     "call": "d1"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "subscribe",
+     "sub": "fresh"
+    },
+    {
+     "op": "emit",
+     "text": "after-dispose"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "fresh",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "fresh",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"YWZ0ZXItZGlzcG9zZQ==\"}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     {
+      "ok": null
+     },
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "dispose-unopened: 연 적이 없어도 준비한 것은 지운다. 없던 세션은 그대로 둔다",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "dispose",
+     "sandbox": "sb9"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "dispose",
+     "sandbox": "sb9"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "subscribe",
+     "sub": "b"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "remove:sb9",
+     "remove:sb9",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "dispose-remove-throws: 지우기가 던져도 정리는 끝난다",
+   "backend": {
+    "removeThrows": true
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "dispose",
+     "sandbox": "sb1"
+    },
+    {
+     "op": "presence"
+    }
+   ],
+   "expect": {
+    "events": [],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1",
+     "remove:sb1"
+    ],
+    "results": [
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "unsubscribe-cleanup: 구독자가 0이고 터미널·열기·재생 버퍼가 모두 비었을 때만 상태를 지운다",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "unsubscribe",
+     "sub": "a"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "subscribe",
+     "sub": "b"
+    },
+    {
+     "op": "unsubscribe",
+     "sub": "b"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "exit",
+     "code": 0
+    },
+    {
+     "op": "subscribe",
+     "sub": "c"
+    },
+    {
+     "op": "unsubscribe",
+     "sub": "c"
+    },
+    {
+     "op": "presence"
+    },
+    {
+     "op": "emit",
+     "term": 0,
+     "text": "x"
+    },
+    {
+     "op": "subscribe",
+     "sub": "d"
+    },
+    {
+     "op": "unsubscribe",
+     "sub": "d"
+    },
+    {
+     "op": "presence"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":100,\"rows\":30}}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "c",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "c",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "d",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "d",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "cliAlive": false,
+      "pending": false
+     },
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     {
+      "cliAlive": false,
+      "pending": false
+     },
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "warn: 경고는 그 세션 상태가 있을 때만 구독자에게 간다(다시 연결한 화면에는 되풀이하지 않는다)",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "warn",
+     "message": "nobody"
+    },
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "warn",
+     "message": "경고 \"인용\" \\ 줄\n바꿈"
+    },
+    {
+     "op": "subscribe",
+     "sub": "b"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"warning\",\"message\":\"경고 \\\"인용\\\" \\\\ 줄\\n바꿈\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "watch: 감시는 열린 뒤에 시작하고 위반은 경고와 onViolation으로, 끝나거나 닫히거나 정리되면 한 번 멈춘다",
+   "backend": {
+    "watch": true
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "violation",
+     "reason": "관문 파일이 바뀌었습니다"
+    },
+    {
+     "op": "exit",
+     "code": 0
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "close"
+    },
+    {
+     "op": "open",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "dispose",
+     "sandbox": "sb1"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"warning\",\"message\":\"관문 파일이 바뀌었습니다\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"exit\",\"code\":0}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "watch:start:sb1-place",
+     "violation:관문 파일이 바뀌었습니다",
+     "watch:stop",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "watch:start:sb1-place",
+     "watch:stop",
+     "term1:close",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "watch:start:sb1-place",
+     "watch:stop",
+     "term2:close",
+     "remove:sb1",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null
+    ]
+   }
+  },
+  {
+   "name": "sessions-isolated: 세션마다 상태는 따로다",
+   "backend": {},
+   "target": {},
+   "steps": [
+    {
+     "op": "subscribe",
+     "sub": "a",
+     "session": "a"
+    },
+    {
+     "op": "subscribe",
+     "sub": "b",
+     "session": "b"
+    },
+    {
+     "op": "open",
+     "session": "a",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "emit",
+     "term": 0,
+     "text": "only-a"
+    },
+    {
+     "op": "open",
+     "session": "b",
+     "cols": 90,
+     "rows": 20
+    },
+    {
+     "op": "emit",
+     "term": 1,
+     "text": "only-b"
+    },
+    {
+     "op": "close",
+     "session": "a"
+    },
+    {
+     "op": "subscribe",
+     "sub": "late-b",
+     "session": "b"
+    },
+    {
+     "op": "subscribe",
+     "sub": "late-a",
+     "session": "a"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"data\",\"data\":\"b25seS1h\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     },
+     {
+      "sub": "b",
+      "json": "{\"kind\":\"data\",\"data\":\"b25seS1i\"}"
+     },
+     {
+      "sub": "a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "late-b",
+      "json": "{\"kind\":\"data\",\"data\":\"b25seS1i\"}"
+     },
+     {
+      "sub": "late-b",
+      "json": "{\"kind\":\"status\",\"state\":\"open\",\"size\":{\"cols\":90,\"rows\":20}}"
+     },
+     {
+      "sub": "late-b",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "late-a",
+      "json": "{\"kind\":\"data\",\"data\":\"b25seS1h\"}"
+     },
+     {
+      "sub": "late-a",
+      "json": "{\"kind\":\"status\",\"state\":\"closed\"}"
+     },
+     {
+      "sub": "late-a",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:90x20:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1",
+     "term1:close",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     },
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "late-subscribe-while-opening: 열기 중에 붙은 구독자는 opening 상태를 받고 이어서 open을 받는다",
+   "backend": {
+    "hold": true
+   },
+   "target": {},
+   "steps": [
+    {
+     "op": "open",
+     "call": "o1",
+     "cols": 100,
+     "rows": 30
+    },
+    {
+     "op": "subscribe",
+     "sub": "mid"
+    },
+    {
+     "op": "release"
+    },
+    {
+     "op": "await",
+     "call": "o1"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "sub": "mid",
+      "json": "{\"kind\":\"status\",\"state\":\"opening\"}"
+     },
+     {
+      "sub": "mid",
+      "json": "{\"kind\":\"cli\",\"alive\":false}"
+     },
+     {
+      "sub": "mid",
+      "json": "{\"kind\":\"status\",\"state\":\"open\"}"
+     }
+    ],
+    "calls": [
+     "prepare:sb1:gw=false",
+     "open:sb1-place:main:100x30:prompt=none:resume=none",
+     "term0:close",
+     "remove:sb1"
+    ],
+    "results": [
+     null,
+     null,
+     null,
+     {
+      "ok": {
+       "initialPromptUsed": false
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
