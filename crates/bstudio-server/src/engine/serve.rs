@@ -135,6 +135,8 @@ enum Route<'a> {
     Stop(&'a str),
     /// `POST /api/sessions/:id/delete`
     Delete(&'a str),
+    /// `POST /api/sessions/:id/boot`(ADR-271)
+    Boot(&'a str),
     /// `POST /api/sessions`(세션 만들기, ADR-258): 거절하는 갈래만 답하고 만들기가 시작될 자리에서 501
     Create,
     Other,
@@ -161,6 +163,7 @@ fn classify<'a>(method: &Method, path: &'a str) -> Route<'a> {
         (&Method::PATCH, None) if plain_id(rest) => Route::Rename(rest),
         (&Method::DELETE, None) if plain_id(rest) => Route::Stop(rest),
         (&Method::POST, Some((id, "delete"))) if plain_id(id) => Route::Delete(id),
+        (&Method::POST, Some((id, "boot"))) if plain_id(id) => Route::Boot(id),
         _ => Route::Other,
     }
 }
@@ -520,7 +523,7 @@ impl EngineApp {
                     _ => unreachable!(),
                 }
             }
-            Route::Rename(_) | Route::Stop(_) | Route::Delete(_) => {
+            Route::Rename(_) | Route::Stop(_) | Route::Delete(_) | Route::Boot(_) => {
                 let user = match Self::open_for(&access) {
                     Ok(user) => user,
                     Err(response) => return response,
@@ -543,6 +546,7 @@ impl EngineApp {
                     Route::Rename(id) => mutate::rename(shared, id, user, &policy, body).await,
                     Route::Stop(id) => mutate::stop(self, shared, id, user, &policy).await,
                     Route::Delete(id) => mutate::delete(self, shared, id, user, &policy).await,
+                    Route::Boot(id) => mutate::boot(self, shared, id, user, &policy).await,
                     _ => unreachable!(),
                 }
             }
@@ -696,6 +700,8 @@ mod tests {
         assert_eq!(classify(&get, "/api/health"), Route::Health);
         assert_eq!(classify(&get, "/api/sessions/s-1_a.b~c"), Route::Snapshot("s-1_a.b~c"));
         assert_eq!(classify(&get, "/api/sessions/abc/events"), Route::Events("abc"));
+        assert_eq!(classify(&Method::POST, "/api/sessions/abc/boot"), Route::Boot("abc"));
+        assert_eq!(classify(&get, "/api/sessions/abc/boot"), Route::Other);
         assert_eq!(classify(&get, "/api/sessions/events"), Route::Snapshot("events"));
         for other in [
             "/", "/api/sessions/", "//api/sessions", "/api/sessions//a", "/api/sessions/a/", "/api/sessions/./a", "/api/sessions/a/./events", "/api/sessions/%61", "/api/sessions/a%2Fb", "/api/sessions/.", "/api/sessions/..", "/api/sessions/...",

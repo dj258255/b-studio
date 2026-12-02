@@ -26,7 +26,7 @@ use bstudio_guard::js_json::{self, object, JsValue, LoneParseError};
 use bstudio_session::lifecycle::{delete_check, remove_session_home, DeleteInput};
 use hyper::body::Bytes;
 
-use super::boot_run::LiveBoot;
+use super::boot_run::{BootRunError, LiveBoot};
 use super::cleanup::iso_now;
 use super::serve::{error_json, json_body, locked, not_implemented, EngineApp, Shared, NOT_FOUND};
 use super::stop_run::StopResult;
@@ -124,6 +124,30 @@ pub async fn stop(app: &Arc<EngineApp>, shared: &Shared, id: &str, user: &str, p
         }
     }
     stop_response(app.stop_live(shared, id).await)
+}
+
+/// `POST /api/sessions/:id/boot`(`bootSession`, ⑤e-3b, ADR-271): 권한(403) → 세션(없으면 404, 보관 세션은 409, 만드는 중이면 501) → 켜기 → 202와 스냅샷.
+/// 켜기(`ensure_booted`)는 따로 띄운 작업이라 요청이 끊겨 이 Future가 버려져도 끝까지 돌고 상태·저장을 마무리한다. 켜기 전 거름에 걸리면(`Unsupported`) 아무것도 바꾸지 않고 501이다
+pub async fn boot(app: &Arc<EngineApp>, shared: &Shared, id: &str, user: &str, policy: &ManagePolicy) -> Response {
+    {
+        let engine = locked(shared);
+        if let Err(response) = authorize(&engine, id, user, policy) {
+            return response;
+        }
+        if let Err(response) = require_live(&engine, id) {
+            return response;
+        }
+    }
+    match app.ensure_booted(id).await {
+        Ok(()) => {}
+        Err(BootRunError::Unsupported(reason)) => return not_implemented(&reason),
+        Err(BootRunError::Failed { status, message, .. }) => return error_json(status, &message),
+    }
+    // 켠 뒤 표에서 빠졌다(다른 지우기가 끝났다): 응답을 만들 스냅샷이 없다
+    match locked(shared).get(id) {
+        Some(entry) => json_body(202, super::json_out::stringify(entry.snapshot())),
+        None => error_json(404, NOT_FOUND),
+    }
 }
 
 fn stop_response(result: StopResult) -> Response {
