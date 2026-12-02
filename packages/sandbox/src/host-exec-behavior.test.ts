@@ -8,7 +8,7 @@ import { LocalDockerProvider } from './docker/compose-provider';
 import { pruneSandboxLeftovers } from './docker/prune';
 import { removeAgentContainer, pauseAgentContainer, ensureAgentContainer, openAgentTerminal } from './docker/agent-terminal';
 import { SandboxError } from './errors';
-import { listProcesses, probeHostGateway } from './host-terminal';
+import { expectedHostGatewayFiles, listProcesses, probeHostGateway, writeHostGatewayConfig } from './host-terminal';
 
 /**
  * 호스트 프로세스를 부르는 자리(ADR-193 2c-7)의 실패 동작을 고정한다. Node `execFile`에서 Rust `runCommand`로 옮겨도
@@ -158,11 +158,21 @@ describe('호스트 터미널의 호스트 프로세스', () => {
   });
 
   it('probeHostGateway는 스크립트가 0으로 끝나야 참이고, 표준 입력을 닫아 준다', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'probe-gw-'));
-    await writeFile(path.join(dir, 'b-studio-hook.mjs'), `process.stdin.resume(); process.stdin.on('end', () => process.exit(process.argv[2] === 'ping' ? 0 : 1));\n`);
-    expect(await probeHostGateway(dir)).toBe(true);
-    await writeFile(path.join(dir, 'b-studio-hook.mjs'), 'process.exit(3);\n');
-    expect(await probeHostGateway(dir)).toBe(false);
-    expect(await probeHostGateway(dir, '/definitely/not/node')).toBe(false);
+    const root = await mkdtemp(path.join(tmpdir(), 'probe-gw-'));
+    const address = { hookUrl: 'http://127.0.0.1:1', hookToken: 't', mcpUrl: 'http://127.0.0.1:1/mcp', mcpToken: 'm' };
+    const cli = { kind: 'claude' as const, cliPath: '/c', nodePath: process.execPath };
+    const dir = await writeHostGatewayConfig('studio-probe-exec', address, cli, root);
+    // 기대 파일의 훅 스크립트 자리만 시험용 본문으로 바꾸고, 디스크에도 같은 본문을 둔다(쓴 그대로라서 확인은 통과한다)
+    const withScript = async (script: string) => {
+      const expected = expectedHostGatewayFiles(address, dir, cli);
+      expected['b-studio-hook.mjs'] = { content: script, mode: 0o600 };
+      await writeFile(path.join(dir, 'b-studio-hook.mjs'), script);
+      await chmod(path.join(dir, 'b-studio-hook.mjs'), 0o600);
+      return expected;
+    };
+    expect(await probeHostGateway(dir, await withScript(`process.stdin.resume(); process.stdin.on('end', () => process.exit(process.argv[2] === 'ping' ? 0 : 1));\n`))).toBe(true);
+    const failing = await withScript('process.exit(3);\n');
+    expect(await probeHostGateway(dir, failing)).toBe(false);
+    expect(await probeHostGateway(dir, failing, '/definitely/not/node')).toBe(false);
   });
 });
