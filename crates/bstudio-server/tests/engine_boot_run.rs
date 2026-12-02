@@ -429,7 +429,8 @@ async fn 성공하면_이벤트_열과_스냅샷과_저장_파일이_기준_사�
     let base_frames = base["events"]["platform"].as_array().unwrap();
     let sync_at = base_frames.iter().position(|frame| frame["type"] == "snapshot_sync").unwrap();
     let expected: Vec<Value> = base_frames[sync_at + 1..].iter().cloned().map(normalized).collect();
-    let got: Vec<Value> = tap.after_sync().into_iter().map(normalized).collect();
+    // ready 뒤 감시(ADR-272)의 이벤트는 켜기 열이 아니다. 기준 사진 도구도 `usage`를 소음으로 뺀다(트러블슈팅 432)
+    let got: Vec<Value> = tap.after_sync().into_iter().filter(|frame| !matches!(frame["type"].as_str(), Some("usage" | "log" | "sandbox_link"))).map(normalized).collect();
     assert_eq!(got, expected, "기준 사진(desk-boot)의 이벤트 열과 다릅니다");
     assert_eq!(expected.iter().map(|frame| frame["type"].as_str().unwrap()).collect::<Vec<_>>(), ["notice", "status", "service", "service", "service", "boot_network", "status"], "기준 사진의 열이 이 시험이 기대한 모양이 아닙니다");
 
