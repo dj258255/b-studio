@@ -15386,6 +15386,89 @@ Node 서버(앞단 + Node)가 낸 사진으로 고정하고 같은 시나리오�
 - T5(라우트): 구독은 `subscribe_channel`(받는 쪽을 버리면 다음 메시지에서 치워진다)이나 `subscribe`를 쓴다. 콜백은 코어를 다시 부르면 안 된다(잠금 안에서 불린다). 응답 상태 코드는 `TerminalError.status`(413·409·502·500)다. `dispose_all`은 `engine/shutdown.rs`의 종료 신호에 잇는다(기다리지 않는다).
 - T7(쓰다 만 글): `OutputTap`을 `TerminalTarget.tap`에 단다. 지금은 입력창을 읽는 `inputState`가 없다.
 
+## ADR-274 Rust 엔진이 이 컴퓨터 방식 터미널 백엔드의 준비(CLI 찾기·관문 파일 맵·훅 스크립트 본문·PTY 환경)를 `TerminalBackend`로 옮기되 어디에도 잇지 않고, 쓰기·검사·복구가 같은 기대 맵 한 곳을 쓰며 관문에 닿는지는 쓴 그대로일 때만 본다
+
+상태: 채택(#1593, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 터미널 조각 T2). 시험용 인자(`--engine rust`) 안에서도 **아무 라우트에도 잇지 않은 모듈**이라 동작이 바뀌지 않는다. 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 claude·docker로 돌리지 않았다)
+관련: ADR-273(상태기계와 `TerminalBackend` trait), ADR-173(이 컴퓨터 방식 세션 터미널), ADR-219(감시: 관문 파일이 쓴 그대로인가), ADR-200(지원 범위: 실험 백엔드는 다루지 않음), ADR-191(옮긴 뒤 TS를 지움)
+
+### 맥락
+- `HOST_BACKEND`(`session-terminal.ts`)의 준비·열기·지우기·닿는지 확인과 `host-terminal.ts`의 CLI 찾기·상태 줄 읽기·관문 파일 맵 조립·PTY 환경 합성은 TS에만 있었다. 관문 파일은 감시가 "쓴 그대로인가"를 바이트로 견주는 기준이라, 쓰는 쪽과 검사하는 쪽이 같은 값을 써야 한다(확인-잡기 틈).
+- 훅 스크립트 본문(`AGENT_HOOK_SCRIPT`)은 TS 템플릿 문자열(이벤트 이름·시간 상한·정규식을 끼워 넣는다)이라 Rust가 읽을 수 없었다.
+
+### 결정
+1. **모듈 둘**. 순수 부분은 `bstudio-session`의 `terminal/host_files.rs`(관문 파일 맵 `expected_host_gateway_files`, PTY 값 `pty_launch`, 셸 고르기, mcp.json·주소 파일·상태 줄 파일 글). 부수 효과(CLI 찾기·상태 줄 읽기·관문 폴더 쓰기·PTY·`ping`)와 `TerminalBackend` 구현은 `bstudio-server`의 `engine/terminal_host.rs`다. 어디에도 잇지 않았다.
+2. **훅 스크립트 본문은 Rust 파일 한 곳**: `crates/bstudio-session/src/terminal/b-studio-hook.mjs`를 `include_str!`한다(`AGENT_HOOK_SCRIPT`). TS의 `AGENT_HOOK_SCRIPT`는 컨테이너 방식과 Node 서버가 아직 쓰는 템플릿 문자열이라 Rust 값으로 바꿔 끼울 napi 경로가 없다(만들면 `.node`를 다시 빌드해야 한다). 대신 같은 바이트인지를 TS 시험(`host-terminal-hook-script.test.ts`)이 Rust 파일을 읽어 견주고, 진짜 TS가 낸 고정 벡터(`host-terminal-text-vectors.json`의 `expectedHostGatewayFiles` 사례의 훅 스크립트 본문)와 Rust 맵을 바이트까지 견준다. **남은 일**: TS 상수를 지우고 이 파일을 쓰게 하는 것(컨테이너 방식 정리 때).
+3. **기대 맵 한 곳**: `prepare`가 `expected_host_gateway_files`로 만든 맵을 한 번만 만들어 관문 폴더에 쓰고(`write_gateway_files`) 그대로 `HostGateways`(기억 맵, 폴더 경로가 열쇠)에 `SavedGateway{sandbox_id, place, address, cli, root, expected, workdir, model}`로 둔다. 감시(T4)와 복구는 `SavedGateway::violations()`(`check_gateway_config`)와 `restore()`(`write_gateway_files`)로 **같은 `expected`**를 쓴다.
+4. **`find_host_cli`**: `B_STUDIO_CLAUDE_BIN`이 절대 경로면(앞뒤 공백 제거, 있는지는 보지 않음: Node와 같다) 그것을, 아니면 `/bin/sh -c 'command -v -- "$1"' sh claude`(인자 배열, 환경은 `env_clear` 뒤 서버 환경만)로 찾고 첫 줄이 절대 경로일 때만 쓴다. 15초·1MiB 상한. 못 찾으면 Node와 같은 글로 던진다. 설정 값은 셸 글로 잇지 않는다.
+5. **`user_status_line_command`**: **계정 폴더(없으면 `<HOME>/.claude`)의 `settings.json`만 읽는다.** 작업 폴더의 `.claude/settings.local.json`·`settings.json`은 읽지 않는다(아래 "Node와 다르게 한 것" 1). 거름은 Node와 같다(꼴이 틀림·빈 명령·문자열 아님·b-studio 훅 스크립트를 부르는 명령은 다음 파일). JSON은 `bstudio_guard::js_json::parse`(`JSON.parse` 규칙)로 읽는다. 읽지 못하면 다음 파일로 가는 것도 Node와 같다(상태 줄은 사용자의 것을 이어 부를 뿐 판정에 쓰이지 않는다).
+6. **PTY 환경**(`pty_launch`): `hostShellLaunch`와 `openHostTerminal`의 합성 순서와 같다. 허용 이름만(`host_terminal_env`) → 계정 폴더(`CLAUDE_CONFIG_DIR`) → 셸이 더하는 값(`ZDOTDIR`·`BSTUDIO_USER_ZDOTDIR`) → 첫 요청·이어 붙일 대화·모델. 같은 이름은 자리를 지키고 값만 뒤의 것으로 바뀐다(JS 객체 펼치기). 서버 환경을 통째로 내려보내지 않는다. 진짜 TS가 33개 입력에서 낸 실행 파일·인자·환경 순서·오류 글과 견줬다.
+7. **훅 명령의 node 경로**는 `HostBackendConfig.node_path`(설정)로 받는다. 하드코딩하지 않는다. 나중에 `b-studio hook` 하위 명령(D6)이 되면 이 값과 `ping` 실행이 바뀐다.
+8. **`TerminalBackend` 구현**: `prepare`(이 컴퓨터 방식이 아니면 403 → claude가 아닌 CLI는 501·알 수 없으면 409 → CLI 찾기 → 계정 폴더 → 상태 줄 → 관문 주소 읽기 → `prepare_gateway_dir` → 맵 → `write_gateway_files` → 기억), `open`(기억한 관문의 작업 폴더·모델·계정으로 `pty_launch` → `spawn_host_pty`), `remove`(`remove_gateway_config` 뒤 기억을 지움), `reachable`(아래: 쓴 그대로인지 보고, **확인한 바이트 그대로** `node --input-type=module -e <본문> b-studio-hook.mjs ping`을 관문 폴더를 현재 폴더로 두고 돌린다. 디스크의 스크립트를 다시 열지 않는다). 관문 주소는 `{"hookUrl","hookToken","mcpUrl","mcpToken"}` 글이다(T3가 이 꼴로 준다). 코어의 `prepare` 오류는 글뿐이라 403은 `prepare_checked`가 상태 코드와 함께 돌려주고 trait 구현은 글을 돌려준다.
+
+### 막는 쪽/여는 쪽
+| 자리 | 방향 | 모르는 입력 |
+|---|---|---|
+| `prepare`의 403·CLI 종류 거름 | 막는 쪽 | 모르면 거절 |
+| `check_gateway_config`(`violations`) | 막는 쪽 | 읽지 못한 파일·링크·권한이 다르면 위반 |
+| `reachable` | 막는 쪽 | 기억한 관문이 없음·쓴 그대로가 아님·node 없음·시간 초과·200이 아님이면 거짓(열지 않는다) |
+| `user_status_line_command` | 여는 쪽이 아니다(판정에 쓰이지 않음) | 읽지 못하면 다음 파일 |
+| `find_host_cli`의 절대 경로 확인 | 여는 쪽 | 절대 경로가 아니면 없는 것으로 |
+같은 "꼴 맞추기" 함수를 막는 쪽과 여는 쪽에 함께 쓰지 않았다(경로 비교를 새로 만들지 않고 기존 `host_gateway`의 링크 안 따라가는 집행을 그대로 부른다).
+
+### 확인-잡기 틈을 찾아본 자리
+- **쓰는 쪽 = 검사하는 쪽**: 기억한 `expected`가 디스크에 쓴 것과 같고(시험이 파일마다 읽어 견줌), 고치면 같은 맵이 위반을 알리고, 같은 맵으로 복구하면 깨끗하다(`준비는_옛_ts와_같은_나무를_쓰고…`). 같은 폴더를 다시 준비하면 기억도 새 맵으로 바뀐다.
+- **`ping`의 근거 = 터미널이 쓰는 파일**: Node의 `probeHostGateway`는 디스크의 훅 스크립트를 그대로 돌린다. 고쳐 쓴 스크립트(`process.exit(0);`)를 Node `probeHostGateway`에 넣어 보니 **`true`**였다(2026-12-02, 한 번 잰 값). 이 구현은 `ping`을 돌리기 전에 그 폴더가 쓴 그대로인지 같은 `expected`로 먼저 보고, 아니면 스크립트를 돌리지도 않고 거짓이다(트러블슈팅 438). Node 쪽은 #1595(ADR-276)에서 같게 고쳤다(확인한 바이트만 돌린다).
+- **확인한 것 = 실행하는 것**: `reachable`은 `saved.expected`의 훅 스크립트 본문을 `node -e`로 돌린다. 확인과 실행 사이에 디스크의 스크립트를 바꾸는 시험(갈고리로 순서를 강제)에서 바뀐 바이트는 돌지 않는다.
+- **링크**: 쓰기·검사·지우기는 `bstudio_io::host_gateway`가 링크를 따라가지 않는다(하위 폴더가 링크면 링크 자리만 지우고 너머의 파일은 남는다: 시험). 상태 줄 파일은 Node와 같이 링크를 따라가 읽는다(읽기만 한다).
+- **조용히 건너뛰는 자리**: 상태 줄 읽기 실패는 다음 파일로 가는 Node와 같은 동작이다(판정에 쓰이지 않음). 그 밖에는 삼키는 `catch`·`let _ =` 없이 오류로 돌려준다. `command -v` 출력이 상한을 넘거나 UTF-8이 아니면 찾지 못한 것이다.
+- **기계에 달린 값**: 벡터·시험 기대값에 inode·`core.ignorecase`·대소문자 무시 볼륨에 기대는 값이 없다(관문 폴더는 `canonicalize`한 진짜 경로를 시험이 받아 쓴다). `command -v`의 상대 경로 결과는 cwd에 기대므로 순수 함수(`first_absolute_line`)로 떼어 시험했다(트러블슈팅 440).
+
+### Node와 다르게 한 것
+1. **작업 폴더의 상태 줄은 읽지 않는다**(보안 검토 지적). 작업 폴더의 `.claude/settings*.json`은 에이전트가 쓸 수 있고, 거기 `statusLine.command`를 써 두면 다음 터미널 열기부터 b-studio 상태 줄이 그 명령을 호스트 셸에서 게이트(pre-tool 훅)를 거치지 않고 이어 부른다. 신뢰 모듈(`trust_write.rs`의 `EXEC_SURFACE`, ADR-262)이 이 두 파일을 실행 표면으로 따로 다루는 것과 같은 이유다(트러블슈팅 441). Node 쪽은 #1595(ADR-276)에서 같게 고쳤다(계정 폴더만 읽는다). 그 뒤 벡터를 다시 뽑아 작업 폴더 사례 셋(Node 값이 `line-local`·`line-project`였던 것)도 이제 Node 값 그대로 견준다.
+1b. **상태 줄 파일은 1MiB까지만, 일반 파일일 때만** 읽고 열 때 `O_NONBLOCK`을 쓴다(작업 폴더의 파일은 에이전트가 쓸 수 있다). Node `readFile`은 FIFO에서 멈추지 않았다(한 번 잼, 트러블슈팅 439). 상한이 없던 Node와 다르다.
+2. **`reachable`이 쓴 그대로인지 먼저 보고, 확인한 바이트를 돌린다**(위). 확인 뒤 디스크의 스크립트를 다시 열어 돌리면 그 사이 바뀐 바이트가 실행된다(보안 검토 지적, 트러블슈팅 441). 기억한 관문이 없으면 Node는 claude로 보고 `ping`을 돌렸지만 여기서는 거짓이다.
+3. **관문 없이 준비한 자리(`""`)는 열지 못한다**: `TerminalBackend::open`이 `target`을 받지 않아 작업 폴더·모델을 `prepare` 때 기억한 관문에서 읽는데, 관문이 없으면 기억할 열쇠가 없다. 이 엔진은 늘 관문을 먼저 띄운다. Node는 훅 없이 터미널을 열 수 있다.
+4. **claude만**: 실험 CLI(codex·commandcode·opencode·gemini)와 API 모드 자체 CLI(`target.selfAgent`)는 `prepare`가 501로 거절하고 관문 파일 맵도 만들지 않는다. 옛 TS는 그대로 있다(지우지 않았다).
+5. 계정 폴더는 `HostBackendConfig.account_dir`(대상을 받는 함수)로 받는다. `TerminalTarget`(T1)에는 `accountDir`가 없고, T1 파일을 고치지 않으려고 설정으로 뺐다.
+6. `$HOME`을 모르면 기본 계정 폴더의 상태 줄은 건너뛴다(Node는 `os.homedir()`가 passwd로 대신한다). 상태 줄을 이어 부르지 못할 뿐이다.
+7. `path.join`처럼 경로를 정규화하지 않는다(`Path::join`). 부르는 쪽이 `canonicalize`한 관문 폴더를 주므로 같다(`prepare_gateway_dir`가 돌려준 경로). 정규화되지 않은 경로를 직접 주는 경우는 비교하지 않았다.
+
+### 시험(재어 본 것, 2026-12-02, macOS, 한 번 잰 값)
+- `engine_terminal_host` 36개 통과: 파일 맵(이름·순서·권한·바이트)·관문 폴더 나무(`host-terminal-gateway-tree.json`)·PTY 띄우기 33개·상태 줄 18개(진짜 TS 벡터, #1597 뒤에 다시 뽑음), CLI 찾기, FIFO·상한·링크, 403·실험 CLI 거절·준비·기억 맵·지우기, `reachable`(진짜 node로 훅 스크립트 `ping`, 임의 포트의 루프백 가짜 관문), 열기(진짜 PTY에 가짜 claude 스크립트: 인자 순서·계정·비밀 차단·작업 폴더).
+- 새 벡터 생성기: `tests/vectors/gen-terminal-host-vectors.ts`(진짜 `openHostTerminal`에 가짜 PTY 띄우기를, 진짜 `userStatusLineCommand`를 끼워 값을 뽑는다. 손으로 쓰지 않았다).
+- **고치기 전 실패**(보안 검토 지적 둘, 2026-12-02): `작업_폴더의_상태_줄은_이어_부르지_않는다`가 `left: Some("agent-local") right: None`, `reachable은_확인한_바이트를…`가 `확인하지 않은 바이트가 실행됐다`로 실패했다.
+- **고치기 전 실패**: 모듈이 없는 상태에서 `unresolved import bstudio_server::engine::terminal_host`·`bstudio_session::terminal::host_files`(E0432), `cannot find terminal_host in engine`(E0433)로 컴파일되지 않았다.
+- **변이 확인**(파일 복사본으로 바꾸고 되돌림, `git stash` 안 씀, 모두 `diff`로 복원 확인):
+
+| 되돌린 것 | 잡은 시험 |
+|---|---|
+| `reachable`의 쓴 그대로 확인 | `reachable은_훅_스크립트가_고쳐_쓰였으면…` |
+| 403 | `이_컴퓨터_방식이_아닌_서버는_403으로…` |
+| 상태 줄의 `O_NONBLOCK` | `상태_줄_읽기는_fifo에서_멈추지_않는다`(10초 뒤 실패) |
+| 상태 줄 상한 둘(열 때 크기, 읽은 뒤 크기)을 함께 | `상태_줄_파일의_상한_경계는_1mib_그대로다` |
+| `command -v` 첫 줄 절대 경로 확인 | `command_v_출력은_첫_줄이_절대_경로일_때만_경로다` |
+| 지울 때 기억을 잊음 | `지우면_폴더와_기억이_모두…` |
+| 감싸개 권한·파일 권한 | `관문_파일_맵은_진짜_ts와…` |
+| 상태 줄의 훅 스크립트 이름 거름·빈 값 거름 | `상태_줄_읽기는_진짜_ts와_같다` |
+| 계정 이름 검사 | `pty_띄우기_값은_진짜_ts와…` |
+| 환경 합침 순서 둘(계정↔셸, 첫 요청↔셸) | `pty_띄우기_값은_진짜_ts와…` |
+| 열기에서 모델·작업 폴더 | `열기는_이어_붙일_대화와_모델…`·`열기는_관문_폴더의_감싸개로…` |
+| 기억 맵에 빈 `expected` | `준비는_…` 둘 |
+| `reachable`이 기억 없는 관문을 통과 | `reachable은_관문이_200이_아니거나…` |
+| `reachable`의 `current_dir`·확인한 본문 대신 디스크 스크립트 실행 | `reachable은_…ping이_닿을_때만…`·`reachable은_확인한_바이트를…` |
+| 기본 계정 폴더 읽기 | `상태_줄_읽기는_진짜_ts와_같다` |
+| 훅 스크립트 본문 한 줄 덧붙임 | TS `host-terminal-hook-script.test.ts`와 Rust `훅_스크립트는_한_곳의…` 둘 다 |
+
+상태 줄 상한의 두 검사는 서로 겹친다(하나만 지우면 다른 하나가 막아 시험이 통과한다). 둘 다 지우면 잡힌다.
+
+### 알려진 한계·돌리지 않은 것
+- **어디에도 잇지 않았다**: 관문 서버(T3)·감시(T4)·라우트(T5)가 없다. 이 모듈만으로는 터미널이 열리지 않는다. `ping`의 node와 훅 명령의 node는 설정이고, `--engine rust`가 쓸 값(PATH의 `node`인지 별도 설치인지)은 정하지 않았다(D6).
+- 진짜 `claude`·진짜 로그인·진짜 zsh/bash 시작 파일은 쓰지 않았다. 열기 시험은 `SHELL`이 `/bin/sh`인 갈래(fish 등과 같은 대체 명령)만 진짜 PTY로 돌렸다. zsh·bash 갈래는 실행 파일·인자·환경 값만 벡터로 견줬고 실제로 셸을 띄우지 않았다.
+- Linux에서는 돌리지 않았다(CI가 돌린다). 훅 `ping`은 `node`가 PATH에 있어야 한다.
+- **주소 파일은 여전히 디스크에서 읽는다**: 훅 스크립트가 옆의 `b-studio-gateway.json`을 읽는다. 확인 뒤에 그 파일을 바꾸는 것은 확인 뒤 언제든 할 수 있는 변조와 같아서 감시(T4)가 맡는다. 그 파일을 바꿔 `ping`을 다른 주소로 보내게 하면 `reachable`이 참이 될 수 있다.
+- TS 훅 스크립트 상수를 Rust 값으로 바꾸는 napi 경로는 만들지 않았다(위 결정 2).
+- `TerminalTarget`에 `accountDir`·`selfAgent`가 없어 설정(`account_dir`)으로 뺐다. T5가 대상에서 계정을 읽는 길이 정해지면 합친다.
+
 ## ADR-275 Rust 엔진이 세션마다 훅 서버·도구 서버(관문)를 띄우고 닫는 모듈을 어디에도 잇지 않고 옮기되, 처리기가 없거나 실패·패닉하면 요청 시작·쓰기 직전은 막는 답이고 나머지는 5xx이며 스스로 허용으로 답하는 길이 없다
 
 상태: 채택(#1594, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 터미널 조각 T3). 시험용 인자(`--engine rust`) 안에서도 **아무 라우트에도 잇지 않은 모듈**이라 동작이 바뀌지 않는다. 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 CLI·docker로 돌리지 않았다)

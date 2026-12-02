@@ -43,6 +43,7 @@ pub mod snapshot;
 pub mod stop_run;
 pub mod table;
 pub mod terminal_core;
+pub mod terminal_host;
 pub mod terminal_gateway;
 pub mod trust;
 pub mod trust_write;
