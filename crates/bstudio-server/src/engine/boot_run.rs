@@ -1,0 +1,689 @@
+//! 세션이 만든 샌드박스를 켠다(`ensureBooted`·`boot`·`finishBoot`, `apps/studio/lib/server/sessions.ts`, ⑤e-2, ADR-265, #1547). **어떤 라우트에도 잇지 않았다**(시험이 `EngineApp::ensure_booted`를 부른다).
+//!
+//! 컨테이너 일은 `sandbox_boot::boot_sandbox`(ADR-264)가 한다. 이 모듈은 그것을 **세션의 상태·이벤트·스냅샷·저장 파일**과 엮는다:
+//! 1. 켜기 전 거름(`screen_project`와 시크릿·끊긴 켜기 표시)을 **상태 코어를 건드리기 전에** 본다. 걸리면 "모름"이고 표·이벤트·저장 파일·docker가 모두 그대로다.
+//! 2. 상태 코어(`SessionState::request_boot`)가 갈린다: 이미 ready면 그대로, 중지·멈추는 중이면 409, 켜는 중이면 **같은 켜기의 끝을 기다린다**(켜기는 한 번만 돈다), 시작이면 켜기 작업을 띄운다.
+//! 3. 켜기 작업(따로 띄운 작업): notice → 상태 거울과 `status starting` → **`starting`을 저장 파일에 바로 쓴다** → `boot_sandbox` → 서비스 상태·부팅 네트워크를 이벤트와 스냅샷으로 거울 → `boot_finished` → `ready`/`failed`와 저장.
+//!
+//! 이 Future가 버려지면: 부른 쪽(`ensure_booted`)이 버려져도 켜기 작업은 따로 띄운 작업이라 끝까지 돌고 상태·저장을 마무리한다(`boot_sandbox`는 버려지면 그 `CreatedSandbox`로 다시 켜지 못한다).
+//! 패닉하면: 작업 안의 패닉(알림을 받는 쪽 포함)을 잡아 `failed`로 끝내고(`starting`에 남지 않는다), 기다리던 쪽도 같은 실패를 받는다. 어디까지 켰는지 모르는 샌드박스는 다시 켜지 않는다(모름).
+//! 종료 신호가 오면: `shutdown`이 취소 신호를 올리고 기다리지 않는다. 취소를 듣지 않는 docker 호출(#1545)이 멈춰 있어도 종료 정리는 끝난다.
+//!
+//! 막는 쪽/여는 쪽: 거름은 **여는 쪽(켜기를 허용)** 이라 모르는 입력은 닫는다(`Unsupported`). 켜기는 샌드박스를 내리지 않는다(실패해도 컨테이너는 남는다. 지우는 길은 뒤 조각).
+//! 하지 않는 것(다음 조각): ready 뒤 감시(로그 따라가기·사용량·파일), 평가 자산 맞추기, DB 저장, 멈추기·지우기·이어서 하기. 거름이 그런 프로젝트를 닫는다.
+//!
+//! 잠금 순서: `persist_lock`(저장 직렬화) → 세션 표(`locked(shared)`). 슬롯 잠금(`slot`)은 상태 코어의 잠금보다 먼저 잡는다. 표 잠금을 쥔 채 다른 잠금을 잡거나 기다리지 않는다.
+//! 값은 `Debug`로 찍어도 환경 값이 나오지 않는다(`LiveBoot`의 `Debug`는 이름과 상태만 찍고, `CreatedSandbox`는 환경의 이름만 찍는다).
+
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use bstudio_guard::compose_args::{compose_command_args, compose_logs_args};
+use bstudio_guard::docker_format::parse_log_line;
+use bstudio_guard::js_json::{self, object, JsObject, JsValue};
+use bstudio_guard::stray_processes::ScannedProcess;
+use bstudio_io::container_verify::Cancel;
+use bstudio_io::log_stream::run_command_log_stream;
+use bstudio_session::status::{BootOutcome, BootRequest as CoreRequest, Change, SessionState, SessionStatus};
+use bstudio_session::store::{session_file, write_file_atomic, TempName};
+use tokio::sync::watch;
+
+use super::cleanup::iso_now;
+use super::create_reads::{persisted_session_bytes_with, GitMemory, PersistedInput, ReadFailure, ServiceSelection};
+use super::create_run::CatchPanic;
+use super::sandbox_boot::{boot_sandbox, screen_project, BootError, BootEvent, BootOptions, BootRequest, ServicePhase};
+use super::sandbox_create::{CreatedSandbox, SandboxConfig};
+use super::serve::{locked, EngineApp, Shared, State};
+
+/// 켜기가 돌려주는 실패
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BootRunError {
+    /// Node와 같게 한다고 확신할 수 없다. 표·이벤트·저장 파일·docker는 그대로다
+    Unsupported(String),
+    /// Node가 이 상태와 글로 거절한다(`StudioError`). `platform`은 켜기 실패가 샌드박스·도커 쪽이었는가(`bootFailureErrors`, 켜기 실패일 때만 참일 수 있다)
+    Failed { status: u16, message: String, platform: bool },
+}
+
+const STOPPED_MESSAGE: &str = "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다";
+const NOTICE_TEXT: &str = "샌드박스를 켜는 중입니다 (처음이면 1분 안팎)";
+/// 실패 때 컨테이너에서 읽는 마지막 줄 수와 전체 시간 상한(`FAILURE_LOG_TAIL`·`FAILURE_LOG_TIMEOUT_MS`)
+const FAILURE_LOG_TAIL: &str = "100";
+const FAILURE_LOG_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn stopped() -> BootRunError {
+    BootRunError::Failed { status: 409, message: STOPPED_MESSAGE.to_owned(), platform: false }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+// ───────────────────────── 세션이 쥔 값 ─────────────────────────
+
+/// 켜기가 서비스마다 읽은 프로세스 기준선(`#recordProcessBaseline`). 읽지 못한 서비스(`None`)는 **옛 기준선을 지운다**: 남겨 두면 그 사이 생긴 프로세스가 아는 것으로 통과한다
+#[derive(Default)]
+pub struct Baselines {
+    inner: Mutex<Vec<(String, Vec<ScannedProcess>)>>,
+}
+
+impl Baselines {
+    pub fn record(&self, items: Vec<(String, Option<Vec<ScannedProcess>>)>) {
+        let mut inner = lock(&self.inner);
+        for (service, list) in items {
+            inner.retain(|(name, _)| *name != service);
+            if let Some(list) = list {
+                inner.push((service, list));
+            }
+        }
+    }
+
+    pub fn get(&self, service: &str) -> Option<Vec<ScannedProcess>> {
+        lock(&self.inner).iter().find(|(name, _)| name == service).map(|(_, list)| list.clone())
+    }
+
+    /// (서비스, 프로세스 수)
+    pub fn summary(&self) -> Vec<(String, usize)> {
+        lock(&self.inner).iter().map(|(name, list)| (name.clone(), list.len())).collect()
+    }
+}
+
+/// 저장 파일의 본문을 다시 만들 때 필요한, 만들 때 정해지고 바뀌지 않는 값
+pub struct PersistBase {
+    pub preview_token: String,
+    pub git: Option<GitMemory>,
+    pub source_dirty_files: usize,
+    /// 저장 파일이 있는 세션 상태 폴더(작업 복사본)
+    pub state_dir: String,
+}
+
+struct Slot {
+    /// 지금(또는 마지막) 켜기의 끝을 알리는 신호
+    current: Option<watch::Receiver<bool>>,
+    /// 마지막 실패가 플랫폼 쪽이었는가와 그 켜기의 세대. 세대가 지금과 같을 때만 읽는다
+    platform: Option<(u64, bool)>,
+}
+
+/// 이 프로세스가 만든 세션이 켜기에 쓰려고 쥔 값(Node의 `session.sandbox`·`session.project`·`session.serviceSelection`·`session.life`·`session.stop`). 만들기가 끝날 때 한 번 만들어
+/// 표의 항목(`Entry`)에 붙고, 세션이 표에서 빠질 때(지우기, 아직 옮기지 않았다) 사라진다. 시크릿 값은 쥐지 않는다(만들기가 시크릿 선언 프로젝트를 닫는다)
+pub struct LiveBoot {
+    sandbox_id: String,
+    provider: &'static str,
+    state: Arc<SessionState>,
+    project: JsValue,
+    selection: ServiceSelection,
+    /// 만들 때 시크릿 값을 받았는가(`created`는 켜는 동안 잠겨 있어 따로 쥔다)
+    has_secrets: bool,
+    created: tokio::sync::Mutex<CreatedSandbox>,
+    /// `session.stop`: 종료 신호가 올린다. 한 번 올라가면 이 세션의 켜기는 모두 조용히 끝난다
+    cancel: Cancel,
+    persist: PersistBase,
+    /// 저장 파일 쓰기를 차례로 잇는다(켜기 작업의 저장과 종료의 동기 저장이 같은 임시 파일을 쓰지 않게)
+    persist_lock: Mutex<()>,
+    slot: Mutex<Slot>,
+    baselines: Baselines,
+}
+
+impl std::fmt::Debug for LiveBoot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveBoot").field("sandbox_id", &self.sandbox_id).field("provider", &self.provider).field("status", &self.state.status()).finish()
+    }
+}
+
+/// 켜기 요청을 상태 코어에 낸 결과
+enum Plan {
+    Ready,
+    Stopped,
+    Wait(Option<watch::Receiver<bool>>),
+    Start { generation: u64, change: Option<Change>, done: watch::Sender<bool>, wait: watch::Receiver<bool> },
+}
+
+impl LiveBoot {
+    pub fn new(created: CreatedSandbox, project: JsValue, selection: ServiceSelection, state: Arc<SessionState>, persist: PersistBase) -> Self {
+        LiveBoot {
+            sandbox_id: created.id.clone(),
+            provider: created.provider,
+            has_secrets: created.has_secrets(),
+            state,
+            project,
+            selection,
+            created: tokio::sync::Mutex::new(created),
+            cancel: Cancel::default(),
+            persist,
+            persist_lock: Mutex::new(()),
+            slot: Mutex::new(Slot { current: None, platform: None }),
+            baselines: Baselines::default(),
+        }
+    }
+
+    pub fn baselines(&self) -> &Baselines {
+        &self.baselines
+    }
+
+    /// 종료 신호(`session.stop.abort()`): 켜는 중인 작업을 취소한다. 기다리지 않는다
+    pub(super) fn cancel(&self) {
+        self.cancel.cancel();
+    }
+
+    fn request(&self) -> BootRequest {
+        BootRequest { services: Some(self.selection.selected.clone()) }
+    }
+
+    /// 켜기 전 거름. **상태 코어를 건드리기 전에** 본다(걸리면 아무것도 바뀌지 않는다). 거름이 보는 프로젝트와 켜기 모듈이 쓰는 프로젝트는 같은 값이다(`self.project`)
+    fn screen(&self) -> Result<(), BootRunError> {
+        if let Err(reasons) = screen_project(&self.project, &self.request()) {
+            return Err(BootRunError::Unsupported(format!("이 프로젝트는 Rust 엔진이 아직 켜지 못합니다: {}", reasons.join("; "))));
+        }
+        if self.has_secrets {
+            return Err(BootRunError::Unsupported("이 프로젝트는 Rust 엔진이 아직 켜지 못합니다: 시크릿 값을 넣어 만든 샌드박스입니다".to_owned()));
+        }
+        // 켜는 중이면 `created`가 잠겨 있다(그 켜기는 `Wait`로 간다). 잠겨 있지 않은데 표시가 남았으면 앞선 켜기가 중간에 끊긴 것이다: 포트·마스크 상태를 알 수 없어 다시 켜지 않는다
+        if let Ok(created) = self.created.try_lock() {
+            if created.boot_in_flight() {
+                return Err(BootRunError::Unsupported("이 프로젝트는 Rust 엔진이 아직 켜지 못합니다: 앞선 켜기가 중간에 끊겨 포트·마스크 상태를 알 수 없습니다".to_owned()));
+            }
+        }
+        Ok(())
+    }
+
+    /// 상태 코어에 켜기를 요청한다(`life.requestBoot()`). 슬롯 잠금을 쥔 채 요청해 "시작"과 "그 켜기의 신호 등록"이 한 번에 된다(그 사이에 온 두 번째 호출이 신호를 못 찾지 않게)
+    fn plan(&self) -> Plan {
+        let mut slot = lock(&self.slot);
+        match self.state.request_boot() {
+            CoreRequest::Ready => Plan::Ready,
+            CoreRequest::Stopped => Plan::Stopped,
+            CoreRequest::Wait => Plan::Wait(slot.current.clone()),
+            CoreRequest::Start { generation, change } => {
+                let (done, wait) = watch::channel(false);
+                slot.current = Some(wait.clone());
+                // 새 켜기다: 앞선 켜기의 플랫폼 실패 표시는 이 켜기에 적용되지 않는다
+                slot.platform = None;
+                Plan::Start { generation, change, done, wait }
+            }
+        }
+    }
+
+    fn set_platform(&self, generation: u64, platform: bool) {
+        lock(&self.slot).platform = Some((generation, platform));
+    }
+
+    fn platform_of(&self, generation: u64) -> bool {
+        lock(&self.slot).platform.is_some_and(|(at, platform)| at == generation && platform)
+    }
+
+    /// 지금 상태를 저장 파일에 쓴다(`persistState` + `writeSession`). 쓰기는 차례로 이어지고, 쓸 바이트는 **쓰기를 시작할 때** 만든다(같은 시점의 스냅샷과 기록)
+    pub(super) fn persist_now(&self, shared: &Shared, id: &str, name: TempName) -> Result<(), String> {
+        let _turn = lock(&self.persist_lock);
+        let bytes = {
+            let table = locked(shared);
+            let entry = table.get(id).ok_or("표에 세션이 없습니다")?;
+            let saved_at = match entry.updated_at() {
+                Some(JsValue::Str(text)) => text.clone(),
+                _ => return Err("저장 시각을 읽지 못했습니다".to_owned()),
+            };
+            let input = PersistedInput {
+                snapshot: entry.snapshot(),
+                saved_at: &saved_at,
+                pid: std::process::id(),
+                source_dirty_files: self.persist.source_dirty_files,
+                sandbox_id: &self.sandbox_id,
+                provider: self.provider,
+                preview_token: &self.persist.preview_token,
+                git: self.persist.git.as_ref(),
+            };
+            persisted_session_bytes_with(&input, entry.record()).map_err(|failure| match failure {
+                ReadFailure::Unknown(reason) => reason,
+                ReadFailure::Failed { message, .. } => message,
+            })?
+        };
+        write_file_atomic(&session_file(Path::new(&self.persist.state_dir)), &bytes, None, name)
+    }
+}
+
+// ───────────────────────── 켜기 작업 ─────────────────────────
+
+/// 어떤 끝이든(정상·패닉·작업이 버려짐) 기다리는 쪽을 깨운다
+struct DoneGuard(watch::Sender<bool>);
+
+impl Drop for DoneGuard {
+    fn drop(&mut self) {
+        self.0.send_replace(true);
+    }
+}
+
+struct Run {
+    shared: Shared,
+    id: String,
+    boot: Arc<LiveBoot>,
+    config: SandboxConfig,
+    options: BootOptions,
+    generation: u64,
+    /// 상태 코어에 끝을 알렸는가(패닉 껍데기가 두 번 알리지 않게)
+    finished: AtomicBool,
+    /// 시험용: 첫 알림에서 패닉한다
+    panic_on_first_event: bool,
+    first_event: AtomicBool,
+}
+
+impl Run {
+    fn emit(&self, event: &JsValue, at: String) {
+        let mut table = locked(&self.shared);
+        if let Some(entry) = table.entry_mut(&self.id) {
+            // Node는 기록에 쌓지 못해도 구독자에게 그대로 전달한다. 이 엔진은 기록에 쌓지 못한 사실을 로그에 남긴다
+            if let Err(reason) = entry.emit_event(event, at) {
+                eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
+            }
+        }
+    }
+
+    fn emit_now(&self, pairs: Vec<(&str, Option<JsValue>)>) {
+        self.emit(&object(pairs), iso_now());
+    }
+
+    /// `applyStatus`: 상태가 바뀐 것을 스냅샷에 옮기고 `status` 이벤트를 낸다(`ready`가 돼도 감시는 켜지 않는다. 뒤 조각)
+    fn apply_status(&self, change: &Change) {
+        let mut table = locked(&self.shared);
+        let Some(entry) = table.entry_mut(&self.id) else { return };
+        if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
+            snapshot.set("status", JsValue::str(change.status.as_str()));
+            match &change.error {
+                Some(error) => snapshot.set("error", JsValue::str(error.clone())),
+                None => snapshot.remove("error"),
+            }
+        }
+        let event = object(vec![("type", Some(JsValue::str("status"))), ("status", Some(JsValue::str(change.status.as_str()))), ("error", change.error.clone().map(JsValue::Str))]);
+        if let Err(reason) = entry.emit_event(&event, iso_now()) {
+            eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
+        }
+    }
+
+    /// `onServiceStatus`
+    fn on_service_status(&self, service_name: &str, phase: ServicePhase) {
+        let mut table = locked(&self.shared);
+        let Some(entry) = table.entry_mut(&self.id) else { return };
+        let Some(service) = service_mut(entry.snapshot_mut(), service_name) else { return };
+        match phase {
+            ServicePhase::Starting => {
+                service.set("state", JsValue::str("starting"));
+                service.remove("detail");
+            }
+            ServicePhase::Probing { probe_json } => {
+                let detail = probe_detail(&probe_json);
+                // 같은 결과가 반복되므로 바뀔 때만 알린다
+                if service.get("state").and_then(JsValue::as_str) == Some("probing") && service.get("detail").and_then(JsValue::as_str) == Some(detail.as_str()) {
+                    return;
+                }
+                service.set("state", JsValue::str("probing"));
+                service.set("detail", JsValue::Str(detail));
+            }
+            ServicePhase::Ready { url, .. } => {
+                service.set("state", JsValue::str("ready"));
+                service.set("url", JsValue::Str(url));
+                // 미리보기 주소는 미리보기 관문을 켠 서버에만 있다(그 서버의 세션은 만들기가 닫는다)
+                service.remove("previewUrl");
+                service.remove("detail");
+            }
+            ServicePhase::Failed { reason } => {
+                service.set("state", JsValue::str("failed"));
+                service.set("detail", JsValue::Str(reason));
+            }
+            ServicePhase::Off => {
+                service.set("state", JsValue::str("off"));
+                service.remove("url");
+                service.remove("previewUrl");
+                service.remove("detail");
+            }
+        }
+        let event = object(vec![
+            ("type", Some(JsValue::str("service"))),
+            ("service", Some(JsValue::str(service_name))),
+            ("state", service.get("state").cloned()),
+            ("url", service.get("url").cloned()),
+            ("previewUrl", service.get("previewUrl").cloned()),
+            ("detail", service.get("detail").cloned()),
+        ]);
+        if let Err(reason) = entry.emit_event(&event, iso_now()) {
+            eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
+        }
+    }
+
+    /// `boot`의 알림 콜백(`onStatus`·`onTransientRetry`·`onBootNetwork`)
+    fn on_event(&self, event: BootEvent) {
+        if self.panic_on_first_event && !self.first_event.swap(true, Ordering::SeqCst) {
+            panic!("시험이 시킨 패닉: 켜기");
+        }
+        match event {
+            BootEvent::Status { service, phase } => self.on_service_status(&service, phase),
+            BootEvent::TransientRetry { service, reason } => {
+                let text = format!("[b-studio] {service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: {reason}");
+                self.emit_now(vec![("type", Some(JsValue::str("log"))), ("service", Some(JsValue::str(service))), ("text", Some(JsValue::Str(text))), ("at", Some(JsValue::Str(iso_now())))]);
+            }
+            BootEvent::BootNetwork { json } => {
+                // 읽을 수 없는 값은 Node에서도 일어나지 않는다(켜기 모듈이 만든 값). 알림을 받는 쪽의 오류는 삼킨다(켜기 모듈이 같게 한다)
+                let Ok(network) = js_json::parse(&json) else { return };
+                {
+                    let mut table = locked(&self.shared);
+                    if let Some(entry) = table.entry_mut(&self.id) {
+                        if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
+                            snapshot.set("bootNetwork", network.clone());
+                        }
+                    }
+                }
+                self.emit_now(vec![("type", Some(JsValue::str("boot_network"))), ("at", Some(JsValue::Str(iso_now()))), ("network", Some(network))]);
+            }
+        }
+    }
+
+    async fn persist(&self) -> Result<(), String> {
+        let (boot, shared, id) = (self.boot.clone(), self.shared.clone(), self.id.clone());
+        tokio::task::spawn_blocking(move || boot.persist_now(&shared, &id, TempName::Random)).await.map_err(|error| format!("저장 작업이 중단됐습니다: {error}"))?
+    }
+
+    /// `finishBoot`: 켜기가 끝났다고 코어에 알리고, 상태가 바뀌었을 때만(늦은 결과가 아닐 때만) 거울에 옮기고 저장한다
+    async fn finish(&self, outcome: BootOutcome) {
+        let change = self.boot.state.boot_finished(self.generation, outcome);
+        self.finished.store(true, Ordering::SeqCst);
+        let Some(change) = change else { return };
+        self.apply_status(&change);
+        // Node는 저장을 예약하고 실패해도 세션을 계속한다. 이 엔진도 상태를 되돌리지 않는다(켜진 샌드박스는 그대로). 실패는 서버 로그에 남긴다
+        if let Err(reason) = self.persist().await {
+            eprintln!("[b-studio] 켜기가 끝난 상태({})를 저장하지 못했습니다 {}: {reason}", change.status.as_str(), self.id);
+        }
+    }
+
+    fn silent(&self) -> bool {
+        // `signal.aborted || !session.life.live(generation)`
+        self.boot.cancel.is_cancelled() || !self.boot.state.live(self.generation)
+    }
+
+    /// `boot` 본체. 켜기 시작 알림 → 저장 → 컨테이너 켜기 → 끝 알림
+    async fn go(&self, change: Option<Change>) {
+        // `ensureBooted`의 순서: notice → 상태 거울(`starting`)
+        self.emit_now(vec![("type", Some(JsValue::str("notice"))), ("text", Some(JsValue::str(NOTICE_TEXT))), ("at", Some(JsValue::Str(iso_now())))]);
+        if let Some(change) = change {
+            self.apply_status(&change);
+        }
+        // `starting`을 저장 파일에 바로 쓴다: Node는 500ms 모았다 써서 그 사이 프로세스가 죽으면 복구가 컨테이너를 치우지 않는 틈이 있다.
+        // 쓰지 못하면 켜지 않는다(저장 파일이 idle로 남은 채 컨테이너가 뜨는 상태를 만들지 않는다). 실패로 끝내고 docker는 한 번도 부르지 않는다
+        if let Err(reason) = self.persist().await {
+            eprintln!("[b-studio] 세션 {}의 시작 상태를 저장하지 못해 샌드박스를 켜지 않습니다: {reason}", self.id);
+            self.boot.set_platform(self.generation, false);
+            self.finish(BootOutcome::Failed(format!("세션 저장 파일을 쓰지 못해 샌드박스를 켜지 않았습니다: {reason}"))).await;
+            return;
+        }
+        let mut created = self.boot.created.lock().await;
+        let sink = |event: BootEvent| self.on_event(event);
+        let outcome = boot_sandbox(&self.config, &mut created, &self.boot.project, &self.boot.request(), &self.options, &self.boot.cancel, &sink).await;
+        match outcome {
+            Ok(success) => {
+                // 기준선은 샌드박스의 것이라 이 켜기가 늦은 결과여도 기록한다(읽지 못한 서비스는 옛 것을 지운다)
+                self.boot.baselines.record(success.baselines);
+                // 켜지는 사이에 종료 신호가 왔거나 세대가 지났으면 나머지는 하지 않는다(결과를 알려도 코어가 무시한다)
+                if self.silent() {
+                    return;
+                }
+                // 평가 자산 맞추기·DB 저장은 하지 않는다: 거름이 그런 프로젝트를 닫는다
+                self.finish(BootOutcome::Ready).await;
+            }
+            Err(error) => {
+                if self.silent() {
+                    return;
+                }
+                // 실패를 알리기 전에 컨테이너의 마지막 줄을 실행 탭 로그에 남긴다(`captureFailureLogs`)
+                self.capture_failure_logs(&created).await;
+                drop(created);
+                self.fail(error).await;
+            }
+        }
+    }
+
+    async fn fail(&self, error: BootError) {
+        // `session.bootPlatformFailure = error instanceof SandboxError && error.platform`
+        self.boot.set_platform(self.generation, error.platform);
+        self.finish(BootOutcome::Failed(error.message)).await;
+    }
+
+    /// `captureFailureLogs`: 서비스마다 마지막 100줄을 한 번 읽어(따라가지 않는다) 로그에 더한다. 못 읽어도 실패 알림은 그대로 간다. 전체 10초, 종료 신호가 오면 멈춘다.
+    /// Node와 다른 것: 시각 글을 읽지 못하면(`YYYY-MM-DDTHH:MM:SS(.sss)Z`가 아니면) 거기서 멈춘다(Node는 `Date`가 읽을 수 있는 다른 모양도 받는다). 시크릿이 없다고 확인한 샌드박스라 가리지 않는다
+    async fn capture_failure_logs(&self, created: &CreatedSandbox) {
+        let seen: std::collections::HashSet<String> = {
+            let table = locked(&self.shared);
+            table
+                .get(&self.id)
+                .map(|entry| {
+                    entry
+                        .record()
+                        .logs()
+                        .iter()
+                        .filter_map(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+                        .filter(|event| event["type"] == "log")
+                        .map(|event| format!("{} {} {}", event["service"].as_str().unwrap_or(""), event["at"].as_str().unwrap_or(""), event["text"].as_str().unwrap_or("")))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let compose = created.compose_ref(self.config.docker_bin());
+        let args = compose_command_args(&created.id, &compose.project_root, &compose.compose_path, &created.override_path, &compose_logs_args(&[], false, FAILURE_LOG_TAIL));
+        let (mut stream, pump) = run_command_log_stream(&compose.docker_bin, &args, compose.env.as_deref(), None);
+        let read = async {
+            while let Some(raw) = stream.next_line().await {
+                let Some(line) = parse_log_line(&raw) else { continue };
+                let (Some(service), Some(text)) = (line.prop("service").and_then(JsValue::as_str), line.prop("text").and_then(JsValue::as_str)) else { continue };
+                let at = match line.prop("at") {
+                    Some(JsValue::Str(at)) => match log_time_iso(at) {
+                        Some(at) => at,
+                        None => return,
+                    },
+                    _ => iso_now(),
+                };
+                if self.boot.cancel.is_cancelled() {
+                    return;
+                }
+                if seen.contains(&format!("{service} {at} {text}")) {
+                    continue;
+                }
+                self.emit_now(vec![("type", Some(JsValue::str("log"))), ("service", Some(JsValue::str(service))), ("text", Some(JsValue::str(text))), ("at", Some(JsValue::Str(at)))]);
+            }
+        };
+        // 시간이 다 되거나 취소되면 두 Future를 버린다(자식 프로세스는 버려질 때 죽는다)
+        tokio::select! {
+            _ = tokio::time::timeout(FAILURE_LOG_TIMEOUT, async { tokio::join!(pump, read) }) => {}
+            _ = self.boot.cancel.cancelled() => {}
+        }
+    }
+
+    /// 패닉했다: 어디까지 켰는지 모르므로 `failed`로 끝낸다(`starting`에 남지 않게). 샌드박스는 내리지 않는다
+    async fn fail_after_panic(&self) {
+        eprintln!("[b-studio] 세션 {}의 켜기 작업이 비정상으로 끝났습니다(패닉)", self.id);
+        if self.finished.load(Ordering::SeqCst) {
+            return;
+        }
+        self.boot.set_platform(self.generation, false);
+        self.finish(BootOutcome::Failed("샌드박스를 켜는 중 서버 내부 오류가 났습니다(서버 로그)".to_owned())).await;
+    }
+}
+
+/// 켜기 작업 하나. 패닉도 실패로 끝낸다. 끝나면 기다리는 쪽을 깨운다
+async fn run(ctx: Arc<Run>, change: Option<Change>, done: watch::Sender<bool>) {
+    let _guard = DoneGuard(done);
+    if CatchPanic::new(ctx.go(change)).await.is_err() {
+        // 껍데기 안의 정리도 패닉하면 더 할 수 있는 것이 없다(기다리는 쪽은 `DoneGuard`가 깨운다)
+        let _ = CatchPanic::new(ctx.fail_after_panic()).await;
+    }
+}
+
+// ───────────────────────── 입구 ─────────────────────────
+
+impl EngineApp {
+    /// `ensureBooted(session)`: 샌드박스를 켠다. 동시에 여러 번 불려도 한 번만 켜고, 이미 켜져 있으면 그냥 돌아오고, 중지된 세션이면 409로 거절한다.
+    /// 거름에 걸리면 아무것도 바꾸지 않고 `Unsupported`다. 부른 Future가 버려져도 켜기는 끝까지 돈다
+    pub async fn ensure_booted(self: &Arc<Self>, session_id: &str) -> Result<(), BootRunError> {
+        let state = self.state().await;
+        let shared = match &*state {
+            State::Ready(shared) => shared.clone(),
+            State::Refused(reason) => return Err(BootRunError::Unsupported(reason.clone())),
+        };
+        let found = {
+            let table = locked(&shared);
+            table.get(session_id).map(|entry| (entry.live_boot(), entry.home().is_some()))
+        };
+        let Some((boot, archived)) = found else { return Err(BootRunError::Failed { status: 404, message: "세션을 찾을 수 없습니다".to_owned(), platform: false }) };
+        let Some(boot) = boot else {
+            // `requireSession`: 보관 세션은 409. 이 엔진이 만들지 않은 살아 있는 세션은 켜는 값이 없어 모른다
+            return Err(if archived { stopped() } else { BootRunError::Unsupported("이 엔진이 만든 세션이 아니라 켜는 값이 없습니다".to_owned()) });
+        };
+        let config = self.sandbox_config().map_err(|reason| BootRunError::Unsupported(format!("샌드박스 설정을 Node와 같게 읽지 못했습니다: {reason}")))?;
+        boot.screen()?;
+        let wait = match boot.plan() {
+            Plan::Ready => return Ok(()),
+            Plan::Stopped => return Err(stopped()),
+            Plan::Wait(wait) => wait,
+            Plan::Start { generation, change, done, wait } => {
+                // 상태 코어가 시작을 돌려준 뒤에는 await 없이 작업을 띄운다: 이 Future가 여기서 버려져도 켜기는 시작된 채로 남지 않고 끝까지 돈다
+                let ctx = Arc::new(Run {
+                    shared: shared.clone(),
+                    id: session_id.to_owned(),
+                    boot: boot.clone(),
+                    config,
+                    options: self.boot_options().clone(),
+                    generation,
+                    finished: AtomicBool::new(false),
+                    panic_on_first_event: self.boot_panic(),
+                    first_event: AtomicBool::new(false),
+                });
+                tokio::spawn(run(ctx, change, done));
+                Some(wait)
+            }
+        };
+        if let Some(mut wait) = wait {
+            // 보내는 쪽이 사라져도(작업이 버려졌어도) 끝으로 읽는다: `DoneGuard`가 먼저 알린다
+            let _ = wait.wait_for(|done| *done).await;
+        }
+        // 기다리는 사이에 멈추기가 시작됐으면 켜지 못한 것이 아니라 멈춘 세션이다
+        if boot.state.stopping() || boot.state.status() == SessionStatus::Stopped {
+            return Err(stopped());
+        }
+        if boot.state.status() != SessionStatus::Ready {
+            let reason = {
+                let table = locked(&shared);
+                table.get(session_id).and_then(|entry| entry.snapshot().prop("error").and_then(JsValue::as_str).map(str::to_owned))
+            };
+            // 켜기가 실패한 상태일 때만 플랫폼 표시를 읽는다: 켜는 중이거나 늦은 결과로 상태가 바뀌지 않았다면 남은 표시는 앞선 켜기의 것일 수 있다
+            let platform = boot.state.status() == SessionStatus::Failed && boot.platform_of(boot.state.generation());
+            return Err(BootRunError::Failed { status: 502, message: format!("샌드박스를 켜지 못했습니다: {}", reason.unwrap_or_else(|| "알 수 없는 이유".to_owned())), platform });
+        }
+        Ok(())
+    }
+
+    /// 시험용: 상태 코어가 보는 세션 상태(스냅샷 거울이 아니다). 거름이 코어를 건드리기 전에 걸렸는지 본다
+    pub fn boot_core_status(&self, session_id: &str) -> Option<&'static str> {
+        let shared = self.table()?;
+        let table = locked(&shared);
+        Some(table.get(session_id)?.live_boot()?.state.status().as_str())
+    }
+
+    /// 시험용: 세션이 쥔 프로세스 기준선(서비스 이름, 프로세스 수). 세션이 없거나 이 엔진이 만든 세션이 아니면 `None`
+    pub fn boot_baselines(&self, session_id: &str) -> Option<Vec<(String, usize)>> {
+        let shared = self.table()?;
+        let table = locked(&shared);
+        Some(table.get(session_id)?.live_boot()?.baselines().summary())
+    }
+}
+
+// ───────────────────────── 스냅샷 거울의 도우미 ─────────────────────────
+
+fn service_mut<'a>(snapshot: &'a mut JsValue, name: &str) -> Option<&'a mut JsObject> {
+    let JsValue::Obj(snapshot) = snapshot else { return None };
+    let Some(JsValue::Arr(services)) = snapshot.get_mut("services") else { return None };
+    services.iter_mut().find_map(|service| match service {
+        JsValue::Obj(object) if object.get("name").and_then(JsValue::as_str) == Some(name) => Some(object),
+        _ => None,
+    })
+}
+
+/// `event.probe.error ?? `HTTP ${event.probe.status}``
+fn probe_detail(probe_json: &str) -> String {
+    let probe: serde_json::Value = serde_json::from_str(probe_json).unwrap_or(serde_json::Value::Null);
+    if let Some(error) = probe.get("error").and_then(serde_json::Value::as_str) {
+        return error.to_owned();
+    }
+    match probe.get("status") {
+        Some(serde_json::Value::Number(number)) => match number.as_i64() {
+            Some(whole) => format!("HTTP {whole}"),
+            None => format!("HTTP {}", number.as_f64().unwrap_or(f64::NAN)),
+        },
+        _ => "HTTP undefined".to_owned(),
+    }
+}
+
+/// 컴포즈 로그의 시각 글을 `Date.toISOString()` 모양(밀리초 3자리, `Z`)으로. 이 모양이 아니면 `None`
+fn log_time_iso(at: &str) -> Option<String> {
+    let body = at.strip_suffix('Z')?;
+    let (head, fraction) = match body.split_once('.') {
+        Some((head, fraction)) => (head, Some(fraction)),
+        None => (body, None),
+    };
+    let bytes = head.as_bytes();
+    let shape = bytes.len() == 19
+        && bytes.iter().enumerate().all(|(i, b)| match i {
+            4 | 7 => *b == b'-',
+            10 => *b == b'T',
+            13 | 16 => *b == b':',
+            _ => b.is_ascii_digit(),
+        });
+    if !shape {
+        return None;
+    }
+    let number = |from: usize, to: usize| head[from..to].parse::<u32>().ok();
+    let (month, day, hour, minute, second) = (number(5, 7)?, number(8, 10)?, number(11, 13)?, number(14, 16)?, number(17, 19)?);
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 || second > 59 {
+        return None;
+    }
+    let millis = match fraction {
+        None => "000".to_owned(),
+        Some(digits) if (1..=3).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit()) => format!("{digits:0<3}"),
+        Some(_) => return None,
+    };
+    Some(format!("{head}.{millis}Z"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn process(pid: f64) -> ScannedProcess {
+        ScannedProcess { pid, start: "1".to_owned(), command: "sleep".to_owned() }
+    }
+
+    #[test]
+    fn 기준선은_읽지_못한_서비스의_옛_것을_지운다() {
+        let baselines = Baselines::default();
+        baselines.record(vec![("web".to_owned(), Some(vec![process(1.0), process(2.0)])), ("api".to_owned(), Some(vec![process(3.0)]))]);
+        assert_eq!(baselines.summary(), vec![("web".to_owned(), 2), ("api".to_owned(), 1)]);
+        // 다시 켠 뒤 web은 읽지 못했다: 옛 기준선이 남으면 그 사이 생긴 프로세스가 아는 것으로 통과한다
+        baselines.record(vec![("web".to_owned(), None), ("api".to_owned(), Some(vec![process(4.0), process(5.0), process(6.0)]))]);
+        assert!(baselines.get("web").is_none());
+        assert_eq!(baselines.get("api").map(|list| list.len()), Some(3));
+        // 이번에 고르지 않은 서비스(목록에 없음)는 건드리지 않는다
+        baselines.record(vec![]);
+        assert_eq!(baselines.summary(), vec![("api".to_owned(), 3)]);
+    }
+
+    #[test]
+    fn 로그_시각은_toisostring_모양으로_맞춘다() {
+        assert_eq!(log_time_iso("2026-09-10T11:48:35.123Z").as_deref(), Some("2026-09-10T11:48:35.123Z"));
+        assert_eq!(log_time_iso("2026-09-10T11:48:35Z").as_deref(), Some("2026-09-10T11:48:35.000Z"));
+        assert_eq!(log_time_iso("2026-09-10T11:48:35.5Z").as_deref(), Some("2026-09-10T11:48:35.500Z"));
+        for bad in ["2026-09-10 11:48:35Z", "2026-13-10T11:48:35Z", "2026-09-10T11:48:35+09:00", "2026-09-10T11:48:35.1234Z", "x", ""] {
+            assert!(log_time_iso(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn 확인_결과의_자세한_글은_error를_먼저_쓰고_없으면_상태_코드다() {
+        assert_eq!(probe_detail(r#"{"ok":false,"error":"연결 거부","status":500}"#), "연결 거부");
+        assert_eq!(probe_detail(r#"{"ok":true,"status":200}"#), "HTTP 200");
+        assert_eq!(probe_detail(r#"{"ok":false}"#), "HTTP undefined");
+    }
+}

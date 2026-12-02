@@ -22,14 +22,16 @@ use axum::http::header::{HeaderMap, CACHE_CONTROL, CONNECTION, CONTENT_TYPE};
 use axum::http::{HeaderName, HeaderValue, Method, Uri};
 use axum::response::Response;
 use bstudio_session::registry::Registry;
+use bstudio_session::store::TempName;
 use hyper::body::{Body as HttpBody, Bytes, Frame};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::sync::OnceCell;
 use tokio::time::{interval_at, Instant, Interval, MissedTickBehavior};
 
 use super::cleanup::{self, CleanupConfig};
+use super::sandbox_boot::BootOptions;
 use super::sandbox_create::{process_env, SandboxConfig};
-use super::shutdown::{Shutdown, ShutdownSession};
+use super::shutdown::{shutdown_cleanup, Shutdown, ShutdownSession};
 use super::{create, mutate};
 use super::{to_json, Cleanup, Engine, ListQuery, RecoverEnv, ReplayError, SkipReason};
 use crate::auth::{self, Env};
@@ -86,6 +88,10 @@ pub struct EngineApp {
     session_ids: Mutex<VecDeque<String>>,
     /// 시험용: 이 이름의 만들기 단계에서 패닉한다
     step_panic: Option<&'static str>,
+    /// 켜기의 시간·간격(Node의 기본값. 시험이 줄인다)
+    boot_options: BootOptions,
+    /// 시험용: 켜는 도중(첫 서비스 알림을 받을 때) 패닉한다
+    boot_panic: bool,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -220,6 +226,8 @@ impl EngineApp {
             shutdown: Shutdown::new(),
             session_ids: Mutex::new(VecDeque::new()),
             step_panic: None,
+            boot_options: BootOptions::default(),
+            boot_panic: false,
         }
     }
 
@@ -257,6 +265,26 @@ impl EngineApp {
     pub fn with_step_panic(mut self, step: &'static str) -> Self {
         self.step_panic = Some(step);
         self
+    }
+
+    /// 시험용: 켜기의 시간·간격(준비 확인 간격 등)
+    pub fn with_boot_options(mut self, options: BootOptions) -> Self {
+        self.boot_options = options;
+        self
+    }
+
+    /// 시험용: 켜는 도중에 패닉하게 한다(요청이나 환경 변수로는 닿지 않는다)
+    pub fn with_boot_panic(mut self) -> Self {
+        self.boot_panic = true;
+        self
+    }
+
+    pub(super) fn boot_options(&self) -> &BootOptions {
+        &self.boot_options
+    }
+
+    pub(super) fn boot_panic(&self) -> bool {
+        self.boot_panic
     }
 
     pub(super) fn step_panic(&self) -> Option<&'static str> {
@@ -297,22 +325,38 @@ impl EngineApp {
         })
     }
 
-    /// 서버가 종료 신호를 받았을 때(`registerCleanup`): 이 프로세스가 만든 세션의 샌드박스를 치우는 명령을 띄운다(기다리지 않는다, ADR-263).
-    /// 세션 저장은 만들 때 끝났고 그 뒤 바뀐 것이 없어(바꾸는 라우트는 501이다) 저장 파일을 다시 쓰지 않는다.
+    /// 표(복구가 끝났고 읽을 수 있을 때만). 아직 한 번도 세션 요청이 없었거나 정리를 실행할 수 없는 폴더면 `None`
+    pub(super) fn table(&self) -> Option<Shared> {
+        match &**self.state.get()? {
+            State::Ready(shared) => Some(shared.clone()),
+            State::Refused(_) => None,
+        }
+    }
+
+    /// 서버가 종료 신호를 받았을 때(`registerCleanup`): 이 프로세스가 만든 세션마다 Node와 같은 순서로 한다(기다리지 않는다, ADR-263·265).
+    ///  1. 켜는 중인 작업을 취소한다(`session.stop.abort()`). 취소를 듣지 않는 docker 호출이 멈춰 있어도(#1545) 기다리지 않는다.
+    ///  2. 샌드박스를 치우는 명령을 띄운다(위 `shutdown_cleanup`).
+    ///  3. 지금 상태를 저장 파일에 **동기로** 쓴다(`flushSync(persistState)`). 상태를 `stopped`로 바꾸지 않는다: 켜는 중이었으면 `starting`이 남아 다음 시작의 복구가 컨테이너를 치운다.
     /// 한 번만 한다(두 번째 신호는 아무것도 하지 않는다). 아직 한 번도 세션을 만들지 않았으면 할 일이 없다
     pub fn shutdown(&self) {
-        let Some(state) = self.state.get() else { return };
-        let State::Ready(shared) = &**state else { return };
-        let sessions: Vec<ShutdownSession> = locked(shared)
-            .entries()
-            .filter_map(|entry| {
-                let meta = entry.live_meta()?;
-                let status = entry.view()?.status().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default();
-                Some(ShutdownSession { session_id: entry.id().to_owned(), sandbox_id: meta.sandbox_id.clone(), status })
-            })
-            .collect();
-        if sessions.is_empty() {
+        let Some(shared) = self.table() else { return };
+        let mut sessions: Vec<ShutdownSession> = Vec::new();
+        let mut boots: Vec<Option<std::sync::Arc<super::boot_run::LiveBoot>>> = Vec::new();
+        for entry in locked(&shared).entries() {
+            let Some(meta) = entry.live_meta() else { continue };
+            let status = entry.view().and_then(|view| view.status()).and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default();
+            sessions.push(ShutdownSession { session_id: entry.id().to_owned(), sandbox_id: meta.sandbox_id.clone(), status });
+            boots.push(meta.boot.clone());
+        }
+        if sessions.is_empty() || !self.shutdown.claim() {
             return;
+        }
+        for (session, boot) in sessions.iter().zip(&boots) {
+            if session.status != "stopped" {
+                if let Some(boot) = boot {
+                    boot.cancel();
+                }
+            }
         }
         let config = match self.sandbox_config() {
             Ok(config) => config,
@@ -321,9 +365,19 @@ impl EngineApp {
                 return;
             }
         };
-        let report = self.shutdown.run(&config, &sessions);
+        let report = shutdown_cleanup(&config, &sessions);
         for (id, reason) in &report.skipped {
             eprintln!("[b-studio] 종료할 때 세션을 정리하지 못했습니다 {id}: {reason}");
+        }
+        // Node는 정리 명령을 만들다 던진 세션은 저장하지 않는다(같은 `try`). 이 엔진은 띄우지 못한 세션도 저장하지 않는다
+        for (session, boot) in sessions.iter().zip(&boots) {
+            if session.status == "stopped" || report.skipped.iter().any(|(id, _)| *id == session.session_id) {
+                continue;
+            }
+            let Some(boot) = boot else { continue };
+            if let Err(reason) = boot.persist_now(&shared, &session.session_id, TempName::Exit) {
+                eprintln!("[b-studio] 종료할 때 세션을 정리하지 못했습니다 {}: {reason}", session.session_id);
+            }
         }
     }
 

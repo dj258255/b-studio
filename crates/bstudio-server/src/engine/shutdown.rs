@@ -68,9 +68,14 @@ impl Shutdown {
         Self::default()
     }
 
+    /// 이번이 첫 종료 신호인가(`cleaning`을 켠다). 첫 호출만 참이다
+    pub fn claim(&self) -> bool {
+        !self.done.swap(true, Ordering::SeqCst)
+    }
+
     /// 남은 세션의 샌드박스를 치우는 명령을 띄운다. 이미 한 번 불렸으면 아무것도 하지 않는다
     pub fn run(&self, config: &SandboxConfig, sessions: &[ShutdownSession]) -> ShutdownReport {
-        if self.done.swap(true, Ordering::SeqCst) {
+        if !self.claim() {
             return ShutdownReport::default();
         }
         shutdown_cleanup(config, sessions)
