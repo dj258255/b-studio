@@ -7,7 +7,6 @@
 //! 기계에 달린 값(임시 경로·포트·시각·샌드박스 id)은 기대값에 넣지 않는다.
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
@@ -88,8 +87,7 @@ impl World {
             std::fs::create_dir_all(dir).unwrap();
         }
         let docker = bin.join("docker");
-        std::fs::write(&docker, FAKE_DOCKER).unwrap();
-        std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        common::write_executable(&docker, FAKE_DOCKER);
         // 방금 쓴 스크립트를 실행하면 다른 스레드가 띄운 자식이 쓰기 fd를 쥔 채일 때 ETXTBSY가 날 수 있다. 실행될 때까지 기다린 뒤 흔적을 지운다
         for _ in 0..500 {
             match std::process::Command::new(&docker).arg("__probe__").env_clear().output() {
@@ -99,8 +97,7 @@ impl World {
             }
         }
         let claude = bin.join("claude");
-        std::fs::write(&claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\nexit 0\n").unwrap();
-        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+        common::write_executable(&claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\nexit 0\n");
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let http_port = listener.local_addr().unwrap().port();
         let http_status = Arc::new(AtomicU16::new(200));

@@ -3,7 +3,6 @@
 //! 사진(Node와 같은 답)은 `apps/studio/server/baseline/create-baseline.test.ts`가 맡고, 여기는 Node와 견줄 수 없는 것(성공 길의 501과 디스크·docker 불변, 큰 본문, 설정이 틀린 서버, 판정 순서의 짝)과 Rust 쪽 구조를 본다.
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -44,23 +43,13 @@ impl World {
         }
         let docker = bin.join("docker");
         // 부르면 기록을 남기고, `compose config`에는 마운트 없는 서비스 하나를 답하는 가짜(진짜 docker는 부르지 않는다)
-        std::fs::write(
-            &docker,
-            format!("#!/bin/sh\necho \"$@\" >> '{}/docker-calls.log'\ncase \"$*\" in *\" config --format json\"*) echo '{{\"name\":\"x\",\"services\":{{\"app\":{{}}}}}}';; esac\nexit 0\n", root.display()),
-        )
-        .unwrap();
-        std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        common::write_executable(&docker, &format!("#!/bin/sh\necho \"$@\" >> '{}/docker-calls.log'\ncase \"$*\" in *\" config --format json\"*) echo '{{\"name\":\"x\",\"services\":{{\"app\":{{}}}}}}';; esac\nexit 0\n", root.display()),);
         // 가짜 `claude`: 부르면 기록을 남기고 `auth status`에 로그인 여부를 답한다(`claude-logged-out` 파일이 있으면 로그인 안 됨). 진짜 claude는 부르지 않는다
         let claude = bin.join("claude");
-        std::fs::write(
-            &claude,
-            format!(
+        common::write_executable(&claude, &format!(
                 "#!/bin/sh\necho \"$(pwd -P) $@\" >> '{0}/claude-calls.log'\nif [ -f '{0}/claude-logged-out' ]; then echo '{{\"loggedIn\":false}}'; else echo '{{\"loggedIn\":true}}'; fi\nexit 0\n",
                 root.display()
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+            ));
         let world = World { _temp: temp, root, sessions, home, projects, docker };
         world.project(&world.projects.join("demo"));
         world
