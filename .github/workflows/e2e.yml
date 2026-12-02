@@ -14,7 +14,6 @@ on:
       # 터미널 방식 e2e가 쓰는 가짜 CLI(#1363)
       - apps/studio/server/baseline/fake-claude-agent.mjs
       - examples/orders/**
-      - templates/**
   schedule:
     # 매일 03:30 KST
     - cron: '30 18 * * *'

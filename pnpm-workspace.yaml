@@ -5,8 +5,6 @@ packages:
   # 앱은 자기 package.json으로 따로 설치한다(docs/phone-app.md). 통신 부분만 packages/phone-client로 작업 공간 안에서 시험한다
   - '!apps/mobile'
 
-# templates/ 는 사용자 프로젝트로 복사되는 원본이라 워크스페이스에 포함하지 않는다
-
 onlyBuiltDependencies:
   - esbuild
 

@@ -12,7 +12,6 @@
 coverage
 docs
 examples
-templates
 # CLI는 워크스페이스 목록이 잠금 파일과 맞도록 package.json만 보낸다
 apps/cli/*
 !apps/cli/package.json
