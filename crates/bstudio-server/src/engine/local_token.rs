@@ -30,7 +30,7 @@ pub fn create(env: &Env) -> Result<PathBuf, String> {
 }
 
 /// OS에서 받은 난수 `bytes`개의 소문자 16진수. 받지 못하면 오류(다른 값으로 대신하지 않는다)
-fn random_hex(bytes: usize) -> Result<String, String> {
+pub(crate) fn random_hex(bytes: usize) -> Result<String, String> {
     let mut buffer = vec![0u8; bytes];
     // getentropy는 한 번에 256바이트까지다. 여기는 32와 8바이트만 받는다
     let result = unsafe { libc::getentropy(buffer.as_mut_ptr().cast(), buffer.len()) };
