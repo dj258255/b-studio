@@ -15,7 +15,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Backend, BenchVerify, ContractsSource, EscalationChoice, PlanExecuteChoice, RateLimitPolicy } from './backends';
+import type { Backend, BenchVerify, ContractsSource, RateLimitPolicy } from './backends';
 import type { Args } from './args';
 import { handoffChoiceOf, handoffTestFor, unknownHandoff, type HandoffChoice } from './handoff';
 import { runPool } from './pool';
@@ -83,18 +83,10 @@ export function serializeArgv(args: Omit<Args, 'concurrency' | 'childConcurrency
   if (args.freeOnly) argv.push('--free-only');
   if (args.onRateLimit) argv.push('--on-rate-limit', args.onRateLimit);
   if (args.rateLimitWaitMinutes !== undefined) argv.push('--rate-limit-wait-minutes', String(args.rateLimitWaitMinutes));
-  if (args.contextClearing) argv.push('--context-clearing', args.contextClearing);
   if (args.topology) argv.push('--topology', args.topology);
   if (args.contracts) argv.push('--contracts', args.contracts);
-  if (args.escalateTo) argv.push('--escalate-to', args.escalateTo);
-  if (args.escalateAfter !== undefined) argv.push('--escalate-after', String(args.escalateAfter));
-  if (args.escalateAfterFailures !== undefined) argv.push('--escalate-after-failures', String(args.escalateAfterFailures));
-  if (args.escalateRetryBudget !== undefined) argv.push('--escalate-retry-budget', String(args.escalateRetryBudget));
   for (const laneBackend of args.laneBackends ?? []) argv.push('--lane-backend', laneBackend);
   if (args.prices) argv.push('--prices', args.prices);
-  if (args.planModel) argv.push('--plan-model', args.planModel);
-  if (args.executeModel) argv.push('--execute-model', args.executeModel);
-  if (args.planAlways) argv.push('--plan-always');
   return argv;
 }
 
@@ -115,7 +107,6 @@ export function synthesizeCrashRow(
   unit: PlannedUnit,
   backend: string,
   requestedModel: string,
-  escalation: EscalationChoice,
   message: string,
   handoff?: HandoffChoice,
 ): BenchRow {
@@ -138,13 +129,7 @@ export function synthesizeCrashRow(
     contextCleared: { count: 0, chars: 0 },
     integrationChecks: false,
     verify: 'full',
-    escalation: {
-      after: escalation.after,
-      retryBudget: escalation.retryBudget,
-      ...(escalation.afterFailures === undefined ? {} : { afterFailures: escalation.afterFailures }),
-      ...(escalation.to ? { to: escalation.to } : {}),
-      escalated: false,
-    },
+    escalation: { escalated: false },
     success: false,
     category: 'unknown',
     detail: `동시 실행 자식 프로세스가 결과를 남기지 못했습니다(${backend}): ${message}`,
@@ -168,11 +153,8 @@ export interface RunConcurrentOptions {
   commitAtStart: string;
   /** 시작할 때의 전체 해시와 커밋하지 않은 변경(이슈 #704) */
   gitAtStart?: { gitCommitFull: string; gitDirty: boolean | 'unknown'; gitDirtyFiles?: string[] };
-  contextClearing: boolean;
   contractsSource: ContractsSource;
   verify: BenchVerify;
-  planExecute: PlanExecuteChoice;
-  escalation: EscalationChoice;
   topology: Topology;
   laneBackends: LaneBackends;
   rateLimit: { policy: RateLimitPolicy; waitMinutes: number };
@@ -262,11 +244,8 @@ export async function runConcurrent(options: RunConcurrentOptions): Promise<void
       summarize(sortedRows, {
         backend: options.backend,
         requestedModel: options.requestedModel,
-        contextClearing: options.contextClearing,
         contracts: options.contractsSource,
         verify: options.verify,
-        planModel: options.planExecute.plan,
-        executeModel: options.planExecute.execute,
         concurrency,
       }),
       options.secrets,
@@ -291,18 +270,11 @@ export async function runConcurrent(options: RunConcurrentOptions): Promise<void
           topology: options.topology,
           laneBackends: Object.fromEntries(options.laneBackends),
           contracts: options.contractsSource,
-          escalateTo: options.escalation.to,
-          escalateAfter: options.escalation.after,
-          escalateAfterFailures: options.escalation.afterFailures,
-          escalateRetryBudget: options.escalation.retryBudget,
-          planModel: options.planExecute.plan,
-          executeModel: options.planExecute.execute,
           pricesPath: args.prices,
           repeats: options.repeats,
           runs: sortedRows.length,
           onRateLimit: options.rateLimit.policy,
           rateLimitWaitMinutes: options.rateLimit.waitMinutes,
-          contextClearing: options.contextClearing,
           integrationChecks: options.integrationChecks,
           verify: options.verify,
           selfCheck: options.selfCheck,
@@ -385,7 +357,7 @@ export async function readChildRow(
   }
   const tail = readLogTail(logPath);
   const reason = outcome.signal ? `신호 ${outcome.signal}로 끝났습니다` : `종료 코드 ${outcome.code}`;
-  return synthesizeCrashRow(unit, options.backend, options.requestedModel, options.escalation, `${reason}${tail ? ` · ${tail}` : ''}`, handoffChoiceOf(options.args));
+  return synthesizeCrashRow(unit, options.backend, options.requestedModel, `${reason}${tail ? ` · ${tail}` : ''}`, handoffChoiceOf(options.args));
 }
 
 function readLogTail(logPath: string): string {

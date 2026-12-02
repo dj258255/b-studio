@@ -1102,47 +1102,6 @@ pub fn build_extraction_retry_note(reason: &str) -> String {
 // 에이전트 안내 요약·입력창 채우기
 // ---------------------------------------------------------------------------
 
-/// 줄을 앞에서부터 채우고 넘치면 "…외 N개 생략"으로 마무리한다(두 요약이 같은 규칙)
-fn fill_lines(header: &str, lines_in: &[String], max_chars: f64) -> String {
-    let mut lines: Vec<String> = Vec::new();
-    let mut used = js::utf16_len(header) as f64;
-    for (index, line) in lines_in.iter().enumerate() {
-        let length = js::utf16_len(line) as f64;
-        if used + 1.0 + length > max_chars {
-            let omitted = format!("…외 {}개 생략", lines_in.len() - index);
-            if used + 1.0 + js::utf16_len(&omitted) as f64 <= max_chars {
-                lines.push(omitted);
-            }
-            break;
-        }
-        lines.push(line.clone());
-        used += 1.0 + length;
-    }
-    format!("{header}\n{}", lines.join("\n"))
-}
-
-pub fn summarize_requirements_for_guide(requirements: &JsValue, max_chars: f64) -> Res<String> {
-    let mut lines = Vec::new();
-    for requirement in array(Some(requirements), "요구사항 목록")? {
-        let priority = member(Some(requirement), "priority")?;
-        if is_str(priority, "must") || is_str(priority, "should") {
-            lines.push(format!("{}. {} ({})", tpl(member(Some(requirement), "id")?), tpl(member(Some(requirement), "title")?), tpl(priority)));
-        }
-    }
-    if lines.is_empty() {
-        return Ok(String::new());
-    }
-    Ok(fill_lines(&format!("[요구사항 목록({REQUIREMENTS_FILE}) — id. 제목 (우선순위)]"), &lines, max_chars))
-}
-
-pub fn summarize_manual_steps_for_guide(manual_steps: &[String], max_chars: f64) -> String {
-    if manual_steps.is_empty() {
-        return String::new();
-    }
-    let lines: Vec<String> = manual_steps.iter().map(|step| format!("- {step}")).collect();
-    fill_lines("[사람이 할 일 — 에이전트는 이 항목을 절대 하지 않는다(저장소 권한·협업자·공개 범위 변경, 이메일 제출 등)]", &lines, max_chars)
-}
-
 fn rev_text(requirement: &JsValue) -> String {
     let rev = opt_member(Some(requirement), "rev");
     if nullish(rev) {

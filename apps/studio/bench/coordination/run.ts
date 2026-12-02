@@ -36,10 +36,7 @@ import {
   parseLaneBackends,
   planModelId,
   resolveBackend,
-  resolveContextClearing,
   resolveContractsSource,
-  resolveEscalation,
-  resolvePlanExecute,
   resolveRateLimitPolicy,
   resolveSelfCheck,
   resolveVerify,
@@ -282,18 +279,6 @@ interface RunContext {
   selfCheck: SelfCheckMode;
   /** 레인 사이 계약의 출처(--contracts). S2에서만 뜻이 있다 */
   contractsSource: ContractsSource;
-  /** --escalate-to. 없으면 승격을 설정하지 않은 실행 */
-  escalateTo?: string;
-  /** --escalate-after */
-  escalateAfter: number;
-  /** --escalate-after-failures. 없으면 서명 규칙만 쓴다 */
-  escalateAfterFailures?: number;
-  /** --escalate-retry-budget. 승격 뒤 새로 주는 게이트 재시도 횟수 */
-  escalateRetryBudget: number;
-  /** --plan-model(ADR-075). 없으면 계획 호출 없이 지금과 같이 실행만 한다 */
-  planModel?: string;
-  /** --execute-model(ADR-075). 없으면 --model을 그대로 실행에도 쓴다 */
-  executeModel?: string;
   /** --prices 단가 표(모델 이름 일부 → 단가). 없으면 모델별 API 환산 비용을 계산하지 않는다 */
   prices?: Record<string, TokenPrices>;
   /** --concurrency N. 자식 프로세스면 부모의 N(--child-concurrency), 아니면 이 프로세스 자신의 값(직렬이면 1).
@@ -397,8 +382,8 @@ async function runOnce(context: RunContext, task: BenchTask, strategy: Strategy,
   // 세션을 내리기 전에 기록에서 실제로 쓴 모델 이름과 탐색·실패 흔적을 읽는다. 읽기 실패는 실행 결과를 바꾸지 않는다
   const observedModels = readObservedModels(sessions, sessionIds);
   const sessionEvents = readSessionEvents(sessions, sessionIds);
-  // 승격은 세션 기록의 model_escalated 이벤트로 확인한다. 설정하지 않았으면 escalated=false
-  const escalation = readEscalation(sessionEvents, escalationRecord(context));
+  // 승격은 세션 기록의 model_escalated 이벤트로 확인한다
+  const escalation = readEscalation(sessionEvents);
   // 계획-실행 분리(ADR-075)의 계획 원문을 세션을 내리기 전에 남긴다. E8은 벤치가 세션 폴더를 지워 계획 텍스트를 보지 못했다
   const planBriefs: PlanBriefRecord[] = [...sessionEvents.entries()].flatMap(([id, events]) => planBriefsFromEvents(id, events));
   // trace 계산이 실패해도 실행 결과(성공·분류)는 바뀌지 않게, 그 세션의 trace만 생략하고 경고를 남긴다
@@ -438,7 +423,6 @@ async function runOnce(context: RunContext, task: BenchTask, strategy: Strategy,
   }
 
   // 오래된 도구 결과를 비운 합계. 세션 기록의 context_cleared 이벤트를 센다(레인·통합 모두).
-  // --context-clearing off(기본)면 이벤트가 없어 0이다
   const contextCleared = { count: 0, chars: 0 };
   for (const events of sessionEvents.values()) {
     for (const event of events) {
@@ -558,7 +542,6 @@ async function runOnce(context: RunContext, task: BenchTask, strategy: Strategy,
     failures,
     contextCleared,
     escalation,
-    ...(context.planModel || context.executeModel ? { planExecute: { ...(context.planModel ? { plan: context.planModel } : {}), ...(context.executeModel ? { execute: context.executeModel } : {}) } } : {}),
     ...(planBriefs.length > 0 ? { planBriefs } : {}),
     metrics,
     coordination: plan.metrics?.coordination,
@@ -748,8 +731,8 @@ async function runPlainOnce(context: RunContext, task: BenchTask, order: number,
     failures: { signaturesTotal: 0, distinctSignatures: 0, repeatedFailures: 0 },
     // P0는 b-studio 러너를 쓰지 않으므로 오래된 도구 결과 비우기와 무관하다
     contextCleared: { count: 0, chars: 0 },
-    // P0는 b-studio 게이트가 없어 승격 판정이 일어나지 않는다. 설정값만 남기고 승격은 없음으로 적는다
-    escalation: escalationRecord(context),
+    // P0는 b-studio 게이트가 없어 승격 판정이 일어나지 않는다
+    escalation: { escalated: false },
     metrics,
     acceptance,
     success,
@@ -820,26 +803,14 @@ function readObservedModels(sessions: SessionsModule, sessionIds: string[]): str
   return [...models];
 }
 
-/** 승격 설정(컨텍스트)을 행에 적을 모양으로. 실제 승격 여부는 readEscalation이 세션 기록에서 채운다 */
-function escalationRecord(context: RunContext): BenchEscalation {
-  return {
-    ...(context.escalateTo ? { to: context.escalateTo } : {}),
-    after: context.escalateAfter,
-    ...(context.escalateAfterFailures === undefined ? {} : { afterFailures: context.escalateAfterFailures }),
-    retryBudget: context.escalateRetryBudget,
-    escalated: false,
-  };
-}
-
 /** 세션 기록에서 승격 이벤트를 찾는다. 승격은 한 실행에 한 번이므로 첫 이벤트만 본다 */
-function readEscalation(eventsBySession: Map<string, StudioEvent[]>, base: BenchEscalation): BenchEscalation {
-  if (!base.to) return base;
+function readEscalation(eventsBySession: Map<string, StudioEvent[]>): BenchEscalation {
   for (const events of eventsBySession.values()) {
     for (const event of events) {
-      if (event.type === 'agent' && event.event.type === 'model_escalated') return { ...base, escalated: true, attempt: event.event.attempt };
+      if (event.type === 'agent' && event.event.type === 'model_escalated') return { escalated: true, attempt: event.event.attempt };
     }
   }
-  return base;
+  return { escalated: false };
 }
 
 /** 세션 기록을 통째로 다시 받아 온다. 읽기 실패는 빈 결과로 두고 실행을 막지 않는다 */
@@ -944,35 +915,16 @@ async function main(): Promise<void> {
   const rateLimit = resolveRateLimitPolicy(args.onRateLimit, args.rateLimitWaitMinutes);
   // environment 실패가 연달아 몇 번이면 멈출지(이슈 #411). Docker를 건드리기 전에 값부터 확인한다
   const maxEnvFailures = resolveMaxEnvFailures(args.maxEnvFailures);
-  // 오래된 도구 결과 비우기. 기본은 끔이고, API 루프(openai)에서만 뜻이 있다 — 로컬 CLI는 각자 자체 압축을 한다
-  const contextClearing = resolveContextClearing(args.contextClearing);
   // 검증 범위(--verify). 기본 full(지금과 같다). light면 레인·통합 실행이 가볍게 확인한다
   const verify = resolveVerify(args.verify);
   // 자가 확인 범위(--self-check). 스튜디오 서버 코드가 같은 프로세스에서 돌므로 환경 변수로 모든 세션에 적용한다
   const selfCheck = resolveSelfCheck(args.selfCheck);
   process.env.B_STUDIO_SELF_CHECK = selfCheck;
-  if (contextClearing && backend !== 'openai') throw new Error('--context-clearing은 --backend openai(API 루프)에서만 쓸 수 있습니다. 로컬 CLI 러너는 대화를 직접 다루지 않습니다');
   // 레인 백엔드(--lane-backend)도 시작 전에 확정한다. 모르는 레인 그룹·백엔드는 여기서 오류를 낸다
   const laneBackendChoices = parseLaneBackends(args.laneBackends);
   const laneBackends: LaneBackends = new Map(
     [...laneBackendChoices].map(([group, lane]) => [group, { backend: sessionBackendOf(lane.backend), ...(lane.model ? { model: lane.model } : {}) }]),
   );
-  // 승격 설정도 시작 전에 확정한다. claude-code 백엔드(계획 기본 또는 레인)가 하나도 없으면 --escalate-to는 여기서 오류를 낸다
-  const escalation = resolveEscalation({
-    backend,
-    laneBackends: [...laneBackendChoices.values()].map((lane) => lane.backend),
-    escalateTo: args.escalateTo,
-    escalateAfter: args.escalateAfter,
-    escalateAfterFailures: args.escalateAfterFailures,
-    escalateRetryBudget: args.escalateRetryBudget,
-  });
-  // 계획-실행 분리(ADR-075)도 시작 전에 확정한다. claude-code 백엔드(계획 기본 또는 레인)가 하나도 없으면 여기서 오류를 낸다
-  const planExecute = resolvePlanExecute({
-    backend,
-    laneBackends: [...laneBackendChoices.values()].map((lane) => lane.backend),
-    planModel: args.planModel,
-    executeModel: args.executeModel,
-  });
   // 단가 표도 시작 전에 읽는다. 값은 파일로만 받고 코드에 적지 않는다(잘못된 파일이면 Docker를 건드리기 전에 멈춘다)
   const prices = args.prices ? await loadPriceTable(args.prices) : undefined;
   const dry = args.dry;
@@ -1037,11 +989,8 @@ async function main(): Promise<void> {
       dockerMemTotal,
       commitAtStart: gitCommit(),
       gitAtStart: gitMeta(gitState()),
-      contextClearing,
       contractsSource,
       verify,
-      planExecute,
-      escalation,
       topology,
       laneBackends,
       rateLimit,
@@ -1148,26 +1097,9 @@ async function main(): Promise<void> {
         { mode: 0o600 },
       );
       Object.assign(benchEnv, { B_STUDIO_MODE: 'api', B_STUDIO_MODEL_REGISTRY: registryFile, B_STUDIO_BENCH_PROXY_KEY: 'local' });
-      // 스튜디오 API 모드가 이 값을 읽어 러너에 넘긴다(loop.ts). 켠 실행과 끈 실행을 비교해 효과를 잰다
-      if (contextClearing) benchEnv.B_STUDIO_CONTEXT_CLEARING = 'on';
     } else if (backend === 'claude-code') {
       // claude-code는 모델 레지스트리를 쓰지 않는다. 세션 생성도 고정 계획도 레지스트리를 요구하지 않는다
       Object.assign(benchEnv, { B_STUDIO_MODE: 'claude-code', B_STUDIO_CLAUDE_CODE_MODEL: requestedModel });
-      // 시작 모델은 --model, 승격 대상은 --escalate-to. 세션·레인·통합이 모두 이 설정을 쓴다.
-      // 승격 규칙(실패 N번·재시도 예산)도 함께 넘겨 스튜디오가 읽게 한다
-      if (escalation.to) {
-        Object.assign(benchEnv, {
-          B_STUDIO_CLAUDE_CODE_ESCALATE_MODEL: escalation.to,
-          B_STUDIO_ESCALATE_AFTER: String(escalation.after),
-          B_STUDIO_ESCALATE_RETRY_BUDGET: String(escalation.retryBudget),
-        });
-        if (escalation.afterFailures !== undefined) benchEnv.B_STUDIO_ESCALATE_AFTER_FAILURES = String(escalation.afterFailures);
-      }
-      // 계획-실행 분리(ADR-075): --plan-model·--execute-model → B_STUDIO_PLAN_MODEL·B_STUDIO_EXECUTE_MODEL.
-      // studio.yaml의 models가 아니라 서버 프로세스 환경 변수로 넘긴다(벤치 프로젝트는 이 절을 쓰지 않는다)
-      if (planExecute.plan) benchEnv.B_STUDIO_PLAN_MODEL = planExecute.plan;
-      if (planExecute.execute) benchEnv.B_STUDIO_EXECUTE_MODEL = planExecute.execute;
-      if (planExecute.plan && args.planAlways) benchEnv.B_STUDIO_PLAN_BRIEF = 'always';
     } else if (backend === 'codex') {
       // codex도 모델 레지스트리를 쓰지 않는다. 모델을 주지 않으면 로그인 계정의 기본 모델을 쓴다
       Object.assign(benchEnv, { B_STUDIO_MODE: 'codex' });
@@ -1228,12 +1160,6 @@ async function main(): Promise<void> {
       verify,
       selfCheck,
       contractsSource,
-      ...(escalation.to ? { escalateTo: escalation.to } : {}),
-      escalateAfter: escalation.after,
-      ...(escalation.afterFailures === undefined ? {} : { escalateAfterFailures: escalation.afterFailures }),
-      escalateRetryBudget: escalation.retryBudget,
-      ...(planExecute.plan ? { planModel: planExecute.plan } : {}),
-      ...(planExecute.execute ? { executeModel: planExecute.execute } : {}),
       ...(prices ? { prices } : {}),
       concurrency: concurrencyForRecord,
       ...(handoff ? { handoff } : {}),
@@ -1308,7 +1234,7 @@ async function main(): Promise<void> {
   const observedModels = [...new Set(rows.flatMap((row) => row.observedModels))];
   await writeFile(
     path.join(outRoot, 'summary.md'),
-    redact(summarize(rows, { backend, requestedModel, contextClearing, contracts: contractsSource, verify, planModel: planExecute.plan, executeModel: planExecute.execute, concurrency: concurrencyForRecord }), secrets),
+    redact(summarize(rows, { backend, requestedModel, contracts: contractsSource, verify, concurrency: concurrencyForRecord }), secrets),
   );
   await writeFile(
     path.join(outRoot, 'meta.json'),
@@ -1332,18 +1258,11 @@ async function main(): Promise<void> {
           // 레인 그룹 → { backend, model }. 비어 있으면 모든 레인이 계획 기본(서버 모드)
           laneBackends: Object.fromEntries(laneBackends),
           contracts: contractsSource,
-          escalateTo: escalation.to,
-          escalateAfter: escalation.after,
-          escalateAfterFailures: escalation.afterFailures,
-          escalateRetryBudget: escalation.retryBudget,
-          planModel: planExecute.plan,
-          executeModel: planExecute.execute,
           pricesPath: args.prices,
           repeats,
           runs: rows.length,
           onRateLimit: rateLimit.policy,
           rateLimitWaitMinutes: rateLimit.waitMinutes,
-          contextClearing,
           integrationChecks: args.integrationChecks ?? false,
           verify,
           selfCheck,
