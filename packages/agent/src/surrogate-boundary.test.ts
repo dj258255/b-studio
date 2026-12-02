@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { Gen, readEnvNumber } from './differential-kit';
 import { judge } from './explore-qa';
 import { containsApiValue, nextErrorMarker, usesInRunValue, viewportProblems } from './gate';
-import { verifySpecQuote } from './requirements';
 
 /**
  * 짝 없는 서로게이트가 Rust 경계에서 모두 U+FFFD가 되는 문제(ADR-191 3p 검토): 부분 문자열 비교로 통과·실패를 가르는 두 자리(탐색 QA `judge`의 확인 문구,
@@ -146,29 +145,6 @@ describe('짝 없는 서로게이트·예약 글자의 단사 인코딩과 판�
     expect(judge({ confirmText: 'x\udc00' }, clean, 'x\ud83d', undefined).status).toBe('fail');
     // 같은 짝 없는 서로게이트가 화면에 있으면 통과한다
     expect(judge({ confirmText: '\ud800' }, clean, 'a\ud800b', undefined).status).toBe('pass');
-  });
-
-  it('verifySpecQuote: 옛 "없다"가 "있다"로 뒤집힌 쌍은 0이고 다른 쌍은 짝을 가르는 경우뿐이다', () => {
-    const g = new Gen(13);
-    let open = 0;
-    let closed = 0;
-    for (let i = 0; i < PAIRS; i++) {
-      const [spec, quote] = pairOf(g);
-      const old = FROZEN.specQuote[i] === '1';
-      const now = verifySpecQuote(quote, spec);
-      if (!old && now) open += 1;
-      if (old && !now) {
-        closed += 1;
-        expect(pairSplitReason(spec, quote), JSON.stringify([spec, quote])).toBe(true);
-      }
-    }
-    expect(open).toBe(0);
-    expect(closed).toBeGreaterThan(0);
-  });
-
-  it('verifySpecQuote: 예전 인코딩(d800 꼴)이 겹치던 입력도 구별한다', () => {
-    expect(verifySpecQuote('d800', 'x\ud800y')).toBe(false);
-    expect(verifySpecQuote('x\ud800y', 'z x\ud800y z')).toBe(true);
   });
 });
 

@@ -1,51 +1,17 @@
 /**
- * 요구사항(docs/requirements.md) → GitHub 이슈 발행·동기화 orchestrator(ADR-092).
+ * 요구사항(docs/requirements.md) → GitHub 이슈 상태 동기화 orchestrator(ADR-092).
  *
- * 순수 계산(발행 계획·본문·해시)은 `@b-studio/agent`의 `requirement-issues.ts`가 맡는다. 이 파일은 그 계산에
- * 필요한 원격 이슈를 실제로 읽고(`listIssues`), 쓰고(`createIssue`·`updateIssue`·`addSubIssue`·`postComment`·
- * `updateComment`·`ensureLabels`), 발행 기록(어떤 요구사항이 몇 번 이슈가 됐는지·마지막으로 쓴 해시)을
- * 세션 작업 복사본의 사이드카 파일에 남긴다.
+ * 순수 계산(본문·고정 댓글·라벨)은 `@b-studio/agent`의 `requirement-issues.ts`가 맡는다. 이 파일은 그 계산을 원격에 실제로 쓰고
+ * (`updateIssue`·`postComment`·`updateComment`), 발행 기록(어떤 요구사항이 몇 번 이슈인지)을 세션 작업 복사본의 사이드카 파일에서 읽는다.
+ * 이슈를 새로 만들어 발행하던 코드는 웹 화면과 함께 쓸 곳이 없어 지웠다(#1560). 사이드카는 옛 버전이 남긴 파일을 읽기만 한다.
  *
  * **세션(`sessions.ts`)을 import하지 않는다.** 이 모듈의 함수는 전부 `RequirementIssuesContext`(원격·토큰·
  * 프로젝트 루트)와 순수 데이터(요구사항·상태)만 받는다 — `sessions.ts`가 이 모듈을 부르는 쪽(task-plans.ts가
  * sessions.ts를 부르는 것과 같은 방향)이라, 반대 방향으로 순환 참조가 생기지 않는다.
  *
- * **`docs/requirements.md`를 고치지 않는다.** `Requirement`는 이미 `rev`·`hash`·`ears`·`scenarios`·`nfr`·`trace`
- * 필드를 갖고 있다(ADR-090). 이 모듈은 발행 기록(이슈 번호·rev·발행 해시)만 별도 파일 `docs/requirements.issues.json`에
- * 남기고, 그 밖의 내용(EARS·시나리오·NFR 포함)은 호출하는 쪽이 넘긴 `Requirement`를 그대로 읽는다.
+ * **`docs/requirements.md`를 고치지 않는다.** 발행 기록(이슈 번호·rev·발행 해시)은 별도 파일 `docs/requirements.issues.json`에 있다.
  */
-import {
-  addSubIssue,
-  buildStatusComment,
-  buildSubIssueBody,
-  buildTrackingIssueBody,
-  createIssue,
-  ensureLabels,
-  findPinnedStatusComment,
-  findTrackingIssue,
-  listIssueComments,
-  listIssues,
-  planRequirementPublish,
-  postComment,
-  REQUIREMENT_LABEL,
-  requirementIdFromIssueTitle,
-  requirementLabelSet,
-  subIssueTitle,
-  summarizeRequirementPlan,
-  trackingIssueTitle,
-  updateComment,
-  updateIssue,
-  Workspace,
-  type GateCheckResult,
-  type Requirement,
-  type RemoteIssueSnapshot,
-  type RemoteLocation,
-  type RequirementForIssues,
-  type RequirementPlanEntry,
-  type RequirementPlanSummary,
-  type RequirementStatus,
-  type TestMatch,
-} from '@b-studio/agent';
+import { buildStatusComment, buildTrackingIssueBody, findPinnedStatusComment, listIssueComments, postComment, REQUIREMENT_LABEL, requirementLabelSet, updateComment, updateIssue, Workspace, type GateCheckResult, type Requirement, type RemoteLocation, type RequirementStatus, type TestMatch } from '@b-studio/agent';
 
 export const REQUIREMENT_ISSUES_FILE = 'docs/requirements.issues.json';
 
@@ -78,148 +44,8 @@ async function loadStore(root: string): Promise<StoredFile> {
   }
 }
 
-async function saveStore(root: string, store: StoredFile): Promise<void> {
-  await new Workspace(root).write(REQUIREMENT_ISSUES_FILE, `${JSON.stringify(store, null, 2)}\n`);
-}
-
-/**
- * `Requirement`를 이슈 발행기가 읽는 모양(`RequirementForIssues`)으로 옮긴다. rev는 항상 파일(docs/requirements.md)의
- * 개정 번호를 그대로 쓴다(ADR-106) — 발행 기록(사이드카)의 rev는 더는 따로 늘리지 않는, 마지막으로 발행했을 때의
- * 기록값일 뿐이라 우선하지 않는다. trace.issue만 발행 기록을 우선한다(그래야 재발행 때 같은 이슈를 찾는다)
- */
-function toRequirementForIssues(requirement: Requirement, record: StoredRecord | undefined): RequirementForIssues {
-  return {
-    id: requirement.id,
-    title: requirement.title,
-    kind: requirement.kind,
-    priority: requirement.priority,
-    acceptance: requirement.acceptance,
-    rev: requirement.rev,
-    ears: requirement.ears,
-    scenarios: requirement.scenarios,
-    nfr: requirement.nfr,
-    trace: record ? { issue: record.issue, dependsOn: requirement.trace?.dependsOn, supersedes: requirement.trace?.supersedes } : requirement.trace,
-    published: record ? { issue: record.issue, hash: record.publishedHash, at: record.publishedAt } : undefined,
-  };
-}
-
 function isChecklistOnly(requirement: Pick<Requirement, 'kind' | 'priority'>): boolean {
   return requirement.priority === 'could' || requirement.kind === 'docs';
-}
-
-/** b-studio:req 라벨이 붙었거나 제목이 "[Rn] …" 형태인 이슈만 골라 관리형 영역 스냅샷으로 바꾼다(전체 이슈가 아니라 이 프로젝트가 만든 것만) */
-async function fetchRemoteRequirementIssues(
-  ctx: RequirementIssuesContext,
-): Promise<{ snapshots: RemoteIssueSnapshot[]; tracking?: { issue: number; url?: string } }> {
-  const issues = await listIssues(ctx.remote, { state: 'all', token: ctx.token });
-  const snapshots = issues
-    .filter((issue) => issue.labels.includes(REQUIREMENT_LABEL) || requirementIdFromIssueTitle(issue.title) !== undefined)
-    .map((issue) => ({ number: issue.number, state: issue.state, body: issue.body ?? '' }));
-  return { snapshots, tracking: findTrackingIssue(issues, ctx.projectName) };
-}
-
-export interface RequirementPlanResult {
-  plan: RequirementPlanEntry[];
-  summary: RequirementPlanSummary;
-  /** 이슈를 쓸 저장소(화면 표시용, 예: github.com/dj258255/test). 외부에 쓰는 동작이라 미리보기에 꼭 보여준다 */
-  repository: string;
-  /** 추적 이슈를 새로 만드는지, 이미 있는 것을 갱신하는지 */
-  tracking: { action: 'create' } | { action: 'update'; issue: number };
-}
-
-/** 발행 결과. 미리보기의 계획·요약은 그대로 담고, 추적 이슈는 "무엇을 할지" 대신 실제로 쓴 이슈 번호·주소를 돌려준다 */
-export interface RequirementPublishResult extends Omit<RequirementPlanResult, 'tracking' | 'repository'> {
-  tracking?: { issue: number; url: string };
-  /** 하위 이슈·추적 이슈 중 일부가 실패해도 나머지는 계속 진행한다. 실패한 요구사항 id와 이유 */
-  errors: Array<{ id: string; message: string }>;
-}
-
-/**
- * 계획을 실제로 실행한다: create·update·reverify인 요구사항의 하위 이슈를 만들거나 고치고, 라벨을 보장하고,
- * 추적 이슈(표 + could·docs 체크리스트)를 만들거나 갱신하고, GitHub이면 새로 만든 하위 이슈를 추적 이슈에 연결한다.
- * conflict·unchanged·closed_but_requirement_exists는 쓰지 않는다.
- */
-export async function publishRequirementIssues(
-  ctx: RequirementIssuesContext,
-  requirements: readonly Requirement[],
-  statusById: Readonly<Record<string, RequirementStatus>>,
-): Promise<RequirementPublishResult> {
-  const store = await loadStore(ctx.root);
-  const remote = await fetchRemoteRequirementIssues(ctx);
-  const remoteIssues = remote.snapshots;
-  // 다른 세션에서 이미 만든 추적 이슈가 있으면 그것을 이어 쓴다(새로 만들지 않는다)
-  if (!store.tracking && remote.tracking) store.tracking = { issue: remote.tracking.issue, url: remote.tracking.url ?? '' };
-  const byId = new Map(requirements.map((requirement) => [requirement.id, requirement]));
-  const inputs = requirements.map((requirement) => ({
-    requirement: toRequirementForIssues(requirement, store.byId[requirement.id]),
-    status: statusById[requirement.id] ?? '미착수',
-  }));
-  const plan = planRequirementPublish(inputs, remoteIssues);
-
-  const allLabels = new Set<string>([REQUIREMENT_LABEL]);
-  for (const requirement of requirements) for (const label of requirementLabelSet(requirement, statusById[requirement.id] ?? '미착수')) allLabels.add(label);
-  await ensureLabels(ctx.remote, [...allLabels], { token: ctx.token });
-
-  const errors: Array<{ id: string; message: string }> = [];
-  const createdThisRound: string[] = [];
-
-  for (const entry of plan) {
-    if (entry.checklistOnly || (entry.action !== 'create' && entry.action !== 'update' && entry.action !== 'reverify')) continue;
-    const requirement = byId.get(entry.id);
-    if (!requirement) continue;
-    try {
-      const record = store.byId[entry.id];
-      const requirementForIssues = toRequirementForIssues(requirement, record);
-      // 이슈 헤더의 rev=는 "몇 번째로 발행했나"가 아니라 파일의 개정 번호와 같게 쓴다(ADR-106, 버그 리포트 47 —
-      // 발행 횟수와 파일 "개정"이 서로 다른 숫자로 보였다). 파일이 저장된 적 없이 처음 발행되면(드문 경우) 1로 본다
-      const rev = requirement.rev ?? 1;
-      const body = buildSubIssueBody(requirementForIssues, rev);
-      const labels = requirementLabelSet(requirement, statusById[entry.id] ?? '미착수');
-
-      let issueNumber: number;
-      if (entry.action === 'create') {
-        const created = await createIssue(ctx.remote, { title: subIssueTitle(requirement), body, labels }, { token: ctx.token });
-        issueNumber = created.number;
-        createdThisRound.push(entry.id);
-      } else {
-        issueNumber = entry.issue!;
-        await updateIssue(ctx.remote, issueNumber, { body, labels, ...(entry.action === 'reverify' ? { state: 'open' as const } : {}) }, { token: ctx.token });
-      }
-      store.byId[entry.id] = { issue: issueNumber, rev, publishedHash: entry.localHash, publishedAt: new Date().toISOString() };
-    } catch (error) {
-      errors.push({ id: entry.id, message: describe(error) });
-    }
-  }
-
-  try {
-    const rows = requirements.map((requirement) => ({
-      requirement,
-      status: statusById[requirement.id] ?? ('미착수' as RequirementStatus),
-      issue: store.byId[requirement.id]?.issue,
-      checklistOnly: isChecklistOnly(requirement),
-    }));
-    const trackingBody = buildTrackingIssueBody(ctx.projectName, rows, { updatedAt: new Date().toISOString() });
-    if (store.tracking) {
-      await updateIssue(ctx.remote, store.tracking.issue, { body: trackingBody, labels: [REQUIREMENT_LABEL] }, { token: ctx.token });
-    } else {
-      const created = await createIssue(ctx.remote, { title: trackingIssueTitle(ctx.projectName), body: trackingBody, labels: [REQUIREMENT_LABEL] }, { token: ctx.token });
-      store.tracking = { issue: created.number, url: created.url };
-    }
-    if (ctx.remote.kind === 'github' && store.tracking) {
-      for (const id of createdThisRound) {
-        const issueNumber = store.byId[id]?.issue;
-        if (issueNumber === undefined) continue;
-        await addSubIssue(ctx.remote, store.tracking.issue, issueNumber, { token: ctx.token }).catch((error: unknown) => {
-          errors.push({ id, message: `하위 이슈 연결 실패: ${describe(error)}` });
-        });
-      }
-    }
-  } catch (error) {
-    errors.push({ id: '(추적 이슈)', message: describe(error) });
-  }
-
-  await saveStore(ctx.root, store);
-  return { plan, summary: summarizeRequirementPlan(plan), tracking: store.tracking, errors };
 }
 
 export interface TrackingIssueRefreshResult {

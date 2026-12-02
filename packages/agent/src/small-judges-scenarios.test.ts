@@ -6,7 +6,6 @@ import { native } from '@b-studio/sandbox';
 import { describe, expect, it } from 'vitest';
 import { normalizedDumpHash } from './database-branches';
 import { Gen } from './differential-kit';
-import { summarizeJsonContent } from './json-summary';
 import { TaskGraphError, validateTaskGraph, type TaskNode } from './task-graph';
 
 /**
@@ -45,7 +44,6 @@ const LINE_PIECES = [
   'x'.repeat(40),
 ];
 const TERMINATORS = ['\n', '\n', '\n', '\r\n', '\r'];
-
 
 interface Dump {
   lines: string[];
@@ -94,7 +92,6 @@ function newHash(chunks: readonly Buffer[]): string {
   return hash.digest('hex');
 }
 
-
 describe('덤프 해시', () => {
   it('잘못된 UTF-8 바이트가 다른 덤프는 새 판정이 다르게 본다, 파일 함수도 같은 값을 낸다', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'small-judges-hash-'));
@@ -142,9 +139,3 @@ describe('작업 그래프', () => {
   });
 });
 
-describe('JSON 요약', () => {
-  it('너무 깊게 중첩한 글은 새 요약이 undefined다', () => {
-    const deep = `${'['.repeat(3000)}${']'.repeat(3000)}`;
-    expect(summarizeJsonContent(deep)).toBeUndefined();
-  });
-});

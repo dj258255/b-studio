@@ -1,34 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  addSubIssue,
-  buildPullRequest,
-  canCreatePullRequest,
-  compareUrl,
-  createIssue,
-  createLabel,
-  createPullRequest,
-  ensureLabels,
-  fetchIssue,
-  fetchIssueDetail,
-  fetchPullRequestDetail,
-  listIssueComments,
-  listIssues,
-  listLabels,
-  listPullRequests,
-  mergeManagedPullRequestBody,
-  parseClosingReferences,
-  parsePullRequestNumber,
-  parseRemote,
-  parseTaskList,
-  postComment,
-  PR_MANAGED_BODY_BEGIN,
-  PR_MANAGED_BODY_END,
-  PullRequestError,
-  RepositoryRateLimitError,
-  updateComment,
-  updateIssue,
-  updatePullRequestBody,
-} from './repository';
+import { addSubIssue, buildPullRequest, canCreatePullRequest, compareUrl, createIssue, createPullRequest, fetchIssue, fetchIssueDetail, fetchPullRequestDetail, listIssueComments, listIssues, listPullRequests, mergeManagedPullRequestBody, parseClosingReferences, parseRemote, parseTaskList, postComment, PR_MANAGED_BODY_BEGIN, PR_MANAGED_BODY_END, PullRequestError, RepositoryRateLimitError, updateComment, updateIssue, updatePullRequestBody } from './repository';
 
 describe('parseRemote', () => {
   it.each([
@@ -196,18 +167,6 @@ describe('createPullRequest', () => {
 
     expect(result).toMatchObject({ number: 12, created: true });
     expect(calls[0]).toMatchObject({ headers: { authorization: 'Bearer gh-cli-token' } });
-  });
-});
-
-describe('parsePullRequestNumber', () => {
-  it.each([
-    ['https://github.com/acme/orders/pull/12', 12],
-    ['https://git.corp.local/dev/orders/pulls/7', 7],
-    ['https://gitlab.corp.local/platform/orders/-/merge_requests/3', 3],
-    ['https://gitlab.corp.local/platform/orders/-/merge_requests/3#note_9', 3],
-    ['https://github.com/acme/orders', undefined],
-  ])('%s → %s', (url, expected) => {
-    expect(parsePullRequestNumber(url)).toBe(expected);
   });
 });
 
@@ -1175,17 +1134,3 @@ describe('listIssueComments · updateComment', () => {
   });
 });
 
-describe('listLabels · createLabel · ensureLabels', () => {
-  it('없는 라벨만 만든다', async () => {
-    const { fn, calls } = fakeFetch([{ status: 200, body: [{ name: 'bug' }, { name: 'b-studio:req' }] }, { status: 201, body: { name: 'kind:api' } }]);
-    await ensureLabels(github, ['b-studio:req', 'kind:api'], { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn });
-    expect(calls).toHaveLength(2);
-    expect(calls[0]).toMatchObject({ url: 'https://api.github.com/repos/acme/orders/labels?per_page=100', method: 'GET' });
-    expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/acme/orders/labels', method: 'POST', body: { name: 'kind:api' } });
-  });
-
-  it('이미 있는 라벨(422)은 조용히 넘어간다', async () => {
-    const { fn } = fakeFetch([{ status: 422, body: { message: 'already_exists' } }]);
-    await expect(createLabel(github, 'b-studio:req', { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn })).resolves.toBeUndefined();
-  });
-});

@@ -1107,51 +1107,6 @@ export async function updateComment(
   if (!response.ok) throw new PullRequestError(`${label} API가 댓글 수정을 거절했습니다 (HTTP ${response.status}): ${await errorMessage(response)}`);
 }
 
-/** 저장소의 라벨 이름 전부(최대 100개)를 읽는다. 요구사항 발행기가 라벨을 붙이기 전에 있는지 확인하는 용도다 */
-export async function listLabels(
-  remote: RemoteLocation,
-  { env = process.env, fetch: fetchFn = fetch, token }: { env?: Env; fetch?: Fetch; token?: string } = {},
-): Promise<string[]> {
-  if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('라벨을 볼 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
-  if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 라벨을 볼 수 없습니다`);
-  const { api, headers, label, owner, repo } = gitHubStyleApi(remote, auth, env);
-  const path = `/repos/${owner}/${repo}/labels`;
-  assertAllowedRequirementEndpoint(path);
-  const response = await fetchFn(`${api}${path}?per_page=100`, { headers, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
-  if (!response.ok) throw new PullRequestError(`${label} API가 라벨 목록 조회를 거절했습니다 (HTTP ${response.status}): ${await errorMessage(response)}`);
-  const data = (await response.json()) as Array<{ name: string }>;
-  return data.map((item) => item.name);
-}
-
-/** 저장소에 라벨 하나를 만든다(없을 때만 불러야 한다 — 이미 있으면 GitHub·Gitea 모두 422를 준다. 이 함수는 그 오류를 조용히 삼킨다) */
-export async function createLabel(
-  remote: RemoteLocation,
-  name: string,
-  { env = process.env, fetch: fetchFn = fetch, token }: { env?: Env; fetch?: Fetch; token?: string } = {},
-): Promise<void> {
-  if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('라벨을 만들 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
-  if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 라벨을 만들 수 없습니다`);
-  const { api, headers, owner, repo } = gitHubStyleApi(remote, auth, env);
-  const path = `/repos/${owner}/${repo}/labels`;
-  assertAllowedRequirementEndpoint(path);
-  const response = await fetchFn(`${api}${path}`, { method: 'POST', headers, body: JSON.stringify({ name }), signal: AbortSignal.timeout(API_TIMEOUT_MS) });
-  // 이미 있으면(422) 조용히 넘어간다 — ensureLabels가 목록을 먼저 보지만, 동시에 두 발행이 겹치면 경쟁이 생길 수 있다
-  if (!response.ok && response.status !== 422) throw new PullRequestError(`라벨 생성이 실패했습니다 (HTTP ${response.status}): ${await errorMessage(response)}`);
-}
-
-/** 주어진 라벨 이름 중 저장소에 없는 것만 만든다(라벨 생성은 이 기능이 허용받은 유일한 "설정 비슷한" 쓰기다 — 그 밖의 저장소 설정은 절대 건드리지 않는다) */
-export async function ensureLabels(
-  remote: RemoteLocation,
-  names: readonly string[],
-  deps: { env?: Env; fetch?: Fetch; token?: string } = {},
-): Promise<void> {
-  const existing = new Set(await listLabels(remote, deps));
-  const missing = names.filter((name) => !existing.has(name));
-  for (const name of missing) await createLabel(remote, name, deps);
-}
-
 // ---------------------------------------------------------------------------
 // PR 본문의 관리형 영역: 재발행(이미 열린 PR에 새 커밋을 올린 뒤 본문을 다시 쓸 때)이 사람이 PR 설명에
 // 직접 적은 내용을 지우지 않도록, b-studio가 쓰는 부분만 마커로 감싼다(요구사항 이슈의 managed region과 같은 생각,
