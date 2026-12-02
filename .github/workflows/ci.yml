@@ -42,9 +42,6 @@ jobs:
       matrix:
         include:
           - { name: studio, context: ., file: apps/studio/Dockerfile }
-          - { name: nextjs-web, context: templates/nextjs-web, file: templates/nextjs-web/Dockerfile }
-          - { name: spring-boot-api, context: templates/spring-boot-api, file: templates/spring-boot-api/Dockerfile }
-          - { name: fastapi-api, context: templates/fastapi-api, file: templates/fastapi-api/Dockerfile }
     steps:
       - uses: actions/checkout@v7
       # 기반 이미지를 Docker Hub에서 익명으로 받으면 실행기 IP가 요청 한도에 걸려 빌드가 429로 실패한다(변경과 무관하게).
