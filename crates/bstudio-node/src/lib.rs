@@ -3039,22 +3039,6 @@ pub fn runner_usage_of(model_usage_json: String) -> Result<String> {
     Ok(out(&js_json::object(vec![("total", Some(total.to_value())), ("byModel", Some(rj::by_model_value(&by_model)))])))
 }
 
-#[napi]
-pub fn runner_merge_usage_by_model(base_json: String, query_json: String) -> Result<String> {
-    Ok(out(&rj::merge_usage_by_model(&input(&base_json, "기준 사용량")?, &input(&query_json, "이번 사용량")?)))
-}
-
-#[napi]
-pub fn runner_add_usage(target_json: String, source_json: String) -> Result<String> {
-    Ok(out(&rj::Usage::from_agent(&input(&target_json, "사용량")?).add(rj::Usage::from_agent(&input(&source_json, "사용량")?)).to_value()))
-}
-
-/// 입력은 `duration_api_ms`(encodeNative한 JSON, 없으면 `null`)
-#[napi]
-pub fn runner_api_duration_of(value_json: String) -> Result<Option<f64>> {
-    Ok(rj::api_duration_of(Some(&input(&value_json, "API 시간")?)))
-}
-
 // ── agent: 요구사항 문서 읽기·쓰기(3단계 3ab). TS 껍데기: packages/agent/src/requirements.ts. 글자는 모두 TS가 `encodeLoneSurrogates`한 것이고 결과도 같은 인코딩이다
 use bstudio_guard::requirements_markdown as rmd;
 
@@ -3398,9 +3382,9 @@ pub fn run_command_bytes(
 }
 
 // ── 샌드박스 조율의 순수 도우미(ADR-195 4f A4a). 큰 구조는 JSON 문자열로 주고받는다(출력 해석 함수와 같은 규칙).
-// TS 껍데기: packages/sandbox/src/docker/{compose-deps,compose-env,external-call,load-runner,free-port,compose-provider}.ts
+// TS 껍데기: packages/sandbox/src/docker/{compose-deps,compose-env,load-runner,free-port,compose-provider}.ts
 
-use bstudio_guard::{compose_deps, compose_env, compose_helpers, external_call, load_runner};
+use bstudio_guard::{compose_deps, compose_env, compose_helpers, load_runner};
 
 #[napi]
 pub fn parse_depends_on(config_json: String) -> Result<String> {
@@ -3426,11 +3410,6 @@ pub fn compose_environment(secret_names: Vec<String>, secret_values: Vec<String>
     let secrets: Vec<(String, String)> = secret_names.into_iter().zip(secret_values).collect();
     let env: Vec<(String, String)> = env_names.into_iter().zip(env_values).collect();
     Ok(compose_env::compose_environment(&secrets, &env).into_iter().map(|(name, value)| vec![name, value]).collect())
-}
-
-#[napi]
-pub fn external_call_script(edge_script: String, request_json: String) -> String {
-    external_call::external_call_script(&edge_script, &request_json)
 }
 
 #[napi]
@@ -5473,28 +5452,11 @@ pub struct StopResultJs {
     pub message: Option<String>,
 }
 
-#[napi(object)]
-pub struct StopStepJs {
-    pub name: String,
-    /// 실패해도 다음 단계로 간다
-    pub swallow: bool,
-}
-
 fn stop_result(outcome: session_status::StopOutcome) -> StopResultJs {
     match outcome {
         Ok(()) => StopResultJs { ok: true, step: None, message: None },
         Err(failure) => StopResultJs { ok: false, step: Some(failure.step), message: Some(failure.message) },
     }
-}
-
-/// 멈추기의 단계 목록(순서대로). 마지막이 `flush_persist`다
-#[napi]
-pub fn session_stop_steps() -> Vec<StopStepJs> {
-    session_status::STOP_STEPS
-        .iter()
-        .chain(std::iter::once(&session_status::FLUSH_STEP))
-        .map(|step| StopStepJs { name: step.name.to_owned(), swallow: step.failure == session_status::Failure::Swallow })
-        .collect()
 }
 
 /// 세션 하나의 상태(`idle`·`starting`·`ready`·`failed`·`stopped`)와 멈추는 중 여부·켜기 세대. TS의 `Session`이 하나씩 쥔다
@@ -5856,19 +5818,6 @@ pub struct CreateResultJs {
     pub step: Option<String>,
     pub message: Option<String>,
     pub undo_errors: Vec<CreateUndoErrorJs>,
-}
-
-#[napi(object)]
-pub struct CreateStepJs {
-    pub name: String,
-    pub undo: Option<String>,
-    pub undo_if_failed: bool,
-}
-
-/// 만들기의 단계 목록(순서대로)과 단계마다의 치우기 콜백 이름
-#[napi]
-pub fn session_create_steps() -> Vec<CreateStepJs> {
-    session_create::CREATE_STEPS.iter().map(|step| CreateStepJs { name: step.name.to_owned(), undo: step.undo.map(str::to_owned), undo_if_failed: step.undo_if_failed }).collect()
 }
 
 /// 세션을 만든다. 단계마다 `hook(단계 이름)`을 부르고, 실패하면 끝낸 단계의 치우기를 거꾸로 `hook(치우기 이름)`으로 부른 뒤 세션 폴더를 지운다.
