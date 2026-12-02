@@ -19,6 +19,7 @@
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
+pub mod boot_run;
 pub mod cleanup;
 pub mod create;
 pub mod create_reads;

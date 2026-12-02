@@ -592,6 +592,8 @@ async fn 알림을_받는_쪽이_패닉해도_켜기가_실패로_돌려주고_�
     let error = boot_sandbox(&config, &mut created, &project, &request, &options, &Cancel::default(), &sink).await.unwrap_err();
     assert_eq!(error.kind, BootErrorKind::Failed, "{error:?}");
     assert!(error.message.contains("내부 오류"), "{error:?}");
+    // 패닉은 샌드박스·도커 쪽 실패가 아니다(게이트가 에이전트 탓이 아니라고 읽으면 안 된다)
+    assert!(!error.platform, "{error:?}");
     assert!(!lab.raw_calls().iter().any(|(args, _)| args.iter().any(|arg| arg == "down")));
 }
 

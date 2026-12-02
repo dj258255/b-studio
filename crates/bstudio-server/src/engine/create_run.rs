@@ -28,6 +28,7 @@ use bstudio_session::status::{SessionState, SessionStatus};
 use bstudio_session::store::{session_file, write_file_atomic, TempName};
 use bstudio_session::SessionRecord;
 
+use super::boot_run::{LiveBoot, PersistBase};
 use super::backend_ready::{assert_backend_ready, PreflightRequest, DEFAULT_PREFLIGHT_TIMEOUT};
 use super::cleanup::iso_now;
 use super::create::{bad, resolve_terminal, unknown, Check, TerminalMode};
@@ -154,9 +155,15 @@ pub(super) async fn execute(app: &Arc<EngineApp>, plan: Plan, user: &str) -> Res
 
 // ───────────────────────── 단계 ─────────────────────────
 
-/// 안쪽 일이 패닉하면 `Err(())`로 끝나는 껍데기(패닉한 일은 다시 깨우지 않고 버린다)
-struct CatchPanic<F> {
+/// 안쪽 일이 패닉하면 `Err(())`로 끝나는 껍데기(패닉한 일은 다시 깨우지 않고 버린다). 켜기 작업(`boot_run`)도 같은 껍데기를 쓴다
+pub(super) struct CatchPanic<F> {
     inner: std::pin::Pin<Box<F>>,
+}
+
+impl<F> CatchPanic<F> {
+    pub(super) fn new(inner: F) -> Self {
+        CatchPanic { inner: Box::pin(inner) }
+    }
 }
 
 impl<F: std::future::Future> std::future::Future for CatchPanic<F> {
@@ -190,6 +197,8 @@ struct Slots {
     repository: Option<Option<JsValue>>,
     selection: Option<ServiceSelection>,
     sandbox: Option<CreatedSandbox>,
+    /// 등록한 상태 핸들(켜기가 같은 핸들을 쥔다, ADR-265)
+    state: Option<Arc<SessionState>>,
     snapshot: Option<JsValue>,
     preview_token: String,
     in_table: bool,
@@ -529,8 +538,11 @@ impl Run {
         // `registerSession`: 지연 기동 세션은 idle로 시작한다
         let work_dir = self.slots().prepared.as_ref().map(|prepared| prepared.work_dir.clone()).unwrap_or_default();
         if let Some(state) = SessionState::new(SessionStatus::Idle) {
-            self.app.registry().register(&id, Arc::new(state), false, &work_dir);
-            self.slots().in_registry = true;
+            let state = Arc::new(state);
+            self.app.registry().register(&id, state.clone(), false, &work_dir);
+            let mut slots = self.slots();
+            slots.state = Some(state);
+            slots.in_registry = true;
         }
         // 복사 방식 세션 폴더를 claude의 폴더 신뢰에 적는다(ADR-222). 모르면 쓰지 않고 만들기를 닫는다. 적었으면 거둘 목록을 남긴다
         let Some(pairs) = self.trust_pairs() else { return Err(self.unknown_fail("프로젝트 루트가 작업 폴더 아래가 아니라 폴더 신뢰를 적을 짝을 정하지 못했습니다")) };
@@ -604,7 +616,23 @@ impl Run {
         tokio::task::spawn_blocking(move || write_file_atomic(&file, &bytes, None, TempName::Random))
             .await
             .map_err(|error| self.unknown_fail(format!("저장 작업이 중단됐습니다: {error}")))?
-            .map_err(|reason| self.unknown_fail(format!("세션 저장 파일을 쓰지 못했습니다: {reason}")))
+            .map_err(|reason| self.unknown_fail(format!("세션 저장 파일을 쓰지 못했습니다: {reason}")))?;
+        // 켜기에 쓸 값을 세션이 쥐게 한다(ADR-265): 만든 샌드박스·읽은 프로젝트·서비스 선택·상태 핸들. 저장까지 끝난 뒤 마지막에 붙인다(되돌릴 때는 `slots`의 값을 쓴다)
+        let boot = {
+            let slots = self.slots();
+            let (Some(sandbox), Some(project), Some(selection), Some(state), Some(git), Some(prepared)) = (&slots.sandbox, &slots.project, &slots.selection, &slots.state, &slots.git, &slots.prepared) else {
+                drop(slots);
+                return Err(self.unknown_fail("켜기에 쓸 값이 없습니다"));
+            };
+            let persist = PersistBase { preview_token: slots.preview_token.clone(), git: git.clone(), source_dirty_files: prepared.source_dirty_files, state_dir: prepared.work_dir.clone() };
+            LiveBoot::new(sandbox.clone(), project.clone(), selection.clone(), state.clone(), persist)
+        };
+        let attached = locked(&self.shared).entry_mut(&id).map(|entry| entry.set_boot(Arc::new(boot)));
+        if attached == Some(true) {
+            Ok(())
+        } else {
+            Err(self.unknown_fail("켜기에 쓸 값을 세션에 붙이지 못했습니다"))
+        }
     }
 
     // destroy_sandbox(되돌리기): 만든 샌드박스를 지운다(`compose down` → 이미지 → 작업 폴더 → 복사본 폴더). 이 호출이 만든 것만
