@@ -180,7 +180,7 @@ export function getDevice(id: string, env: Record<string, string | undefined> = 
 
 export function cleanDeviceName(raw: unknown): string {
   const text = typeof raw === 'string' ? raw : '';
-  const cleaned = text.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, '').trim();
+  const cleaned = text.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufff9-\ufffb]/g, '').trim();
   return [...cleaned].slice(0, MAX_DEVICE_NAME).join('') || '휴대폰';
 }
 
