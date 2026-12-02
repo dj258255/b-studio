@@ -6,53 +6,32 @@
  * 이 모듈은 그 이음매다: 과제 명세를 인수 조건이 있는 요구사항으로 나누고(추출), 사람이 읽고 고칠 수 있는 파일로
  * 남기고(직렬화·역직렬화), 체크포인트·테스트·게이트 결과에서 "이 요구사항이 됐다는 증거"를 모아 상태를 매긴다(추적).
  *
- * PR 리뷰(pr-review.ts)·작업 계획(task-plan.ts)과 같은 "도구 없이 한 번만 묻는다"(ModelAsk) 방식을 재사용한다 —
- * 추출 모델에게 파일 읽기·명령 실행 도구를 주지 않고 명세 글만 준다. 모델을 부를 수 없는 백엔드에서는 호출하는 쪽
- * (studio의 sessions.ts)이 결정론적 대체 파서(extractRequirementsHeuristically)로 넘어간다.
- *
- * 이 파일의 함수는 모두 순수 함수다(파일 IO·네트워크 없음) — studio의 sessions.ts가 파일 읽기/쓰기·세션 상태 조회를 맡고,
- * 여기 함수들은 입력을 받아 값을 돌려주기만 한다(테스트하기 쉽게, 그리고 studio 밖에서도 재사용할 수 있게).
- *
- * 순수 판정(언급 id 찾기, 내용 해시·개정, 상태·검증 출처, 린트, 재추출 병합, 요약·입력창 글 등)은 Rust
+ * 순수 판정(언급 id 찾기, 내용 해시·개정, 상태·검증 출처, 린트 등)은 Rust
  * (`crates/bstudio-guard/src/requirements.rs`, ADR-191 3단계 3j)가 한다. 마크다운 읽기·쓰기 규칙은 `requirements_markdown.rs`(3ab)가 한다.
- * 여기에는 zod 스키마·타입, 모델·파일을 부르는 함수, 마크다운 읽기의 zod 검증과 갈래(몸통 → JSON 블록), 테스트 파일 스캔(발견기 캐시), 추적 매트릭스 조립과,
- * 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다. 옛 구현(`requirements-legacy.ts`)은 #1347에서 지웠다.
+ * 여기에는 zod 스키마·타입, 마크다운 읽기의 zod 검증과 갈래(몸통 → JSON 블록), 테스트 파일 스캔(발견기 캐시), 근거 판정과,
+ * 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다. 요구사항 추출(모델 호출)·추천·재추출 병합·추적표 조립은
+ * 웹 화면과 함께 쓸 곳이 없어 지웠다(#1560).
  */
 import { decodeNative, encodeLoneSurrogates, encodeNative, native } from '@b-studio/sandbox';
 import { z } from 'zod';
-import { summarizeJsonContent, summarizeLargeJsonFile } from './json-summary';
-import type { AgentUsage } from './agent-types';
-import { parsePlannerReply, type ModelAsk } from './task-plan';
+
 import { decodeLoneSurrogates } from './lone-surrogates';
-import { Workspace, WorkspaceError } from './workspace';
 
 export const REQUIREMENT_KINDS = ['api', 'ui', 'data', 'nonfunctional', 'docs'] as const;
-export type RequirementKind = (typeof REQUIREMENT_KINDS)[number];
 
 export const REQUIREMENT_PRIORITIES = ['must', 'should', 'could'] as const;
-export type RequirementPriority = (typeof REQUIREMENT_PRIORITIES)[number];
 
 /** 한 문서에 담을 수 있는 요구사항 수 상한. 명세 하나 분량을 넘어서면 추출이 잘못됐다고 본다 */
 export const MAX_REQUIREMENTS = 60;
-/** Spec Kit의 /clarify처럼 "물어볼 가치가 있는 모호함"만 최대 5개 */
-export const MAX_CLARIFYING_QUESTIONS = 5;
+
 /** "## 가정" 절에 담을 수 있는 가정 수 상한 */
 export const MAX_ASSUMPTIONS = 10;
-/** "범위 밖" 노트로 뺄 수 있는 항목 수 상한(요구사항으로 만들지 않는 부정형 문장) */
-export const MAX_OUT_OF_SCOPE = 20;
 
 /** 요구사항 id는 영구적이다 — 절대 다시 매기거나 재사용하지 않는다(ADR-090). 시나리오 id(R4.1)는 SCENARIO_ID를 따로 쓴다 */
 const REQUIREMENT_ID = /^R[1-9][0-9]*$/;
 const SCENARIO_ID = /^R[1-9][0-9]*\.[1-9][0-9]*$/;
 
-/**
- * 증거·트레일러에서 요구사항/시나리오 id를 토큰 하나로 뽑는다. "R1"이 "R10"의 일부로 걸리지 않게 항상 단어 경계로 감싼다
- * (alistairmavin.com/ears의 패턴 이름과 무관하게, Doorstop/sphinx-needs류 도구의 "id는 독립 토큰" 관례를 그대로 따른다).
- */
-export const REQUIREMENT_MENTION_PATTERN = /\bR\d+(?:\.\d+)?\b/g;
-
 export const EARS_PATTERNS = ['ubiquitous', 'event', 'state', 'unwanted', 'optional'] as const;
-export type EarsPattern = (typeof EARS_PATTERNS)[number];
 
 /** EARS(Easy Approach to Requirements Syntax, alistairmavin.com/ears) 한 문장. "…해야 한다"로 끝나는 단수 서술 하나만 담는다 */
 export const EarsSchema = z.object({
@@ -103,7 +82,6 @@ export const TraceSchema = z.object({
   dependsOn: z.array(z.string().regex(REQUIREMENT_ID)).max(20).optional(),
   supersedes: z.string().regex(REQUIREMENT_ID).optional(),
 });
-export type Trace = z.infer<typeof TraceSchema>;
 
 /**
  * 사람이 "직접 확인함"으로 남긴 검증 기록(ADR-103). 테스트·게이트처럼 자동으로 돌지 않는 요구사항(문서, UI를
@@ -155,23 +133,9 @@ export type Requirement = z.infer<typeof RequirementSchema>;
 /** "## 가정" 절의 항목 하나. 데이터 규모·동시성/트래픽(명세가 실마리를 줄 때만)·페이지네이션/인덱스 같은 성능 관련 제약 — 서버 사양은 다루지 않는다 */
 export const AssumptionSchema = z.string().min(1).max(300);
 
-/** 요구사항으로 만들지 않고 "범위 밖" 노트로 빼는 부정형 문장(예: "결제 연동은 포함하지 않는다") */
-export const OutOfScopeItemSchema = z.string().min(1).max(300);
-
 /** "## 사람이 할 일" 절에 담을 수 있는 항목 수 상한 */
 export const MAX_MANUAL_STEPS = 20;
 export const ManualStepItemSchema = z.string().min(1).max(300);
-
-/**
- * 명세가 요구사항처럼 적어도 실제로는 코드·문서 밖에서 사람이 손으로 해야 하는 절차(저장소 권한·협업자·공개 범위
- * 변경, 이메일·메시지로 제출, 계정 생성 등)를 결정론적으로 거른다(ADR-090). 모델이 프롬프트 규칙을 놓쳐도
- * 에이전트가 GitHub 저장소 권한을 바꾸는 작업을 "요구사항"으로 착각해 시도하지 않도록 이 가드가 항상 한 번 더 본다.
- * 판정 표현은 Rust(`crates/bstudio-guard/src/requirements.rs`, ADR-191 3단계 3j)에 있다.
- * 텍스트가 "사람이 할 일"(에이전트가 절대 하면 안 되는 절차)로 보이는지
- */
-export function isManualStepText(text: string): boolean {
-  return native.reqCoreIsManualStepText(text);
-}
 
 /**
  * 요구사항 목록에서 "사람이 할 일"로 보이는 항목을 걷어내 manualSteps로 옮긴다. 모델이 직접 낸 manualSteps에
@@ -183,228 +147,12 @@ export function partitionManualSteps(requirements: readonly Requirement[], manua
   return { requirements: requirements.filter((_, index) => !moved.has(index)), manualSteps: result.manualSteps };
 }
 
-export const ExtractionReplySchema = z
-  .object({
-    requirements: z.array(RequirementSchema).min(1).max(MAX_REQUIREMENTS),
-    questions: z.array(z.string().min(1).max(300)).max(MAX_CLARIFYING_QUESTIONS),
-    outOfScope: z.array(OutOfScopeItemSchema).max(MAX_OUT_OF_SCOPE).default([]),
-    assumptions: z.array(AssumptionSchema).max(MAX_ASSUMPTIONS).default([]),
-    /** 코드·문서 밖에서 사람이 손으로 할 절차(저장소 권한·협업자 추가, 이메일 제출 등) — 에이전트는 절대 하지 않는다 */
-    manualSteps: z.array(ManualStepItemSchema).max(MAX_MANUAL_STEPS).default([]),
-  })
-  .refine((value) => new Set(value.requirements.map((requirement) => requirement.id)).size === value.requirements.length, {
-    message: '요구사항 id가 중복됩니다',
-  });
-export type ExtractionReply = z.infer<typeof ExtractionReplySchema>;
-
-export class RequirementsError extends Error {
-  /** 추출 호출이 실패해도 그때까지 쓴 토큰과 시간은 남긴다(계획·리뷰 호출과 같은 규칙) */
-  usage?: AgentUsage;
-  durationMs?: number;
-  constructor(message: string) {
-    super(message);
-    this.name = 'RequirementsError';
-  }
-}
-
-/** 추출 모델에게 주는 고정 시스템 프롬프트. pr-review.ts와 같은 문체(영어 지시, JSON만 받는다) */
-export function buildExtractionSystemPrompt(): string {
-  return `You turn a full-stack product spec into a requirements list with concrete, testable acceptance criteria, EARS-style statements, and Given-When-Then scenarios, in the style of GitHub Spec Kit's /specify step and the EARS notation (alistairmavin.com/ears).
-You see ONLY the spec text below (it may include a "[참조 파일 요약]" section — compact summaries of files the spec references, such as seed data — and a previous round's answered questions appended at the end) — you have no tools to read the actual project code.
-Reply with ONLY a JSON object, no prose before or after:
-{"requirements":[{"id":"R1","title":"short title","kind":"api"|"ui"|"data"|"nonfunctional"|"docs","acceptance":["testable criterion", "..."],"priority":"must"|"should"|"could","ears":{"pattern":"ubiquitous"|"event"|"state"|"unwanted"|"optional","statement":"단수 EARS 문장"},"scenarios":[{"id":"R1.1","given":"...","when":"...","then":"..."}],"nfr":{"metric":"...","threshold":"...","condition":"...","method":"..."}}],"questions":["short clarifying question", "..."],"outOfScope":["explicitly excluded item", "..."],"assumptions":["short assumption", "..."],"manualSteps":["procedure a human must do outside the code, verbatim from the spec", "..."]}
-Rules:
-- manualSteps: put here any step that changes repository/account permissions or settings, NOT code or docs — adding a collaborator, changing repo visibility(private/public), inviting someone, setting branch protection/webhooks/deploy keys/secrets, creating accounts, or submitting/notifying by email or message. These are things a HUMAN does outside this tool, never the coding agent — do NOT turn them into a requirement (even as "could"/optional), no matter how the spec phrases them (e.g. "제출 방법: … collaborator로 추가 … 메일로 제출"). At most ${MAX_MANUAL_STEPS} items, short and verbatim-ish from the spec.
-- id: "R1","R2",... in the order requirements appear in the spec. No gaps, no repeats. Keep the SAME id for the SAME requirement across re-extractions when its meaning hasn't materially changed — saved status and evidence are keyed by id, so churn here throws that away.
-- title: one short line. Group closely related sub-items under one requirement (e.g. all CRUD endpoints of one resource, or one screen's loading/empty/error/success states) instead of splitting them one-by-one.
-- acceptance: 1 or more concrete, testable statements a reviewer could check off without guessing — use the actual inputs/outputs the spec gives (request/response fields, status codes), and for UI list every state the spec implies (loading/empty/error, not just the happy path). Never just restate the title.
-- ears: exactly ONE EARS-notation sentence per requirement, ending in "…해야 한다" — and only ONE such clause (never two "해야 한다" joined with "그리고"/","). Pick the pattern that matches: ubiquitous("시스템은 항상 …해야 한다"), event("…하면 시스템은 …해야 한다"), state("…인 동안 시스템은 …해야 한다"), unwanted("…라면 시스템은 …해야 한다" — 이상 상태·오류 처리), optional("…하는 경우 시스템은 …해야 한다" — 있으면 좋은 기능). Never restate the title; use the concrete trigger/condition from the spec.
-- scenarios: 1 or more Given-When-Then scenarios, id "{requirement id}.1", "{requirement id}.2", … Use CONCRETE values (실제 필드명·상태 코드·seed 데이터 수치 — "[참조 파일 요약]"이 있으면 그 값을 쓴다), never placeholders like "적절한 값".
-- nfr: REQUIRED when kind is "nonfunctional" — metric(측정 지표)·threshold(수치 임계값)·condition(측정 조건 — 동시 사용자 수·부하 등)·method(측정 방법)를 모두 구체적으로 채운다(예: {"metric":"응답 시간","threshold":"300ms 이하","condition":"p95, 동시 요청 50건","method":"k6 부하 테스트"}). Omit "nfr" for other kinds.
-- Never use vague/weak words anywhere (in title/acceptance/ears/scenarios/nfr) — 빠르게, 적절히, 사용자 친화적, 등, 기타, 가능하면, 적당히, fast, user-friendly, etc., appropriate, as needed, TBD, quickly 같은 말 대신 항상 구체적인 수치·조건을 쓴다. 정말 정할 수 없으면 그 항목을 "questions"에 "[NEEDS CLARIFICATION] …" 형태로 올려라(요구사항 문장에 모호한 말을 남기지 마라).
-- kind: api(서버 엔드포인트·비즈니스 로직), ui(화면·컴포넌트), data(스키마·마이그레이션), nonfunctional(성능·보안·가용성 등 비기능 요구), docs(문서화). Pick the closest one.
-- priority: must(빠지면 완성으로 보지 않는다), should(있어야 완성도 있다), could(있으면 좋다, 보너스). Default to "must" unless the spec explicitly marks an item optional/bonus/nice-to-have.
-- Never turn a negative statement ("X is not included", "X 미포함", "X는 하지 않는다") into its own requirement — put it in "outOfScope" instead (a short note, not an acceptance criterion). At most ${MAX_OUT_OF_SCOPE} items.
-- questions: at most ${MAX_CLARIFYING_QUESTIONS} short clarifying questions about real ambiguities that would change requirements or acceptance criteria (Spec Kit's /clarify and [NEEDS CLARIFICATION] style — do not ask about things the spec already answers). If nothing is ambiguous, reply with an empty array.
-- assumptions: at most ${MAX_ASSUMPTIONS} short, concrete assumptions this extraction relied on — data volume (derive it from any "[참조 파일 요약]" you were given, e.g. "seed 데이터 기준 게시글 42건"), expected concurrency/traffic ONLY if the spec itself hints at it, and performance-relevant constraints the spec implies (pagination, indexing). Never assume or ask about server hardware specs. Leave empty if nothing applies.
-- Write title/acceptance/ears/scenarios/nfr/questions/outOfScope/assumptions/manualSteps text in Korean. Keep id/kind/priority/pattern values in English exactly as listed above.`;
-}
-
-/**
- * 추출 모델에게 주는 사용자 메시지. 스펙 원문 그대로 넘기고(질문 답변이 있으면 스펙 끝에 이미 덧붙여 온다 — "스펙을 고치고 다시 뽑기"),
- * 명세가 참조하는 파일들의 압축 요약이 있으면 뒤에 붙인다(데이터 규모를 지어내지 않고 실제 값으로 가정을 쓰게 한다, ~6,000자 상한은 호출하는 쪽이 이미 잘라 준다)
- */
-export function buildExtractionUserPrompt(specText: string, referencedFilesContext?: string): string {
-  return native.reqCoreExtractionUserPrompt(specText, referencedFilesContext);
-}
-
-/** 모델 응답에서 JSON을 꺼내 검증한다. 형식이 틀리면 RequirementsError */
-/**
- * 엄격한 검사 전에, 모델 답에서 기계적으로 고칠 수 있는 어긋남을 고친다. 3~6분 걸린 답 전체가 사소한 형식 하나로
- * 버려지던 문제(시나리오 id가 요구사항 id와 다름, 질문이 상한보다 많음 등)를 막는다. 뜻을 바꾸는 수정은 하지 않는다:
- * 시나리오 id 앞부분 맞추기(alignScenarioIds), 상한을 넘는 목록 자르기만 한다
- */
-export function repairExtractionReply(raw: unknown): unknown {
-  if (!raw || typeof raw !== 'object') return raw;
-  // 고치는 규칙(null 목록·상한 자르기·null 선택 항목 지우기·떨어진 인수 조건 다시 붙이기·시나리오 id 맞추기)은 Rust(`requirements_replies.rs`, ADR-191 3단계 3ad)가 한다.
-  // 글자는 `encodeLoneSurrogates`해서 보내고 결과는 `decodeLoneSurrogates`로 푼다. 결과는 이어지는 zod 검증이 그대로 읽는다
-  return mapText(decodeNative<unknown>(native.reqReplyRepairExtraction(encodeNative(mapText(raw, encodeLoneSurrogates)))), decodeLoneSurrogates);
-}
-
-export function parseExtractionReply(text: string): ExtractionReply {
-  let raw: unknown;
-  try {
-    raw = parsePlannerReply(text);
-  } catch (error) {
-    throw new RequirementsError(error instanceof Error ? error.message : String(error));
-  }
-  const parsed = ExtractionReplySchema.safeParse(repairExtractionReply(raw));
-  if (!parsed.success) {
-    throw new RequirementsError(`추출 응답 형식이 올바르지 않습니다: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
-  }
-  // 모델이 저장소 권한 변경·이메일 제출 같은 "사람이 할 일"을 요구사항으로 잘못 분류했어도 결정론적 가드가 한 번 더 걷어낸다
-  const { requirements, manualSteps } = partitionManualSteps(parsed.data.requirements, parsed.data.manualSteps);
-  return { ...parsed.data, requirements, manualSteps };
-}
-
-/**
- * 추출 모델을 도구 없이 한 번 불러 요구사항·질문을 받는다. 부르는 방법은 바깥에서 준다(ModelAsk) —
- * claude-code 모드는 도구 없는 로컬 CLI 한 번 호출, api 모드는 ModelClient 어댑터(계획·리뷰 호출과 같은 경계).
- */
-export async function requestRequirementsExtraction(
-  ask: ModelAsk,
-  specText: string,
-  signal?: AbortSignal,
-  referencedFilesContext?: string,
-): Promise<ExtractionReply & { usage: AgentUsage; durationMs: number }> {
-  const started = performance.now();
-  const system = buildExtractionSystemPrompt();
-  const user = buildExtractionUserPrompt(specText, referencedFilesContext);
-  const first = await ask({ system, user }, signal);
-  try {
-    return { ...parseExtractionReply(first.text), usage: first.usage, durationMs: Math.round(performance.now() - started) };
-  } catch (firstError) {
-    if (!(firstError instanceof RequirementsError) || signal?.aborted) throw firstError;
-    // 몇 분 걸린 답을 형식 하나로 버리지 않도록, 어디가 틀렸는지 알려 주고 딱 한 번 다시 묻는다(그래도 틀리면 오류)
-    const retry = await ask({ system, user: `${user}\n\n${buildExtractionRetryNote(firstError.message)}` }, signal);
-    const usage = addUsage(first.usage, retry.usage);
-    const durationMs = Math.round(performance.now() - started);
-    try {
-      return { ...parseExtractionReply(retry.text), usage, durationMs };
-    } catch (error) {
-      if (error instanceof RequirementsError) {
-        error.usage = usage;
-        error.durationMs = durationMs;
-      }
-      throw error;
-    }
-  }
-}
-
-/** 두 번 부른 호출의 사용량을 합친다(다시 물은 비용도 기록에 남긴다) */
-function addUsage(a: AgentUsage, b: AgentUsage): AgentUsage {
-  const [inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens] = native.reqReplyAddUsage(
-    [a.inputTokens, a.outputTokens, a.cacheReadTokens, a.cacheWriteTokens],
-    [b.inputTokens, b.outputTokens, b.cacheReadTokens, b.cacheWriteTokens],
-  ) as [number, number, number, number];
-  return { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens };
-}
-
-/** 다시 물을 때 덧붙이는 안내. 첫 답이 왜 거절됐는지와, 깨지기 쉬운 지점(문자열 안 큰따옴표)을 짚는다 */
-export function buildExtractionRetryNote(reason: string): string {
-  return native.reqCoreExtractionRetryNote(reason);
-}
-
-// ---------------------------------------------------------------------------
-// 결정론적 대체 파서 — 추출 모델을 부를 수 없는 백엔드(예: 데모 세션)에서 쓴다.
-// 제목(헤딩)·글머리 기호·번호 매긴 줄로 요구사항을 나눈다. 질문은 만들지 못한다(모호함을 판단할 모델이 없다).
-// ---------------------------------------------------------------------------
-
-/**
- * 추출 모델 없이 명세 글을 요구사항으로 바꾼다. 순수 함수 — 헤딩/번호/글머리 기호 구조만 보고 판단하므로
- * 모델보다 거칠지만(질문도 만들지 못한다), 백엔드가 도구 없는 단발 호출을 지원하지 않을 때의 안전망이다.
- * 헤딩(또는 번호 매긴 줄)을 요구사항 제목으로 보고, 바로 아래 글머리 기호 줄들을 인수 조건으로 모은다.
- * 헤딩 구조가 전혀 없으면(밋밋한 글) 문단을 통째로 하나의 요구사항으로 본다. 나누는 규칙은 Rust가 가진다.
- */
-export function extractRequirementsHeuristically(specText: string): Requirement[] {
-  return decodeNative<Requirement[]>(native.reqCoreExtractHeuristically(specText));
-}
-
-// ---------------------------------------------------------------------------
-// 참조 파일: 명세가 가리키는 경로(seed/seed.json, docs/api.md, openapi.yaml, schema.sql 등)를 찾아
-// 존재 여부·크기·미리보기를 붙인다(sessions.ts가 실제 파일을 읽어 이 모양으로 만든다 — 여기 함수는 순수하다).
-// ---------------------------------------------------------------------------
-
-/** 경로처럼 보이는 낱말(디렉터리/파일.확장자 또는 파일.확장자)을 명세 글에서 찾는다. URL의 일부(도메인/경로)는 건너뛴다 */
-export function extractPathReferences(specText: string): string[] {
-  return native.reqCoreExtractPathReferences(specText);
-}
-
 export interface ReferencedFile {
   path: string;
   exists: boolean;
   sizeBytes?: number;
   /** JSON이면 최상위 키·배열 길이 요약("posts 42개, comments 2,076개"), 그 밖은 앞 몇 줄 */
   preview?: string;
-}
-
-function firstLinesPreview(content: string, maxLines = 5, maxChars = 300): string {
-  return decodeLoneSurrogates(native.reqReplyFirstLinesPreview(encodeLoneSurrogates(content), maxLines, maxChars));
-}
-
-/** JSON 파일의 최상위 모양을 요약한다(실제 요약은 json-summary.ts가 한다). JSON이 아니면 앞 몇 줄로 대신한다 */
-export function summarizeJsonPreview(content: string): string {
-  return summarizeJsonContent(content) ?? firstLinesPreview(content);
-}
-
-/** 존재하는 참조 파일 하나의 미리보기를 만든다(내용·크기는 호출하는 쪽이 읽어서 준다 — 이 함수는 파일 IO를 하지 않는다) */
-export function buildReferencedFilePreview(path: string, content: string, sizeBytes: number): ReferencedFile {
-  return { path, exists: true, sizeBytes, preview: native.reqReplyIsJsonPath(path) ? summarizeJsonPreview(content) : firstLinesPreview(content) };
-}
-
-/** 추출 모델에게 알려줄 게 없는 참조 파일(없음)을 만든다 */
-export function missingReferencedFile(path: string): ReferencedFile {
-  return { path, exists: false };
-}
-
-/** "이 요구사항이 참조한 파일이 작업 복사본에 없다"는 모호함을 질문 목록에 자연스럽게 올린다 */
-export function buildMissingReferenceQuestion(path: string): string {
-  return native.reqCoreMissingReferenceQuestion(path);
-}
-
-/**
- * 참조 파일 미리보기는 요약이면 충분하다 — 아주 큰 파일(시드 데이터 등)도 존재·크기만 보고하고 앞부분만 읽어 요약한다(상한 문구를 읽는 것은 Rust, ADR-191 3단계 3ad).
- * 명세 글이 경로처럼 언급한 파일(`extractPathReferences`)을 주어진 루트(세션 작업 복사본)에서 찾는다.
- * `Workspace`를 그대로 써서 프로젝트 밖 경로·.env 같은 비밀 파일은 다른 도구와 똑같이 막는다. 없으면 missing,
- * 있으면 크기·미리보기를 담는다(너무 큰 파일은 크기만 보고하고 미리보기는 만들지 않는다).
- */
-export async function resolveReferencedFiles(root: string, specText: string): Promise<ReferencedFile[]> {
-  const workspace = new Workspace(root);
-  const files: ReferencedFile[] = [];
-  for (const path of extractPathReferences(specText)) {
-    try {
-      const content = await workspace.read(path);
-      files.push(buildReferencedFilePreview(path, content, Buffer.byteLength(content, 'utf8')));
-    } catch (error) {
-      const sizeBytes = error instanceof WorkspaceError ? native.reqReplyTooBigBytes(error.message) : null;
-      if (sizeBytes !== null && sizeBytes !== undefined) {
-        // 256KB 상한에 걸려도 JSON이면 구조만(최상위 키·배열 길이·첫 항목 필드) 요약해 보려 한다(json-summary.ts)
-        const summary = await summarizeLargeJsonFile(root, path, sizeBytes);
-        files.push({ path, exists: true, sizeBytes, preview: summary ?? '(파일이 커서 미리보기를 만들지 못했습니다)' });
-        continue;
-      }
-      files.push(missingReferencedFile(path));
-    }
-  }
-  return files;
-}
-
-/** 참조 파일 상한(전체 글자 수 기준). "seed/seed.json" 같은 큰 시드 파일을 통째로 넣지 않고 요약만 잘라 넣는다 */
-export const REFERENCED_FILES_CONTEXT_MAX_CHARS = 6_000;
-
-/** 참조 파일 목록을 추출 모델 문맥에 붙일 압축 텍스트로 만든다. 상한을 넘으면 앞에서부터 채우고 자른다 */
-export function buildReferencedFilesContext(files: readonly ReferencedFile[], maxChars: number = REFERENCED_FILES_CONTEXT_MAX_CHARS): string {
-  return native.reqCoreReferencedFilesContext(encodeNative(files), maxChars);
 }
 
 // ---------------------------------------------------------------------------
@@ -429,105 +177,6 @@ export const RecommendationSchema = z.object({
   specQuote: z.string().min(1).max(500).optional(),
 });
 export type Recommendation = z.infer<typeof RecommendationSchema>;
-
-export const RecommendationReplySchema = z.object({
-  recommendations: z.array(RecommendationSchema).min(1).max(MAX_CLARIFYING_QUESTIONS),
-});
-export type RecommendationReply = z.infer<typeof RecommendationReplySchema>;
-
-/** 추천 답에 실제 웹 검색이 쓰였는지에 따라 화면이 보여줄 라벨을 정한다(model이면 "출처 확인 필요") */
-export function labelRecommendationSource(webSearchAvailable: boolean): 'web' | 'model' {
-  return webSearchAvailable ? 'web' : 'model';
-}
-
-export function buildRecommendationSystemPrompt(webSearchAvailable: boolean): string {
-  return `You recommend concrete answers to open questions about a product spec.
-${webSearchAvailable ? 'You have WebSearch/WebFetch — use them to find real, current sources for questions the spec leaves open.' : 'You have no tools — answer from what you already know for questions the spec leaves open.'}
-Reply with ONLY a JSON object, no prose before or after:
-{"recommendations":[{"question":"<one of the given questions, verbatim>","answer":"recommended value/decision","rationale":"one-line reason","basis":"spec"|"practice","specQuote":"verbatim sentence from the spec — only when basis is spec","sources":[{"url":"https://...","title":"optional short title"}]}]}
-Rules:
-- Cover every question given, in the same order, "question" matching the input verbatim.
-- SPEC FIRST: if the spec text (or a "[참조 파일 요약]"/"[프로젝트 스택]" section given below) already answers, constrains, or implies the answer, your "answer" MUST follow it exactly — NEVER recommend anything that contradicts a rule the spec states (a field/response shape it shows verbatim, a data format, a database engine or framework already in "[프로젝트 스택]"). Set "basis":"spec" and "specQuote" to the exact sentence (a verbatim substring you can point to) that governs it.
-- Only use "basis":"practice" (industry-practice default, no specQuote) for what the spec genuinely leaves open.
-- If "[프로젝트 스택]" names a database/framework/language, your recommendation must match it (e.g. never suggest MySQL-only syntax when the stack says PostgreSQL, never suggest a different field name than one the spec's example already shows).
-- answer: a concrete, usable default a competent engineer would pick absent more context (not "it depends").
-- rationale: one short line, in Korean.
-- sources: ${webSearchAvailable ? 'up to 2 real links you found via web search just now (prefer official docs/specs over blog posts) — only for "basis":"practice" items, since "basis":"spec" already has its source (specQuote)' : 'leave empty — without a tool call you cannot verify a link, so do not invent one'}.
-- Write answer/rationale in Korean. Keep JSON keys and basis values in English exactly as listed above.`;
-}
-
-export function buildRecommendationUserPrompt(questions: readonly string[], specText: string, stackSummary?: string): string {
-  return native.reqCoreRecommendationUserPrompt([...questions], specText, stackSummary);
-}
-
-/** specQuote가 실제로 specText 안에 있는 문장인지(공백 정규화 후 부분 문자열로) 확인한다 — 지어낸 인용을 막는다 */
-export function verifySpecQuote(specQuote: string, specText: string): boolean {
-  // 짝 없는 서로게이트는 Rust 경계에서 모두 U+FFFD가 되어 서로 다른 둘이 같아진다 — 인용이 "있다"로 뒤집히지 않도록 견줄 두 글자를 단사로 바꿔 보낸다
-  return native.reqCoreVerifySpecQuote(encodeLoneSurrogates(specQuote), encodeLoneSurrogates(specText));
-}
-
-/**
- * basis가 'spec'인데 specQuote가 없거나 specText에 실제로 없으면(모델이 지어낸 인용) 'practice'로 강등하고
- * specQuote를 지운다 — "명세에 있음" 배지는 검증된 인용에만 붙어야 한다.
- */
-function enforceSpecQuoteEvidence(recommendations: readonly Recommendation[], specText: string): Recommendation[] {
-  // 확인은 Rust가 한다. 인용과 명세는 짝 없는 서로게이트가 경계에서 U+FFFD로 합쳐져 다른 글이 같아지지 않도록 둘 다 단사 인코딩으로 보낸다
-  const demote = new Set(
-    native.reqReplyEnforceSpecQuote(
-      recommendations.map((recommendation) => recommendation.basis),
-      recommendations.map((recommendation) => (recommendation.specQuote === undefined ? null : encodeLoneSurrogates(recommendation.specQuote))),
-      encodeLoneSurrogates(specText),
-    ),
-  );
-  return recommendations.map((recommendation, index) => {
-    if (!demote.has(index)) return recommendation;
-    const { specQuote: _drop, ...rest } = recommendation;
-    return { ...rest, basis: 'practice' as const };
-  });
-}
-
-/**
- * 추천 응답을 파싱한다. specText를 주면(운영 경로는 항상 준다) "명세에 있음" 인용을 검증해 지어낸 인용을 걸러낸다
- * (enforceSpecQuoteEvidence) — specText를 생략하면(과거 호출 호환) 검증 없이 파싱만 한다.
- */
-export function parseRecommendationReply(text: string, specText?: string): RecommendationReply {
-  let raw: unknown;
-  try {
-    raw = parsePlannerReply(text);
-  } catch (error) {
-    throw new RequirementsError(error instanceof Error ? error.message : String(error));
-  }
-  const parsed = RecommendationReplySchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new RequirementsError(`추천 응답 형식이 올바르지 않습니다: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
-  }
-  if (specText === undefined) return parsed.data;
-  return { recommendations: enforceSpecQuoteEvidence(parsed.data.recommendations, specText) };
-}
-
-/** 추천 모델을 도구 없이(또는 claude-code 한정 웹 도구만 열고) 한 번 불러 질문마다 추천 답·근거·출처를 받는다 */
-export async function requestQuestionRecommendations(
-  ask: ModelAsk,
-  questions: readonly string[],
-  specText: string,
-  webSearchAvailable: boolean,
-  signal?: AbortSignal,
-  stackSummary?: string,
-): Promise<RecommendationReply & { usage: AgentUsage; durationMs: number }> {
-  const started = performance.now();
-  const answer = await ask({ system: buildRecommendationSystemPrompt(webSearchAvailable), user: buildRecommendationUserPrompt(questions, specText, stackSummary) }, signal);
-  const durationMs = Math.round(performance.now() - started);
-  const { text, usage } = answer;
-  try {
-    return { ...parseRecommendationReply(text, specText), usage, durationMs };
-  } catch (error) {
-    if (error instanceof RequirementsError) {
-      error.usage = usage;
-      error.durationMs = durationMs;
-    }
-    throw error;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // 사람이 읽는 마크다운 저장/불러오기(docs/requirements.md)
@@ -740,14 +389,6 @@ export function findMentionedIds(text: string): string[] {
   return native.reqCoreFindMentionedIds(text);
 }
 
-/**
- * id가 텍스트 안에서 독립된 토큰으로 나타나는지("R31"의 일부로 걸리지 않는다). id가 요구사항 id(R3)면 그 요구사항의
- * 시나리오 언급(R3.1)도 포함한다 — 시나리오는 소속 요구사항의 일부이므로 시나리오를 가리키면 상위 요구사항도 가리킨 것이다.
- */
-export function mentionsRequirementId(text: string, id: string): boolean {
-  return native.reqCoreMentionsRequirementId(text, id);
-}
-
 /** 커밋 메시지·PR 본문의 "Implements: R4" / "Implements: R4.1@rev2" 트레일러를 찾는다(자유 언급보다 우선하는 명시적 증거) */
 export interface ImplementsTrailer {
   id: string;
@@ -834,33 +475,6 @@ export function scanTestFilesForRequirementId(files: readonly ScannedFile[], id:
   return matchesFromFound(files, native.reqTraceScanRequirement(indexesJson(files), encodeLoneSurrogates(id)));
 }
 
-/** 작업 복사본의 테스트 파일에서 시나리오 id(R4.1 등)를 정확히 언급하는 테스트 이름을 찾는다(추적 매트릭스의 시나리오 행이 쓴다) */
-export function scanTestFilesForScenarioId(files: readonly ScannedFile[], scenarioId: string): TestMatch[] {
-  return matchesFromFound(files, native.reqTraceScanScenario(indexesJson(files), encodeLoneSurrogates(scenarioId)));
-}
-
-/** 어떤 요구사항·시나리오 id도 언급하지 않은 테스트("주인 없는 테스트")를 찾는다. 추적 매트릭스의 역방향 목록이 쓴다 */
-export function scanTestFilesForOrphans(files: readonly ScannedFile[]): TestMatch[] {
-  return matchesFromFound(files, native.reqTraceScanOrphans(indexesJson(files)));
-}
-
-/**
- * 요구사항의 안정적 내용 해시(ADR-090). title·ears·scenarios·nfr만 본다 — 이 넷이 "무엇을 어떻게 검증하는가"를
- * 정하는 실질 내용이고, acceptance·priority·trace·id는 해시에 넣지 않는다(우선순위를 바꿨다고 재확인이 필요한 건
- * 아니고, acceptance는 scenarios가 있으면 그로부터 파생되는 표시용 값이라 이중으로 세지 않는다).
- */
-export function computeRequirementHash(requirement: Pick<Requirement, 'title' | 'ears' | 'scenarios' | 'nfr'>): string {
-  return native.reqCoreRequirementHash(encodeNative(requirement));
-}
-
-/**
- * 지금 내용의 해시가 기록된(저장된) 해시와 다른지("의심" 판정, Doorstop/sphinx-needs류 도구의 suspect 링크와 같은 개념).
- * 기록된 해시가 아예 없으면(이 기능 이전 문서를 막 읽어 들인 시점) 비교할 기준이 없으므로 드리프트 아님으로 본다.
- */
-export function requirementContentDrifted(requirement: Requirement): boolean {
-  return native.reqCoreContentDrifted(encodeNative(requirement));
-}
-
 /**
  * 저장(apply) 시점에 부른다: 내용이 드리프트됐으면 개정을 올리고 새 해시·시각을 적는다. 기록된 해시가 없으면
  * (처음 저장하거나 이 기능 이전 문서) 개정 1로 채우기만 하고 "바뀌었다"고 보지 않는다 — 비교할 이전 값이 없기 때문이다.
@@ -926,14 +540,6 @@ export function computeRequirementStatus(evidence: RequirementEvidence, requirem
  */
 export function requirementVerificationSource(evidence: RequirementEvidence, requirement?: Requirement): 'test' | 'docs' | 'manual' | 'none' {
   return native.reqCoreVerificationSource(encodeNative(evidence), requirement ? encodeNative(requirement) : null) as 'test' | 'docs' | 'manual' | 'none';
-}
-
-/** 추적 매트릭스가 "검증 출처" 배지로 쓰는 값. requirementVerificationSource의 'test'를 "테스트 탭 실행"과 "게이트"로
- * 더 가른다(매트릭스엔 테스트·게이트 열이 따로 있어 목록보다 자세히 보여줄 수 있다). status는 다시 구하지 않고
- * 그대로 받는다(이미 구해 둔 값과 어긋날 일이 없게 — 매트릭스 행의 상태와 배지가 서로 다른 계산을 거치지 않는다) */
-export type MatrixVerificationBadge = '테스트 탭' | '게이트' | '문서 확인' | '사람 확인' | 'none';
-export function matrixVerificationBadge(status: RequirementStatus, evidence: RequirementEvidence, requirement?: Requirement): MatrixVerificationBadge {
-  return native.reqCoreVerificationBadge(status, encodeNative(evidence), requirement ? encodeNative(requirement) : null) as MatrixVerificationBadge;
 }
 
 /** Devin 스타일 확신 표시. 검증됨=🟢, 작업 중·재확인 필요=🟡(둘 다 "더 봐야 한다"), 그 밖(미착수·실패)=🔴 */
@@ -1006,35 +612,6 @@ export function requirementsReadyBadge(requirements: readonly Requirement[]): bo
   return native.reqCoreReadyBadge(encodeNative(requirements));
 }
 
-// ---------------------------------------------------------------------------
-// 재추출 병합(ADR-090): 모델이 다시 뽑은 요구사항(id는 항상 R1..Rn부터 새로 매겨져 온다)을 제목·EARS 문장·종류
-// 유사도로 기존 저장된 요구사항과 짝지어 id를 지킨다. 같은 입력을 두 번 돌리면 id가 하나도 바뀌지 않아야 한다.
-// ---------------------------------------------------------------------------
-
-/** 두 문자열의 유사도(자카드 계수, 0~1)를 문자 바이그램 집합으로 어림한다 */
-export function textSimilarity(a: string, b: string): number {
-  return native.reqCoreTextSimilarity(a, b);
-}
-
-/** 제목에 든 API 시그니처(메서드 + 경로). 예: "GET /api/posts/{postId} — 상세" → "GET /api/posts/{postId}" */
-export function apiSignature(title: string): string | undefined {
-  return native.reqCoreApiSignature(title) ?? undefined;
-}
-
-/**
- * 요구사항 둘의 유사도(0~1). 같은 kind면 가산점을 준다(제목이 비슷해도 api/ui처럼 종류가 다르면 다른 요구사항일 확률이 높다).
- * 제목끼리의 유사도와 "제목+EARS(없으면 인수 조건)" 전체의 유사도 중 큰 값을 쓴다 — 한쪽에만 EARS가 있으면 긴 본문끼리
- * 비교돼 같은 요구사항도 점수가 낮게 나왔다(재추출이 기존 18개 중 6개만 짝지은 실사용 사례). 같은 API 시그니처
- * (메서드+경로)를 가진 두 요구사항은 같은 것으로 본다
- */
-export function requirementSimilarity(a: Requirement, b: Requirement): number {
-  return native.reqCoreRequirementSimilarity(encodeNative(a), encodeNative(b));
-}
-
-const [MATCH_THRESHOLD] = native.reqCoreMergeThresholds() as [number, number];
-/** 이 유사도 이상이면 "같은 요구사항"으로 짝짓는다(재추출 병합) */
-export const MERGE_MATCH_THRESHOLD = MATCH_THRESHOLD;
-
 export type RequirementDiffStatus = 'added' | 'changed' | 'unchanged' | 'removed';
 
 export interface RequirementDiffEntry {
@@ -1044,37 +621,6 @@ export interface RequirementDiffEntry {
   requirement: Requirement;
   /** changed/removed일 때만 있다 — 이전에 저장돼 있던 값 */
   previous?: Requirement;
-}
-
-export interface RequirementMergeResult {
-  /** 저장할 최종 목록. id 오름차순으로 정렬돼 있다 */
-  merged: Requirement[];
-  /** 화면이 "추가/변경(개정 상승)/삭제→대체" 미리보기로 보여줄 목록(merged와 같은 순서가 아니다 — added→changed→unchanged→removed 순) */
-  diff: RequirementDiffEntry[];
-}
-
-/**
- * 재추출로 새로 받은 요구사항(incoming, 모델이 늘 R1..Rn으로 새로 매겨 준다)을 기존 저장분(existing)과
- * 제목/EARS 문장 유사도 + kind로 짝짓고, 짝지어진 것은 existing의 id를 그대로 물려받는다(개정은
- * reviseRequirementIfChanged가 매긴다). 짝을 못 찾은 incoming은 새 id(기존 최대 번호+1부터, 절대 재사용하지
- * 않는다)로 추가되고, 짝을 못 찾은 existing은 목록에 그대로 남되(id를 지우지 않는다) "removed"로 표시된다 —
- * "추가된" 항목 중 방금 제거된 항목과 어느 정도 비슷한 것이 있으면(분할 힌트 문턱) 쪼개졌다고 보고
- * trace.supersedes를 자동으로 채운다. 같은 입력을 두 번 주면 모든 짝이 유사도 1로 잡혀 id가 하나도 바뀌지 않는다.
- * 규칙은 Rust가 가진다. 개정 시각(now)만 여기서 정해 넘긴다.
- */
-export function mergeReextractedRequirements(incoming: readonly Requirement[], existing: readonly Requirement[]): RequirementMergeResult {
-  return decodeNative<RequirementMergeResult>(native.reqCoreMerge(encodeNative(incoming), encodeNative(existing), new Date().toISOString()));
-}
-
-// ---------------------------------------------------------------------------
-// 추적 매트릭스(ADR-090): 요구사항·시나리오 행마다 개정·우선순위·이슈·커밋·테스트·게이트·상태를 한 줄로 모으고,
-// 역방향 목록(주인 없는 테스트, 테스트 없는 필수 요구사항)을 함께 만든다. "요구사항" 탭의 추적 매트릭스 하위 화면이 쓴다.
-// ---------------------------------------------------------------------------
-
-/** 매트릭스 테스트 열의 테스트 하나. 지금 체크포인트(HEAD)의 테스트 탭 실행에 이 테스트가 있었으면 그 결과까지 붙인다
- * (실행 자체가 없었거나 이 테스트가 그 실행에 없었으면 result가 없다 — 화면이 "안 돌림"으로 보여준다) */
-export interface MatrixTestMatch extends TestMatch {
-  result?: 'pass' | 'fail' | 'not-run';
 }
 
 /** 지금 체크포인트에서 돈 테스트 탭 실행 결과를 테스트 하나하나 단위로, 그 테스트 이름에 붙은 요구사항·시나리오 id별로
@@ -1092,112 +638,13 @@ export interface MatrixTestRunRow {
   reason?: string;
 }
 
-/** studio가 이미 계산한 요구사항 하나의 평가("명세" 탭의 목록이 보여주는 것과 완전히 같은 값). 매트릭스의 요구사항 행이
- * 이 값을 받으면 상태를 다시 계산하지 않고 그대로 쓴다 — 추적 매트릭스가 테스트 탭 실행·문서 확인·사람 확인을 모른 채
- * 체크포인트·테스트 파일 이름·게이트만으로 다시 계산해 목록과 다른 상태를 보여주던 문제를 원천적으로 막는다 */
-export interface RequirementEvaluation {
-  status: RequirementStatus;
-  evidence: RequirementEvidence;
-  verifiedBy: 'test' | 'docs' | 'manual' | 'none';
-}
-
-export interface MatrixRow {
-  kind: 'requirement' | 'scenario';
-  id: string;
-  /** kind가 scenario일 때만 있다(소속 요구사항 id) */
-  parentId?: string;
-  title: string;
-  rev: number;
-  priority: RequirementPriority;
-  issue?: number;
-  checkpoints: CheckpointRef[];
-  tests: MatrixTestMatch[];
-  gateChecks: GateCheckResult[];
-  status: RequirementStatus;
-  /** "검증됨"을 만든 증거(테스트 탭/게이트/문서 확인/사람 확인). 검증됨이 아니면 'none' */
-  verifiedBy: MatrixVerificationBadge;
-}
-
-export interface TraceabilityMatrix {
-  rows: MatrixRow[];
-  /** 어느 요구사항·시나리오 id도 언급하지 않은 테스트("주인 없는 테스트") */
-  orphanTests: TestMatch[];
-  /** 테스트가 하나도 없고(시나리오 테스트 포함) 아직 검증됨도 아닌 필수(must) 요구사항 — 손봐야 할 진짜 공백 */
-  mustHavesWithoutTests: Requirement[];
-  /** 테스트는 없지만 문서 확인·사람 확인으로 이미 검증됨인 필수 요구사항 — 공백이 아니라 "다른 방식으로 검증됐다"는
-   * 안내로 따로 보여준다(테스트가 없다고 "테스트 없는 필수 요구사항"에 섞이면 이미 끝난 일을 또 손보라는 뜻처럼 보인다) */
-  mustHavesVerifiedWithoutTests: Requirement[];
-}
-
-export interface BuildTraceabilityMatrixInput {
-  requirements: readonly Requirement[];
-  checkpoints: readonly CheckpointRef[];
-  testFiles: readonly ScannedFile[];
-  gateChecks: readonly GateCheckResult[];
-  /** 요구사항 id별로 이미 평가된 상태·증거(studio의 evaluateRequirementWithContext가 "명세" 탭 목록과 똑같이 만든
-   * 값). 있으면 요구사항 행은 이 값을 그대로 쓴다(따로 계산하지 않는다 — 목록과 어긋날 수가 없다). 없으면(이 모듈의
-   * 단위 테스트처럼 studio 컨텍스트 없이 부르는 경우) 체크포인트·테스트 파일 이름·게이트만으로 예전처럼 계산한다 */
-  evaluationByRequirementId?: Readonly<Record<string, RequirementEvaluation>>;
-  /** 지금 체크포인트에서 돈 테스트 탭 실행 결과를 테스트 단위로 펼친 목록(있으면 테스트 열에 통과·실패·안 돌림을 붙인다) */
-  testRunRows?: readonly MatrixTestRunRow[];
-}
-
 /** 테스트 이름·경로를 Rust로 보내는 글자로(짝 없는 서로게이트가 U+FFFD로 합쳐지지 않게). 나머지 필드는 그대로 둔다 */
 function encodeTestLike<T extends { name: string; file: string }>(test: T): T {
   return { ...test, name: encodeLoneSurrogates(test.name), file: encodeLoneSurrogates(test.file) };
 }
 
-function decodeTestLike<T extends { name: string; file: string }>(test: T): T {
-  return { ...test, name: decodeLoneSurrogates(test.name), file: decodeLoneSurrogates(test.file) };
-}
-
 function encodeRunRows(rows: readonly MatrixTestRunRow[] | undefined): MatrixTestRunRow[] | undefined {
   return rows?.map(encodeTestLike);
-}
-
-/** studio 평가 안의 evidence.tests 이름·경로를 인코딩한다(매트릭스가 실행 행과 이름으로 맞춘다) */
-function encodeEvaluations(evaluations: Readonly<Record<string, RequirementEvaluation>> | undefined): Record<string, RequirementEvaluation> | undefined {
-  if (!evaluations) return undefined;
-  return Object.fromEntries(
-    Object.entries(evaluations).map(([id, evaluation]) => [
-      id,
-      evaluation?.evidence && Array.isArray(evaluation.evidence.tests) ? { ...evaluation, evidence: { ...evaluation.evidence, tests: evaluation.evidence.tests.map(encodeTestLike) } } : evaluation,
-    ]),
-  );
-}
-
-/** 시나리오 하나의 증거를 만든다. 체크포인트·테스트·게이트는 시나리오 id로만 좁히고(요구사항 전체 증거를 섞지 않는다),
- * 요구사항 전체에만 있는 두 증거는 부모에서 정해진 규칙대로 물려받는다: ① 테스트 탭 실행(testRun)은 이 시나리오 id가
- * 붙은 테스트만 따로 모아 다시 센다 — 요구사항 전체 집계를 그대로 쓰면 "다른 시나리오의 테스트가 통과했다"는 이유로
- * 이 시나리오까지 검증됨으로 보일 수 있다. ② 문서 확인(docEvidence)은 애초에 시나리오 단위로 매칭하지 않으므로(인수
- * 조건은 요구사항 전체의 것이다), 부모가 "전부 만족"일 때만 그대로 물려준다 — 일부만 맞은 상태를 물려주면 이 시나리오
- * 자신의 증거가 하나도 없어도 "작업 중"으로 보여 과대평가된다. 사람 확인(manualVerification)·내용 드리프트는 부모
- * 요구사항 객체 자체를 보고 판정하므로(computeRequirementStatus가 requirementForStatus로 받는다) 따로 다루지 않는다
- * — 이 규칙 덕에 시나리오 행의 상태는 "요구사항 목록과 같은 함수로, 증거만 시나리오로 좁혀" 계산된다.
- * 규칙은 Rust(`requirements_trace.rs`, 3단계 3z)가 가진다 */
-export function buildScenarioEvidence(params: {
-  scenarioId: string;
-  checkpoints: readonly CheckpointRef[];
-  testFiles: readonly ScannedFile[];
-  gateChecks: readonly GateCheckResult[];
-  testRunRows: readonly MatrixTestRunRow[];
-  parentEvidence?: RequirementEvidence;
-}): RequirementEvidence {
-  const evidence = decodeNative<RequirementEvidence>(
-    native.reqTraceScenarioEvidence(
-      traceInputJson(
-        {
-          scenarioId: params.scenarioId,
-          checkpoints: params.checkpoints,
-          gateChecks: params.gateChecks,
-          testRunRows: encodeRunRows(params.testRunRows),
-          parentEvidence: params.parentEvidence,
-        },
-        params.testFiles,
-      ),
-    ),
-  );
-  return { ...evidence, tests: evidence.tests.map(decodeTestLike) };
 }
 
 /**
@@ -1237,32 +684,3 @@ export function findUnexecutedTests(requirementId: string, testRunRows: readonly
   return decodeNative<UnexecutedTestInfo[]>(native.reqCoreUnexecutedTests(requirementId, encodeNative(testRunRows)));
 }
 
-/** 요구사항·시나리오마다 추적 행을 만들고, 주인 없는 테스트·테스트 없는 필수 요구사항을 모은다. 요구사항 행의
- * 증거·상태는 evaluationByRequirementId가 있으면 그대로 쓰고(목록과 똑같다), 없으면 체크포인트·테스트·게이트만으로
- * 계산한다(studio 컨텍스트 없이 부르는 이 모듈의 단위 테스트가 이 경로를 쓴다). 규칙은 Rust(`requirements_trace.rs`, 3단계 3z)가 가진다 */
-export function buildTraceabilityMatrix(input: BuildTraceabilityMatrixInput): TraceabilityMatrix {
-  const matrix = decodeNative<TraceabilityMatrix>(
-    native.reqTraceMatrix(
-      traceInputJson(
-        {
-          requirements: input.requirements,
-          checkpoints: input.checkpoints,
-          gateChecks: input.gateChecks,
-          evaluationByRequirementId: encodeEvaluations(input.evaluationByRequirementId),
-          testRunRows: encodeRunRows(input.testRunRows),
-        },
-        input.testFiles,
-      ),
-    ),
-  );
-  return {
-    ...matrix,
-    rows: matrix.rows.map((row) => ({ ...row, tests: row.tests.map(decodeTestLike) })),
-    orphanTests: matrix.orphanTests.map(decodeTestLike),
-  };
-}
-
-/** 추적 매트릭스를 CSV(쉼표 구분, CRLF 줄바꿈)로 만든다. "CSV로 내보내기" 버튼이 그대로 내려받게 한다 */
-export function buildMatrixCsv(matrix: TraceabilityMatrix): string {
-  return native.reqCoreMatrixCsv(encodeNative(matrix));
-}

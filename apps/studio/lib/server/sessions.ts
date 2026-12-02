@@ -6,180 +6,7 @@ import { cp, lstat, open, readdir, readFile, realpath, rm, stat, writeFile } fro
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import {
-  experimentalEnabled,
-  AssumptionSchema,
-  attachResults,
-  buildAddTestPrefill,
-  buildAllMustHavesPrefill,
-  buildFixTestPrefill,
-  buildPrReviewExternalContext,
-  buildPrReviewResolvedContext,
-  buildPullRequest,
-  buildRequirementsAddendum,
-  buildRequirementWorkPrefill,
-  buildReviewRequirementsContext,
-  buildReviewResolutionComment,
-  buildTestRunPlan,
-  reportRootsForIncludes,
-  canCreatePullRequest,
-  captureBaselines,
-  alignScenarioIds,
-  carryForwardRequirementRevision,
-  CheckpointError,
-  CheckpointStore,
-  compareUrl,
-  computeRequirementStatus,
-  countByStatus,
-  createPullRequest,
-  generateCommitSubject,
-  DatabaseBranches,
-  describeDatabaseState,
-  detectRunner,
-  diffFilePaths,
-  discardRevisionIfNeverSaved,
-  discoverTestsInFile,
-  extractDiffReferencedNames,
-  extractImplementsTrailers,
-  extractRequirementIdsWithSuites,
-  extractRequirementMentions,
-  findMentionedIds,
-  fetchIssue,
-  fetchPullRequestDetail,
-  findCheckpointMentions,
-  findGateCheckMentions,
-  findUnexecutedTests,
-  findUnverifiedScenarioIds,
-  flattenDiscoveredFile,
-  formatVerifyTrailer,
-  isBlockingFinding,
-  isDocCheckpointPath,
-  isInScope,
-  isLikelyTestFile,
-  listIssues,
-  ManualStepItemSchema,
-  MAX_ASSUMPTIONS,
-  MAX_MANUAL_STEPS,
-  MAX_REQUIREMENTS,
-  mergeManagedPullRequestBody,
-  parseJestLikeJson,
-  parseJUnitXml,
-  parsePullRequestNumber,
-  parseRemote,
-  parseRequirementsMarkdown,
-  partitionManualSteps,
-  planAskFromClient,
-  postComment,
-  PR_REVIEW_EXTERNAL_CONTEXT_MAX_FILES,
-  REQUIREMENTS_FILE,
-  describeVerificationTamper,
-  diffVerificationRecords,
-  hasVerificationTamper,
-  restoreVerificationRecords,
-  RequirementSchema,
-  requirementConfidence,
-  requirementVerificationSource,
-  reviseRequirementIfChanged,
-  runnerLabel,
-  updatePullRequestBody,
-  scanTestFilesForRequirementId,
-  serializeRequirementsMarkdown,
-  splitCollectedReports,
-  summarizeCoverage,
-  preflightClaudeCode,
-  preflightCodex,
-  preflightCommandCode,
-  preflightOpenCode,
-  preflightGemini,
-  pullRequestImpactFor,
-  RemoteConflictError,
-  reviewIndependence,
-  scopedExecutionPolicy,
-  maxTurnsFor,
-  restartServicesFor,
-  classifyTask,
-  verifyChanges,
-  workflowStages,
-  WORKFLOW_TRAILER,
-  readProjectFileSync,
-  Workspace,
-  baselineFromCheckpoints,
-  ChangeTracker,
-  createToolResultCache,
-  executeTool,
-  fetchContract,
-  gatewayToolSpecs,
-  runBoardMcpTool,
-  rejectedChangeFeedback,
-  serialQueue,
-  StagedMismatchError,
-  HeadMovedError,
-  terminalGatewayNote,
-  VerificationGate,
-  type GateOutcome,
-  type HookInput,
-  type ToolContext,
-  type ToolOutcome,
-  buildDocSummary,
-  buildProjectStatus,
-  DOCS_README_PATH,
-  ROADMAP_PATH,
-  type ProjectStatusInput,
-  type ProjectStatusView,
-  type AgentEvent,
-  type AgentResult,
-  type AgentUsage,
-  type BaseStatus,
-  type BoardAccess,
-  type BoardMcpToolSpec,
-  type CheckpointRef,
-  type Checkpoint,
-  type DatabaseState,
-  type DiscardBackup,
-  type DocEvidence,
-  type Effort,
-  type GateCheckResult,
-  type GitAuthor,
-  type ImplementedRequirementRef,
-  type ManualVerification,
-  type MatrixTestRunRow,
-  type ModelAsk,
-  type ModelClient,
-  type PullRequestDraft,
-  type PullRequestTarget,
-  type ReferencedFile,
-  type Recommendation,
-  type RemoteLocation,
-  type Requirement,
-  type RequirementCoverage,
-  type RequirementDiffEntry,
-  type RequirementEvidence,
-  type RequirementStatus,
-  type RepositoryInfo,
-  type RunMetrics,
-  type ParsedTestCase,
-  type ParsedTestRun,
-  type RemoteSyncResult,
-  type Runner,
-  type ScannedFile,
-  type ServiceCheck,
-  type SessionCommit,
-  type VerificationReport,
-  type SelfCheckMode,
-  type TestFramework,
-  type TestRow,
-  type TestRunEvidence,
-  type TestTarget,
-  type WorkflowCheck,
-  lintRequirement,
-  requirementIsReady,
-  requirementsReadyBadge,
-  type RequirementLintWarning,
-  apiKeyEnvName,
-  keylessLocal,
-  type ModelProfile,
-  isProtectedPath,
-} from '@b-studio/agent';
+import { experimentalEnabled, AssumptionSchema, attachResults, buildAddTestPrefill, buildAllMustHavesPrefill, buildFixTestPrefill, buildPrReviewExternalContext, buildPrReviewResolvedContext, buildPullRequest, buildRequirementsAddendum, buildRequirementWorkPrefill, buildReviewRequirementsContext, buildReviewResolutionComment, buildTestRunPlan, reportRootsForIncludes, canCreatePullRequest, captureBaselines, alignScenarioIds, carryForwardRequirementRevision, CheckpointError, CheckpointStore, compareUrl, computeRequirementStatus, countByStatus, createPullRequest, generateCommitSubject, DatabaseBranches, describeDatabaseState, detectRunner, diffFilePaths, discardRevisionIfNeverSaved, discoverTestsInFile, extractDiffReferencedNames, extractImplementsTrailers, extractRequirementIdsWithSuites, extractRequirementMentions, findMentionedIds, fetchIssue, fetchPullRequestDetail, findCheckpointMentions, findGateCheckMentions, findUnexecutedTests, findUnverifiedScenarioIds, flattenDiscoveredFile, formatVerifyTrailer, isBlockingFinding, isDocCheckpointPath, isInScope, isLikelyTestFile, listIssues, ManualStepItemSchema, MAX_ASSUMPTIONS, MAX_MANUAL_STEPS, MAX_REQUIREMENTS, mergeManagedPullRequestBody, parseJestLikeJson, parseJUnitXml, parsePullRequestNumber, parseRemote, parseRequirementsMarkdown, partitionManualSteps, planAskFromClient, postComment, PR_REVIEW_EXTERNAL_CONTEXT_MAX_FILES, REQUIREMENTS_FILE, describeVerificationTamper, diffVerificationRecords, hasVerificationTamper, restoreVerificationRecords, RequirementSchema, requirementConfidence, requirementVerificationSource, reviseRequirementIfChanged, runnerLabel, updatePullRequestBody, scanTestFilesForRequirementId, serializeRequirementsMarkdown, splitCollectedReports, summarizeCoverage, preflightClaudeCode, preflightCodex, preflightCommandCode, preflightOpenCode, preflightGemini, pullRequestImpactFor, RemoteConflictError, reviewIndependence, scopedExecutionPolicy, maxTurnsFor, restartServicesFor, classifyTask, verifyChanges, workflowStages, WORKFLOW_TRAILER, readProjectFileSync, Workspace, baselineFromCheckpoints, ChangeTracker, createToolResultCache, executeTool, fetchContract, gatewayToolSpecs, runBoardMcpTool, rejectedChangeFeedback, serialQueue, StagedMismatchError, HeadMovedError, terminalGatewayNote, VerificationGate, type GateOutcome, type HookInput, type ToolContext, type ToolOutcome, buildDocSummary, buildProjectStatus, DOCS_README_PATH, ROADMAP_PATH, type ProjectStatusInput, type ProjectStatusView, type AgentEvent, type AgentResult, type AgentUsage, type BaseStatus, type BoardAccess, type BoardMcpToolSpec, type CheckpointRef, type Checkpoint, type DatabaseState, type DiscardBackup, type DocEvidence, type Effort, type GateCheckResult, type GitAuthor, type ImplementedRequirementRef, type ManualVerification, type MatrixTestRunRow, type ModelAsk, type ModelClient, type PullRequestDraft, type PullRequestTarget, type ReferencedFile, type Recommendation, type RemoteLocation, type Requirement, type RequirementCoverage, type RequirementDiffEntry, type RequirementEvidence, type RequirementStatus, type RepositoryInfo, type RunMetrics, type ParsedTestCase, type ParsedTestRun, type RemoteSyncResult, type Runner, type ScannedFile, type ServiceCheck, type SessionCommit, type VerificationReport, type SelfCheckMode, type TestFramework, type TestRow, type TestRunEvidence, type WorkflowCheck, lintRequirement, requirementIsReady, requirementsReadyBadge, type RequirementLintWarning, apiKeyEnvName, keylessLocal, type ModelProfile, isProtectedPath } from '@b-studio/agent';
 import {
   commandCodeConfigPathBlocked,
   geminiConfigPathBlocked,
@@ -577,8 +404,6 @@ interface Session {
    * — 동시에 여러 서비스를 조회해도(Promise.all) 파일을 두 번 읽거나 서로의 결과를 덮어쓰지 않는다
    */
   testResultsLoadPromise?: Promise<void>;
-  /** 서비스별로 지금 도는 테스트를 취소할 수 있게 든 컨트롤러. 서비스 하나당 한 번에 하나만 돈다 */
-  testControllers?: Map<string, AbortController>;
   /** 마지막 체크포인트에 커밋된 요구사항 문서(readTrustedRequirementsDocument의 캐시). sha가 바뀌면 다시 읽는다 */
   committedRequirements?: { sha: string; content: string | undefined };
   /**
@@ -3694,98 +3519,6 @@ export async function resolveReviewFinding(
 }
 
 /**
- * 원격 세션 브랜치에 다른 사람(리뷰어)이 올린 커밋을 가져온다. 오래 걸리므로 바로 돌아가고 결과는 이벤트로 알린다.
- * 가져온 변경도 에이전트의 변경처럼 게이트를 거치고, 통과하지 못하면 파일과 데이터베이스를 가져오기 전으로 되돌린다
- */
-export function syncRemote(id: string): void {
-  const session = requireSession(id);
-  if (!session.snapshot.repository) throw new StudioError(409, '원본 프로젝트가 Git 저장소가 아니어서 가져올 원격 브랜치가 없습니다');
-  const ticket = session.life.claims.beginTask('sync_remote');
-  mirrorBusy(session);
-  emit(session, { type: 'remote_sync_started' });
-  void (async () => {
-    let event: StudioEvent;
-    try {
-      event = await runRemoteSync(session);
-    } finally {
-      // 새로 연결한 브라우저가 실행 중 상태에 멈추지 않도록 이벤트보다 먼저 푼다(이 작업의 표로만 푼다)
-      releaseTicket(session, ticket);
-    }
-    if (!session.stop.signal.aborted) emit(session, event);
-  })();
-}
-
-async function runRemoteSync(session: Session): Promise<StudioEvent> {
-  const start: StartOptions = { signal: session.stop.signal, onStatus: (status) => onServiceStatus(session, status) };
-  let baselines: Awaited<ReturnType<typeof captureBaselines>>;
-  let result: RemoteSyncResult;
-  try {
-    // 계약 비교 기준은 가져온 파일이 반영되기 전에 잡는다
-    baselines = await captureBaselines(session.sandbox, session.project);
-    result = await session.checkpoints.integrateRemote(requireGitMemory(session));
-  } catch (error) {
-    return { type: 'remote_sync_failed', error: describe(error), conflicts: error instanceof RemoteConflictError ? error.conflicts : undefined };
-  }
-
-  const commits = result.commits.map(({ shortSha, subject, author }) => ({ shortSha, subject, author }));
-  if (result.status === 'up-to-date') {
-    const repository = (await describeRepository(session.checkpoints, session.sourceDirtyFiles))!;
-    session.snapshot.repository = repository;
-    return { type: 'remote_synced', status: 'up-to-date', commits, files: [], checkpoints: session.snapshot.checkpoints, repository };
-  }
-
-  let report: VerificationReport | undefined;
-  try {
-    // 리뷰어가 의도한 API 변경은 막지 않고 결과로 보여 준다. 기동 실패와 시크릿 값은 막는다
-    report = await verifyChanges({ sandbox: session.sandbox, project: session.project, changedFiles: result.files, baselines, allowBreaking: true, start });
-    if (!report.ok) return await undoRemoteSync(session, result, commits, report, '가져온 변경이 검증 게이트를 통과하지 못해 가져오기 전 체크포인트로 되돌렸습니다', start);
-
-    await session.checkpoints.acceptRemote(result);
-    const checkpoint = result.checkpoint!;
-    await saveDatabases(session, checkpoint.sha);
-    session.snapshot.checkpoints = await session.checkpoints.list();
-    await rememberGit(session);
-    const repository = (await describeRepository(session.checkpoints, session.sourceDirtyFiles))!;
-    session.snapshot.repository = repository;
-    return { type: 'remote_synced', status: result.status, commits, files: result.files, checkpoint, report, checkpoints: session.snapshot.checkpoints, repository };
-  } catch (error) {
-    return undoRemoteSync(session, result, commits, report, `가져온 변경을 확인하지 못해 가져오기 전 체크포인트로 되돌렸습니다: ${describe(error)}`, start);
-  }
-}
-
-/** 검증된 체크포인트만 남긴다. 파일과 데이터베이스를 가져오기 전으로 되돌리고 바뀐 서비스를 다시 띄운다 */
-async function undoRemoteSync(
-  session: Session,
-  result: RemoteSyncResult,
-  commits: Array<{ shortSha: string; subject: string; author: string }>,
-  report: VerificationReport | undefined,
-  error: string,
-  start: StartOptions,
-): Promise<StudioEvent> {
-  try {
-    // 되돌리기 전에 아직 체크포인트로 남기지 않은 변경이 있었으면 버리기 전에 백업한다(ADR-099)
-    const { files, backup } = await session.checkpoints.restore(result.previous);
-    if (files.includes(SPEC_FILE)) await reloadSessionProject(session);
-    const database = await session.databases.restore(result.previous, session.stop.signal);
-    const restart = await restartServicesFor(session.sandbox, session.project, files, start, { alsoRestart: database.dependents });
-    session.snapshot.checkpoints = await session.checkpoints.list();
-    await rememberGit(session);
-    return {
-      type: 'remote_sync_failed',
-      error,
-      commits,
-      files: result.files,
-      report,
-      restarted: restart.restarted,
-      checkpoints: session.snapshot.checkpoints,
-      backup,
-    };
-  } catch (undoError) {
-    return { type: 'remote_sync_failed', error: `${error}. 되돌리지도 못했습니다: ${describe(undoError)}`, commits, files: result.files, report };
-  }
-}
-
-/**
  * 기준 브랜치(main 등)가 이 세션보다 얼마나 앞서 있는지 확인한다(ADR-076). 원격 연동이 없는 세션은 확인할 것이 없다.
  * 화면(repository-bar)이 가볍게(예: 60초마다) 물어 "N커밋 앞서 있습니다 · 따라잡기"를 보여 준다
  */
@@ -4413,7 +4146,7 @@ export function evaluateRequirement(
  * 문서 체크포인트가 맨 앞에 놓여도 "그 실행이 찍힌 sha"를 비교하는 기준은 옮겨 가지 않아야 한다.
  * `Workflow-Verify: light` 체크포인트는 코드를 바꾸고 테스트를 안 돌렸으므로 건너뛰지 않는다(근거가 닫히는 게 맞다).
  * 체크포인트가 전부 문서 체크포인트면 가장 오래된 것을 쓴다 — 그 위에 문서 체크포인트가 더 쌓여도 기준이 움직이지 않는다.
- * 근거를 찍는 쪽(runSessionTests·collectGateTestReports)과 비교하는 쪽(요구사항 상태·올리기 전 점검)이 모두 이 함수를 쓴다.
+ * 근거를 찍는 쪽(collectGateTestReports)과 비교하는 쪽(요구사항 상태·올리기 전 점검)이 모두 이 함수를 쓴다.
  * 입력은 최신순(session.snapshot.checkpoints의 순서)이다.
  *
  * 건너뛰는 것은 문서 체크포인트 전부가 아니라, **b-studio가 직접 쓰는 요구사항 기록**(EVIDENCE_NEUTRAL_FILES)만 바꾼 것뿐이다.
@@ -4729,9 +4462,8 @@ export async function clearRequirementManualVerification(id: string, requirement
 
 // ---------------------------------------------------------------------------
 // "문서" 탭(ADR-094): 세션 작업 복사본의 docs/**/*.md·README.md·CHANGELOG.md·CONTRIBUTING.md를 보여 주고,
-// 그 자리에서 고쳐 쓰거나(저장 즉시 작업 복사본에 반영 — 다음 체크포인트·PR에 그대로 실린다) 템플릿으로 새 문서를
-// 만든다. "색인 갱신"은 docs/README.md의 관리 구간(DOCS_INDEX_START~END)만 다시 만들고, 그 밖의 손으로 쓴 글은
-// 그대로 둔다(packages/agent/src/docs.ts가 템플릿·색인을 만드는 순수 함수를 맡고, 여기는 파일 IO만 한다).
+// 그 자리에서 고쳐 쓴다(저장 즉시 작업 복사본에 반영 — 다음 체크포인트·PR에 그대로 실린다). 새 문서 템플릿·색인 갱신은
+// 웹 화면과 함께 쓸 곳이 없어 지웠다(#1560). packages/agent/src/docs.ts는 문서 요약(제목 뽑기)만 맡고, 여기는 파일 IO만 한다.
 // ---------------------------------------------------------------------------
 
 /** 문서로 보는 세션 작업 복사본 루트의 파일 이름(docs/ 밖에서는 이 세 개만) */
@@ -5109,17 +4841,7 @@ export async function sessionRequirementIssueNumbers(id: string, planRequirement
   return [...new Set(openIssues)];
 }
 
-// ---------------------------------------------------------------------------
-// "테스트" 탭(ADR-084): 백엔드·프론트 테스트 케이스를 한 줄씩 보여 주고 돌린다.
-// ---------------------------------------------------------------------------
-
-/** 한 번에 도는 테스트 실행의 상한. 게이트의 TEST_TIMEOUT_MS와 같은 값(느린 Gradle 첫 실행도 버틴다) */
-const TEST_RUN_TIMEOUT_MS = 10 * 60_000;
-/** 보고서를 모아오는 cat/find 명령은 테스트 자체보다 훨씬 짧게 끝나야 한다 */
-const REPORT_COLLECT_TIMEOUT_MS = 30_000;
 const GATE_REPORT_COLLECT_TIMEOUT_MS = 15_000;
-/** 실행기가 보고서를 하나도 남기지 못했을 때(컴파일 오류 등) 사람에게 보여 줄 출력 꼬리 줄 수 */
-const RUN_FAILURE_TAIL_LINES = 30;
 
 type ManagedSpec = LoadedProject['managed'][number][1];
 
@@ -5363,7 +5085,7 @@ function storedCaseToRow(testCase: ParsedTestCase, framework: TestFramework): Se
 async function buildTestServiceView(session: Session, serviceName: string): Promise<TestServiceView> {
   const entry = session.project.managed.find(([name]) => name === serviceName);
   const template = entry?.[1].template ?? '';
-  const running = session.testControllers?.has(serviceName) ?? false;
+  const running = false; // 테스트를 직접 돌리던 코드(웹 화면의 "테스트" 탭)는 지웠다 — 도는 테스트는 없다
   const serviceState = session.snapshot.services.find((candidate) => candidate.name === serviceName);
   if (!entry || serviceState?.state !== 'ready') {
     // 서비스는 꺼져 있지만 사이드카에 이 서비스의 마지막 실행 결과가 남아 있으면, 빈 행으로 되돌리지 않고
@@ -5514,38 +5236,9 @@ export function buildMatrixTestRunRows(
 
 function markTestsChanged(session: Session): void {
   const revision = (session.snapshot.testsRevision ?? 0) + 1;
-  const running = session.testControllers ? [...session.testControllers.keys()] : [];
   session.snapshot.testsRevision = revision;
-  session.snapshot.testsRunning = running;
-  emit(session, { type: 'tests_changed', revision, running });
-}
-
-function testFilePathBase(filePath: string): string {
-  const segment = filePath.split('/').pop() ?? filePath;
-  return segment.replace(/\.[^.]+$/, '');
-}
-
-/**
- * 화면이 보낸 "무엇을 좁혀 돌릴지"(파일·스위트 경로·테스트 이름)를 실행기별 대상으로 바꾼다.
- * JVM(Gradle/Maven)은 파일 경로를 받지 않으므로 파일 이름에서 클래스 이름을 되짚고, 중첩 스위트(@Nested)는
- * 파일의 대표 클래스 뒤에 `$`로 붙인다. pytest는 마지막 스위트(class Test*)만 본다(중첩 클래스를 쓰지 않는 관례라서다)
- */
-function toTestTarget(runner: Runner, input: { file?: string; suitePath?: string[]; testName?: string }): TestTarget | undefined {
-  if (!input.file && !input.testName) return undefined;
-  if (runner === 'gradle' || runner === 'maven') {
-    if (!input.file) return input.testName ? { testName: input.testName } : undefined;
-    const nested = (input.suitePath ?? []).slice(1);
-    const className = nested.length > 0 ? [testFilePathBase(input.file), ...nested].join('$') : testFilePathBase(input.file);
-    return { className, ...(input.testName ? { testName: input.testName } : {}) };
-  }
-  if (runner === 'pytest') {
-    return {
-      ...(input.file ? { file: input.file } : {}),
-      ...(input.suitePath && input.suitePath.length > 0 ? { className: input.suitePath[input.suitePath.length - 1] } : {}),
-      ...(input.testName ? { testName: input.testName } : {}),
-    };
-  }
-  return { ...(input.file ? { file: input.file } : {}), ...(input.testName ? { testName: input.testName } : {}) };
+  session.snapshot.testsRunning = [];
+  emit(session, { type: 'tests_changed', revision, running: [] });
 }
 
 /** 컨테이너 안에서 명령을 돌려 보고서 글자를 모으고 파싱한다. 실패해도(취소 포함) 던지지 않고 결과만 돌려준다 */
@@ -5564,90 +5257,6 @@ async function collectParsedRun(
   return plan.format === 'junit-xml' ? parseJUnitXml(reportText) : parseJestLikeJson(reportText);
 }
 
-/**
- * 서비스 하나의 테스트를 돌린다(서비스당 한 번에 하나만). 좁힐 대상이 없으면 서비스의 테스트 전체를 돌린다.
- * 실행기 자체가 실패해도(컴파일 오류 등) 예외를 던지지 않고 결과에 원인을 담아 돌려준다 — 사람이 "테스트" 탭에서 바로 보게 하려는 것이다.
- * 취소하면 저장된 결과를 건드리지 않고 그대로 돌아온다.
- */
-export async function runSessionTests(
-  id: string,
-  input: { service: string; file?: string; suitePath?: string[]; testName?: string },
-): Promise<TestsSnapshot> {
-  const session = requireSession(id);
-  const entry = session.project.managed.find(([name]) => name === input.service);
-  if (!entry) throw new StudioError(404, `${input.service} 서비스가 없습니다`);
-  const serviceState = session.snapshot.services.find((candidate) => candidate.name === input.service);
-  if (serviceState?.state !== 'ready') throw new StudioError(409, serviceNotReadyMessage(serviceState?.state));
-
-  // 사이드카에 남겨 둔 다른 서비스의 결과를 잃지 않으려면, 이번 실행 결과를 쓰기 전에 먼저 복원해 둬야 한다
-  await ensureTestResultsLoaded(session);
-  session.testControllers ??= new Map();
-  if (session.testControllers.has(input.service)) throw new StudioError(409, '이미 테스트를 실행하는 중입니다');
-
-  const runner = await detectServiceRunner(session, entry[1]);
-  if (!runner) throw new StudioError(400, `${input.service} 서비스의 테스트 실행기를 알아내지 못했습니다`);
-
-  const plan = buildTestRunPlan(runner, toTestTarget(runner, input), {
-    wrapper: await hasBuildWrapper(session, entry[1].path, runner),
-    extraReportRoots: extraReportRootsFor(entry[1]),
-  });
-  const controller = new AbortController();
-  session.testControllers.set(input.service, controller);
-  markTestsChanged(session);
-  try {
-    // 실행 전의 체크포인트와 변경 여부를 잡아 둔다. 끝났을 때 같은 체크포인트이고 전후 모두 변경이 없어야 그 체크포인트의 증거다
-    // 테스트 탭 실행은 에이전트 실행과 동시에 돌 수 있다. 도는 사이에 에이전트가 파일을 고쳤다가 되돌려지면 전후는
-    // 깨끗해 보이므로, 에이전트 실행이 걸쳐 있었는지도 따로 본다
-    // 근거 기준은 문서 체크포인트를 건너뛴다 — 도는 사이에 문서 체크포인트가 생긴 것은 코드가 바뀐 게 아니다(ADR-156)
-    const headBefore = evidenceBaseCheckpoint(session.snapshot.checkpoints)?.sha;
-    const runsBefore = session.runsStarted ?? 0;
-    const agentBefore = session.run !== undefined;
-    const dirtyBefore = (await session.checkpoints.pendingFiles()).length > 0;
-    const runSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(TEST_RUN_TIMEOUT_MS)]);
-    let execResult: Awaited<ReturnType<Sandbox['exec']>> | undefined;
-    try {
-      execResult = await session.sandbox.exec(input.service, plan.command, { signal: runSignal });
-    } catch (error) {
-      if (controller.signal.aborted) return getSessionTests(id); // 취소됐다 — 저장된 결과는 그대로 둔다
-      throw error;
-    }
-
-    const run = await collectParsedRun(session, input.service, plan, AbortSignal.timeout(REPORT_COLLECT_TIMEOUT_MS));
-    // 체크포인트에 없는 변경이 있는 채로 돈 실행은 어느 체크포인트의 증거도 아니다. sha를 남기면 그 변경을 버린 뒤나
-    // 에이전트 실행 중(ADR-152: 미체크포인트 변경을 실행의 것으로 보고 무시한다)에 HEAD의 증거로 잘못 세게 된다
-    // 테스트가 도는 사이에 체크포인트가 바뀌었으면(headMoved) 어느 쪽 코드를 돌린 것인지 알 수 없으므로 역시 남기지 않는다
-    const dirtyAfter = (await session.checkpoints.pendingFiles()).length > 0;
-    const headMoved = evidenceBaseCheckpoint(session.snapshot.checkpoints)?.sha !== headBefore;
-    const agentOverlapped = agentBefore || session.run !== undefined || (session.runsStarted ?? 0) !== runsBefore;
-    const sha = dirtyBefore || dirtyAfter || headMoved || agentOverlapped ? undefined : headBefore;
-    session.testResults ??= new Map();
-    if (run.cases.length > 0) {
-      session.testResults.set(input.service, { at: new Date().toISOString(), source: 'run', runner, run, sha });
-    } else {
-      const tail = `${execResult.stdout}\n${execResult.stderr}`.trim().split('\n').slice(-RUN_FAILURE_TAIL_LINES).join('\n');
-      session.testResults.set(input.service, {
-        at: new Date().toISOString(),
-        source: 'run',
-        runner,
-        run: { cases: [] },
-        sha,
-        ...(execResult.exitCode !== 0
-          ? { error: session.sandbox.redact(`테스트 실행이 실패했습니다(종료 코드 ${execResult.exitCode})\n${tail}`) }
-          : {}),
-      });
-    }
-    await persistTestResults(session);
-  } finally {
-    session.testControllers.delete(input.service);
-    markTestsChanged(session);
-  }
-  return getSessionTests(id);
-}
-
-/**
- * 검증 게이트가 test 단계를 돌린 뒤(게이트 결과에 checks가 있을 때) 다시 실행하지 않고 같은 보고서 파일을 모아 본다.
- * 사람이 지금 그 서비스의 테스트를 돌리고 있으면 건드리지 않는다. 무엇을 모으든 실패해도 요청 결과에 영향이 없다(최선만 한다)
- */
 /** 서비스 폴더에 빌드 도구 래퍼(gradlew·mvnw)가 있는지. 없으면 테스트도 이미지의 gradle·mvn으로 돌린다 */
 async function hasBuildWrapper(session: Session, servicePath: string, runner: string): Promise<boolean> {
   const name = runner === 'gradle' ? 'gradlew' : runner === 'maven' ? 'mvnw' : undefined;
@@ -5699,7 +5308,6 @@ export async function collectGateTestReports(
   let changed = false;
   for (const [name, spec] of session.project.managed) {
     if (!passedServices.has(name)) continue;
-    if (session.testControllers?.has(name)) continue;
     const serviceState = session.snapshot.services.find((candidate) => candidate.name === name);
     if (serviceState?.state !== 'ready') continue;
     const runner = await detectServiceRunner(session, spec);

@@ -829,52 +829,6 @@ pub fn req_issue_label() -> String {
 }
 
 #[napi]
-pub fn req_issue_content_hash(text: String) -> String {
-    ri::content_hash(&text)
-}
-
-#[napi]
-pub fn req_issue_build_region_content(requirement_json: String) -> Result<String> {
-    fail(ri::build_region_content(&input(&requirement_json, "요구사항")?))
-}
-
-#[napi]
-pub fn req_issue_requirement_content_hash(requirement_json: String) -> Result<String> {
-    fail(ri::requirement_content_hash(&input(&requirement_json, "요구사항")?))
-}
-
-#[napi]
-pub fn req_issue_build_managed_region(requirement_json: String, rev: f64) -> Result<String> {
-    fail(ri::build_managed_region(&input(&requirement_json, "요구사항")?, rev))
-}
-
-/// 관리형 영역이 없으면 null
-#[napi]
-pub fn req_issue_parse_managed_region(body: String) -> Option<String> {
-    ri::parse_managed_region(&body).map(|r| out(&ri::managed_region_value(&r)))
-}
-
-#[napi]
-pub fn req_issue_sub_issue_title(requirement_json: String) -> Result<String> {
-    Ok(ri::sub_issue_title(&input(&requirement_json, "요구사항")?))
-}
-
-#[napi]
-pub fn req_issue_id_from_title(title: String) -> Option<String> {
-    ri::requirement_id_from_issue_title(&title)
-}
-
-#[napi]
-pub fn req_issue_tracking_title(project: String) -> String {
-    ri::tracking_issue_title(&project)
-}
-
-#[napi]
-pub fn req_issue_find_tracking_issue(issues_json: String, project_name: String) -> Result<Option<String>> {
-    Ok(fail(ri::find_tracking_issue(&input(&issues_json, "이슈 목록")?, &project_name))?.map(|v| out(&v)))
-}
-
-#[napi]
 pub fn req_issue_label_set(requirement_json: String, status: String) -> Result<Vec<String>> {
     Ok(ri::requirement_label_set(&input(&requirement_json, "요구사항")?, &status))
 }
@@ -884,43 +838,15 @@ pub fn req_issue_build_tracking_body(project_name: String, rows_json: String, up
     fail(ri::build_tracking_issue_body(&project_name, &input(&rows_json, "추적 표")?, updated_at.as_deref()))
 }
 
-/// 찾은 자리(없으면 -1)
-#[napi]
-pub fn req_issue_find_existing_remote(requirement_json: String, remote_json: String) -> Result<i32> {
-    let requirement = input(&requirement_json, "요구사항")?;
-    let JsValue::Arr(remote) = input(&remote_json, "원격 이슈")? else { return Err(Error::from_reason("원격 이슈는 배열이어야 합니다")) };
-    Ok(ri::find_existing_remote_issue(&requirement, &remote).map_or(-1, |i| i as i32))
-}
-
-#[napi]
-pub fn req_issue_plan(inputs_json: String, remote_json: String) -> Result<String> {
-    Ok(out(&fail(ri::plan_requirement_publish(&input(&inputs_json, "발행 입력")?, &input(&remote_json, "원격 이슈")?))?))
-}
-
-#[napi]
-pub fn req_issue_summarize_plan(entries_json: String) -> Result<String> {
-    Ok(out(&fail(ri::summarize_requirement_plan(&input(&entries_json, "계획")?))?))
-}
-
 #[napi]
 pub fn req_issue_build_status_comment(requirement_id: String, status: String, rows_json: String) -> Result<String> {
     fail(ri::build_status_comment(&requirement_id, &status, &input(&rows_json, "근거 표")?))
-}
-
-#[napi]
-pub fn req_issue_is_status_comment(body: String, requirement_id: Option<String>) -> bool {
-    ri::is_status_comment(&body, requirement_id.as_deref())
 }
 
 /// 처음 맞는 댓글의 자리(없으면 -1)
 #[napi]
 pub fn req_issue_find_pinned_status_comment(bodies: Vec<String>, requirement_id: String) -> i32 {
     ri::find_pinned_status_comment(&bodies, &requirement_id)
-}
-
-#[napi]
-pub fn req_issue_implements_trailer(ref_json: String) -> Result<String> {
-    Ok(ri::implements_trailer(&input(&ref_json, "구현 참조")?))
 }
 
 #[napi]
@@ -936,36 +862,6 @@ pub fn req_issue_build_addendum(refs_json: String, include_closes: bool) -> Resu
 #[napi]
 pub fn req_issue_build_review_context(entries_json: String) -> Result<String> {
     fail(ri::build_review_requirements_context(&input(&entries_json, "요구사항 목록")?))
-}
-
-#[napi]
-pub fn req_issue_form_yaml() -> String {
-    ri::build_requirement_issue_form_yaml()
-}
-
-#[napi]
-pub fn req_issue_parse_issue_form(title: String, body: String) -> Option<String> {
-    ri::parse_requirement_issue_form(&title, &body).map(|v| out(&v))
-}
-
-#[napi]
-pub fn req_issue_draft_from_issue(title: String, body: String) -> String {
-    out(&ri::draft_requirement_from_issue(&title, &body))
-}
-
-#[napi]
-pub fn req_issue_draft_managed(title: String, body: String) -> Option<String> {
-    ri::draft_managed_requirement(&title, &body).map(|v| out(&v))
-}
-
-#[napi]
-pub fn req_issue_extract_tracking_numbers(body: String) -> String {
-    out(&JsValue::Arr(ri::extract_tracking_sub_issue_numbers(&body).into_iter().map(JsValue::Num).collect()))
-}
-
-#[napi]
-pub fn req_issue_managed_to_requirement(draft_json: String) -> Result<String> {
-    Ok(out(&ri::managed_requirement_to_requirement(&input(&draft_json, "초안")?)))
 }
 
 #[napi]
@@ -1671,20 +1567,9 @@ pub fn req_core_requirements_file() -> String {
     rq::REQUIREMENTS_FILE.to_owned()
 }
 
-/// `[재추출 병합의 짝짓기 문턱, 분할 힌트 문턱]`
-#[napi]
-pub fn req_core_merge_thresholds() -> Vec<f64> {
-    vec![rq::MERGE_MATCH_THRESHOLD, rq::MERGE_SPLIT_HINT_THRESHOLD]
-}
-
 #[napi]
 pub fn req_core_find_mentioned_ids(text: String) -> Vec<String> {
     rq::find_mentioned_ids(&text)
-}
-
-#[napi]
-pub fn req_core_mentions_requirement_id(text: String, id: String) -> bool {
-    rq::mentions_requirement_id(&text, &id)
 }
 
 /// `[{ id, rev? }]`
@@ -1718,16 +1603,6 @@ pub fn req_core_aligned_scenario_ids(requirement_id: String, scenario_ids: Vec<S
     fail(rq::aligned_scenario_ids(&requirement_id, &scenario_ids))
 }
 
-#[napi]
-pub fn req_core_requirement_hash(requirement_json: String) -> Result<String> {
-    fail(rq::compute_requirement_hash(&input(&requirement_json, "요구사항")?))
-}
-
-#[napi]
-pub fn req_core_content_drifted(requirement_json: String) -> Result<bool> {
-    fail(rq::requirement_content_drifted(&input(&requirement_json, "요구사항")?))
-}
-
 /// 바뀐 것이 없으면 null
 #[napi]
 pub fn req_core_revise(requirement_json: String, now: String) -> Result<Option<String>> {
@@ -1759,13 +1634,6 @@ pub fn req_core_verification_source(evidence_json: String, requirement_json: Opt
 }
 
 #[napi]
-pub fn req_core_verification_badge(status: String, evidence_json: String, requirement_json: Option<String>) -> Result<String> {
-    let evidence = input(&evidence_json, "증거")?;
-    let requirement = optional_input(requirement_json.as_deref(), "요구사항")?;
-    Ok(fail(rq::matrix_verification_badge(&status, &evidence, requirement.as_ref()))?.to_owned())
-}
-
-#[napi]
 pub fn req_core_confidence(status: String) -> String {
     rq::requirement_confidence(&status).to_owned()
 }
@@ -1791,11 +1659,6 @@ pub fn req_core_ready_badge(requirements_json: String) -> Result<bool> {
     fail(rq::requirements_ready_badge(&input(&requirements_json, "요구사항 목록")?))
 }
 
-#[napi]
-pub fn req_core_is_manual_step_text(text: String) -> bool {
-    rq::is_manual_step_text(&text)
-}
-
 /// `{ movedIndexes, manualSteps }`
 #[napi]
 pub fn req_core_partition_manual_steps(requirements_json: String, manual_steps: Vec<String>) -> Result<String> {
@@ -1804,46 +1667,6 @@ pub fn req_core_partition_manual_steps(requirements_json: String, manual_steps: 
         ("movedIndexes", Some(JsValue::Arr(moved.into_iter().map(|i| JsValue::Num(i as f64)).collect()))),
         ("manualSteps", Some(JsValue::Arr(steps.into_iter().map(JsValue::Str).collect()))),
     ])))
-}
-
-#[napi]
-pub fn req_core_extract_heuristically(spec_text: String) -> String {
-    out(&rq::extract_requirements_heuristically(&spec_text))
-}
-
-#[napi]
-pub fn req_core_extract_path_references(spec_text: String) -> Vec<String> {
-    rq::extract_path_references(&spec_text)
-}
-
-#[napi]
-pub fn req_core_missing_reference_question(path: String) -> String {
-    rq::build_missing_reference_question(&path)
-}
-
-#[napi]
-pub fn req_core_referenced_files_context(files_json: String, max_chars: f64) -> Result<String> {
-    fail(rq::build_referenced_files_context(&input(&files_json, "참조 파일 목록")?, max_chars))
-}
-
-#[napi]
-pub fn req_core_verify_spec_quote(spec_quote: String, spec_text: String) -> bool {
-    rq::verify_spec_quote(&spec_quote, &spec_text)
-}
-
-#[napi]
-pub fn req_core_extraction_user_prompt(spec_text: String, referenced_files_context: Option<String>) -> String {
-    rq::build_extraction_user_prompt(&spec_text, referenced_files_context.as_deref())
-}
-
-#[napi]
-pub fn req_core_recommendation_user_prompt(questions: Vec<String>, spec_text: String, stack_summary: Option<String>) -> String {
-    rq::build_recommendation_user_prompt(&questions, &spec_text, stack_summary.as_deref())
-}
-
-#[napi]
-pub fn req_core_extraction_retry_note(reason: String) -> String {
-    rq::build_extraction_retry_note(&reason)
 }
 
 #[napi]
@@ -1857,33 +1680,8 @@ pub fn req_core_all_must_prefill(requirements_json: String) -> Result<String> {
 }
 
 #[napi]
-pub fn req_core_text_similarity(a: String, b: String) -> f64 {
-    rq::text_similarity(&a, &b)
-}
-
-#[napi]
-pub fn req_core_api_signature(title: String) -> Option<String> {
-    rq::api_signature(&title)
-}
-
-#[napi]
-pub fn req_core_requirement_similarity(a_json: String, b_json: String) -> Result<f64> {
-    fail(rq::requirement_similarity(&input(&a_json, "요구사항")?, &input(&b_json, "요구사항")?))
-}
-
-#[napi]
-pub fn req_core_merge(incoming_json: String, existing_json: String, now: String) -> Result<String> {
-    Ok(out(&fail(rq::merge_reextracted_requirements(&input(&incoming_json, "새 요구사항 목록")?, &input(&existing_json, "기존 요구사항 목록")?, &now))?))
-}
-
-#[napi]
 pub fn req_core_unexecuted_tests(requirement_id: String, rows_json: String) -> Result<String> {
     Ok(out(&fail(rq::find_unexecuted_tests(&requirement_id, &input(&rows_json, "테스트 실행 행")?))?))
-}
-
-#[napi]
-pub fn req_core_matrix_csv(matrix_json: String) -> Result<String> {
-    fail(rq::build_matrix_csv(&input(&matrix_json, "추적 매트릭스")?))
 }
 
 /// `[{ line, code, message }]`
@@ -1894,90 +1692,11 @@ pub fn doc_lint_text(text: String) -> String {
 
 // ── agent: "문서" 탭(3단계 3k)
 
-#[napi]
-pub fn docs_slugify_title(title: String) -> String {
-    docs::slugify_title(&title)
-}
-
-#[napi]
-pub fn docs_next_design_doc_number(existing: Vec<String>) -> f64 {
-    docs::next_design_doc_number(&existing)
-}
-
-#[napi]
-pub fn docs_next_adr_number(existing: Vec<String>) -> f64 {
-    docs::next_adr_number(&existing)
-}
-
-#[napi]
-pub fn docs_design_doc_file_path(number: f64, title: String) -> String {
-    docs::design_doc_file_path(number, &title)
-}
-
-#[napi]
-pub fn docs_adr_file_path(number: f64, title: String) -> String {
-    docs::adr_file_path(number, &title)
-}
-
-#[napi]
-pub fn docs_build_design_doc_template(number: f64, title: String) -> String {
-    docs::build_design_doc_template(number, &title)
-}
-
-#[napi]
-pub fn docs_build_adr_template(number: f64, title: String, date: String, related: Vec<String>) -> String {
-    docs::build_adr_template(number, &title, &date, &related)
-}
-
-/// 알 수 없는 종류는 던진다(껍데기는 고정된 종류만 넘긴다)
-#[napi]
-pub fn docs_build_entry(kind: String, title: String, fields: Vec<String>) -> Result<String> {
-    fail(docs::build_entry(&kind, &title, &fields))
-}
-
-/// 알 수 없는 종류는 던진다(껍데기는 고정된 종류만 넘긴다)
-#[napi]
-pub fn docs_append_entry(kind: String, existing: Option<String>, entry: String) -> Result<String> {
-    fail(docs::append_entry(&kind, existing.as_deref(), &entry))
-}
-
-#[napi]
-pub fn docs_build_roadmap_template() -> String {
-    docs::build_roadmap_template()
-}
-
-#[napi]
-#[allow(clippy::too_many_arguments)]
-pub fn docs_regenerate_roadmap_status(
-    existing: Option<String>,
-    statuses: Vec<String>,
-    counts: Vec<f64>,
-    must_total: f64,
-    must_done: f64,
-    should_total: f64,
-    should_done: f64,
-) -> String {
-    docs::regenerate_roadmap_status(existing.as_deref(), &statuses, &counts, (must_total, must_done), (should_total, should_done))
-}
-
-/// `{title, paragraph}` JSON
-#[napi]
-pub fn docs_extract_doc_summary(markdown: String) -> String {
-    let (title, paragraph) = docs::extract_doc_summary(&markdown);
-    format!(r#"{{"title":{},"paragraph":{}}}"#, js::json_quote(&title), js::json_quote(&paragraph))
-}
-
 /// `{path, title, paragraph}` JSON
 #[napi]
 pub fn docs_build_doc_summary(path: String, markdown: String) -> String {
     let (path, title, paragraph) = docs::build_doc_summary(&path, &markdown);
     format!(r#"{{"path":{},"title":{},"paragraph":{}}}"#, js::json_quote(&path), js::json_quote(&title), js::json_quote(&paragraph))
-}
-
-/// 모양이 어긋난 요약 목록은 던진다
-#[napi]
-pub fn docs_regenerate_docs_readme(existing: Option<String>, docs_json: String) -> Result<String> {
-    fail(docs::regenerate_docs_readme(existing.as_deref(), &docs_json))
 }
 
 // ── 레인 계약(ADR-191 3m). project·lanes는 읽는 필드만 담은 JSON 문자열. TS 껍데기: packages/agent/src/lane-contracts.ts
@@ -1998,11 +1717,6 @@ pub fn build_contract_user(request: String, lanes_json: String) -> Result<String
 use bstudio_guard::design_pipeline;
 
 #[napi]
-pub fn design_pipeline_next_doc_number(existing: Vec<String>) -> f64 {
-    design_pipeline::next_design_pipeline_doc_number(&existing)
-}
-
-#[napi]
 pub fn design_pipeline_doc_path(number: f64, title: String) -> String {
     design_pipeline::design_pipeline_doc_path(number, &title)
 }
@@ -2010,27 +1724,6 @@ pub fn design_pipeline_doc_path(number: f64, title: String) -> String {
 #[napi]
 pub fn design_pipeline_sidecar_path(doc_path: String) -> String {
     design_pipeline::design_pipeline_sidecar_path(&doc_path)
-}
-
-#[napi]
-pub fn design_pipeline_is_doc_path(file: String) -> bool {
-    design_pipeline::is_design_pipeline_doc_path(&file)
-}
-
-/// 묶음 목록 JSON(`encodeNative` 꼴: 유한하지 않은 수는 표시 객체)
-#[napi]
-pub fn design_pipeline_parse_bundles_table(markdown: String) -> String {
-    design_pipeline::parse_design_bundles_table(&markdown)
-}
-
-#[napi]
-pub fn design_pipeline_build_request_prompt(title: String, requirement_ids: Vec<String>, detail: Option<String>) -> String {
-    design_pipeline::build_design_pipeline_request_prompt(&title, &requirement_ids, detail.as_deref())
-}
-
-#[napi]
-pub fn design_pipeline_build_doc_template(number: f64, title: String, requirement_ids: Vec<String>) -> String {
-    design_pipeline::build_design_pipeline_doc_template(number, &title, &requirement_ids)
 }
 
 /// 막는 기록들의 순번 목록. 모양이 어긋난 기록은 던진다(껍데기는 던지면 구현을 시작하지 않는다)
@@ -2043,38 +1736,6 @@ pub fn design_pipeline_check_approval(requirement_ids: Vec<String>, docs_json: S
 #[napi]
 pub fn design_pipeline_review_independence(implementer: String, reviewer: String) -> String {
     design_pipeline::review_independence(&implementer, &reviewer).to_owned()
-}
-
-/// `{designApproved, completed, succeeded, reasons}` JSON
-#[napi]
-#[allow(clippy::too_many_arguments)]
-pub fn design_pipeline_derive_result(
-    design_status: String,
-    checkpoint_exists: bool,
-    has_review: bool,
-    review_ran: bool,
-    review_passed: bool,
-    independence: String,
-    has_verification: bool,
-    verification_ran: bool,
-    verification_ok: bool,
-    tests_rerun: bool,
-) -> String {
-    let review = design_pipeline::ReviewInput { ran: review_ran, passed: review_passed, independence: &independence };
-    let verification = design_pipeline::VerificationInput { ran: verification_ran, ok: verification_ok, tests_rerun };
-    let result = design_pipeline::derive_design_pipeline_result(
-        &design_status,
-        checkpoint_exists,
-        has_review.then_some(&review),
-        has_verification.then_some(&verification),
-    );
-    let value = js_json::object(vec![
-        ("designApproved", Some(JsValue::Bool(result.design_approved))),
-        ("completed", Some(JsValue::Bool(result.completed))),
-        ("succeeded", Some(JsValue::Bool(result.succeeded))),
-        ("reasons", Some(JsValue::Arr(result.reasons.iter().map(JsValue::str).collect()))),
-    ]);
-    js_json::to_native(&value)
 }
 
 // ── 탐색 QA의 판정·변환·프롬프트(ADR-191 3p). 구조가 있는 입력은 encodeNative한 JSON 문자열. TS 껍데기: packages/agent/src/explore-qa.ts
@@ -2923,16 +2584,6 @@ pub fn req_trace_scan_requirement(indexes_json: String, id: String) -> Result<St
     Ok(out(&rt::found_value(&rt::scan_for_requirement_id(&indexes_input(&indexes_json)?, &id))))
 }
 
-#[napi]
-pub fn req_trace_scan_scenario(indexes_json: String, scenario_id: String) -> Result<String> {
-    Ok(out(&rt::found_value(&rt::scan_for_scenario_id(&indexes_input(&indexes_json)?, &scenario_id))))
-}
-
-#[napi]
-pub fn req_trace_scan_orphans(indexes_json: String) -> Result<String> {
-    Ok(out(&rt::found_value(&rt::scan_for_orphans(&indexes_input(&indexes_json)?))))
-}
-
 fn trace_array<'a>(params: &'a JsValue, key: &str) -> Result<&'a [JsValue]> {
     match params.prop(key) {
         Some(JsValue::Arr(items)) => Ok(items),
@@ -2948,19 +2599,6 @@ fn trace_run_rows(params: &JsValue) -> Result<&[JsValue]> {
     }
 }
 
-/// `{ scenarioId, checkpoints, testFiles: [{ path, index }], gateChecks, testRunRows, parentEvidence? }`
-#[napi]
-pub fn req_trace_scenario_evidence(params_json: String) -> Result<String> {
-    let params = input(&params_json, "시나리오 증거 입력")?;
-    let files = fail(rt::indexed_files(params.prop("testFiles")))?;
-    let scenario_id = match params.prop("scenarioId") {
-        Some(JsValue::Str(id)) => id.as_str(),
-        _ => return Err(Error::from_reason("scenarioId는 문자열이어야 합니다")),
-    };
-    let evidence = fail(rt::build_scenario_evidence(scenario_id, trace_array(&params, "checkpoints")?, &files, trace_array(&params, "gateChecks")?, trace_run_rows(&params)?, params.prop("parentEvidence")))?;
-    Ok(out(&evidence))
-}
-
 /// `{ requirement, checkpoints, testFiles: [{ path, index }], gateChecks, testRunRows, parentEvidence }` → 시나리오 id 목록
 #[napi]
 pub fn req_trace_unverified_scenario_ids(params_json: String) -> Result<String> {
@@ -2970,11 +2608,6 @@ pub fn req_trace_unverified_scenario_ids(params_json: String) -> Result<String> 
     let parent = params.prop("parentEvidence").ok_or_else(|| Error::from_reason("parentEvidence가 없습니다"))?;
     let ids = fail(rt::find_unverified_scenario_ids(requirement, trace_array(&params, "checkpoints")?, &files, trace_array(&params, "gateChecks")?, trace_run_rows(&params)?, parent))?;
     Ok(out(&JsValue::Arr(ids)))
-}
-
-#[napi]
-pub fn req_trace_matrix(input_json: String) -> Result<String> {
-    Ok(out(&fail(rt::build_traceability_matrix(&input(&input_json, "추적표 입력")?))?))
 }
 
 use bstudio_guard::static_shadow as ss;
@@ -3063,7 +2696,7 @@ pub fn req_md_serialize(input_json: String) -> Result<String> {
 }
 
 // ── agent: 작은 판정 모음(3단계 3af). 형 변환만 한다. 이름·글은 껍데기가 encodeLoneSurrogates해서 보내고 결과 글에서 되돌린다.
-use bstudio_guard::{database_branches, json_summary, task_graph};
+use bstudio_guard::{database_branches, task_graph};
 
 /// 덤프 바이트를 조각으로 먹이면 해시에 넣을 바이트를 돌려준다. `\restrict`·`\unrestrict` 줄을 빼고 줄 끝 글자는 그대로 둔다(줄을 통째로 쥐지 않는다)
 #[napi]
@@ -3128,12 +2761,6 @@ pub fn agent_task_graph_error(nodes_json: String) -> Result<Option<String>> {
     Ok(task_graph::validate(&nodes))
 }
 
-/// JSON 글(인코딩한 글자)의 구조 요약. JSON이 아니거나 너무 깊으면 null
-#[napi]
-pub fn agent_summarize_json_content(content: String) -> Option<String> {
-    json_summary::summarize_json_content(&content)
-}
-
 // ── agent: 요구사항 모델 답 읽기(3단계 3ad). TS 껍데기: packages/agent/src/requirements.ts, task-plan.ts. 글자는 모두 TS가 `encodeLoneSurrogates`한 것이고 결과도 같은 인코딩이다
 use bstudio_guard::requirements_replies as rrp;
 
@@ -3141,40 +2768,6 @@ use bstudio_guard::requirements_replies as rrp;
 #[napi]
 pub fn req_reply_extract_json(text: String) -> Vec<String> {
     rrp::extract_reply_json(&text).map_or_else(Vec::new, |(candidate, tail)| vec![candidate, tail])
-}
-
-/// `repairExtractionReply`. 입력·결과는 글자를 인코딩한 값의 `encodeNative` JSON. 시나리오 id 번호를 매길 수 없으면 던진다
-#[napi]
-pub fn req_reply_repair_extraction(raw_json: String) -> Result<String> {
-    Ok(out(&fail(rrp::repair_extraction_reply(&input(&raw_json, "추출 답")?))?))
-}
-
-/// 강등할 추천의 자리(`bases`는 추천마다의 basis, `quotes`는 같은 자리의 specQuote 또는 null)
-#[napi]
-pub fn req_reply_enforce_spec_quote(bases: Vec<String>, quotes: Vec<Option<String>>, spec_text: String) -> Vec<u32> {
-    rrp::enforce_spec_quote_evidence(&bases, &quotes, &spec_text).into_iter().map(|index| index as u32).collect()
-}
-
-#[napi]
-pub fn req_reply_first_lines_preview(content: String, max_lines: u32, max_chars: u32) -> String {
-    rrp::first_lines_preview(&content, max_lines as usize, max_chars as usize)
-}
-
-#[napi]
-pub fn req_reply_is_json_path(path: String) -> bool {
-    rrp::is_json_path(&path)
-}
-
-#[napi]
-pub fn req_reply_too_big_bytes(message: String) -> Option<f64> {
-    rrp::reference_too_big_bytes(&message)
-}
-
-/// 사용량 넷(input·output·cacheRead·cacheWrite)의 합
-#[napi]
-pub fn req_reply_add_usage(a: Vec<f64>, b: Vec<f64>) -> Result<Vec<f64>> {
-    let [Ok(a), Ok(b)] = [a, b].map(<[f64; 4]>::try_from) else { return Err(Error::from_reason("사용량은 숫자 넷이어야 합니다")) };
-    Ok(rrp::add_usage(a, b).to_vec())
 }
 
 use bstudio_guard::yaml;
@@ -5128,7 +4721,6 @@ pub fn cli_stderr_tail_of(chunks: Vec<Buffer>) -> Uint16Array {
     Uint16Array::new(tail.units())
 }
 
-
 // ── 세션 이벤트 기록(ADR-203, 4f B1a)과 영속(4f B1b) ──
 // 세션 하나의 history·logs와 질의. 구독자·SSE는 TS 세션이 쥔다. 이벤트는 `JSON.stringify`한 글자(유한하지 않은 수는 `encodeNative`의 표시 객체)로 오가고,
 // 글자 그대로 들고 있다가 그대로 돌려준다. TS 껍데기: apps/studio/lib/server/session-record.ts
@@ -5696,7 +5288,6 @@ impl SessionState {
         ClaimViewJs { kind: view.kind, run_id: view.run_id, phase: view.phase.map(|phase| phase.as_str().to_owned()), exporting: view.exporting }
     }
 }
-
 
 fn claim_fail(fail: bstudio_session::lifecycle::Fail) -> LifecycleFail {
     LifecycleFail::from(fail)
