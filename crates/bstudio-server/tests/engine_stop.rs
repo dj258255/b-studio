@@ -403,6 +403,15 @@ async fn delete(engine: &Engine, id: &str) -> RawResponse {
 async fn ready_session(world: &World, engine: &Engine) -> Session {
     let session = make_session(world, engine, &config_answer(false), success_answers()).await;
     ensure(engine, &session.id).await.unwrap();
+    // ready 뒤 감시(ADR-272)는 켠 직후 로그 따라가기를 붙이고 사용량을 한 번 읽는다(다음 읽기는 5초 뒤).
+    // 그 첫 읽기가 끝나 스냅샷에 `usage`가 실린 뒤에 호출 기록을 비운다: 비운 뒤에 감시의 호출이 끼지 않게
+    for _ in 0..800 {
+        if world.count("--follow") >= 1 && snapshot(engine, &session.id).await.get("usage").is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(snapshot(engine, &session.id).await.get("usage").is_some(), "켠 뒤 첫 사용량 읽기가 끝나지 않았습니다");
     world.reset_docker();
     session
 }
@@ -449,7 +458,11 @@ async fn 켠_뒤_멈추면_서비스와_상태가_stopped이고_이벤트_스냅
 
     // 이벤트 열: 서비스마다 `service` → `status`(Node의 `mark_services_stopped` → `apply_status` 순서)
     wait_until("status stopped 이벤트", || tap.after_sync().iter().any(|frame| frame["type"] == "status")).await;
-    assert_eq!(tap.after_sync(), vec![json!({"type":"service","service":"app","state":"stopped"}), json!({"type":"status","status":"stopped"})]);
+    // 멈추기 직전에 ready 뒤 감시(ADR-272)가 낸 이벤트는 멈추기 열이 아니다
+    let stop_frames: Vec<Value> = tap.after_sync().into_iter().filter(|frame| !matches!(frame["type"].as_str(), Some("usage" | "log" | "sandbox_link"))).collect();
+    assert_eq!(stop_frames, vec![json!({"type":"service","service":"app","state":"stopped"}), json!({"type":"status","status":"stopped"})]);
+    // 멈춘 뒤에는 감시 이벤트도 더 오지 않는다(마지막 틀이 멈추기의 status다)
+    assert_eq!(tap.after_sync().last(), Some(&json!({"type":"status","status":"stopped"})));
 
     // 저장 파일: 상태·서비스·기록
     let stored = world.stored(&session.id);
@@ -479,7 +492,8 @@ async fn 켠_뒤_멈추면_서비스와_상태가_stopped이고_이벤트_스냅
     assert_eq!((again.status(), json_of(&again)), (200, body));
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(world.calls().len(), calls_before);
-    assert_eq!(tap.after_sync().len(), 2);
+    // 두 번째 멈추기는 이벤트를 더하지 않는다(멈추기 직전의 감시 이벤트는 빼고 센다)
+    assert_eq!(tap.after_sync().into_iter().filter(|frame| !matches!(frame["type"].as_str(), Some("usage" | "log" | "sandbox_link"))).count(), 2);
     assert_eq!(std::fs::read(world.stored_path(&session.id)).unwrap(), file_before);
     // 멈춘 세션은 다시 켜지 않는다
     expect_failed(ensure(&engine, &session.id).await);

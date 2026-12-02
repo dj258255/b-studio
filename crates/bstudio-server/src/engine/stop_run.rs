@@ -4,9 +4,9 @@
 //! `allowCheckChangesNext` 지움 → 수명 코어 `run_stop`의 단계 순서(`STOP_STEPS`, 마지막에 저장) → 스냅샷.
 //!
 //! **단계마다 이 엔진에 대상이 있는가**(없는 단계는 빈 단계다. 근거는 코드에서 찾은 것이고 아래 `NO_TARGET`의 주석에 적었다):
-//! - 실제로 한다: `dispose_terminal`(세션 터미널 방식의 백엔드 하나가 남긴 컨테이너·관문 설정을 지움, 열린 적이 없어도 늘 부른다), `destroy_sandbox`(compose down → 이미지 → 작업 폴더 → 복사본),
+//! - 실제로 한다: `abort_log_follower`·`clear_usage_timer`(ready 뒤 감시를 끊고 끝나기를 기다린다, ADR-272), `dispose_terminal`(세션 터미널 방식의 백엔드 하나가 남긴 컨테이너·관문 설정을 지움, 열린 적이 없어도 늘 부른다), `destroy_sandbox`(compose down → 이미지 → 작업 폴더 → 복사본),
 //!   `mark_services_stopped`, `apply_status`(상태 거울과 `status` 이벤트, 점유 거울), `clear_sandbox_link`, `flush_persist`.
-//! - 빈 단계(이 엔진이 그 대상을 만들지 않는다): 위반(`pendingViolation`)·터미널 주의·터미널 실행·로그 따라가기·사용량 타이머·정체 감시·파일 감시·관문·미리보기 프록시.
+//! - 빈 단계(이 엔진이 그 대상을 만들지 않는다): 위반(`pendingViolation`)·터미널 주의·터미널 실행·정체 감시·파일 감시·관문·미리보기 프록시.
 //!
 //! 이 Future가 버려지면: 멈추기는 따로 띄운 작업이라 요청이 끊겨도 끝까지 돈다(`begin_stop`이 `Started`를 돌려준 뒤에는 `await` 없이 작업을 띄운다: 멈추는 중으로 남지 않는다).
 //! 패닉하면: 단계마다 패닉을 잡아 그 단계의 실패로 센다. 던지는 단계면 멈추기가 그 오류로 끝나고(코어가 "멈추는 중"을 풀어 다시 멈출 수 있다) 삼키는 단계면 이어 간다.
@@ -69,15 +69,15 @@ pub(super) enum StopResult {
 }
 
 /// 이 엔진에 대상이 없어 빈 단계로 두는 단계들. 각 단계가 가리키는 대상을 이 엔진이 만들지 않는다는 근거:
-/// - `clear_violation`: `pendingViolation`은 파일 감시가 담는다. 감시를 켜지 않는다(ADR-265: 준비 뒤 감시는 뒤 조각).
+/// - `clear_violation`: `pendingViolation`은 파일 감시가 담는다. 파일 감시를 켜지 않는다.
 /// - `clear_terminal_attention`·`settle_terminal_run`·`stop_stall_watch`: 터미널 실행·주의·정체 감시는 터미널 요청이 만든다. 이 엔진은 터미널 라우트를 옮기지 않았다(`Route::Other` 501).
-/// - `abort_log_follower`·`clear_usage_timer`·`close_file_watcher`: `ready`가 된 뒤의 감시(`applyStatus`)가 켠다. 이 엔진의 `apply_status`는 감시를 켜지 않는다.
+/// - `close_file_watcher`: 파일 감시는 옮기지 않았다(사람이 정했다). `abort_log_follower`·`clear_usage_timer`는 ADR-272가 실제 정리로 바꿨다(`watch_run`).
 /// - `close_gateway`: 관문은 터미널·만들기의 `start_gateway`가 연다. 이 엔진은 `start_gateway`를 빈 단계로 둔다(`create_run`).
 /// - `close_preview_proxies`: 미리보기 프록시는 요청이 열고, 이 엔진은 미리보기 관문을 열지 않는다(`create_run`이 그 설정을 거른다).
-const NO_TARGET: [&str; 9] = ["clear_violation", "clear_terminal_attention", "settle_terminal_run", "abort_log_follower", "clear_usage_timer", "stop_stall_watch", "close_file_watcher", "close_gateway", "close_preview_proxies"];
+const NO_TARGET: [&str; 7] = ["clear_violation", "clear_terminal_attention", "settle_terminal_run", "stop_stall_watch", "close_file_watcher", "close_gateway", "close_preview_proxies"];
 /// 실제로 하는 단계들(수명 코어의 단계 이름과 같다). `step`의 분기와 같아야 한다(아래 시험이 코어의 단계와 맞춰 본다)
 #[cfg(test)]
-const DONE_HERE: [&str; 5] = ["dispose_terminal", "destroy_sandbox", "mark_services_stopped", "apply_status", "clear_sandbox_link"];
+const DONE_HERE: [&str; 7] = ["abort_log_follower", "clear_usage_timer", "dispose_terminal", "destroy_sandbox", "mark_services_stopped", "apply_status", "clear_sandbox_link"];
 
 struct StopCtx {
     shared: Shared,
@@ -98,6 +98,14 @@ impl StopCtx {
         }
         match name {
             _ if NO_TARGET.contains(&name) => Ok(()),
+            "abort_log_follower" => {
+                self.boot.watchers().stop_logs().await;
+                Ok(())
+            }
+            "clear_usage_timer" => {
+                self.boot.watchers().stop_usage().await;
+                Ok(())
+            }
             "dispose_terminal" => self.dispose_terminal().await,
             "destroy_sandbox" => self.destroy_sandbox().await,
             "mark_services_stopped" => self.mark_services_stopped(),

@@ -94,6 +94,8 @@ pub struct EngineApp {
     boot_panic: bool,
     /// 시험용: 준비 확인 안에서(첫 `probing` 알림을 받을 때) 패닉한다
     boot_panic_probe: bool,
+    /// 시험용: ready 뒤 감시(로그 따라가기·사용량)가 첫 걸음에서 패닉한다
+    watch_panic: bool,
     /// 시험용: 첫 `failed`를 코어에 알린 뒤 거울에 옮기기 전에 붙잡는다
     finish_pause: Option<Arc<super::boot_run::FinishPause>>,
     /// 멈추기의 기다림 상한(ADR-266)
@@ -243,6 +245,7 @@ impl EngineApp {
             boot_options: BootOptions::default(),
             boot_panic: false,
             boot_panic_probe: false,
+            watch_panic: false,
             finish_pause: None,
             stop_limits: super::stop_run::StopLimits::default(),
             stop_panic: None,
@@ -306,6 +309,12 @@ impl EngineApp {
     }
 
     /// 시험용: 켜기의 끝(첫 `failed`)을 코어에 알린 뒤 거울에 옮기기 전에 붙잡는 손잡이
+    /// 시험용: ready 뒤 감시가 패닉한다(세션 상태는 그대로여야 한다)
+    pub fn with_watch_panic(mut self) -> Self {
+        self.watch_panic = true;
+        self
+    }
+
     pub fn with_finish_pause(mut self, pause: Arc<super::boot_run::FinishPause>) -> Self {
         self.finish_pause = Some(pause);
         self
@@ -339,6 +348,10 @@ impl EngineApp {
 
     pub(super) fn finish_pause(&self) -> Option<Arc<super::boot_run::FinishPause>> {
         self.finish_pause.clone()
+    }
+
+    pub(super) fn watch_panic(&self) -> bool {
+        self.watch_panic
     }
 
     pub(super) fn boot_panic_probe(&self) -> bool {
