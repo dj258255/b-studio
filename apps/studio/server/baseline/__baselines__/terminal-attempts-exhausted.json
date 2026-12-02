@@ -213,7 +213,7 @@
           "transcript_path": "/dev/null"
         },
         "output": {
-          "systemMessage": "[b-studio] 검증 게이트를 3번 통과하지 못했습니다 바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+          "systemMessage": "[b-studio] 검증 게이트를 3번 통과하지 못했습니다 — 마지막 실패: test/app-test (종료 코드 1 / FAIL app-test) 바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
         }
       },
       "method": "HOOK",
@@ -882,7 +882,7 @@
               "unverifiedFiles": []
             },
             "status": "failed",
-            "summary": "검증 게이트를 3번 통과하지 못했습니다",
+            "summary": "검증 게이트를 3번 통과하지 못했습니다 — 마지막 실패: test/app-test (종료 코드 1 / FAIL app-test)",
             "turns": 0,
             "usage": {
               "cacheReadTokens": 0,
@@ -926,7 +926,7 @@
         "durationMs": "<durationMs>",
         "runId": "<run:1>",
         "status": "failed",
-        "summary": "검증 게이트를 3번 통과하지 못했습니다\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다).",
+        "summary": "검증 게이트를 3번 통과하지 못했습니다 — 마지막 실패: test/app-test (종료 코드 1 / FAIL app-test)\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다).",
         "type": "run_finished"
       }
     ]
@@ -1430,7 +1430,7 @@
                 "unverifiedFiles": []
               },
               "status": "failed",
-              "summary": "검증 게이트를 3번 통과하지 못했습니다",
+              "summary": "검증 게이트를 3번 통과하지 못했습니다 — 마지막 실패: test/app-test (종료 코드 1 / FAIL app-test)",
               "turns": 0,
               "usage": {
                 "cacheReadTokens": 0,
@@ -1474,7 +1474,7 @@
           "durationMs": "<durationMs>",
           "runId": "<run:1>",
           "status": "failed",
-          "summary": "검증 게이트를 3번 통과하지 못했습니다\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다).",
+          "summary": "검증 게이트를 3번 통과하지 못했습니다 — 마지막 실패: test/app-test (종료 코드 1 / FAIL app-test)\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다).",
           "type": "run_finished"
         }
       ],

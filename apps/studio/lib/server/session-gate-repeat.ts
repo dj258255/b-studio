@@ -66,7 +66,7 @@ const CHECK_CHARS = 60;
 const CHECKS_SHOWN = 3;
 
 /** 화면·알림에 낼 검사 이름. 에이전트가 만든 글이 섞일 수 있어 제어 문자·이스케이프를 거르고 줄이며 셋까지만 적는다 */
-function describeChecks(checks: readonly string[]): string {
+export function describeChecks(checks: readonly string[]): string {
   const clean = checks
     .map((check) => cleanDraftText(stripEscapes(check)).replace(/\s+/g, ' ').trim())
     .filter(Boolean)
