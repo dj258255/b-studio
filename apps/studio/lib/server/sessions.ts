@@ -62,7 +62,6 @@ import {
   MAX_MANUAL_STEPS,
   MAX_REQUIREMENTS,
   mergeManagedPullRequestBody,
-  ORDERS_DEMO_SCENARIOS,
   parseJestLikeJson,
   parseJUnitXml,
   parsePullRequestNumber,
@@ -140,7 +139,6 @@ import {
   type CheckpointRef,
   type Checkpoint,
   type DatabaseState,
-  type DemoScenario,
   type DiscardBackup,
   type DocEvidence,
   type Effort,
@@ -978,8 +976,6 @@ async function startSession({
             tokenLimit,
             owner,
             ...projectViews(project, lazy ? 'stopped' : 'starting', project.offServices),
-            nextDemoRequest: mode === 'demo' ? demoScenarios(project)[0]?.request : undefined,
-            nextDemoQuestion: mode === 'demo' ? demoScenarios(project)[0]?.question?.request : undefined,
             runtime: provider.isolation,
             checkpoints: [firstCheckpoint],
             repository,
@@ -1395,7 +1391,7 @@ export async function resumeSession(id: string): Promise<SessionSnapshot> {
     // 실행 경로는 이 세션이 저장한 backend를 따른다. 다만 **지금 서버가 허용하는 백엔드**여야 한다.
     // 예전의 "만들 때 모드와 같아야 한다" 검사가 막던 것(예: 개인 PC에서 claude-code로 만든 세션을 API 모드 공유 서버에서
     // 이어서 돌리면 서버에서 로컬 CLI를 부르게 된다)을 허용 목록으로 계속 막는다
-    const backend = assertResumableBackend(data.snapshot);
+    assertResumableBackend(data.snapshot);
     // 저장 파일이 가리키는 폴더(workDir·stateDir)가 이 세션을 만들거나 읽어 온 폴더가 아니면 그 폴더를 건드리지 않는다(되돌리기·체크포인트가 그 폴더에서 돈다)
     const home = live ? live.home : entry!.home;
     assertResumableHome(home, data.snapshot);
@@ -1480,8 +1476,6 @@ export async function resumeSession(id: string): Promise<SessionSnapshot> {
         runtime: provider.isolation,
         checkpoints: list,
         repository: await describeRepository(checkpoints, data.sourceDirtyFiles),
-        nextDemoRequest: backend === 'demo' ? demoScenarios(project)[data.demoIndex]?.request : undefined,
-        nextDemoQuestion: backend === 'demo' ? demoScenarios(project)[data.demoIndex]?.question?.request : undefined,
       },
       project,
       sandbox,
@@ -3037,8 +3031,6 @@ export function restoreCheckpoint(id: string, sha: string): void {
         // 데모 시나리오는 앞 단계의 파일을 전제로 하므로, 남은 요청 체크포인트 수에 맞춰 다음 요청을 다시 정한다.
         // 내 폴더 세션의 직접 수정 체크포인트는 요청이 아니므로 세지 않는다
         session.demoIndex = session.snapshot.checkpoints.filter((checkpoint) => checkpoint.message.startsWith('요청: ')).length;
-        session.snapshot.nextDemoRequest = demoScenarios(session.project)[session.demoIndex]?.request;
-        session.snapshot.nextDemoQuestion = demoScenarios(session.project)[session.demoIndex]?.question?.request;
       }
       event = {
         type: 'restored',
@@ -9439,10 +9431,6 @@ function requireSession(id: string): Session {
   if (session) return session;
   if (archived.has(id)) throw new StudioError(409, '중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다');
   throw new StudioError(404, '세션을 찾을 수 없습니다');
-}
-
-function demoScenarios(project: LoadedProject): readonly DemoScenario[] {
-  return project.spec.name === 'orders' ? ORDERS_DEMO_SCENARIOS : [];
 }
 
 /**

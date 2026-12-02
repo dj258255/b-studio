@@ -101,8 +101,10 @@ const down: ProbeResult = { reachable: false, status: 0, body: '' };
 
 describe('launch 유틸', () => {
   it('모드와 인자를 만든다', () => {
-    expect(LAUNCH_MODES).toEqual(['local', 'demo', 'commandcode', 'codex']);
-    expect(MODE_ENV).toEqual({ local: 'claude-code', demo: 'demo', commandcode: 'commandcode', codex: 'codex' });
+    expect(LAUNCH_MODES).toEqual(['local', 'commandcode', 'codex']);
+    expect(MODE_ENV).toEqual({ local: 'claude-code', commandcode: 'commandcode', codex: 'codex' });
+    // 쓸 수 없게 된 데모 모드는 알 수 없는 모드다(main.ts가 이 목록으로 --mode를 거절한다)
+    expect(LAUNCH_MODES).not.toContain('demo');
     expect(studioUrl(3123)).toBe('http://127.0.0.1:3123/');
     expect(studioOrigin(3123)).toBe('http://127.0.0.1:3123');
     // 공개 포트는 Rust 앞단이 열고, Node 서버(tsx, Next 없음)는 앞단이 소켓의 자식으로 띄운다(ADR-195)
@@ -200,9 +202,9 @@ describe('runLaunch', () => {
     const h = harness({ probe: [down, health], exec: [OK] });
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    expect(await runLaunch({ mode: 'demo', port: 3000 }, h.deps)).toBe(0);
+    expect(await runLaunch({ mode: 'commandcode', port: 3000 }, h.deps)).toBe(0);
     expect(h.execs.map((entry) => entry.command)).toEqual(['docker', 'cargo']);
-    expect(h.spawns[0]!.env.B_STUDIO_MODE).toBe('demo');
+    expect(h.spawns[0]!.env.B_STUDIO_MODE).toBe('commandcode');
   });
 
   it('준비되지 않으면 로그 끝을 보여 주고 종료 코드 1', async () => {

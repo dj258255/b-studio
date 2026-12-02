@@ -6,12 +6,12 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 
 /** launch가 띄울 수 있는 모드. local은 개인 PC의 Claude Code 로그인(B_STUDIO_MODE=claude-code)을 쓴다 */
-export type LaunchMode = 'local' | 'demo' | 'commandcode' | 'codex';
+export type LaunchMode = 'local' | 'commandcode' | 'codex';
 
-export const LAUNCH_MODES: readonly LaunchMode[] = ['local', 'demo', 'commandcode', 'codex'];
+export const LAUNCH_MODES: readonly LaunchMode[] = ['local', 'commandcode', 'codex'];
 
 /** 모드 → B_STUDIO_MODE 값. local은 README의 studio:local과 같게 claude-code를 쓴다 */
-export const MODE_ENV: Record<LaunchMode, string> = { local: 'claude-code', demo: 'demo', commandcode: 'commandcode', codex: 'codex' };
+export const MODE_ENV: Record<LaunchMode, string> = { local: 'claude-code', commandcode: 'commandcode', codex: 'codex' };
 
 /** 이미 떠 있는지 확인할 때 `/api/health` 본문의 `app`에 있어야 하는 b-studio 표지 */
 export const STUDIO_MARKER = 'b-studio';

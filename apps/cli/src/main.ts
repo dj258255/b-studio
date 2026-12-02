@@ -15,9 +15,9 @@ import { workflow } from './commands/workflow';
 import { CTL_COMMANDS, CTL_USAGE, ctlMain } from './ctl/main';
 
 const USAGE = `사용법:
-  studio [--mode local|demo|commandcode|codex] [--port <n>] [--no-notify] [--no-mouse]
+  studio [--mode local|commandcode|codex] [--port <n>] [--no-notify] [--no-mouse]
   studio up <프로젝트 경로> [--keep]
-  studio launch [--mode local|demo|commandcode|codex] [--port <n>]
+  studio launch [--mode local|commandcode|codex] [--port <n>]
   studio stop [--json]
   studio ls|new|send|keys|wait|read|status|events ... · studio stop --session <세션>  (스크립트로 세션 제어, 아래)
   studio desk [--port <n> | --url <주소>] [--no-notify] [--no-mouse]
@@ -43,7 +43,7 @@ studio (명령 없이):
 launch:
   스튜디오를 화면 없이 백그라운드로 띄운다. 이미 떠 있으면 새로 띄우지 않는다. 화면은 desk다
   준비 로그는 ~/.cache/b-studio/launch/studio.log, PID는 studio.pid에 남는다
-  --mode      local(기본, 이 PC의 Claude Code) | demo | commandcode | codex
+  --mode      local(기본, 이 PC의 Claude Code) | commandcode | codex
   --port      기본 3000
 
 desk:
