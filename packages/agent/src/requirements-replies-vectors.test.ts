@@ -1,34 +1,19 @@
 import { readFileSync } from 'node:fs';
-import { native } from '@b-studio/sandbox';
 import { describe, expect, it } from 'vitest';
-import { Gen } from './differential-kit';
-import * as cur from './requirements';
 import { parsePlannerReply } from './task-plan';
 
 /**
- * 모델 답 읽기(ADR-191 3단계 3ad)의 벡터. 기대값은 옮기기 전 TS(`requirements-replies-legacy.ts`, #1347에서 지움)가 낸 JSON 글자다(`requirements-replies-vectors.json`).
- * `intended`(의도한 차이: 낱말 중간을 자른 ASCII 인용을 옛 TS는 "명세에 있음"으로 읽는다, 트러블슈팅 179)만 옛 TS와 달랐고, 그 기대값은 새 구현이 내는 값이다.
- * 인식하는 꼴마다 거의 같은 거부 입력을 넣었다: 펜스(표지 없음·대문자·붙임·하나뿐·네 개·안의 펜스), 목록 상한의 같음·±1(60·5·20·10·20, 시나리오 20), 인용의 대소문자·공백 종류·보이지 않는 글자·앞부분만·일부 낱말만·낱말 중간,
- * 코드 단위 300 경계(두 단위 글자·짝 없는 서로게이트·예약 글자), 상한 문구의 접두·접미·구분자·전각 숫자, JSON 이름의 대소문자·덧붙임·유니코드 접힘 글자.
+ * 작업 계획 모델 답 읽기(ADR-191 3단계 3ad)의 벡터. 기대값은 옮기기 전 TS가 낸 JSON 글자다(`requirements-replies-vectors.json`).
+ * 요구사항 추출·추천 답을 읽던 벡터(고치기·추천·미리보기·JSON 경로·상한·사용량 합)는 그 코드와 함께 지웠다(#1560).
+ * 인식하는 꼴마다 거의 같은 거부 입력을 넣었다: 펜스(표지 없음·대문자·붙임·하나뿐·네 개·안의 펜스), JSON 이름의 대소문자·덧붙임·유니코드 접힘 글자.
  */
 interface Vector { name: string; fn: string; args: unknown[]; out: unknown; intended?: boolean }
 const { vectors } = JSON.parse(readFileSync(new URL('./requirements-replies-vectors.json', import.meta.url), 'utf8')) as { vectors: Vector[] };
-/** 옛 TS `verifySpecQuote`가 아래 무작위 입력(시드 3)에 낸 값(`1`/`0`을 이은 글자) */
-const FROZEN_QUOTE = JSON.parse(readFileSync(new URL('./requirements-replies-quote-frozen.json', import.meta.url), 'utf8')) as { pairs: number; quote: string };
+
 function call(vector: Vector): unknown {
-  const [a, b] = vector.args as [never, never];
+  const [a] = vector.args as [never];
   switch (vector.fn) {
     case 'planner': return parsePlannerReply(a);
-    case 'repair': return cur.repairExtractionReply(a);
-    case 'recommend': return cur.parseRecommendationReply(a, b);
-    case 'preview': return cur.buildReferencedFilePreview('x.txt', a, 1).preview;
-    case 'jsonPath': return native.reqReplyIsJsonPath(a);
-    case 'tooBig':
-      return native.reqReplyTooBigBytes(a) ?? null;
-    case 'usage': {
-      const [x, y] = vector.args as [number[], number[]];
-      return native.reqReplyAddUsage(x, y);
-    }
     default: throw new Error(`모르는 fn ${vector.fn}`);
   }
 }
@@ -43,90 +28,15 @@ function run(vector: Vector): string {
 
 describe('모델 답 읽기 벡터', () => {
   it('입력이 비지 않았다', () => {
-    expect(vectors.length).toBeGreaterThanOrEqual(250);
-    for (const fn of ['planner', 'repair', 'recommend', 'preview', 'jsonPath', 'tooBig', 'usage']) expect(vectors.filter((v) => v.fn === fn).length, fn).toBeGreaterThanOrEqual(6);
+    expect(vectors.length).toBeGreaterThanOrEqual(29);
+    expect(vectors.filter((v) => v.fn === 'planner').length).toBeGreaterThanOrEqual(6);
     // 값과 던짐이 모두 있다
     expect(vectors.filter((v) => JSON.stringify(v.out).includes('__throws')).length).toBeGreaterThan(5);
-    expect(vectors.filter((v) => !JSON.stringify(v.out).includes('__throws')).length).toBeGreaterThan(200);
-    // 근거가 유지된 추천과 강등된 추천이 모두 있다
-    const recommends = vectors.filter((v) => v.fn === 'recommend' && !JSON.stringify(v.out).includes('__throws'));
-    const bases = recommends.flatMap((v) => (v.out as { recommendations: Array<{ basis: string }> }).recommendations.map((r) => r.basis));
-    expect(bases.filter((b) => b === 'spec').length).toBeGreaterThan(8);
-    expect(bases.filter((b) => b === 'practice').length).toBeGreaterThan(30);
-    expect(vectors.filter((v) => v.intended).length).toBeGreaterThanOrEqual(10);
+    expect(vectors.filter((v) => !JSON.stringify(v.out).includes('__throws')).length).toBeGreaterThan(20);
   });
 
   it('새 구현은 모든 벡터와 같다', () => {
     const failed = vectors.filter((vector) => run(vector) !== JSON.stringify(vector.out));
     expect(failed.map((v) => v.name)).toEqual([]);
-  });
-
-  it('입력을 고쳐 쓰지 않는다', () => {
-    const raw = JSON.parse('{"requirements":[{"id":"R1","acceptance":["a",{"b":1}],"scenarios":[{"id":"R9.1"}],"nfr":null}],"questions":null}') as unknown;
-    const before = JSON.stringify(raw);
-    cur.repairExtractionReply(raw);
-    expect(JSON.stringify(raw)).toBe(before);
-  });
-});
-
-describe('짝 없는 서로게이트 성질', () => {
-  it('인코딩하지 않고 보내면 서로 다른 짝 없는 서로게이트가 합쳐져 인용이 있다로 뒤집힌다(재현)', () => {
-    // 경계에서 둘 다 U+FFFD가 되어 같은 글자가 된다 — 인코딩 없이 보낸 판정은 열린다
-    expect(native.reqCoreVerifySpecQuote('\ud800', 'x\udc00y')).toBe(true);
-    // 껍데기는 인코딩해서 보내므로 열리지 않는다
-    expect(cur.verifySpecQuote('\ud800', 'x\udc00y')).toBe(false);
-    const text = `\`\`\`json\n${JSON.stringify({ recommendations: [{ question: 'q', answer: 'a', rationale: 'r', basis: 'spec', specQuote: '\ud800' }] })}\n\`\`\``;
-    expect(cur.parseRecommendationReply(text, 'x\udc00y').recommendations[0]).toMatchObject({ basis: 'practice' });
-    expect(cur.parseRecommendationReply(text, 'x\ud800y').recommendations[0]).toMatchObject({ basis: 'spec', specQuote: '\ud800' });
-  });
-
-  it('짝 없는 서로게이트만으로 만든 인용·명세 무작위: 열린 쪽 뒤집힘 0, 인코딩 없이 보낸 판정은 열린 쪽이 생긴다', () => {
-    const pool = ['\ud800', '\ud801', '\udc00', '\udc01', '', '', 'a', ' ', '😀'];
-    const g = new Gen(3);
-    let flips = 0;
-    let rawOpened = 0;
-    let both = 0;
-    expect(FROZEN_QUOTE.pairs).toBe(20000);
-    for (let i = 0; i < 20000; i++) {
-      const quote = g.text(pool, 1 + g.int(3));
-      const spec = g.text(pool, 1 + g.int(6));
-      const before = FROZEN_QUOTE.quote[i] === '1';
-      const after = cur.verifySpecQuote(quote, spec);
-      if (!before && after) flips += 1;
-      if (before && after) both += 1;
-      if (!before && native.reqCoreVerifySpecQuote(quote, spec)) rawOpened += 1;
-      // 인코딩한 두 글자의 비교는 옛 TS(코드 단위 비교)와 같다. 예외는 문서에 적힌 닫는 쪽(옛 "있음" → 새 "없음": 짝의 일부)뿐이다
-      if (before !== after) expect(before && !after, JSON.stringify([quote, spec])).toBe(true);
-    }
-    expect(flips).toBe(0);
-    expect(both).toBeGreaterThan(500);
-    expect(rawOpened).toBeGreaterThan(100);
-  });
-
-  it('고친 답과 미리보기의 짝 없는 서로게이트가 글자 그대로 돌아온다', () => {
-    const fixed = cur.repairExtractionReply({ requirements: [{ id: 'R1', title: '\ud800', acceptance: [{ a: '\udc00', '\ud800': 1 }], scenarios: [{ id: 'R9.1', then: 'x' }] }], questions: null }) as { requirements: Array<Record<string, unknown>>; questions: unknown[] };
-    expect(fixed.questions).toEqual([]);
-    expect(fixed.requirements[0]!.title).toBe('\ud800');
-    expect(fixed.requirements[0]!.acceptance).toEqual(['{"a":"\\udc00","\\ud800":1}']);
-    expect((fixed.requirements[0]!.scenarios as Array<Record<string, unknown>>)[0]).toEqual({ id: 'R1.1', then: 'x' });
-    expect(cur.buildReferencedFilePreview('x.txt', `${'a'.repeat(299)}😀`, 1).preview).toBe(`${'a'.repeat(299)}\ud83d…`);
-    expect(cur.buildReferencedFilePreview('x.txt', '\ud800\n\udc00', 1).preview).toBe('\ud800\n\udc00');
-  });
-});
-
-describe('두 번 부른 사용량 합', () => {
-  it('다시 물은 비용까지 더한다', async () => {
-    const answers = ['형식이 틀린 답', JSON.stringify({ requirements: [{ id: 'R1', title: 't', kind: 'api', priority: 'must', acceptance: ['a'] }], questions: [] })];
-    const usages = [
-      { inputTokens: 1, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4 },
-      { inputTokens: 10, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 40 },
-    ];
-    let call = 0;
-    const result = await cur.requestRequirementsExtraction(async () => {
-      const index = call++;
-      return { text: answers[index]!, usage: usages[index]! };
-    }, '명세');
-    expect(call).toBe(2);
-    expect(result.usage).toEqual({ inputTokens: 11, outputTokens: 22, cacheReadTokens: 33, cacheWriteTokens: 44 });
   });
 });

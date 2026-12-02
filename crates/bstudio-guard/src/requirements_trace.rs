@@ -25,10 +25,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 use crate::js;
-use crate::js_json::{js_less, nullish, object, JsValue};
+use crate::js_json::{js_less, object, JsValue};
 use crate::requirements::{
-    array, compile, compute_requirement_status, find_checkpoint_mention_indexes, find_gate_check_mention_indexes, find_mentioned_ids, is_likely_test_file, is_str,
-    matrix_verification_badge, member, mention_matches, obj_of, opt_member, string, tpl, truthy, without_key, Res, S, STATUS_VERIFIED,
+    array, compile, compute_requirement_status, find_checkpoint_mention_indexes, find_gate_check_mention_indexes, find_mentioned_ids, is_likely_test_file, is_str, member, mention_matches, obj_of, opt_member, string, truthy, without_key, Res, S, STATUS_VERIFIED,
 };
 use crate::test_discovery::{discover_tests_in_file, flatten_discovered_file};
 
@@ -281,20 +280,6 @@ pub fn scan_for_scenario_id(files: &[IndexedFile], scenario_id: &str) -> Found {
     matches
 }
 
-/// 어떤 요구사항·시나리오 id도 언급하지 않은 시험("주인 없는 시험")
-pub fn scan_for_orphans(files: &[IndexedFile]) -> Found {
-    let mut matches = Vec::new();
-    for (position, file) in files.iter().enumerate() {
-        let Some(index) = &file.index else { continue };
-        for (name, ids) in &index.names {
-            if ids.is_empty() {
-                matches.push((position, name.clone()));
-            }
-        }
-    }
-    matches
-}
-
 fn tests_value(files: &[IndexedFile], found: &Found) -> JsValue {
     JsValue::Arr(found.iter().map(|(position, name)| object(vec![("file", Some(JsValue::str(files[*position].path.as_str()))), ("name", Some(JsValue::str(name.as_str())))])).collect())
 }
@@ -421,184 +406,6 @@ pub fn find_unverified_scenario_ids(
 // 추적표
 // ---------------------------------------------------------------------------
 
-/// 매트릭스 시험 열 — 훑어 찾은 시험에, 지금 체크포인트에서 돈 실행 결과가 있으면 이름으로 맞춰 붙인다. 실행에만 있는 시험도 빠뜨리지 않는다.
-/// skip은 "안 돌림"으로 합친다
-fn merge_test_matches_with_run_rows(scanned: &[JsValue], run_rows: &[JsValue], id: &str) -> Res<JsValue> {
-    let result_of = |status: Option<&JsValue>| -> Res<String> {
-        let status = string(status, "테스트 실행 행의 status")?;
-        Ok(if status == "skip" { "not-run".to_owned() } else { status.to_owned() })
-    };
-    let matched = runs_of(run_rows, id)?;
-    let mut result_by_name: HashMap<&str, String> = HashMap::new();
-    for row in &matched {
-        result_by_name.insert(string(member(Some(row), "name")?, "테스트 실행 행의 name")?, result_of(member(Some(row), "status")?)?);
-    }
-    let mut merged: Vec<(String, JsValue)> = Vec::new();
-    let mut position: HashMap<String, usize> = HashMap::new();
-    for test in scanned {
-        let name = string(member(Some(test), "name")?, "테스트의 name")?;
-        let mut entry = obj_of(test, "테스트")?.clone();
-        if let Some(result) = result_by_name.get(name) {
-            entry.set("result", JsValue::str(result.as_str()));
-        }
-        match position.get(name) {
-            Some(&at) => merged[at].1 = JsValue::Obj(entry),
-            None => {
-                position.insert(name.to_owned(), merged.len());
-                merged.push((name.to_owned(), JsValue::Obj(entry)));
-            }
-        }
-    }
-    for row in &matched {
-        let name = string(member(Some(row), "name")?, "테스트 실행 행의 name")?;
-        if position.contains_key(name) {
-            continue;
-        }
-        position.insert(name.to_owned(), merged.len());
-        let entry = object(vec![("file", member(Some(row), "file")?.cloned()), ("name", Some(JsValue::str(name))), ("result", Some(JsValue::str(result_of(member(Some(row), "status")?)?)))]);
-        merged.push((name.to_owned(), entry));
-    }
-    Ok(JsValue::Arr(merged.into_iter().map(|(_, entry)| entry).collect()))
-}
-
-struct RowParams<'a> {
-    kind: &'static str,
-    id: Option<&'a JsValue>,
-    parent_id: Option<&'a JsValue>,
-    title: Option<JsValue>,
-    requirement: &'a JsValue,
-    evidence: &'a JsValue,
-    status: &'a str,
-    run_rows: &'a [JsValue],
-}
-
-/// 증거·상태가 다 정해진 행 하나를 마무리한다(요구사항 행·시나리오 행이 공통)
-fn finalize_matrix_row(p: &RowParams) -> Res<JsValue> {
-    let id = string(p.id, "행의 id")?;
-    let rev = match member(Some(p.requirement), "rev")? {
-        Some(rev) if !nullish(Some(rev)) => rev.clone(),
-        _ => JsValue::Num(1.0),
-    };
-    let trace = opt_member(Some(p.requirement), "trace");
-    let tests = merge_test_matches_with_run_rows(array(member(Some(p.evidence), "tests")?, "evidence.tests")?, p.run_rows, id)?;
-    Ok(object(vec![
-        ("kind", Some(JsValue::str(p.kind))),
-        ("id", Some(JsValue::str(id))),
-        ("parentId", p.parent_id.filter(|parent| truthy(Some(parent))).cloned()),
-        ("title", p.title.clone()),
-        ("rev", Some(rev)),
-        ("priority", member(Some(p.requirement), "priority")?.cloned()),
-        ("issue", opt_member(trace, "issue").cloned()),
-        ("checkpoints", member(Some(p.evidence), "checkpoints")?.cloned()),
-        ("tests", Some(tests)),
-        ("gateChecks", member(Some(p.evidence), "gateChecks")?.cloned()),
-        ("status", Some(JsValue::str(p.status))),
-        ("verifiedBy", Some(JsValue::str(matrix_verification_badge(p.status, p.evidence, Some(p.requirement))?))),
-    ]))
-}
-
-/// 요구사항·시나리오마다 추적 행을 만들고, 주인 없는 시험·시험 없는 필수 요구사항을 모은다. 요구사항 행의 증거·상태는
-/// `evaluationByRequirementId`가 있으면 그대로 쓰고(목록과 똑같다), 없으면 체크포인트·시험·게이트만으로 계산한다
-pub fn build_traceability_matrix(input: &JsValue) -> Res<JsValue> {
-    let requirements = array(member(Some(input), "requirements")?, "requirements")?;
-    let checkpoints = array(member(Some(input), "checkpoints")?, "checkpoints")?;
-    let gate_checks = array(member(Some(input), "gateChecks")?, "gateChecks")?;
-    let files = indexed_files(member(Some(input), "testFiles")?)?;
-    let evaluations = opt_member(Some(input), "evaluationByRequirementId");
-    let run_rows: &[JsValue] = match member(Some(input), "testRunRows")? {
-        None | Some(JsValue::Null) => &[],
-        rows => array(rows, "testRunRows")?,
-    };
-
-    let mut rows = Vec::new();
-    let mut must_haves_without_tests = Vec::new();
-    let mut must_haves_verified_without_tests = Vec::new();
-
-    for requirement in requirements {
-        let requirement_id = member(Some(requirement), "id")?;
-        let id = string(requirement_id, "요구사항 id")?;
-        let evaluation = evaluations.and_then(|map| opt_member(Some(map), id)).filter(|evaluation| truthy(Some(evaluation)));
-        let fallback;
-        let (evidence, status): (&JsValue, String) = match evaluation {
-            Some(evaluation) => {
-                let evidence = member(Some(evaluation), "evidence")?.ok_or("평가에 evidence가 없습니다")?;
-                (evidence, string(member(Some(evaluation), "status")?, "평가의 status")?.to_owned())
-            }
-            None => {
-                let base = object(vec![
-                    ("checkpoints", Some(checkpoints_mentioning(checkpoints, id)?)),
-                    ("tests", Some(tests_value(&files, &scan_for_requirement_id(&files, id)))),
-                    ("gateChecks", Some(gate_checks_mentioning(gate_checks, id)?)),
-                ]);
-                let missing = find_unverified_scenario_ids(requirement, checkpoints, &files, gate_checks, run_rows, &base)?;
-                fallback = if missing.is_empty() {
-                    base
-                } else {
-                    let mut with_missing = obj_of(&base, "증거")?.clone();
-                    with_missing.set("missingScenarios", JsValue::Arr(missing));
-                    JsValue::Obj(with_missing)
-                };
-                let status = compute_requirement_status(&fallback, Some(requirement))?.to_owned();
-                (&fallback, status)
-            }
-        };
-        rows.push(finalize_matrix_row(&RowParams {
-            kind: "requirement",
-            id: requirement_id,
-            parent_id: None,
-            title: member(Some(requirement), "title")?.cloned(),
-            requirement,
-            evidence,
-            status: &status,
-            run_rows,
-        })?);
-
-        let mut scenario_test_count = 0;
-        let scenarios: &[JsValue] = match member(Some(requirement), "scenarios")? {
-            None | Some(JsValue::Null) => &[],
-            scenarios => array(scenarios, "requirement.scenarios")?,
-        };
-        for scenario in scenarios {
-            let scenario_id = member(Some(scenario), "id")?;
-            let scenario_evidence = build_scenario_evidence(string(scenario_id, "시나리오 id")?, checkpoints, &files, gate_checks, run_rows, Some(evidence))?;
-            scenario_test_count += array(member(Some(&scenario_evidence), "tests")?, "evidence.tests")?.len();
-            let title = format!(
-                "(Given) {} (When) {} (Then) {}",
-                tpl(member(Some(scenario), "given")?),
-                tpl(member(Some(scenario), "when")?),
-                tpl(member(Some(scenario), "then")?)
-            );
-            let scenario_status = compute_requirement_status(&scenario_evidence, Some(requirement))?;
-            rows.push(finalize_matrix_row(&RowParams {
-                kind: "scenario",
-                id: scenario_id,
-                parent_id: requirement_id,
-                title: Some(JsValue::str(title)),
-                requirement,
-                evidence: &scenario_evidence,
-                status: scenario_status,
-                run_rows,
-            })?);
-        }
-
-        let tests_len = array(member(Some(evidence), "tests")?, "evidence.tests")?.len();
-        if is_str(member(Some(requirement), "priority")?, "must") && tests_len == 0 && scenario_test_count == 0 {
-            if status == STATUS_VERIFIED {
-                must_haves_verified_without_tests.push(requirement.clone());
-            } else {
-                must_haves_without_tests.push(requirement.clone());
-            }
-        }
-    }
-
-    Ok(object(vec![
-        ("rows", Some(JsValue::Arr(rows))),
-        ("orphanTests", Some(tests_value(&files, &scan_for_orphans(&files)))),
-        ("mustHavesWithoutTests", Some(JsValue::Arr(must_haves_without_tests))),
-        ("mustHavesVerifiedWithoutTests", Some(JsValue::Arr(must_haves_verified_without_tests))),
-    ]))
-}
-
 /// napi 경계용: `[[파일 자리, 이름]]`
 pub fn found_value(found: &Found) -> JsValue {
     JsValue::Arr(found.iter().map(|(position, name)| JsValue::Arr(vec![JsValue::Num(*position as f64), JsValue::str(name.as_str())])).collect())
@@ -638,16 +445,6 @@ mod tests {
     }
 
     #[test]
-    fn 시험_이름과_묶음_id를_한_번에_뽑는다() {
-        let file = index("a.test.ts", "describe('R1 로그인', () => {\n  it('works', () => {});\n});\nit('R2 x', () => {});\nit('plain', () => {});\n");
-        let files = [file];
-        assert_eq!(scan_for_requirement_id(&files, "R1"), vec![(0, "works".to_owned())]);
-        assert_eq!(scan_for_requirement_id(&files, "R2"), vec![(0, "R2 x".to_owned())]);
-        assert_eq!(scan_for_orphans(&files), vec![(0, "plain".to_owned())]);
-        assert!(scan_for_scenario_id(&files, "R1.1").is_empty());
-    }
-
-    #[test]
     fn 시험_파일이_아니면_색인이_없다() {
         assert!(file_index("a.ts", "it('R1 x', () => {});").unwrap().is_none());
     }
@@ -674,14 +471,4 @@ mod tests {
         assert_eq!(Some(back), file.index);
     }
 
-    #[test]
-    fn 추적표는_모양이_어긋난_입력을_던진다() {
-        let bad = crate::js_json::parse(r#"{"requirements":[{"id":"R1"}],"checkpoints":[],"gateChecks":[],"testFiles":[]}"#).unwrap();
-        // 요구사항에 우선순위·제목이 없어도 던지지 않는다(옛 TS는 undefined로 읽는다)
-        assert!(build_traceability_matrix(&bad).is_ok());
-        let worse = crate::js_json::parse(r#"{"requirements":[{"id":"R1"}],"checkpoints":[{"createdAt":"x"}],"gateChecks":[],"testFiles":[]}"#).unwrap();
-        assert!(build_traceability_matrix(&worse).is_err());
-        let no_files = crate::js_json::parse(r#"{"requirements":[],"checkpoints":[],"gateChecks":[]}"#).unwrap();
-        assert!(build_traceability_matrix(&no_files).is_err());
-    }
 }

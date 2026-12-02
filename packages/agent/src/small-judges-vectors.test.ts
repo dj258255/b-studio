@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { native } from '@b-studio/sandbox';
 import { describe, expect, it } from 'vitest';
 import { pickStaleTemp, restoreDatabaseName } from './database-branches';
-import { summarizeJsonContent } from './json-summary';
 import { validateTaskGraph, type TaskNode } from './task-graph';
 
 /**
@@ -199,64 +198,3 @@ describe('작업 그래프 벡터', () => {
   });
 });
 
-// ── JSON 요약 ─────────────────────────────────────────────────────────────────────────────────────
-describe('JSON 요약 벡터', () => {
-  const cases: Array<[string, string, string | undefined]> = [
-    ['배열', '[1,2,3]', '배열, 3개 항목'],
-    ['빈 배열', '[]', '배열, 0개 항목'],
-    ['첫 항목이 빈 객체', '[{}]', '배열, 1개 항목'],
-    ['첫 항목이 배열', '[[1],[2]]', '배열, 2개 항목'],
-    ['첫 항목 필드', '[{"id":1,"name":"a","tags":[1,2],"on":true,"d":null,"o":{}},2]', '배열, 2개 항목 · 첫 항목 필드: id: number, name: string, tags: 배열(2), on: boolean, d: null, o: object'],
-    ['객체의 배열 값', '{"posts":[1],"meta":{},"c":[]}', 'posts 1개, meta, c 0개'],
-    ['정수 꼴 키가 먼저', '{"b":1,"2":1,"1":[1],"a":1}', '1 1개, 2, b, a'],
-    ['같은 키는 값만 바뀌고 자리는 처음 것', '{"a":1,"b":2,"a":[1,2]}', 'a 2개, b'],
-    ['__proto__ 키', '{"__proto__":[1],"a":1}', '__proto__ 1개, a'],
-    ['빈 객체', '{}', '(빈 객체)'],
-    ['천 단위 쉼표', `[${new Array(2076).fill('0').join(',')}]`, '배열, 2,076개 항목'],
-    ['최상위 수', '12', '12'],
-    ['최상위 큰 수', '1e999', 'Infinity'],
-    ['최상위 -0', '-0', '0'],
-    ['최상위 지수 표기', '1e21', '1e+21'],
-    ['최상위 작은 수', '1e-7', '1e-7'],
-    ['최상위 null', 'null', 'null'],
-    ['최상위 true', 'true', 'true'],
-    ['최상위 글', '"x y"', 'x y'],
-    ['앞뒤 공백', ' \t\r\n[1]\n', '배열, 1개 항목'],
-    ['JSON이 아님', '그냥 텍스트', undefined],
-    ['빈 글', '', undefined],
-    ['끝 쉼표', '[1,]', undefined],
-    ['작은따옴표', "{'a':1}", undefined],
-    ['앞에 BOM', '\ufeff[1]', undefined],
-    ['앞에 NBSP', '\u00a0[1]', undefined],
-    ['0으로 시작하는 수', '[01]', undefined],
-    ['뒤에 글자', '[1] x', undefined],
-    ['NaN', 'NaN', undefined],
-    ['주석', '// c\n[1]', undefined],
-  ];
-  for (const [name, text, expected] of cases) {
-    it(name, () => {
-      expect(summarizeJsonContent(text)).toBe(expected);
-    });
-  }
-
-  it('짝 없는 서로게이트 이스케이프는 U+FFFD로 합치지 않고 글자 그대로 요약에 나온다', () => {
-    expect(summarizeJsonContent('{"\\ud800":[1],"\\udc00":2}')).toBe('\ud800 1개, \udc00');
-    expect(summarizeJsonContent('{"\\ud83d\\ude00":1}')).toBe('😀');
-    expect(summarizeJsonContent('"\\ud800"')).toBe('\ud800');
-    expect(summarizeJsonContent('{"\ue010":1,"\\ue011":2}')).toBe('\ue010, \ue011');
-    // 글 안의 짝 없는 서로게이트 글자 그대로(이스케이프가 아니라)도 같다
-    expect(summarizeJsonContent('{"\ud800":1,"\udc00":2}')).toBe('\ud800, \udc00');
-  });
-
-  it('성질 시험: 인코딩 없이 보내면 서로 다른 서로게이트 키가 한 키로 합쳐진다(U+FFFD)', () => {
-    expect(native.agentSummarizeJsonContent('{"\ud800":1,"\udc00":2}')).toBe('\ufffd');
-    expect(summarizeJsonContent('{"\ud800":1,"\udc00":2}')).toBe('\ud800, \udc00');
-  });
-
-  it('의도한 차이: 너무 깊은 중첩은 요약하지 않는다(옛 TS는 읽는다)', () => {
-    const deep = `${'['.repeat(2500)}${']'.repeat(2500)}`;
-    expect(summarizeJsonContent(deep)).toBeUndefined();
-    const ok = `${'['.repeat(1500)}${']'.repeat(1500)}`;
-    expect(summarizeJsonContent(ok)).toBe('배열, 1개 항목');
-  });
-});

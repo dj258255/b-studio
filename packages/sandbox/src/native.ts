@@ -428,33 +428,13 @@ interface NativeGuard {
   flattenDiscoveredFile(fileJson: string): string;
   // ── agent: requirement-issues(3단계 3c). 객체는 JSON 문자열(encodeNative·decodeNative). 모양이 어긋난 입력은 던진다
   reqIssueLabel(): string;
-  reqIssueContentHash(text: string): string;
-  reqIssueBuildRegionContent(requirementJson: string): string;
-  reqIssueRequirementContentHash(requirementJson: string): string;
-  reqIssueBuildManagedRegion(requirementJson: string, rev: number): string;
-  reqIssueParseManagedRegion(body: string): string | null | undefined;
-  reqIssueSubIssueTitle(requirementJson: string): string;
-  reqIssueIdFromTitle(title: string): string | null | undefined;
-  reqIssueTrackingTitle(project: string): string;
-  reqIssueFindTrackingIssue(issuesJson: string, projectName: string): string | null | undefined;
   reqIssueLabelSet(requirementJson: string, status: string): string[];
   reqIssueBuildTrackingBody(projectName: string, rowsJson: string, updatedAt?: string | null): string;
-  reqIssueFindExistingRemote(requirementJson: string, remoteJson: string): number;
-  reqIssuePlan(inputsJson: string, remoteJson: string): string;
-  reqIssueSummarizePlan(entriesJson: string): string;
   reqIssueBuildStatusComment(requirementId: string, status: string, rowsJson: string): string;
-  reqIssueIsStatusComment(body: string, requirementId?: string | null): boolean;
   reqIssueFindPinnedStatusComment(bodies: string[], requirementId: string): number;
-  reqIssueImplementsTrailer(refJson: string): string;
   reqIssueExtractMentions(texts: string[]): string[];
   reqIssueBuildAddendum(refsJson: string, includeCloses: boolean): string;
   reqIssueBuildReviewContext(entriesJson: string): string;
-  reqIssueFormYaml(): string;
-  reqIssueParseIssueForm(title: string, body: string): string | null | undefined;
-  reqIssueDraftFromIssue(title: string, body: string): string;
-  reqIssueDraftManaged(title: string, body: string): string | null | undefined;
-  reqIssueExtractTrackingNumbers(body: string): string;
-  reqIssueManagedToRequirement(draftJson: string): string;
   reqIssueIsAllowedEndpoint(pathname: string): boolean;
   // ── agent: import-graph(3단계 3b). 별칭 설정은 `{ baseUrl?, paths: [{ pattern, targets }] }` JSON, 역방향 그래프는 `[[파일, [import하는 파일…]], …]` JSON
   importGraphIsPageFile(relative: string): boolean;
@@ -564,95 +544,38 @@ interface NativeGuard {
   cliFailureReason(summary: string, detail: string): string;
   // ── agent: requirements(3단계 3j). 객체는 JSON 문자열(encodeNative·decodeNative). 모양이 어긋난 입력은 던진다. 인덱스를 돌려주는 함수는 껍데기가 원래 객체를 골라 담는다
   reqCoreRequirementsFile(): string;
-  reqCoreMergeThresholds(): number[];
   reqCoreFindMentionedIds(text: string): string[];
-  reqCoreMentionsRequirementId(text: string, id: string): boolean;
   reqCoreImplementsTrailers(text: string): string;
   reqCoreCheckpointMentionIndexes(messages: string[], id: string): number[];
   reqCoreGateCheckMentionIndexes(names: string[], id: string): number[];
   reqCoreIsLikelyTestFile(path: string): boolean;
   reqCoreAlignedScenarioIds(requirementId: string, scenarioIds: string[]): string[] | null | undefined;
-  reqCoreRequirementHash(requirementJson: string): string;
-  reqCoreContentDrifted(requirementJson: string): boolean;
   reqCoreRevise(requirementJson: string, now: string): string | null | undefined;
   reqCoreCarryForward(nextJson: string, previousJson: string): string;
   reqCoreDiscardRevision(requirementJson: string): string;
   reqCoreStatus(evidenceJson: string, requirementJson?: string | null): string;
   reqCoreVerificationSource(evidenceJson: string, requirementJson?: string | null): string;
-  reqCoreVerificationBadge(status: string, evidenceJson: string, requirementJson?: string | null): string;
   reqCoreConfidence(status: string): string;
   reqCoreSummarizeCoverage(requirementsJson: string, statusJson: string): string;
   reqCoreLintRequirement(requirementJson: string): string;
   reqCoreRequirementIsReady(requirementJson: string): boolean;
   reqCoreReadyBadge(requirementsJson: string): boolean;
-  reqCoreIsManualStepText(text: string): boolean;
   reqCorePartitionManualSteps(requirementsJson: string, manualSteps: string[]): string;
-  reqCoreExtractHeuristically(specText: string): string;
-  reqCoreExtractPathReferences(specText: string): string[];
-  reqCoreMissingReferenceQuestion(path: string): string;
-  reqCoreReferencedFilesContext(filesJson: string, maxChars: number): string;
-  reqCoreVerifySpecQuote(specQuote: string, specText: string): boolean;
-  reqCoreExtractionUserPrompt(specText: string, referencedFilesContext?: string | null): string;
-  reqCoreRecommendationUserPrompt(questions: string[], specText: string, stackSummary?: string | null): string;
-  reqCoreExtractionRetryNote(reason: string): string;
   reqCoreWorkPrefill(requirementJson: string): string;
   reqCoreAllMustPrefill(requirementsJson: string): string;
-  reqCoreTextSimilarity(a: string, b: string): number;
-  reqCoreApiSignature(title: string): string | null | undefined;
-  reqCoreRequirementSimilarity(aJson: string, bJson: string): number;
-  reqCoreMerge(incomingJson: string, existingJson: string, now: string): string;
   reqCoreUnexecutedTests(requirementId: string, rowsJson: string): string;
-  reqCoreMatrixCsv(matrixJson: string): string;
   docLintText(text: string): string;
   // ── agent: "문서" 탭(3단계 3k). 색인 요약 목록은 JSON 문자열(encodeNative), 모양이 어긋나면 던진다. 기록 종류는 껍데기가 고정된 글자만 넘긴다(알 수 없으면 던진다)
-  docsSlugifyTitle(title: string): string;
-  docsNextDesignDocNumber(existing: string[]): number;
-  docsNextAdrNumber(existing: string[]): number;
-  docsDesignDocFilePath(number: number, title: string): string;
-  docsAdrFilePath(number: number, title: string): string;
-  docsBuildDesignDocTemplate(number: number, title: string): string;
-  docsBuildAdrTemplate(number: number, title: string, date: string, related: string[]): string;
-  docsBuildEntry(kind: string, title: string, fields: string[]): string;
-  docsAppendEntry(kind: string, existing: string | null | undefined, entry: string): string;
-  docsBuildRoadmapTemplate(): string;
-  docsRegenerateRoadmapStatus(
-    existing: string | null | undefined,
-    statuses: string[],
-    counts: number[],
-    mustTotal: number,
-    mustDone: number,
-    shouldTotal: number,
-    shouldDone: number,
-  ): string;
-  docsExtractDocSummary(markdown: string): string;
   docsBuildDocSummary(path: string, markdown: string): string;
-  docsRegenerateDocsReadme(existing: string | null | undefined, docsJson: string): string;
   // ── agent: 계획 요약·레인 계약(3단계 3m). project는 { name, managed: [[이름, { template, path }]] }, lanes는 [{ id, paths, tasks: [{ id, title, request }] }]를 encodeNative한 JSON 문자열.
   // short·long·maxChars·maxContracts는 TS가 가진 상수를 그대로 넘긴다. 모양이 어긋난 입력은 던진다
   buildContractSystem(projectJson: string, maxContracts: number): string;
   buildContractUser(request: string, lanesJson: string): string;
   // ── agent: 설계 파이프라인(3단계 3o). 묶음 목록·결과는 JSON 문자열(decodeNative). 승인 확인은 막는 기록의 순번을 돌려주고(껍데기가 원래 객체를 골라 담는다), 모양이 어긋난 기록은 던진다
-  designPipelineNextDocNumber(existing: string[]): number;
   designPipelineDocPath(number: number, title: string): string;
   designPipelineSidecarPath(docPath: string): string;
-  designPipelineIsDocPath(file: string): boolean;
-  designPipelineParseBundlesTable(markdown: string): string;
-  designPipelineBuildRequestPrompt(title: string, requirementIds: string[], detail?: string | null): string;
-  designPipelineBuildDocTemplate(number: number, title: string, requirementIds: string[]): string;
   designPipelineCheckApproval(requirementIds: string[], docsJson: string): number[];
   designPipelineReviewIndependence(implementer: string, reviewer: string): string;
-  designPipelineDeriveResult(
-    designStatus: string,
-    checkpointExists: boolean,
-    hasReview: boolean,
-    reviewRan: boolean,
-    reviewPassed: boolean,
-    independence: string,
-    hasVerification: boolean,
-    verificationRan: boolean,
-    verificationOk: boolean,
-    testsRerun: boolean,
-  ): string;
   // ── agent: 탐색 QA의 판정·변환·프롬프트(3단계 3p). 구조가 있는 입력은 encodeNative한 JSON 문자열이고 모양이 어긋나면 던진다.
   // judge 입력: { confirmText?, confirmKey?(확인 문구를 encodeLoneSurrogates한 글자), consoleErrors, pageErrors, failedRequests, accessibilityViolations(건수), horizontalOverflowPx, review?: { findings: [{ severity, summary }], declared?, stoppedBy, expectedRejections?, unmetRejections? } }.
   // toPageCheckSteps 입력: [{ index, tool, ok, stableSelector?, text?, key?, forText? }], 결과는 decodeNative로 읽는다
@@ -851,11 +774,7 @@ interface NativeGuard {
   // reqTraceFileIndex는 시험 파일 하나에서 뽑은 색인(JSON), 시험 파일이 아니면 null. 훑기는 색인 배열(JSON, 시험 파일이 아닌 자리는 null)을 받아 [[파일 자리, 이름]]을 돌려준다
   reqTraceFileIndex(path: string, content: string): string | null | undefined;
   reqTraceScanRequirement(indexesJson: string, id: string): string;
-  reqTraceScanScenario(indexesJson: string, scenarioId: string): string;
-  reqTraceScanOrphans(indexesJson: string): string;
-  reqTraceScenarioEvidence(paramsJson: string): string;
   reqTraceUnverifiedScenarioIds(paramsJson: string): string;
-  reqTraceMatrix(inputJson: string): string;
   // ── agent: 고정 경로와 겹치는지(3단계 3aa). 막는 판정이고(겹침·모름은 값을 받지 않는다) 이름 견주기는 거부 목록이라 글자는 파일 시스템 꼴(toWellFormed)로 보낸다.
   // 폴더 읽기는 껍데기가 한다: input은 { servicePath, pageFile, values(자기 속성만), check, maxFolders } JSON, known은 지금까지 읽은 { lstat: { 경로: 'missing'|'error'|'link'|'dir'|'other' }, readdir: { 폴더: null | [[이름, 'l'|'d'|'f']] } } JSON(경로는 프로젝트 루트 기준 상대 경로).
   // 결과: { need: { kind: 'lstat'|'readdir', path } }(읽고 known에 더해 다시 부른다) | { shadows: [{ name, where }] } | { unknown: 메시지 }. 모양이 어긋난 입력은 던진다
@@ -884,17 +803,10 @@ interface NativeGuard {
   agentRestoreDatabaseName(encodedName: string): string;
   agentTempDumpPids(names: string[]): Array<number | null>;
   agentTaskGraphError(nodesJson: string): string | null;
-  agentSummarizeJsonContent(content: string): string | null;
   // ── agent: 요구사항 모델 답 읽기(3단계 3ad). 글자는 encodeLoneSurrogates해서 보내고 결과 글자는 decodeLoneSurrogates로 푼다.
   // reqReplyExtractJson은 [JSON.parse에 건넬 글자, jsonrepair에 건넬 글자]이고 `{`가 없으면 빈 배열. reqReplyRepairExtraction은 글자를 인코딩한 값의 encodeNative JSON이고 시나리오 id 번호를 매길 수 없으면 던진다.
   // reqReplyEnforceSpecQuote는 강등할 추천의 자리(basis가 'spec'인데 인용이 없거나 명세에서 확인되지 않음). 인용과 명세는 둘 다 encodeLoneSurrogates해서 보낸다
   reqReplyExtractJson(text: string): string[];
-  reqReplyRepairExtraction(rawJson: string): string;
-  reqReplyEnforceSpecQuote(bases: string[], quotes: Array<string | null>, specText: string): number[];
-  reqReplyFirstLinesPreview(content: string, maxLines: number, maxChars: number): string;
-  reqReplyIsJsonPath(path: string): boolean;
-  reqReplyTooBigBytes(message: string): number | null | undefined;
-  reqReplyAddUsage(a: number[], b: number[]): number[];
   // ── agent: 작업 공간의 파일 시스템 I/O(ADR-195 4f A3). 경로의 어느 조각도 링크를 따라가지 않고 연 서술자로 읽고 쓰고 지운다(bstudio-io::workspace_io).
   // 비동기 함수의 실패는 거절된 Error의 message로 온다: LINK·OUTSIDE·DENIED·MISSING·NOT_REGULAR·TOO_LARGE:<크기>·OS:<오류 이름>·OTHER:<글>. 숨긴 이름은 여기서도 다시 막는다
   workspaceReadRegularFile(absolute: string, maxBytes: number): NativeWorkspaceFileRead;

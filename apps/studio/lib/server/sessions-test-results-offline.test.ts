@@ -80,7 +80,7 @@ vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
-import { buildRequirementTestRunEvidence, createSession, getSessionTests, getSnapshot, resumeSession, runSessionTests, stopSession } from './sessions';
+import { buildRequirementTestRunEvidence, createSession, getSessionTests, getSnapshot, resumeSession, stopSession } from './sessions';
 
 let root: string;
 const saved = {
@@ -175,8 +175,13 @@ describe('서비스가 기동 중일 때도 사이드카의 마지막 실행 결
     await setupRepo();
     const id = (await createSession('verifyproj', 'kim', 'copy')).id;
     expect(await waitForReady(id)).toBe('ready');
+    const workDir = getSnapshot(id)!.workDir;
     const sha = getSnapshot(id)!.checkpoints[0]!.sha;
-    await runSessionTests(id, { service: 'web' });
+    // 테스트를 직접 돌리던 코드는 지웠다 — 옛 세션이 남긴 사이드카 파일을 그대로 심는다(읽는 쪽만 시험한다)
+    const sidecar = path.join(workDir, '.git', 'b-studio', 'test-results.json');
+    await mkdir(path.dirname(sidecar), { recursive: true });
+    const run = { cases: [{ classOrFile: 'web/src/App.test.ts', name: '[R7] 메모 필드를 저장한다', result: { status: 'pass' } }] };
+    await writeFile(sidecar, JSON.stringify({ version: 1, savedAt: '2026-01-01T00:00:00.000Z', results: { web: { at: '2026-01-01T00:00:00.000Z', source: 'run', runner: 'vitest', run, sha } } }));
 
     await stopSession(id);
 
