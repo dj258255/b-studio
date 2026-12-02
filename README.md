@@ -177,7 +177,6 @@ flowchart LR
 | `packages/spec/` | `studio.yaml` 스키마와 compose 교차 검증 | CLI·서버가 같은 로더를 공유해야 한다 |
 | `packages/sandbox/` | Docker 샌드박스, edge 프록시, 정책 경계 | 격리 실행이라는 한 책임을 독립 패키지로 둔다 |
 | `packages/agent/` | 에이전트 루프, 도구, 모델 라우터, 검증 게이트, 체크포인트 | 신뢰 장치의 본체. CLI·서버 모두 이 패키지를 부른다([공구함](docs/toolkit.md)) |
-| `templates/` | Next.js·Spring Boot·FastAPI 원본 | managed 서비스를 만들 때 복사하는 뼈대. 워크스페이스 밖에 둬 템플릿 자체 의존성과 섞이지 않는다 |
 | `examples/orders/` | web + api + PostgreSQL 예제 프로젝트 | 모든 실험·E2E·도그푸딩이 쓰는 공통 과제 |
 | `examples/pipeline-lint/` | Argo·Airflow·쿠버네티스·Helm 정의를 `workflow.tests`로 정적 검사하는 예제 | 웹 앱이 아닌 저장소에도 게이트를 쓰는 구성을 보인다 |
 | `config/` | 모델 레지스트리 예시 | 공급자·단가 설정을 코드 밖에 둔다 |
