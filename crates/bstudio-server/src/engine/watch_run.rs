@@ -310,9 +310,19 @@ async fn follow_logs(ctx: Arc<WatchCtx>, cancel: Arc<Cancel>) {
             ctx.emit(&cancel, &event);
         }
     };
-    // 취소되면 두 Future를 버린다(자식 프로세스는 버려질 때 죽는다). 줄이 끝나면(EOF·docker 실패) 구독이 끝날 뿐이다
+    // 취소되면 두 Future를 버린다(자식 프로세스는 버려질 때 죽는다). 줄이 끝나면(EOF·docker 실패) 구독이 끝날 뿐이다.
+    // 읽기가 먼저 끝나면(시각을 읽지 못함) 펌프도 버려 `logs --follow` 자식을 남기지 않는다. 펌프가 먼저 끝나면 남은 줄을 다 읽는다
+    let both = async {
+        tokio::pin!(pump);
+        tokio::pin!(read);
+        tokio::select! {
+            biased;
+            _ = &mut read => {}
+            _ = &mut pump => read.await,
+        }
+    };
     tokio::select! {
-        _ = async { tokio::join!(pump, read) } => {}
+        _ = both => {}
         _ = ctx.stopped(&cancel) => {}
     }
 }

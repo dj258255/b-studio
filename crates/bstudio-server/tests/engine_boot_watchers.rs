@@ -599,6 +599,26 @@ async fn 한_번만_못_읽으면_상태를_바꾸지_않는다() {
     assert!(snapshot(&engine, &session.id).await.get("sandboxLink").is_none());
 }
 
+#[tokio::test]
+async fn 시각을_읽지_못한_줄에서_구독이_끝나면_docker_logs_자식도_남지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world).await;
+    let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
+    // 정규식은 통과하지만 13월이라 날짜로 읽지 못한다(Node는 `new Date(at).toISOString()`이 던져 구독이 끝난다)
+    world.follow_lines(&format!("{LINE_APP}\napp-1  | 2026-13-01T00:00:01Z bad month\n{LINE_EDGE}\n"));
+    let tap = EventTap::open(&engine, &session.id).await;
+    boot_ok(&engine, &session.id).await;
+    wait_until("로그 따라가기가 끝남", || engine.app.watchers_running(&session.id).map(|(logs, _)| logs) == Some(false)).await;
+    // 끝난 구독은 `logs --follow` 자식을 붙잡고 있지 않는다(가짜 docker는 끝나지 않고 멈춰 있다)
+    wait_gone("docker logs 자식", || !world.alive_followers().is_empty()).await;
+    assert_eq!(of_type(&tap, "log"), vec![log_event("app", "hello from app", "2026-12-01T00:00:01.123Z")]);
+    // 사용량은 계속 돌고 세션은 ready 그대로다
+    let before = of_type(&tap, "usage").len();
+    wait_until("사용량이 계속 돎", || of_type(&tap, "usage").len() > before).await;
+    assert_eq!(snapshot(&engine, &session.id).await["status"], "ready");
+}
+
 // ───────────────────────── 끊기 ─────────────────────────
 
 #[tokio::test]
