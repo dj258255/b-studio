@@ -9962,3 +9962,24 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 
 - Node와 함께 쓰는 기존 코드의 지적(취소·시간 상한 없는 docker 호출 등)은 고치지 않고 #1545에 적었다.
 - 기준선의 내용은 여전히 Node와 견주지 않는다.
+
+## 399. 저장 파일의 history가 `status`·`service` 이벤트까지 담았다(#1547)
+
+- 기준 사진 `desk-boot`와 견주는 시험이 처음 드러냈다. 켠 뒤 저장 파일의 `history`가 notice·boot_network 둘이어야 하는데 `status`·`service` 이벤트가 함께 있었다.
+- 원인: 만들기가 쓰던 `persisted_session_bytes_with`가 `build_session_bytes(..., trimmed = false)`로 기록 **전체**를 썼다. Node는 저장용 history(`trimHistory`: 저장하지 않는 종류를 빼고 2000개 상한)를 쓴다. 만들기 때는 이벤트가 notice 하나뿐이라 바이트가 같아 기존 시험과 기준 사진이 보지 못했다.
+- 고친 것: `trimmed = true`. 만들기의 저장 바이트는 그대로다(`engine_create_run`·`create-success-baseline.test.ts` 통과).
+- 남긴 것: 일반론 하나. "지금은 입력이 하나뿐이라 같다"는 함수 인자는 입력이 늘어나는 조각에서 처음 틀린다.
+
+## 400. 켜기 전 거름을 상태 전이 뒤에 두어도 거울만 보는 시험은 통과한다(#1547)
+
+- 변이 확인에서 나왔다. `ensure_booted`가 거름(`screen`)을 `request_boot` 뒤로 옮겨도 "거름에 걸리면 표·이벤트·저장 파일·docker가 그대로" 시험이 통과했다.
+- 원인: 상태 코어(`SessionState`)는 `request_boot`에서 이미 `starting`·세대 증가로 바뀌지만, 스냅샷 거울·이벤트·저장은 켜기 작업이 시작돼야 바뀐다. 거울만 보면 코어가 어긋난 것이 보이지 않는다. 어긋나면 다음 호출이 "켜는 중"으로 읽어 영원히 기다린다.
+- 고친 것: 시험이 코어 상태를 직접 본다(`EngineApp::boot_core_status`, 시험용 접근자). 그 변이는 이제 잡힌다.
+- 남긴 것: 거울과 코어가 따로 있는 상태는 둘 다 본다.
+
+## 401. 켜기 작업이 패닉하면 그 샌드박스는 다시 켜지 않는다(#1547)
+
+- 켜기 작업의 패닉은 `CatchPanic`이 잡아 `failed`로 끝낸다. 그런데 `boot_sandbox`는 켜기가 끝까지 돌아와야 `created`의 켜기 중 표시를 지운다. 패닉으로 지나치면 표시가 남고, override에 쓴 포트·마스크가 어긋났는지 알 수 없다.
+- 결정: 표시가 남은 샌드박스는 다음 `ensure_booted`가 상태를 건드리기 전에 모름으로 닫는다(컨테이너는 남는다). Node에는 없는 갈래다(Node의 호출은 버려지지 않는다). 지우고 새로 만드는 길은 뒤 조각이다.
+- 시험: 켜는 도중 패닉하면 `failed`로 끝나고 기다리던 쪽도 같은 실패를 받으며, 다시 부르면 모름이고 표·저장 파일·docker 호출이 그대로다.
+
