@@ -73,6 +73,10 @@ export interface DeskItem {
    * 같은 게이트 실패가 연속으로 되풀이되어 사람에게 알린 상태(#1568). checks는 실패한 검사 이름(서버가 거른 글). 없으면 되풀이가 아니거나 옛 서버다
    */
   gateRepeat?: { count: number; checks: string };
+  /**
+   * 가장 최근 체크포인트가 알릴 만큼 컸다는 표시(ADR-269): 바뀐 파일 수·줄 수(추가+삭제, 잠금 파일 제외)와 가장 많이 바뀐 파일(서버가 거른 글). 없으면 크지 않거나 셀 수 없었거나 옛 서버다
+   */
+  changeSize?: { sha?: string; files: number; lines: number; top?: string };
 }
 
 export interface DeskNow {

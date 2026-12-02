@@ -387,3 +387,27 @@ describe('같은 게이트 실패의 되풀이 표시(#1568)', () => {
     expect(draw(item('a', { gateRepeat: { count: 2, checks: 'test/unit' } }), { limits: { weekly: { usedPercent: 90 } } })).not.toContain('같은 게이트 실패');
   });
 });
+
+describe('변경 크기 표시(ADR-269)', () => {
+  const draw = (target: DeskItem, patch: Partial<Parameters<typeof cardLines>[0]> = {}) =>
+    cardLines({ item: target, selected: false, flagged: false, withLimits: true, sprite: defaultSprite('claude-code'), ...patch }, 84, DEFAULT_THEME, NOW).map(stripAnsi).join('\n');
+
+  it('파일 수와 줄 수를 ⚠ 줄로 보인다', () => {
+    const text = draw(item('a', { changeSize: { files: 25, lines: 480, top: 'src/a.ts' } }));
+    expect(text).toContain('⚠ 최근 체크포인트의 변경이 큼');
+    expect(text).toContain('파일 25개');
+    expect(text).toContain('480줄');
+  });
+  it('표시가 없으면(옛 서버 포함) 줄을 내지 않는다', () => {
+    expect(draw(item('a'))).not.toContain('변경이 큼');
+  });
+  it('파일 이름의 제어 문자·이스케이프는 화면에 그대로 나가지 않는다', () => {
+    const text = draw(item('a', { changeSize: { files: 25, lines: 1, top: 'x\u001b[2Jy\u0007' } }));
+    expect(text).not.toContain('\u001b');
+    expect(text).not.toContain('\u0007');
+  });
+  it('구독 한도 경고나 같은 게이트 실패 알림이 있으면 그것이 먼저다', () => {
+    expect(draw(item('a', { changeSize: { files: 25, lines: 1 } }), { limits: { weekly: { usedPercent: 90 } } })).not.toContain('변경이 큼');
+    expect(draw(item('a', { changeSize: { files: 25, lines: 1 }, gateRepeat: { count: 2, checks: 'x' } }))).not.toContain('변경이 큼');
+  });
+});
