@@ -695,10 +695,11 @@ async fn 요청이_끊겨도_켜기는_끝까지_돌아_ready와_저장이_남�
     wait_until("저장 파일 ready", || world.stored(&session.id)["snapshot"]["status"] == "ready").await;
     assert_eq!(snapshot(&engine, &session.id).await["status"], "ready");
     assert_eq!(world.count("build"), 1);
-    // 끊긴 뒤 다시 부르면 이미 ready라 docker를 더 부르지 않는다
-    let calls = world.calls();
+    // 끊긴 뒤 다시 부르면 이미 ready라 켜는 docker 호출을 더하지 않는다(ready 뒤 감시의 읽기 호출은 빼고 센다, ADR-272)
+    let boot_calls = || world.count("build") + world.count("up") + world.count("down") + world.count("start");
+    let calls = boot_calls();
     assert_eq!(boot(&engine, &session.id).await.status(), 202);
-    assert_eq!(world.calls(), calls);
+    assert_eq!(boot_calls(), calls);
 }
 
 #[tokio::test]

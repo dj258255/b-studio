@@ -906,14 +906,20 @@ async fn 켠_뒤에_종료_신호가_오면_정리_호출은_같고_저장_파�
     let before = world.calls().len();
     shutdown_within(&engine, Duration::from_secs(5));
     wait_cleanup_calls(&world, &session.sandbox).await;
-    let shutdown_calls: Vec<String> = world.calls()[before..].iter().map(|args| args.join(" ")).collect();
+    // ready 뒤 감시(ADR-272)가 켠 직후 읽는 호출(`ps`·`inspect`·`stats`·`logs`)이 `before` 뒤에 닿을 수 있어 뺀다
+    let shutdown_calls: Vec<String> = world.calls()[before..].iter().filter(|args| !is_watch_read(args)).map(|args| args.join(" ")).collect();
     assert_eq!(shutdown_calls.len(), 2, "{shutdown_calls:?}");
     assert_eq!(world.stored(&session.id)["snapshot"]["status"], "ready", "상태를 stopped로 바꾸거나 저장하지 않았습니다");
     assert_eq!(snapshot(&engine, &session.id).await["status"], "ready");
     // 두 번째 신호는 아무것도 하지 않는다
     shutdown_within(&engine, Duration::from_secs(5));
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(world.calls().len(), before + 2);
+    assert_eq!(world.calls()[before..].iter().filter(|args| !is_watch_read(args)).count(), 2);
+}
+
+/// ready 뒤 감시의 읽기 호출(사용량 `ps`·`inspect`·`stats`, 로그 따라가기 `logs`)인가
+fn is_watch_read(args: &[String]) -> bool {
+    args.iter().any(|arg| matches!(arg.as_str(), "ps" | "inspect" | "stats" | "logs"))
 }
 
 // ───────────────────────── 세션이 쥔 값 ─────────────────────────
