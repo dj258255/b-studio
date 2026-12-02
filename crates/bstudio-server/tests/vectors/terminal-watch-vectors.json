@@ -1,0 +1,522 @@
+{
+  "ps": [
+    {
+      "name": "보통 줄",
+      "text": "    1     0 /sbin/launchd\n  501     1 /bin/zsh -l\n  777   501 claude --flag \"a b\"\n",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/launchd"
+        },
+        {
+          "pid": 501,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 777,
+          "ppid": 501,
+          "args": "claude --flag \"a b\""
+        }
+      ]
+    },
+    {
+      "name": "끝의 공백은 걷는다",
+      "text": "  10 1 /bin/zsh -l   \n",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        }
+      ]
+    },
+    {
+      "name": "탭과 여러 공백",
+      "text": "\t10\t\t1\t/bin/zsh   -l\n",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "/bin/zsh   -l"
+        }
+      ]
+    },
+    {
+      "name": "인자가 비었다(끝에 공백)",
+      "text": "  10 1 \n",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": ""
+        }
+      ]
+    },
+    {
+      "name": "줄머리가 pid ppid가 아닌 줄(이어지는 줄)은 건너뛴다",
+      "text": "  10 1 sh -c echo\nmore text\n  11 10 claude\n",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "sh -c echo"
+        },
+        {
+          "pid": 11,
+          "ppid": 10,
+          "args": "claude"
+        }
+      ]
+    },
+    {
+      "name": "빈 줄",
+      "text": "\n  10 1 a\n\n  11 10 b\n\n",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "a"
+        },
+        {
+          "pid": 11,
+          "ppid": 10,
+          "args": "b"
+        }
+      ]
+    },
+    {
+      "name": "인자 안의 숫자 두 개 줄(이어지는 줄이 진짜 줄처럼 보인다)",
+      "text": "  10 1 sh -c \"x\n  99 10 forged\"\n",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "sh -c \"x"
+        },
+        {
+          "pid": 99,
+          "ppid": 10,
+          "args": "forged\""
+        }
+      ]
+    },
+    {
+      "name": "키가 같은 pid가 두 번",
+      "text": "  10 1 a\n  10 2 b\n",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "a"
+        },
+        {
+          "pid": 10,
+          "ppid": 2,
+          "args": "b"
+        }
+      ]
+    },
+    {
+      "name": "끝 줄바꿈 없음",
+      "text": "  10 1 a",
+      "nodeOnly": false,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "a"
+        }
+      ]
+    },
+    {
+      "name": "앞 숫자만 있고 ppid가 없다(첫 줄이면 Rust는 오류)",
+      "text": "garbage\n  10 1 a\n",
+      "nodeOnly": true,
+      "entries": [
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "a"
+        }
+      ]
+    },
+    {
+      "name": "빈 출력(Rust는 오류)",
+      "text": "",
+      "nodeOnly": true,
+      "entries": []
+    },
+    {
+      "name": "숫자가 안전한 정수를 넘는다(Rust는 오류)",
+      "text": "  99999999999999999999 1 big\n  10 1 a\n",
+      "nodeOnly": true,
+      "entries": [
+        {
+          "pid": 100000000000000000000,
+          "ppid": 1,
+          "args": "big"
+        },
+        {
+          "pid": 10,
+          "ppid": 1,
+          "args": "a"
+        }
+      ]
+    }
+  ],
+  "unhooked": [
+    {
+      "name": "붙은 CLI는 위반이 아니다",
+      "root": 100,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude --mcp-config /g/a/mcp.json --settings /g/a/settings.json"
+        }
+      ],
+      "argv": {
+        "101": [
+          "/opt/bin/claude",
+          "--mcp-config",
+          "/g/a/mcp.json",
+          "--settings",
+          "/g/a/settings.json"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": []
+    },
+    {
+      "name": "설정 없이 뜬 CLI는 위반이다",
+      "root": 100,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude --resume"
+        }
+      ],
+      "argv": {
+        "101": [
+          "/opt/bin/claude",
+          "--resume"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": [
+        101
+      ]
+    },
+    {
+      "name": "요청 글에 든 --settings는 진짜 옵션이 아니다",
+      "root": 100,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude -p \"--settings /g/a/settings.json\""
+        }
+      ],
+      "argv": {
+        "101": [
+          "/opt/bin/claude",
+          "-p",
+          "--settings /g/a/settings.json"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": [
+        101
+      ]
+    },
+    {
+      "name": "--settings가 둘이면 붙지 않은 것이다",
+      "root": 100,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude --mcp-config /g/a/mcp.json --settings /g/a/settings.json --settings /evil.json"
+        }
+      ],
+      "argv": {
+        "101": [
+          "/opt/bin/claude",
+          "--mcp-config",
+          "/g/a/mcp.json",
+          "--settings",
+          "/g/a/settings.json",
+          "--settings",
+          "/evil.json"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": [
+        101
+      ]
+    },
+    {
+      "name": "다른 설정 파일은 붙지 않은 것이다",
+      "root": 100,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude --mcp-config /g/a/mcp.json --settings /other/settings.json"
+        }
+      ],
+      "argv": {
+        "101": [
+          "/opt/bin/claude",
+          "--mcp-config",
+          "/g/a/mcp.json",
+          "--settings",
+          "/other/settings.json"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": [
+        101
+      ]
+    },
+    {
+      "name": "끝난 후보는 건너뛴다",
+      "root": 100,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude --resume"
+        }
+      ],
+      "argv": {},
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": []
+    },
+    {
+      "name": "루트 밖의 CLI는 보지 않는다",
+      "root": 100,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 300,
+          "ppid": 1,
+          "args": "/opt/bin/claude --resume"
+        }
+      ],
+      "argv": {
+        "300": [
+          "/opt/bin/claude",
+          "--resume"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": []
+    },
+    {
+      "name": "손자 프로세스도 본다(순서는 트리를 앞에서부터 훑은 차례)",
+      "root": 100,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 102,
+          "ppid": 100,
+          "args": "/bin/sh -c x"
+        },
+        {
+          "pid": 103,
+          "ppid": 102,
+          "args": "/opt/bin/claude -p hi"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude --resume"
+        }
+      ],
+      "argv": {
+        "101": [
+          "/opt/bin/claude",
+          "--resume"
+        ],
+        "103": [
+          "/opt/bin/claude",
+          "-p",
+          "hi"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": [
+        103,
+        101
+      ]
+    },
+    {
+      "name": "루트 pid 0은 찾을 수 없음이다",
+      "root": 0,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude --resume"
+        }
+      ],
+      "argv": {
+        "101": [
+          "/opt/bin/claude",
+          "--resume"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": null
+    },
+    {
+      "name": "루트 pid 1은 찾을 수 없음이다",
+      "root": 1,
+      "processes": [
+        {
+          "pid": 1,
+          "ppid": 0,
+          "args": "/sbin/init"
+        },
+        {
+          "pid": 100,
+          "ppid": 1,
+          "args": "/bin/zsh -l"
+        },
+        {
+          "pid": 101,
+          "ppid": 100,
+          "args": "/opt/bin/claude --resume"
+        }
+      ],
+      "argv": {
+        "101": [
+          "/opt/bin/claude",
+          "--resume"
+        ]
+      },
+      "cli": "/opt/bin/claude",
+      "settings": "/g/a/settings.json",
+      "mcp": "/g/a/mcp.json",
+      "pids": null
+    }
+  ]
+}

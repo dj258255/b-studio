@@ -21,6 +21,7 @@ use std::io::Read;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -32,7 +33,8 @@ use bstudio_session::terminal::host_files::{self, GatewayAddress, HostCliFiles, 
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
-use super::terminal_core::{spawn_host_pty, BoxFut, OpenOptions, PtyHandle, TerminalBackend, TerminalTarget};
+use super::terminal_core::{spawn_host_pty, BoxFut, OpenOptions, PtyHandle, TerminalBackend, TerminalTarget, WatchStop};
+use super::terminal_watch::{GatewayFiles, HostWatch, ProcessExpect, ProcessSource, SystemProcesses, WatchConfig, WatchRegistry, WatchSetup};
 
 /// 상태 줄 설정 파일을 읽는 상한. 정상 설정 파일은 이보다 훨씬 작다
 const SETTINGS_READ_CAP: u64 = 1024 * 1024;
@@ -160,6 +162,14 @@ pub struct SavedGateway {
     /// 터미널을 띄울 작업 복사본(호스트 경로)
     pub workdir: String,
     pub model: Option<String>,
+    /// "이미 잊었다" 표시(원자). 잊은 관문은 다시 쓰지 않는다: 지우는 중인 세션의 토큰 파일을 감시의 복구가 되살리지 않게 한다(ADR-277). 자물쇠가 아니다: 막힐 수 있는 I/O를 쥐고 기다리지 않는다
+    forgotten: AtomicBool,
+    /// 시험용: 복구가 쓰기 직전에 부른다(막힌 I/O를 흉내 낸다)
+    restore_hook: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+}
+
+fn forgotten_error() -> host_gateway::GatewayIoError {
+    host_gateway::GatewayIoError::Io(std::io::Error::other("이미 지운 관문입니다"))
 }
 
 impl SavedGateway {
@@ -168,9 +178,46 @@ impl SavedGateway {
         host_gateway::check_gateway_config(Path::new(&self.place), &self.expected)
     }
 
-    /// 같은 `expected`로 다시 쓴다(복구)
+    /// 같은 `expected`로 다시 쓴다(복구). 파일만이 아니라 **폴더 자리**도 다시 확보한다(옛 `writeHostGatewayConfig`가 그랬다):
+    /// 검사(`violations`)는 하위 폴더의 권한·링크도 위반으로 세므로 파일만 쓰면 폴더 위반이 남아 되돌렸다고 말한 채 같은 위반을 되풀이한다(ADR-277).
+    /// 관문 폴더 자체가 링크로 바뀌었으면 `prepare_gateway_dir`가 거절한다(링크 너머에 쓰지 않는다). 폴더 경로가 기억한 `place`와 다르면 쓰지 않는다
     pub fn restore(&self) -> Result<(), host_gateway::GatewayIoError> {
-        host_gateway::write_gateway_files(Path::new(&self.place), &self.expected, STATUSLINE_FILE)
+        // 잊은 관문(세션이 끝나는 중)은 쓰지 않는다
+        if self.is_forgotten() {
+            return Err(forgotten_error());
+        }
+        let hook = self.restore_hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        if let Some(hook) = hook {
+            hook();
+        }
+        // 자물쇠를 쥐지 않고 쓴다(쓰기가 막혀도 지우기가 기다리지 않는다)
+        let written = (|| {
+            let dir = host_gateway::prepare_gateway_dir(&self.root, &self.sandbox_id)?;
+            if dir != Path::new(&self.place) {
+                return Err(host_gateway::GatewayIoError::Io(std::io::Error::other(format!("관문 폴더가 기억한 자리와 다릅니다\n{}", dir.display()))));
+            }
+            host_gateway::write_gateway_files(&dir, &self.expected, STATUSLINE_FILE)
+        })();
+        // 쓰는 사이에 잊혔으면 쓴 것을 다시 지운다. 표시는 쓰기 전과 쓴 뒤에 본다: 쓴 뒤의 표시가 서지 않았다면 지우기가 그 뒤에 시작해 쓴 것을 지운다
+        if self.is_forgotten() {
+            let _ = host_gateway::remove_gateway_config(&self.root, &self.sandbox_id);
+            return Err(forgotten_error());
+        }
+        written
+    }
+
+    fn is_forgotten(&self) -> bool {
+        self.forgotten.load(Ordering::SeqCst)
+    }
+
+    #[doc(hidden)]
+    pub fn __set_restore_hook(&self, hook: Arc<dyn Fn() + Send + Sync>) {
+        *self.restore_hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(hook);
+    }
+
+    /// 이 관문을 잊었다고 표시한다(기다리지 않는다)
+    fn mark_forgotten(&self) {
+        self.forgotten.store(true, Ordering::SeqCst);
     }
 }
 
@@ -193,9 +240,16 @@ impl HostGateways {
         self.lock().insert(saved.place.clone(), Arc::new(saved));
     }
 
-    /// 그 세션의 관문을 모두 잊는다(폴더를 지운 뒤)
+    /// 그 세션의 관문을 모두 잊는다. **폴더를 지우기 전에** 부른다: 잊은 관문은 감시가 복구하지 않는다
     fn forget_sandbox(&self, sandbox_id: &str) {
-        self.lock().retain(|_, saved| saved.sandbox_id != sandbox_id);
+        let removed: Vec<Arc<SavedGateway>> = {
+            let mut map = self.lock();
+            let places: Vec<String> = map.iter().filter(|(_, saved)| saved.sandbox_id == sandbox_id).map(|(place, _)| place.clone()).collect();
+            places.iter().filter_map(|place| map.remove(place)).collect()
+        };
+        for saved in removed {
+            saved.mark_forgotten();
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -242,6 +296,10 @@ pub struct HostTerminalBackend {
     gateways: Arc<HostGateways>,
     /// 시험용: `reachable`이 쓴 그대로인지 본 뒤, 스크립트를 돌리기 전에 부른다(그 사이의 변조를 시험이 끼워 넣는다)
     probe_hook: Mutex<Option<Arc<dyn Fn(&str) + Send + Sync>>>,
+    /// 감시가 `ps`를 읽는 자리와 주기(시험은 가짜와 짧은 주기를 넣는다, ADR-277)
+    watch_source: Mutex<(Arc<dyn ProcessSource>, WatchConfig)>,
+    /// 열린 터미널의 감시(열기·턴 끝이 묻는 자리). 열쇠는 `target.sandbox_id`다
+    watches: Arc<WatchRegistry>,
 }
 
 fn parse_gateway_address(text: &str) -> Result<GatewayAddress, String> {
@@ -261,12 +319,28 @@ fn io_error_text(error: host_gateway::GatewayIoError) -> String {
 
 impl HostTerminalBackend {
     pub fn new(config: HostBackendConfig) -> Self {
-        Self { config: Arc::new(config), gateways: Arc::new(HostGateways::default()), probe_hook: Mutex::new(None) }
+        Self {
+            config: Arc::new(config),
+            gateways: Arc::new(HostGateways::default()),
+            probe_hook: Mutex::new(None),
+            watch_source: Mutex::new((Arc::new(SystemProcesses::new()), WatchConfig::default())),
+            watches: Arc::new(WatchRegistry::default()),
+        }
     }
 
     #[doc(hidden)]
     pub fn __set_probe_hook(&self, hook: Arc<dyn Fn(&str) + Send + Sync>) {
         *self.probe_hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(hook);
+    }
+
+    #[doc(hidden)]
+    pub fn __set_watch_source(&self, procs: Arc<dyn ProcessSource>, config: WatchConfig) {
+        *self.watch_source.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = (procs, config);
+    }
+
+    /// 열린 터미널의 감시 등록. 열기·턴 끝이 `WatchControl`을 꺼내 묻는다
+    pub fn watches(&self) -> Arc<WatchRegistry> {
+        self.watches.clone()
     }
 
     /// 기억 맵. 감시(T4)와 복구가 같은 `expected`를 읽는다
@@ -328,6 +402,8 @@ impl HostTerminalBackend {
             expected,
             workdir: target.root.clone(),
             model: target.model.clone(),
+            forgotten: AtomicBool::new(false),
+            restore_hook: Mutex::new(None),
         });
         Ok(place)
     }
@@ -411,12 +487,15 @@ impl TerminalBackend for HostTerminalBackend {
 
     fn remove<'a>(&'a self, sandbox_id: &'a str) -> BoxFut<'a, Result<(), String>> {
         Box::pin(async move {
-            let (root, id) = (self.config.gateway_root.clone(), sandbox_id.to_owned());
-            tokio::task::spawn_blocking(move || host_gateway::remove_gateway_config(&root, &id))
-                .await
-                .map_err(|_| "관문 설정을 지우다 멈췄습니다".to_owned())?
-                .map_err(io_error_text)?;
-            self.gateways.forget_sandbox(sandbox_id);
+            let (root, id, gateways) = (self.config.gateway_root.clone(), sandbox_id.to_owned(), self.gateways.clone());
+            tokio::task::spawn_blocking(move || {
+                // 먼저 잊는다: 지우는 사이에 감시의 복구가 토큰이 든 파일을 다시 쓰지 못하게 한다(ADR-277)
+                gateways.forget_sandbox(&id);
+                host_gateway::remove_gateway_config(&root, &id)
+            })
+            .await
+            .map_err(|_| "관문 설정을 지우다 멈췄습니다".to_owned())?
+            .map_err(io_error_text)?;
             Ok(())
         })
     }
@@ -427,6 +506,36 @@ impl TerminalBackend for HostTerminalBackend {
 
     fn unreachable_message(&self) -> String {
         UNREACHABLE_MESSAGE.to_owned()
+    }
+
+    /// 옛 `HOST_BACKEND.watch`(ADR-277). 관문 없이 연 터미널(빈 자리)은 감시하지 않는다. 기억한 관문이 없으면 조용히 넘어가지 않고 문제를 보고하는 감시를 내준다.
+    /// 감시는 `target.sandbox_id`로 등록되고, 돌려주는 멈춤 함수가 감시를 멈추고 등록을 지운다(짝)
+    fn watch(&self, place: &str, handle: Arc<dyn PtyHandle>, target: &TerminalTarget, report: Arc<dyn Fn(String) + Send + Sync>) -> Option<WatchStop> {
+        if place.is_empty() {
+            return None;
+        }
+        const NO_MEMORY: &str = "관문 감시를 시작하지 못했습니다(기억한 관문이 없습니다)";
+        let watch = match self.gateways.get(place) {
+            None => HostWatch::missing(report, NO_MEMORY),
+            Some(_) if tokio::runtime::Handle::try_current().is_err() => HostWatch::missing(report, "관문 감시를 시작하지 못했습니다(실행기를 찾지 못했습니다)"),
+            Some(saved) => {
+                let (procs, config) = self.watch_source.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+                HostWatch::spawn(WatchSetup {
+                    files: Arc::new(GatewayFiles::new(saved.clone(), Some(self.gateways.clone()))),
+                    expect: ProcessExpect::of(&saved),
+                    // PTY의 pid. 모르면 프로세스 검사는 "할 수 없음"이다(0으로 바꾸지 않는다)
+                    root_pid: handle.pid().map(i64::from),
+                    procs,
+                    report,
+                    config,
+                })
+            }
+        };
+        let registration = self.watches.register(&target.sandbox_id, watch.control());
+        Some(Box::new(move || {
+            watch.stop();
+            drop(registration);
+        }))
     }
 
     fn accepts_initial_prompt(&self) -> bool {
