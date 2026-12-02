@@ -34,8 +34,10 @@ use super::cleanup::iso_now;
 use super::create_reads::{persisted_session_bytes_with, GitMemory, PersistedInput, ReadFailure, ServiceSelection};
 use super::create_run::CatchPanic;
 use super::sandbox_boot::{boot_sandbox, screen_project, BootError, BootEvent, BootOptions, BootRequest, ServicePhase};
+use super::sandbox_boot::managed_names;
 use super::sandbox_create::{CreatedSandbox, SandboxConfig};
 use super::serve::{locked, EngineApp, Shared, State};
+use super::watch_run::{seen_logs, WatchCtx, Watchers};
 
 /// 시험용: `finish`에서 코어에 끝을 알린 뒤 거울에 옮기기 전에 첫 `failed`를 붙잡아 두는 손잡이(코어와 거울 사이의 경쟁을 결정적으로 만든다). 요청이나 환경 변수로는 닿지 않는다
 #[derive(Default)]
@@ -135,6 +137,8 @@ pub struct LiveBoot {
     persist_lock: Mutex<()>,
     slot: Mutex<Slot>,
     baselines: Baselines,
+    /// ready 뒤 감시(로그 따라가기·사용량, ADR-272)
+    watchers: Watchers,
 }
 
 impl std::fmt::Debug for LiveBoot {
@@ -167,6 +171,7 @@ impl LiveBoot {
             persist_lock: Mutex::new(()),
             slot: Mutex::new(Slot { current: None, platform: None }),
             baselines: Baselines::default(),
+            watchers: Watchers::default(),
         }
     }
 
@@ -177,6 +182,16 @@ impl LiveBoot {
     /// 종료 신호(`session.stop.abort()`): 켜는 중인 작업을 취소한다. 기다리지 않는다
     pub(super) fn cancel(&self) {
         self.cancel.cancel();
+        // 신호를 올린 뒤에 감시를 끊는다(`Watchers::start`가 같은 순서를 전제로 한다)
+        self.watchers.cancel_all();
+    }
+
+    pub(super) fn is_cancelled(&self) -> bool {
+        self.cancel.is_cancelled()
+    }
+
+    pub(super) fn watchers(&self) -> &Watchers {
+        &self.watchers
     }
 
     pub(super) fn state(&self) -> &Arc<SessionState> {
@@ -306,6 +321,8 @@ struct Run {
     panic_on_probe: bool,
     first_probe: AtomicBool,
     pause: Option<Arc<FinishPause>>,
+    /// 시험용: ready 뒤 감시가 첫 걸음에서 패닉한다
+    panic_in_watch: bool,
 }
 
 impl Run {
@@ -328,19 +345,39 @@ impl Run {
         self.emit(&object(pairs), iso_now());
     }
 
-    /// `applyStatus`: 상태가 바뀐 것을 스냅샷에 옮기고 `status` 이벤트를 낸다(`ready`가 돼도 감시는 켜지 않는다. 뒤 조각)
-    fn apply_status(&self, change: &Change) {
+    /// `applyStatus`: 상태가 바뀐 것을 스냅샷에 옮기고 `status` 이벤트를 낸다. 옮겼으면 `true`(늦은 변화라 건너뛰었거나 표에 세션이 없으면 `false`).
+    /// `ready`가 되면 감시를 켜는 것은 부른 쪽(`finish`)이다
+    fn apply_status(&self, change: &Change) -> bool {
         let mut table = locked(&self.shared);
         // 코어에 끝을 알린 뒤 여기까지 오는 사이에 다음 켜기가 시작됐으면(세대가 올랐으면) 이 변화는 늦은 것이다: 거울·이벤트에 쓰지 않는다.
         // 쓰면 다음 켜기의 `starting` 거울을 `failed`가 덮어 거울은 failed인데 코어는 starting이 된다. 표 잠금을 쥔 채 확인하므로, 다음 켜기의 `request_boot`가
         // 이 확인보다 먼저면 건너뛰고 나중이면 그 켜기의 `apply_status`가 표 잠금을 기다려 이 뒤에 쓴다(세대는 `request_boot`의 시작과 `begin_stop`에서만 오른다)
         if self.boot.state.generation() != self.generation {
-            return;
+            return false;
         }
-        let Some(entry) = table.entry_mut(&self.id) else { return };
+        let Some(entry) = table.entry_mut(&self.id) else { return false };
         if let Err(reason) = mirror_status(entry, change) {
             eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
         }
+        true
+    }
+
+    /// `applyStatus`의 ready 갈래: 로그 따라가기와 사용량 감시를 켠다(`followLogs(session, 100)`·`watchUsage`). 파일 감시는 옮기지 않았다.
+    /// 감시가 켜지지 못해도(취소됐다) 세션 상태는 그대로다
+    fn start_watchers(&self) {
+        let compose = self.boot.base().compose_ref(self.config.docker_bin());
+        let ctx = WatchCtx {
+            shared: self.shared.clone(),
+            id: self.id.clone(),
+            boot: self.boot.clone(),
+            compose,
+            override_path: self.boot.base().override_path.clone(),
+            managed: managed_names(&self.boot.project),
+            stats_timeout_ms: self.options.stats_timeout_ms,
+            usage_interval: self.options.usage_interval,
+            panic: self.panic_in_watch,
+        };
+        self.boot.watchers.start(ctx);
     }
 
     /// `onServiceStatus`
@@ -445,7 +482,10 @@ impl Run {
                 pause.release.notified().await;
             }
         }
-        self.apply_status(&change);
+        let applied = self.apply_status(&change);
+        if applied && change.status == SessionStatus::Ready {
+            self.start_watchers();
+        }
         // Node는 저장을 예약하고 실패해도 세션을 계속한다. 이 엔진도 상태를 되돌리지 않는다(켜진 샌드박스는 그대로). 실패는 서버 로그에 남긴다
         if let Err(reason) = self.persist().await {
             eprintln!("[b-studio] 켜기가 끝난 상태({})를 저장하지 못했습니다 {}: {reason}", change.status.as_str(), self.id);
@@ -466,7 +506,7 @@ impl Run {
         // `ensureBooted`의 순서: notice → 상태 거울(`starting`)
         self.emit_now(vec![("type", Some(JsValue::str("notice"))), ("text", Some(JsValue::str(NOTICE_TEXT))), ("at", Some(JsValue::Str(iso_now())))]);
         if let Some(change) = change {
-            self.apply_status(&change);
+            let _ = self.apply_status(&change);
         }
         // `starting`을 저장 파일에 바로 쓴다: Node는 500ms 모았다 써서 그 사이 프로세스가 죽으면 복구가 컨테이너를 치우지 않는 틈이 있다.
         // 쓰지 못하면 켜지 않는다(저장 파일이 idle로 남은 채 컨테이너가 뜨는 상태를 만들지 않는다). 실패로 끝내고 docker는 한 번도 부르지 않는다
@@ -511,22 +551,7 @@ impl Run {
     /// `captureFailureLogs`: 서비스마다 마지막 100줄을 한 번 읽어(따라가지 않는다) 로그에 더한다. 못 읽어도 실패 알림은 그대로 간다. 전체 10초, 종료 신호가 오면 멈춘다.
     /// Node와 다른 것: 시각 글을 읽지 못하면(`YYYY-MM-DDTHH:MM:SS(.sss)Z`가 아니면) 거기서 멈춘다(Node는 `Date`가 읽을 수 있는 다른 모양도 받는다). 시크릿이 없다고 확인한 샌드박스라 가리지 않는다
     async fn capture_failure_logs(&self, created: &CreatedSandbox) {
-        let seen: std::collections::HashSet<String> = {
-            let table = locked(&self.shared);
-            table
-                .get(&self.id)
-                .map(|entry| {
-                    entry
-                        .record()
-                        .logs()
-                        .iter()
-                        .filter_map(|text| serde_json::from_str::<serde_json::Value>(text).ok())
-                        .filter(|event| event["type"] == "log")
-                        .map(|event| format!("{} {} {}", event["service"].as_str().unwrap_or(""), event["at"].as_str().unwrap_or(""), event["text"].as_str().unwrap_or("")))
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
+        let seen = seen_logs(&self.shared, &self.id);
         let compose = created.compose_ref(self.config.docker_bin());
         let args = compose_command_args(&created.id, &compose.project_root, &compose.compose_path, &created.override_path, &compose_logs_args(&[], false, FAILURE_LOG_TAIL));
         let (mut stream, pump) = run_command_log_stream(&compose.docker_bin, &args, compose.env.as_deref(), None);
@@ -618,6 +643,7 @@ impl EngineApp {
                     panic_on_probe: self.boot_panic_probe(),
                     first_probe: AtomicBool::new(false),
                     pause: self.finish_pause(),
+                    panic_in_watch: self.watch_panic(),
                 });
                 tokio::spawn(run(ctx, change, done));
                 Some(wait)
@@ -648,6 +674,13 @@ impl EngineApp {
         let shared = self.table()?;
         let table = locked(&shared);
         Some(table.get(session_id)?.live_boot()?.state.status().as_str())
+    }
+
+    /// 시험용: ready 뒤 감시가 지금 살아 있는가(로그 따라가기, 사용량). 세션이 없거나 이 엔진이 만든 세션이 아니면 `None`
+    pub fn watchers_running(&self, session_id: &str) -> Option<(bool, bool)> {
+        let shared = self.table()?;
+        let table = locked(&shared);
+        Some(table.get(session_id)?.live_boot()?.watchers().running())
     }
 
     /// 시험용: 세션이 쥔 프로세스 기준선(서비스 이름, 프로세스 수). 세션이 없거나 이 엔진이 만든 세션이 아니면 `None`
@@ -698,7 +731,7 @@ fn probe_detail(probe_json: &str) -> String {
 }
 
 /// 컴포즈 로그의 시각 글을 `Date.toISOString()` 모양(밀리초 3자리, `Z`)으로. 이 모양이 아니면 `None`
-fn log_time_iso(at: &str) -> Option<String> {
+pub(super) fn log_time_iso(at: &str) -> Option<String> {
     let body = at.strip_suffix('Z')?;
     let (head, fraction) = match body.split_once('.') {
         Some((head, fraction)) => (head, Some(fraction)),

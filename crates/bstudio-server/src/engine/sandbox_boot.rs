@@ -27,6 +27,8 @@ use std::task::{Context, Poll};
 use bstudio_guard::compose_args::{compose_command_args, compose_failure_message, compose_up_remove_orphans_args, managed_service_required_message, readiness_stopped_message, sandbox_build_args, service_recreate_args};
 use bstudio_guard::compose_helpers::{describe_docker_failure, sandbox_build_no_cache};
 use bstudio_guard::compose_override::compose_up_args;
+use std::time::Duration;
+
 use bstudio_guard::edge_config::{edge_port_for, EDGE_SERVICE, EGRESS_NETWORK, SANDBOX_NETWORK};
 use bstudio_guard::git_mask::AssetCopy;
 use bstudio_guard::js;
@@ -93,12 +95,14 @@ pub struct BootOptions {
     pub dependency_wait_ms: u64,
     /// 사용량 조회 전체의 상한(`statsTimeoutMs`)
     pub stats_timeout_ms: f64,
+    /// ready 뒤 사용량 읽기 주기(`USAGE_INTERVAL_MS`, ADR-272)
+    pub usage_interval: Duration,
     pub readiness: ReadinessOverride,
 }
 
 impl Default for BootOptions {
     fn default() -> Self {
-        Self { dependency_poll_ms: 500, dependency_wait_ms: 300_000, stats_timeout_ms: 15_000.0, readiness: ReadinessOverride::default() }
+        Self { dependency_poll_ms: 500, dependency_wait_ms: 300_000, stats_timeout_ms: 15_000.0, usage_interval: super::watch_run::USAGE_INTERVAL, readiness: ReadinessOverride::default() }
     }
 }
 
@@ -320,6 +324,11 @@ struct ReadyInfo {
     path: String,
     expect_status: f64,
     timeout_seconds: Option<f64>,
+}
+
+/// managed 서비스 이름(`project.managed`의 키). 사용량 읽기가 쓴다
+pub(super) fn managed_names(project: &JsValue) -> Vec<String> {
+    services_of(project).into_iter().map(|service| service.name).collect()
 }
 
 fn services_of(project: &JsValue) -> Vec<ServiceInfo> {
