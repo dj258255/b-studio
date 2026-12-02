@@ -10281,3 +10281,29 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 
 ## 469. 열린 터미널 실행이 있는 CLI 끝을 통과로 답하면 되돌릴 변경이 남은 채 실행이 열려 있다(#1606)
 - 이 엔진에는 터미널 실행을 닫는 길이 없다(요청 시작·턴 끝 처리기가 없다). 그래서 `session_end`가 열린 실행을 보면 CLI 표시만 내리고 `Err`(훅은 5xx)로 답한다. 열린 실행을 "점유가 실행이면 어느 단계든"으로 보아 모르면 열린 쪽이다. 통과로 처리하는 변이에서 시험이 실패했다.
+
+## 470. Node의 지문은 링크를 따라가 읽어, 프로젝트 밖 파일의 변경이 지문을 바꾸고 옮긴 링크는 놓쳤다(#1608, 벡터를 만들며 찾음)
+- 증상: `pendingFingerprint`는 `readFile`로 내용을 읽으므로 링크는 가리키는 파일의 내용을 해시한다. 벡터 사례 `links`에서 Node는 `link-rel`(→ `README.md`)에 README의 해시를, 끊긴 링크와 폴더 링크에는 `deleted`를 적었다(2026-12-02 한 번 잰 값). 링크 너머 파일이 바뀌면 링크 자체가 그대로여도 지문이 달라지고(프로젝트 밖 파일이면 거짓 변경), 내용이 같은 다른 파일로 링크를 옮기면 지문이 그대로다(놓침).
+- 고침: Rust 모듈은 링크를 따라가지 않고 `link:<가리키는 곳의 sha256>`을 적는다. 경로의 어느 조각이 링크여도 따라가지 않는다. Node와 일부러 다른 점이라 벡터의 `linkEntries`가 그 줄만 바꿔 견주고, 시험 `지문은_링크를_따라가지_않는다`가 두 방향(밖 파일 변경은 지문 그대로, 링크 대상이 바뀌면 지문이 바뀜)을 막는다. Node 쪽은 고치지 않았다.
+- 교훈: 지적받은 결함은 같은 시험을 기존 코드에도 돌려 본다(AGENTS.md). 이 결함은 지금 Node 경로에 그대로 있다.
+
+## 471. UTF-8이 아닌 파일 이름은 Node 지문에서 `deleted`가 되어, 그 파일을 고쳐도 지문이 같다(#1608, 읽어서 찾음)
+- `git status -z`의 출력을 UTF-8로 읽으면 UTF-8이 아닌 이름은 U+FFFD가 든 글자가 된다. 그 이름으로는 파일을 열 수 없어 `readFile`이 실패하고 지문은 `deleted`를 적는다(E4의 읽기 실패 규칙). 시작과 끝에서 둘 다 `deleted`이므로 그 파일을 고쳐도 읽기만 실행의 위반으로 잡히지 않는다. Node에서는 재현하지 않고 코드 읽기로만 확인했다.
+- 고침: Rust 모듈은 이름에 U+FFFD가 있으면 지문을 `deleted`로 접지 않고 오류로 낸다(끝까지 읽지 못함). 시험: 단위 `파일_이름이_utf8이_아니면_지문은_오류다`, 리눅스에서 진짜 `bad\xff` 이름 파일을 만드는 `이름을_읽을_수_없는_파일은_빈_지문이_아니라_오류다`(맥은 그런 이름을 만들 수 없어 건너뜀).
+
+## 472. 체크포인트에 생성 파일이 하나도 없었으면 그 뒤 생성 파일의 변경은 변경 목록에 오르지 않는다(#1608, 고치지 않음)
+- 생성 파일 스냅샷(`excludedDiff`)은 체크포인트를 만들 때 생성 파일이 없으면 스냅샷 폴더를 만들지 않고(`place_excluded_snapshot`이 빈 manifest를 지운다), 스냅샷이 없으면 "그 시점을 모른다"며 견주지 않는다. 그래서 체크포인트 뒤에 `studio.yaml`이 새로 생겨 바뀌어도 `pendingExcludedFiles`와 지문에 들지 않는다. 벡터 사례 `excluded-new-generated-file`·`excluded-without-snapshot`에서 Node와 Rust 모두 `[]`였다(같은 Rust 코드를 부른다).
+- 이 조각은 그대로 옮겼고 시험이 동작을 고정했다. 고치려면 체크포인트·되돌리기 쪽 코드(Node와 공유)를 바꿔야 하므로 사람이 정한다. 읽기만 실행에서 생성 파일을 새로 만드는 위반이 지문에 안 잡힐 수 있다(어림, 이 경로를 따로 재현하지 않았다).
+
+## 473. 스테이징 지문은 Node에서 읽을 수 없는 자리를 `missing`으로 적는다(#1608)
+- `stagedFingerprints`의 `lstat(...).catch(() => undefined)`는 권한 오류·부모 폴더가 링크인 경우도 `missing`으로 적는다. Rust 모듈은 `ENOENT`·`ENOTDIR`만 `missing`이고 부모가 링크이거나 그 밖의 오류는 오류다(읽지 못한 것을 없는 것으로 접지 않는다). 벡터 사례 `parent-became-link`에서 Node는 `missing`이었고 Rust는 오류이며, 시험이 그 차이를 따로 고정한다.
+
+## 474. 변경 읽기가 `git status` 전에 저장소 설정을 보지 않았다: Node도 같다(#1608, 커밋 보안 검토 지적)
+- 증상(코드 읽기): 에이전트가 쓸 수 있는 `.git/config`의 `filter.<x>.clean`과 작업 트리의 `.gitattributes`가 있으면 `git status`·`diff-index`·`hash-object`가 필터 명령을 돌릴 수 있다. 처음 만든 Rust 모듈은 `staged_fingerprints`만 `assert_safe_local_git`을 먼저 불렀고 목록·지문·생성 파일 읽기는 부르지 않았다. 고치기 전 시험 `위험한_저장소_설정이면_네_읽기_모두_git을_부르기_전에_멈춘다`는 `pending_files: 위험한 설정에서 멈추지 않았다: Ok(())`로 실패했다(2026-12-02).
+- **Node에도 같은 틈이 있다**: `CheckpointStore.pendingFiles`·`pendingFingerprint`·`pendingExcludedFiles`는 `#assertSafeLocalGit` 없이 `status`·`ls-files`·`diff-index`를 부른다(`#assertNoHiddenIndexChanges`는 `add` 앞에서만 본다). 지원 경로에서 이 틈을 닫으려면 Node 쪽도 고쳐야 하고, 이 조각에서는 고치지 않았다(사람이 정한다). 필터가 실제로 돌았는지 Node에서 재현하지는 않았다.
+- 하드닝 인자는 이미 들어 있다: `Repo`의 모든 git 호출 앞에 `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.attributesFile=/dev/null`이 붙는다(`exec_git`). 시험은 `core.fsmonitor`에 명령을 넣어도 돌지 않는 것을 같이 본다. 그러나 `filter.*.clean`·`textconv`류는 이 인자로 막히지 않는다.
+- 고침: Rust 네 읽기 모두 git(`config --get`으로 하위 폴더를 읽는 것 포함)을 부르기 전에 `assert_safe_local_git`을 먼저 부른다. 벡터의 `dangerous-config`·`dangerous-info-attributes` 사례는 Node가 목록·지문을 냈고 Rust는 오류로 멈추는 의도한 차이다. 위험한 설정에서 필터 명령이 돌지 않는지(표시 파일이 생기지 않음)는 시험이 보지만, 검사를 지우면 필터가 실제로 도는지는 변이로 확인하지 못했다(그 변이는 검사 결과 단언이 먼저 실패한다).
+
+## 475. 지문이 파일 전체를 상한 없이 메모리에 올렸다(#1608, 커밋 보안 검토 지적)
+- 증상: 처음 모듈은 `read_project_file(.., f64::MAX)`로 파일 전체를 `Vec`에 읽어 해시했다. 에이전트가 큰 파일을 만들면 지문을 읽을 때 그 크기만큼 메모리를 쓴다(Node의 `readFile`도 같다. Node는 고치지 않았다).
+- 고침: `workspace_io::hash_project_file`(같은 열기 규칙: 링크를 따라가지 않음)이 열어 둔 fd에서 64KiB 조각으로 읽어 sha256에 흘려 넣고, 읽은 뒤 크기·수정 시각이 그대로인지 보는 `complete` 의미를 유지한다. 시험: 가짜 파일로 가장 큰 읽기 버퍼가 조각 크기 이하인지, 실제 파일(0·1·조각±1·3MiB+5바이트)의 해시가 전체 읽기의 sha256과 같은지, 읽는 중 크기가 바뀌면 `complete=false`인지. 벡터 31사례는 그대로 통과한다. 수십 MiB 파일의 최대 메모리 사용량은 재지 않았다.

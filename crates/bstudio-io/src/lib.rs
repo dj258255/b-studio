@@ -7,6 +7,7 @@
 pub mod browser;
 pub mod checkpoint_clone;
 pub mod checkpoint_local;
+pub mod checkpoint_pending;
 pub mod checkpoint_remote;
 pub mod cli_command;
 pub mod cli_process;
