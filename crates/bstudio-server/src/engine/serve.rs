@@ -92,6 +92,10 @@ pub struct EngineApp {
     boot_options: BootOptions,
     /// 시험용: 켜는 도중(첫 서비스 알림을 받을 때) 패닉한다
     boot_panic: bool,
+    /// 시험용: 준비 확인 안에서(첫 `probing` 알림을 받을 때) 패닉한다
+    boot_panic_probe: bool,
+    /// 시험용: 첫 `failed`를 코어에 알린 뒤 거울에 옮기기 전에 붙잡는다
+    finish_pause: Option<Arc<super::boot_run::FinishPause>>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
@@ -228,6 +232,8 @@ impl EngineApp {
             step_panic: None,
             boot_options: BootOptions::default(),
             boot_panic: false,
+            boot_panic_probe: false,
+            finish_pause: None,
         }
     }
 
@@ -277,6 +283,26 @@ impl EngineApp {
     pub fn with_boot_panic(mut self) -> Self {
         self.boot_panic = true;
         self
+    }
+
+    /// 시험용: 준비 확인 안(첫 `probing` 알림을 받을 때)에서 패닉하게 한다
+    pub fn with_boot_panic_in_probe(mut self) -> Self {
+        self.boot_panic_probe = true;
+        self
+    }
+
+    /// 시험용: 켜기의 끝(첫 `failed`)을 코어에 알린 뒤 거울에 옮기기 전에 붙잡는 손잡이
+    pub fn with_finish_pause(mut self, pause: Arc<super::boot_run::FinishPause>) -> Self {
+        self.finish_pause = Some(pause);
+        self
+    }
+
+    pub(super) fn finish_pause(&self) -> Option<Arc<super::boot_run::FinishPause>> {
+        self.finish_pause.clone()
+    }
+
+    pub(super) fn boot_panic_probe(&self) -> bool {
+        self.boot_panic_probe
     }
 
     pub(super) fn boot_options(&self) -> &BootOptions {

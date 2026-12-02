@@ -37,6 +37,16 @@ use super::sandbox_boot::{boot_sandbox, screen_project, BootError, BootEvent, Bo
 use super::sandbox_create::{CreatedSandbox, SandboxConfig};
 use super::serve::{locked, EngineApp, Shared, State};
 
+/// 시험용: `finish`에서 코어에 끝을 알린 뒤 거울에 옮기기 전에 첫 `failed`를 붙잡아 두는 손잡이(코어와 거울 사이의 경쟁을 결정적으로 만든다). 요청이나 환경 변수로는 닿지 않는다
+#[derive(Default)]
+pub struct FinishPause {
+    /// 붙잡혔다
+    pub entered: tokio::sync::Notify,
+    /// 놓아 준다
+    pub release: tokio::sync::Notify,
+    used: AtomicBool,
+}
+
 /// 켜기가 돌려주는 실패
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BootRunError {
@@ -264,6 +274,10 @@ struct Run {
     /// 시험용: 첫 알림에서 패닉한다
     panic_on_first_event: bool,
     first_event: AtomicBool,
+    /// 시험용: 첫 `probing` 알림(준비 확인 안)에서 패닉한다
+    panic_on_probe: bool,
+    first_probe: AtomicBool,
+    pause: Option<Arc<FinishPause>>,
 }
 
 impl Run {
@@ -284,6 +298,12 @@ impl Run {
     /// `applyStatus`: 상태가 바뀐 것을 스냅샷에 옮기고 `status` 이벤트를 낸다(`ready`가 돼도 감시는 켜지 않는다. 뒤 조각)
     fn apply_status(&self, change: &Change) {
         let mut table = locked(&self.shared);
+        // 코어에 끝을 알린 뒤 여기까지 오는 사이에 다음 켜기가 시작됐으면(세대가 올랐으면) 이 변화는 늦은 것이다: 거울·이벤트에 쓰지 않는다.
+        // 쓰면 다음 켜기의 `starting` 거울을 `failed`가 덮어 거울은 failed인데 코어는 starting이 된다. 표 잠금을 쥔 채 확인하므로, 다음 켜기의 `request_boot`가
+        // 이 확인보다 먼저면 건너뛰고 나중이면 그 켜기의 `apply_status`가 표 잠금을 기다려 이 뒤에 쓴다(세대는 `request_boot`의 시작과 `begin_stop`에서만 오른다)
+        if self.boot.state.generation() != self.generation {
+            return;
+        }
         let Some(entry) = table.entry_mut(&self.id) else { return };
         if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
             snapshot.set("status", JsValue::str(change.status.as_str()));
@@ -353,6 +373,9 @@ impl Run {
         if self.panic_on_first_event && !self.first_event.swap(true, Ordering::SeqCst) {
             panic!("시험이 시킨 패닉: 켜기");
         }
+        if self.panic_on_probe && matches!(event, BootEvent::Status { phase: ServicePhase::Probing { .. }, .. }) && !self.first_probe.swap(true, Ordering::SeqCst) {
+            panic!("시험이 시킨 패닉: 준비 확인");
+        }
         match event {
             BootEvent::Status { service, phase } => self.on_service_status(&service, phase),
             BootEvent::TransientRetry { service, reason } => {
@@ -385,6 +408,12 @@ impl Run {
         let change = self.boot.state.boot_finished(self.generation, outcome);
         self.finished.store(true, Ordering::SeqCst);
         let Some(change) = change else { return };
+        if let Some(pause) = &self.pause {
+            if change.status == SessionStatus::Failed && !pause.used.swap(true, Ordering::SeqCst) {
+                pause.entered.notify_one();
+                pause.release.notified().await;
+            }
+        }
         self.apply_status(&change);
         // Node는 저장을 예약하고 실패해도 세션을 계속한다. 이 엔진도 상태를 되돌리지 않는다(켜진 샌드박스는 그대로). 실패는 서버 로그에 남긴다
         if let Err(reason) = self.persist().await {
@@ -551,6 +580,9 @@ impl EngineApp {
                     finished: AtomicBool::new(false),
                     panic_on_first_event: self.boot_panic(),
                     first_event: AtomicBool::new(false),
+                    panic_on_probe: self.boot_panic_probe(),
+                    first_probe: AtomicBool::new(false),
+                    pause: self.finish_pause(),
                 });
                 tokio::spawn(run(ctx, change, done));
                 Some(wait)

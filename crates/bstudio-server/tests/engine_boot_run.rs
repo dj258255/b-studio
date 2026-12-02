@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bstudio_server::auth::Env;
-use bstudio_server::engine::boot_run::BootRunError;
+use bstudio_server::engine::boot_run::{BootRunError, FinishPause};
 use bstudio_server::engine::sandbox_boot::{BootOptions, ReadinessOverride};
 use bstudio_server::engine::serve::EngineApp;
 use bstudio_server::proxy::{engine_router, serve, AuthGate};
@@ -230,6 +230,10 @@ fn fast_options() -> BootOptions {
 }
 
 async fn start(world: &World, boot_panic: bool) -> Engine {
+    start_with(world, boot_panic, false, None).await
+}
+
+async fn start_with(world: &World, boot_panic: bool, probe_panic: bool, pause: Option<Arc<FinishPause>>) -> Engine {
     // 샌드박스 작업 폴더는 `os.tmpdir()`처럼 이 프로세스의 `TMPDIR` 아래에 만든다(시험은 한 번에 하나씩 돈다)
     std::env::set_var("TMPDIR", world.root.join("tmp"));
     let pairs = world.env();
@@ -239,6 +243,12 @@ async fn start(world: &World, boot_panic: bool) -> Engine {
     let mut app = EngineApp::new(world.sessions.clone(), env).with_docker_bin(world.bin.join("docker").to_str().unwrap()).with_process_env(world.process_env()).with_boot_options(fast_options());
     if boot_panic {
         app = app.with_boot_panic();
+    }
+    if probe_panic {
+        app = app.with_boot_panic_in_probe();
+    }
+    if let Some(pause) = pause {
+        app = app.with_finish_pause(pause);
     }
     let app = Arc::new(app);
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -710,6 +720,7 @@ async fn 켜는_도중_패닉하면_failed로_끝나고_기다리던_쪽도_실�
     assert_eq!(a, b, "기다리던 쪽이 다른 결과를 받았습니다");
     assert_eq!(a.0, 502);
     assert!(a.1.contains("내부 오류"), "{a:?}");
+    assert!(!a.2, "패닉을 플랫폼 실패로 알렸습니다(게이트가 에이전트 탓이 아니라고 읽는다): {a:?}");
     let after = snapshot(&engine, &session.id).await;
     assert_eq!(after["status"], "failed", "패닉했는데 상태가 starting에 남았습니다: {after}");
     assert_eq!(world.stored(&session.id)["snapshot"]["status"], "failed");
@@ -721,6 +732,53 @@ async fn 켜는_도중_패닉하면_failed로_끝나고_기다리던_쪽도_실�
     assert_eq!(world.calls().len(), calls);
     assert_eq!(std::fs::read(world.stored_path(&session.id)).unwrap(), stored);
     assert_eq!(snapshot(&engine, &session.id).await["status"], "failed");
+}
+
+#[tokio::test]
+async fn 준비_확인_안에서_패닉하면_플랫폼_실패가_아니라고_알리고_failed로_끝난다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start_with(&world, false, true, None).await;
+    let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
+    let (status, message, platform) = expect_failed(ensure(&engine, &session.id).await);
+    assert_eq!(status, 502);
+    assert!(message.contains("내부 오류"), "{message}");
+    // Node에서 준비 확인이 던진 일반 예외는 `SandboxError`가 아니라 플랫폼 표시가 없다(ADR-217)
+    assert!(!platform, "준비 확인 안의 패닉이 플랫폼 실패로 알려졌습니다: {message}");
+    assert_eq!(snapshot(&engine, &session.id).await["status"], "failed");
+    assert_eq!(world.stored(&session.id)["snapshot"]["status"], "failed");
+    assert_eq!(world.count("down"), 0);
+}
+
+#[tokio::test]
+async fn 다음_켜기가_시작된_뒤에_도착한_이전_켜기의_failed는_거울에_쓰지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let pause = Arc::new(FinishPause::default());
+    let engine = start_with(&world, false, false, Some(pause.clone())).await;
+    let session = make_session(&world, &engine, &config_answer(false), with(success_answers(), &[("build.code", "1"), ("build.err", "첫 실패\n")])).await;
+    // 켜기 N: 실패해 코어를 failed로 만든 직후 거울에 옮기기 전에 붙잡힌다
+    let (app, id) = (engine.app.clone(), session.id.clone());
+    let first = tokio::spawn(async move { app.ensure_booted(&id).await });
+    tokio::time::timeout(Duration::from_secs(20), pause.entered.notified()).await.expect("첫 실패가 붙잡히지 않았습니다");
+    // 켜기 N+1이 시작된다(build가 멈춰 starting에 머문다)
+    world.answers(&with(success_answers(), &[("build.hang", "")]));
+    let (app, id) = (engine.app.clone(), session.id.clone());
+    let second = tokio::spawn(async move { app.ensure_booted(&id).await });
+    wait_until("두 번째 켜기의 starting 거울", || world.stored(&session.id)["snapshot"]["status"] == "starting" && world.count("build") == 2).await;
+    assert_eq!(snapshot(&engine, &session.id).await["status"], "starting");
+    // N의 거울 쓰기를 놓아 준다: 세대가 지났으니 아무것도 쓰지 않아야 한다
+    pause.release.notify_one();
+    let _ = tokio::time::timeout(Duration::from_secs(20), first).await.expect("첫 호출이 끝나지 않았습니다");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let after = snapshot(&engine, &session.id).await;
+    assert_eq!(after["status"], "starting", "늦은 failed가 다음 켜기의 거울을 덮었습니다: {after}");
+    assert!(after.get("error").is_none(), "{after}");
+    assert_eq!(world.stored(&session.id)["snapshot"]["status"], "starting");
+    assert_eq!(engine.app.boot_core_status(&session.id), Some("starting"));
+    second.abort();
+    engine.app.shutdown();
+    world.kill_hung();
 }
 
 // ───────────────────────── 저장: 켜기를 시작한 뒤에는 idle이 아니다 ─────────────────────────
@@ -794,7 +852,7 @@ async fn 켜는_중에_종료_신호가_오면_작업을_취소하고_정리한_
     // 상태는 stopped로 바꾸지 않고 지금 상태 그대로 저장한다
     assert_eq!(world.stored(&session.id)["snapshot"]["status"], "starting");
     assert_eq!(snapshot(&engine, &session.id).await["status"], "starting");
-    // 취소를 들은 켜기는 조용히 끝난다: 오류도 failed도 남기지 않는다
+    // 취소를 들은 켜기는 조용히 끝난다: 상태를 바꾸지 않는다(failed로도 만들지 않는다). 부른 쪽은 "알 수 없는 이유"의 502를 받는다
     let result = tokio::time::timeout(Duration::from_secs(10), caller).await.expect("부른 쪽이 끝나지 않았습니다").unwrap();
     assert!(matches!(result, Err(BootRunError::Failed { status: 502, .. })), "{result:?}");
     assert_eq!(snapshot(&engine, &session.id).await["status"], "starting");
