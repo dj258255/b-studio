@@ -6,7 +6,6 @@
 //! 임시 폴더만 쓴다. HOME·git 전역 설정은 임시 폴더로 바꾼다(`common::workdir_shape::world_home`). 실제 `claude`·`gh`·docker·모델·GitHub를 쓰지 않는다(`claude`는 임시 폴더의 가짜 스크립트).
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -535,9 +534,15 @@ async fn run_preflight_case(case: &Value) -> (Result<Result<(), (u16, String)>, 
         std::fs::create_dir_all(&in_project).unwrap();
     }
     if let Some(script) = case.get("script").and_then(Value::as_str) {
-        std::fs::write(bin.join("claude"), script.replace("<PROJ>", in_project.to_str().unwrap())).unwrap();
+        let script = script.replace("<PROJ>", in_project.to_str().unwrap());
         let mode = if case.get("notExecutable").and_then(Value::as_bool).unwrap_or(false) { 0o644 } else { 0o755 };
-        std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(mode)).unwrap();
+        // 방금 쓴 가짜 claude를 제품 코드가 곧바로 실행하므로 ETXTBSY가 사라질 때까지 기다린다(#1573, #1590).
+        // 인터프리터가 없는 스크립트는 실행이 일부러 실패하므로 ETXTBSY만 기다린다
+        if mode == 0o755 && script.starts_with("#!/nonexistent") {
+            common::write_failing_executable(&bin.join("claude"), &script);
+        } else {
+            common::write_with_mode(&bin.join("claude"), &script, mode);
+        }
     }
     let bin_text = bin.to_str().unwrap().to_owned();
     let mut path_value = format!("{bin_text}:/usr/bin:/bin");
@@ -646,8 +651,7 @@ fn signal_request(root: &Path, script: &str, timeout_ms: u64) -> PreflightReques
     let (bin, proj) = (root.join("bin"), root.join("proj"));
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&proj).unwrap();
-    std::fs::write(bin.join("claude"), script).unwrap();
-    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    common::write_executable(&bin.join("claude"), script);
     PreflightRequest {
         command: "claude".to_owned(),
         command_args: Vec::new(),
@@ -689,8 +693,10 @@ async fn 제한_시간을_넘기면_먼저_sigterm을_보낸다() {
     let (marker, ready) = (root.join("got-term"), root.join("ready"));
     // SIGTERM을 받으면 표시를 남기고 끝낸다. SIGKILL이었다면 표시가 남지 않는다. 덫을 건 뒤에 준비 표시를 남긴다(부하가 커서 덫을 걸기 전에 제한 시간이 오는 일이 없게 제한 시간은 넉넉하다)
     let script = format!("#!/bin/sh\ntrap 'echo term > \"{}\"; exit 0' TERM\necho ready > '{}'\nwhile :; do sleep 0.05; done\n", marker.display(), ready.display());
+    // 가짜 claude를 쓰고 ETXTBSY가 사라지기를 기다리는 시간은 재지 않는다(#1590)
+    let request = signal_request(&root, &script, 2500);
     let started = Instant::now();
-    let result = preflight_claude_code(&signal_request(&root, &script, 2500)).await.unwrap();
+    let result = preflight_claude_code(&request).await.unwrap();
     assert_eq!(result, Preflight::NotReady("로컬 Claude Code를 실행하지 못했습니다: 2.5초 안에 응답하지 않았습니다".to_owned()));
     assert!(ready.exists(), "스크립트가 덫을 걸기 전에 제한 시간이 왔습니다(시험 환경이 너무 느립니다)");
     // 기다리지 않고 바로 실패를 알린다(2초 뒤의 SIGKILL을 기다리지 않는다)
