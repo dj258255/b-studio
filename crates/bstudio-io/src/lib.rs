@@ -40,6 +40,7 @@ pub mod sync_relay;
 pub mod up_loop;
 pub mod verify_io;
 pub mod workspace_io;
+pub mod workspace_state;
 pub mod host_gateway;
 pub mod spec_load;
 pub mod gate_workflow;
