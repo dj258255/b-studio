@@ -273,7 +273,7 @@ pub async fn prepare_workdir(request: WorkdirRequest<'_>) -> Result<Prepared, Wo
     }
 }
 
-fn excluded_hook() -> Hook {
+pub(super) fn excluded_hook() -> Hook {
     Arc::new(|request: String| {
         Box::pin(async move {
             let parsed: Value = serde_json::from_str(&request).ok()?;

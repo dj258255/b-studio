@@ -50,6 +50,7 @@ pub mod terminal_core;
 pub mod terminal_hooks;
 pub mod terminal_host;
 pub mod terminal_gateway;
+pub mod terminal_prompt;
 pub mod terminal_route;
 pub mod terminal_run;
 pub mod terminal_watch;

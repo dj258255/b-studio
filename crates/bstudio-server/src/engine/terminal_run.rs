@@ -254,6 +254,12 @@ impl ActiveRun {
         result
     }
 
+    /// 변경 전 기준을 만들기 시작했는가(`state.verification !== undefined`): 만드는 중이거나 만들었다. 실패해 버린 시도는 없다.
+    /// 읽기만이 앞선 변경이 있는 실행에 이어 켜졌는지 가를 때 쓴다(쓰기 훅을 지나 검증 상태가 세워졌다면 앞선 변경이 있다)
+    pub fn verification_started(&self) -> bool {
+        lock(&self.verification.attempt).is_some()
+    }
+
     /// 지금 만들어 둔 기준이 있는가(시험·턴 끝이 읽는다). 만드는 중이거나 실패해 버린 것은 없다
     pub fn verification_ready(&self) -> bool {
         lock(&self.verification.attempt).as_ref().is_some_and(|attempt| matches!(attempt.cell.get(), Some(Ok(_))))
@@ -591,7 +597,16 @@ pub struct EngineRunHost {
 }
 
 impl EngineRunHost {
-    fn with_snapshot<T>(&self, read: impl FnOnce(&JsValue) -> T) -> Option<T> {
+    /// 세션 표와 켜기 값에 묶는다(처리기가 훅마다 만든다)
+    pub(super) fn bind(shared: Shared, id: &str, boot: Arc<LiveBoot>, env: Env, mode: TerminalMode) -> Self {
+        EngineRunHost { shared, id: id.to_owned(), boot, env, mode }
+    }
+
+    pub(super) fn boot(&self) -> &Arc<LiveBoot> {
+        &self.boot
+    }
+
+    pub(super) fn with_snapshot<T>(&self, read: impl FnOnce(&JsValue) -> T) -> Option<T> {
         let table = locked(&self.shared);
         let entry = table.get(&self.id)?;
         Some(read(entry.snapshot()))
