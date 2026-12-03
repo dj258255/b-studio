@@ -566,7 +566,7 @@ pub async fn begin_terminal_run(host: &dyn RunHost, effects: &dyn RunEffects, re
     Ok(Begun::Opened(run))
 }
 
-fn agent_warning(run_id: &str, message: &str) -> JsValue {
+pub(super) fn agent_warning(run_id: &str, message: &str) -> JsValue {
     object(vec![
         ("type", Some(JsValue::str("agent"))),
         ("runId", Some(JsValue::str(run_id))),
@@ -625,6 +625,11 @@ impl EngineRunHost {
         let table = locked(&self.shared);
         let entry = table.get(&self.id)?;
         Some(read(entry.snapshot()))
+    }
+
+    /// `terminalCliKind(session)`
+    pub(super) fn cli_kind(&self) -> &'static str {
+        terminal_cli_kind(&self.env, self.mode, &self.backend_text())
     }
 
     fn backend_text(&self) -> String {

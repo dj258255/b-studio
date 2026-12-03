@@ -145,6 +145,8 @@ pub struct LiveBoot {
     run_slot: super::terminal_run::RunSlot,
     /// 마지막 요청 글(`session.terminalLabel`)과 CLI가 모르는 채 되돌려진 변경의 알림(`session.terminalNotes`, ADR-282). 메모리에만 있다
     terminal_memory: Mutex<TerminalMemory>,
+    /// `session.terminalUsageSilent`: 한 번 사용량 소식이 끊긴 것으로 판정된 세션은 소식이 올 때까지 다음 실행에도 이어 막는다(ADR-213, H5). 소식을 받아 지우는 쪽(H7)은 아직 없다
+    usage_silent: AtomicBool,
 }
 
 /// `session.terminalLabel`·`session.terminalNotes`
@@ -188,6 +190,7 @@ impl LiveBoot {
             terminal_conversation: Mutex::new(None),
             run_slot: super::terminal_run::RunSlot::default(),
             terminal_memory: Mutex::new(TerminalMemory::default()),
+            usage_silent: AtomicBool::new(false),
         }
     }
 
@@ -242,6 +245,16 @@ impl LiveBoot {
     /// 열린 터미널 실행의 자리(`session.run`, ADR-281)
     pub(super) fn run_slot(&self) -> &super::terminal_run::RunSlot {
         &self.run_slot
+    }
+
+    /// `session.terminalUsageSilent === true`
+    pub(super) fn usage_silent(&self) -> bool {
+        self.usage_silent.load(Ordering::SeqCst)
+    }
+
+    /// `session.terminalUsageSilent = true | undefined`
+    pub(super) fn set_usage_silent(&self, silent: bool) {
+        self.usage_silent.store(silent, Ordering::SeqCst);
     }
 
     /// 마지막으로 받은 요청 글을 기억한다(`session.terminalLabel = prompt`). 도구가 여는 실행의 이름이 된다
