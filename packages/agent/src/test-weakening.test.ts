@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -341,5 +341,56 @@ describe('작업 복사본의 변경 목록(CheckpointStore.pendingTestChanges)'
     const store = await started();
     await rm(path.join(root, '.git/HEAD'));
     await expect(store.pendingTestChanges()).rejects.toThrow();
+  });
+
+  // 읽지 못한 것(권한 등)과 없는 것(ENOENT·ENOTDIR)은 다르다. 앞은 끝까지 읽지 못한 것이므로 던지고, 뒤만 없음으로 읽는다(#1630)
+  describe.skipIf(process.getuid?.() === 0)('lstat이 없음이 아닌 이유로 실패한다(#1630)', () => {
+    const locked = () => path.join(root, 'locked');
+    afterEach(() => chmod(locked(), 0o755).catch(() => undefined));
+
+    async function stageLocked(): Promise<CheckpointStore> {
+      const store = await started();
+      await write('locked/a.test.ts', "it.skip('x', f);\n");
+      await execFileAsync('git', ['-C', root, 'add', 'locked/a.test.ts']);
+      await chmod(locked(), 0o000);
+      return store;
+    }
+
+    it('읽을 수 없는 폴더 안에 스테이징한 새 시험 파일이 있으면 pendingTestChanges가 던진다', async () => {
+      const store = await stageLocked();
+      await expect(store.pendingTestChanges()).rejects.toThrow();
+    });
+
+    it('stagedFingerprints는 읽을 수 없는 경로에서 던진다(앞뒤 둘 다 읽지 못해 같은 지문이 되지 않는다)', async () => {
+      const store = await stageLocked();
+      await expect(store.stagedFingerprints(['locked/a.test.ts'])).rejects.toThrow();
+    });
+  });
+
+  it('스테이징한 뒤 지운 파일(ENOENT)은 건너뛰고, 지문은 missing이다', async () => {
+    const store = await started();
+    await write('gone.test.ts', 'a\n');
+    await execFileAsync('git', ['-C', root, 'add', 'gone.test.ts']);
+    await rm(path.join(root, 'gone.test.ts'));
+    expect(await store.pendingTestChanges()).toEqual([]);
+    expect((await store.stagedFingerprints(['gone.test.ts'])).get('gone.test.ts')).toBe('missing');
+  });
+
+  it('부모가 파일인 경로(ENOTDIR)의 지문은 missing이다', async () => {
+    const store = await started();
+    expect((await store.stagedFingerprints(['web/cart.ts/x.test.ts'])).get('web/cart.ts/x.test.ts')).toBe('missing');
+  });
+
+  // diff의 이름 바꾸기 찾기가 `A`를 `R`로 바꾸면 임시 인덱스에 강제로 더할 목록에서 빠진다(#1630)
+  it.each([[undefined], ['true']])('지운 시험 파일과 비슷한 내용의 무시 대상 파일을 add -f로 올려도(diff.renames=%s) 더해진 파일로 읽는다', async (renames) => {
+    const store = await started({ '.gitignore': 'gen/\n' });
+    if (renames) await execFileAsync('git', ['-C', root, 'config', 'diff.renames', renames]);
+    await rm(path.join(root, 'web/cart.test.ts'));
+    await write('gen/cart.test.ts', BODY.replace("it('a', () => {});", "it.skip('a', () => {});"));
+    await execFileAsync('git', ['-C', root, 'add', '-f', 'gen/cart.test.ts']);
+    await execFileAsync('git', ['-C', root, 'add', '-A', 'web']);
+    const entries = await store.pendingTestChanges();
+    expect(byPath(entries, 'gen/cart.test.ts')?.added).toContain("it.skip('a', () => {});");
+    expect(review(entries)?.ok).toBe(false);
   });
 });
