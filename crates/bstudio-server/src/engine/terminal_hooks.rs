@@ -1,6 +1,6 @@
 //! 세션 관문의 훅 처리기 중 **판정과 무관한 것**(ADR-279, #1606, T6): 대화가 시작될 때 주는 안내 글과 "CLI가 떴다" 표시(`note`), CLI 대화 id 기억(`conversation`), CLI가 끝났다(`session_end`).
 //! `apps/studio/lib/server/sessions.ts`의 `terminalGatewayHandlers`(`note`·`conversation`·`sessionEnd`), `terminalGatewayNote`(`packages/agent/src/gateway-tools.ts`), `noteTerminalConversation`, `terminalCliEnded`를 옮겼다.
-//! 요청 시작(`prompt`, H3, ADR-282)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 쓰기 직전(`pre_tool`)·턴 끝(`stop`)은 아직 기본 구현(실패)이다.
+//! 요청 시작(`prompt`, H3, ADR-282)과 쓰기 직전(`pre_tool`, H5, ADR-288)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`·`terminal_pretool.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 턴 끝(`stop`)은 아직 기본 구현(실패)이다.
 //! **어디에도 잇지 않았다**: 관문을 띄우는 것은 터미널 열기의 성공 길이고 그 길은 아직 501이다(ADR-278). 열기를 켜는 조각이 `EngineApp::terminal_handlers(id)`로 처리기를 만들어
 //! `start_with_handlers(|| handlers, host)`에 넘긴다. 시험만 이 처리기를 부른다.
 //!
@@ -25,7 +25,8 @@ use super::create::{self, TerminalMode};
 use super::mutate::STOPPED;
 use super::serve::{experimental_enabled, locked, EngineApp, Shared, State, NOT_FOUND};
 use super::terminal_core::{BoxFut, TerminalCore};
-use super::terminal_gateway::{GatewayHandlers, HookInput, PromptOutcome};
+use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, PromptOutcome};
+use super::terminal_pretool::{pre_tool_decision, EnginePreToolEffects, PreToolEffects, PreToolHost, PreToolInput};
 use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
 use super::terminal_run::EngineRunHost;
 use super::terminal_watch::WatchRegistry;
@@ -144,6 +145,8 @@ struct Live {
 /// 세션 하나의 훅 처리기. 세션은 부를 때마다 id로 찾는다(Node가 `terminalSession(id)`로 매번 찾는 것과 같다)
 pub struct TerminalHooks {
     id: String,
+    /// 변경 전 기준 만들기(`EngineApp::terminal_verification`)가 `Arc<EngineApp>`를 받는다(쓰기 직전, ADR-288)
+    app: Arc<EngineApp>,
     shared: Shared,
     terminals: TerminalCore,
     env: Env,
@@ -154,8 +157,8 @@ pub struct TerminalHooks {
 }
 
 impl TerminalHooks {
-    pub(super) fn new(shared: Shared, terminals: TerminalCore, env: Env, id: &str) -> Self {
-        TerminalHooks { id: id.to_owned(), shared, terminals, env, watches: None, persists: Mutex::new(Vec::new()) }
+    pub(super) fn new(app: Arc<EngineApp>, shared: Shared, terminals: TerminalCore, env: Env, id: &str) -> Self {
+        TerminalHooks { id: id.to_owned(), app, shared, terminals, env, watches: None, persists: Mutex::new(Vec::new()) }
     }
 
     /// 열린 터미널의 감시 등록부를 잇는다. 열기를 켜는 조각이 감시를 만드는 쪽의 등록부를 넘긴다
@@ -262,6 +265,26 @@ impl GatewayHandlers for TerminalHooks {
         })
     }
 
+    /// PreToolUse(ADR-288, H5). `terminalGatewayHandlers`의 `preTool` 갈래: 입력창 신호를 거두고 `terminalToolStarting`을 돈다.
+    /// 처리 전체를 `tokio::spawn`으로 돌린다(위 `prompt`와 같은 이유): 연결이 끊겨 이 Future가 버려져도 변경 전 기준 만들기와 보호 경로 고정이 끝까지 돈다. 실패(`Err`)·패닉은 관문이 막는 답으로 바꾼다.
+    /// 이 컴퓨터 방식이 아니면 거절한다(컨테이너 방식은 `/workspace` 경로 규칙을 옮기지 않았다)
+    fn pre_tool<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<PreToolOutcome, String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            if live.mode != TerminalMode::Host {
+                return Err("컨테이너 방식 터미널의 쓰기 직전 판정은 이 엔진이 옮기지 않았습니다".to_owned());
+            }
+            let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));
+            let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
+            let host: Arc<dyn PreToolHost> = host;
+            match tokio::spawn(pre_tool_decision(host, effects, usage, PreToolInput::from_hook(input))).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err("쓰기 직전 처리가 비정상으로 끝났습니다".to_owned()),
+            }
+        })
+    }
+
     /// SessionEnd. 갈래는 `SESSION_END_BRANCHES`
     fn session_end<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
         Box::pin(async move {
@@ -308,12 +331,12 @@ impl GatewayHandlers for TerminalHooks {
 
 impl EngineApp {
     /// 세션 하나의 관문 처리기. 터미널 열기를 켜는 조각이 `start_with_handlers(|| handlers, host)`에 넘긴다(ADR-279). 세션 표를 읽지 못하는 서버는 처리기를 만들지 않는다
-    pub async fn terminal_handlers(&self, id: &str) -> Result<Arc<TerminalHooks>, String> {
+    pub async fn terminal_handlers(self: &Arc<Self>, id: &str) -> Result<Arc<TerminalHooks>, String> {
         let shared = match &*self.state().await {
             State::Ready(shared) => shared.clone(),
             State::Refused(reason) => return Err(reason.clone()),
         };
-        Ok(Arc::new(TerminalHooks::new(shared, self.terminals().clone(), self.env().clone(), id)))
+        Ok(Arc::new(TerminalHooks::new(self.clone(), shared, self.terminals().clone(), self.env().clone(), id)))
     }
 }
 

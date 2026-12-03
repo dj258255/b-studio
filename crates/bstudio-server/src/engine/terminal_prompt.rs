@@ -315,14 +315,14 @@ pub fn session_limit_from(value: Option<&JsValue>) -> Result<Option<f64>, String
 }
 
 /// 판정에 넣을 한도 글. 요청 시작이 한도를 읽을 때 쓴다(`terminalBudgetMessage`)
-fn budget_message(host: &dyn PromptHost, usage: &dyn UsageSource) -> Result<Option<String>, String> {
+pub(super) fn budget_message(host: &dyn PromptHost, usage: &dyn UsageSource) -> Result<Option<String>, String> {
     let get = |name: &str| host.env_var(name);
     let session_limit = host.session_token_limit()?;
     let owner = host.owner();
     start_limit_message(&get, host.now_ms(), total_tokens(host.tokens().as_ref()), session_limit, owner.as_deref(), usage)
 }
 
-fn run_error(error: RunError) -> String {
+pub(super) fn run_error(error: RunError) -> String {
     match error {
         RunError::Unsupported(reason) | RunError::Failed(reason) => reason,
     }
