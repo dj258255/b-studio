@@ -23,6 +23,11 @@ use bstudio_server::engine::terminal_run::{
     begin_terminal_run, check_eligibility, close_human_prompt, note_terminal_activity, note_terminal_busy, open_terminal_run, terminal_busy, terminal_stall_ms, terminal_stall_nudge_max, ActiveRun, BeginOptions, Begun,
     EligibilityFacts, RunEffects, RunError, RunHost, RunSlot, Verified, STOPPED_BEFORE_OPEN,
 };
+use bstudio_server::engine::terminal_verification::{Verification, VerificationError};
+use bstudio_io::change_tracker::{ChangeTracker, Fingerprinter, PendingFiles, TrackerOptions};
+use bstudio_io::gate_state::{Gate, GateOptions};
+use bstudio_io::workspace_state::Workspace;
+use std::collections::BTreeMap;
 use bstudio_session::claim::Phase;
 use bstudio_session::status::{SessionState, SessionStatus};
 use serde_json::{json, Value};
@@ -691,6 +696,22 @@ fn 정체_감시_환경_값은_node와_같게_읽고_오타는_던진다() {
 
 // ───────────────────────── 변경 전 기준 자리 ─────────────────────────
 
+/// 시험이 쓰는 변경 전 기준(H4e에서 `Verified`가 `Arc<Verification>`이 되어 `u32` 같은 값을 넣을 수 없다). 값은 작업 공간의 위치로 구별한다
+async fn verified(tag: u32) -> Verified {
+    let root = std::path::PathBuf::from(format!("/nonexistent-h4e-{tag}"));
+    let workspace = Arc::new(Workspace::new(&root));
+    let pending: PendingFiles = Arc::new(|| Box::pin(async { Ok(Vec::new()) }));
+    let fingerprint: Fingerprinter = Arc::new(|_| Box::pin(async { Ok(BTreeMap::new()) }));
+    let tracker = Arc::new(ChangeTracker::new(workspace.clone(), pending, TrackerOptions { tolerate_existing: false, fingerprint }));
+    let project = js_json::parse_native(&format!(r#"{{"root":{:?},"spec":{{}},"managed":[]}}"#, root.to_string_lossy())).unwrap();
+    let gate = Gate::create(GateOptions { project, workspace: workspace.clone(), allow_breaking: false, max_verify_attempts: 3, allow_check_changes: false, light: false, recheck: false }).await.unwrap();
+    Arc::new(Verification { workspace, tracker, gate: Arc::new(gate), gate_tests: JsValue::Arr(Vec::new()) })
+}
+
+fn tag_of(value: &Verified) -> u32 {
+    value.workspace.root().to_str().unwrap().strip_prefix("/nonexistent-h4e-").unwrap().parse().unwrap()
+}
+
 async fn run_for_verification() -> (Arc<FakeHost>, Arc<ActiveRun>) {
     let host = FakeHost::new();
     let effects = FakeEffects::new(&host);
@@ -710,7 +731,7 @@ async fn 변경_전_기준은_실행마다_한_번_만들고_동시에_부른_�
                 made.fetch_add(1, Ordering::SeqCst);
                 entered.notify_one();
                 release.notified().await;
-                Ok(Arc::new(7u32) as Verified)
+                Ok(verified(7).await)
             })
             .await
         })
@@ -722,7 +743,7 @@ async fn 변경_전_기준은_실행마다_한_번_만들고_동시에_부른_�
         tokio::spawn(async move {
             run.ensure_verification(|| async move {
                 made.fetch_add(100, Ordering::SeqCst);
-                Ok(Arc::new(8u32) as Verified)
+                Ok(verified(8).await)
             })
             .await
         })
@@ -730,13 +751,13 @@ async fn 변경_전_기준은_실행마다_한_번_만들고_동시에_부른_�
     assert!(!run.verification_ready());
     release.notify_one();
     let (a, b) = (tokio::time::timeout(TIMEOUT, first).await.unwrap().unwrap().unwrap(), tokio::time::timeout(TIMEOUT, second).await.unwrap().unwrap().unwrap());
-    assert_eq!(*a.downcast_ref::<u32>().unwrap(), 7);
-    assert_eq!(*b.downcast_ref::<u32>().unwrap(), 7, "둘째도 첫 시도의 값을 받는다");
+    assert_eq!(tag_of(&a), 7);
+    assert_eq!(tag_of(&b), 7, "둘째도 첫 시도의 값을 받는다");
     assert_eq!(made.load(Ordering::SeqCst), 1);
     assert!(run.verification_ready());
     // 만든 뒤의 호출은 다시 만들지 않는다
-    let again = run.ensure_verification(|| async { Ok(Arc::new(9u32) as Verified) }).await.unwrap();
-    assert_eq!(*again.downcast_ref::<u32>().unwrap(), 7);
+    let again = run.ensure_verification(|| async { Ok(verified(9).await) }).await.unwrap();
+    assert_eq!(tag_of(&again), 7);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -749,7 +770,7 @@ async fn 변경_전_기준이_실패하면_모두_같은_오류를_받고_버려
             run.ensure_verification(|| async move {
                 entered.notify_one();
                 release.notified().await;
-                Err("샌드박스를 켜지 못했습니다".to_owned())
+                Err(VerificationError::failed("샌드박스를 켜지 못했습니다"))
             })
             .await
         })
@@ -757,7 +778,7 @@ async fn 변경_전_기준이_실패하면_모두_같은_오류를_받고_버려
     tokio::time::timeout(TIMEOUT, entered.notified()).await.unwrap();
     let waiter = {
         let run = run.clone();
-        tokio::spawn(async move { run.ensure_verification(|| async { Ok(Arc::new(1u32) as Verified) }).await })
+        tokio::spawn(async move { run.ensure_verification(|| async { Ok(verified(1).await) }).await })
     };
     // 둘째 호출이 첫 시도를 쥐고 기다리기 시작한 뒤에 푼다(자리 + 첫 호출 + 둘째 호출). 확인 없이 풀면 둘째가 버려진 뒤에 와 자기 시도를 만든다(#1622)
     tokio::time::timeout(TIMEOUT, async {
@@ -769,12 +790,12 @@ async fn 변경_전_기준이_실패하면_모두_같은_오류를_받고_버려
     .expect("둘째 호출이 첫 시도를 기다리지 않았다");
     release.notify_one();
     let (a, b) = (tokio::time::timeout(TIMEOUT, first).await.unwrap().unwrap(), tokio::time::timeout(TIMEOUT, waiter).await.unwrap().unwrap());
-    assert_eq!(a.unwrap_err(), "샌드박스를 켜지 못했습니다");
-    assert_eq!(b.unwrap_err(), "샌드박스를 켜지 못했습니다", "기다리던 쪽은 기준 없이 통과하지 않는다");
+    assert_eq!(a.unwrap_err().message, "샌드박스를 켜지 못했습니다");
+    assert_eq!(b.unwrap_err().message, "샌드박스를 켜지 못했습니다", "기다리던 쪽은 기준 없이 통과하지 않는다");
     assert!(!run.verification_ready());
     // 실패한 시도는 남지 않는다: 다음 필요 때 다시 만든다
-    let retried = run.ensure_verification(|| async { Ok(Arc::new(2u32) as Verified) }).await.unwrap();
-    assert_eq!(*retried.downcast_ref::<u32>().unwrap(), 2);
+    let retried = run.ensure_verification(|| async { Ok(verified(2).await) }).await.unwrap();
+    assert_eq!(tag_of(&retried), 2);
     assert!(run.verification_ready());
 }
 
@@ -793,7 +814,7 @@ async fn 변경_전_기준을_만들다_패닉하거나_부른_쪽이_버려져�
             run.ensure_verification(|| async move {
                 entered.notify_one();
                 std::future::pending::<()>().await;
-                Ok(Arc::new(0u32) as Verified)
+                Ok(verified(0).await)
             })
             .await
         })
@@ -802,8 +823,8 @@ async fn 변경_전_기준을_만들다_패닉하거나_부른_쪽이_버려져�
     handle.abort();
     assert!(tokio::time::timeout(TIMEOUT, handle).await.unwrap().unwrap_err().is_cancelled());
     assert!(!run.verification_ready(), "만들다 버려진 기준이 준비된 것으로 남았다");
-    let rebuilt = run.ensure_verification(|| async { Ok(Arc::new(3u32) as Verified) }).await.unwrap();
-    assert_eq!(*rebuilt.downcast_ref::<u32>().unwrap(), 3);
+    let rebuilt = run.ensure_verification(|| async { Ok(verified(3).await) }).await.unwrap();
+    assert_eq!(tag_of(&rebuilt), 3);
     // 만드는 쪽 하나가 버려져도 기다리던 다른 쪽이 이어서 만든다
     let (run2_host, run2) = run_for_verification().await;
     let _ = run2_host;
@@ -814,7 +835,7 @@ async fn 변경_전_기준을_만들다_패닉하거나_부른_쪽이_버려져�
             run2.ensure_verification(|| async move {
                 entered2.notify_one();
                 std::future::pending::<()>().await;
-                Ok(Arc::new(0u32) as Verified)
+                Ok(verified(0).await)
             })
             .await
         })
@@ -822,9 +843,9 @@ async fn 변경_전_기준을_만들다_패닉하거나_부른_쪽이_버려져�
     tokio::time::timeout(TIMEOUT, entered2.notified()).await.unwrap();
     let survivor = {
         let run2 = run2.clone();
-        tokio::spawn(async move { run2.ensure_verification(|| async { Ok(Arc::new(4u32) as Verified) }).await })
+        tokio::spawn(async move { run2.ensure_verification(|| async { Ok(verified(4).await) }).await })
     };
     doomed.abort();
     let value = tokio::time::timeout(TIMEOUT, survivor).await.unwrap().unwrap().unwrap();
-    assert_eq!(*value.downcast_ref::<u32>().unwrap(), 4);
+    assert_eq!(tag_of(&value), 4);
 }

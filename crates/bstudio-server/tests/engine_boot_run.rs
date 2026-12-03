@@ -1155,3 +1155,161 @@ fn 기대하는_서비스의_정렬은_js의_기본_sort와_같은_utf16_순서�
     assert_eq!(expected_services(&names), ["B", "a-1", "a_1", "b", "b-studio-edge", "\u{1f600}x", "\u{ff5e}x"]);
     assert_eq!(expected_services(&[]), ["b-studio-edge"], "선택이 비어도 edge는 본다");
 }
+
+// ───────────────────────── 터미널의 변경 전 기준(H4e, ADR-287): 진짜 세션 ─────────────────────────
+// `EngineApp::terminal_verification`이 진짜 세션 표·진짜 작업 복사본(git)·가짜 docker 위에서 순서대로 만들고, 실패하면 기준을 남기지 않는지 본다.
+// 단계 순서·단계마다의 실패 주입·취소는 가짜 의존으로 `engine_terminal_verification.rs`가 본다. 어디에도 잇지 않았다.
+
+use bstudio_guard::requirements::REQUIREMENTS_FILE;
+use bstudio_io::workspace_state::SnapshotRead;
+use bstudio_server::engine::terminal_core::BoxFut;
+use bstudio_server::engine::terminal_run::{begin_terminal_run, ActiveRun, BeginOptions, Begun, RunEffects, RunHost};
+
+struct Passing;
+
+impl RunEffects for Passing {
+    fn relaying(&self) -> BoxFut<'_, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn realign_git(&self) -> BoxFut<'_, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn pending_fingerprint(&self) -> BoxFut<'_, Result<String, String>> {
+        Box::pin(async { Ok("fp".to_owned()) })
+    }
+    fn live_watch_violation(&self) -> BoxFut<'_, Option<String>> {
+        Box::pin(async { None })
+    }
+}
+
+async fn open_run(engine: &Engine, id: &str) -> (bstudio_server::engine::terminal_run::EngineRunHost, Arc<ActiveRun>) {
+    let host = engine.app.terminal_run_host(id).await.unwrap();
+    let begun = tokio::time::timeout(Duration::from_secs(20), begin_terminal_run(&host, &Passing, "고쳐 주세요", BeginOptions { from_prompt: true, read_only: None })).await.unwrap().unwrap();
+    let Begun::Opened(run) = begun else { panic!("열려야 한다") };
+    (host, run)
+}
+
+async fn make_verification(engine: &Engine, id: &str, run: &Arc<ActiveRun>) -> Result<Arc<bstudio_server::engine::terminal_verification::Verification>, bstudio_server::engine::terminal_verification::VerificationError> {
+    tokio::time::timeout(Duration::from_secs(60), engine.app.terminal_verification(id, run)).await.expect("기준 만들기가 60초 안에 끝나지 않았습니다")
+}
+
+#[tokio::test]
+async fn 터미널_기준은_켠_세션의_작업_복사본에서_순서대로_한_번_만든다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    // 프로젝트에 요구사항 문서가 있다: 첫 체크포인트에 들어간다
+    let project_docs = world.projects.join("demo/docs");
+    std::fs::create_dir_all(&project_docs).unwrap();
+    std::fs::write(project_docs.join("requirements.md"), "원래 요구사항\n").unwrap();
+    let engine = start(&world, false).await;
+    let both = format!("{}{}", row("app", "running"), row("b-studio-edge", "running"));
+    let session = ready_session(&world, &engine, &[(&format!("{INFRA_KEY}.out"), &both)]).await;
+    // 실행 전에 이미 있던 변경: 에이전트가 문서를 고쳤고(디스크), 앞 실행이 비밀 파일을 남겼다
+    let work_dir = world.sessions.join(format!("demo-{}", session.id));
+    std::fs::write(work_dir.join("docs/requirements.md"), "디스크에서 고친 글\n").unwrap();
+    std::fs::write(work_dir.join(".env"), "TOKEN=secret\n").unwrap();
+    let (_host, run) = open_run(&engine, &session.id).await;
+    let made = make_verification(&engine, &session.id, &run).await.unwrap();
+    // 작업 공간은 프로젝트 루트(=작업 복사본)를 본다
+    assert_eq!(std::fs::canonicalize(made.workspace.root()).unwrap(), std::fs::canonicalize(&work_dir).unwrap());
+    // 기준 문서는 디스크가 아니라 마지막 체크포인트에 커밋된 글이다
+    assert_eq!(made.workspace.snapshot_read(REQUIREMENTS_FILE).unwrap(), SnapshotRead::Text("원래 요구사항\n".to_owned()), "기준 문서가 디스크의 글이다");
+    // 첫 동기화가 진짜 git 변경을 알렸다. 비밀 파일은 원래 있던 것으로 봐주지 않고 거절로 남는다(`tolerate_existing=false`)
+    assert!(made.workspace.changed_files().contains(&"docs/requirements.md".to_owned()), "{:?}", made.workspace.changed_files());
+    assert!(!made.workspace.changed_files().contains(&".env".to_owned()));
+    assert_eq!(made.tracker.sync().await.unwrap().rejected, vec![".env".to_owned()]);
+    // 인프라는 `ps`로 읽기만 했다(쓰는 명령 없음)
+    assert_eq!(infra_calls(&world).len(), 1, "{:?}", world.calls());
+    assert!(write_calls(&world).is_empty(), "{:?}", write_calls(&world));
+    // 같은 실행의 둘째 호출은 다시 만들지 않는다
+    let calls_before = world.calls().len();
+    let again = make_verification(&engine, &session.id, &run).await.unwrap();
+    assert!(Arc::ptr_eq(&made, &again));
+    assert_eq!(world.calls().len(), calls_before, "둘째 호출이 docker를 불렀다");
+    assert_eq!((made.gate.attempts(), made.gate.max_attempts()), (0, 3));
+}
+
+#[tokio::test]
+async fn 인프라가_빠졌으면_기준을_만들지_않고_고친_뒤에는_처음부터_다시_만든다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let session = ready_session(&world, &engine, &[(&format!("{INFRA_KEY}.out"), &row("b-studio-edge", "running"))]).await;
+    let (_host, run) = open_run(&engine, &session.id).await;
+    let error = make_verification(&engine, &session.id, &run).await.unwrap_err();
+    assert!(error.message.starts_with("샌드박스 인프라 문제라 코드로 고칠 수 없습니다 — app가 running 상태가 아닙니다"), "{}", error.message);
+    assert!(error.boot.is_none() && !error.platform() && !error.aborted, "{error:?}");
+    assert!(!run.verification_ready() && !run.verification_started(), "실패한 시도가 남았다");
+    assert!(write_calls(&world).is_empty(), "다시 올리지 않는다(F2): {:?}", write_calls(&world));
+    // 사람이 고쳤다: 다음 호출이 처음부터 다시 만든다
+    let both = format!("{}{}", row("app", "running"), row("b-studio-edge", "running"));
+    world.answers(&with(success_answers(), &[(&format!("{INFRA_KEY}.out"), &both)]));
+    let made = make_verification(&engine, &session.id, &run).await.unwrap();
+    assert!(run.verification_ready());
+    assert_eq!(made.gate.attempts(), 0);
+    assert_eq!(infra_calls(&world).len(), 2, "인프라를 두 번 읽었다(실패한 시도 하나, 다시 만든 시도 하나)");
+}
+
+#[tokio::test]
+async fn 켜기가_플랫폼_문제로_실패하면_표시와_사유가_오류에_실리고_다음_실패에는_남지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let daemon = "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n";
+    let session = make_session(&world, &engine, &config_answer(false), with(success_answers(), &[("build.code", "1"), ("build.err", daemon)])).await;
+    let (_host, run) = open_run(&engine, &session.id).await;
+    let error = make_verification(&engine, &session.id, &run).await.unwrap_err();
+    assert!(error.platform(), "플랫폼 표시를 잃었다: {error:?}");
+    let boot = error.boot.clone().expect("켜기 실패의 표시");
+    assert!(boot.reason.contains("Cannot connect to the Docker daemon"), "{boot:?}");
+    assert_eq!(error.message, format!("샌드박스를 켜지 못했습니다: {}", boot.reason), "글과 사유가 어긋났다");
+    assert!(!error.aborted && !run.verification_started());
+    assert!(!world.calls().iter().any(|args| args.iter().any(|arg| arg == "--format")), "켜기가 실패했는데 인프라를 읽었다");
+    // 다음 실패는 코드가 원인일 수 있는 것이다: 앞의 플랫폼 표시가 남아 붙으면 안 된다
+    world.reset_docker();
+    world.answers(&with(success_answers(), &[("build.code", "1"), ("build.err", "npm ci 실패\n")]));
+    let error = make_verification(&engine, &session.id, &run).await.unwrap_err();
+    assert!(!error.platform(), "앞선 켜기의 플랫폼 표시가 남았다: {error:?}");
+    assert!(error.message.contains("npm ci 실패"), "{}", error.message);
+    assert_eq!(error.boot.as_ref().map(|boot| boot.platform), Some(false));
+}
+
+#[tokio::test]
+async fn 세션에_걸린_실행이_아니면_만들지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let both = format!("{}{}", row("app", "running"), row("b-studio-edge", "running"));
+    let session = ready_session(&world, &engine, &[(&format!("{INFRA_KEY}.out"), &both)]).await;
+    let (host, run) = open_run(&engine, &session.id).await;
+    // 닫힌 실행(세션의 자리에서 떨어졌다): 만들지 않고 docker도 부르지 않는다
+    assert!(host.runs().clear_if(run.ticket));
+    world.reset_docker();
+    let error = make_verification(&engine, &session.id, &run).await.unwrap_err();
+    assert!(error.message.contains("걸린 실행이 아니라"), "{}", error.message);
+    assert!(world.calls().is_empty(), "{:?}", world.calls());
+    assert!(!run.verification_started());
+    // 모르는 세션도 거절한다
+    assert!(make_verification(&engine, "nosuch01", &run).await.is_err());
+}
+
+#[tokio::test]
+async fn 읽개는_프로젝트_루트가_작업_복사본과_다른_폴더면_만들지_않는다() {
+    use bstudio_guard::js_json::parse_native;
+    use bstudio_server::engine::terminal_verification::VerificationDeps;
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
+    let work_dir = world.sessions.join(format!("demo-{}", session.id));
+    let deps = engine.app.terminal_verification_deps(&session.id).await.unwrap();
+    let project = |root: &str| parse_native(&format!(r#"{{"root":{root:?}}}"#)).unwrap();
+    // 같은 폴더면 읽개를 준다
+    assert!(deps.outside_readers(&project(&work_dir.to_string_lossy())).await.is_ok());
+    // 다른 폴더·없는 폴더·root가 없는 값은 거절한다(작업 공간과 변경 읽기가 다른 이름 기준을 쓰게 하지 않는다)
+    assert!(deps.outside_readers(&project(&world.projects.join("demo").to_string_lossy())).await.is_err());
+    assert!(deps.outside_readers(&project(&world.root.join("nope").to_string_lossy())).await.is_err());
+    assert!(deps.outside_readers(&parse_native("{}").unwrap()).await.is_err());
+    // 모르는 세션은 거절한다
+    assert!(engine.app.terminal_verification_deps("nosuch01").await.is_err());
+}

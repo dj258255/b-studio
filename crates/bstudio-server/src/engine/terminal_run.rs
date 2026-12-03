@@ -21,7 +21,6 @@
 //!
 //! 이 모듈의 판정마다 막는 쪽/여는 쪽: `check_eligibility`(실험 경로 거절)와 점유는 **막는 쪽**이다. 모르는 입력은 거절한다. 여는 쪽(허용 목록)은 없다.
 
-use std::any::Any;
 use std::future::Future;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -44,6 +43,7 @@ use super::create_run::CatchPanic;
 use super::serve::{locked, EngineApp, Shared, State};
 use super::terminal_core::BoxFut;
 use super::terminal_hooks::terminal_cli_kind;
+use super::terminal_verification::{Verification, VerificationError};
 use super::workdir::new_session_id;
 use crate::auth::Env;
 
@@ -159,6 +159,11 @@ pub struct TerminalRunState {
     /// 감시가 찾은 위반(턴 끝이 실패로 닫는다)
     pub violation: Option<String>,
     pub last_feedback: Option<String>,
+    /// 턴 끝이 검증 게이트를 세웠다(`state.gate !== undefined`, `finishTerminalTurn`이 변경 전 기준에서 꺼낸 게이트를 걸 때). 변경 전 기준이 만들어졌다는 것(`verification_started`)과 다르다:
+    /// 쓰기를 한 번 허용한 실행이 모두 "게이트까지 간" 것으로 관측에 남지 않게 한다. 쓰는 쪽은 H6이다(이 조각은 자리만 둔다)
+    pub gate_reached: bool,
+    /// 게이트가 센 실패 횟수를 읽는 자리(`state.gate.attempts`, `turnEndFacts`의 `gateAttempts`). 게이트는 `Clone`·`PartialEq`가 아니라 상태에 담지 못해 값으로 둔다. 쓰는 쪽은 H6이다
+    pub gate_attempts: u32,
     /// 이 실행에 붙은 모델 호출 수
     pub model_calls: u32,
     /// 마지막으로 훅 호출이나 텔레메트리가 온 시각(ms)
@@ -181,11 +186,12 @@ pub struct TerminalRunState {
     pub limit_reason: Option<&'static str>,
 }
 
-/// 변경 전 기준이 만든 값을 이 모듈은 모른다(H4). 실행마다 한 번 만들고, 실패하면 버려 다음에 다시 만든다
-pub type Verified = Arc<dyn Any + Send + Sync>;
+/// 변경 전 기준(H4e의 `Verification`). 실행마다 한 번 만들고, 실패하면 버려 다음에 다시 만든다. 구체 형이라 `downcast`가 없다:
+/// 형이 안 맞아 "기준이 있다"로 잘못 읽히는 길이 없다(ADR-287)
+pub type Verified = Arc<Verification>;
 
 struct Attempt {
-    cell: OnceCell<Result<Verified, String>>,
+    cell: OnceCell<Result<Verified, VerificationError>>,
 }
 
 #[derive(Default)]
@@ -225,11 +231,11 @@ impl ActiveRun {
 
     /// `terminalVerification`의 자리. 실행마다 한 번 만든다. 같이 부른 쪽은 한 시도를 기다려 같은 결과를 받는다.
     /// 실패(오류·패닉)하면 그 시도를 버리고 다음에 부를 때 다시 만든다. 부른 쪽이 모두 Future를 버리면 만들던 일은 멈추고 아무것도 남지 않는다(다음 호출이 처음부터 다시 한다).
-    /// 실패한 시도의 결과를 기다리던 쪽은 모두 같은 오류를 받는다: 기준 없이 허용되는 길이 없다
-    pub async fn ensure_verification<F, Fut>(&self, make: F) -> Result<Verified, String>
+    /// 실패한 시도의 결과를 기다리던 쪽은 모두 같은 오류를 받는다: 기준 없이 허용되는 길이 없다. 오류는 구조를 갖는다(`VerificationError`: 켜기 실패의 플랫폼 표시, 취소 여부)
+    pub async fn ensure_verification<F, Fut>(&self, make: F) -> Result<Verified, VerificationError>
     where
         F: FnOnce() -> Fut,
-        Fut: Future<Output = Result<Verified, String>> + Send,
+        Fut: Future<Output = Result<Verified, VerificationError>> + Send,
     {
         let attempt = {
             let mut slot = lock(&self.verification.attempt);
@@ -240,7 +246,7 @@ impl ActiveRun {
             .get_or_init(|| async {
                 match CatchPanic::new(make()).await {
                     Ok(result) => result,
-                    Err(()) => Err("변경 전 기준을 만들다 비정상으로 끝났습니다".to_owned()),
+                    Err(()) => Err(VerificationError::failed("변경 전 기준을 만들다 비정상으로 끝났습니다")),
                 }
             })
             .await
@@ -498,6 +504,8 @@ pub async fn begin_terminal_run(host: &dyn RunHost, effects: &dyn RunEffects, re
         checking: false,
         violation: None,
         last_feedback: None,
+        gate_reached: false,
+        gate_attempts: 0,
         model_calls: 0,
         last_activity_ms: now,
         stall_notified: false,

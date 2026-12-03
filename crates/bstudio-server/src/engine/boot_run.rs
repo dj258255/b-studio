@@ -206,6 +206,11 @@ impl LiveBoot {
         self.cancel.is_cancelled()
     }
 
+    /// 종료 신호(`session.stop.signal`). 변경 전 기준 만들기가 기다리는 세 신호의 하나다
+    pub(super) fn stop_signal(&self) -> &Cancel {
+        &self.cancel
+    }
+
     pub(super) fn watchers(&self) -> &Watchers {
         &self.watchers
     }
