@@ -6,6 +6,7 @@
 
 pub mod browser;
 pub mod change_tracker;
+pub mod checkpoint_changes;
 pub mod checkpoint_clone;
 pub mod checkpoint_local;
 pub mod checkpoint_pending;
