@@ -375,6 +375,15 @@ describe('작업 복사본의 변경 목록(CheckpointStore.pendingTestChanges)'
     expect(entries).toEqual([{ status: 'D', path: 'src/AInTest.java' }]);
   });
 
+  it.each(['--skip-worktree', '--assume-unchanged'])('약한 내용을 git add한 시험 파일에 %s 표시를 걸고 작업 폴더만 되돌리면 확인하지 못함으로 던진다(#1632)', async (flag) => {
+    const store = await started();
+    await write('web/cart.test.ts', `${BODY}it.skip('weak', f);\n`);
+    await execFileAsync('git', ['-C', root, 'add', 'web/cart.test.ts']);
+    await execFileAsync('git', ['-C', root, 'update-index', flag, 'web/cart.test.ts']);
+    await write('web/cart.test.ts', BODY);
+    await expect(store.pendingTestChanges()).rejects.toThrow(/인덱스 표시/);
+  });
+
   it('git 읽기가 실패하면 던진다', async () => {
     const store = await started();
     await rm(path.join(root, '.git/HEAD'));

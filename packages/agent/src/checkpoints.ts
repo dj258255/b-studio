@@ -536,6 +536,9 @@ export class CheckpointStore {
     await this.#assertNoNestedRepos();
     // add는 저장소 설정에 따라 필터(프로그램)를 부를 수 있다. 커밋 앞과 같은 확인을 먼저 한다(이슈 #706)
     await this.#assertSafeLocalGit();
+    // 표시가 걸린 경로의 진짜 인덱스 항목이 HEAD와 다르면 체크포인트 커밋은 표시 때문에 작업 폴더를 다시 읽지 않고 스테이징된 내용을 담지만,
+    // 표시 없는 임시 인덱스는 작업 폴더만 읽어 놓친다(#1632). 작업 폴더 쪽 차이는 임시 인덱스가 직접 읽으므로 인덱스 쪽만 본다
+    await this.#assertNoHiddenIndexChanges({ indexOnly: true });
     const scratch = await mkdtemp(path.join(tmpdir(), 'b-studio-test-diff-'));
     try {
       // GIT_LITERAL_PATHSPECS: 경로가 `*`·`:(`로 시작해도 패턴으로 읽지 않는다
@@ -1345,7 +1348,7 @@ export class CheckpointStore {
    * 그래서 sparse-checkout으로 작업 폴더에서 빠진 skip-worktree 파일이 있는 저장소는 체크포인트·바뀐 파일 목록이 모두 "확인하지 못함"이 된다(ADR-236).
    * 이 검사와 커밋 사이의 시점 차이는 Rust 커밋이 add 뒤에 같은 검사를 다시 해 닫는다.
    */
-  async #assertNoHiddenIndexChanges(): Promise<void> {
+  async #assertNoHiddenIndexChanges({ indexOnly = false }: { indexOnly?: boolean } = {}): Promise<void> {
     const listing = await this.#git(['ls-files', '-v', '-z', ...(await this.#scope())]);
     // 태그: `H`는 보통, `S`는 skip-worktree, 소문자는 assume-unchanged(`s`는 둘 다). 그 밖의 태그(M·R·C·K·?)는 표시가 아니다
     const flagged: string[] = [];
@@ -1362,8 +1365,9 @@ export class CheckpointStore {
       const chunk = flagged.slice(index, index + 200);
       for (const file of (await this.#git(['diff-index', '--cached', '--name-only', '-z', 'HEAD', '--', ...chunk], { env: literal })).split('\0')) if (file !== '') hidden.add(file);
     }
+    // indexOnly: 작업 폴더 쪽 차이는 호출한 쪽이 표시 없는 임시 인덱스로 직접 읽는 경우(pendingTestChanges)에 쓴다
     const present: string[] = [];
-    for (const file of flagged) {
+    for (const file of indexOnly ? [] : flagged) {
       // lstat이 없다는 답(ENOENT·ENOTDIR)만 "없음"이다. 그 밖의 오류는 읽지 못한 것이므로 있는 것으로 두어 아래 비교가 던지게 한다
       const exists = await lstat(path.join(this.root, file)).then(() => true, (error: NodeJS.ErrnoException) => error.code !== 'ENOENT' && error.code !== 'ENOTDIR');
       if (exists) present.push(file);
