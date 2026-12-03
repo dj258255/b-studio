@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, chmod, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -335,6 +335,44 @@ describe('작업 복사본의 변경 목록(CheckpointStore.pendingTestChanges)'
     const entries = await store.pendingTestChanges();
     expect(entries).toEqual([{ status: 'A', path: 'gen/x.test.ts', added: ['a', "it.skip('x', f);"] }]);
     expect(review(entries)?.ok).toBe(false);
+  });
+
+  it('추적하던 시험 파일을 git rm --cached로 인덱스에서만 지우고 무시 목록에 넣으면 삭제로 읽고 약화 검사가 막는다(#1632)', async () => {
+    const store = await started();
+    await execFileAsync('git', ['-C', root, 'rm', '--cached', '--quiet', 'web/cart.test.ts']);
+    await appendFile(path.join(root, '.git/info/exclude'), 'web/cart.test.ts\n');
+    const entries = await store.pendingTestChanges();
+    expect(entries).toEqual([{ status: 'D', path: 'web/cart.test.ts' }]);
+    expect(review(entries)?.ok).toBe(false);
+  });
+
+  it('git rm --cached만 하고 무시하지 않으면 커밋이 다시 더하므로 바뀐 것이 없다(#1632)', async () => {
+    const store = await started();
+    await execFileAsync('git', ['-C', root, 'rm', '--cached', '--quiet', 'web/cart.test.ts']);
+    expect(await store.pendingTestChanges()).toEqual([]);
+  });
+
+  it('인덱스에서 지운 시험 파일이 폴더가 여러 개여도(200개 넘게) 모두 읽는다(#1632)', async () => {
+    const files: Record<string, string> = {};
+    for (let i = 0; i < 205; i++) files[`web/many/t${i}.test.ts`] = 'x\n';
+    const store = await started(files);
+    await execFileAsync('git', ['-C', root, 'rm', '--cached', '--quiet', '-r', 'web/many']);
+    await appendFile(path.join(root, '.git/info/exclude'), 'web/many/\n');
+    const entries = await store.pendingTestChanges();
+    expect(entries).toHaveLength(205);
+    expect(entries.every((entry) => entry.status === 'D')).toBe(true);
+  });
+
+  it('하위 폴더 프로젝트에서 폴더 밖의 스테이징된 삭제는 보지 않고, 폴더 안의 것은 읽는다(#1632)', async () => {
+    await write('api/src/AInTest.java', 'class A {}\n');
+    await write('other/KeepTest.java', 'class KeepTest {}\n');
+    await new CheckpointStore(root).init();
+    await execFileAsync('git', ['-C', root, 'config', 'b-studio.subdir', 'api']);
+    const store = new CheckpointStore(root);
+    await execFileAsync('git', ['-C', root, 'rm', '--cached', '--quiet', 'api/src/AInTest.java', 'other/KeepTest.java']);
+    await appendFile(path.join(root, '.git/info/exclude'), 'api/src/AInTest.java\nother/KeepTest.java\n');
+    const entries = await store.pendingTestChanges();
+    expect(entries).toEqual([{ status: 'D', path: 'src/AInTest.java' }]);
   });
 
   it('git 읽기가 실패하면 던진다', async () => {
