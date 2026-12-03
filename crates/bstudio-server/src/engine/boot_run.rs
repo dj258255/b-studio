@@ -141,6 +141,8 @@ pub struct LiveBoot {
     watchers: Watchers,
     /// 세션 터미널의 CLI 대화(`session.terminalConversation`: CLI 종류와 대화 id, ADR-279). 저장 파일에 실린다. 훅 처리기가 기억하고 저장 쓰기가 읽는다
     terminal_conversation: Mutex<Option<(String, String)>>,
+    /// 열린 터미널 실행(`session.run`)과 연 횟수(`session.runsStarted`, ADR-281). 어디에도 잇지 않았다
+    run_slot: super::terminal_run::RunSlot,
 }
 
 impl std::fmt::Debug for LiveBoot {
@@ -175,6 +177,7 @@ impl LiveBoot {
             baselines: Baselines::default(),
             watchers: Watchers::default(),
             terminal_conversation: Mutex::new(None),
+            run_slot: super::terminal_run::RunSlot::default(),
         }
     }
 
@@ -219,6 +222,11 @@ impl LiveBoot {
     /// 지금 기억하는 CLI 대화(CLI 종류, 대화 id)
     pub(super) fn terminal_conversation(&self) -> Option<(String, String)> {
         lock(&self.terminal_conversation).clone()
+    }
+
+    /// 열린 터미널 실행의 자리(`session.run`, ADR-281)
+    pub(super) fn run_slot(&self) -> &super::terminal_run::RunSlot {
+        &self.run_slot
     }
 
     /// 내릴 때 쓰는 샌드박스(ADR-266)

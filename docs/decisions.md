@@ -15861,3 +15861,71 @@ T2(다른 에이전트)가 훅 스크립트를 Rust로 옮기는 중이라 이 �
 ### 덧붙임: 커밋 보안 검토 지적 둘(#1608)
 - **저장소 설정 검사**: 네 읽기 모두 git을 부르기 전에 `assert_safe_local_git`을 먼저 부른다(처음에는 스테이징 지문만 했다). 위험한 `filter.*.clean`·`.git/info/attributes`가 있으면 목록·생성 파일·지문·스테이징 지문 모두 오류다. **Node의 같은 함수에는 이 검사가 없다**(트러블슈팅 474, 고치지 않음). 벡터의 `dangerous-*` 사례는 의도한 차이로 시험이 따로 본다.
 - **지문의 메모리**: 파일 전체를 읽던 것을 열어 둔 fd에서 64KiB 조각으로 읽어 sha256에 흘리는 `workspace_io::hash_project_file`로 바꿨다(링크를 따라가지 않음·읽는 중 바뀜은 오류 그대로, 트러블슈팅 475). 바이트 결과는 같고 벡터 31사례는 그대로다.
+
+## ADR-281 Rust 엔진이 터미널 실행 상태와 실행 열기(`beginTerminalRun`)를 모듈로 옮기되 어디에도 잇지 않고, 점유는 수명 코어의 한 잠금에서만 잡으며, 열린 실행은 준비가 끝난 뒤 붙인 다음 점유를 다시 확인하고, 실패·패닉·Future 버림은 보호자 하나가 되돌리며, 실험 경로는 아무것도 잡기 전에 Err로 닫는다
+
+상태: 채택(#1609, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 훅 앞쪽 조각 H2, 결정 E1~E6). 시험용 인자(`--engine rust`) 안이다. **어디에도 잇지 않았다**: 처리기에 꽂지 않았고 `stop_run`의 "터미널 실행" 빈 단계도 채우지 않았다(닫기·되돌리기는 턴 끝 조각 H6). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다
+관련: ADR-207(점유), ADR-210(열린 실행은 코어가 안다), ADR-211(점유를 먼저 잡고 그 표 아래서 준비), ADR-265(켜기 모듈), ADR-279(T6 훅 처리기)
+
+### 맥락
+- 요청 시작이 여는 터미널 실행(`TerminalRunState`·`ActiveRun`·`session.run`, `beginTerminalRun`의 순서)은 TS에만 있었다. 이 엔진에서 점유를 잡는 코드는 시험용 `begin_terminal_run_for_test`뿐이었다.
+- Node는 한 스레드라 "확인하고 잡기" 사이에 끼는 것이 없다. 이 엔진은 같은 세션의 훅이 진짜 동시에 온다.
+
+### 결정
+1. **모듈** `engine/terminal_run.rs`: `ActiveRun`·`TerminalRunState`·`RunSlot`(`session.run`·`runsStarted`, `LiveBoot`가 쥔다)과 `begin_terminal_run`. 효과는 trait이다: 세션에 묶인 동기 효과(점유 표, 스냅샷 거울, 이벤트, 환경 값)는 `RunHost`, 기다리는 효과(원격 가져오기 기다림, Git 맞추기, 읽기만 지문(H1), 감시 위반 읽기)는 `RunEffects`. 변경 전 기준(H4)은 모듈이 모르고, 실행마다 한 번·실패하면 버리는 자리(`ActiveRun::ensure_verification`)만 준다. 진짜 세션 표에 묶인 `EngineRunHost`와 `EngineApp::terminal_run_host(id)`가 있다(정체 감시·취소 닫기는 뒤 조각이라 아무것도 하지 않는다).
+2. **점유**: 확인과 잡기는 수명 코어(`SessionState::begin_terminal_run`)가 한 잠금 아래서 한다. 이 모듈은 둘로 나누지 않는다(`terminal_busy`는 읽기만 한다).
+3. **열린 실행은 준비가 끝난 뒤 붙인다**(준비 중에 온 다른 훅은 점유가 잡혀 있어 바쁨을 본다). 붙이는 순서는 **붙이기 → 점유 재확인(+세션이 표의 그 세션인지) → 이벤트**다. Node는 "재확인 → 붙이기"였고 사이에 기다림이 없어 안전했다. 여기서는 그 사이에 멈추기가 점유를 비울 수 있어 붙인 뒤에 본다. 잃었으면 떼고 "세션이 중지되어…"로 거절하며 이벤트는 내지 않는다. 붙이기부터 끝까지 `RunSlot` 잠금 하나 아래서 `await` 없이 한다(멈추기 쪽 H6가 같은 잠금으로 열린 실행을 가져가야 "붙기 전이라 못 봤는데 점유는 비었다"가 생기지 않는다). 잠금 순서: `RunSlot` → (수명 코어 | 세션 표).
+4. **실패·패닉·Future 버림**: 점유를 잡은 뒤의 모든 길은 `Rollback` 보호자 하나가 맡는다. `Drop`이 붙인 실행을 떼고 그 표로 점유를 풀고 거울을 맞춘다(패닉을 삼켜 이중 패닉을 막는다). 성공해서 열린 실행을 돌려줄 때만 푼다.
+5. **실험 경로는 아무것도 잡기 전에 `Err(Unsupported)`**(E3·E5): 내 폴더 방식(`saveLocalEdits`), `claude-code`가 아닌 백엔드, 컨테이너 방식, 쓰기 범위가 걸린 세션. 막는 쪽이라 모르는 값(백엔드가 비었음, 스냅샷을 못 읽음)은 거절한다.
+6. **변경 전 기준 자리**: `ensure_verification`은 한 시도를 모든 호출자가 기다려 같은 결과(오류 포함)를 받고, 실패(오류·패닉)한 시도는 버려 다음에 다시 만든다. 호출자가 모두 버려지면 아무것도 남지 않는다.
+7. **효과 하나하나의 Node 대응**
+
+| 순서 | Node(`sessions.ts`) | 이 모듈 |
+|---|---|---|
+| 0 | (없음) 실험 경로 | `check_eligibility`: `Err`, 잡기 전 |
+| 1 | 6917~6919 `claims.beginTerminalRun(id)`, 거절이면 `{busy}` | `SessionState::begin_terminal_run`, `Begun::Busy` |
+| 2 | 6925 `await session.relaying` | `RunEffects::relaying` |
+| 3 | 6927 `realignGitBeforeRun` | `RunEffects::realign_git` |
+| 4 | 6928~6929 `saveLocalEdits`(내 폴더만) | 열지 않음(0단계) |
+| 5 | 6930~6934 준비 실패 → `releaseTicket` 후 `{busy: "[b-studio] 스튜디오 밖에서…: 오류"}` | `Rollback` 풀기 + `Begun::Busy`(같은 글) |
+| 6 | 6937~6938 `terminalStallMs`·`terminalStallNudgeMax`(오타면 던짐) | `terminal_stall_ms`·`terminal_stall_nudge_max`, `RunError::Failed` |
+| 7 | 6944 `takesCheckChanges` | 같은 Rust 판정 |
+| 8 | 6945~6970 `TerminalRunState`, 읽기만이면 `pendingFingerprint` 한 번 기다림 | `TerminalRunState`, `RunEffects::pending_fingerprint`(실패는 `Failed`) |
+| 9 | 6980 `liveWatchViolation` 기다림 | `RunEffects::live_watch_violation` |
+| 10 | 6982 `claims.holds(ticket)` 아니면 `{busy: "…중지되어…"}` | 붙인 **뒤** 재확인(결정 3) |
+| 11 | 6993 `session.run = run` | `RunSlot` 붙이기(재확인 앞) |
+| 12 | 6994~7000 위반이면 `terminal.violation`+`warning` 이벤트 | 같다 |
+| 13 | 7003 허용 지우기, `runsStarted++`, `mirrorBusy` | `clear_allow_check_changes_next`, `RunSlot::started`, `mirror_busy` |
+| 14 | 7007 `run_started`(`type·runId·request·by·via·at·backend·taskKind`) | 같은 키 순서 |
+| 15 | 7019 `startTerminalStallWatch` | `RunHost::start_stall_watch`(`EngineRunHost`는 아무것도 안 함, E6) |
+| 16 | 7022 취소 신호 듣개(닫기) | `RunHost::watch_cancel`(`EngineRunHost`는 아무것도 안 함, H6) |
+| 17 | 7026 catch: `session.run` 떼고 `releaseTicket`, 다시 던짐 | `Rollback`(오류·패닉·버림 모두) |
+
+   `openTerminalRun`·`terminalBusy`·`noteTerminalBusy`·`closeHumanPrompt`(실행 쪽)·`noteTerminalActivity`(실행 쪽)·`releaseTicket`도 같은 모양으로 옮겼다. 사람을 기다림 표시(스냅샷)를 지우는 일은 옮기지 않았다.
+
+### Node와 다르게 한 점
+1. 점유 재확인을 붙인 **뒤**에 한다(결정 3).
+2. Future(Promise)가 버려지면 Node는 끝까지 돌지만 여기서는 **되돌린다**. 끝까지 돌릴지(`tokio::spawn`)는 이 함수를 부르는 처리기(H3)가 정한다.
+3. 실험 경로는 `Err`다(Node는 연다). 실험 경로만을 위한 수정·확인은 하지 않았다.
+4. `via: 'server'`(Fleet이 여는 실행)와 `local_edits_saved` 이벤트는 옮기지 않았다.
+5. 세션이 표에서 지워졌거나 바뀌었는지(`still_current`)도 본다(Node는 `session` 객체가 곧 그 세션이다).
+
+### 이 Future가 버려지면·패닉하면·종료 신호가 오면
+| 상황 | 무엇이 남나 | 확인 |
+|---|---|---|
+| 열기 Future가 준비·감시 위반 읽기에서 버려짐 | 없다(점유 풀림, 거울 거짓, 붙은 실행 없음, 이벤트 없음) | 시험 |
+| 효과가 패닉 | 같다. 붙인 뒤 잠금을 쥔 채 이벤트를 내다 패닉해도 붙은 실행을 뗀다. 오염된 잠금도 다음 열기를 막지 않는다 | 시험 |
+| 기다리는 사이 멈추기가 점유를 비움 | 붙이지 않거나 붙인 것을 뗀다. 이벤트 없음 | 시험(두 자리) |
+| 변경 전 기준을 만들다 패닉·버려짐 | 없다. 다음 호출이 다시 만든다 | 시험 |
+| 서버 종료 신호 | 열린 실행은 `run_finished` 없이 끝난다(이 모듈은 닫는 길이 없다). 닫기는 H6 | 코드, 확인하지 않음 |
+
+### 확인한 것
+- 가짜 호스트·효과로 단계 순서(읽기만·허용 가져감·위반 경고 갈래), 점유 하나(16개 훅 × 30번 동시), 준비 실패 글, 던지는 자리, 패닉·Future 버림·점유 잃음, 실험 경로 아홉 갈래, 환경 값 표, 변경 전 기준 자리를 본다.
+- 진짜 세션 표(가짜 docker): 스냅샷 `running` 거울과 이벤트 통로, `run_started` 이벤트를 Node가 낸 기준 사진(`terminal-pass-checkpoint`·`terminal-read-only-denies-writes`)과 값으로 견줌.
+- 변이 확인은 PR 본문에 있다.
+
+### 남은 한계
+- 단계 순서는 Node를 돌려 견주지 않고 코드를 읽어 적었다(`beginTerminalRun`은 세션 객체 전체가 있어야 불린다). 경고(`warning`) 이벤트의 Node 출력은 사진에 없어 견주지 못했다.
+- 정체 감시·취소 닫기·닫기(`abandonTerminalRun`)·활동 기록·쓰다 만 글은 옮기지 않았다(E6, H6).
+- 진짜 claude·docker로 돌려 보지 않았다.
+- 엔진에 묶인 호스트(`EngineRunHost`)는 쓰기 범위(`scope_bound`)를 늘 거짓으로 둔다. Node에서 쓰기 범위는 카드 실행이 세션에 거는 `terminalTaskContext`에서 오는데, 이 엔진에는 그것을 거는 라우트가 없어(카드·작업 분해는 501) 참이 될 수 없다. **카드 실행을 옮기는 조각은 이 값을 그 맥락에서 채워야 한다**: 채우지 않으면 범위 검사 없이 실행이 열린다(리뷰에서 찾음).
