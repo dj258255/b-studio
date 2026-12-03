@@ -16101,3 +16101,36 @@ T2(다른 에이전트)가 훅 스크립트를 Rust로 옮기는 중이라 이 �
 - 진짜 도커로 돌려 보지 않았다(가짜 도커만). TS `ensureInfra`와의 차등 벡터는 만들지 않았다: Node는 빠지면 올리는 쪽이라 비교 값이 다르고, 읽는 부분(`missing_services`)은 기존 차등 벡터가 이미 덮는다. 새 `check_services`는 그 함수와 읽는 방식이 같고 종료 코드·해석 실패를 오류로 가르는 것만 다르다.
 - 작업 복사본에서 다시 읽은 프로젝트로 계약 선언을 한 번 더 보는 자리(`prepare_evaluation_assets`)는 시험하지 못했다: 원본과 복사본의 프로젝트가 달라지는 입력을 만들 수 없었다(변이로 지워도 시험이 실패하지 않는다).
 - 계약 거절로 지금까지 `--engine rust`로 만들어지던 계약 선언 프로젝트가 501이 된다. 그것을 만들던 기존 시험은 없었다(`contract`를 쓰는 기존 Rust 시험은 읽기 단계 벡터뿐이고 만들기 길을 지나지 않는다).
+
+## ADR-286 Rust 엔진이 검증 게이트의 상태 필드·접근자·만들기를 모듈로 옮기되 어디에도 잇지 않고, 계약을 선언한 서비스나 평가 자산 선언이 있는 프로젝트와 모르는 모양의 프로젝트는 기준을 잡지 않고 만들기를 거절하며, 닫는 사례는 작업 공간에 아무것도 남기지 않는다
+
+상태: 채택(#1618, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 훅 앞쪽 조각 H4d, 결정 E1·F1·F4). **어디에도 잇지 않았다**(동작은 바뀌지 않는다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 CLI·docker로 돌리지 않았다)
+관련: ADR-283(작업 공간 상태), ADR-195 4f(게이트 순서·판정이 이미 Rust), ADR-175(평가 자산), ADR-164(확인 선언 변경 허용), 트러블슈팅 510~513
+
+### 맥락
+- 터미널 길의 쓰기 직전 훅(H5)과 턴 끝(H6)은 `VerificationGate`의 상태(시도 수·플랫폼 실패·보고서·통과 단계 등)와 만들 때 잡은 기준(요구사항 문서 고정·보호 경로 감시·계약 기준·평가 자산 지문)을 읽는다. `check()`의 순서·판정은 이미 Rust(`gate_check.rs` 등)이지만 상태는 TS 객체가 들고 `setState` 콜백으로 받았다. `--engine rust`에서는 Rust가 이 객체를 소유해야 한다(E1). 이 조각은 상태 필드·접근자·`create`만 옮긴다. `check()`와 콜백 구현은 H6, 바깥 추적기(`outsideChanges`)는 만들지 않는다(터미널 길은 게이트에 주지 않고 조립 H4e가 따로 만든다).
+- 사용자 결정 F1: 계약(`contract`)을 선언한 서비스는 `--engine rust`에서 세션을 만들 때 거절한다(H4c가 만들기 거름에 넣는다). 그래서 `captureBaselines`의 계약 가져오기(엔드포인트 읽기·HTTP)는 옮기지 않았다. F4: 확인 선언 변경 허용(`allowCheckChanges`)은 받는다.
+
+### 결정
+1. **모듈**: `bstudio-io/src/gate_state.rs`(새 파일). `Gate::create(GateOptions)`, 접근자(`workspace`·`options`·`attempts`·`max_attempts`·`can_retry`·`verified`·`platform_failure`·`last_outcome`·`baselines`·`evaluation_assets`·`evaluation_asset_baseline`·`snapshot`)와 H6의 `setState` 콜백이 쓸 `pub(crate) fn with_state`. 상태(`GateState`)는 TS 필드 전부(시도 수·상한·플랫폼 실패·보고서·검사 목록·통과/건너뛴 단계·`verified`·`lastOutcome`·턴 상한 통과·`verifiedVersion`·실패 서비스·화면 확인 맵 넷·`project`·`unadoptedChange`)다. TS의 `Set`은 넣은 순서를 지키는 목록이다. 기준·평가 자산·옵션은 읽기 전용이라 상태 잠금 밖에 둔다(TS `readonly`).
+2. **`create`의 순서는 gate.ts와 같다**: 요구사항 문서 스냅샷 → `watch_protected_paths(protected_paths_for(workflow))` → 기준 잡기(`verify_io::run("captureBaselines")`)와 평가 자산 지문(`gate_assets::fingerprint`)을 동시에. 새 판정 함수를 만들지 않았다. 하나라도 `Err`면 게이트를 만들지 않는다. 동시에 도는 둘은 상태를 쓰지 않아(기준은 값으로 돌려주고 지문은 읽기만 한다) 하나가 실패해 다른 하나가 버려져도 반쯤 쓴 것이 남지 않는다. TS `Promise.all`도 먼저 거절된 것을 올리고 나머지 결과를 버린다.
+3. **계약을 선언한 서비스가 있으면 `Err(Contract)`**(F1). 판정 조건은 TS `captureBaselines`가 기준을 잡는 조건 그대로다: `managed` 항목의 `contract`가 JS 진릿값으로 참이고 그 서비스가 `offServices`에 없다. 시험이 진짜 TS가 샌드박스 `endpoint`를 부른 사례와 하나씩 견준다(12사례 부름, 선언이 `false`·`0`·`""`·`null`이거나 꺼 둔 서비스면 부르지 않음). 기준을 잡는 `verify_io` 입구도 그대로 부르되 콜백을 응답하지 않는 것으로 준다: 위 판정이 놓쳐서 가져오기 요청이 나가면 통과가 아니라 `Err(Baseline)`이다(이중 방어, 단위 시험이 이 줄만 따로 본다).
+4. **평가 자산 선언이 있으면 `Err(EvaluationAssets)`**. 고른 근거: (a) 지문 자체는 Node와 같은 `gate_assets::fingerprint`라 `create` 하나만 보면 Node와 같은 결과를 낼 수 있지만, (b) 이 엔진에는 지문의 앞뒤 단계가 없다. Node 터미널 길은 만들기 전에 `syncEvaluationAssetsFromCheckpoint`로 체크포인트 판에 복사본을 맞추고(Rust에는 맞추는 호출이 없다) 컨테이너에는 읽기 전용으로 붙인다. 맞추지 않은 복사본의 지문을 "실행 시작 때 내용"으로 고정하면 Node와 다른 기준으로 통과를 정하게 된다. (c) 만들기 거름(`screen_project`)이 같은 선언을 이미 닫는다. 프로젝트 값이 나중에 갈아 끼워져 거름을 비켜 가도 여기서 다시 닫는다. 그래서 지문 함수는 항상 빈 목록으로 돌고 `evaluation_assets()`는 언제나 비어 있다. 풀려면 맞추기 호출과 읽기 전용 마운트를 먼저 옮긴다.
+5. **모르는 모양의 프로젝트는 `Err(Project)`**: `root`가 글자가 아님, `spec`이 객체가 아님, `workflow`·`managed`·`managed` 항목·`protectedPaths`·`evaluationAssets`·`offServices`의 모양이 어긋남. 특히 열린 쪽으로 틀리는 자리를 닫는다: 보호 경로 목록의 모양을 못 읽어 빈 목록으로 접으면 `watch_protected_paths`가 아무것도 고정하지 않는다. `offServices`는 `Set`을 JSON으로 만든 `{}`가 오면 "목록이 아님"으로 닫는다(꺼 둔 서비스를 놓치면 계약 판정이 넓어지는 쪽이라 막는 쪽이지만, 모르는 모양을 값으로 읽지 않는다).
+6. **닫는 사례는 작업 공간에 아무것도 남기지 않는다**: 모양 검사와 계약·평가 자산 거절을 요구사항 문서 고정과 보호 경로 감시보다 먼저 한다. Node는 던질 때 이미 고정·감시가 걸린 작업 공간을 호출자가 버린다. Rust는 호출자가 같은 작업 공간으로 다시 만들어도 이전 시도의 고정·감시가 남지 않는다(조사 6.1 "시도마다 새 객체"의 안전망).
+7. **`allow_check_changes`(F4)는 `create`에서 아무것도 바꾸지 않는다.** TS도 `#reviewDeclaredChecks`·`#testChanges`가 `check()` 안에서만 읽는다. 옵션으로 받아 H6이 읽게 둔다(`light`·`recheck`·`allow_breaking`도 같다). `platformRetryDelayMs`·샌드박스·이벤트·취소·가져오기·화면 확인 러너는 호스트(H6)의 몫이라 옵션에 두지 않았다.
+8. **보호 경로 감시가 `create` 뒤에 실제로 걸린다**: 차등 벡터가 `create` 뒤 `pin_before_write`가 보호 경로는 고정하고(디렉터리·`./docs/`·파일·`.github/workflows` 규칙) 일반 파일은 고정하지 않는 것을 TS와 같게 확인한다.
+9. **Node와 일부러 다른 것**: 3·4·5. 그 밖에는 차등 벡터가 같다고 확인한 갈래가 Node와 같다.
+
+### 확인한 것
+- 진짜 TS `VerificationGate.create`를 가짜 샌드박스(`endpoint`를 부른 순서를 적고 가져오기는 가짜)로 부른 벡터 39사례(`crates/bstudio-io/tests/vectors/gen-gate-state-vectors.ts`, `tests/gate_state_vectors.rs`). TS가 성공해 Rust도 성공해야 하는 22사례(61단계)는 만든 직후의 공개 필드(`attempts`·`platformFailure`·`report`·`checks`·`passedStages`·`skippedStages`·`verified`·`lastOutcome`·`passedAtTurnLimit`·재시도 가능 여부)와 만든 뒤 작업 공간 단계(보호 경로 고정·되돌림 인정·이미 바뀐 파일 고정 안 함·요구사항 문서 고정)가 같다. Rust가 일부러 닫는 17사례(계약 12·평가 자산 4·TS가 던진 잘못된 모양 1)는 `Err`의 갈래가 맞고 작업 공간이 그대로인지 본다. 닫는 갈래가 Node의 기준 잡기와 같은 조건인지는 "TS가 `endpoint`를 불렀다"에서 나온 `closedBy`로 견준다.
+- Rust만의 시험: 모르는 모양 19가지(모두 `Err(Project)`이고 작업 공간이 그대로), 계약·평가 자산 4가지(거절 갈래와 작업 공간이 그대로), 처음 값과 접근자, `with_state`가 쓴 값을 접근자가 봄, 게이트를 버리면 작업 공간 참조가 돌아옴(순환 없음), 요구사항 문서가 링크여도 만들기는 성공, 가져오기 줄이 통과가 아니라 `Err(Baseline)`.
+- 변이(파일 복사본으로 되돌렸다, `git stash`를 쓰지 않았다) 20개 가운데 17개를 시험이 잡았다: 요구사항 고정 제거·보호 경로 감시 제거·꺼 둔 서비스를 계약 판정에서 안 뺌·계약 판정을 진릿값 대신 존재로·계약 거절 제거·평가 자산 거절 제거·재시도 상한 0·목록 모양 느슨 둘·`offServices`·`managed`·`spec`·`workflow` 모양 느슨·`can_retry` 부등호·거절을 작업 공간 변경 뒤로 둘·기준 잡기 응답 검사 둘 다 느슨. 살아남은 셋은 트러블슈팅 513에 적었다(응답 검사 둘은 각각 지워도 다른 하나가 막는 중복, 지문 건너뛰기는 선언이 있으면 이미 닫혀 같은 동작).
+- 벡터에 기계에 달린 값을 넣지 않았다: 임시 경로·시각·inode 없음(생성기가 임시 경로가 들어갔는지 검사한다), 대소문자만 다른 이름과 NFC/NFD가 섞인 이름 없음.
+
+### 남은 한계·돌리지 않은 검증
+- 어디에도 잇지 않았다. `check()`와 `setState` 콜백(H6), 조립(H4e), 만들기 거름의 계약 거절(H4c)은 이 조각에 없다. `with_state`는 단위 시험만 부른다.
+- 계약 기준을 잡는 길(엔드포인트 읽기·HTTP 가져오기)과 평가 자산 맞추기·읽기 전용 마운트는 옮기지 않았다(F1·결정 4). 두 선언이 있는 프로젝트는 `--engine rust`에서 쓰지 못한다. 선언 판정이 놓치는 입력은 Node와 같은 조건(진릿값)이라 없다고 읽었지만, 실제 `studio.yaml`을 읽어 만든 프로젝트 값으로는 확인하지 않았다(JSON으로 만든 프로젝트 값만 썼다).
+- Node에서 계약 가져오기가 실패하면 그 서비스는 기준 없이 계속된다(`attempt`가 오류를 값으로 삼킨다). 그때 계약 비교가 통과 쪽인지 막는 쪽인지는 읽지 않았다. 이 엔진은 그 입력을 아예 닫으므로 영향이 없다.
+- 오래 걸리는 평가 자산 지문을 `create`가 기다리는 동안 호출자가 Future를 버리면 지문은 멈춘다(읽기만이라 남는 것이 없다). 실제 시간은 재지 않았다.
+- 실험 경로(다른 러너 다섯 개, 컨테이너·내 폴더 방식)는 확인하지 않았다. Windows는 확인하지 않았다.
