@@ -41,7 +41,7 @@ use crate::workspace_io::{hash_project_file, lstat_project_file, readlink_projec
 type Res<T> = Result<T, Fail>;
 
 /// `hash-object`·`add`에 한 번에 넘기는 경로 수(인자 길이 상한을 넘지 않게). Node와 같다
-const CHUNK: usize = 200;
+pub(crate) const CHUNK: usize = 200;
 /// 숨은 인덱스 확인이 만드는 임시 폴더의 이름 머리. Node와 같다
 const SCRATCH_PREFIX: &str = "b-studio-index-flag-";
 
@@ -49,7 +49,7 @@ macro_rules! g {
     ($($arg:expr),* $(,)?) => { vec![$(String::from($arg)),*] };
 }
 
-fn cat(parts: Vec<Vec<String>>) -> Vec<String> {
+pub(crate) fn cat(parts: Vec<Vec<String>>) -> Vec<String> {
     parts.into_iter().flatten().collect()
 }
 
@@ -58,12 +58,12 @@ fn fail<T>(message: impl Into<String>) -> Res<T> {
 }
 
 /// git이 낸 글자(인코딩한 꼴)를 이름으로 되돌린다
-fn dec(text: &str) -> String {
+pub(crate) fn dec(text: &str) -> String {
     js::well_formed_from_encoded(text)
 }
 
 /// 이름을 git 인자로 넘기는 꼴로 만든다(`Repo::git`이 인자를 되돌려 쓴다)
-fn enc(text: &str) -> String {
+pub(crate) fn enc(text: &str) -> String {
     cg::encode_reserved(text)
 }
 
@@ -105,7 +105,7 @@ pub async fn pending_excluded_files(repo: &mut Repo) -> Res<Vec<String>> {
     }
 }
 
-async fn assert_no_nested_repos(repo: &mut Repo) -> Res<()> {
+pub(crate) async fn assert_no_nested_repos(repo: &mut Repo) -> Res<()> {
     match crate::checkpoint_local::dispatch(repo, "assertNoNestedRepos", &json!({})).await {
         Some(result) => result.map(|_| ()),
         None => fail("중첩 저장소 확인 경로를 찾지 못했습니다"),
@@ -232,11 +232,8 @@ fn pair_blob_ids(chunk: &[&String], output: &str) -> Res<Vec<(String, String)>> 
 
 // ── 숨은 인덱스 확인 ─────────────────────────────────────────────────────
 
-/// 진짜 인덱스에 `skip-worktree`·`assume-unchanged` 표시가 걸린 경로의 변경이 있으면 던진다(옛 `#assertNoHiddenIndexChanges`, 이슈 #1444, ADR-236). 막는 검사다(거부 목록): 확인하지 못하면 통과가 아니다.
-/// 표시가 걸린 경로는 `git status`·`git add -A`가 작업 폴더를 읽지 않아, 표시를 건 뒤 고치거나 지운 파일을 바뀐 파일 목록과 체크포인트가 함께 놓친다.
-/// 표시가 걸린 경로마다 (a) 진짜 인덱스 항목이 HEAD와 같아야 하고(`diff-index --cached`), (b) 작업 폴더가 HEAD와 같아야 한다(HEAD에서 새로 만든 임시 인덱스에 `add -A` 해 `diff --cached`).
-/// 진짜 인덱스·작업 트리는 건드리지 않는다. 새 객체는 임시 폴더에만 쓴다(`GIT_OBJECT_DIRECTORY`). sparse-checkout의 예외는 두지 않는다
-async fn assert_no_hidden_index_changes(repo: &mut Repo) -> Res<()> {
+/// 인덱스에 `skip-worktree`·`assume-unchanged` 표시가 걸린 경로(프로젝트 범위). 이름을 읽지 못하면 오류다
+pub(crate) async fn flagged_paths(repo: &mut Repo) -> Res<Vec<String>> {
     let scope = repo.scope().await;
     let listing = dec(&repo.git(cat(vec![g!["ls-files", "-v", "-z"], scope])).await?);
     // 태그: `H`는 보통, `S`는 skip-worktree, 소문자는 assume-unchanged(`s`는 둘 다). 그 밖의 태그(M·R·C·K·?)는 표시가 아니다
@@ -255,9 +252,11 @@ async fn assert_no_hidden_index_changes(repo: &mut Repo) -> Res<()> {
             flagged.push(file);
         }
     }
-    if flagged.is_empty() {
-        return Ok(());
-    }
+    Ok(flagged)
+}
+
+/// 표시가 걸린 경로 가운데 진짜 인덱스의 항목이 HEAD와 다른 것(`diff-index --cached`). 진짜 커밋의 `add -A`는 표시가 걸린 경로를 읽지 않아 이 스테이징된 내용을 그대로 담는다
+pub(crate) async fn flagged_index_changed(repo: &Repo, flagged: &[String]) -> Res<HashSet<String>> {
     let mut hidden: HashSet<String> = HashSet::new();
     // 경로를 패턴으로 읽지 않는다
     let literal = [("GIT_LITERAL_PATHSPECS", "1")];
@@ -266,6 +265,36 @@ async fn assert_no_hidden_index_changes(repo: &mut Repo) -> Res<()> {
         let changed = repo.run_git_env(cat(vec![g!["diff-index", "--cached", "--name-only", "-z", "HEAD", "--"], paths]), &literal).await?;
         hidden.extend(dec(&changed).split('\0').filter(|file| !file.is_empty()).map(str::to_owned));
     }
+    Ok(hidden)
+}
+
+/// 시험 변경 읽기용: 표시가 걸린 경로의 진짜 인덱스 항목이 HEAD와 같아야 한다(작업 폴더 쪽은 임시 인덱스가 표시 없이 다시 읽는다). 다르면 진짜 커밋이 담을 내용을 읽지 못하므로 오류다
+pub(crate) async fn assert_flagged_index_matches_head(repo: &mut Repo) -> Res<()> {
+    let flagged = flagged_paths(repo).await?;
+    if flagged.is_empty() {
+        return Ok(());
+    }
+    let changed = flagged_index_changed(repo, &flagged).await?;
+    if changed.is_empty() {
+        return Ok(());
+    }
+    let shown = sort_utf16(changed.iter().cloned().collect()).into_iter().take(5).collect::<Vec<_>>().join(", ");
+    fail(format!(
+        "인덱스 표시(skip-worktree·assume-unchanged)가 걸린 파일에 스테이징된 변경이 있어 체크포인트가 담을 내용을 끝까지 확인하지 못합니다({shown}{}). 표시를 지운 뒤 다시 시도하세요: git update-index --no-skip-worktree --no-assume-unchanged -- <파일>",
+        if changed.len() > 5 { " 등" } else { "" }
+    ))
+}
+
+/// 진짜 인덱스에 `skip-worktree`·`assume-unchanged` 표시가 걸린 경로의 변경이 있으면 던진다(옛 `#assertNoHiddenIndexChanges`, 이슈 #1444, ADR-236). 막는 검사다(거부 목록): 확인하지 못하면 통과가 아니다.
+/// 표시가 걸린 경로는 `git status`·`git add -A`가 작업 폴더를 읽지 않아, 표시를 건 뒤 고치거나 지운 파일을 바뀐 파일 목록과 체크포인트가 함께 놓친다.
+/// 표시가 걸린 경로마다 (a) 진짜 인덱스 항목이 HEAD와 같아야 하고(`diff-index --cached`), (b) 작업 폴더가 HEAD와 같아야 한다(HEAD에서 새로 만든 임시 인덱스에 `add -A` 해 `diff --cached`).
+/// 진짜 인덱스·작업 트리는 건드리지 않는다. 새 객체는 임시 폴더에만 쓴다(`GIT_OBJECT_DIRECTORY`). sparse-checkout의 예외는 두지 않는다
+pub(crate) async fn assert_no_hidden_index_changes(repo: &mut Repo) -> Res<()> {
+    let flagged = flagged_paths(repo).await?;
+    if flagged.is_empty() {
+        return Ok(());
+    }
+    let mut hidden = flagged_index_changed(repo, &flagged).await?;
     let mut present: Vec<String> = Vec::new();
     for file in &flagged {
         // `lstat`이 없다는 답(ENOENT·ENOTDIR)만 "없음"이다. 그 밖의 오류는 읽지 못한 것이므로 있는 것으로 두어 아래 비교가 던지게 한다
@@ -306,7 +335,7 @@ async fn assert_no_hidden_index_changes(repo: &mut Repo) -> Res<()> {
     ))
 }
 
-fn is_missing_error(error: &std::io::Error) -> bool {
+pub(crate) fn is_missing_error(error: &std::io::Error) -> bool {
     #[cfg(unix)]
     {
         matches!(error.raw_os_error(), Some(code) if code == libc::ENOENT || code == libc::ENOTDIR)
@@ -318,16 +347,21 @@ fn is_missing_error(error: &std::io::Error) -> bool {
 }
 
 /// 임시 폴더. 만들 때 이미 있으면 다른 이름으로 다시 하고(`create_dir`), 놓으면(오류·취소·패닉 포함) 지운다
-struct Scratch {
-    path: PathBuf,
+pub(crate) struct Scratch {
+    pub(crate) path: PathBuf,
 }
 
 impl Scratch {
     fn make() -> std::io::Result<Self> {
+        Self::make_with(SCRATCH_PREFIX)
+    }
+
+    /// 이름 머리를 정해 만든다(`pending_test_changes`는 Node와 같은 `b-studio-test-diff-`를 쓴다)
+    pub(crate) fn make_with(prefix: &str) -> std::io::Result<Self> {
         static COUNTER: AtomicU64 = AtomicU64::new(0);
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         for _ in 0..100 {
-            let path = std::env::temp_dir().join(format!("{SCRATCH_PREFIX}{}-{nanos:x}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed)));
+            let path = std::env::temp_dir().join(format!("{prefix}{}-{nanos:x}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed)));
             match std::fs::create_dir(&path) {
                 Ok(()) => return Ok(Self { path }),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
