@@ -536,6 +536,9 @@ export class CheckpointStore {
     await this.#assertNoNestedRepos();
     // add는 저장소 설정에 따라 필터(프로그램)를 부를 수 있다. 커밋 앞과 같은 확인을 먼저 한다(이슈 #706)
     await this.#assertSafeLocalGit();
+    // 표시가 걸린 경로의 진짜 인덱스 항목이 HEAD와 다르면 체크포인트 커밋은 표시 때문에 작업 폴더를 다시 읽지 않고 스테이징된 내용을 담지만,
+    // 표시 없는 임시 인덱스는 작업 폴더만 읽어 놓친다(#1632). 작업 폴더 쪽 차이는 임시 인덱스가 직접 읽으므로 인덱스 쪽만 본다
+    await this.#assertNoHiddenIndexChanges({ indexOnly: true });
     const scratch = await mkdtemp(path.join(tmpdir(), 'b-studio-test-diff-'));
     try {
       // GIT_LITERAL_PATHSPECS: 경로가 `*`·`:(`로 시작해도 패턴으로 읽지 않는다
@@ -550,6 +553,15 @@ export class CheckpointStore {
       // 옛 stat 캐시(같은 크기·시각으로 되돌린 파일)가 있어, 복사하면 `add -A`가 그 파일을 읽지 않고 시험 파일의 삭제·건너뛰기를 놓친다.
       // 새 인덱스에는 표시도 캐시도 없어 추적하는 파일을 모두 내용으로 다시 읽는다(큰 저장소에서는 그만큼 느리다)
       await this.#git(['read-tree', 'HEAD'], { env });
+      // 진짜 인덱스에 스테이징된 삭제(`git rm --cached`)도 옮긴다. 그 경로가 무시 대상이면 체크포인트 커밋(진짜 인덱스 + `add -A`)은 다시 더하지 못해 커밋에서 빠지는데,
+      // HEAD에서 만든 임시 인덱스는 그 경로를 바뀐 것 없음으로 보아 시험 파일의 삭제를 놓친다(#1632). 무시 대상이 아니면 아래 `add -A`가 다시 더하므로 커밋과 같은 결과다.
+      // 목록을 읽지 못하면 던진다(개수 상한 없이 200개씩 나눠 지운다)
+      const stagedDeleted = (await this.#git(['diff', '--cached', '--no-renames', '--name-only', '-z', '--diff-filter=D', 'HEAD', ...(await this.#scope())]))
+        .split('\0')
+        .filter((file) => file !== '');
+      for (let index = 0; index < stagedDeleted.length; index += 200) {
+        await this.#git(['rm', '--cached', '--quiet', '--ignore-unmatch', '--', ...stagedDeleted.slice(index, index + 200)], { env });
+      }
       // 체크포인트 커밋은 진짜 인덱스를 쓴다. 진짜 인덱스에는 있고 HEAD에는 없는 경로(`git add -f`로 올린 무시 대상 파일 등)는 `add -A`가 다시 만들지 못하므로
       // (게이트와 커밋이 다른 집합을 보게 된다) 그 경로만 강제로 더한다. 표시·stat 캐시는 가져오지 않는다(내용은 작업 트리에서 다시 읽는다).
       // `--no-renames`: 이름 바꾸기를 찾으면(diff.renames) 지운 시험 파일과 비슷한 새 파일이 `A`가 아니라 `R`로 잡혀 이 목록에서 빠진다.
@@ -1336,7 +1348,7 @@ export class CheckpointStore {
    * 그래서 sparse-checkout으로 작업 폴더에서 빠진 skip-worktree 파일이 있는 저장소는 체크포인트·바뀐 파일 목록이 모두 "확인하지 못함"이 된다(ADR-236).
    * 이 검사와 커밋 사이의 시점 차이는 Rust 커밋이 add 뒤에 같은 검사를 다시 해 닫는다.
    */
-  async #assertNoHiddenIndexChanges(): Promise<void> {
+  async #assertNoHiddenIndexChanges({ indexOnly = false }: { indexOnly?: boolean } = {}): Promise<void> {
     const listing = await this.#git(['ls-files', '-v', '-z', ...(await this.#scope())]);
     // 태그: `H`는 보통, `S`는 skip-worktree, 소문자는 assume-unchanged(`s`는 둘 다). 그 밖의 태그(M·R·C·K·?)는 표시가 아니다
     const flagged: string[] = [];
@@ -1353,8 +1365,9 @@ export class CheckpointStore {
       const chunk = flagged.slice(index, index + 200);
       for (const file of (await this.#git(['diff-index', '--cached', '--name-only', '-z', 'HEAD', '--', ...chunk], { env: literal })).split('\0')) if (file !== '') hidden.add(file);
     }
+    // indexOnly: 작업 폴더 쪽 차이는 호출한 쪽이 표시 없는 임시 인덱스로 직접 읽는 경우(pendingTestChanges)에 쓴다
     const present: string[] = [];
-    for (const file of flagged) {
+    for (const file of indexOnly ? [] : flagged) {
       // lstat이 없다는 답(ENOENT·ENOTDIR)만 "없음"이다. 그 밖의 오류는 읽지 못한 것이므로 있는 것으로 두어 아래 비교가 던지게 한다
       const exists = await lstat(path.join(this.root, file)).then(() => true, (error: NodeJS.ErrnoException) => error.code !== 'ENOENT' && error.code !== 'ENOTDIR');
       if (exists) present.push(file);
