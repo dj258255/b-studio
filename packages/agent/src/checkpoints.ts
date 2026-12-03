@@ -552,12 +552,15 @@ export class CheckpointStore {
       await this.#git(['read-tree', 'HEAD'], { env });
       // 체크포인트 커밋은 진짜 인덱스를 쓴다. 진짜 인덱스에는 있고 HEAD에는 없는 경로(`git add -f`로 올린 무시 대상 파일 등)는 `add -A`가 다시 만들지 못하므로
       // (게이트와 커밋이 다른 집합을 보게 된다) 그 경로만 강제로 더한다. 표시·stat 캐시는 가져오지 않는다(내용은 작업 트리에서 다시 읽는다).
+      // `--no-renames`: 이름 바꾸기를 찾으면(diff.renames) 지운 시험 파일과 비슷한 새 파일이 `A`가 아니라 `R`로 잡혀 이 목록에서 빠진다.
+      // 그러면 임시 인덱스에 더해지지 않아 검사는 그 파일을 못 읽는데, 체크포인트 커밋(진짜 인덱스)에는 들어간다(#1630)
       // 목록을 읽지 못하면 던진다. 작업 트리에서 지워진 것은 바뀐 것이 없으므로 건너뛴다(없는 경로에 add -f는 실패한다)
-      const stagedOnly = (await this.#git(['diff', '--cached', '--name-only', '-z', '--diff-filter=A', 'HEAD', ...(await this.#scope())]))
+      const stagedOnly = (await this.#git(['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD', ...(await this.#scope())]))
         .split('\0')
         .filter((file) => file !== '');
       const present: string[] = [];
-      for (const file of stagedOnly) if (await lstat(path.join(this.root, file)).then(() => true, () => false)) present.push(file);
+      // lstat이 없다는 답(ENOENT·ENOTDIR)만 "없음"이다. 그 밖의 오류(권한 등)는 읽지 못한 것이므로 던진다(#1630)
+      for (const file of stagedOnly) if (await existsOrThrow(path.join(this.root, file), file)) present.push(file);
       for (let index = 0; index < present.length; index += 200) {
         await this.#git(['add', '-f', '--', ...present.slice(index, index + 200)], { env });
       }
@@ -679,9 +682,18 @@ export class CheckpointStore {
     const prints = new Map<string, string>();
     const regular: string[] = [];
     for (const file of files) {
-      const info = await lstat(path.join(projectRoot, file)).catch(() => undefined);
+      // 없는 것(ENOENT·ENOTDIR)만 missing이다. 읽지 못한 것을 값으로 접으면 앞뒤 둘 다 읽지 못했을 때 같은 지문이 되어 바뀐 것을 놓친다(#1630)
+      const info = await lstat(path.join(projectRoot, file)).catch((error: NodeJS.ErrnoException) => {
+        if (isMissingError(error)) return undefined;
+        throw new CheckpointError(`${file}: 파일의 상태를 읽지 못했습니다 (${error.code ?? 'unknown'})`);
+      });
       if (!info) prints.set(file, 'missing');
-      else if (info.isSymbolicLink()) prints.set(file, `link:${await readlink(path.join(projectRoot, file)).catch(() => '')}`);
+      else if (info.isSymbolicLink()) {
+        const target = await readlink(path.join(projectRoot, file)).catch((error: NodeJS.ErrnoException) => {
+          throw new CheckpointError(`${file}: 링크를 읽지 못했습니다 (${error.code ?? 'unknown'})`);
+        });
+        prints.set(file, `link:${target}`);
+      }
       else if (!info.isFile()) prints.set(file, 'other');
       else regular.push(file);
     }
@@ -1441,6 +1453,22 @@ export async function findNestedGitRepos(
 
 /** git 한 번의 stdout·stderr 상한(바이트). 넘으면 멈추고 던진다 */
 const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+/** lstat이 "없다"고 답한 오류(ENOENT·ENOTDIR)인가. 그 밖의 오류는 읽지 못한 것이다 */
+function isMissingError(error: NodeJS.ErrnoException): boolean {
+  return error.code === 'ENOENT' || error.code === 'ENOTDIR';
+}
+
+/** 있으면 true, 없으면(ENOENT·ENOTDIR) false, 읽지 못하면 던진다 */
+async function existsOrThrow(target: string, label: string): Promise<boolean> {
+  return lstat(target).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (isMissingError(error)) return false;
+      throw new CheckpointError(`${label}: 파일의 상태를 읽지 못했습니다 (${error.code ?? 'unknown'})`);
+    },
+  );
+}
+
 /** pendingTestChanges가 더해진 줄을 읽는 시험 파일·Rust 파일 수의 상한. 넘으면 끝까지 읽지 못한 것으로 던진다 */
 const MAX_TEST_CHANGE_FILES = 300;
 /** pendingTestChanges가 읽는 시험 설정 파일(바뀐 뒤·바뀌기 전) 하나의 바이트 상한. 넘으면 끝까지 읽지 못한 것으로 던진다 */
