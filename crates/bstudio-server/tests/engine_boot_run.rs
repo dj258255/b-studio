@@ -953,3 +953,205 @@ async fn 만들_때마다_세션_폴더가_하나씩이고_켜기가_늘리지_�
     let leftovers: Vec<String> = std::fs::read_dir(world.stored_path(&session.id).parent().unwrap()).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
     assert!(leftovers.iter().all(|name| !name.ends_with(".tmp")), "임시 파일이 남았습니다: {leftovers:?}");
 }
+
+// ───────────────────────── 준비된 세션의 인프라 확인(H4c, 사용자 결정 F2) ─────────────────────────
+// 확인만 한다. 다시 올리지 않는다(Node의 `ensureInfra`는 `up --no-deps`로 올린다). 어디에도 잇지 않았다: 시험이 `ensure_ready_session_infra`를 직접 부른다.
+
+use bstudio_io::container_verify::Cancel;
+use bstudio_io::up_loop::ComposeRef;
+use bstudio_server::engine::session_infra::{check_infra, expected_services, InfraOutcome};
+
+/// 정렬한 기대 이름 `app`, `b-studio-edge`의 마지막이 `b-studio-edge`라 `ps --format`의 답 키는 `state.b-studio-edge`다
+const INFRA_KEY: &str = "state.b-studio-edge";
+
+fn row(service: &str, state: &str) -> String {
+    format!("{{\"Service\":\"{service}\",\"State\":\"{state}\"}}\n")
+}
+
+/// 켠 세션(ready)을 만들고 `ps`의 답을 `answer`로 바꿔 둔다. 호출 기록은 비운다
+async fn ready_session(world: &World, engine: &Engine, extra: &[(&str, &str)]) -> Session {
+    let session = make_session(world, engine, &config_answer(false), success_answers()).await;
+    ensure(engine, &session.id).await.unwrap();
+    assert_eq!(snapshot(engine, &session.id).await["status"], "ready");
+    world.reset_docker();
+    world.answers(&with(success_answers(), extra));
+    session
+}
+
+/// 이 확인이 부른 `ps --format json`(감시의 `ps --quiet`와 다르다)
+fn infra_calls(world: &World) -> Vec<Vec<String>> {
+    world.calls().into_iter().filter(|args| args.iter().any(|a| a == "--format") && args.iter().any(|a| a == "--all")).collect()
+}
+
+fn write_calls(world: &World) -> Vec<Vec<String>> {
+    world.calls().into_iter().filter(|args| args.iter().any(|a| matches!(a.as_str(), "up" | "start" | "rm" | "down" | "build" | "create" | "restart" | "kill" | "stop"))).collect()
+}
+
+async fn check(engine: &Engine, id: &str) -> InfraOutcome {
+    tokio::time::timeout(Duration::from_secs(30), engine.app.ensure_ready_session_infra(id, &Cancel::default())).await.expect("확인이 30초 안에 끝나지 않았습니다")
+}
+
+fn failed_text(outcome: InfraOutcome) -> String {
+    match outcome {
+        InfraOutcome::Failed(reason) => reason,
+        InfraOutcome::Ok => panic!("실패를 기대했습니다"),
+    }
+}
+
+#[tokio::test]
+async fn 기대한_서비스가_모두_running이면_통과하고_ps_하나만_부른다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let both = format!("{}{}", row("app", "running"), row("b-studio-edge", "running"));
+    let session = ready_session(&world, &engine, &[(&format!("{INFRA_KEY}.out"), &both)]).await;
+    assert_eq!(check(&engine, &session.id).await, InfraOutcome::Ok);
+    let calls = infra_calls(&world);
+    assert_eq!(calls.len(), 1, "{:?}", world.calls());
+    let args = &calls[0];
+    // 켜기가 쓴 compose 프로젝트(샌드박스 id)·파일로 같은 서비스 이름 둘을 한 번에 묻는다(정렬한 순서)
+    assert_eq!(&args[..3], ["compose", "--project-name", session.sandbox.as_str()]);
+    assert_eq!(&args[args.len() - 6..], ["ps", "--all", "--format", "json", "app", "b-studio-edge"]);
+    assert_eq!(args.iter().filter(|a| a.as_str() == "--file").count(), 2, "compose 파일과 override 파일");
+    assert!(write_calls(&world).is_empty(), "쓰는 명령을 불렀습니다: {:?}", write_calls(&world));
+}
+
+#[tokio::test]
+async fn 하나라도_빠졌거나_running이_아니면_실패이고_다시_올리지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let cases: [(&str, String, &[&str]); 6] = [
+        ("app이 없다", row("b-studio-edge", "running"), &["app"]),
+        ("edge가 없다", row("app", "running"), &["b-studio-edge"]),
+        ("app이 멈췄다", format!("{}{}", row("app", "exited"), row("b-studio-edge", "running")), &["app"]),
+        ("edge가 다시 시작 중이다", format!("{}{}", row("app", "running"), row("b-studio-edge", "restarting")), &["b-studio-edge"]),
+        ("둘 다 없다(exit 0, 빈 출력)", String::new(), &["app", "b-studio-edge"]),
+        // 모르는 상태 글자는 running이 아니다
+        ("상태를 모른다", format!("{}{}", row("app", "weird"), row("b-studio-edge", "running")), &["app"]),
+    ];
+    for (name, out, expect_missing) in cases {
+        let session = ready_session(&world, &engine, &[(&format!("{INFRA_KEY}.out"), &out)]).await;
+        let reason = failed_text(check(&engine, &session.id).await);
+        assert!(reason.starts_with("샌드박스 인프라 문제라 코드로 고칠 수 없습니다 — "), "{name}: {reason}");
+        assert!(reason.contains("running 상태가 아닙니다"), "{name}: {reason}");
+        assert!(reason.contains("자동으로 다시 올리지 않으니"), "{name}: {reason}");
+        let named = reason.split(" — ").nth(1).unwrap().split("가 running").next().unwrap().to_owned();
+        assert_eq!(named, expect_missing.join(", "), "{name}: 없는 것만 이름을 댄다 ({reason})");
+        assert!(write_calls(&world).is_empty(), "{name}: 쓰는 명령을 불렀습니다: {:?}", write_calls(&world));
+    }
+}
+
+#[tokio::test]
+async fn 읽지_못했으면_빠진_것이_아니라_확인하지_못했다는_실패다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let both = format!("{}{}", row("app", "running"), row("b-studio-edge", "running"));
+    let cases: [(&str, Vec<(String, String)>, &str); 4] = [
+        // 정상 출력이 함께 있어도 종료 코드가 비0이면 통과가 아니다
+        ("docker가 비0으로 끝남", vec![(format!("{INFRA_KEY}.out"), both.clone()), (format!("{INFRA_KEY}.code"), "1".into()), (format!("{INFRA_KEY}.err"), "Cannot connect to the Docker daemon".into())], "종료 코드 1"),
+        ("출력이 JSON이 아님", vec![(format!("{INFRA_KEY}.out"), "not json at all\n".into())], "해석하지 못했습니다"),
+        ("출력이 JSON 줄이 아닌 배열의 조각", vec![(format!("{INFRA_KEY}.out"), "[{\"Service\":\"app\",\"State\":\"running\"},".into())], "해석하지 못했습니다"),
+        ("docker 실행 파일이 없음", vec![], "docker"),
+    ];
+    for (name, extra, contains) in cases {
+        let extra_refs: Vec<(&str, &str)> = extra.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let session = ready_session(&world, &engine, &extra_refs).await;
+        if name == "docker 실행 파일이 없음" {
+            std::fs::remove_file(world.bin.join("docker")).unwrap();
+        }
+        let reason = failed_text(check(&engine, &session.id).await);
+        assert!(reason.starts_with("샌드박스 인프라 문제라 코드로 고칠 수 없습니다 — 컨테이너 상태를 확인하지 못했습니다: "), "{name}: {reason}");
+        assert!(reason.contains(contains), "{name}: {reason}");
+        assert!(!reason.contains("running 상태가 아닙니다"), "{name}: 읽지 못한 것을 없는 것으로 적었다: {reason}");
+        if name == "docker 실행 파일이 없음" {
+            common::write_executable(&world.bin.join("docker"), FAKE_DOCKER);
+        }
+    }
+}
+
+#[tokio::test]
+async fn docker가_시간_안에_답하지_않으면_확인하지_못한_것으로_닫고_자식을_남기지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let session = ready_session(&world, &engine, &[(&format!("{INFRA_KEY}.hang"), "")]).await;
+    let started = std::time::Instant::now();
+    let outcome = engine.app.ensure_ready_session_infra_within(&session.id, &Cancel::default(), Duration::from_millis(300)).await;
+    let reason = failed_text(outcome);
+    assert!(reason.contains("확인하지 못했습니다") && reason.contains("안에 답하지 않았습니다"), "{reason}");
+    assert!(started.elapsed() < Duration::from_secs(20), "시간 상한이 듣지 않았습니다");
+    assert!(write_calls(&world).is_empty());
+    world.kill_hung();
+}
+
+#[tokio::test]
+async fn 취소됐으면_통과가_아니라_실패다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let both = format!("{}{}", row("app", "running"), row("b-studio-edge", "running"));
+    let session = ready_session(&world, &engine, &[(&format!("{INFRA_KEY}.out"), &both)]).await;
+    let cancel = Cancel::default();
+    cancel.cancel();
+    let reason = failed_text(engine.app.ensure_ready_session_infra(&session.id, &cancel).await);
+    assert!(reason.contains("확인하지 못했습니다") && reason.contains("취소"), "{reason}");
+    // 도는 중에 취소돼도 같다(멈춘 호출을 끊는다)
+    world.reset_docker();
+    world.answers(&with(success_answers(), &[(&format!("{INFRA_KEY}.hang"), "")]));
+    let cancel = Arc::new(Cancel::default());
+    let later = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        later.cancel();
+    });
+    let reason = failed_text(tokio::time::timeout(Duration::from_secs(20), engine.app.ensure_ready_session_infra(&session.id, &cancel)).await.expect("취소가 멈춘 호출을 끊지 못했습니다"));
+    assert!(reason.contains("확인하지 못했습니다"), "{reason}");
+    world.kill_hung();
+}
+
+#[tokio::test]
+async fn ready가_아닌_세션은_docker를_부르지_않고_통과하고_모르는_세션은_실패다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
+    // 아직 켜지 않은(idle) 세션: Node의 `status !== 'ready'`와 같이 확인할 것이 없다
+    assert_eq!(check(&engine, &session.id).await, InfraOutcome::Ok);
+    assert!(world.calls().is_empty(), "{:?}", world.calls());
+    // 표에 없는 세션은 통과가 아니다
+    let reason = failed_text(check(&engine, "nosuch01").await);
+    assert!(reason.contains("확인하지 못했습니다"), "{reason}");
+    assert!(world.calls().is_empty());
+}
+
+#[tokio::test]
+async fn 기대하는_서비스는_edge와_선택한_서비스의_합집합이고_일부만_running이어도_통과하지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
+    let bin = world.bin.join("docker");
+    let compose = ComposeRef { docker_bin: bin.to_string_lossy().into_owned(), env: None, project_root: "/p".into(), compose_path: "/p/compose.yaml".into(), project_name: Some("sb-one".into()) };
+    let selected: Vec<String> = ["web", "api", "b-studio-edge", "web"].iter().map(|s| (*s).to_owned()).collect();
+    assert_eq!(expected_services(&selected), ["api", "b-studio-edge", "web"], "중복 없이 정렬한다");
+    // web·edge만 running이고 api가 빠졌다: 둘이 맞아도 통과하지 않는다
+    world.answers(&[("state.web.out".to_owned(), format!("{}{}", row("web", "running"), row("b-studio-edge", "running")))]);
+    let outcome = check_infra(&compose, "/p/o.yaml", &selected, &Cancel::default(), Duration::from_secs(20)).await;
+    let reason = failed_text(outcome);
+    assert!(reason.contains("— api가 running 상태가 아닙니다"), "{reason}");
+    let calls = world.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(&calls[0][calls[0].len() - 7..], ["ps", "--all", "--format", "json", "api", "b-studio-edge", "web"]);
+    assert_eq!(&calls[0][..3], ["compose", "--project-name", "sb-one"]);
+    // 셋 다 running이면 통과
+    world.answers(&[("state.web.out".to_owned(), format!("{}{}{}", row("api", "running"), row("web", "running"), row("b-studio-edge", "running")))]);
+    assert_eq!(check_infra(&compose, "/p/o.yaml", &selected, &Cancel::default(), Duration::from_secs(20)).await, InfraOutcome::Ok);
+}
+
+#[test]
+fn 기대하는_서비스의_정렬은_js의_기본_sort와_같은_utf16_순서다() {
+    // 바이트 순서로는 U+1F600(F0…)이 U+FF5E(EF…)보다 뒤지만 UTF-16 코드 단위로는 서러게이트(D83D)가 FF5E보다 앞이다. 대문자는 소문자보다 앞이다
+    let names: Vec<String> = ["\u{ff5e}x", "\u{1f600}x", "b", "B", "a-1", "a_1"].iter().map(|s| (*s).to_owned()).collect();
+    assert_eq!(expected_services(&names), ["B", "a-1", "a_1", "b", "b-studio-edge", "\u{1f600}x", "\u{ff5e}x"]);
+    assert_eq!(expected_services(&[]), ["b-studio-edge"], "선택이 비어도 edge는 본다");
+}

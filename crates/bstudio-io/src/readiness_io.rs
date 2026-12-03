@@ -522,6 +522,26 @@ pub async fn missing_services(compose: &ComposeRef, override_path: &str, names: 
     }
 }
 
+/// `missing_services`와 같은 질문을 **읽지 못함과 없음을 가르고** 묻는다(H4c, 사용자 결정 F2): `docker`가 비0으로 끝났거나(실행하지 못함·취소·시간 초과로 죽임 포함) 출력을 해석하지 못하면 `Err`(까닭),
+/// 읽었으면 running이 아닌(혹은 아예 없는) 이름만 `Ok`로 돌려준다. 이름 비교는 compose 서비스 이름(`com.docker.compose.service`)이고 `ps`는 이 샌드박스의 compose 프로젝트 이름으로 좁혀진다.
+/// 읽은 목록에 없는 이름은 없는 것이다(일부만 읽고 통과하지 않는다). 이름이 비어 있으면 `Ok(빈 목록)`이라 호출자가 비어 있지 않게 해야 한다
+pub async fn check_services(compose: &ComposeRef, override_path: &str, names: &[String], cancel: Option<&Cancel>) -> Result<Vec<String>, String> {
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rest: Vec<String> = ["ps", "--all", "--format", "json"].iter().map(|part| (*part).to_owned()).chain(names.iter().cloned()).collect();
+    let output = docker(compose, &compose_command(compose, override_path, &rest), cancel).await;
+    if cancel.is_some_and(Cancel::is_cancelled) {
+        return Err("취소됐습니다".to_owned());
+    }
+    if output.exit_code != 0 {
+        let detail = js::trim(&output.stderr);
+        return Err(format!("docker compose ps가 종료 코드 {}로 끝났습니다{}", output.exit_code, if detail.is_empty() { String::new() } else { format!(": {detail}") }));
+    }
+    let states = parse_container_states(&output.stdout).map_err(|error| format!("컨테이너 상태 출력을 해석하지 못했습니다: {error}"))?;
+    Ok(names.iter().filter(|name| states.iter().find(|(service, _)| service == *name).map(|(_, state)| state.as_str()) != Some("running")).cloned().collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

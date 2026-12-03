@@ -218,8 +218,42 @@ fn pairs(value: Option<&JsValue>) -> Option<Vec<(&str, &JsValue)>> {
         .collect()
 }
 
+/// 계약(contract)을 선언한 managed 서비스의 이름(사용자 결정 F1, #1300). `Err`는 모양을 읽을 수 없다는 뜻이다. **막는 쪽**(만들기·켜기 거름이 쓴다)이라 넓게 잡는다.
+///
+/// Node가 계약 기준을 잡는 조건은 `Boolean(service.contract)`(`packages/agent/src/verify.ts`의 `hasContract`, 같은 파일의 `captureBaselines`가 `spec.contract.extract`를 가져온다)이다.
+/// 스키마는 `contract`를 `{ extract, propertyChecks? }` 객체로만 받으므로 읽은 프로젝트에서 값이 거짓인 경우는 없지만, 여기서는 값이 무엇이든(`null`·빈 객체·거짓 값 포함) **키가 있으면** 선언으로 센다.
+/// 두 곳을 본다: 읽은 프로젝트의 `managed`(Node가 읽는 곳), 원문 `spec.services`(`source`가 `external`이 아닌 서비스, 모르는 `source`도 센다). 어느 한 곳이라도 있으면 선언이다.
+/// 외부 서비스(`source: external`)의 `contract.url`은 Node의 게이트가 읽지 않으므로(기준을 잡지 않는다) 세지 않는다
+pub(super) fn contract_declaring_services(project: &JsValue) -> Result<Vec<String>, ()> {
+    let mut names: Vec<String> = Vec::new();
+    for (name, service) in pairs(project.prop("managed")).ok_or(())? {
+        if !matches!(service, JsValue::Obj(_)) {
+            return Err(());
+        }
+        if service.prop("contract").is_some() {
+            names.push(name.to_owned());
+        }
+    }
+    // 원문 `spec.services`는 읽은 프로젝트에 늘 있다. 없으면 `managed`만 본다(합성한 값). 있는데 객체가 아니면 모른다
+    match project.prop("spec").and_then(|spec| spec.prop("services")) {
+        None => {}
+        Some(JsValue::Obj(services)) => {
+            for (name, service) in services.entries() {
+                if !matches!(service, JsValue::Obj(_)) {
+                    return Err(());
+                }
+                if service.prop("source").and_then(JsValue::as_str) != Some("external") && service.prop("contract").is_some() && !names.contains(name) {
+                    names.push(name.clone());
+                }
+            }
+        }
+        Some(_) => return Err(()),
+    }
+    Ok(names)
+}
+
 /// 이 조각이 Node와 같게 켠다고 확신할 수 없는 모양이면 까닭을 돌려준다(부작용 없음, docker를 부르지 않는다). 모르는 입력은 닫는 쪽이다.
-/// 닫는 모양: 스냅샷을 쓰는 서비스, 공유 볼륨, `databases` 선언, 시크릿 선언, 평가 자산 선언, 모양을 읽을 수 없는 프로젝트 값, 프로젝트에 없는 서비스를 고른 요청
+/// 닫는 모양: 스냅샷을 쓰는 서비스, 공유 볼륨, `databases` 선언, 시크릿 선언, 평가 자산 선언, 계약(contract) 선언, 모양을 읽을 수 없는 프로젝트 값, 프로젝트에 없는 서비스를 고른 요청
 pub fn screen_project(project: &JsValue, request: &BootRequest) -> Result<(), Vec<String>> {
     let mut reasons: Vec<String> = Vec::new();
     if !matches!(project, JsValue::Obj(_)) {
@@ -248,6 +282,11 @@ pub fn screen_project(project: &JsValue, request: &BootRequest) -> Result<(), Ve
                 }
             }
         }
+    }
+    match contract_declaring_services(project) {
+        Ok(names) if names.is_empty() => {}
+        Ok(names) => reasons.push(format!("계약(contract)을 선언한 서비스가 있습니다: {}", names.join(", "))),
+        Err(()) => reasons.push("계약(contract) 선언의 모양을 알 수 없습니다".to_owned()),
     }
     let compose_services: Option<Vec<&str>> = array(project.prop("composeServices")).and_then(|items| items.iter().map(JsValue::as_str).collect());
     if compose_services.is_none() {

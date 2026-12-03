@@ -24,6 +24,7 @@
 //! - `terminal_route`: 세션 터미널 라우트(`GET /api/sessions/:id/terminal`·`GET /api/terminals/stream`·`POST /api/sessions/:id/terminal`). 거절 갈래·구독·입력·크기·닫기를 잇고 열기의 성공 길은 501(ADR-278)
 //! - `terminal_run`: 터미널 실행 상태(`ActiveRun`·`TerminalRunState`)와 실행 열기(`beginTerminalRun`)의 단계 순서·점유. 효과는 trait이다. 어디에도 잇지 않았다(ADR-281)
 //! - `terminal_hooks`: 관문의 훅 처리기 중 판정과 무관한 것(안내 글·CLI 떴다 표시·대화 id 기억·CLI 끝). 어디에도 잇지 않았다(열기를 켜는 조각이 `EngineApp::terminal_handlers`로 만든다, ADR-279)
+//! - `session_infra`: 준비된 세션의 컨테이너가 모두 running인지 읽기만 하는 확인(자동 복구 없음, 사용자 결정). 어디에도 잇지 않았다(H4c, ADR-285)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
@@ -42,6 +43,7 @@ pub mod sandbox_assets;
 pub mod sandbox_boot;
 pub mod sandbox_create;
 pub mod serve;
+pub mod session_infra;
 pub mod shutdown;
 pub mod snapshot;
 pub mod stop_run;
