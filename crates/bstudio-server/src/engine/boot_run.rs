@@ -269,6 +269,16 @@ impl LiveBoot {
         &self.sandbox_id
     }
 
+    /// 만들 때 정한 샌드박스 제공자(`session.sandbox.provider`)
+    pub(super) fn provider(&self) -> &'static str {
+        self.provider
+    }
+
+    /// 만들 때 정한 서비스 선택(켜기가 `up`에 넘기는 같은 목록)
+    pub(super) fn selection(&self) -> &ServiceSelection {
+        &self.selection
+    }
+
     /// 내릴 때 쓰는 샌드박스(ADR-266)
     pub(super) fn base(&self) -> &CreatedSandbox {
         &self.base

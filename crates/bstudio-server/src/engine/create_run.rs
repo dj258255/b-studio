@@ -38,6 +38,7 @@ use super::create_reads::{
 };
 use super::json_out;
 use super::projects::FoundProject;
+use super::sandbox_boot::contract_declaring_services;
 use super::sandbox_create::{create_sandbox, destroy_created, CreatedSandbox, SandboxConfig, PROVIDER_NAME};
 use super::serve::{experimental_enabled, json_body, locked, not_implemented, error_json, EngineApp, Shared, State};
 use super::table::Entry;
@@ -105,6 +106,12 @@ pub(super) async fn plan(app: &EngineApp, project_id: &str, mode: &'static str, 
         (Ok(false), Ok(false)) => {}
         (Ok(_), Ok(_)) => return Err(refuse("프로젝트가 시크릿이나 평가 자산을 선언해 이 엔진이 읽지 않는 값이 필요합니다")),
         _ => return Err(refuse("프로젝트의 시크릿·평가 자산 선언을 읽지 못했습니다")),
+    }
+    // 계약(contract)을 선언한 서비스: 계약 기준을 잡는 길(`captureBaselines`)이 이 엔진에 없다(사용자 결정 F1, #1300). 만들기 전에 거른다(모양을 모르면 닫는다)
+    match contract_declaring_services(&source.project) {
+        Ok(names) if names.is_empty() => {}
+        Ok(names) => return Err(refuse(&format!("프로젝트가 계약(contract)을 선언한 서비스({})를 두어 이 엔진이 읽지 않는 계약 기준이 필요합니다", names.join(", ")))),
+        Err(()) => return Err(refuse("프로젝트의 계약(contract) 선언을 읽지 못했습니다")),
     }
     if app.sessions_dir().to_str().is_none() {
         return Err(refuse("세션 저장 폴더가 UTF-8이 아닙니다"));
@@ -422,14 +429,19 @@ impl Run {
         Ok(())
     }
 
-    // prepare_evaluation_assets: 제공자 확인(틀린 설정이면 Node가 던진다)과 평가 자산 내용. 평가 자산을 선언한 프로젝트는 `plan`이 거른다(여기서 다시 본다)
+    // prepare_evaluation_assets: 제공자 확인(틀린 설정이면 Node가 던진다)과 평가 자산 내용. 평가 자산·계약을 선언한 프로젝트는 `plan`이 거른다(여기서 다시 본다)
     fn prepare_evaluation_assets(&self) -> Result<(), String> {
         if let Some(message) = self.config().provider_error() {
             return Err(self.fail(Fail::Failed { status: 500, message: message.to_owned() }));
         }
         match declares_evaluation_assets(&self.project()) {
-            Ok(false) => Ok(()),
-            _ => Err(self.unknown_fail("작업 복사본의 프로젝트가 평가 자산을 선언해 이 엔진이 읽지 않는 값이 필요합니다")),
+            Ok(false) => {}
+            _ => return Err(self.unknown_fail("작업 복사본의 프로젝트가 평가 자산을 선언해 이 엔진이 읽지 않는 값이 필요합니다")),
+        }
+        // 계약 선언도 작업 복사본에서 다시 읽은 값으로 한 번 더 본다(`plan`은 원본을 봤다)
+        match contract_declaring_services(&self.project()) {
+            Ok(names) if names.is_empty() => Ok(()),
+            _ => Err(self.unknown_fail("작업 복사본의 프로젝트가 계약(contract)을 선언해 이 엔진이 읽지 않는 계약 기준이 필요합니다")),
         }
     }
 

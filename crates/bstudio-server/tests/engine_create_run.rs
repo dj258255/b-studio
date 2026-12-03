@@ -428,6 +428,31 @@ async fn 이_엔진이_읽지_않는_값이_필요한_프로젝트와_설정은_
     assert!(world.sandbox_work_dirs().is_empty());
 }
 
+/// 계약(contract) 선언이 있는 managed 서비스는 만들 때 거절한다(사용자 결정 F1, #1300): 계약 기준을 잡는 길(`captureBaselines`)이 이 엔진에 없다.
+/// 상태 코드·글은 시크릿·평가 자산 선언을 거절할 때와 같고(501), 아무것도 만들기 전이다
+#[tokio::test]
+async fn 계약을_선언한_서비스가_있는_프로젝트는_아무것도_만들기_전에_501이다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let with_contract = format!("{STUDIO_YAML}    contract: {{ extract: /openapi.json }}\n");
+    let with_checks = format!("{STUDIO_YAML}    contract:\n      extract: /openapi.json\n      propertyChecks: {{ enabled: true }}\n");
+    world.project(&world.projects.join("with-contract"), &with_contract);
+    world.project(&world.projects.join("with-checks"), &with_checks);
+    let engine = start(&world, &[]).await;
+    let before = world.tree();
+    for project in ["with-contract", "with-checks"] {
+        let r = create(&engine, &format!(r#"{{"projectId":"{project}"}}"#)).await;
+        assert_eq!(r.status(), 501, "{project}: {}", String::from_utf8_lossy(&r.body));
+        assert!(error_of(&r).contains("확신하지 못해 아무것도 만들지 않았습니다"), "{project}: {}", error_of(&r));
+        assert_eq!(world.tree(), before, "{project}: 디스크가 바뀌었다");
+    }
+    assert_eq!(world.docker_calls(), "");
+    assert!(world.sandbox_work_dirs().is_empty());
+    // 선언이 없는 프로젝트는 그대로 만든다(거절이 모든 프로젝트로 퍼지지 않았다)
+    let r = create(&engine, r#"{"projectId":"demo"}"#).await;
+    assert_eq!(r.status(), 201, "{}", String::from_utf8_lossy(&r.body));
+}
+
 // ───────────────────────── 만들다 실패하면 되돌린다 ─────────────────────────
 
 /// 만든 것이 하나도 남지 않았는가: 세션 저장소·임시 폴더(샌드박스 작업 폴더)·표

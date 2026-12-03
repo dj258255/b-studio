@@ -449,6 +449,7 @@ async fn 켜는_길이_없는_프로젝트_모양은_docker를_부르기_전에_
         ("databases 선언", project_files("databases:\n  db: { engine: postgres, database: app, user: app }\n", "", "services:\n  web:\n    image: busybox:1.37\n  db:\n    image: postgres:17-alpine\n")),
         ("시크릿 선언", project_files("secrets:\n  API_KEY:\n    services: [web]\n", "", "services:\n  web:\n    image: busybox:1.37\n    environment:\n      API_KEY: \"${API_KEY}\"\n")),
         ("평가 자산 선언", project_files("workflow:\n  evaluationAssets: [seed.json]\n", "", PLAIN_COMPOSE)),
+        ("계약 선언", project_files("", "    contract: { extract: /openapi.json }\n", PLAIN_COMPOSE)),
     ];
     for (name, files) in shapes {
         lab.write_project(&files);
@@ -670,4 +671,39 @@ async fn 켜기가_중간에_버려진_샌드박스는_다시_켜지_않는다()
     let error = tokio::time::timeout(Duration::from_secs(5), again).await.expect("다시 켠 호출이 멈춘 build를 또 불렀습니다").unwrap_err();
     assert_eq!(error.kind, BootErrorKind::Unsupported, "{error:?}");
     assert!(lab.raw_calls().is_empty(), "docker를 불렀습니다: {:?}", lab.raw_calls());
+}
+
+/// 계약 선언의 판정(사용자 결정 F1). Node가 계약 기준을 잡는 조건은 `Boolean(service.contract)`(packages/agent/src/verify.ts의 `hasContract`)다.
+/// 여기는 거름이라 **넓게** 잡는다: 값이 무엇이든(`null`·빈 객체·거짓 값) 키가 있으면 선언이고, 모양을 모르면 닫는다
+#[test]
+fn 계약_선언은_값이_무엇이든_키가_있으면_거르고_모양을_모르면_닫는다() {
+    let base = |service: &str, spec_service: &str| {
+        format!(r#"{{"managed":[["web",{service}]],"composeServices":["web"],"sharedVolumes":[],"databases":[],"secrets":[],"spec":{{"name":"x","services":{{"web":{spec_service}}}}}}}"#)
+    };
+    let screen = |text: String| screen_project(&bstudio_guard::js_json::parse(&text).unwrap(), &BootRequest::default());
+    assert!(screen(base(r#"{"port":3000}"#, r#"{"source":"managed"}"#)).is_ok(), "선언이 없으면 지난다");
+    for (name, service, spec_service) in [
+        ("객체", r#"{"port":3000,"contract":{"extract":"/o"}}"#, r#"{"source":"managed"}"#),
+        ("빈 객체", r#"{"port":3000,"contract":{}}"#, r#"{"source":"managed"}"#),
+        ("null", r#"{"port":3000,"contract":null}"#, r#"{"source":"managed"}"#),
+        ("false", r#"{"port":3000,"contract":false}"#, r#"{"source":"managed"}"#),
+        ("빈 문자열", r#"{"port":3000,"contract":""}"#, r#"{"source":"managed"}"#),
+        ("배열", r#"{"port":3000,"contract":[]}"#, r#"{"source":"managed"}"#),
+        ("원문 spec에만 있다", r#"{"port":3000}"#, r#"{"source":"managed","contract":{"extract":"/o"}}"#),
+        ("원문 spec의 source를 모른다", r#"{"port":3000}"#, r#"{"contract":{"extract":"/o"}}"#),
+    ] {
+        let reasons = screen(base(service, spec_service)).expect_err(name);
+        assert!(reasons.iter().any(|reason| reason.contains("계약")), "{name}: {reasons:?}");
+    }
+    // 모양을 모르면 닫는다: 서비스가 객체가 아님, spec.services가 객체가 아님, 원문 서비스가 객체가 아님(spec.services 자체가 없는 값은 managed만 본다: 읽은 프로젝트에는 늘 있다)
+    for (name, text) in [
+        ("서비스가 객체가 아님", r#"{"managed":[["web",5]],"composeServices":["web"],"sharedVolumes":[],"databases":[],"secrets":[],"spec":{"name":"x","services":{"web":{"source":"managed"}}}}"#.to_owned()),
+        ("spec.services가 배열", r#"{"managed":[["web",{"port":3000}]],"composeServices":["web"],"sharedVolumes":[],"databases":[],"secrets":[],"spec":{"name":"x","services":[]}}"#.to_owned()),
+        ("원문 서비스가 객체가 아님", r#"{"managed":[["web",{"port":3000}]],"composeServices":["web"],"sharedVolumes":[],"databases":[],"secrets":[],"spec":{"name":"x","services":{"web":3}}}"#.to_owned()),
+    ] {
+        let reasons = screen(text).expect_err(name);
+        assert!(reasons.iter().any(|reason| reason.contains("계약")), "{name}: {reasons:?}");
+    }
+    // 외부 서비스(source: external)의 `contract.url`은 Node의 게이트가 읽지 않는다(기준을 잡지 않는다): 거르지 않는다
+    assert!(screen(base(r#"{"port":3000}"#, r#"{"source":"managed"}"#).replace(r#""services":{"web""#, r#""services":{"pay":{"source":"external","contract":{"url":"https://x.example/o"}},"web""#)).is_ok());
 }
