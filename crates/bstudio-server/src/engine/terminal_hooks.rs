@@ -1,6 +1,6 @@
 //! 세션 관문의 훅 처리기 중 **판정과 무관한 것**(ADR-279, #1606, T6): 대화가 시작될 때 주는 안내 글과 "CLI가 떴다" 표시(`note`), CLI 대화 id 기억(`conversation`), CLI가 끝났다(`session_end`).
 //! `apps/studio/lib/server/sessions.ts`의 `terminalGatewayHandlers`(`note`·`conversation`·`sessionEnd`), `terminalGatewayNote`(`packages/agent/src/gateway-tools.ts`), `noteTerminalConversation`, `terminalCliEnded`를 옮겼다.
-//! 요청 시작(`prompt`, H3, ADR-282)과 쓰기 직전(`pre_tool`, H5, ADR-288)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`·`terminal_pretool.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 턴 끝(`stop`)은 아직 기본 구현(실패)이다.
+//! 요청 시작(`prompt`, H3, ADR-282)과 쓰기 직전(`pre_tool`, H5, ADR-288)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`·`terminal_pretool.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 텔레메트리(`telemetry`, H7a, ADR-290)는 `terminal_telemetry.rs`에 있다. 턴 끝(`stop`)은 아직 기본 구현(실패)이다.
 //! **어디에도 잇지 않았다**: 관문을 띄우는 것은 터미널 열기의 성공 길이고 그 길은 아직 501이다(ADR-278). 열기를 켜는 조각이 `EngineApp::terminal_handlers(id)`로 처리기를 만들어
 //! `start_with_handlers(|| handlers, host)`에 넘긴다. 시험만 이 처리기를 부른다.
 //!
@@ -29,6 +29,7 @@ use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, Prompt
 use super::terminal_pretool::{pre_tool_decision, EnginePreToolEffects, PreToolEffects, PreToolHost, PreToolInput};
 use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
 use super::terminal_run::EngineRunHost;
+use super::terminal_telemetry::{terminal_telemetry, EngineTelemetryEffects, TelemetryEffects, TelemetryHost};
 use super::terminal_watch::WatchRegistry;
 use crate::auth::Env;
 
@@ -281,6 +282,22 @@ impl GatewayHandlers for TerminalHooks {
             match tokio::spawn(pre_tool_decision(host, effects, usage, PreToolInput::from_hook(input))).await {
                 Ok(outcome) => outcome,
                 Err(_) => Err("쓰기 직전 처리가 비정상으로 끝났습니다".to_owned()),
+            }
+        })
+    }
+
+    /// 텔레메트리(`/v1/logs`, ADR-290, H7a). `terminalTelemetry`: 모델 요청을 꺼내 세션 합계·사람 몫·열린 실행에 더하고, 사용량 끊김 표시를 풀고, 한도를 넘으면 그 실행을 멈추라고 알린다.
+    /// 처리 전체를 `tokio::spawn`으로 돌린다(위 `prompt`와 같은 이유): 훅 연결이 끊겨 이 Future가 버려져도 더하기와 한도 판정이 끝까지 돈다(덜 세는 쪽이 여는 쪽이다).
+    /// CLI 종류·터미널 방식으로 거절하지 않는다: 실행을 열 수 없는 세션이어도 받은 사용량은 센다(거절하면 덜 센다). 실패(`Err`)·패닉은 훅 서버가 5xx로 답한다
+    fn telemetry<'a>(&'a self, body: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            let host: Arc<dyn TelemetryHost> = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            let effects: Arc<dyn TelemetryEffects> = Arc::new(EngineTelemetryEffects::new(self.terminals.clone(), &self.id, self.env.clone()));
+            let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
+            match tokio::spawn(terminal_telemetry(host, effects, usage, body.clone())).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err("텔레메트리 처리가 비정상으로 끝났습니다".to_owned()),
             }
         })
     }

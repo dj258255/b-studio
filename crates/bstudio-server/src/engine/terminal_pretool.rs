@@ -21,11 +21,12 @@
 //! 3. **쓰기 범위(카드 맥락)는 옮기지 않았다**: `out_of_scope`는 늘 거짓이다. 이 엔진에는 맥락을 거는 길이 없고 `check_eligibility`가 범위가 걸린 세션의 실행을 열지 않는다(`scope_bound`). 그 길이 생기는 조각이 `terminalScopeDeny`와 `terminalPathConfined`를 같이 옮긴다.
 //! 4. **닫힘에 세 신호를 더 본다**: 시간 상한(`run.deadline`)과 세션이 표에서 바뀌거나 사라졌는지(`still_current`)도 닫힘이다. Node는 코어의 닫기 표시·세션 중지·실행 취소만 본다(더 막는 쪽).
 //! 5. **사실을 읽다 실패하면 `Err`다**(한도 설정 오류·사용량 읽기 실패): Node는 `try` 안에서 "샌드박스를 준비하지 못해" 글로 막고 여기는 관문의 일반 거절 글로 막는다. 둘 다 거절이다.
-//! 6. **`run_budget` 글은 만들지 않는다**: 한도로 멈춘 실행의 한도 종류(`limitKind`)는 텔레메트리(H7)가 세운다. 지금은 그 상태가 서지 않고, 서도 글이 없으면 `pretool_deny_text`의 "판정하지 못해 막았습니다"로 막는다.
+//! 6. **`run_budget` 글은 한도 종류(`limit_kind`)가 있을 때만 만든다**: 종류는 텔레메트리 처리기(`terminal_telemetry.rs`, H7a, ADR-290)가 한도로 멈출 때 세운다. 종류가 없는 `budget`은 글을 지어 내지 않고 `pretool_deny_text`의 "판정하지 못해 막았습니다"로 막는다(Node는 종류가 없으면 세션 한도 글을 쓴다).
 //! 7. 화면용 "지금 하는 일"(`noteToolUse`·`noteToolDenied`)과 사람을 기다림 표시 지우기는 옮기지 않았다(E6).
 //!
-//! 사용량 끊김(`terminalUsageSilent`): 텔레메트리 처리기(H7)가 없어 `telemetry_seen`은 늘 거짓이다. Node와 같은 함수(`decide_silence`)에 같은 재료(쓰기 훅 수·연 지 흐른 시간·세션의 끊김 표시)를 넣으므로,
-//! 쓰기 훅이 10개를 넘고 30초가 지나면 쓰기를 막는다(`unknown`). 막는 쪽이다. H7이 소식을 받아 표시를 지운다.
+//! 사용량 끊김(`terminalUsageSilent`): Node와 같은 함수(`decide_silence`)에 같은 재료(쓰기 훅 수·연 지 흐른 시간·세션의 끊김 표시)를 넣으므로,
+//! 쓰기 훅이 10개를 넘고 30초가 지나도록 사용량 소식이 없으면 쓰기를 막는다(`unknown`). 막는 쪽이다. 텔레메트리 처리기(`terminal_telemetry.rs`, H7a)가 요청이 하나라도 오면 세션의 끊김 표시를 풀고,
+//! 요청이 실제로 붙은 열린 실행에만 `telemetry_seen`을 세운다.
 
 use std::sync::Arc;
 
@@ -42,6 +43,7 @@ use super::boot_run::LiveBoot;
 use super::terminal_core::BoxFut;
 use super::terminal_gateway::PreToolOutcome;
 use super::terminal_prompt::{budget_message, run_error, user_limit_setting, EnginePromptEffects, PromptEffects, PromptHost, UsageSource};
+use super::terminal_telemetry::limit_reason_text;
 use super::terminal_run::{agent_warning, begin_terminal_run, note_terminal_activity, note_terminal_busy, open_terminal_run, terminal_busy, ActiveRun, BeginOptions, Begun, EngineRunHost, RunEffects, RunHost, TERMINAL_FALLBACK_REQUEST};
 use super::terminal_verification::{Verification, VerificationError};
 
@@ -221,13 +223,23 @@ fn read_facts(host: &dyn PreToolHost, usage: &dyn UsageSource, access: &Access, 
         }
         Access::Got(run) => run,
     };
-    // 한도에 닿은 실행의 쓰기 도구를 거절하는 글(`terminalRunLimitDeny`). 예산 글은 한도 종류를 텔레메트리(H7)가 세운 뒤에 만든다(위 6)
-    let (read_only, limit_reason, usage_incomplete, by) = {
+    // 한도에 닿은 실행의 쓰기 도구를 거절하는 글(`terminalRunLimitDeny`)
+    let (read_only, limit_reason, limit_kind, usage_incomplete, by) = {
         let state = run.terminal();
-        (state.read_only, state.limit_reason, state.usage_incomplete, run.by.clone())
+        (state.read_only, state.limit_reason, state.limit_kind, state.usage_incomplete, run.by.clone())
     };
     if limit_reason == Some("max_turns") {
         texts.push(("max_turns", format!("[b-studio] 턴 상한({})에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요", host.max_turns_text())));
+    }
+    // 토큰 한도로 멈춘 실행의 쓰기 도구를 거절하는 글(`terminalRunLimitDeny`의 budget 갈래). 한도 종류(`limit_kind`)는 텔레메트리 처리기가 세운다(H7, ADR-290).
+    // 종류가 없으면 글을 지어 내지 않는다: 코어가 `pretool_deny_text`의 "판정하지 못해 막았습니다"로 막는다
+    if limit_reason == Some("budget") {
+        if let Some(kind) = limit_kind {
+            let session_limit = host.session_token_limit()?;
+            let get = |name: &str| run_host.env_var(name);
+            let why = limit_reason_text(kind, &get, by.as_deref(), session_limit)?;
+            texts.push(("run_budget", format!("[b-studio] {why} 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요")));
+        }
     }
     let mut limit = limit_reason.map_or(Limit::None, Limit::parse);
     if limit == Limit::None {

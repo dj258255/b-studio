@@ -43,6 +43,7 @@ use super::create_run::CatchPanic;
 use super::serve::{locked, EngineApp, Shared, State};
 use super::terminal_core::BoxFut;
 use super::terminal_hooks::terminal_cli_kind;
+use super::terminal_telemetry::{RunLedger, RunUsage};
 use super::terminal_verification::{Verification, VerificationError};
 use super::workdir::new_session_id;
 use crate::auth::Env;
@@ -184,6 +185,16 @@ pub struct TerminalRunState {
     pub write_hooks: u32,
     /// 한도에 닿아 쓰기 도구를 거절하는 중이다(`max_turns`·`budget`)
     pub limit_reason: Option<&'static str>,
+    /// 토큰 한도로 멈출 때 어느 한도인지(`run.limitKind`: `session`·`user`·`usage_unreadable`). `limit_reason`이 `budget`일 때만 선다(H7, ADR-290)
+    pub limit_kind: Option<&'static str>,
+    /// 멈춘 까닭(`run.stopReason`). 토큰 한도로 멈추면 `budget`이다. 닫는 쪽(H6)이 읽는다
+    pub stop_reason: Option<&'static str>,
+    /// 중단 신호에 싣는 글(`limitAbortMessage`). 이 엔진의 취소 신호는 글을 싣지 못해 여기에 둔다. 닫는 쪽(H6)이 읽는다
+    pub abort_message: Option<String>,
+    /// 이 실행의 사람 몫 원장(`run.userLedger`, ADR-209): 더하려 한 양과 저장을 마친 양
+    pub user_ledger: Option<RunLedger>,
+    /// 이 실행에 붙은 사용량의 합(`run.terminalUsage`). 닫을 때 `run_finished`의 사용량·지표에 실린다(H6)
+    pub terminal_usage: RunUsage,
 }
 
 /// 변경 전 기준(H4e의 `Verification`). 실행마다 한 번 만들고, 실패하면 버려 다음에 다시 만든다. 구체 형이라 `downcast`가 없다:
@@ -520,6 +531,11 @@ pub async fn begin_terminal_run(host: &dyn RunHost, effects: &dyn RunEffects, re
         usage_incomplete: false,
         write_hooks: 0,
         limit_reason: None,
+        limit_kind: None,
+        stop_reason: None,
+        abort_message: None,
+        user_ledger: None,
+        terminal_usage: RunUsage::default(),
     };
     // 6) 감시의 위반 읽기(기다림). 점유 재확인과 붙이기 앞에 둔다
     let live = effects.live_watch_violation().await;
@@ -619,6 +635,14 @@ impl EngineRunHost {
 
     pub(super) fn boot(&self) -> &Arc<LiveBoot> {
         &self.boot
+    }
+
+    pub(super) fn shared(&self) -> &Shared {
+        &self.shared
+    }
+
+    pub(super) fn session_id(&self) -> &str {
+        &self.id
     }
 
     pub(super) fn with_snapshot<T>(&self, read: impl FnOnce(&JsValue) -> T) -> Option<T> {
