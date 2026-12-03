@@ -759,6 +759,14 @@ async fn 변경_전_기준이_실패하면_모두_같은_오류를_받고_버려
         let run = run.clone();
         tokio::spawn(async move { run.ensure_verification(|| async { Ok(Arc::new(1u32) as Verified) }).await })
     };
+    // 둘째 호출이 첫 시도를 쥐고 기다리기 시작한 뒤에 푼다(자리 + 첫 호출 + 둘째 호출). 확인 없이 풀면 둘째가 버려진 뒤에 와 자기 시도를 만든다(#1622)
+    tokio::time::timeout(TIMEOUT, async {
+        while run.verification_holders() < 3 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .expect("둘째 호출이 첫 시도를 기다리지 않았다");
     release.notify_one();
     let (a, b) = (tokio::time::timeout(TIMEOUT, first).await.unwrap().unwrap(), tokio::time::timeout(TIMEOUT, waiter).await.unwrap().unwrap());
     assert_eq!(a.unwrap_err(), "샌드박스를 켜지 못했습니다");

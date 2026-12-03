@@ -260,6 +260,13 @@ impl ActiveRun {
         lock(&self.verification.attempt).is_some()
     }
 
+    /// 지금 시도를 쥔 수(자리 하나 + 그 시도를 만들거나 기다리는 호출들). 시도가 없으면 0.
+    /// 시험이 "둘째 호출이 첫 시도를 기다리기 시작했다"를 확인하는 데만 쓴다(#1622): 이 값으로 판정하지 않는다
+    #[doc(hidden)]
+    pub fn verification_holders(&self) -> usize {
+        lock(&self.verification.attempt).as_ref().map_or(0, Arc::strong_count)
+    }
+
     /// 지금 만들어 둔 기준이 있는가(시험·턴 끝이 읽는다). 만드는 중이거나 실패해 버린 것은 없다
     pub fn verification_ready(&self) -> bool {
         lock(&self.verification.attempt).as_ref().is_some_and(|attempt| matches!(attempt.cell.get(), Some(Ok(_))))
