@@ -39,6 +39,21 @@ use tokio::sync::{oneshot, Notify};
 
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// 변경 전 기준 자리를 채우는 값(H4e에서 `Verified`가 `Arc<Verification>`이 되어 `u8` 같은 값을 넣을 수 없다)
+async fn verified_for_test() -> Arc<bstudio_server::engine::terminal_verification::Verification> {
+    use bstudio_io::change_tracker::{ChangeTracker, Fingerprinter, PendingFiles, TrackerOptions};
+    use bstudio_io::gate_state::{Gate, GateOptions};
+    use bstudio_io::workspace_state::Workspace;
+    let root = std::path::PathBuf::from("/nonexistent-h4e-prompt");
+    let workspace = Arc::new(Workspace::new(&root));
+    let pending: PendingFiles = Arc::new(|| Box::pin(async { Ok(Vec::new()) }));
+    let fingerprint: Fingerprinter = Arc::new(|_| Box::pin(async { Ok(std::collections::BTreeMap::new()) }));
+    let tracker = Arc::new(ChangeTracker::new(workspace.clone(), pending, TrackerOptions { tolerate_existing: false, fingerprint }));
+    let project = js_json::parse_native(&format!(r#"{{"root":{:?},"spec":{{}},"managed":[]}}"#, root.to_string_lossy())).unwrap();
+    let gate = Gate::create(GateOptions { project, workspace: workspace.clone(), allow_breaking: false, max_verify_attempts: 3, allow_check_changes: false, light: false, recheck: false }).await.unwrap();
+    Arc::new(bstudio_server::engine::terminal_verification::Verification { workspace, tracker, gate: Arc::new(gate), gate_tests: JsValue::Arr(Vec::new()) })
+}
+
 const TIMEOUT: Duration = Duration::from_secs(20);
 const VECTORS: &str = include_str!("vectors/terminal-prompt-vectors.json");
 const PASS_PHOTO: &str = include_str!("../../../apps/studio/server/baseline/__baselines__/terminal-pass-checkpoint.json");
@@ -705,7 +720,7 @@ async fn 읽기만이_앞선_변경_뒤에_켜졌는지는_변경_목록과_검�
     let (host, effects, usage) = rig();
     submit(&host, &effects, &usage, Some("첫 요청")).await.unwrap();
     let run = open_run_of(&host);
-    run.ensure_verification(|| async { Ok(Arc::new(1_u8) as _) }).await.unwrap();
+    run.ensure_verification(|| async { Ok(verified_for_test().await) }).await.unwrap();
     assert!(run.verification_started());
     submit(&host, &effects, &usage, Some("[읽기만] 읽기만")).await.unwrap();
     assert!(run.terminal().read_only_after_work);
@@ -717,7 +732,7 @@ async fn 읽기만이_앞선_변경_뒤에_켜졌는지는_변경_목록과_검�
     let (h, e, u) = (host.clone(), effects.clone(), usage.clone());
     let pending = tokio::spawn(async move { submit(&h, &e, &u, Some("[읽기만] 읽기만")).await });
     tokio::time::timeout(TIMEOUT, effects.changes_entered.notified()).await.unwrap();
-    run.ensure_verification(|| async { Ok(Arc::new(1_u8) as _) }).await.unwrap();
+    run.ensure_verification(|| async { Ok(verified_for_test().await) }).await.unwrap();
     effects.changes_release.notify_one();
     pending.await.unwrap().unwrap();
     assert!(run.terminal().read_only_after_work);

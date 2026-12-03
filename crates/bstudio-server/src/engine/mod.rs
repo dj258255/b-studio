@@ -55,6 +55,7 @@ pub mod terminal_gateway;
 pub mod terminal_prompt;
 pub mod terminal_route;
 pub mod terminal_run;
+pub mod terminal_verification;
 pub mod terminal_watch;
 pub mod trust;
 pub mod trust_write;

@@ -31,8 +31,7 @@ use std::sync::Arc;
 
 use bstudio_guard::js;
 use bstudio_guard::js_json::{object, JsValue};
-use bstudio_io::checkpoint_clone::Author;
-use bstudio_io::checkpoint_pending::{pending_excluded_files, pending_files, pending_fingerprint};
+use bstudio_io::checkpoint_pending::pending_fingerprint;
 use bstudio_io::checkpoint_remote::{Fail, Repo};
 use bstudio_session::git_realign::is_aligned;
 use bstudio_session::limits::{judge, Input, UserShare, Verdict};
@@ -48,7 +47,7 @@ use super::terminal_run::{
     begin_terminal_run, close_human_prompt, note_terminal_activity, note_terminal_busy, open_terminal_run, terminal_busy, ActiveRun, BeginOptions, Begun, EngineRunHost, RunEffects, RunError, RunHost,
 };
 use super::terminal_watch::WatchRegistry;
-use super::workdir::excluded_hook;
+use super::terminal_verification::{changes_outside_tools, session_repo};
 use crate::auth::{home_dir, Env};
 
 /// `TERMINAL_REQUEST_LIMIT`: 요청 글을 세션 기록·실행 이름에 남길 때의 길이(UTF-16 코드 단위)
@@ -470,7 +469,7 @@ impl PromptHost for EngineRunHost {
     }
 }
 
-fn fail_text(fail: &Fail) -> String {
+pub(super) fn fail_text(fail: &Fail) -> String {
     match fail {
         Fail::Checkpoint(message) | Fail::Io(message) => message.clone(),
         other => format!("{other:?}"),
@@ -490,20 +489,9 @@ impl EnginePromptEffects {
         EnginePromptEffects { boot, id: id.to_owned(), watches }
     }
 
-    /// 체크포인트 저장소(`session.checkpoints`): 작업 복사본의 Git. 생성 파일 제공자를 붙인다(`excludedFiles: generatedFilePaths`)
+    /// 체크포인트 저장소(`session.checkpoints`): 작업 복사본의 Git. 변경 전 기준 만들기(H4e)와 같은 함수로 연다
     fn repo(&self) -> Repo {
-        let author = Author::default_author();
-        Repo {
-            root: self.boot.state_dir().to_owned(),
-            git_bin: "git".to_owned(),
-            git_dir: None,
-            start: None,
-            subdir: None,
-            hook: Some(excluded_hook()),
-            author_email: Some(bstudio_guard::checkpoint_git::encode_reserved(&author.email)),
-            author_name: Some(bstudio_guard::checkpoint_git::encode_reserved(&author.name)),
-            has_excluded_files: true,
-        }
+        session_repo(self.boot.state_dir())
     }
 }
 
@@ -556,9 +544,7 @@ impl PromptEffects for EnginePromptEffects {
     fn changes_outside_tools(&self) -> BoxFut<'_, Result<bool, String>> {
         Box::pin(async move {
             let mut repo = self.repo();
-            let tracked = pending_files(&mut repo).await.map_err(|fail| fail_text(&fail))?;
-            let generated = pending_excluded_files(&mut repo).await.map_err(|fail| fail_text(&fail))?;
-            Ok(!tracked.is_empty() || !generated.is_empty())
+            Ok(!changes_outside_tools(&mut repo).await?.is_empty())
         })
     }
 }
