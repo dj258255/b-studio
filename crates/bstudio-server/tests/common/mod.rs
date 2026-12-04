@@ -129,6 +129,18 @@ pub async fn raw_request(port: u16, request: &str) -> RawResponse {
     read_response(&mut stream).await
 }
 
+/// 요청 바이트를 보내고 **연결이 닫힐 때까지** 읽는다(`Connection: close` 요청의 SSE 응답처럼 길이 머리가 없는 청크 응답용). 상태와 본문 전체(청크 틀 포함)를 돌려준다.
+/// `raw_request`는 머리와 content-length 본문만 읽으므로 청크 응답에는 쓰지 않는다(본문이 아직 오지 않은 채 돌려줘 시험이 흔들린다)
+pub async fn request_until_close(port: u16, request: &str) -> (u16, String) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut bytes = Vec::new();
+    tokio::time::timeout(Duration::from_secs(10), stream.read_to_end(&mut bytes)).await.expect("응답이 끝나지 않았다").unwrap();
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let status = text.split(' ').nth(1).and_then(|code| code.parse().ok()).unwrap_or(0);
+    (status, text)
+}
+
 pub async fn read_response(stream: &mut TcpStream) -> RawResponse {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 4096];
