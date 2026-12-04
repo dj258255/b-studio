@@ -23,7 +23,7 @@ use bstudio_server::engine::serve::EngineApp;
 use bstudio_server::engine::terminal_core::BoxFut;
 use bstudio_server::engine::terminal_gateway::{dispatch, GatewayHandlers, PreToolOutcome, HOOK_ROUTES};
 use bstudio_server::engine::terminal_pretool::{PreToolEffects, PreToolHost};
-use bstudio_server::engine::terminal_service_tool::{assemble, self_check_of, ExecLimits, ExecTarget, SelfCheck, ServiceTools, INFRA_NOTE};
+use bstudio_server::engine::terminal_service_tool::{assemble, assemble_logs, assemble_stats, tail_of, self_check_of, ExecLimits, ExecTarget, SelfCheck, ServiceTools, INFRA_NOTE};
 use bstudio_server::engine::terminal_tool::{judge_call, run_terminal_tool, BodyOutcome, NotRunningYet, ToolBody, ToolCtx, ToolDeps, Verdict};
 use bstudio_server::engine::terminal_tools::{NOT_LISTED, NOT_RUNNING_YET, SECRET_SESSION};
 use bstudio_server::engine::terminal_gateway::ToolOutcome;
@@ -935,14 +935,14 @@ async fn 진짜_세션에서_처리기는_node와_같은_글로_거절하고_통
     assert_eq!(run("Write", "{}").await, ToolOutcome { ok: false, content: format!("[b-studio] Write: {NOT_LISTED}") });
     assert_eq!(world.count("build"), 0);
     // 통과 갈래: 기준을 만들고 본체(거절)를 거쳐 tool_result를 낸다
-    let first = run("service_stats", "{}").await;
-    assert_eq!(first, ToolOutcome { ok: false, content: format!("[b-studio] service_stats: {NOT_RUNNING_YET}") });
+    let first = run("restart_service", r#"{"service":"app"}"#).await;
+    assert_eq!(first, ToolOutcome { ok: false, content: format!("[b-studio] restart_service: {NOT_RUNNING_YET}") });
     assert!(world.count("build") >= 1, "{:?}", world.calls());
     let host = host_of(&engine, &session.id).await;
     let open = open_terminal_run(&host).expect("열린 실행");
     assert_eq!(open.terminal().write_hooks, 1);
     // 같은 호출의 같은 결과는 참조로 바뀐다
-    assert_eq!(run("service_stats", "{}").await.content, "(앞의 1번째 호출 결과와 같습니다)");
+    assert_eq!(run("restart_service", r#"{"service":"app"}"#).await.content, "(앞의 1번째 호출 결과와 같습니다)");
     // 정책 거절(기본 금지 명령)은 번호를 올리지 않는다
     assert_eq!(run("run_in_service", r#"{"service":"app","command":["docker","ps"]}"#).await.content, "blocked by execution policy: command is blocked by execution policy: docker");
     let events = send(&engine, "GET", &format!("/api/sessions/{}/events", session.id), None).await;
@@ -1085,7 +1085,11 @@ impl FakeExec {
         }
     }
     fn tools(&self, check: SelfCheck, limits: ExecLimits) -> Arc<ServiceTools> {
-        Arc::new(ServiceTools::new(Ok(self.target()), Ok(check), limits, Arc::new(NotRunningYet)))
+        Arc::new(ServiceTools::new(Ok(self.target()), Ok(check), limits, Arc::new(NotRunningYet)).with_managed(vec!["app".to_owned(), "web".to_owned()]))
+    }
+    /// 부를 때마다 한 줄씩 쌓은 인자(`behavior.sh`가 `calls.log`에 적는다)
+    fn calls(&self) -> Vec<String> {
+        std::fs::read_to_string(self.dir.path().join("calls.log")).unwrap_or_default().lines().map(str::to_owned).collect()
     }
     fn argv(&self) -> Vec<String> {
         let bytes = std::fs::read(self.dir.path().join("argv.bin")).unwrap_or_default();
@@ -1106,7 +1110,7 @@ fn alive(pid: u32) -> bool {
 }
 
 fn limits(timeout_ms: u64, stream_limit: usize) -> ExecLimits {
-    ExecLimits { timeout: Duration::from_millis(timeout_ms), stream_limit }
+    ExecLimits { timeout: Duration::from_millis(timeout_ms), stream_limit, stats_timeout: ExecLimits::default().stats_timeout }
 }
 
 impl Rig {
@@ -1290,7 +1294,7 @@ async fn 같은_명령_두_번은_두_번째가_참조로_바뀌고_다른_도�
     let event = r.tool_result();
     assert_eq!(event["rawChars"], guard_js::utf16_len(&first.content), "참조로 바뀌어도 rawChars는 자르기 전 길이다");
     assert_eq!(fake.count(), 2, "본체는 두 번 다 돈다");
-    assert_eq!(r.call_body(tools, "service_stats", json!({})).await, fail_text(&format!("[b-studio] service_stats: {NOT_RUNNING_YET}")));
+    assert_eq!(r.call_body(tools, "restart_service", json!({"service": "app"})).await, fail_text(&format!("[b-studio] restart_service: {NOT_RUNNING_YET}")));
     assert_eq!(fake.count(), 2);
 }
 
@@ -1392,4 +1396,364 @@ async fn 진짜_세션에서_세션을_멈추면_멈춘_exec의_자식이_죽고
     let outcome = tokio::time::timeout(Duration::from_secs(30), call).await.expect("세션을 멈춰도 호출이 끝나지 않았다").unwrap().unwrap();
     assert!(!outcome.ok, "{}", outcome.content);
     wait_until("자식 종료", || !alive(pid)).await;
+}
+
+// ═════════════════════════ service_logs·service_stats 본체(H7b-4, ADR-294) ═════════════════════════
+
+/// 진짜 세션 + 가짜 docker(기존 API만): `service_logs`가 `docker compose logs … <서비스>`의 출력을 시각·접두를 떼고 돌려준다
+#[tokio::test]
+async fn 진짜_세션에서_service_logs는_가짜_docker의_logs_출력을_node_모양으로_돌려준다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let logs = "app-1  | 2026-09-10T11:48:35.123456789Z listening on 3000\napp-1  | 2026-09-10T11:48:36.000000000Z GET /health 200\n";
+    let session = make_session(&world, &engine, with(success_answers(), &[("logs.app.out", logs)])).await;
+    let handlers: Arc<dyn GatewayHandlers> = engine.app.terminal_handlers(&session.id).await.unwrap();
+    let outcome = tokio::time::timeout(Duration::from_secs(90), handlers.run_tool("service_logs", r#"{"service":"app","lines":50}"#)).await.expect("90초 안에 끝나지 않았습니다").unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: true, content: "listening on 3000\nGET /health 200".to_owned() });
+    stop(&engine, &session.id).await;
+}
+
+/// 진짜 세션 + 가짜 docker: `service_stats`가 사용량 줄을 돌려준다
+#[tokio::test]
+async fn 진짜_세션에서_service_stats는_가짜_docker의_사용량을_줄로_돌려준다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let handlers: Arc<dyn GatewayHandlers> = engine.app.terminal_handlers(&session.id).await.unwrap();
+    let outcome = tokio::time::timeout(Duration::from_secs(90), handlers.run_tool("service_stats", "{}")).await.expect("90초 안에 끝나지 않았습니다").unwrap();
+    assert!(outcome.ok, "{}", outcome.content);
+    assert_eq!(outcome.content, "app: running, CPU 0.5%, 메모리 10MiB\nb-studio-edge: running, CPU 0.5%, 메모리 10MiB");
+    stop(&engine, &session.id).await;
+}
+
+const LOGS_STATS_VECTORS: &str = include_str!("vectors/service-logs-stats-vectors.json");
+
+/// 진짜 TS `executeTool`의 `service_logs`(가짜 샌드박스 `logs`)가 낸 `ok`·`content`·`rawChars`를 Rust의 `assemble_logs`와 견준다
+#[test]
+fn 로그_조립은_진짜_ts_service_logs와_같다() {
+    let vectors: Value = serde_json::from_str(LOGS_STATS_VECTORS).unwrap();
+    let cases = vectors["logs"].as_array().unwrap();
+    assert!(cases.len() >= 10);
+    let mut clipped = 0;
+    for case in cases {
+        let lines: Vec<String> = case["lines"].as_array().unwrap().iter().map(|line| line.as_str().unwrap().to_owned()).collect();
+        let got = assemble_logs(&lines);
+        let name = case["name"].to_string();
+        assert_eq!(got.ok, case["ok"].as_bool().unwrap(), "{name}: ok");
+        assert_eq!(got.content, case["content"].as_str().unwrap(), "{name}: content");
+        assert_eq!(got.raw_chars, Some(case["rawChars"].as_u64().unwrap() as usize), "{name}: rawChars");
+        if got.content.contains("생략") {
+            clipped += 1;
+        }
+    }
+    assert!(clipped >= 3, "자른 칸이 너무 적다: {clipped}");
+}
+
+/// 줄 수 clamp(경계 0·1·400·401·음수·큰 수·`-0`)는 진짜 TS가 `sandbox.logs`에 넘긴 `tail`과 같다
+#[test]
+fn 줄_수_clamp는_진짜_ts와_같다() {
+    let vectors: Value = serde_json::from_str(LOGS_STATS_VECTORS).unwrap();
+    for case in vectors["clamps"].as_array().unwrap() {
+        let lines = if case["lines"] == "-0" { -0.0 } else { case["lines"].as_f64().unwrap() };
+        assert_eq!(tail_of(lines), Some(case["tail"].as_u64().unwrap().to_string()), "{}", case["lines"]);
+    }
+    assert_eq!(tail_of(f64::NAN), None);
+}
+
+/// 진짜 TS `service_stats`(가짜 샌드박스 `stats`)의 줄을 Rust의 `assemble_stats`(`describeUsage`)와 견준다
+#[test]
+fn 사용량_줄은_진짜_ts_service_stats와_같다() {
+    let vectors: Value = serde_json::from_str(LOGS_STATS_VECTORS).unwrap();
+    let cases = vectors["stats"].as_array().unwrap();
+    assert!(cases.len() >= 8);
+    for case in cases {
+        let got = assemble_stats(&case["usage"].to_string()).unwrap();
+        let name = case["name"].to_string();
+        assert_eq!(got.ok, case["ok"].as_bool().unwrap(), "{name}: ok");
+        assert_eq!(got.content, case["content"].as_str().unwrap(), "{name}: content");
+        assert_eq!(got.raw_chars, None, "{name}: rawChars");
+    }
+}
+
+// ── service_logs·service_stats 본체를 가짜 docker로 직접 보는 층 ──
+
+const COMPOSE_PREFIX: [&str; 9] = ["compose", "--project-name", "sb1", "--project-directory", "/proj root", "--file", "/proj root/compose.yaml", "--file", "/work/compose.override.yaml"];
+
+fn logs_line(text: &str) -> String {
+    format!("app-1  | 2026-09-10T11:48:35.123456789Z {text}\n")
+}
+
+fn logs_fake(output: &str) -> FakeExec {
+    let fake = FakeExec::new("printf '%s\\n' \"$*\" >> \"$D/calls.log\"\ncat \"$D/logs.txt\"\n");
+    std::fs::write(fake.dir.path().join("logs.txt"), output).unwrap();
+    fake
+}
+
+fn logs_args(service: &str, lines: Value) -> Value {
+    json!({"service": service, "lines": lines})
+}
+
+#[tokio::test]
+async fn service_logs는_compose_logs_인자를_그대로_만들고_줄_수는_1에서_400으로_맞춘다() {
+    let fake = logs_fake(&logs_line("hi"));
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let tools = fake.tools(SelfCheck::Full, ExecLimits::default());
+    let outcome = r.call_body(tools.clone(), "service_logs", logs_args("app", json!(50))).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: true, content: "hi".to_owned() });
+    let mut expected: Vec<String> = COMPOSE_PREFIX.iter().map(|text| (*text).to_owned()).collect();
+    expected.extend(["logs", "--no-color", "--timestamps", "--tail", "50", "app"].iter().map(|text| (*text).to_owned()));
+    assert_eq!(fake.argv(), expected);
+    assert!(!fake.argv().contains(&"--follow".to_owned()), "follow가 없다");
+    // 경계: 0·1·2·399·400·401·음수·큰 수는 [1, 400]으로 맞춘다
+    for (given, tail) in [(json!(0), "1"), (json!(1), "1"), (json!(2), "2"), (json!(399), "399"), (json!(400), "400"), (json!(401), "400"), (json!(-7), "1"), (json!(1_000_000_000), "400")] {
+        let before = fake.count();
+        r.call_body(tools.clone(), "service_logs", logs_args("app", given.clone())).await.unwrap();
+        assert_eq!(fake.count(), before + 1, "{given}");
+        let argv = fake.argv();
+        assert_eq!(argv[argv.len() - 2], tail, "{given}: {argv:?}");
+        assert_eq!(argv[argv.len() - 3], "--tail", "{given}");
+    }
+    // 소수·글·없음은 입력 검사가 막는다(docker를 부르지 않는다)
+    let before = fake.count();
+    for bad in [json!(1.5), json!("5"), Value::Null] {
+        let outcome = r.call_body(tools.clone(), "service_logs", logs_args("app", bad.clone())).await.unwrap();
+        assert!(!outcome.ok && outcome.content.contains("must be an integer"), "{bad}: {}", outcome.content);
+    }
+    assert_eq!(fake.count(), before);
+}
+
+#[tokio::test]
+async fn service_logs는_managed_서비스만_읽고_부가_서비스와_옵션_꼴_이름은_docker를_부르지_않고_거절한다() {
+    let fake = logs_fake(&logs_line("hi"));
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let tools = fake.tools(SelfCheck::Full, ExecLimits::default());
+    // `db`는 compose 서비스라 입력 검사를 지나지만 managed가 아니다
+    let outcome = r.call_body(tools.clone(), "service_logs", logs_args("db", json!(10))).await.unwrap();
+    assert!(!outcome.ok && outcome.content.contains("managed 서비스만"), "{}", outcome.content);
+    // compose에 없는 이름은 입력 검사가 막는다
+    let outcome = r.call_body(tools.clone(), "service_logs", logs_args("nope", json!(10))).await.unwrap();
+    assert_eq!(outcome.content, "Unknown service: nope");
+    // `-`로 시작하는 이름(managed에 있어도)
+    let project = PROJECT.replace(r#"["web",{"port":3001}]"#, r#"["-web",{"port":3001}]"#).replace(r#""composeServices":["app","web","db"]"#, r#""composeServices":["app","-web","db"]"#);
+    let dash: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(fake.target()), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)).with_managed(vec!["app".to_owned(), "-web".to_owned()]));
+    let outcome = run_terminal_tool(r.deps(dash, &project), "service_logs".to_owned(), logs_args("-web", json!(10)).to_string()).await.unwrap();
+    assert!(!outcome.ok && outcome.content.contains("옵션으로 읽힐"), "{}", outcome.content);
+    // managed 목록을 정하지 않은 본체는 둘 다 거절한다(빈 목록으로 읽지 않는다)
+    let unset: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(fake.target()), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)));
+    for (name, args) in [("service_logs", logs_args("app", json!(10))), ("service_stats", json!({}))] {
+        let outcome = r.call_body(unset.clone(), name, args).await.unwrap();
+        assert!(!outcome.ok && outcome.content.contains("managed 서비스 목록을 읽지 못해"), "{name}: {}", outcome.content);
+    }
+    // 읽지 못한 대상
+    let broken: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Err("샌드박스 설정을 읽지 못했습니다: x".to_owned()), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)).with_managed(vec!["app".to_owned()]));
+    for (name, args) in [("service_logs", logs_args("app", json!(10))), ("service_stats", json!({}))] {
+        assert_eq!(r.call_body(broken.clone(), name, args).await.unwrap(), ToolOutcome { ok: false, content: "샌드박스 설정을 읽지 못했습니다: x".to_owned() });
+    }
+    assert_eq!(fake.count(), 0);
+}
+
+#[tokio::test]
+async fn service_logs의_출력은_시각을_떼고_빈_줄을_버리며_비면_no_logs이고_이벤트가_길이를_낸다() {
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    // 시각·접두를 뗀다. 내용 없는 줄은 버린다. 형식을 모르는 줄은 그대로 둔다
+    let fake = logs_fake(&format!("{}\n   \n{}raw line without prefix\n", logs_line("first"), logs_line("second")));
+    let outcome = r.call_body(fake.tools(SelfCheck::Full, ExecLimits::default()), "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert_eq!(outcome.content, "first\nsecond\nraw line without prefix");
+    // 비었다
+    let empty = logs_fake("");
+    let outcome = r.call_body(empty.tools(SelfCheck::Full, ExecLimits::default()), "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: true, content: "(no logs)".to_owned() });
+    let event = r.tool_result();
+    assert_eq!((event["chars"].as_u64(), event["rawChars"].as_u64()), (Some(9), Some(9)));
+    // 30000자 경계: 30000자는 그대로, 30001자는 자른다. 이벤트는 자른 길이와 자르기 전 길이를 낸다
+    let exact = logs_fake(&logs_line(&"z".repeat(30_000)));
+    let outcome = r.call_body(exact.tools(SelfCheck::Full, ExecLimits::default()), "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert_eq!(outcome.content.chars().count(), 30_000);
+    assert!(!outcome.content.contains("생략"));
+    let over = logs_fake(&logs_line(&"z".repeat(30_001)));
+    let outcome = r.call_body(over.tools(SelfCheck::Full, ExecLimits::default()), "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert!(outcome.ok && outcome.content.contains("생략"), "{}", &outcome.content[..80.min(outcome.content.len())]);
+    let event = r.tool_result();
+    assert_eq!(event["rawChars"], 30_001);
+    assert_eq!(event["chars"].as_u64().unwrap() as usize, guard_js::utf16_len(&outcome.content));
+    assert!(event["chars"].as_u64().unwrap() < 30_001 + 200);
+}
+
+#[tokio::test]
+async fn service_logs_같은_결과는_두_번째가_참조로_바뀐다() {
+    let fake = logs_fake(&logs_line("same"));
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let tools = fake.tools(SelfCheck::Full, ExecLimits::default());
+    let first = r.call_body(tools.clone(), "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert_eq!(first.content, "same");
+    let second = r.call_body(tools, "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert_eq!(second.content, "(앞의 1번째 호출 결과와 같습니다)");
+    assert_eq!(fake.count(), 2);
+}
+
+#[tokio::test]
+async fn service_logs는_docker가_실패하면_no_logs가_아니라_실패로_알리고_꺼진_컨테이너는_복구하지_않는다() {
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let fake = FakeExec::new("echo 'no such service: app' >&2\nexit 1\n");
+    let outcome = r.call_body(fake.tools(SelfCheck::Full, ExecLimits::default()), "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert!(!outcome.ok && outcome.content.contains("로그를 읽지 못했습니다") && outcome.content.contains("no such service: app"), "{}", outcome.content);
+    assert!(!outcome.content.contains(INFRA_NOTE));
+    let down = FakeExec::new("echo 'service \"app\" is not running' >&2\nexit 1\n");
+    let outcome = r.call_body(down.tools(SelfCheck::Full, ExecLimits::default()), "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert!(!outcome.ok && outcome.content.ends_with(INFRA_NOTE), "{}", outcome.content);
+    assert_eq!(down.count(), 1, "자동 복구를 하지 않는다");
+    let mut target = fake.target();
+    target.compose.docker_bin = "/nonexistent/docker".to_owned();
+    let missing: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(target), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)).with_managed(vec!["app".to_owned()]));
+    let outcome = r.call_body(missing, "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert!(!outcome.ok && outcome.content.contains("ENOENT"), "{}", outcome.content);
+}
+
+#[tokio::test]
+async fn service_logs도_스트림_상한에서_읽는_중에_끊고_자식을_죽이며_잘렸다고_알린다() {
+    let fake = FakeExec::new("while true; do printf 'app-1  | 2026-09-10T11:48:35.1Z xxxxxxxxxxxxxxxx\\n'; done\n");
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let started = std::time::Instant::now();
+    let outcome = r.call_body(fake.tools(SelfCheck::Full, limits(60_000, 500)), "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(20), "{:?}", started.elapsed());
+    assert!(!outcome.ok && outcome.content.contains("500바이트 상한"), "{}", outcome.content);
+    assert!(outcome.content.contains("xxxxxxxxxxxxxxxx"));
+    wait_until("자식 종료", || !alive(fake.pid().unwrap())).await;
+}
+
+#[tokio::test]
+async fn service_logs와_service_stats는_시간_상한과_취소_신호에_자식을_죽이고_닫힌_실행에서는_띄우지_않는다() {
+    for tool in ["service_logs", "service_stats"] {
+        let r = Arc::new(rig());
+        let run = r.open("고쳐 주세요").await;
+        // 시간 상한
+        let fake = FakeExec::new("exec sleep 60\n");
+        let started = std::time::Instant::now();
+        let mut short = ExecLimits::default();
+        short.timeout = Duration::from_millis(400);
+        short.stats_timeout = Duration::from_millis(400);
+        let args = if tool == "service_logs" { logs_args("app", json!(5)) } else { json!({}) };
+        let outcome = r.call_body(fake.tools(SelfCheck::Full, short), tool, args.clone()).await.unwrap();
+        assert!(started.elapsed() < Duration::from_secs(20) && !outcome.ok, "{tool}: {outcome:?}");
+        wait_until("자식 종료", || !alive(fake.pid().unwrap())).await;
+        // 신호
+        for which in ["stop", "cancel", "deadline"] {
+            let r = Arc::new(rig());
+            let run = r.open("고쳐 주세요").await;
+            let fake = FakeExec::new("exec sleep 60\n");
+            // 읽기 자신의 시간 상한(stats 15초)이 먼저 끝내 주지 못하게 길게 둔다: 신호만이 끝낼 수 있다
+            let mut long = ExecLimits::default();
+            long.stats_timeout = Duration::from_secs(120);
+            let call = { let (r, body, args) = (r.clone(), fake.tools(SelfCheck::Full, long), args.clone()); tokio::spawn(async move { r.call_body(body, tool, args).await }) };
+            wait_until("자식이 뜸", || fake.pid().is_some_and(alive)).await;
+            let pid = fake.pid().unwrap();
+            match which {
+                "stop" => r.host.stop.cancel(),
+                "cancel" => run.cancel.cancel(),
+                _ => run.deadline.cancel(),
+            }
+            let outcome = tokio::time::timeout(Duration::from_secs(20), call).await.unwrap_or_else(|_| panic!("{tool}/{which}: 신호가 서도 끝나지 않았다")).unwrap().unwrap();
+            assert!(!outcome.ok, "{tool}/{which}: {}", outcome.content);
+            wait_until("자식 종료", || !alive(pid)).await;
+        }
+        // 이미 닫힌 실행: 본체를 직접 부른다
+        let fake = FakeExec::new("printf out\n");
+        run.cancel.cancel();
+        let host: &dyn PreToolHost = &*r.host;
+        let ctx = ToolCtx { host, run: &run };
+        let outcome = fake.tools(SelfCheck::Full, ExecLimits::default()).run(tool, &js(&args), &ctx).await.unwrap();
+        assert_eq!(outcome, BodyOutcome { ok: false, content: TERMINAL_RUN_CLOSED_DENY.to_owned(), raw_chars: None }, "{tool}");
+        assert_eq!(fake.count(), 0, "{tool}");
+    }
+}
+
+#[tokio::test]
+async fn service_logs의_가림은_이어_붙이고_자르기_앞이다() {
+    let secret = "SECRET-VALUE-0123456789";
+    // 값이 자르기 경계(앞 80% = 24000자)에 걸치게 둔다
+    let filler = "f".repeat(24_000 - 10);
+    let fake = logs_fake(&format!("{}{}", logs_line(&format!("{filler}{secret}")), logs_line(&"g".repeat(10_000))));
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let tools: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(fake.target()), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)).with_managed(vec!["app".to_owned()]).with_redactor(bstudio_guard::secrets::Redactor::new(vec![("K".to_owned(), secret.to_owned())])));
+    let outcome = r.call_body(tools, "service_logs", logs_args("app", json!(5))).await.unwrap();
+    assert!(outcome.content.contains("[K 가림]"), "가림 표시가 없다");
+    assert!(!outcome.content.contains("SECRET"), "잘린 값 조각이 남았다");
+    assert!(outcome.content.contains("생략"), "자르지 않았다: 시험이 경계를 보지 못한다");
+}
+
+const STATS_BEHAVIOR: &str = "printf '%s\\n' \"$*\" >> \"$D/calls.log\"\ncase \"$*\" in\n  *\" ps --all --quiet\"*) cat \"$D/ps.txt\" ;;\n  inspect*) cat \"$D/inspect.json\" ;;\n  stats*) cat \"$D/stats.txt\" ;;\nesac\nexit $(cat \"$D/code\" 2>/dev/null || echo 0)\n";
+
+fn stats_fake(ps: &str, inspect: &str, stats: &str) -> FakeExec {
+    let fake = FakeExec::new(STATS_BEHAVIOR);
+    std::fs::write(fake.dir.path().join("ps.txt"), ps).unwrap();
+    std::fs::write(fake.dir.path().join("inspect.json"), inspect.replace("@ID@", "sb1")).unwrap();
+    std::fs::write(fake.dir.path().join("stats.txt"), stats).unwrap();
+    fake
+}
+
+const STATS_ROWS: &str = "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n";
+
+#[tokio::test]
+async fn service_stats는_ps_inspect_stats_순서로_읽어_줄로_잇고_없으면_no_containers다() {
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let fake = stats_fake("c1\nc2\n", INSPECT, STATS_ROWS);
+    let outcome = r.call_body(fake.tools(SelfCheck::Full, ExecLimits::default()), "service_stats", json!({})).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: true, content: "app: running, CPU 0.5%, 메모리 10MiB\nb-studio-edge: running, CPU 0.5%, 메모리 10MiB".to_owned() });
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 3, "{calls:?}");
+    assert!(calls[0].ends_with(" ps --all --quiet"), "{calls:?}");
+    assert!(calls[1].starts_with("inspect c1 c2"), "{calls:?}");
+    assert!(calls[2].starts_with("stats --no-stream --format {{json .}} c1 c2") || calls[2].starts_with("stats --no-stream --format {{json .}}"), "{calls:?}");
+    let event = r.tool_result();
+    assert_eq!(event["chars"], event["rawChars"]);
+    // 컨테이너가 없다
+    let none = stats_fake("", "[]", "");
+    let outcome = r.call_body(none.tools(SelfCheck::Full, ExecLimits::default()), "service_stats", json!({})).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: true, content: "(no containers)".to_owned() });
+    assert_eq!(none.calls().len(), 1, "목록이 비면 inspect도 부르지 않는다");
+    // 실행 중인 것이 없으면 stats를 부르지 않는다
+    let stopped = stats_fake("c1\n", &INSPECT.replace("\"Status\":\"running\"", "\"Status\":\"exited\""), "");
+    let outcome = r.call_body(stopped.tools(SelfCheck::Full, ExecLimits::default()), "service_stats", json!({})).await.unwrap();
+    assert!(outcome.ok && outcome.content.contains("exited"), "{}", outcome.content);
+    assert!(stopped.calls().iter().all(|call| !call.starts_with("stats")), "{:?}", stopped.calls());
+    // 같은 결과는 참조로 바뀐다
+    let again = r.call_body(stopped.tools(SelfCheck::Full, ExecLimits::default()), "service_stats", json!({})).await.unwrap();
+    assert_eq!(again.content, "(앞의 3번째 호출 결과와 같습니다)");
+}
+
+#[tokio::test]
+async fn service_stats는_목록을_읽지_못하면_컨테이너_없음이_아니라_오류이고_시간_초과는_응답하지_않았다고_알린다() {
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let failing = FakeExec::new("echo 'Cannot connect to the Docker daemon' >&2\nexit 1\n");
+    let outcome = r.call_body(failing.tools(SelfCheck::Full, ExecLimits::default()), "service_stats", json!({})).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: false, content: "컨테이너 목록을 읽지 못했습니다 (sb1)\nCannot connect to the Docker daemon".to_owned() });
+    // 꺼진 컨테이너를 가리키면 안내를 붙이되 복구하지 않는다
+    let down = FakeExec::new("echo 'service \"app\" is not running' >&2\nexit 1\n");
+    let outcome = r.call_body(down.tools(SelfCheck::Full, ExecLimits::default()), "service_stats", json!({})).await.unwrap();
+    assert!(!outcome.ok && outcome.content.ends_with(INFRA_NOTE), "{}", outcome.content);
+    assert_eq!(down.count(), 1);
+    // inspect 실패
+    let inspect_fail = FakeExec::new("case \"$*\" in\n  *\" ps \"*) echo c1 ;;\n  inspect*) echo 'inspect broke' >&2; exit 1 ;;\nesac\n");
+    let outcome = r.call_body(inspect_fail.tools(SelfCheck::Full, ExecLimits::default()), "service_stats", json!({})).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: false, content: "컨테이너 상태를 읽지 못했습니다 (sb1)\ninspect broke".to_owned() });
+    // 시간 초과(ps가 멈춰 있다)
+    let slow = FakeExec::new("exec sleep 60\n");
+    let mut short = ExecLimits::default();
+    short.stats_timeout = Duration::from_millis(300);
+    let started = std::time::Instant::now();
+    let outcome = r.call_body(slow.tools(SelfCheck::Full, short), "service_stats", json!({})).await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(20));
+    assert_eq!(outcome, ToolOutcome { ok: false, content: "컨테이너 목록을 읽지 못했습니다 (sb1)\n도커가 0.3초 안에 응답하지 않았습니다".to_owned() });
+    wait_until("자식 종료", || !alive(slow.pid().unwrap())).await;
 }
