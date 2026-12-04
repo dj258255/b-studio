@@ -450,6 +450,8 @@ async fn 켜는_길이_없는_프로젝트_모양은_docker를_부르기_전에_
         ("시크릿 선언", project_files("secrets:\n  API_KEY:\n    services: [web]\n", "", "services:\n  web:\n    image: busybox:1.37\n    environment:\n      API_KEY: \"${API_KEY}\"\n")),
         ("평가 자산 선언", project_files("workflow:\n  evaluationAssets: [seed.json]\n", "", PLAIN_COMPOSE)),
         ("계약 선언", project_files("", "    contract: { extract: /openapi.json }\n", PLAIN_COMPOSE)),
+        // 외부 API 선언(사용자 결정 ①, H7b): `call_external_api`를 옮기지 않으므로 켜지 않는다
+        ("외부 API 선언", project_files("  pay:\n    source: external\n    baseUrl: https://pay.example.com\n", "", PLAIN_COMPOSE)),
     ];
     for (name, files) in shapes {
         lab.write_project(&files);
@@ -704,6 +706,31 @@ fn 계약_선언은_값이_무엇이든_키가_있으면_거르고_모양을_모
         let reasons = screen(text).expect_err(name);
         assert!(reasons.iter().any(|reason| reason.contains("계약")), "{name}: {reasons:?}");
     }
-    // 외부 서비스(source: external)의 `contract.url`은 Node의 게이트가 읽지 않는다(기준을 잡지 않는다): 거르지 않는다
-    assert!(screen(base(r#"{"port":3000}"#, r#"{"source":"managed"}"#).replace(r#""services":{"web""#, r#""services":{"pay":{"source":"external","contract":{"url":"https://x.example/o"}},"web""#)).is_ok());
+    // 외부 서비스(source: external)의 `contract.url`은 Node의 게이트가 읽지 않는다(기준을 잡지 않는다): 계약 선언으로는 세지 않는다. 다만 외부 API 선언이라서 켜기가 거른다(H7b, 사용자 결정 ①)
+    let reasons = screen(base(r#"{"port":3000}"#, r#"{"source":"managed"}"#).replace(r#""services":{"web""#, r#""services":{"pay":{"source":"external","contract":{"url":"https://x.example/o"}},"web""#)).expect_err("외부 API");
+    assert!(reasons.iter().any(|reason| reason.contains("외부 API")) && !reasons.iter().any(|reason| reason.contains("계약")), "{reasons:?}");
+}
+
+/// 외부 API 선언의 판정(사용자 결정 ①, H7b). **막는 쪽**이라 넓게 잡는다: 읽은 프로젝트의 `external`이나 원문 `spec.services`의 `source: external` 어느 쪽이든 선언이고, 모양을 모르면 닫는다
+#[test]
+fn 외부_api_선언은_어느_쪽에_있어도_거르고_모양을_모르면_닫는다() {
+    let base = |external: &str, spec_services: &str| {
+        format!(r#"{{"managed":[["web",{{"port":3000}}]],{external}"composeServices":["web"],"sharedVolumes":[],"databases":[],"secrets":[],"spec":{{"name":"x","services":{spec_services}}}}}"#)
+    };
+    let screen = |text: String| screen_project(&bstudio_guard::js_json::parse(&text).unwrap(), &BootRequest::default());
+    let managed_only = r#"{"web":{"source":"managed"}}"#;
+    assert!(screen(base("", managed_only)).is_ok(), "선언이 없으면 지난다");
+    assert!(screen(base(r#""external":null,"#, managed_only)).is_ok());
+    assert!(screen(base(r#""external":[],"#, managed_only)).is_ok(), "빈 배열은 선언이 아니다");
+    for (name, text) in [
+        ("읽은 프로젝트에만 있다", base(r#""external":[["pay",{"baseUrl":"https://x.example"}]],"#, managed_only)),
+        ("원문 spec에만 있다", base("", r#"{"web":{"source":"managed"},"pay":{"source":"external"}}"#)),
+        ("둘 다 있다", base(r#""external":[["pay",{}]],"#, r#"{"web":{"source":"managed"},"pay":{"source":"external"}}"#)),
+        ("external이 배열이 아님", base(r#""external":{},"#, managed_only)),
+        ("external 항목이 쌍이 아님", base(r#""external":[null],"#, managed_only)),
+        ("external 항목의 이름이 글이 아님", base(r#""external":[[5,{}]],"#, managed_only)),
+    ] {
+        let reasons = screen(text).expect_err(name);
+        assert!(reasons.iter().any(|reason| reason.contains("외부 API")), "{name}: {reasons:?}");
+    }
 }

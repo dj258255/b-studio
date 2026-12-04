@@ -329,14 +329,21 @@ async fn 세션_시작_끝_훅과_터미널_상태_조각은_node가_낸_기준_
 async fn 안내_글은_진짜_ts가_낸_벡터와_글자까지_같고_node가_던지는_모양은_거절한다() {
     let vectors: Vec<Value> = serde_json::from_str(NOTE_VECTORS).unwrap();
     assert!(vectors.len() >= 30);
-    let (mut notes, mut throws) = (0, 0);
+    let (mut notes, mut throws, mut differs) = (0, 0, 0);
     for vector in &vectors {
         let project = js_json::parse(&vector["project"].to_string()).unwrap();
         let host = vector["mode"] == "host";
         let got = terminal_gateway_note(&project, host);
         match (vector.get("note"), vector.get("throws")) {
             (Some(note), _) => {
-                assert_eq!(got.as_deref(), Ok(note.as_str().unwrap()), "{} {}", vector["name"], vector["mode"]);
+                // 다른 칸(ADR-291): 이 엔진은 `call_external_api`·`get_contract`를 내주지 않으므로(켜기가 외부 API·계약 선언을 거절한다) 안내 글도 그 두 이름을 적지 않는다.
+                // TS의 글에서 그 두 이름만 뺀 것이 기대값이다. 다른 글자는 TS와 같아야 한다
+                let ts_note = note.as_str().unwrap();
+                let expected = ts_note.replace(", mcp__b-studio__call_external_api", "").replace(", mcp__b-studio__get_contract", "");
+                if expected != ts_note {
+                    differs += 1;
+                }
+                assert_eq!(got.as_deref(), Ok(expected.as_str()), "{} {}", vector["name"], vector["mode"]);
                 notes += 1;
             }
             (None, Some(_)) => {
@@ -347,6 +354,8 @@ async fn 안내_글은_진짜_ts가_낸_벡터와_글자까지_같고_node가_�
         }
     }
     assert!(notes >= 20 && throws >= 6, "{notes} {throws}");
+    // 외부 API·계약이 있는 칸(둘×방식 둘 이상)만 TS와 다르다
+    assert!(differs >= 6, "다른 칸이 {differs}개뿐입니다");
 }
 
 #[tokio::test]
@@ -565,7 +574,7 @@ fn session_end_갈래_표는_다섯_갈래를_모두_적는다() {
 // ───────────────────────── 처리기를 꽂는 자리 ─────────────────────────
 
 fn address_port(url: &str) -> u16 {
-    url.rsplit(':').next().unwrap().parse().unwrap()
+    url.rsplit(':').next().unwrap().split('/').next().unwrap().parse().unwrap()
 }
 
 #[tokio::test]
@@ -656,4 +665,57 @@ impl Drop for EventTap {
     fn drop(&mut self) {
         self.task.abort();
     }
+}
+
+// ───────────────────────── 도구 서버(H7b-1: 목록과 연결만, 도구는 모두 거절) ─────────────────────────
+
+/// 도구 서버에 JSON-RPC 한 건을 보내고 응답 본문(SSE 청크 틀 포함)의 글을 돌려준다
+async fn mcp_text(address: &bstudio_server::engine::terminal_gateway::GatewayAddress, token: &str, message: &Value) -> String {
+    let body = message.to_string();
+    let head = format!(
+        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    common::request_until_close(address_port(&address.mcp_url), &head).await.1
+}
+
+/// SSE 본문에서 `data:` 줄의 JSON-RPC 메시지를 꺼낸다
+fn rpc_message(text: &str) -> Value {
+    let line = text.lines().find(|line| line.starts_with("data: ")).unwrap_or_else(|| panic!("data 줄이 없다: {text}"));
+    serde_json::from_str(&line["data: ".len()..]).unwrap()
+}
+
+#[tokio::test]
+async fn 진짜_세션의_도구_서버는_목록을_내주고_모든_호출을_거절하며_안내_글의_도구_이름과_목록이_같다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let engine = start(&world, &[]).await;
+    let id = make_session(&world, &engine).await;
+    let concrete = hooks(&engine, &id).await;
+    let _log = open_fake(&engine, &id).await;
+    let handlers = dynamic(&concrete);
+    let address = engine.app.gateways().ensure(&id, start_with_handlers(move || handlers, "127.0.0.1".to_owned())).await.unwrap();
+    let listed = rpc_message(&mcp_text(&address, &address.mcp_token, &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).await);
+    assert!(listed.get("error").is_none(), "도구 목록을 내주지 않았다: {listed}");
+    let names: Vec<String> = listed["result"]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(names, ["run_in_service", "restart_service", "service_logs", "service_stats", "http_request"]);
+    // 안내 글의 도구 이름과 같다
+    let head = format!("POST /session-start HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}", address.hook_token);
+    let started = raw_request(address_port(&address.hook_url), &head).await;
+    let note = json_of(&started)["hookSpecificOutput"]["additionalContext"].as_str().unwrap().to_owned();
+    let in_note: Vec<&str> = note.split("mcp__b-studio__").skip(1).map(|rest| rest.split(|c: char| !(c.is_ascii_lowercase() || c == '_')).next().unwrap()).collect();
+    // 안내 글에는 run_in_service가 문장에 한 번 더 나온다
+    let mut in_note_unique: Vec<&str> = Vec::new();
+    for name in in_note {
+        if !in_note_unique.contains(&name) {
+            in_note_unique.push(name);
+        }
+    }
+    assert_eq!(in_note_unique, names);
+    // 목록에 있는 도구도, 없는 도구도 거절이다
+    let refused = rpc_message(&mcp_text(&address, &address.mcp_token, &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "run_in_service", "arguments": {"service": "app", "command": ["true"]}}})).await);
+    assert_eq!(refused["result"]["isError"], true, "{refused}");
+    let unknown = rpc_message(&mcp_text(&address, &address.mcp_token, &json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "call_external_api", "arguments": {}}})).await);
+    assert_eq!(unknown["result"]["isError"], true, "{unknown}");
+    stop(&engine, &id).await;
 }

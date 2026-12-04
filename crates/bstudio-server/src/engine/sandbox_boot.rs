@@ -252,8 +252,41 @@ pub(super) fn contract_declaring_services(project: &JsValue) -> Result<Vec<Strin
     Ok(names)
 }
 
+/// 외부 API(`source: external`)를 선언한 서비스의 이름(사용자 결정 ①, #1300 H7b). `Err`는 모양을 읽을 수 없다는 뜻이다. **막는 쪽**(켜기 거름)이라 넓게 잡는다.
+/// 두 곳을 본다: 읽은 프로젝트의 `external`(Node의 `call_external_api`가 읽는 곳), 원문 `spec.services`에서 `source`가 `external`인 서비스. 어느 한 곳이라도 있으면 선언이다.
+/// 이 엔진은 `call_external_api`를 옮기지 않으므로(정책 프록시를 거치는 호출이 없다) 도구 목록에도 올리지 않고, 외부 API가 있는 프로젝트는 켜지 않는다
+pub(super) fn external_declaring_services(project: &JsValue) -> Result<Vec<String>, ()> {
+    let mut names: Vec<String> = Vec::new();
+    match project.prop("external") {
+        None | Some(JsValue::Null) => {}
+        Some(JsValue::Arr(entries)) => {
+            for entry in entries {
+                let JsValue::Arr(pair) = entry else { return Err(()) };
+                let Some(JsValue::Str(name)) = pair.first() else { return Err(()) };
+                names.push(name.clone());
+            }
+        }
+        Some(_) => return Err(()),
+    }
+    match project.prop("spec").and_then(|spec| spec.prop("services")) {
+        None => {}
+        Some(JsValue::Obj(services)) => {
+            for (name, service) in services.entries() {
+                if !matches!(service, JsValue::Obj(_)) {
+                    return Err(());
+                }
+                if service.prop("source").and_then(JsValue::as_str) == Some("external") && !names.contains(name) {
+                    names.push(name.clone());
+                }
+            }
+        }
+        Some(_) => return Err(()),
+    }
+    Ok(names)
+}
+
 /// 이 조각이 Node와 같게 켠다고 확신할 수 없는 모양이면 까닭을 돌려준다(부작용 없음, docker를 부르지 않는다). 모르는 입력은 닫는 쪽이다.
-/// 닫는 모양: 스냅샷을 쓰는 서비스, 공유 볼륨, `databases` 선언, 시크릿 선언, 평가 자산 선언, 계약(contract) 선언, 모양을 읽을 수 없는 프로젝트 값, 프로젝트에 없는 서비스를 고른 요청
+/// 닫는 모양: 스냅샷을 쓰는 서비스, 공유 볼륨, `databases` 선언, 시크릿 선언, 평가 자산 선언, 계약(contract) 선언, 외부 API(external) 선언, 모양을 읽을 수 없는 프로젝트 값, 프로젝트에 없는 서비스를 고른 요청
 pub fn screen_project(project: &JsValue, request: &BootRequest) -> Result<(), Vec<String>> {
     let mut reasons: Vec<String> = Vec::new();
     if !matches!(project, JsValue::Obj(_)) {
@@ -287,6 +320,11 @@ pub fn screen_project(project: &JsValue, request: &BootRequest) -> Result<(), Ve
         Ok(names) if names.is_empty() => {}
         Ok(names) => reasons.push(format!("계약(contract)을 선언한 서비스가 있습니다: {}", names.join(", "))),
         Err(()) => reasons.push("계약(contract) 선언의 모양을 알 수 없습니다".to_owned()),
+    }
+    match external_declaring_services(project) {
+        Ok(names) if names.is_empty() => {}
+        Ok(names) => reasons.push(format!("외부 API(external)를 선언한 서비스가 있습니다: {}", names.join(", "))),
+        Err(()) => reasons.push("외부 API(external) 선언의 모양을 알 수 없습니다".to_owned()),
     }
     let compose_services: Option<Vec<&str>> = array(project.prop("composeServices")).and_then(|items| items.iter().map(JsValue::as_str).collect());
     if compose_services.is_none() {
