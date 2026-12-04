@@ -23,6 +23,7 @@ use bstudio_server::engine::serve::EngineApp;
 use bstudio_server::engine::terminal_core::BoxFut;
 use bstudio_server::engine::terminal_gateway::{dispatch, GatewayHandlers, PreToolOutcome, HOOK_ROUTES};
 use bstudio_server::engine::terminal_pretool::{PreToolEffects, PreToolHost};
+use bstudio_server::engine::terminal_http_tool::{assemble_http, resolve_target, HttpResponse, Refusal, HTTP_BODY_LIMIT, HTTP_TIMEOUT};
 use bstudio_server::engine::terminal_service_tool::{assemble, assemble_logs, assemble_stats, tail_of, self_check_of, ExecLimits, ExecTarget, SelfCheck, ServiceTools, INFRA_NOTE};
 use bstudio_server::engine::terminal_tool::{judge_call, run_terminal_tool, BodyOutcome, NotRunningYet, ToolBody, ToolCtx, ToolDeps, Verdict};
 use bstudio_server::engine::terminal_tools::{NOT_LISTED, NOT_RUNNING_YET, SECRET_SESSION};
@@ -1110,7 +1111,7 @@ fn alive(pid: u32) -> bool {
 }
 
 fn limits(timeout_ms: u64, stream_limit: usize) -> ExecLimits {
-    ExecLimits { timeout: Duration::from_millis(timeout_ms), stream_limit, stats_timeout: ExecLimits::default().stats_timeout }
+    ExecLimits { timeout: Duration::from_millis(timeout_ms), stream_limit, ..ExecLimits::default() }
 }
 
 impl Rig {
@@ -1756,4 +1757,533 @@ async fn service_stats는_목록을_읽지_못하면_컨테이너_없음이_아�
     assert!(started.elapsed() < Duration::from_secs(20));
     assert_eq!(outcome, ToolOutcome { ok: false, content: "컨테이너 목록을 읽지 못했습니다 (sb1)\n도커가 0.3초 안에 응답하지 않았습니다".to_owned() });
     wait_until("자식 종료", || !alive(slow.pid().unwrap())).await;
+}
+
+// ═════════════════════════ http_request 본체(H7b-5, ADR-295) ═════════════════════════
+
+/// 진짜 세션 + 가짜 docker(기존 API만): `http_request`가 `compose port b-studio-edge 20000`이 가리키는 호스트 포트로 GET을 보내 Node 모양으로 돌려준다
+#[tokio::test]
+async fn 진짜_세션에서_http_request는_edge가_공개한_포트로_보내_node_모양으로_돌려준다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let handlers: Arc<dyn GatewayHandlers> = engine.app.terminal_handlers(&session.id).await.unwrap();
+    let outcome = tokio::time::timeout(Duration::from_secs(90), handlers.run_tool("http_request", r#"{"service":"app","method":"GET","path":"/","body":""}"#)).await.expect("90초 안에 끝나지 않았습니다").unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: true, content: "HTTP 200\ncontent-type: unknown\n\nok".to_owned() });
+    stop(&engine, &session.id).await;
+}
+
+const HTTP_VECTORS: &str = include_str!("vectors/http-request-vectors.json");
+
+// ── 시험용 HTTP 서버(tokio, 임시 포트). 3000번 포트·외부 네트워크를 쓰지 않는다 ──
+
+#[derive(Clone)]
+enum Reply {
+    /// 이 바이트를 쓰고 닫는다
+    Raw(Vec<u8>),
+    /// 머리를 보내고 본문을 끝없이(64KiB씩) 보낸다. 쓰기가 실패하면(클라이언트가 닫았다) 멈춘다
+    Endless,
+    /// 머리를 보내고 20ms마다 한 바이트씩 보낸다
+    Trickle,
+    /// 요청을 읽고 아무것도 보내지 않는다
+    Hang,
+}
+
+struct HttpStub {
+    port: u16,
+    /// 요청마다 받은 바이트(머리와 본문)
+    seen: Arc<Mutex<Vec<Vec<u8>>>>,
+    /// 연결을 받은 횟수
+    conns: Arc<std::sync::atomic::AtomicUsize>,
+    /// 클라이언트가 먼저 닫은 연결의 수(보내던 쪽의 쓰기 실패, 기다리던 쪽의 EOF)
+    closed: Arc<std::sync::atomic::AtomicUsize>,
+    /// 끝없이 보내는 갈래가 쓴 바이트
+    sent: Arc<std::sync::atomic::AtomicUsize>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for HttpStub {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+const HEAD_OK: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n";
+
+impl HttpStub {
+    async fn start(reply: Reply) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert_ne!(port, 3000);
+        let (seen, conns, closed, sent) = (Arc::new(Mutex::new(Vec::new())), Arc::new(std::sync::atomic::AtomicUsize::new(0)), Arc::new(std::sync::atomic::AtomicUsize::new(0)), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        let task = {
+            let (seen, conns, closed, sent) = (seen.clone(), conns.clone(), closed.clone(), sent.clone());
+            tokio::spawn(async move {
+                loop {
+                    let Ok((mut stream, _)) = listener.accept().await else { return };
+                    let (seen, conns, closed, sent, reply) = (seen.clone(), conns.clone(), closed.clone(), sent.clone(), reply.clone());
+                    tokio::spawn(async move {
+                        conns.fetch_add(1, Ordering::SeqCst);
+                        let mut buffer: Vec<u8> = Vec::new();
+                        let mut chunk = [0u8; 4096];
+                        loop {
+                            if let Some(end) = buffer.windows(4).position(|window| window == b"\r\n\r\n") {
+                                let head = String::from_utf8_lossy(&buffer[..end]).to_lowercase();
+                                let length = head.lines().find_map(|line| line.strip_prefix("content-length: ")).and_then(|value| value.trim().parse::<usize>().ok()).unwrap_or(0);
+                                if buffer.len() >= end + 4 + length {
+                                    break;
+                                }
+                            }
+                            match stream.read(&mut chunk).await {
+                                Ok(0) | Err(_) => return,
+                                Ok(read) => buffer.extend_from_slice(&chunk[..read]),
+                            }
+                        }
+                        guard(&seen).push(buffer);
+                        match reply {
+                            Reply::Raw(bytes) => {
+                                let _ = stream.write_all(&bytes).await;
+                                let _ = stream.shutdown().await;
+                            }
+                            Reply::Endless => {
+                                if stream.write_all(HEAD_OK.as_bytes()).await.is_err() {
+                                    closed.fetch_add(1, Ordering::SeqCst);
+                                    return;
+                                }
+                                let block = vec![b'a'; 64 * 1024];
+                                loop {
+                                    if stream.write_all(&block).await.is_err() {
+                                        closed.fetch_add(1, Ordering::SeqCst);
+                                        return;
+                                    }
+                                    sent.fetch_add(block.len(), Ordering::SeqCst);
+                                }
+                            }
+                            Reply::Trickle => {
+                                if stream.write_all(HEAD_OK.as_bytes()).await.is_err() {
+                                    closed.fetch_add(1, Ordering::SeqCst);
+                                    return;
+                                }
+                                loop {
+                                    tokio::time::sleep(Duration::from_millis(20)).await;
+                                    if stream.write_all(b"x").await.is_err() {
+                                        closed.fetch_add(1, Ordering::SeqCst);
+                                        return;
+                                    }
+                                }
+                            }
+                            Reply::Hang => {
+                                let mut sink = [0u8; 64];
+                                while matches!(stream.read(&mut sink).await, Ok(read) if read > 0) {}
+                                closed.fetch_add(1, Ordering::SeqCst);
+                            }
+                        }
+                    });
+                }
+            })
+        };
+        HttpStub { port, seen, conns, closed, sent, task }
+    }
+
+    fn requests(&self) -> Vec<String> {
+        guard(&self.seen).iter().map(|raw| String::from_utf8_lossy(raw).into_owned()).collect()
+    }
+}
+
+fn ok_reply(content_type: Option<&str>, body: &[u8]) -> Reply {
+    let mut bytes = format!("HTTP/1.1 200 OK\r\n{}Content-Length: {}\r\nConnection: close\r\n\r\n", content_type.map(|value| format!("Content-Type: {value}\r\n")).unwrap_or_default(), body.len()).into_bytes();
+    bytes.extend_from_slice(body);
+    Reply::Raw(bytes)
+}
+
+/// `compose port b-studio-edge 20000/20001`에 두 포트를 답하는 가짜 docker(그 밖의 호출은 실패한다)
+fn port_fake(first: u16, second: u16) -> FakeExec {
+    FakeExec::new(&format!(
+        "printf '%s\\n' \"$*\" >> \"$D/calls.log\"\ncase \"$*\" in\n  *\" port b-studio-edge 20000\") echo 0.0.0.0:{first} ;;\n  *\" port b-studio-edge 20001\") echo '[::]:{second}' ;;\n  *) echo nope >&2; exit 1 ;;\nesac\n"
+    ))
+}
+
+fn http_args(service: &str, method: &str, path: &str, body: &str) -> Value {
+    json!({"service": service, "method": method, "path": path, "body": body})
+}
+
+fn http_tools(fake: &FakeExec, limits: ExecLimits) -> Arc<dyn ToolBody> {
+    fake.tools(SelfCheck::Full, limits)
+}
+
+#[tokio::test]
+async fn http_request는_다섯_메서드와_본문과_머리글을_node가_fetch로_보내던_대로_보낸다() {
+    let stub = HttpStub::start(ok_reply(Some("application/json"), b"{\"ok\":true}")).await;
+    let fake = port_fake(stub.port, 0);
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    for (method, body) in [("GET", ""), ("POST", "{\"a\":1}"), ("PUT", "{\"b\":2}"), ("PATCH", "{}"), ("DELETE", ""), ("POST", "")] {
+        let outcome = r.call_body(http_tools(&fake, ExecLimits::default()), "http_request", http_args("app", method, "/api/x?y=1", body)).await.unwrap();
+        assert_eq!(outcome, ToolOutcome { ok: true, content: "HTTP 200\ncontent-type: application/json\n\n{\"ok\":true}".to_owned() }, "{method}");
+        let request = stub.requests().pop().unwrap();
+        let (head, got_body) = request.split_once("\r\n\r\n").unwrap();
+        let lines: Vec<String> = head.lines().map(str::to_lowercase).collect();
+        assert_eq!(lines[0], format!("{} /api/x?y=1 http/1.1", method.to_lowercase()));
+        let has = |line: &str| lines.iter().any(|l| l == line);
+        assert!(has(&format!("host: 127.0.0.1:{}", stub.port)), "{head}");
+        assert!(has("accept: */*") && has("accept-language: *") && has("sec-fetch-mode: cors") && has("user-agent: node"), "{head}");
+        assert_eq!(has("content-type: application/json"), !body.is_empty(), "{method}: {head}");
+        assert!(!lines.iter().any(|l| l.starts_with("accept-encoding")), "{head}");
+        assert_eq!(got_body, body, "{method}");
+    }
+    // 엔드포인트는 준비 확인이 읽는 것과 같은 `compose port b-studio-edge 20000`이다
+    let calls = fake.calls();
+    assert!(calls.iter().all(|line| line.ends_with(" port b-studio-edge 20000") && line.starts_with("compose --project-name sb1 --project-directory /proj root --file /proj root/compose.yaml --file /work/compose.override.yaml port")), "{calls:?}");
+}
+
+#[tokio::test]
+async fn http_request의_메서드와_본문과_서비스는_허용_목록이고_거절은_연결도_docker도_부르지_않는다() {
+    let stub = HttpStub::start(ok_reply(None, b"x")).await;
+    let fake = port_fake(stub.port, 0);
+    let r = rig();
+    // 모양은 입력 검사가 먼저 걸러 주지만 본체도 한 번 더 막는다(본체를 직접 부른다)
+    let run = r.open("고쳐 주세요").await;
+    let host: &dyn PreToolHost = &*r.host;
+    let ctx = ToolCtx { host, run: &run };
+    let tools = http_tools(&fake, ExecLimits::default());
+    for (args, why) in [
+        (http_args("app", "HEAD", "/", ""), "HEAD"),
+        (http_args("app", "get", "/", ""), "소문자"),
+        (http_args("app", "GET\r\nX: y", "/", ""), "머리글 끼우기"),
+        (http_args("app", "CONNECT", "/", ""), "CONNECT"),
+        (http_args("app", "GET", "/", "{}"), "GET에 본문"),
+        (http_args("db", "GET", "/", ""), "부가 서비스"),
+        (http_args("other", "GET", "/", ""), "없는 서비스"),
+        (json!({"service": "app", "method": "GET", "path": "/"}), "본문 없음"),
+    ] {
+        let outcome = tools.run("http_request", &js(&args), &ctx).await;
+        assert!(outcome.is_err(), "{why}: {outcome:?}");
+    }
+    assert_eq!(fake.count(), 0, "docker를 불렀다");
+    assert_eq!(stub.conns.load(Ordering::SeqCst), 0, "연결했다");
+    // managed 목록을 정하지 않았으면 거절한다(빈 목록으로 읽지 않는다)
+    let unset: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(fake.target()), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)));
+    assert!(unset.run("http_request", &js(&http_args("app", "GET", "/", "")), &ctx).await.is_err());
+    assert_eq!(fake.count(), 0);
+}
+
+#[tokio::test]
+async fn 리다이렉트를_따르지_않고_4xx_5xx도_ok이다() {
+    let other = HttpStub::start(ok_reply(Some("text/plain"), b"elsewhere")).await;
+    let redirect = format!("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:{}/landed\r\nContent-Type: text/html\r\nContent-Length: 13\r\nConnection: close\r\n\r\n<p>moved</p>\n", other.port);
+    let stub = HttpStub::start(Reply::Raw(redirect.into_bytes())).await;
+    let fake = port_fake(stub.port, 0);
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let outcome = r.call_body(http_tools(&fake, ExecLimits::default()), "http_request", http_args("app", "GET", "/go", "")).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: true, content: "HTTP 302\ncontent-type: text/html\n\nmoved".to_owned() });
+    assert_eq!(other.conns.load(Ordering::SeqCst), 0, "리다이렉트를 따라갔다");
+    for status in [404, 500, 503] {
+        let stub = HttpStub::start(Reply::Raw(format!("HTTP/1.1 {status} X\r\nContent-Type: text/plain\r\nContent-Length: 4\r\nConnection: close\r\n\r\nboom").into_bytes())).await;
+        let fake = port_fake(stub.port, 0);
+        let outcome = r.call_body(http_tools(&fake, ExecLimits::default()), "http_request", http_args("app", "GET", &format!("/s{status}"), "")).await.unwrap();
+        assert_eq!(outcome, ToolOutcome { ok: true, content: format!("HTTP {status}\ncontent-type: text/plain\n\nboom") });
+    }
+}
+
+#[tokio::test]
+async fn html은_태그를_벗기고_4000자에서_자르며_원문_길이를_이벤트에_낸다() {
+    let page = format!("<html><head><script>var x = 1;</script></head><body><p>{}</p></body></html>", "가".repeat(5000));
+    let stub = HttpStub::start(ok_reply(Some("text/html; charset=utf-8"), page.as_bytes())).await;
+    let fake = port_fake(stub.port, 0);
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let outcome = r.call_body(http_tools(&fake, ExecLimits::default()), "http_request", http_args("app", "GET", "/", "")).await.unwrap();
+    assert!(outcome.ok && outcome.content.starts_with("HTTP 200\ncontent-type: text/html; charset=utf-8\n\n가가가"), "{}", &outcome.content[..80]);
+    assert!(!outcome.content.contains("<p>") && !outcome.content.contains("var x"), "태그를 벗기지 않았다");
+    assert!(outcome.content.contains("생략"), "4000자에서 자르지 않았다");
+    let event = r.tool_result();
+    assert_eq!(event["ok"], true);
+    assert_eq!(event["rawChars"], guard_js::utf16_len(&page), "rawChars는 벗기기 앞 본문 길이다");
+    assert_eq!(event["chars"], guard_js::utf16_len(&outcome.content));
+    // 4000자 경계: 정확히 4000자는 그대로, 4001자는 자른다
+    for (len, clipped) in [(4000usize, false), (4001, true)] {
+        let stub = HttpStub::start(ok_reply(Some("text/plain"), "a".repeat(len).as_bytes())).await;
+        let fake = port_fake(stub.port, 0);
+        let outcome = r.call_body(http_tools(&fake, ExecLimits::default()), "http_request", http_args("app", "GET", &format!("/b{len}"), "")).await.unwrap();
+        assert_eq!(outcome.content.contains("생략"), clipped, "{len}");
+    }
+}
+
+#[tokio::test]
+async fn 본문은_읽는_중에_1mib에서_끊고_끝나지_않는_본문도_연결을_닫고_알린다() {
+    assert_eq!(HTTP_BODY_LIMIT, 1024 * 1024);
+    let stub = HttpStub::start(Reply::Endless).await;
+    let fake = port_fake(stub.port, 0);
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let started = std::time::Instant::now();
+    let outcome = r.call_body(http_tools(&fake, ExecLimits::default()), "http_request", http_args("app", "GET", "/endless", "")).await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(20), "상한에서 끊지 못했다");
+    assert!(outcome.ok, "요청은 수행됐다: ok는 그대로다");
+    assert!(outcome.content.starts_with("HTTP 200\ncontent-type: text/plain\n\naaaa"));
+    assert!(outcome.content.ends_with("[b-studio] 응답 본문이 1048576바이트를 넘어 읽는 중에 끊었습니다. 위 본문은 앞부분만입니다"), "{}", &outcome.content[outcome.content.len() - 120..]);
+    // rawChars는 읽은 만큼(상한)이다: 서버는 끝없이 보낼 수 있었다
+    assert_eq!(r.tool_result()["rawChars"], 1024 * 1024);
+    wait_until("서버가 닫힘을 봄", || stub.closed.load(Ordering::SeqCst) == 1).await;
+    assert!(stub.sent.load(Ordering::SeqCst) < 64 * 1024 * 1024, "상한 뒤에도 계속 읽었다: {}", stub.sent.load(Ordering::SeqCst));
+    // 정확히 상한인 본문은 끊긴 것이 아니다
+    let exact = HttpStub::start(ok_reply(Some("text/plain"), &vec![b'b'; 100])).await;
+    let fake = port_fake(exact.port, 0);
+    let mut small = ExecLimits::default();
+    small.http_body_limit = 100;
+    let outcome = r.call_body(http_tools(&fake, small), "http_request", http_args("app", "GET", "/exact", "")).await.unwrap();
+    assert!(!outcome.content.contains("끊었습니다"), "{}", outcome.content);
+    small.http_body_limit = 99;
+    let outcome = r.call_body(http_tools(&fake, small), "http_request", http_args("app", "GET", "/exact99", "")).await.unwrap();
+    assert!(outcome.content.contains("끊었습니다") && outcome.ok, "{}", outcome.content);
+}
+
+#[tokio::test]
+async fn 시간_상한은_연결부터_본문_끝까지_전체에_걸리고_넘으면_연결을_닫는다() {
+    assert_eq!(HTTP_TIMEOUT, Duration::from_secs(30));
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let mut short = ExecLimits::default();
+    short.http_timeout = Duration::from_millis(400);
+    for (name, reply) in [("응답이 없다", Reply::Hang), ("본문이 끝나지 않는다", Reply::Trickle)] {
+        let stub = HttpStub::start(reply).await;
+        let fake = port_fake(stub.port, 0);
+        let started = std::time::Instant::now();
+        let outcome = r.call_body(http_tools(&fake, short), "http_request", http_args("app", "GET", &format!("/slow{}", name.len()), "")).await;
+        assert!(started.elapsed() < Duration::from_secs(10), "{name}: 시간 상한이 걸리지 않았다");
+        assert_eq!(outcome.as_ref().unwrap(), &ToolOutcome { ok: false, content: "The operation was aborted due to timeout".to_owned() }, "{name}");
+        wait_until("서버가 닫힘을 봄", || stub.closed.load(Ordering::SeqCst) == 1).await;
+    }
+}
+
+#[tokio::test]
+async fn 취소_신호가_서면_요청을_버리고_이미_닫혔으면_보내지_않는다() {
+    for which in ["stop", "cancel", "deadline"] {
+        let stub = HttpStub::start(Reply::Hang).await;
+        let fake = port_fake(stub.port, 0);
+        let r = Arc::new(rig());
+        let run = r.open("고쳐 주세요").await;
+        let call = { let (r, body) = (r.clone(), http_tools(&fake, ExecLimits::default())); tokio::spawn(async move { r.call_body(body, "http_request", http_args("app", "GET", "/hang", "")).await }) };
+        wait_until("요청이 닿음", || !stub.requests().is_empty()).await;
+        match which {
+            "stop" => r.host.stop.cancel(),
+            "cancel" => run.cancel.cancel(),
+            _ => run.deadline.cancel(),
+        }
+        let outcome = tokio::time::timeout(Duration::from_secs(20), call).await.unwrap_or_else(|_| panic!("{which}: 신호가 서도 끝나지 않았다")).unwrap().unwrap();
+        assert!(!outcome.ok, "{which}: {}", outcome.content);
+        wait_until("서버가 닫힘을 봄", || stub.closed.load(Ordering::SeqCst) == 1).await;
+    }
+    // 이미 닫힌 실행: 본체를 직접 부른다. docker도 연결도 없다
+    let stub = HttpStub::start(ok_reply(None, b"x")).await;
+    let fake = port_fake(stub.port, 0);
+    let r = rig();
+    let run = r.open("고쳐 주세요").await;
+    run.cancel.cancel();
+    let host: &dyn PreToolHost = &*r.host;
+    let ctx = ToolCtx { host, run: &run };
+    let outcome = http_tools(&fake, ExecLimits::default()).run("http_request", &js(&http_args("app", "GET", "/", "")), &ctx).await.unwrap();
+    assert_eq!(outcome, BodyOutcome { ok: false, content: TERMINAL_RUN_CLOSED_DENY.to_owned(), raw_chars: None });
+    assert_eq!(fake.count(), 0);
+    assert_eq!(stub.conns.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn 다른_호스트나_포트로_가는_경로는_연결하지_않고_거절하고_같은_호스트의_경로는_요청_줄에_그대로_나간다() {
+    let stub = HttpStub::start(ok_reply(Some("text/plain"), b"here")).await;
+    let other = HttpStub::start(ok_reply(Some("text/plain"), b"there")).await;
+    let fake = port_fake(stub.port, other.port);
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let tools = http_tools(&fake, ExecLimits::default());
+    let host_text = |text: &str| fail_text(text);
+    // `///other-host/x`는 WHATWG 규칙으로는 호스트가 바뀌는 경로(TS의 거절은 "같은 호스트가 아님")이고 `url` 크레이트는 풀지 못한다("Invalid URL"). 둘 다 거절이다
+    let stay = host_text("path must stay on the service host");
+    let refused_either = |outcome: &Result<ToolOutcome, String>| matches!(outcome, Ok(ToolOutcome { ok: false, content }) if content == "path must stay on the service host" || content == "Invalid URL");
+    for path in [
+        "//other-host/x".to_owned(),
+        format!("//127.0.0.1:{}/x", other.port),
+        format!("//localhost:{}/x", stub.port),
+        "/\\other-host/x".to_owned(),
+        "/\t/other-host/x".to_owned(),
+        "/\n/other-host/x".to_owned(),
+        "///other-host/x".to_owned(),
+        format!("//127.0.0.1:{}@other-host/x", stub.port),
+    ] {
+        let outcome = r.call_body(tools.clone(), "http_request", http_args("app", "GET", &path, "")).await;
+        assert!(refused_either(&outcome), "{path:?}: {outcome:?}");
+        if path != "///other-host/x" {
+            assert_eq!(outcome, stay, "{path:?}");
+        }
+    }
+    // 입력 검사가 `/`로 시작하지 않는 경로(절대 URL 포함)를 먼저 막는다: 연결도 docker도 없다
+    let before = fake.count();
+    for path in ["http://other-host/x", "x", ""] {
+        assert_eq!(r.call_body(tools.clone(), "http_request", http_args("app", "GET", path, "")).await, fail_text("path must start with \"/\""), "{path:?}");
+    }
+    assert_eq!(fake.count(), before);
+    assert_eq!(stub.conns.load(Ordering::SeqCst) + other.conns.load(Ordering::SeqCst), 0, "다른 곳으로 연결했다");
+    // 같은 호스트로 풀리는 경로는 요청 줄과 Host를 풀린 값 하나에서 만든다
+    for (path, line) in [(format!("//127.0.0.1:{}/same", stub.port), "get /same http/1.1"), ("/.//other-host/x".to_owned(), "get //other-host/x http/1.1"), ("/a/%2e%2e/b#frag".to_owned(), "get /b http/1.1"), ("/a b?c=d e".to_owned(), "get /a%20b?c=d%20e http/1.1")] {
+        let outcome = r.call_body(tools.clone(), "http_request", http_args("app", "GET", &path, "")).await.unwrap();
+        assert!(outcome.ok, "{path}: {}", outcome.content);
+        let request = stub.requests().pop().unwrap().to_lowercase();
+        let mut lines = request.lines();
+        assert_eq!(lines.next().unwrap(), line, "{path}");
+        assert!(request.contains(&format!("\r\nhost: 127.0.0.1:{}\r\n", stub.port)), "{request}");
+    }
+    assert_eq!(other.conns.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn 도구와_게이트가_같은_edge_포트_함수를_쓴다() {
+    use bstudio_io::readiness_io::{await_ready_once, AwaitOutcome, ReadyInput};
+    let first = HttpStub::start(ok_reply(Some("text/plain"), b"first")).await;
+    let second = HttpStub::start(ok_reply(Some("text/plain"), b"second")).await;
+    let fake = port_fake(first.port, second.port);
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let tools = http_tools(&fake, ExecLimits::default());
+    let managed = vec!["app".to_owned(), "web".to_owned()];
+    for (service, stub) in [("app", &first), ("web", &second)] {
+        // 게이트(준비 확인)가 읽는 포트: 켜기가 쓰는 `edge_port_for`로 만든 값
+        let edge_port = bstudio_guard::edge_config::edge_port_for(&managed, service).unwrap().to_string();
+        let input = ReadyInput { compose: fake.target().compose, override_path: fake.target().override_path, service: service.to_owned(), edge_service: bstudio_guard::edge_config::EDGE_SERVICE.to_owned(), edge_port, ready: None, attempt: 1, secrets: Vec::new(), aborted: false };
+        let on_probe = |_: String| -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send>> { Box::pin(async { true }) };
+        let gate = await_ready_once(&input, &Cancel::default(), &on_probe).await;
+        assert_eq!(gate, AwaitOutcome::Ready { port: f64::from(stub.port) }, "{service}");
+        // 도구가 두드리는 곳은 그 포트다
+        let outcome = r.call_body(tools.clone(), "http_request", http_args(service, "GET", "/", "")).await.unwrap();
+        assert!(outcome.content.ends_with(if service == "app" { "first" } else { "second" }), "{service}: {}", outcome.content);
+        assert_eq!(stub.conns.load(Ordering::SeqCst), 1, "{service}");
+    }
+}
+
+#[tokio::test]
+async fn 연결_실패와_docker_실패는_자동_복구_없이_실패로_알린다() {
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    // 닫힌 포트: Node의 `fetch failed`
+    let closed = { let listener = TcpListener::bind("127.0.0.1:0").await.unwrap(); listener.local_addr().unwrap().port() };
+    let fake = port_fake(closed, 0);
+    let outcome = r.call_body(http_tools(&fake, ExecLimits::default()), "http_request", http_args("app", "GET", "/", "")).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: false, content: "fetch failed".to_owned() });
+    assert_eq!(fake.count(), 1, "다시 올리려고 docker를 더 부르지 않는다");
+    // `compose port`가 실패한다
+    let broken = FakeExec::new("echo 'service \"b-studio-edge\" is not running' >&2\nexit 1\n");
+    let outcome = r.call_body(http_tools(&broken, ExecLimits::default()), "http_request", http_args("app", "GET", "/", "")).await.unwrap();
+    assert!(!outcome.ok && outcome.content.starts_with("엔드포인트를 읽지 못했습니다 (sb1)\nservice \"b-studio-edge\" is not running"), "{}", outcome.content);
+    assert!(outcome.content.ends_with(INFRA_NOTE), "{}", outcome.content);
+    assert_eq!(broken.count(), 1);
+    // 출력에서 포트를 읽지 못한다 / 포트가 TCP 포트가 아니다
+    for (output, expect) in [("garbage", "공개된 호스트 포트를 찾을 수 없습니다"), ("0.0.0.0:70000", "Invalid URL")] {
+        let fake = FakeExec::new(&format!("echo '{output}'\n"));
+        let outcome = r.call_body(http_tools(&fake, ExecLimits::default()), "http_request", http_args("app", "GET", "/", "")).await.unwrap();
+        assert!(!outcome.ok && outcome.content.contains(expect), "{}", outcome.content);
+    }
+}
+
+#[tokio::test]
+async fn 같은_요청_두_번은_두_번째가_참조로_바뀌고_이벤트가_길이를_낸다() {
+    let stub = HttpStub::start(ok_reply(Some("text/plain"), b"same")).await;
+    let fake = port_fake(stub.port, 0);
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let tools = http_tools(&fake, ExecLimits::default());
+    let first = r.call_body(tools.clone(), "http_request", http_args("app", "GET", "/", "")).await.unwrap();
+    assert_eq!(first.content, "HTTP 200\ncontent-type: text/plain\n\nsame");
+    assert_eq!(r.tool_result()["rawChars"], 4);
+    let second = r.call_body(tools.clone(), "http_request", http_args("app", "GET", "/", "")).await.unwrap();
+    assert_eq!(second.content, "(앞의 1번째 호출 결과와 같습니다)");
+    assert_eq!(stub.conns.load(Ordering::SeqCst), 2, "본체는 두 번 다 돈다");
+    assert_eq!(r.kinds().iter().filter(|kind| *kind == "tool_result").count(), 2);
+    // restart_service는 계속 거절이다
+    assert_eq!(r.call_body(tools, "restart_service", json!({"service": "app"})).await, fail_text(&format!("[b-studio] restart_service: {NOT_RUNNING_YET}")));
+}
+
+#[tokio::test]
+async fn http_request의_가림은_벗기기_뒤에_다시_하고_자르기_앞이다() {
+    let secret = "TOKEN-a<b>c-0123456789";
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let redacting = |fake: &FakeExec| -> Arc<dyn ToolBody> { Arc::new(ServiceTools::new(Ok(fake.target()), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)).with_managed(vec!["app".to_owned()]).with_redactor(bstudio_guard::secrets::Redactor::new(vec![("K".to_owned(), secret.to_owned())]))) };
+    // (1) 엔티티가 풀리면 앞의 가림을 빠져나간 값이 원래 모양이 된다: 벗긴 글을 다시 가려야 한다
+    let encoded = "TOKEN-a&lt;b&gt;c-0123456789";
+    let stub = HttpStub::start(ok_reply(Some("text/html"), format!("<p>{encoded}</p>").as_bytes())).await;
+    let fake = port_fake(stub.port, 0);
+    let outcome = r.call_body(redacting(&fake), "http_request", http_args("app", "GET", "/", "")).await.unwrap();
+    assert!(outcome.content.contains("[K 가림]") && !outcome.content.contains("TOKEN"), "{}", outcome.content);
+    // (2) 값이 4000자 경계에 걸쳐도 자르기 앞에 가린다
+    let body = format!("{}{secret}{}", "f".repeat(3990), "g".repeat(500));
+    let stub = HttpStub::start(ok_reply(Some("text/plain"), body.as_bytes())).await;
+    let fake = port_fake(stub.port, 0);
+    let outcome = r.call_body(redacting(&fake), "http_request", http_args("app", "GET", "/p", "")).await.unwrap();
+    assert!(outcome.content.contains("[K 가림]") && !outcome.content.contains("TOKEN") && outcome.content.contains("생략"), "{}", outcome.content);
+    // 진짜 세션 길은 가림이 비어 있다: 같은 글이 바뀌지 않는다
+    let plain = r.call_body(fake.tools(SelfCheck::Full, ExecLimits::default()), "http_request", http_args("app", "GET", "/q", "")).await.unwrap();
+    assert!(plain.content.contains("TOKEN") && !plain.content.contains("가림]"));
+}
+
+#[test]
+fn 출력_조립은_진짜_ts_http_request와_같다() {
+    use base64::Engine;
+    let vectors: Value = serde_json::from_str(HTTP_VECTORS).unwrap();
+    let cases = vectors["render"].as_array().unwrap();
+    assert!(cases.len() >= 20);
+    let (mut clipped, mut html, mut redacted) = (0, 0, 0);
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let body = base64::engine::general_purpose::STANDARD.decode(case["bodyBase64"].as_str().unwrap()).unwrap();
+        let content_type = case["contentType"].as_str().unwrap_or("unknown").to_owned();
+        let secrets: Vec<(String, String)> = case["secrets"].as_object().unwrap().iter().map(|(key, value)| (key.clone(), value.as_str().unwrap().to_owned())).collect();
+        let response = HttpResponse { status: case["status"].as_u64().unwrap() as u16, content_type, body, truncated: false };
+        let got = assemble_http(&response, &bstudio_guard::secrets::Redactor::new(secrets), HTTP_BODY_LIMIT);
+        assert_eq!(got.ok, case["ok"].as_bool().unwrap(), "{name}: ok");
+        assert_eq!(got.content, case["content"].as_str().unwrap(), "{name}: content");
+        assert_eq!(got.raw_chars, Some(case["rawChars"].as_u64().unwrap() as usize), "{name}: rawChars");
+        // TS가 fetch에 넘긴 것: 메서드·본문·머리글·리다이렉트
+        let seen = &case["seen"][0];
+        assert_eq!((seen["method"].as_str(), seen["redirect"].as_str(), seen["body"].as_str()), (Some("POST"), Some("manual"), Some("{\"a\":1}")), "{name}");
+        assert_eq!(seen["headers"], json!({"content-type": "application/json"}), "{name}");
+        clipped += usize::from(got.content.contains("생략"));
+        html += usize::from(case["contentType"].as_str().is_some_and(|ct| ct.contains("html")));
+        redacted += usize::from(got.content.contains("가림]"));
+    }
+    assert!(clipped >= 5 && html >= 4 && redacted >= 3, "칸이 너무 적다: {clipped} {html} {redacted}");
+}
+
+#[test]
+fn 주소_풀기와_같은_호스트_확인은_진짜_ts_url과_같다() {
+    let vectors: Value = serde_json::from_str(HTTP_VECTORS).unwrap();
+    assert_eq!(vectors["base"], "http://127.0.0.1:20000");
+    let cases = vectors["resolve"].as_array().unwrap();
+    assert!(cases.len() >= 30);
+    let (mut sent, mut refused_host, mut invalid, mut differ) = (0, 0, 0, 0);
+    for case in cases {
+        let (name, path) = (case["name"].as_str().unwrap(), case["path"].as_str().unwrap());
+        match resolve_target(20000, path) {
+            Ok(resolved) => {
+                assert!(case["sent"].as_bool().unwrap(), "{name} {path:?}: TS는 거절했다: {}", case["error"]);
+                assert_eq!(resolved.target, case["target"].as_str().unwrap(), "{name}");
+                assert_eq!(resolved.host, "127.0.0.1:20000");
+                sent += 1;
+            }
+            Err(Refusal::Fail(message)) | Err(Refusal::Throw(message)) => {
+                assert!(!case["sent"].as_bool().unwrap(), "{name} {path:?}: TS는 보냈다: {}", case["target"]);
+                // 글이 다른 것은 하나뿐이다: WHATWG 규칙으로는 호스트가 바뀌는 `///host/…`를 `url` 크레이트는 풀지 못한다. 둘 다 거절이다
+                let ts = case["error"].as_str().unwrap();
+                if message != ts {
+                    let squeezed: String = path.chars().filter(|c| !matches!(c, '\t' | '\n' | '\r')).collect();
+                    assert!(squeezed.starts_with("///") && message == "Invalid URL" && ts == "path must stay on the service host", "{name} {path:?}: {message} / {ts}");
+                    differ += 1;
+                }
+                refused_host += usize::from(message.contains("service host"));
+                invalid += usize::from(message == "Invalid URL");
+            }
+        }
+    }
+    assert!(sent >= 15 && refused_host >= 8 && invalid >= 2, "칸이 너무 적다: {sent} {refused_host} {invalid}");
+    assert!((1..=3).contains(&differ), "글이 다른 칸의 수가 바뀌었다: {differ}");
 }

@@ -354,16 +354,37 @@ async fn read_logs(input: &ReadyInput, redactor: &Redactor, service: &str, tail:
     tokio::join!(pump, drain).1
 }
 
-pub async fn await_ready_once(input: &ReadyInput, cancel: &Cancel, on_probe: OnProbe<'_>) -> AwaitOutcome {
-    // 엔드포인트: edge가 공개한 호스트 포트. 서비스는 internal 네트워크에 있어 포트를 공개할 수 없다
-    let rest: Vec<String> = ["port", &input.edge_service, &input.edge_port].iter().map(|part| (*part).to_owned()).collect();
-    let output = docker(&input.compose, &compose_command(&input.compose, &input.override_path, &rest), None).await;
+/// `docker compose port <edge> <edge 포트>`를 읽은 결과(`read_edge_port`)
+#[derive(Debug, Clone, PartialEq)]
+pub enum EdgePort {
+    /// edge가 공개한 호스트 포트(읽은 값 그대로. TCP 포트인지는 부르는 쪽이 본다)
+    Port(f64),
+    /// `compose port`가 비0으로 끝났다
+    Docker { exit_code: i32, stderr: String },
+    /// 출력에서 호스트 포트를 읽지 못했다
+    Unparsed(String),
+}
+
+/// 서비스의 엔드포인트: edge가 공개한 호스트 포트를 `compose port`로 읽는다(옛 `endpoint()`). **준비 확인(`await_ready_once`)과 도구(`http_request`)가 이 함수 하나로 읽는다**
+/// (둘이 다른 포트를 보면 게이트는 통과인데 도구는 다른 곳을 두드린다)
+pub async fn read_edge_port(compose: &ComposeRef, override_path: &str, edge_service: &str, edge_port: &str) -> EdgePort {
+    let rest: Vec<String> = ["port", edge_service, edge_port].iter().map(|part| (*part).to_owned()).collect();
+    let output = docker(compose, &compose_command(compose, override_path, &rest), None).await;
     if output.exit_code != 0 {
-        return AwaitOutcome::EndpointDocker { exit_code: output.exit_code, stderr: output.stderr };
+        return EdgePort::Docker { exit_code: output.exit_code, stderr: output.stderr };
     }
-    let port = match parse_host_port(&output.stdout) {
-        Ok(port) => port,
-        Err(message) => return AwaitOutcome::EndpointUnparsed(message),
+    match parse_host_port(&output.stdout) {
+        Ok(port) => EdgePort::Port(port),
+        Err(message) => EdgePort::Unparsed(message),
+    }
+}
+
+pub async fn await_ready_once(input: &ReadyInput, cancel: &Cancel, on_probe: OnProbe<'_>) -> AwaitOutcome {
+    // 엔드포인트: edge가 공개한 호스트 포트. 서비스는 internal 네트워크에 있어 포트를 공개할 수 없다. 도구(`http_request`)도 같은 함수로 읽는다
+    let port = match read_edge_port(&input.compose, &input.override_path, &input.edge_service, &input.edge_port).await {
+        EdgePort::Port(port) => port,
+        EdgePort::Docker { exit_code, stderr } => return AwaitOutcome::EndpointDocker { exit_code, stderr },
+        EdgePort::Unparsed(message) => return AwaitOutcome::EndpointUnparsed(message),
     };
     let Some(check) = &input.ready else {
         return AwaitOutcome::Ready { port };

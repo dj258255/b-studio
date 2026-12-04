@@ -1,5 +1,5 @@
 //! 터미널 도구 `run_in_service`(H7b-3, ADR-293, #1638)와 `service_logs`·`service_stats`(H7b-4, ADR-294, #1644)의 본체. `packages/agent/src/tools.ts`의 `run_in_service` 갈래(`sandbox.exec` → 출력 조립 → `clipCommandOutput`)와
-//! `LocalDockerProvider.exec`(`docker compose … exec -T <서비스> <argv…>`)를 옮겼다. 다른 도구는 `inner`(`NotRunningYet`)가 계속 거절한다. 어디에도 잇지 않았다(처리기가 이 본체를 쓰지만 열기는 그대로 501이다).
+//! `LocalDockerProvider.exec`(`docker compose … exec -T <서비스> <argv…>`)를 옮겼다. `http_request`는 `terminal_http_tool`이 한다. 나머지(`restart_service`)는 `inner`(`NotRunningYet`)가 계속 거절한다. 어디에도 잇지 않았다(처리기가 이 본체를 쓰지만 열기는 그대로 501이다).
 //!
 //! # 막는 쪽/여는 쪽
 //! - 입력의 서비스 이름·명령 모양·정책 판정은 `terminal_tool::judge_call`이 이미 했다(여는 칸은 거기 둘뿐이다). 이 모듈에는 **새로 여는 칸이 없다**. 다만 본체가 한 번 더 막는 칸이 하나 있다: 서비스 이름이 `-`로 시작하면 거절한다(아래).
@@ -37,6 +37,7 @@ use bstudio_io::up_loop::ComposeRef;
 use bstudio_session::terminal_text::TERMINAL_RUN_CLOSED_DENY;
 
 use super::terminal_core::BoxFut;
+use super::terminal_http_tool::{HTTP_BODY_LIMIT, HTTP_TIMEOUT};
 use super::terminal_tool::{BodyOutcome, ToolBody, ToolCtx};
 use crate::auth::{js_trim, Env};
 
@@ -79,11 +80,15 @@ pub struct ExecLimits {
     pub stream_limit: usize,
     /// `service_stats`의 상한(Node `statsTimeoutMs`)
     pub stats_timeout: Duration,
+    /// `http_request`의 시간 상한(Node `HTTP_TIMEOUT_MS` 30초). 연결부터 본문 끝까지 전체에 걸린다
+    pub http_timeout: Duration,
+    /// `http_request`의 응답 본문 상한(읽는 중에 끊는다, 결정 ④)
+    pub http_body_limit: usize,
 }
 
 impl Default for ExecLimits {
     fn default() -> Self {
-        ExecLimits { timeout: COMMAND_TIMEOUT, stream_limit: STREAM_LIMIT, stats_timeout: STATS_TIMEOUT }
+        ExecLimits { timeout: COMMAND_TIMEOUT, stream_limit: STREAM_LIMIT, stats_timeout: STATS_TIMEOUT, http_timeout: HTTP_TIMEOUT, http_body_limit: HTTP_BODY_LIMIT }
     }
 }
 
@@ -98,14 +103,14 @@ pub struct ExecTarget {
 /// `run_in_service`를 돌리고 나머지 도구는 `inner`에 맡기는 본체
 pub struct ServiceTools {
     /// 읽지 못했으면 `Err`(`run_in_service`가 실패 결과로 거절한다)
-    target: Result<ExecTarget, String>,
+    pub(super) target: Result<ExecTarget, String>,
     self_check: Result<SelfCheck, String>,
-    limits: ExecLimits,
+    pub(super) limits: ExecLimits,
     inner: Arc<dyn ToolBody>,
     /// managed 서비스 이름(`service_logs`가 허용하는 이름, `service_stats`가 사용량을 합칠 때 쓰는 이름). **정하지 않았으면 `None`이고 두 도구는 거절한다**(비어 있는 목록으로 읽지 않는다)
-    managed: Option<Vec<String>>,
+    pub(super) managed: Option<Vec<String>>,
     /// **비어 있다**(모듈 머리말). 시험만 `with_redactor`로 바꿔 가림 → 자르기 순서를 본다
-    redactor: Redactor,
+    pub(super) redactor: Redactor,
 }
 
 impl ServiceTools {
@@ -174,7 +179,7 @@ fn mentions_not_running(text: &str) -> bool {
 }
 
 /// 실패 글. 꺼진 컨테이너를 가리키면 안내를 붙인다(자동 복구는 하지 않는다, 결정 ⑤)
-fn failure_text(message: String) -> String {
+pub(super) fn failure_text(message: String) -> String {
     if mentions_not_running(&message) {
         format!("{message}\n{INFRA_NOTE}")
     } else {
@@ -241,7 +246,7 @@ impl ServiceTools {
 
 impl ServiceTools {
     /// 세션 중지·실행 취소·턴 끝 상한이 이미 섰으면 자식을 띄우지 않는 결과
-    fn closed() -> BodyOutcome {
+    pub(super) fn closed() -> BodyOutcome {
         BodyOutcome { ok: false, content: TERMINAL_RUN_CLOSED_DENY.to_owned(), raw_chars: None }
     }
 
@@ -338,6 +343,7 @@ impl ToolBody for ServiceTools {
                 "run_in_service" => self.run_in_service(args, ctx).await,
                 "service_logs" => self.service_logs(args, ctx).await,
                 "service_stats" => self.service_stats(ctx).await,
+                "http_request" => self.http_request(args, ctx).await,
                 _ => self.inner.run(name, args, ctx).await,
             }
         })
