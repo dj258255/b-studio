@@ -16413,3 +16413,40 @@ claude 말고는, 컨테이너 방식은 거절한다. 시크릿 세션은 거�
 - 도구 본체는 하나도 실행하지 않는다(H7b-3~6). 열기가 이 처리기를 잇지 않아 CLI가 도구를 부르는 일은 아직 없다.
 - 호출 연결이 끊긴 뒤에도 줄에 선 호출은 앞 호출이 끝나거나 신호가 서면 돈다(Node와 같다).
 - 부가 서비스 이름은 입력 검사를 통과하고 본체가 거절한다(H7b-6). 진짜 CLI·docker는 확인하지 않았다. 실험 경로(다른 CLI, 컨테이너 방식, 게시판 도구)는 확인하지 않았다.
+
+## ADR-293 Rust 엔진이 터미널 도구 `run_in_service`의 본체를 옮기되, 인자를 셸 없이 배열로 `docker compose exec -T`에 넘기고, 스트림마다 16MiB에서 읽는 중에 끊고, 시간 상한과 세 신호에 자식을 죽이며, 컨테이너가 꺼져 있어도 다시 올리지 않는다
+
+상태: 채택(#1638, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 도구 서버 조각 H7b-3). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 docker로 돌리지 않았다)
+관련: ADR-264(켜기 모듈, compose 대상), ADR-291(도구 목록), ADR-292(판정 순서와 `ToolBody`), 트러블슈팅 547~550, 결정은 #1300의 2026-12-03 H7b 댓글 ④⑤⑥
+
+### 맥락
+- H7b-2(ADR-292)는 판정을 모두 통과한 호출도 `NotRunningYet`이 거절했다. 이 조각은 `ToolBody` 하나를 더한다: `run_in_service`만 돌고 나머지 도구는 계속 `NotRunningYet`이 거절한다.
+- Node 원문: `tools.ts`의 `run_in_service` 갈래(`sandbox.exec` → `exit code N\n--- stdout\n…\n--- stderr\n…` → `clipCommandOutput`)와 `LocalDockerProvider.exec`(`docker compose … exec -T <서비스> <argv…>`, 던지지 않는 `runCommand`).
+
+### 결정
+1. **모듈**: `engine/terminal_service_tool.rs`의 `ServiceTools`. 처리기(`TerminalHooks`)가 호출마다 세션의 켜기 값(`LiveBoot::base()`의 `compose_ref`·`override_path`·`id`와 `sandbox_config().docker_bin()`)으로 만든다(켜기·감시·정리가 쓰는 것과 같은 값이다). 읽지 못한 값(설정·`B_STUDIO_SELF_CHECK`)은 `run_in_service`가 실패 결과로 거절한다.
+2. **`ToolBody`에 신호를 준다**: `ToolCtx { host, run }`(`is_aborted`·`aborted`). Node의 `context.signal`(세션 중지 + 실행 취소 + 턴 끝 시간 상한)과 같다. 본체는 이 신호와 180초 시간 상한이 서면 자식(`docker compose exec` 클라이언트)을 죽인다. 이미 서 있으면 자식을 띄우지 않는다.
+3. **실행**: 인자는 `compose_command_args(… compose_exec_args(service, command))`로 배열째 만든다(문자열 잇기·셸 없음). 자식은 `bstudio-io`의 `run_command_with_limit_flagged`(`run_command_with_limit`에 "상한을 넘겨 죽였는가"를 더한 것)로 돌리고, **스트림마다 16MiB에서 읽는 중에** 끊는다(결정 ④, 다 읽은 뒤 재지 않는다). 넘으면 stderr 끝에 "출력이 스트림당 N바이트 상한에 닿아 명령을 종료했습니다. 출력은 잘려 있습니다"를 붙인다. **Node와 다른 점**: Node의 `maxBuffer`는 256MiB이고 넘으면 종료 코드 1·"stdout maxBuffer length exceeded"로 끝난다(stderr가 이미 있으면 그 글도 없다). 여기는 16MiB이고 어느 스트림이 넘었든 안내를 붙인다. 종료 코드는 둘 다 1이다.
+4. **출력**: `exit code N\n--- stdout\n…\n--- stderr\n…`을 가린 stdout·stderr로 조립하고 `clip_command_output`으로 자른다. 예산은 lean(`B_STUDIO_SELF_CHECK`, 기본)이고 종료 코드가 0이면 800자, 아니면 6000자다. `ok`는 종료 코드 0, `rawChars`는 자르기 전 UTF-16 길이다(결과 반복 대체로 본문이 참조로 바뀌어도 그대로). `B_STUDIO_SELF_CHECK`가 full·lean이 아니면 Node는 변경 전 기준을 만들다 던지는데, 여기는 `run_in_service`가 그 글로 실패한다(나머지 도구는 어차피 거절 중이다). 이 이름을 `auth.rs`의 `ENV_KEYS`에 더했다.
+5. **비밀 가림은 빈 `Redactor`다**. Rust 세션은 시크릿을 쥐지 않는다: 켜기가 시크릿이 있는 프로젝트를 거절하고(`has_secrets`), `gate_refusal`이 시크릿 선언이 있는 세션의 도구를 거절한다(H7b-1). 이 불변식을 모듈 머리말과 시험(시크릿 세션은 `run_in_service`도 거절하고 docker를 부르지 않음)으로 고정했다. 그래도 순서는 **가림 → 조립 → 자르기**다(자른 뒤에 가리면 잘린 값 조각이 가림 패턴과 맞지 않아 남는다). 시험 전용 `with_redactor`로 값이 자르기 경계에 걸린 출력을 넣어 순서를 본다.
+6. **꺼진 컨테이너**: Node의 `exec`는 던지지 않아, 꺼진 서비스는 종료 코드 1·stderr `service "app" is not running`의 보통 결과다(`describeSandboxFailure`는 던진 오류에만 닿는다. 읽어서 확인했다). 결정 ⑤(자동 복구 없음)에 따라 다시 올리지 않고(`docker`를 한 번만 부른다), 그 글이 **이 서비스의 꺼짐 글과 같고** 종료 코드가 0이 아닐 때 결과 끝(자른 뒤)에 안내를 붙인다: "[b-studio] 샌드박스 인프라 문제라 코드로 고칠 수 없습니다 — 컨테이너가 꺼져 있고 이 엔진은 컨테이너를 다시 올리지 않습니다. 재시작·로그 확인을 반복하지 말고 이 사실을 요약에 남기세요." Node의 안내(`describeSandboxFailure`)에서 "다시 올렸습니다/올리지 못했습니다"를 뺀 글이다. 명령 자신이 내는 `nginx is not running` 같은 글에는 붙이지 않는다(서비스 이름까지 같을 때만). docker가 없거나 실패하면(`spawn docker ENOENT` 등) 안내 없이 Node처럼 종료 코드 1의 결과다.
+7. **`-`로 시작하는 명령 인자**: `docker compose exec`는 서비스 이름 뒤의 `-u root`·`--privileged`를 자기 옵션으로 읽지 않는다. docker/compose의 `cmd/compose/exec.go`가 `Flags().SetInterspersed(false)`를 걸고 `opts.service = args[0]`, `opts.command = args[1:]`로 읽는다(소스를 읽어 확인했다. 어느 버전의 소스인지, 사용자의 docker가 그 버전인지는 확인하지 않았다). 따라서 명령의 `-`로 시작하는 인자는 컨테이너 안의 프로그램에 그대로 간다. Node도 같은 argv(`composeExecArgs`)를 쓰므로 같다. **진짜 docker로는 재지 않았다(재지 않음)**. 서비스 이름 **앞**은 옵션 구역이라, 이름이 `-`로 시작하면 본체가 거절한다(이름은 `studio.yaml`이 정하고 입력 검사가 글자 그대로 같은 것만 허용하지만 막는 칸을 하나 더 뒀다. Node에는 없다).
+
+### Node와 다른 점
+스트림 상한 16MiB와 안내(결정 3), `B_STUDIO_SELF_CHECK` 오류가 이 도구에서만 난다(결정 4), 꺼진 컨테이너 안내에서 복구 문구를 뺀 것(결정 6), `-`로 시작하는 서비스 이름 거절(결정 7). 그 밖의 출력 모양·예산·`ok`·`rawChars`는 진짜 TS와 같다(벡터).
+
+### 막는 검사로서 점검
+- 막는 쪽/여는 쪽: 이 조각이 새로 여는 칸은 없다. 정책·입력·서비스 이름 판정은 H7b-2의 `judge_call`이 한다. 본체가 더 막는 칸은 `-` 서비스 이름과 이미 닫힌 실행이다.
+- 가림 → 자르기 순서와 빈 가림의 불변식은 위 결정 5. 상한은 읽기 전에 본다(읽는 중 끊기, 시험은 끝나지 않는 출력으로 본다).
+- Future가 버려지면: 처리기가 도구 처리 전체를 `tokio::spawn`으로 돌려 호출 연결이 끊겨도 본체는 끝까지 돈다. 그래도 본체 Future가 버려지거나 패닉하면 `kill_on_drop`으로 `docker compose exec` 클라이언트가 죽는다(시험: 본체가 패닉해도 `tool_result`가 나가고 자식이 남지 않는다). **컨테이너 안에서 돌던 명령은 죽지 않는다**: 죽는 것은 호스트의 클라이언트이고, `docker exec`의 성질상 컨테이너 안의 프로세스는 계속 돈다(Node도 같다). 180초가 지나도, 세션을 멈춰도 마찬가지다. 세션 정리(`down`)가 컨테이너를 지울 때에야 사라진다.
+- 서브에이전트가 아니라 직접 짠 코드이고, 막는 검사를 바꾼 PR이므로 보안 검토를 머지 전에 받아야 한다.
+
+### 시험
+- 가짜 docker(인자·pid를 적는 스크립트): 인자 배열 그대로(공백·따옴표·`;`·`$()`·백틱·`-`로 시작하는 인자·글로브·빈 인자·줄바꿈), 출력 형식·lean 800/실패 6000·`ok`·`chars`·`rawChars`, 16MiB 상한(시험은 200바이트로 줄여 stdout·stderr 둘 다)에서 끝나지 않는 출력이 끊기고 자식이 죽음, 시간 상한(시험은 400ms), 세션 중지·실행 취소·턴 끝 시간 상한 각각이 자식을 죽임, 이미 닫힌 실행은 자식을 띄우지 않음, 꺼진 컨테이너 글과 docker 없음, 서비스 이름 `-`, 같은 결과 묶기, 본체 패닉, 가림 순서, 시크릿 세션 거절. 진짜 세션(가짜 docker): 출력 모양, 세션을 멈추면 멈춰 있던 exec의 자식이 죽고 호출이 돌아옴.
+- 벡터: 진짜 TS `executeTool`의 `run_in_service` 갈래(가짜 `sandbox.exec`)에서 18가지 입력 × lean·full 36개(빈 출력, 800·6000 경계, 한글, 서로게이트 쌍, NUL·CRLF, 종료 코드 0·2·127·137·-1)를 견줘 `ok`·`content`·`rawChars`가 모두 같다. 기계에 달린 값은 없다.
+- 변이: 12개(상한 빼기, 시간 상한 빼기, 취소 무시, 인자를 셸 문자열로 잇기, lean 예산 무시, `ok` 뒤집기, 가림을 자르기 뒤로, `-` 서비스 이름 거절 빼기, 꺼짐 안내를 항상 붙이기, 넘침 안내 빼기, 이미 닫힘 확인 빼기, `rawChars`를 자른 뒤 길이로)를 모두 시험이 잡았다. 첫 시도에서 "가림을 자르기 뒤로"는 못 잡았다(시험의 값이 자르기로 버려지는 가운데에 있어 두 순서의 결과가 같았다). 값이 앞 25%의 끝에 걸치도록 시험을 고친 뒤 다시 돌려 잡았다.
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker로 돌리지 않았다: `-`로 시작하는 인자가 컨테이너 안 프로그램에 그대로 가는지, 꺼진 서비스의 stderr 글이 `service "app" is not running`인지는 소스·Node의 기존 글로만 확인했다. 진짜 CLI가 이 도구를 부르는 것도 확인하지 않았다.
+- 시간 상한·세션 중지 뒤에도 컨테이너 안의 명령은 계속 돈다(Node와 같다).
+- 어디에도 잇지 않았다(열기는 501). 나머지 도구(`restart_service`·`service_logs`·`service_stats`·`http_request`)는 계속 거절한다(H7b-4~6). 실험 경로(다른 CLI·컨테이너 방식·게시판 도구)는 확인하지 않았다.

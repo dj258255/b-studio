@@ -59,16 +59,39 @@ pub struct BodyOutcome {
     pub raw_chars: Option<usize>,
 }
 
-/// 도구 본체(`runTool`). 정책·입력 검사를 **통과한** 호출만 받는다. `Err`는 던진 오류다(결과 반복 대체를 거치지 않고 실패 결과가 된다)
-pub trait ToolBody: Send + Sync {
-    fn run<'a>(&'a self, name: &'a str, args: &'a JsValue) -> BoxFut<'a, Result<BodyOutcome, String>>;
+/// 본체가 일하는 동안 보는 신호(Node `ToolContext.signal` = 세션 중지·실행 취소·턴 끝 시간 상한을 합친 것, H7b-3). 하나라도 서면 본체는 하던 일(자식 프로세스)을 멈춘다
+pub struct ToolCtx<'a> {
+    pub host: &'a dyn PreToolHost,
+    pub run: &'a ActiveRun,
 }
 
-/// 이 조각의 본체: 모든 도구를 거절한다(H7b-3~6이 도구마다 바꾼다)
+impl ToolCtx<'_> {
+    /// 이미 신호가 섰는가
+    pub fn is_aborted(&self) -> bool {
+        self.host.session_stopped() || self.run.cancel.is_cancelled() || self.run.deadline.is_cancelled()
+    }
+
+    /// 신호가 서면 끝나는 Future(이미 서 있으면 곧바로 끝난다)
+    pub async fn aborted(&self) {
+        tokio::select! {
+            biased;
+            () = self.host.stopped() => {}
+            () = self.run.cancel.cancelled() => {}
+            () = self.run.deadline.cancelled() => {}
+        }
+    }
+}
+
+/// 도구 본체(`runTool`). 정책·입력 검사를 **통과한** 호출만 받는다. `Err`는 던진 오류다(결과 반복 대체를 거치지 않고 실패 결과가 된다)
+pub trait ToolBody: Send + Sync {
+    fn run<'a>(&'a self, name: &'a str, args: &'a JsValue, ctx: &'a ToolCtx<'a>) -> BoxFut<'a, Result<BodyOutcome, String>>;
+}
+
+/// 아직 옮기지 않은 도구의 본체: 거절한다(H7b-3은 `run_in_service`를 `terminal_service_tool::ServiceTools`로 옮겼고, 나머지 도구를 H7b-4~6이 옮긴다)
 pub struct NotRunningYet;
 
 impl ToolBody for NotRunningYet {
-    fn run<'a>(&'a self, name: &'a str, _args: &'a JsValue) -> BoxFut<'a, Result<BodyOutcome, String>> {
+    fn run<'a>(&'a self, name: &'a str, _args: &'a JsValue, _ctx: &'a ToolCtx<'a>) -> BoxFut<'a, Result<BodyOutcome, String>> {
         Box::pin(async move { Ok(BodyOutcome { ok: false, content: format!("[b-studio] {name}: {NOT_RUNNING_YET}"), raw_chars: None }) })
     }
 }
@@ -344,11 +367,13 @@ pub async fn run_terminal_tool(deps: ToolDeps, name: String, args: String) -> Re
     for event in &judged.events {
         emit_agent(run_host, &run, event.clone());
     }
+    // 본체가 보는 신호: 세션 중지·실행 취소·턴 끝 시간 상한
+    let ctx = ToolCtx { host, run: &run };
     // (ok, 본문, 잘리기 전 길이, 결과 반복 대체를 거치는가)
     let (ok, content, raw_chars, dedupe) = match &judged.verdict {
         Verdict::Reject(message) => (false, message.clone(), None, false),
         Verdict::Fail(message) => (false, message.clone(), None, true),
-        Verdict::Run(args) => match CatchPanic::new(body.run(&name, args)).await {
+        Verdict::Run(args) => match CatchPanic::new(body.run(&name, args, &ctx)).await {
             Ok(Ok(outcome)) => (outcome.ok, outcome.content, outcome.raw_chars, true),
             Ok(Err(message)) => (false, message, None, false),
             Err(()) => (false, format!("[b-studio] {name}: 도구 실행이 비정상으로 끝났습니다"), None, false),

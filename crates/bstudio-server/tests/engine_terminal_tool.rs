@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use bstudio_guard::js as guard_js;
 use bstudio_guard::js_json::{self, JsValue};
 use bstudio_io::change_tracker::{ChangeTracker, Fingerprinter, PendingFiles, TrackerOptions};
 use bstudio_io::container_verify::Cancel;
@@ -22,7 +23,8 @@ use bstudio_server::engine::serve::EngineApp;
 use bstudio_server::engine::terminal_core::BoxFut;
 use bstudio_server::engine::terminal_gateway::{dispatch, GatewayHandlers, PreToolOutcome, HOOK_ROUTES};
 use bstudio_server::engine::terminal_pretool::{PreToolEffects, PreToolHost};
-use bstudio_server::engine::terminal_tool::{judge_call, run_terminal_tool, BodyOutcome, NotRunningYet, ToolBody, ToolDeps, Verdict};
+use bstudio_server::engine::terminal_service_tool::{assemble, self_check_of, ExecLimits, ExecTarget, SelfCheck, ServiceTools, INFRA_NOTE};
+use bstudio_server::engine::terminal_tool::{judge_call, run_terminal_tool, BodyOutcome, NotRunningYet, ToolBody, ToolCtx, ToolDeps, Verdict};
 use bstudio_server::engine::terminal_tools::{NOT_LISTED, NOT_RUNNING_YET, SECRET_SESSION};
 use bstudio_server::engine::terminal_gateway::ToolOutcome;
 use bstudio_server::engine::terminal_prompt::{PromptEffects, PromptHost, UsageSource};
@@ -680,7 +682,7 @@ impl Body {
 }
 
 impl ToolBody for Body {
-    fn run<'a>(&'a self, name: &'a str, _args: &'a JsValue) -> BoxFut<'a, Result<BodyOutcome, String>> {
+    fn run<'a>(&'a self, name: &'a str, _args: &'a JsValue, _ctx: &'a ToolCtx<'a>) -> BoxFut<'a, Result<BodyOutcome, String>> {
         Box::pin(async move {
             guard(&self.calls).push(name.to_owned());
             if self.hold.load(Ordering::SeqCst) {
@@ -1038,4 +1040,356 @@ async fn 최종_판정_뒤_본체가_일하기_전에는_기다림이_없어_too
     call.await.unwrap().unwrap();
     let kinds = guard(&seen).clone().expect("닫는 일이 돌았다");
     assert!(kinds.contains(&"tool_call".to_owned()), "최종 판정과 본체 사이에 기다림이 있다: {kinds:?}");
+}
+
+// ═════════════════════════ run_in_service 본체(H7b-3, ADR-293) ═════════════════════════
+
+/// 진짜 세션 + 가짜 docker: `run_in_service`가 `docker compose … exec -T app <argv…>`를 부르고 Node와 같은 모양으로 돌려준다
+#[tokio::test]
+async fn 진짜_세션에서_run_in_service는_가짜_docker의_exec_출력을_node_모양으로_돌려준다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, with(success_answers(), &[("exec.app.out", "hello\n"), ("exec.app.err", "warn\n")])).await;
+    let handlers: Arc<dyn GatewayHandlers> = engine.app.terminal_handlers(&session.id).await.unwrap();
+    let outcome = tokio::time::timeout(Duration::from_secs(90), handlers.run_tool("run_in_service", r#"{"service":"app","command":["echo","hello"]}"#)).await.expect("90초 안에 끝나지 않았습니다").unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: true, content: "exit code 0\n--- stdout\nhello\n\n--- stderr\nwarn\n".to_owned() });
+    stop(&engine, &session.id).await;
+}
+
+// ── 가짜 docker로 본체를 직접 보는 층(가짜 호스트) ──
+
+/// `docker` 자리에 놓는 가짜: 부를 때마다 인자(NUL로 끊음)·pid·횟수를 적고 `behavior.sh`를 읽어 들인다. 진짜 docker는 부르지 않는다
+struct FakeExec {
+    dir: tempfile::TempDir,
+}
+
+impl FakeExec {
+    fn new(behavior: &str) -> Self {
+        let dir = common::short_dir();
+        common::write_executable(&dir.path().join("docker"), "#!/bin/sh\nD=$(dirname \"$0\")\nn=$(cat \"$D/n\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$D/n\"\nprintf '%s\\0' \"$@\" > \"$D/argv.bin\"\necho $$ > \"$D/pid\"\n. \"$D/behavior.sh\"\n");
+        std::fs::write(dir.path().join("behavior.sh"), behavior).unwrap();
+        FakeExec { dir }
+    }
+    fn target(&self) -> ExecTarget {
+        ExecTarget {
+            compose: bstudio_io::up_loop::ComposeRef {
+                docker_bin: self.dir.path().join("docker").to_string_lossy().into_owned(),
+                env: Some(vec![("PATH".to_owned(), "/usr/bin:/bin".to_owned())]),
+                project_root: "/proj root".to_owned(),
+                compose_path: "/proj root/compose.yaml".to_owned(),
+                project_name: Some("sb1".to_owned()),
+            },
+            override_path: "/work/compose.override.yaml".to_owned(),
+            sandbox_id: "sb1".to_owned(),
+        }
+    }
+    fn tools(&self, check: SelfCheck, limits: ExecLimits) -> Arc<ServiceTools> {
+        Arc::new(ServiceTools::new(Ok(self.target()), Ok(check), limits, Arc::new(NotRunningYet)))
+    }
+    fn argv(&self) -> Vec<String> {
+        let bytes = std::fs::read(self.dir.path().join("argv.bin")).unwrap_or_default();
+        let mut items: Vec<String> = bytes.split(|byte| *byte == 0).map(|part| String::from_utf8_lossy(part).into_owned()).collect();
+        items.pop();
+        items
+    }
+    fn count(&self) -> usize {
+        std::fs::read_to_string(self.dir.path().join("n")).ok().and_then(|text| text.trim().parse().ok()).unwrap_or(0)
+    }
+    fn pid(&self) -> Option<u32> {
+        std::fs::read_to_string(self.dir.path().join("pid")).ok().and_then(|text| text.trim().parse().ok())
+    }
+}
+
+fn alive(pid: u32) -> bool {
+    std::process::Command::new("kill").args(["-0", &pid.to_string()]).stderr(std::process::Stdio::null()).status().map(|status| status.success()).unwrap_or(false)
+}
+
+fn limits(timeout_ms: u64, stream_limit: usize) -> ExecLimits {
+    ExecLimits { timeout: Duration::from_millis(timeout_ms), stream_limit }
+}
+
+impl Rig {
+    async fn call_body(&self, body: Arc<dyn ToolBody>, name: &str, args: Value) -> Result<ToolOutcome, String> {
+        let deps = self.deps(body, PROJECT);
+        tokio::time::timeout(TIMEOUT, run_terminal_tool(deps, name.to_owned(), args.to_string())).await.expect("도구 호출이 제때 끝나지 않았습니다")
+    }
+    fn tool_result(&self) -> Value {
+        self.host.events().iter().rev().find(|event| event["event"]["type"] == "tool_result").map(|event| event["event"].clone()).expect("tool_result가 없다")
+    }
+}
+
+#[tokio::test]
+async fn run_in_service는_인자_배열을_셸_없이_그대로_넘기고_compose_대상은_세션의_값이다() {
+    let fake = FakeExec::new("printf out\n");
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    // 공백·따옴표·`;`·`$()`·`-`로 시작하는 인자·글로브. 셸이 끼면 인자 경계나 글자가 달라진다
+    let command = ["echo", "a b", "it's \"q\"; $(touch pwned) `id`", "$HOME", "--privileged", "-u", "root", "*", "", "줄\n바꿈"];
+    let outcome = r.call_body(fake.tools(SelfCheck::Full, ExecLimits::default()), "run_in_service", json!({"service": "app", "command": command})).await.unwrap();
+    assert!(outcome.ok, "{}", outcome.content);
+    let mut expected: Vec<String> = ["compose", "--project-name", "sb1", "--project-directory", "/proj root", "--file", "/proj root/compose.yaml", "--file", "/work/compose.override.yaml", "exec", "-T", "app"].iter().map(|text| (*text).to_owned()).collect();
+    expected.extend(command.iter().map(|text| (*text).to_owned()));
+    assert_eq!(fake.argv(), expected);
+    assert!(!std::path::Path::new("pwned").exists());
+}
+
+#[tokio::test]
+async fn 출력_형식과_자르기와_ok는_종료_코드로_정해지고_이벤트가_길이를_낸다() {
+    let big = "한글 출력 줄\n".repeat(300);
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    // 성공 + lean: 800자로 자른다. full이면 6000자 예산이라 자르지 않는다
+    let ok_fake = FakeExec::new("cat \"$(dirname \"$0\")/big.txt\"\n");
+    std::fs::write(ok_fake.dir.path().join("big.txt"), &big).unwrap();
+    let lean = r.call_body(ok_fake.tools(SelfCheck::Lean, ExecLimits::default()), "run_in_service", svc(&["x"])).await.unwrap();
+    let raw = format!("exit code 0\n--- stdout\n{big}\n--- stderr\n");
+    assert!(lean.ok);
+    assert_eq!(lean.content, assemble(0, &big, "", SelfCheck::Lean).content);
+    assert!(guard_js::utf16_len(&lean.content) < 900 && lean.content.contains("생략"), "{}", lean.content);
+    let event = r.tool_result();
+    assert_eq!(event["rawChars"], guard_js::utf16_len(&raw));
+    assert_eq!(event["chars"], guard_js::utf16_len(&lean.content));
+    let full = r.call_body(ok_fake.tools(SelfCheck::Full, ExecLimits::default()), "run_in_service", json!({"service": "app", "command": ["y"]})).await.unwrap();
+    assert_eq!(full.content, raw, "full은 6000자 안이라 그대로다");
+    // 실패는 lean이어도 6000자 예산이다. ok는 종료 코드가 0일 때만이다
+    let fail_fake = FakeExec::new("cat \"$(dirname \"$0\")/big.txt\"\necho boom >&2\nexit 3\n");
+    std::fs::write(fail_fake.dir.path().join("big.txt"), "가".repeat(7000)).unwrap();
+    let failed = r.call_body(fail_fake.tools(SelfCheck::Lean, ExecLimits::default()), "run_in_service", json!({"service": "app", "command": ["z"]})).await.unwrap();
+    assert!(!failed.ok);
+    assert!(failed.content.starts_with("exit code 3\n"), "{}", failed.content);
+    assert!(guard_js::utf16_len(&failed.content) > 5000 && guard_js::utf16_len(&failed.content) < 6200, "{}", guard_js::utf16_len(&failed.content));
+    assert_eq!(r.tool_result()["ok"], false);
+}
+
+#[tokio::test]
+async fn 스트림_상한에서_읽는_중에_끊고_자식을_죽이며_잘렸다고_알린다() {
+    // 끝나지 않는 출력. 상한을 읽은 뒤에 재는 구현이면 이 시험은 끝나지 않는다
+    let fake = FakeExec::new("while true; do printf xxxxxxxxxxxxxxxx; done\n");
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let started = std::time::Instant::now();
+    let outcome = r.call_body(fake.tools(SelfCheck::Full, limits(60_000, 200)), "run_in_service", svc(&["x"])).await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(20), "{:?}", started.elapsed());
+    assert!(!outcome.ok && outcome.content.starts_with("exit code 1\n"), "{}", outcome.content);
+    assert!(outcome.content.contains("200바이트 상한"), "{}", outcome.content);
+    assert!(outcome.content.contains(&"x".repeat(200)) && !outcome.content.contains(&"x".repeat(201)), "{}", outcome.content);
+    wait_until("자식 종료", || !alive(fake.pid().unwrap())).await;
+    // stderr가 넘쳐도 같다(stdout만 보지 않는다)
+    let err_fake = FakeExec::new("while true; do printf yyyyyyyyyyyyyyyy >&2; done\n");
+    let outcome = r.call_body(err_fake.tools(SelfCheck::Full, limits(60_000, 200)), "run_in_service", json!({"service": "app", "command": ["y"]})).await.unwrap();
+    assert!(!outcome.ok && outcome.content.contains("200바이트 상한"), "{}", outcome.content);
+    wait_until("자식 종료", || !alive(err_fake.pid().unwrap())).await;
+}
+
+#[tokio::test]
+async fn 시간_상한이_지나면_자식을_죽이고_실패로_돌려준다() {
+    let fake = FakeExec::new("printf early\nexec sleep 60\n");
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let started = std::time::Instant::now();
+    let outcome = r.call_body(fake.tools(SelfCheck::Full, limits(400, STREAM_LIMIT_FOR_TEST)), "run_in_service", svc(&["x"])).await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(20), "{:?}", started.elapsed());
+    assert_eq!(outcome, ToolOutcome { ok: false, content: "exit code 1\n--- stdout\nearly\n--- stderr\nThe operation was aborted".to_owned() });
+    wait_until("자식 종료", || !alive(fake.pid().unwrap())).await;
+}
+
+const STREAM_LIMIT_FOR_TEST: usize = 16 * 1024 * 1024;
+
+#[tokio::test]
+async fn 취소_신호가_서면_자식을_죽인다_세션_중지_실행_취소_턴_끝_시간_상한_모두() {
+    for which in ["stop", "cancel", "deadline"] {
+        let fake = FakeExec::new("exec sleep 60\n");
+        let r = Arc::new(rig());
+        let run = r.open("고쳐 주세요").await;
+        let call = { let (r, body) = (r.clone(), fake.tools(SelfCheck::Full, ExecLimits::default())); tokio::spawn(async move { r.call_body(body, "run_in_service", svc(&["x"])).await }) };
+        wait_until("자식이 뜸", || fake.pid().is_some_and(alive)).await;
+        let pid = fake.pid().unwrap();
+        match which {
+            "stop" => r.host.stop.cancel(),
+            "cancel" => run.cancel.cancel(),
+            _ => run.deadline.cancel(),
+        }
+        let outcome = tokio::time::timeout(Duration::from_secs(20), call).await.unwrap_or_else(|_| panic!("{which}: 신호가 서도 끝나지 않았다")).unwrap().unwrap();
+        assert!(!outcome.ok, "{which}: {}", outcome.content);
+        wait_until("자식 종료", || !alive(pid)).await;
+    }
+}
+
+#[tokio::test]
+async fn 이미_닫힌_실행에서는_자식을_띄우지_않는다() {
+    let fake = FakeExec::new("printf out\n");
+    let r = rig();
+    let run = r.open("고쳐 주세요").await;
+    // 최종 판정 뒤 본체가 부를 때 이미 서 있는 신호: 본체를 직접 부른다
+    run.cancel.cancel();
+    let host: &dyn PreToolHost = &*r.host;
+    let ctx = ToolCtx { host, run: &run };
+    let outcome = fake.tools(SelfCheck::Full, ExecLimits::default()).run("run_in_service", &js(&svc(&["x"])), &ctx).await.unwrap();
+    assert_eq!(outcome, BodyOutcome { ok: false, content: TERMINAL_RUN_CLOSED_DENY.to_owned(), raw_chars: None });
+    assert_eq!(fake.count(), 0);
+}
+
+#[tokio::test]
+async fn 컨테이너가_없으면_복구하지_않고_안내를_붙여_돌려주고_docker가_없으면_그대로_실패다() {
+    let fake = FakeExec::new("echo 'service \"app\" is not running' >&2\nexit 1\n");
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let outcome = r.call_body(fake.tools(SelfCheck::Full, ExecLimits::default()), "run_in_service", svc(&["x"])).await.unwrap();
+    assert!(!outcome.ok);
+    assert_eq!(outcome.content, format!("exit code 1\n--- stdout\n\n--- stderr\nservice \"app\" is not running\n\n{INFRA_NOTE}"));
+    assert_eq!(fake.count(), 1, "자동 복구를 하지 않는다: docker는 exec 한 번뿐이다");
+    assert!(!INFRA_NOTE.contains("다시 올렸습니다") && !INFRA_NOTE.contains("올리지 못했습니다"));
+    // 명령 자신이 같은 말을 내도 이 서비스의 꺼짐 글이 아니면 안내를 붙이지 않는다
+    let other = FakeExec::new("echo 'nginx is not running' >&2\nexit 1\n");
+    let outcome = r.call_body(other.tools(SelfCheck::Full, ExecLimits::default()), "run_in_service", json!({"service": "app", "command": ["service", "nginx", "status"]})).await.unwrap();
+    assert!(!outcome.content.contains(INFRA_NOTE), "{}", outcome.content);
+    // docker 실행 파일이 없다
+    let mut target = fake.target();
+    target.compose.docker_bin = "/nonexistent/docker".to_owned();
+    let tools: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(target), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)));
+    let outcome = r.call_body(tools, "run_in_service", json!({"service": "app", "command": ["q"]})).await.unwrap();
+    assert!(!outcome.ok && outcome.content.contains("ENOENT") && !outcome.content.contains(INFRA_NOTE), "{}", outcome.content);
+}
+
+#[tokio::test]
+async fn 읽지_못한_대상_자가_확인_값과_a로_시작하는_서비스_이름은_docker를_부르지_않고_거절한다() {
+    let fake = FakeExec::new("printf out\n");
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let broken: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Err("샌드박스 설정을 읽지 못했습니다: x".to_owned()), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)));
+    assert_eq!(r.call_body(broken, "run_in_service", svc(&["x"])).await.unwrap(), ToolOutcome { ok: false, content: "샌드박스 설정을 읽지 못했습니다: x".to_owned() });
+    let bad_check: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(fake.target()), Err("B_STUDIO_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: bogus)".to_owned()), ExecLimits::default(), Arc::new(NotRunningYet)));
+    assert!(!r.call_body(bad_check, "run_in_service", svc(&["x"])).await.unwrap().ok);
+    // 서비스 이름이 `-`로 시작하면 compose 옵션으로 읽힐 수 있다: 입력 검사를 통과한 이름이어도 본체가 거절한다
+    let project = PROJECT.replace(r#"["web",{"port":3001}]"#, r#"["-web",{"port":3001}]"#);
+    let deps = r.deps(fake.tools(SelfCheck::Full, ExecLimits::default()), &project);
+    let outcome = run_terminal_tool(deps, "run_in_service".to_owned(), json!({"service": "-web", "command": ["x"]}).to_string()).await.unwrap();
+    assert!(!outcome.ok && outcome.content.contains("옵션으로 읽힐"), "{}", outcome.content);
+    assert_eq!(fake.count(), 0);
+    // 자가 확인 값 읽기
+    let env = |value: Option<&str>| bstudio_server::auth::Env::from_pairs(value.map(|text| ("B_STUDIO_SELF_CHECK", text)));
+    assert_eq!(self_check_of(&env(None)), Ok(SelfCheck::Lean));
+    assert_eq!(self_check_of(&env(Some(" lean "))), Ok(SelfCheck::Lean));
+    assert_eq!(self_check_of(&env(Some(""))), Ok(SelfCheck::Lean));
+    assert_eq!(self_check_of(&env(Some("full"))), Ok(SelfCheck::Full));
+    assert_eq!(self_check_of(&env(Some("Full"))), Err("B_STUDIO_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: Full)".to_owned()));
+}
+
+#[tokio::test]
+async fn 같은_명령_두_번은_두_번째가_참조로_바뀌고_다른_도구는_계속_거절이다() {
+    let fake = FakeExec::new("printf same\n");
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let tools = fake.tools(SelfCheck::Full, ExecLimits::default());
+    let first = r.call_body(tools.clone(), "run_in_service", svc(&["echo"])).await.unwrap();
+    assert_eq!(first.content, "exit code 0\n--- stdout\nsame\n--- stderr\n");
+    let second = r.call_body(tools.clone(), "run_in_service", svc(&["echo"])).await.unwrap();
+    assert_eq!(second.content, "(앞의 1번째 호출 결과와 같습니다)");
+    assert!(second.ok);
+    let event = r.tool_result();
+    assert_eq!(event["rawChars"], guard_js::utf16_len(&first.content), "참조로 바뀌어도 rawChars는 자르기 전 길이다");
+    assert_eq!(fake.count(), 2, "본체는 두 번 다 돈다");
+    assert_eq!(r.call_body(tools, "service_stats", json!({})).await, fail_text(&format!("[b-studio] service_stats: {NOT_RUNNING_YET}")));
+    assert_eq!(fake.count(), 2);
+}
+
+#[tokio::test]
+async fn 가림은_자르기_앞이다_자른_뒤에_가리면_잘린_값이_남는다() {
+    // 값이 자르기 경계에 걸리게 둔다. 가림 → 조립 → 자르기면 값 전체가 이름 표시로 바뀐 뒤 잘리고, 자르기 → 가림이면 잘린 값 조각이 그대로 남는다
+    let secret = "SECRET-VALUE-0123456789";
+    // 원문(`exit code 0\n--- stdout\n` 23자 뒤)에서 값이 앞 25%(1500자)의 끝에 걸치게 둔다. 6000자 예산 밖이라 가운데는 잘려 나간다
+    let filler = "f".repeat(1500 - 23 - 10);
+    let fake = FakeExec::new(&format!("printf '%s' '{filler}{secret}{}'\n", "g".repeat(9000)));
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let target = fake.target();
+    let tools: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(target), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)).with_redactor(bstudio_guard::secrets::Redactor::new(vec![("K".to_owned(), secret.to_owned())])));
+    let outcome = r.call_body(tools, "run_in_service", svc(&["x"])).await.unwrap();
+    assert!(outcome.content.contains("[K 가림]"), "가림 표시가 없다");
+    assert!(!outcome.content.contains("SECRET"), "잘린 값 조각이 남았다");
+    assert!(outcome.content.contains("생략"), "자르지 않았다: 시험이 경계를 보지 못한다");
+    // 진짜 세션 길은 가림이 비어 있다: 같은 글이 바뀌지 않는다
+    let plain = r.call_body(fake.tools(SelfCheck::Full, ExecLimits::default()), "run_in_service", json!({"service": "app", "command": ["y"]})).await.unwrap();
+    assert!(plain.content.contains("f") && !plain.content.contains("가림]"));
+}
+
+#[tokio::test]
+async fn 시크릿_세션은_run_in_service도_거절하고_docker를_부르지_않는다() {
+    let fake = FakeExec::new("printf out\n");
+    let r = rig();
+    let secret = PROJECT.replace(r#""secrets":[]"#, r#""secrets":[{"name":"K"}]"#);
+    let deps = r.deps(fake.tools(SelfCheck::Full, ExecLimits::default()), &secret);
+    let outcome = run_terminal_tool(deps, "run_in_service".to_owned(), svc(&["x"]).to_string()).await.unwrap();
+    assert_eq!(outcome, ToolOutcome { ok: false, content: format!("[b-studio] run_in_service: {SECRET_SESSION}") });
+    assert_eq!(fake.count(), 0);
+}
+
+#[tokio::test]
+async fn 본체가_패닉해도_tool_result를_내고_자식은_남지_않는다() {
+    // 본체의 Future가 버려질 때(패닉 포함) `kill_on_drop`으로 자식이 죽는다
+    struct Panicky(Arc<dyn ToolBody>);
+    impl ToolBody for Panicky {
+        fn run<'a>(&'a self, name: &'a str, args: &'a JsValue, ctx: &'a ToolCtx<'a>) -> BoxFut<'a, Result<BodyOutcome, String>> {
+            Box::pin(async move {
+                let inner = self.0.run(name, args, ctx);
+                tokio::pin!(inner);
+                tokio::select! {
+                    _ = &mut inner => unreachable!("자식은 60초 잔다"),
+                    () = tokio::time::sleep(Duration::from_millis(500)) => panic!("본체 패닉(시험)"),
+                }
+            })
+        }
+    }
+    let fake = FakeExec::new("exec sleep 60\n");
+    let r = rig();
+    r.open("고쳐 주세요").await;
+    let outcome = r.call_body(Arc::new(Panicky(fake.tools(SelfCheck::Full, ExecLimits::default()))), "run_in_service", svc(&["x"])).await.unwrap();
+    assert!(!outcome.ok && outcome.content.contains("비정상"), "{}", outcome.content);
+    assert_eq!(r.tool_result()["ok"], false);
+    wait_until("자식 종료", || !alive(fake.pid().unwrap())).await;
+}
+
+// ── 벡터 차등(진짜 TS) ──
+
+const RUN_VECTORS: &str = include_str!("vectors/run-in-service-vectors.json");
+
+/// 진짜 TS `executeTool`의 `run_in_service` 갈래(가짜 샌드박스 `exec`)가 낸 `ok`·`content`·`rawChars`를 Rust의 `assemble`과 견준다
+#[test]
+fn 출력_조립은_진짜_ts_run_in_service와_같다() {
+    let vectors: Value = serde_json::from_str(RUN_VECTORS).unwrap();
+    let cases = vectors["cases"].as_array().unwrap();
+    assert!(cases.len() >= 30);
+    let mut clipped = 0;
+    for case in cases {
+        let mode = if case["selfCheck"] == "lean" { SelfCheck::Lean } else { SelfCheck::Full };
+        let got = assemble(case["exitCode"].as_i64().unwrap(), case["stdout"].as_str().unwrap(), case["stderr"].as_str().unwrap(), mode);
+        let name = format!("{} / {}", case["name"], case["selfCheck"]);
+        assert_eq!(got.ok, case["ok"].as_bool().unwrap(), "{name}: ok");
+        assert_eq!(got.content, case["content"].as_str().unwrap(), "{name}: content");
+        assert_eq!(got.raw_chars, Some(case["rawChars"].as_u64().unwrap() as usize), "{name}: rawChars");
+        if got.content.contains("생략") {
+            clipped += 1;
+        }
+    }
+    assert!(clipped >= 10, "자른 칸이 너무 적다: {clipped}");
+}
+
+// ── 진짜 세션: 세션 중지가 서면 돌던 exec의 자식이 죽는다(첫 exec는 켜기의 프로세스 기준선, 둘째가 이 도구의 exec) ──
+
+#[tokio::test]
+async fn 진짜_세션에서_세션을_멈추면_멈춘_exec의_자식이_죽고_호출이_돌아온다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, with(success_answers(), &[("exec.app.2.hang", "")])).await;
+    let handlers: Arc<dyn GatewayHandlers> = engine.app.terminal_handlers(&session.id).await.unwrap();
+    let call = { let handlers = handlers.clone(); tokio::spawn(async move { handlers.run_tool("run_in_service", r#"{"service":"app","command":["sleep","999"]}"#).await }) };
+    wait_until("exec가 멈춰 있음", || world.bin.join("hang.pid").exists()).await;
+    let pid: u32 = std::fs::read_to_string(world.bin.join("hang.pid")).unwrap().trim().parse().unwrap();
+    assert!(alive(pid));
+    stop(&engine, &session.id).await;
+    let outcome = tokio::time::timeout(Duration::from_secs(30), call).await.expect("세션을 멈춰도 호출이 끝나지 않았다").unwrap().unwrap();
+    assert!(!outcome.ok, "{}", outcome.content);
+    wait_until("자식 종료", || !alive(pid)).await;
 }

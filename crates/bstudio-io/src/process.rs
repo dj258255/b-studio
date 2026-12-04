@@ -54,6 +54,20 @@ pub async fn run_command_with_limit(
     run_command_capped(bin, args, input, env, cwd, cancel, limit.min(MAX_BUFFER)).await
 }
 
+/// `run_command_with_limit`과 같되 **상한을 넘겨 자식을 죽였는지**도 돌려준다(H7b-3). 넘은 뒤의 출력은 잘려 있고 종료 코드는 1이라, 결과만 봐서는 "넘쳐서 죽임"과 "자기가 1로 끝남"을
+/// 가를 수 없다(stderr가 이미 있으면 넘침 글도 채워지지 않는다). 부르는 쪽이 모델에게 "잘렸다"고 알리려면 이 값이 필요하다
+pub async fn run_command_with_limit_flagged(
+    bin: &str,
+    args: &[String],
+    input: Option<&str>,
+    env: Option<&[(String, String)]>,
+    cwd: Option<&str>,
+    cancel: impl Future<Output = ()>,
+    limit: usize,
+) -> (ExecOutput, bool) {
+    run_command_capped_flagged(bin, args, input, env, cwd, cancel, limit.min(MAX_BUFFER)).await
+}
+
 /// 상한만 바꿔 부른다. 테스트가 256MB를 내지 않고 상한-넘김 kill 경로를 보기 위한 자리.
 async fn run_command_capped(
     bin: &str,
@@ -64,6 +78,18 @@ async fn run_command_capped(
     cancel: impl Future<Output = ()>,
     limit: usize,
 ) -> ExecOutput {
+    run_command_capped_flagged(bin, args, input, env, cwd, cancel, limit).await.0
+}
+
+async fn run_command_capped_flagged(
+    bin: &str,
+    args: &[String],
+    input: Option<&str>,
+    env: Option<&[(String, String)]>,
+    cwd: Option<&str>,
+    cancel: impl Future<Output = ()>,
+    limit: usize,
+) -> (ExecOutput, bool) {
     let mut command = Command::new(bin);
     command
         .args(args)
@@ -78,7 +104,7 @@ async fn run_command_capped(
 
     let mut child = match command.spawn() {
         Ok(child) => child,
-        Err(error) => return spawn_failure(bin, &error),
+        Err(error) => return (spawn_failure(bin, &error), false),
     };
 
     let stdout = child.stdout.take().expect("stdout은 piped다");
@@ -157,11 +183,14 @@ async fn run_command_capped(
         }
     }
 
-    ExecOutput {
-        exit_code,
-        stdout,
-        stderr,
-    }
+    (
+        ExecOutput {
+            exit_code,
+            stdout,
+            stderr,
+        },
+        overflowed,
+    )
 }
 
 /// 스트림을 끝까지 읽어 공유 버퍼에 쌓는다. 상한을 넘기면 거기서 잘라 담고 overflow를 한 번 알린다.
@@ -412,5 +441,18 @@ mod tests {
         let result = run_command_capped("sh", &args(&["-c", "printf xxxx"]), None, None, None, never(), 4).await;
         assert_eq!(result.exit_code, 0);
         assert_eq!(result.stdout, "xxxx");
+    }
+
+    #[tokio::test]
+    async fn flagged_tells_overflow_from_own_exit_one() {
+        // 넘쳐서 죽인 것과 자기가 1로 끝난 것은 종료 코드만으로 가를 수 없다. stderr가 이미 있어도 넘침은 표시된다
+        let (own, flag) = run_command_capped_flagged("sh", &args(&["-c", "printf oops 1>&2; exit 1"]), None, None, None, never(), 1024).await;
+        assert_eq!((own.exit_code, flag), (1, false));
+        let (over, flag) = run_command_capped_flagged("sh", &args(&["-c", "printf err 1>&2; while true; do printf xxxxxxxxxxxxxxxx; done"]), None, None, None, never(), 64).await;
+        assert_eq!((over.exit_code, flag), (1, true));
+        assert_eq!(over.stdout.len(), 64);
+        assert_eq!(over.stderr, "err");
+        let (done, flag) = run_command_capped_flagged("sh", &args(&["-c", "printf xxxx"]), None, None, None, never(), 4).await;
+        assert_eq!((done.exit_code, flag), (0, false));
     }
 }
