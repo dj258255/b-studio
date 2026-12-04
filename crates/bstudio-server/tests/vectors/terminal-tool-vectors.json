@@ -1,0 +1,1907 @@
+{
+ "calls": [
+  {
+   "name": "통과: run_in_service",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app",
+    "command": [
+     "ls",
+     "-la"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": true,
+   "ok": false,
+   "content": null,
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "기본 금지 명령 docker",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app",
+    "command": [
+     "docker",
+     "ps"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "blocked by execution policy: command is blocked by execution policy: docker",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "deny",
+     "reason": "command is blocked by execution policy: docker"
+    }
+   ]
+  },
+  {
+   "name": "기본 금지 명령 git push",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app",
+    "command": [
+     "git",
+     "push"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "blocked by execution policy: command is blocked by execution policy: git push",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "deny",
+     "reason": "command is blocked by execution policy: git push"
+    }
+   ]
+  },
+  {
+   "name": "셸 감싸개 안의 금지 명령",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app",
+    "command": [
+     "sh",
+     "-c",
+     "psql -c 1"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "blocked by execution policy: command is blocked by execution policy: psql",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "deny",
+     "reason": "command is blocked by execution policy: psql"
+    }
+   ]
+  },
+  {
+   "name": "선언한 금지 명령",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app",
+    "command": [
+     "make",
+     "release"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {
+     "workflow": {
+      "deniedCommands": [
+       "make release"
+      ]
+     }
+    },
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "blocked by execution policy: command is blocked by execution policy: make release",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "deny",
+     "reason": "command is blocked by execution policy: make release"
+    }
+   ]
+  },
+  {
+   "name": "gradle --stop",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app",
+    "command": [
+     "./gradlew",
+     "--stop"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "blocked by execution policy: gradle --stop is blocked: it stops the Gradle daemon that runs this service (bootRun) and takes the service down. Use restart_service to restart the service instead",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "deny",
+     "reason": "gradle --stop is blocked: it stops the Gradle daemon that runs this service (bootRun) and takes the service down. Use restart_service to restart the service instead"
+    }
+   ]
+  },
+  {
+   "name": "허용 도구 목록 밖",
+   "tool": "service_stats",
+   "input": {},
+   "project": {
+    "root": "/w",
+    "spec": {
+     "workflow": {
+      "allowedTools": [
+       "service_logs"
+      ]
+     }
+    },
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "blocked by execution policy: tool 'service_stats' is not in the allowed tool list",
+   "policy": [
+    {
+     "tool": "service_stats",
+     "decision": "deny",
+     "reason": "tool 'service_stats' is not in the allowed tool list"
+    }
+   ]
+  },
+  {
+   "name": "허용 도구 목록 안",
+   "tool": "service_logs",
+   "input": {
+    "service": "app",
+    "lines": 5
+   },
+   "project": {
+    "root": "/w",
+    "spec": {
+     "workflow": {
+      "allowedTools": [
+       "service_logs"
+      ]
+     }
+    },
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": true,
+   "ok": false,
+   "content": null,
+   "policy": [
+    {
+     "tool": "service_logs",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "승인이 필요한 도구",
+   "tool": "service_stats",
+   "input": {},
+   "project": {
+    "root": "/w",
+    "spec": {
+     "workflow": {
+      "requireApprovalFor": [
+       "service_stats"
+      ]
+     }
+    },
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "blocked by execution policy: this tool requires an explicit approval before execution",
+   "policy": [
+    {
+     "tool": "service_stats",
+     "decision": "deny",
+     "reason": "this tool requires an explicit approval before execution"
+    }
+   ]
+  },
+  {
+   "name": "입력이 객체가 아님(배열)",
+   "tool": "service_stats",
+   "input": [],
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "Tool input must be an object",
+   "policy": [
+    {
+     "tool": "service_stats",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "입력이 객체가 아님(글)",
+   "tool": "service_stats",
+   "input": "x",
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "Tool input must be an object",
+   "policy": [
+    {
+     "tool": "service_stats",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "service가 글이 아님",
+   "tool": "run_in_service",
+   "input": {
+    "service": 1,
+    "command": [
+     "a"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"service\" must be a string",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "service가 없음",
+   "tool": "run_in_service",
+   "input": {
+    "command": [
+     "a"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"service\" must be a string",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "모르는 서비스",
+   "tool": "run_in_service",
+   "input": {
+    "service": "db",
+    "command": [
+     "a"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "Unknown service: db",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "서비스 이름 대소문자",
+   "tool": "run_in_service",
+   "input": {
+    "service": "APP",
+    "command": [
+     "a"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "Unknown service: APP",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "서비스 이름 끝 공백",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app ",
+    "command": [
+     "a"
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "Unknown service: app ",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "command가 빈 배열",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app",
+    "command": []
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"command\" must be a non-empty array of strings",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "command에 글이 아닌 항목",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app",
+    "command": [
+     "a",
+     1
+    ]
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"command\" must be a non-empty array of strings",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "command가 없음",
+   "tool": "run_in_service",
+   "input": {
+    "service": "app"
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"command\" must be a non-empty array of strings",
+   "policy": [
+    {
+     "tool": "run_in_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "restart: 서비스",
+   "tool": "restart_service",
+   "input": {
+    "service": "web"
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": true,
+   "ok": false,
+   "content": null,
+   "policy": [
+    {
+     "tool": "restart_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "restart: 부가 서비스는 입력 검사를 통과",
+   "tool": "restart_service",
+   "input": {
+    "service": "db"
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": true,
+   "ok": false,
+   "content": null,
+   "policy": [
+    {
+     "tool": "restart_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "restart: 모르는 서비스",
+   "tool": "restart_service",
+   "input": {
+    "service": "zzz"
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "Unknown service: zzz",
+   "policy": [
+    {
+     "tool": "restart_service",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "logs: lines가 정수 아님",
+   "tool": "service_logs",
+   "input": {
+    "service": "app",
+    "lines": 1.5
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"lines\" must be an integer",
+   "policy": [
+    {
+     "tool": "service_logs",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "logs: lines가 글",
+   "tool": "service_logs",
+   "input": {
+    "service": "app",
+    "lines": "5"
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"lines\" must be an integer",
+   "policy": [
+    {
+     "tool": "service_logs",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "logs: 부가 서비스",
+   "tool": "service_logs",
+   "input": {
+    "service": "db",
+    "lines": 10
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": true,
+   "ok": false,
+   "content": null,
+   "policy": [
+    {
+     "tool": "service_logs",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "stats: 빈 입력",
+   "tool": "service_stats",
+   "input": {},
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": true,
+   "ok": false,
+   "content": null,
+   "policy": [
+    {
+     "tool": "service_stats",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "http: 통과",
+   "tool": "http_request",
+   "input": {
+    "service": "app",
+    "method": "GET",
+    "path": "/api",
+    "body": ""
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": true,
+   "ok": false,
+   "content": null,
+   "policy": [
+    {
+     "tool": "http_request",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "http: 경로가 /로 시작하지 않음",
+   "tool": "http_request",
+   "input": {
+    "service": "app",
+    "method": "GET",
+    "path": "api",
+    "body": ""
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "path must start with \"/\"",
+   "policy": [
+    {
+     "tool": "http_request",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "http: 부가 서비스는 거절",
+   "tool": "http_request",
+   "input": {
+    "service": "db",
+    "method": "GET",
+    "path": "/",
+    "body": ""
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "Unknown service: db",
+   "policy": [
+    {
+     "tool": "http_request",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "http: method 없음",
+   "tool": "http_request",
+   "input": {
+    "service": "app",
+    "path": "/",
+    "body": ""
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"method\" must be a string",
+   "policy": [
+    {
+     "tool": "http_request",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "http: body가 글이 아님",
+   "tool": "http_request",
+   "input": {
+    "service": "app",
+    "method": "GET",
+    "path": "/",
+    "body": 3
+   },
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "\"body\" must be a string",
+   "policy": [
+    {
+     "tool": "http_request",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "http: 경로가 .git이어도 파일 규칙에 들지 않음",
+   "tool": "http_request",
+   "input": {
+    "service": "app",
+    "method": "GET",
+    "path": "/.git/config",
+    "body": ""
+   },
+   "project": {
+    "root": "/w",
+    "spec": {
+     "workflow": {
+      "protectedPaths": [
+       ".git",
+       "api"
+      ]
+     }
+    },
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": true,
+   "ok": false,
+   "content": null,
+   "policy": [
+    {
+     "tool": "http_request",
+     "decision": "allow"
+    }
+   ]
+  },
+  {
+   "name": "모르는 도구",
+   "tool": "no_such_tool",
+   "input": {},
+   "project": {
+    "root": "/w",
+    "spec": {},
+    "managed": [
+     [
+      "app",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ],
+     [
+      "web",
+      {
+       "source": "managed",
+       "template": "nextjs",
+       "path": "app",
+       "port": 3000
+      }
+     ]
+    ],
+    "composeServices": [
+     "app",
+     "web",
+     "db"
+    ],
+    "secrets": []
+   },
+   "reached": false,
+   "ok": false,
+   "content": "Unknown tool: no_such_tool",
+   "policy": [
+    {
+     "tool": "no_such_tool",
+     "decision": "allow"
+    }
+   ]
+  }
+ ],
+ "dedupe": [
+  {
+   "name": "같은 입력 같은 결과",
+   "steps": [
+    {
+     "tool": "a",
+     "input": {
+      "x": 1
+     },
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {
+      "x": 1
+     },
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {
+      "x": 1
+     },
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "(앞의 1번째 호출 결과와 같습니다)",
+    "(앞의 1번째 호출 결과와 같습니다)"
+   ],
+   "calls": 3
+  },
+  {
+   "name": "키 순서가 달라도 같은 입력",
+   "steps": [
+    {
+     "tool": "a",
+     "input": {
+      "x": 1,
+      "y": [
+       1,
+       {
+        "b": 2,
+        "a": 1
+       }
+      ]
+     },
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {
+      "y": [
+       1,
+       {
+        "a": 1,
+        "b": 2
+       }
+      ],
+      "x": 1
+     },
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "(앞의 1번째 호출 결과와 같습니다)"
+   ],
+   "calls": 2
+  },
+  {
+   "name": "결과가 달라지면 본문과 새 기준",
+   "steps": [
+    {
+     "tool": "a",
+     "input": {},
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {},
+     "content": "S"
+    },
+    {
+     "tool": "a",
+     "input": {},
+     "content": "S"
+    },
+    {
+     "tool": "a",
+     "input": {},
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "S",
+    "(앞의 2번째 호출 결과와 같습니다)",
+    "R"
+   ],
+   "calls": 4
+  },
+  {
+   "name": "도구가 다르면 다른 키",
+   "steps": [
+    {
+     "tool": "a",
+     "input": {},
+     "content": "R"
+    },
+    {
+     "tool": "b",
+     "input": {},
+     "content": "R"
+    },
+    {
+     "tool": "b",
+     "input": {},
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "R",
+    "(앞의 2번째 호출 결과와 같습니다)"
+   ],
+   "calls": 3
+  },
+  {
+   "name": "입력이 다르면 다른 키",
+   "steps": [
+    {
+     "tool": "a",
+     "input": {
+      "n": 1
+     },
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {
+      "n": "1"
+     },
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {
+      "n": 1
+     },
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "R",
+    "(앞의 1번째 호출 결과와 같습니다)"
+   ],
+   "calls": 3
+  },
+  {
+   "name": "배열 순서는 의미가 있다",
+   "steps": [
+    {
+     "tool": "a",
+     "input": {
+      "c": [
+       "x",
+       "y"
+      ]
+     },
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {
+      "c": [
+       "y",
+       "x"
+      ]
+     },
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "R"
+   ],
+   "calls": 2
+  },
+  {
+   "name": "키 정렬은 UTF-16 순서",
+   "steps": [
+    {
+     "tool": "a",
+     "input": {
+      "￿": 1,
+      "😀": 2,
+      "b": 3
+     },
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {
+      "b": 3,
+      "😀": 2,
+      "￿": 1
+     },
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "(앞의 1번째 호출 결과와 같습니다)"
+   ],
+   "calls": 2
+  },
+  {
+   "name": "글 안의 따옴표와 NUL",
+   "steps": [
+    {
+     "tool": "a",
+     "input": {
+      "k\"": "v\u0000\""
+     },
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": {
+      "k\"": "v\u0000\""
+     },
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "(앞의 1번째 호출 결과와 같습니다)"
+   ],
+   "calls": 2
+  },
+  {
+   "name": "본문이 비어 있어도 같으면 대체",
+   "steps": [
+    {
+     "tool": "a",
+     "input": null,
+     "content": ""
+    },
+    {
+     "tool": "a",
+     "input": null,
+     "content": ""
+    }
+   ],
+   "out": [
+    "",
+    "(앞의 1번째 호출 결과와 같습니다)"
+   ],
+   "calls": 2
+  },
+  {
+   "name": "글이 아닌 입력",
+   "steps": [
+    {
+     "tool": "a",
+     "input": [
+      1,
+      null,
+      true,
+      "x"
+     ],
+     "content": "R"
+    },
+    {
+     "tool": "a",
+     "input": [
+      1,
+      null,
+      true,
+      "x"
+     ],
+     "content": "R"
+    }
+   ],
+   "out": [
+    "R",
+    "(앞의 1번째 호출 결과와 같습니다)"
+   ],
+   "calls": 2
+  }
+ ]
+}

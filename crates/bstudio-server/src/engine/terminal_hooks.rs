@@ -29,6 +29,7 @@ use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, Prompt
 use super::terminal_pretool::{pre_tool_decision, EnginePreToolEffects, PreToolEffects, PreToolHost, PreToolInput};
 use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
 use super::terminal_run::EngineRunHost;
+use super::terminal_tool::{run_terminal_tool, NotRunningYet, ToolBody, ToolDeps};
 use super::terminal_tools::{self, SERVER};
 use super::terminal_telemetry::{terminal_telemetry, EngineTelemetryEffects, TelemetryEffects, TelemetryHost};
 use super::terminal_watch::WatchRegistry;
@@ -123,19 +124,28 @@ pub struct TerminalHooks {
     env: Env,
     /// 열린 터미널의 감시 등록부(요청 시작이 새 실행을 열 때 살아 있는 위반을 읽는다, ADR-282). 이어지지 않았으면 `None`이고, 그때는 "읽을 수 없음"을 위반으로 적는다
     watches: Option<Arc<WatchRegistry>>,
+    /// 도구 본체(H7b-2는 모두 거절하는 `NotRunningYet`. 본체를 옮기는 조각이 바꾼다)
+    tool_body: Arc<dyn ToolBody>,
     /// 대화 id를 저장하려고 띄운 쓰기들(시험이 끝을 기다린다)
     persists: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl TerminalHooks {
     pub(super) fn new(app: Arc<EngineApp>, shared: Shared, terminals: TerminalCore, env: Env, id: &str) -> Self {
-        TerminalHooks { id: id.to_owned(), app, shared, terminals, env, watches: None, persists: Mutex::new(Vec::new()) }
+        TerminalHooks { id: id.to_owned(), app, shared, terminals, env, watches: None, tool_body: Arc::new(NotRunningYet), persists: Mutex::new(Vec::new()) }
     }
 
     /// 열린 터미널의 감시 등록부를 잇는다. 열기를 켜는 조각이 감시를 만드는 쪽의 등록부를 넘긴다
     #[must_use]
     pub fn with_watches(mut self, watches: Arc<WatchRegistry>) -> Self {
         self.watches = Some(watches);
+        self
+    }
+
+    /// 도구 본체를 바꾼다(본체를 옮기는 조각과 시험이 쓴다)
+    #[must_use]
+    pub fn with_tool_body(mut self, body: Arc<dyn ToolBody>) -> Self {
+        self.tool_body = body;
         self
     }
 
@@ -280,12 +290,26 @@ impl GatewayHandlers for TerminalHooks {
         })
     }
 
-    /// 도구 호출(ADR-291, H7b-1): **모든 호출을 거절한다**(도구 실행은 H7b-2 이후). 거절 글은 `terminal_tools::refusal_for`가 정한다(시크릿 세션, 목록에 없는 이름, 아직 실행하지 않는 도구).
-    /// 세션을 읽지 못해도 거절이다(`Err`는 관문이 거절 글로 바꾼다)
-    fn run_tool<'a>(&'a self, name: &'a str, _args: &'a str) -> BoxFut<'a, Result<ToolOutcome, String>> {
+    /// 도구 호출(ADR-292, H7b-2). `runTerminalTool`의 순서(`terminal_tool.rs`)로 판정하고 본체를 부른다. 지금 본체는 모두 거절이다.
+    /// 세션을 읽지 못하면 Node처럼 그 글로 거절한다. 컨테이너 방식은 거절한다. 처리 전체를 `tokio::spawn`으로 돌린다(연결이 끊겨도 줄·기록이 끝까지 돈다). 실패·패닉은 관문이 거절 글로 바꾼다
+    fn run_tool<'a>(&'a self, name: &'a str, args: &'a str) -> BoxFut<'a, Result<ToolOutcome, String>> {
         Box::pin(async move {
-            let live = self.session()?;
-            Ok(ToolOutcome { ok: false, content: terminal_tools::refusal_for(live.boot.project(), name) })
+            let live = match self.session() {
+                Ok(live) => live,
+                Err(message) => return Ok(ToolOutcome { ok: false, content: message }),
+            };
+            if live.mode != TerminalMode::Host {
+                return Ok(ToolOutcome { ok: false, content: format!("[b-studio] {name}: 컨테이너 방식 터미널의 도구는 이 엔진이 옮기지 않았습니다") });
+            }
+            let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));
+            let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
+            let host: Arc<dyn PreToolHost> = host;
+            let deps = ToolDeps { host, effects, usage, body: self.tool_body.clone(), project: live.boot.project().clone() };
+            match tokio::spawn(run_terminal_tool(deps, name.to_owned(), args.to_owned())).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err("도구 처리가 비정상으로 끝났습니다".to_owned()),
+            }
         })
     }
 

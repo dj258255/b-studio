@@ -4,7 +4,10 @@
 //! 정규식은 손으로 풀었다: `\b`·`\w`는 ASCII, `\s`는 JS 공백(`js::is_js_whitespace`), `/i`는 ASCII만 접는다
 //! (JS의 비유니코드 `/i`는 ASCII 밖의 글자를 ASCII와 같다고 보지 않는다. Rust의 `(?i)`는 켈빈 기호 같은 글자까지 접어 달라서 쓰지 않는다).
 
+use std::collections::HashMap;
+
 use crate::js;
+use crate::js_json::{self, JsValue};
 
 /// 반복 결과 대체 문구의 접두어
 pub const REPEAT_NOTE_PREFIX: &str = "(앞의 ";
@@ -276,6 +279,51 @@ pub fn is_repeat_note(text: &str) -> bool {
     text.starts_with(REPEAT_NOTE_PREFIX) && text.ends_with(REPEAT_NOTE_SUFFIX)
 }
 
+/// `stableKey`(`tool-output.ts`): 입력 객체의 키 순서가 달라도 같은 키가 되도록 키를 정렬해 직렬화한다.
+/// 배열은 `[a,b]`, 객체는 `{"키":값,...}`(키는 UTF-16 코드 단위 순서로 정렬, 키 글은 `JSON.stringify`), 나머지는 `JSON.stringify(값)`이다
+pub fn stable_key(value: &JsValue) -> String {
+    match value {
+        JsValue::Arr(items) => format!("[{}]", items.iter().map(stable_key).collect::<Vec<_>>().join(",")),
+        JsValue::Obj(record) => {
+            let mut keys: Vec<&str> = record.entries().iter().map(|(key, _)| key.as_str()).collect();
+            keys.sort_by(|a, b| js::cmp_utf16(a, b));
+            let parts: Vec<String> = keys.iter().map(|key| format!("{}:{}", js::json_quote(key), record.get(key).map_or_else(String::new, stable_key))).collect();
+            format!("{{{}}}", parts.join(","))
+        }
+        other => js_json::stringify(other),
+    }
+}
+
+/// 실행 단위 도구 결과 캐시(`ToolResultCache`). 한 실행(요청 하나)마다 하나다.
+/// 같은 도구·같은 입력의 결과가 앞과 **정확히 같을 때만** 본문 대신 참조 글을 돌려준다
+#[derive(Debug, Default)]
+pub struct ToolResultCache {
+    /// `도구이름\u0000입력의 안정 키` → 앞선 호출의 본문과 순번
+    entries: HashMap<String, (String, u64)>,
+    /// 이 실행에서 지금까지 `dedupe`를 부른 수
+    calls: u64,
+}
+
+impl ToolResultCache {
+    /// `dedupeResult`: 순번을 하나 올리고, 앞 결과와 완전히 같으면 `repeat_note(앞의 순번)`을, 아니면 본문을 그대로 돌려주며 이 호출을 기억한다.
+    /// 같을 때는 기억을 바꾸지 않는다(참조는 처음 본 순번을 가리킨다). 정책 거절·예외로 끝난 호출은 부르지 않는다(번호가 오르지 않는다)
+    pub fn dedupe(&mut self, name: &str, input: &JsValue, content: &str) -> String {
+        self.calls += 1;
+        let key = format!("{name}\u{0}{}", stable_key(input));
+        if let Some((previous, call)) = self.entries.get(&key) {
+            if previous == content {
+                return repeat_note(*call as f64);
+            }
+        }
+        self.entries.insert(key, (content.to_owned(), self.calls));
+        content.to_owned()
+    }
+
+    pub fn calls(&self) -> u64 {
+        self.calls
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,5 +350,23 @@ mod tests {
         assert!(is_html_content(None, " \u{FEFF}<HTML lang=x>"));
         assert!(!is_html_content(None, "<htmlx>"));
         assert!(is_repeat_note(&repeat_note(3.0)));
+    }
+
+    #[test]
+    fn 반복_대체는_정확히_같을_때만이고_키_순서와_무관하다() {
+        let parse = |text: &str| js_json::parse(text).unwrap();
+        let mut cache = ToolResultCache::default();
+        assert_eq!(cache.dedupe("a", &parse(r#"{"x":1,"y":2}"#), "R"), "R");
+        assert_eq!(cache.dedupe("a", &parse(r#"{"y":2,"x":1}"#), "R"), "(앞의 1번째 호출 결과와 같습니다)");
+        assert_eq!(cache.dedupe("a", &parse(r#"{"y":2,"x":1}"#), "S"), "S");
+        assert_eq!(cache.dedupe("a", &parse(r#"{"y":2,"x":1}"#), "S"), "(앞의 3번째 호출 결과와 같습니다)");
+        assert_eq!(cache.dedupe("b", &parse(r#"{"y":2,"x":1}"#), "S"), "S");
+        assert_eq!(cache.calls(), 5);
+    }
+
+    #[test]
+    fn 안정_키는_utf16_순서로_정렬한다() {
+        let value = js_json::parse("{\"\u{ffff}\":1,\"😀\":2,\"b\":3}").unwrap();
+        assert_eq!(stable_key(&value), "{\"b\":3,\"😀\":2,\"\u{ffff}\":1}");
     }
 }
