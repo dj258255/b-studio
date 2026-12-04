@@ -25,16 +25,15 @@ use super::create::{self, TerminalMode};
 use super::mutate::STOPPED;
 use super::serve::{experimental_enabled, locked, EngineApp, Shared, State, NOT_FOUND};
 use super::terminal_core::{BoxFut, TerminalCore};
-use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, PromptOutcome};
+use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, PromptOutcome, ToolOutcome};
 use super::terminal_pretool::{pre_tool_decision, EnginePreToolEffects, PreToolEffects, PreToolHost, PreToolInput};
 use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
 use super::terminal_run::EngineRunHost;
+use super::terminal_tools::{self, SERVER};
 use super::terminal_telemetry::{terminal_telemetry, EngineTelemetryEffects, TelemetryEffects, TelemetryHost};
 use super::terminal_watch::WatchRegistry;
 use crate::auth::Env;
 
-/// 안내 글의 도구 이름 앞머리(`mcp__<서버 이름>__`). Node의 `SERVER`
-const SERVER: &str = "b-studio";
 
 /// 멈춘 세션(`terminalSession`의 409)
 const STOPPED_SESSION: &str = "멈춘 세션입니다";
@@ -51,42 +50,13 @@ pub const SESSION_END_BRANCHES: [(&str, &str); 5] = [
 // ───────────────────────── 안내 글 ─────────────────────────
 
 /// `terminalGatewayNote(project, mode)`(`packages/agent/src/gateway-tools.ts`). 훅의 덧붙임으로 들어가는 안내 글이다.
-/// 서비스 이름은 `project.managed`의 이름들이고, 도구 이름은 `gatewayToolSpecs(project)`(= `buildTools(project)` 중 샌드박스 도구)의 순서 그대로다:
-/// 기본 다섯 개 뒤에 등록한 외부 API가 있으면 `call_external_api`, 계약을 내는 서비스가 있으면 `get_contract`.
+/// 서비스 이름은 `project.managed`의 이름들이고, 도구 이름은 이 엔진이 내주는 도구 목록(`terminal_tools::engine_tool_names`)의 순서 그대로다.
+/// Node는 기본 다섯 개 뒤에 외부 API가 있으면 `call_external_api`, 계약을 내는 서비스가 있으면 `get_contract`도 적지만, 이 엔진은 두 도구를 내주지 않으므로(켜기가 그 선언을 거절한다, ADR-291) 적지 않는다.
 /// 프로젝트 값의 모양이 Node가 읽는 모양이 아니면(Node는 거기서 던진다) 글을 지어 내지 않고 `Err`다
 pub fn terminal_gateway_note(project: &JsValue, host: bool) -> Result<String, String> {
-    let Some(JsValue::Arr(managed)) = project.prop("managed") else { return Err("프로젝트 값의 managed를 읽지 못했습니다".to_owned()) };
-    let mut services: Vec<&str> = Vec::with_capacity(managed.len());
-    let mut has_contract = false;
-    for entry in managed {
-        // `[name, service]` 꼴이어야 Node의 구조 분해와 `service.contract` 읽기가 던지지 않는다
-        let JsValue::Arr(pair) = entry else { return Err("managed 항목이 [이름, 서비스] 꼴이 아닙니다".to_owned()) };
-        let (Some(JsValue::Str(name)), Some(service)) = (pair.first(), pair.get(1)) else { return Err("managed 항목이 [이름, 서비스] 꼴이 아닙니다".to_owned()) };
-        if matches!(service, JsValue::Null) {
-            return Err("managed 항목의 서비스가 비어 있습니다".to_owned());
-        }
-        services.push(name);
-        if service.prop("contract").is_some_and(JsValue::truthy) {
-            has_contract = true;
-        }
-    }
-    let externals = match project.prop("external") {
-        None | Some(JsValue::Null) => 0,
-        Some(JsValue::Arr(entries)) => {
-            if entries.iter().any(|entry| !matches!(entry, JsValue::Arr(_))) {
-                return Err("external 항목이 [이름, 서비스] 꼴이 아닙니다".to_owned());
-            }
-            entries.len()
-        }
-        Some(_) => return Err("프로젝트 값의 external이 배열이 아닙니다".to_owned()),
-    };
-    let mut names = vec!["run_in_service", "restart_service", "service_logs", "service_stats", "http_request"];
-    if externals > 0 {
-        names.push("call_external_api");
-    }
-    if has_contract {
-        names.push("get_contract");
-    }
+    // 도구 이름은 도구 서버가 내주는 목록과 같은 함수의 결과다(목록에 없는 도구를 안내하지 않는다, H7b-1)
+    let services = terminal_tools::service_names(project)?;
+    let names = terminal_tools::engine_tool_names(project)?;
     let tools = names.iter().map(|name| format!("mcp__{SERVER}__{name}")).collect::<Vec<_>>().join(", ");
     let joined = services.join(", ");
     let listed = if joined.is_empty() { "없음" } else { joined.as_str() };
@@ -299,6 +269,23 @@ impl GatewayHandlers for TerminalHooks {
                 Ok(outcome) => outcome,
                 Err(_) => Err("텔레메트리 처리가 비정상으로 끝났습니다".to_owned()),
             }
+        })
+    }
+
+    /// 도구 서버의 도구 목록(ADR-291, H7b-1). 요청마다 세션의 프로젝트 값에서 새로 만든다. 세션을 읽지 못하거나 값의 모양을 모르면 `Err`다(목록을 지어 내지 않는다)
+    fn tool_specs(&self) -> BoxFut<'_, Result<String, String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            terminal_tools::engine_tools_json(live.boot.project())
+        })
+    }
+
+    /// 도구 호출(ADR-291, H7b-1): **모든 호출을 거절한다**(도구 실행은 H7b-2 이후). 거절 글은 `terminal_tools::refusal_for`가 정한다(시크릿 세션, 목록에 없는 이름, 아직 실행하지 않는 도구).
+    /// 세션을 읽지 못해도 거절이다(`Err`는 관문이 거절 글로 바꾼다)
+    fn run_tool<'a>(&'a self, name: &'a str, _args: &'a str) -> BoxFut<'a, Result<ToolOutcome, String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            Ok(ToolOutcome { ok: false, content: terminal_tools::refusal_for(live.boot.project(), name) })
         })
     }
 

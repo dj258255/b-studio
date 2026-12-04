@@ -3,7 +3,7 @@
 //!
 //! 컨테이너 안이나 이 컴퓨터의 CLI가 부르는 서버 둘을 세션마다 127.0.0.1에 띄운다.
 //! - 훅 서버: 대화의 시작, 요청의 시작, 쓰기 직전, 턴의 끝, CLI의 종료 같은 훅. 전송(포트·Host·토큰·라우트 비교·본문 상한)은 `bstudio_io::loopback_server`가 한다.
-//! - 도구 서버(MCP): 이 조각에서는 도구가 하나도 없다(도구 실행은 뒤 조각). 도구 목록이 비어 있으면 `tools/list`·`tools/call`은 없는 메서드로 거절한다.
+//! - 도구 서버(MCP): 도구 목록과 호출은 처리기(`tool_specs`·`run_tool`)가 정한다. 기본 구현은 빈 목록과 거절이다(처리기가 없으면 열리는 도구가 없다). 목록이 비어 있으면 `tools/list`·`tools/call`은 없는 메서드로 거절하고, 목록에 없는 이름은 처리기에 넘기지 않는다(ADR-291, H7b-1).
 //!
 //! 이 모듈은 **막는 쪽이다.** 훅의 답이 허용과 거절을 정한다(요청을 보낼지, 도구를 쓰게 둘지). 그래서
 //! - 처리기(`GatewayHandlers`)의 기본 구현은 모두 실패다. 처리기가 없거나 일부만 있으면 없는 쪽이 "허용"이 되는 길이 없다(`NoHandlers`는 빈 구현이다).
@@ -147,9 +147,32 @@ pub trait GatewayHandlers: Send + Sync {
     fn startup_check<'a>(&'a self, _input: &'a HookInput) -> BoxFut<'a, Result<Option<String>, String>> {
         Box::pin(async { Ok(Some(NO_STARTUP_CHECK.to_owned())) })
     }
+    /// 도구 서버의 도구 목록(`[{name, description, input_schema}]`의 JSON 글). 요청마다 새로 불린다. **기본은 빈 목록**이다: 처리기가 없으면 열리는 도구가 없다(빈 목록이면 서버가 `tools/list`·`tools/call`을 없는 메서드로 거절한다).
+    /// 실패하면 도구 서버가 그 요청을 5xx로 답한다
+    fn tool_specs(&self) -> BoxFut<'_, Result<String, String>> {
+        Box::pin(async { Ok("[]".to_owned()) })
+    }
+    /// 도구 호출. 이름은 목록에 있는 것으로 확인된 뒤에 온다. **기본은 거절**이다(처리기가 없으면 허용이 되는 길이 없다). `Err`·패닉은 관문이 거절(`ok: false`)로 바꾼다
+    fn run_tool<'a>(&'a self, name: &'a str, _args: &'a str) -> BoxFut<'a, Result<ToolOutcome, String>> {
+        Box::pin(async move { Ok(ToolOutcome { ok: false, content: format!("[b-studio] {name}: {TOOL_REFUSED}") }) })
+    }
     /// 훅 입력에 실린 CLI 대화 id. 판정에 쓰지 않는다. 패닉해도 훅의 답은 그대로 간다
     fn conversation(&self, _id: &str) {}
 }
+
+/// 도구 호출의 결과(이미지 없음). `ok: false`는 CLI에게 도구 오류로 간다
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolOutcome {
+    pub ok: bool,
+    pub content: String,
+}
+
+/// 처리기가 도구를 실행하지 않을 때(기본 구현)의 거절 글 꼬리
+pub const TOOL_REFUSED: &str = "이 관문은 도구를 실행하지 않습니다";
+/// 관문이 도구 호출을 처리기에 넘기지 않고 거절할 때의 글 꼬리: 목록에 없는 이름
+pub const TOOL_UNLISTED: &str = "목록에 없는 도구입니다";
+/// 처리가 실패하거나 멈췄을 때의 거절 글 꼬리(까닭의 원문은 싣지 않고 서버 로그에만 남긴다)
+pub const TOOL_FAILED: &str = "도구를 실행하지 못했습니다";
 
 /// 처리기를 하나도 꽂지 않은 상태. 모든 메서드가 기본 구현(실패)이다
 pub struct NoHandlers;
@@ -340,9 +363,38 @@ impl TerminalGateway {
     }
 }
 
-/// 도구 서버의 도구 목록(이 조각에서는 비어 있다)
-fn tools_listing() -> Result<String, String> {
-    Ok("[]".to_owned())
+/// 도구 서버의 도구 목록: 처리기가 요청마다 새로 만든다. 패닉은 오류로 바꾼다(그 요청은 5xx다)
+async fn tools_listing(handlers: &Arc<dyn GatewayHandlers>) -> Result<String, String> {
+    guarded(async { handlers.tool_specs().await }).await
+}
+
+/// 목록 글(`[{name, ...}]`)에 이름이 있는가. 목록을 읽지 못하면 없는 것이다(모르면 거절)
+fn listed(text: &str, name: &str) -> bool {
+    match js_json::parse(text) {
+        Ok(JsValue::Arr(items)) => items.iter().any(|item| matches!(item.prop("name"), Some(JsValue::Str(listed)) if listed == name)),
+        _ => false,
+    }
+}
+
+/// 도구 호출 하나: 이름이 **방금 만든 목록**에 있을 때만 처리기에 넘긴다(서버도 목록으로 걸러 주지만 이 관문이 한 번 더 본다).
+/// 목록에 없거나, 목록을 못 만들거나, 처리가 실패·패닉하면 모두 `ok: false`다
+async fn call_tool(handlers: &Arc<dyn GatewayHandlers>, name: String, args: String) -> ToolReply {
+    let refuse = |tail: &str| ToolReply { ok: false, content: format!("[b-studio] {name}: {tail}"), images: Vec::new() };
+    match tools_listing(handlers).await {
+        Ok(text) if listed(&text, &name) => {}
+        Ok(_) => return refuse(TOOL_UNLISTED),
+        Err(error) => {
+            eprintln!("[b-studio] 도구 목록을 만들지 못해 {name} 호출을 거절했습니다: {error}");
+            return refuse(TOOL_FAILED);
+        }
+    }
+    match guarded(async { handlers.run_tool(&name, &args).await }).await {
+        Ok(outcome) => ToolReply { ok: outcome.ok, content: outcome.content, images: Vec::new() },
+        Err(error) => {
+            eprintln!("[b-studio] 도구 {name}의 처리가 실패해 거절했습니다: {error}");
+            refuse(TOOL_FAILED)
+        }
+    }
 }
 
 pub async fn start_terminal_gateway(handlers: Arc<dyn GatewayHandlers>, host: &str) -> Result<TerminalGateway, String> {
@@ -360,6 +412,7 @@ where
     let hook_token = random_hex(24)?;
     let mcp_token = random_hex(24)?;
 
+    let tool_handlers = handlers.clone();
     let handler: bstudio_io::loopback_server::Handler = Arc::new(move |request: HandlerRequest| {
         let handlers = handlers.clone();
         Box::pin(async move { dispatch(&handlers, request.route, &request.body).await })
@@ -374,9 +427,16 @@ where
     .await
     .map_err(|error| format!("훅 서버를 띄우지 못했습니다: {error}"))?;
 
-    let list: bstudio_io::loopback_server::ListTools = Arc::new(|| Box::pin(async { tools_listing() }));
-    // 모르는 도구는 거절한다. 도구 목록이 비어 있어 서버가 먼저 거절하지만, 여기까지 오는 호출이 있어도 실행하지 않는다
-    let call: bstudio_io::loopback_server::CallTool = Arc::new(|name, _args| Box::pin(async move { ToolReply { ok: false, content: format!("알 수 없는 도구입니다: {name}"), images: Vec::new() } }));
+    let list_handlers = tool_handlers.clone();
+    let list: bstudio_io::loopback_server::ListTools = Arc::new(move || {
+        let handlers = list_handlers.clone();
+        Box::pin(async move { tools_listing(&handlers).await })
+    });
+    // 호출은 목록에 있는 이름만 처리기에 넘긴다(`call_tool`). 처리기가 없으면 목록이 비어 서버가 먼저 거절한다
+    let call: bstudio_io::loopback_server::CallTool = Arc::new(move |name, args| {
+        let handlers = tool_handlers.clone();
+        Box::pin(async move { call_tool(&handlers, name, args).await })
+    });
     let tools_config = McpConfig { token: mcp_token.clone(), allowed_hosts, name: "b-studio".to_owned(), honor_required: false, list, call, max_body_bytes: MAX_BODY_BYTES, keep_alive: SSE_KEEP_ALIVE };
     let tools = match start_tools(hook.port, tools_config).await {
         Ok(tools) => tools,

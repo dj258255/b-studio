@@ -24,6 +24,7 @@
 //! - `terminal_route`: 세션 터미널 라우트(`GET /api/sessions/:id/terminal`·`GET /api/terminals/stream`·`POST /api/sessions/:id/terminal`). 거절 갈래·구독·입력·크기·닫기를 잇고 열기의 성공 길은 501(ADR-278)
 //! - `terminal_run`: 터미널 실행 상태(`ActiveRun`·`TerminalRunState`)와 실행 열기(`beginTerminalRun`)의 단계 순서·점유. 효과는 trait이다. 어디에도 잇지 않았다(ADR-281)
 //! - `terminal_hooks`: 관문의 훅 처리기 중 판정과 무관한 것(안내 글·CLI 떴다 표시·대화 id 기억·CLI 끝). 어디에도 잇지 않았다(열기를 켜는 조각이 `EngineApp::terminal_handlers`로 만든다, ADR-279)
+//! - `terminal_tools`: 관문 도구 서버의 도구 목록(`gatewayToolSpecs`)과 호출 거절. 안내 글의 도구 이름도 같은 목록에서 나온다. 도구는 아직 실행하지 않는다. 어디에도 잇지 않았다(H7b-1, ADR-291)
 //! - `terminal_pretool`: 쓰기 직전(PreToolUse) 처리기의 판정과 사실 읽기(`terminalToolDecision`). 처리기(`TerminalHooks::pre_tool`)가 부른다. 어디에도 잇지 않았다(H5, ADR-288)
 //! - `session_infra`: 준비된 세션의 컨테이너가 모두 running인지 읽기만 하는 확인(자동 복구 없음, 사용자 결정). 어디에도 잇지 않았다(H4c, ADR-285)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
@@ -57,6 +58,7 @@ pub mod terminal_pretool;
 pub mod terminal_prompt;
 pub mod terminal_route;
 pub mod terminal_telemetry;
+pub mod terminal_tools;
 pub mod terminal_run;
 pub mod terminal_verification;
 pub mod terminal_watch;
