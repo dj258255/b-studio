@@ -31,7 +31,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 45] = [
+const ENV_KEYS: [&str; 46] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -63,6 +63,8 @@ const ENV_KEYS: [&str; 45] = [
     // 보관 세션 지우기(ADR-257)가 claude 설정 파일(`.claude.json`)의 위치를 Node와 같게 정하려고 읽는다
     "B_STUDIO_CLAUDE_CONFIG_DIR",
     "B_STUDIO_TERMINAL_ENV",
+    // 도구 `run_in_service`의 출력 예산(ADR-293): lean(기본)이면 성공한 명령의 출력을 800자로 줄인다
+    "B_STUDIO_SELF_CHECK",
     "CLAUDE_CONFIG_DIR",
     // 세션 만들기의 거절 갈래(ADR-258)가 읽는다: 프로젝트 폴더와 등록부, 미리보기·토큰 한도 설정(틀리면 Node가 500을 답한다)
     "B_STUDIO_PROJECTS_DIR",

@@ -29,6 +29,7 @@ use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, Prompt
 use super::terminal_pretool::{pre_tool_decision, EnginePreToolEffects, PreToolEffects, PreToolHost, PreToolInput};
 use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
 use super::terminal_run::EngineRunHost;
+use super::terminal_service_tool::{self_check_of, ExecLimits, ExecTarget, ServiceTools};
 use super::terminal_tool::{run_terminal_tool, NotRunningYet, ToolBody, ToolDeps};
 use super::terminal_tools::{self, SERVER};
 use super::terminal_telemetry::{terminal_telemetry, EngineTelemetryEffects, TelemetryEffects, TelemetryHost};
@@ -124,15 +125,17 @@ pub struct TerminalHooks {
     env: Env,
     /// 열린 터미널의 감시 등록부(요청 시작이 새 실행을 열 때 살아 있는 위반을 읽는다, ADR-282). 이어지지 않았으면 `None`이고, 그때는 "읽을 수 없음"을 위반으로 적는다
     watches: Option<Arc<WatchRegistry>>,
-    /// 도구 본체(H7b-2는 모두 거절하는 `NotRunningYet`. 본체를 옮기는 조각이 바꾼다)
-    tool_body: Arc<dyn ToolBody>,
+    /// 도구 본체를 통째로 바꾸는 값(시험이 끼운다). 없으면 호출마다 세션의 켜기 값으로 `ServiceTools`를 만든다(H7b-3: `run_in_service`만 돌고 나머지는 거절)
+    tool_body: Option<Arc<dyn ToolBody>>,
+    /// `run_in_service`의 시간·상한(시험이 줄인다)
+    exec_limits: ExecLimits,
     /// 대화 id를 저장하려고 띄운 쓰기들(시험이 끝을 기다린다)
     persists: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl TerminalHooks {
     pub(super) fn new(app: Arc<EngineApp>, shared: Shared, terminals: TerminalCore, env: Env, id: &str) -> Self {
-        TerminalHooks { id: id.to_owned(), app, shared, terminals, env, watches: None, tool_body: Arc::new(NotRunningYet), persists: Mutex::new(Vec::new()) }
+        TerminalHooks { id: id.to_owned(), app, shared, terminals, env, watches: None, tool_body: None, exec_limits: ExecLimits::default(), persists: Mutex::new(Vec::new()) }
     }
 
     /// 열린 터미널의 감시 등록부를 잇는다. 열기를 켜는 조각이 감시를 만드는 쪽의 등록부를 넘긴다
@@ -145,8 +148,27 @@ impl TerminalHooks {
     /// 도구 본체를 바꾼다(본체를 옮기는 조각과 시험이 쓴다)
     #[must_use]
     pub fn with_tool_body(mut self, body: Arc<dyn ToolBody>) -> Self {
-        self.tool_body = body;
+        self.tool_body = Some(body);
         self
+    }
+
+    /// `run_in_service`의 시간 상한과 스트림 상한을 바꾼다(시험이 180초·16MiB를 기다리지 않으려고 쓴다)
+    #[must_use]
+    pub fn with_exec_limits(mut self, limits: ExecLimits) -> Self {
+        self.exec_limits = limits;
+        self
+    }
+
+    /// 세션의 켜기 값으로 만든 도구 본체: docker를 부를 대상은 켜기·감시·정리가 쓰는 `compose_ref`와 같은 값이다. 읽지 못한 값은 `run_in_service`가 실패 결과로 거절한다
+    fn service_body(&self, boot: &LiveBoot) -> Arc<dyn ToolBody> {
+        if let Some(body) = &self.tool_body {
+            return body.clone();
+        }
+        let target = self.app.sandbox_config().map(|config| {
+            let base = boot.base();
+            ExecTarget { compose: base.compose_ref(config.docker_bin()), override_path: base.override_path.clone(), sandbox_id: base.id.clone() }
+        });
+        Arc::new(ServiceTools::new(target.map_err(|reason| format!("샌드박스 설정을 읽지 못했습니다: {reason}")), self_check_of(&self.env), self.exec_limits, Arc::new(NotRunningYet)))
     }
 
     /// `terminalSession(id)`: 이 서버에서 터미널을 쓸 수 있고(403), 세션이 있고(404·보관 409), 멈추지 않았다(409). 세션의 켜기 값이 없으면(만드는 중) 모른다
@@ -290,7 +312,7 @@ impl GatewayHandlers for TerminalHooks {
         })
     }
 
-    /// 도구 호출(ADR-292, H7b-2). `runTerminalTool`의 순서(`terminal_tool.rs`)로 판정하고 본체를 부른다. 지금 본체는 모두 거절이다.
+    /// 도구 호출(ADR-292, H7b-2). `runTerminalTool`의 순서(`terminal_tool.rs`)로 판정하고 본체를 부른다. 본체는 `run_in_service`만 돌고(H7b-3) 나머지 도구는 거절한다.
     /// 세션을 읽지 못하면 Node처럼 그 글로 거절한다. 컨테이너 방식은 거절한다. 처리 전체를 `tokio::spawn`으로 돌린다(연결이 끊겨도 줄·기록이 끝까지 돈다). 실패·패닉은 관문이 거절 글로 바꾼다
     fn run_tool<'a>(&'a self, name: &'a str, args: &'a str) -> BoxFut<'a, Result<ToolOutcome, String>> {
         Box::pin(async move {
@@ -305,7 +327,7 @@ impl GatewayHandlers for TerminalHooks {
             let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));
             let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
             let host: Arc<dyn PreToolHost> = host;
-            let deps = ToolDeps { host, effects, usage, body: self.tool_body.clone(), project: live.boot.project().clone() };
+            let deps = ToolDeps { host, effects, usage, body: self.service_body(&live.boot), project: live.boot.project().clone() };
             match tokio::spawn(run_terminal_tool(deps, name.to_owned(), args.to_owned())).await {
                 Ok(outcome) => outcome,
                 Err(_) => Err("도구 처리가 비정상으로 끝났습니다".to_owned()),
