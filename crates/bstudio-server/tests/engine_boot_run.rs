@@ -634,6 +634,27 @@ async fn 거름에_걸리면_표_이벤트_저장_파일_docker_모두_그대로
     assert_eq!(std::fs::read(world.stored_path(&session.id)).unwrap(), stored_before);
 }
 
+/// 외부 API(`source: external`)를 선언한 프로젝트는 켜기가 거른다(사용자 결정 ①, H7b-1). 진짜 세션(만들기→켜기)에서 표·이벤트·저장 파일·docker가 그대로여야 한다
+#[tokio::test]
+async fn 외부_api를_선언한_프로젝트는_켜기가_거르고_아무것도_바꾸지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let studio = "version: 1\nname: demo\nworkflow:\n  required: [implement, checkpoint]\nservices:\n  app:\n    source: managed\n    template: nextjs\n    path: app\n    port: 3000\n    preview: browser\n    ready: { path: /, timeoutSeconds: 20 }\n  pay:\n    source: external\n    baseUrl: https://pay.example.com\n";
+    let compose = "services:\n  app:\n    image: busybox:1.37\n";
+    let world = World::new(studio, compose).await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
+    let snapshot_before = snapshot(&engine, &session.id).await;
+    let stored_before = std::fs::read(world.stored_path(&session.id)).unwrap();
+    match ensure(&engine, &session.id).await {
+        Err(BootRunError::Unsupported(reason)) => assert!(reason.contains("외부 API") && reason.contains("pay"), "{reason}"),
+        other => panic!("모름(Unsupported)을 기대했습니다: {other:?}"),
+    }
+    assert_eq!(engine.app.boot_core_status(&session.id), Some("idle"));
+    assert!(world.calls().is_empty(), "거름에 걸렸는데 docker를 불렀습니다: {:?}", world.calls());
+    assert_eq!(snapshot(&engine, &session.id).await, snapshot_before);
+    assert_eq!(std::fs::read(world.stored_path(&session.id)).unwrap(), stored_before);
+}
+
 // ───────────────────────── 동시 호출·다시 켜기·버려짐·패닉 ─────────────────────────
 
 #[tokio::test]
