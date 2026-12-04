@@ -6,8 +6,7 @@
 //! - `all_tool_specs`는 TS와 같은 목록(차등 벡터가 견준다)이고, `engine_tool_specs`는 거기서 이 엔진이 내줄 수 있는 것만 남긴다(`ToolSpec::supported`).
 //!   `call_external_api`(외부 API 선언은 켜기가 거절한다, 결정 ①)와 `get_contract`(계약 선언은 켜기가 거절한다, 결정 ③)는 이 엔진이 내주지 않는다.
 //! - TS와 다른 점(ADR-291): `restart_service`·`service_logs`의 `service` 열거값은 managed 서비스 이름뿐이다(부가 서비스는 거절 쪽, 결정 ②). 설명 글은 TS와 같다.
-//! - 호출은 `refusal_for`가 거절 글을 만든다. 통과시키는 갈래가 없다: 시크릿을 쥔 세션(결정 ⑥), 목록에 없는 이름, 아직 실행하지 않는 도구 순서로 모두 거절이다.
-//!   실행을 옮기는 조각(H7b-2~)이 이 함수의 끝 갈래를 바꾼다.
+//! - 호출의 거절 글은 `gate_refusal`(목록 밖 → 시크릿 세션 → 목록을 모름, Node 순서)과 `refusal_for`(그 뒤 아직 실행하지 않는 도구)가 만든다. 판정 순서와 공통 처리는 `terminal_tool.rs`(H7b-2, ADR-292)가 하고, 본체를 옮기는 조각(H7b-3~)이 `ToolBody`를 바꾼다.
 //!
 //! 프로젝트 값의 모양이 Node가 읽는 모양이 아니면(Node는 거기서 던진다) 목록·안내 글을 지어 내지 않고 `Err`다.
 
@@ -20,8 +19,8 @@ pub const SERVER: &str = "b-studio";
 pub const NOT_RUNNING_YET: &str = "이 도구는 아직 이 엔진에서 돌지 않습니다";
 /// 시크릿을 쥔 세션의 도구 거절 글 꼬리(결정 ⑥). 시크릿 값이 가려지지 않은 채 도구 출력으로 나가는 길을 막는다
 pub const SECRET_SESSION: &str = "시크릿이 있는 세션이라 도구를 실행하지 않습니다";
-/// 목록에 없는 이름의 거절 글 꼬리
-pub const NOT_LISTED: &str = "이 세션의 도구 목록에 없는 도구입니다";
+/// 목록에 없는 이름의 거절 글 꼬리(Node `runTerminalTool`의 글과 같다. H7b-2가 맞췄다)
+pub const NOT_LISTED: &str = "터미널에 내주지 않는 도구입니다";
 /// 목록을 만들지 못했을 때의 거절 글 꼬리(모르면 거절이다)
 pub const LIST_UNKNOWN: &str = "도구 목록을 확인하지 못해 도구를 실행하지 않았습니다";
 
@@ -235,16 +234,19 @@ pub fn holds_secrets(project: &JsValue) -> bool {
     }
 }
 
-/// 도구 호출의 거절 글. **통과시키는 갈래가 없다**(H7b-1은 도구를 실행하지 않는다)
-pub fn refusal_for(project: &JsValue, name: &str) -> String {
-    let reason = if holds_secrets(project) {
-        SECRET_SESSION
-    } else {
-        match engine_tool_names(project) {
-            Err(_) => LIST_UNKNOWN,
-            Ok(names) if !names.contains(&name) => NOT_LISTED,
-            Ok(_) => NOT_RUNNING_YET,
-        }
+/// 목록과 시크릿으로 거절하는 글(H7b-2의 3번 칸). **목록 확인이 먼저**다(Node `runTerminalTool`의 순서: 목록에 없으면 시크릿 여부와 상관없이 "내주지 않는" 글).
+/// 통과하면 `None`이다. 모르면 거절이다: 목록을 만들지 못하면 `LIST_UNKNOWN`, 시크릿 확인은 모르면 쥔 것으로 본다(`holds_secrets`)
+pub fn gate_refusal(project: &JsValue, name: &str) -> Option<String> {
+    let reason = match engine_tool_names(project) {
+        Err(_) => LIST_UNKNOWN,
+        Ok(names) if !names.contains(&name) => NOT_LISTED,
+        Ok(_) if holds_secrets(project) => SECRET_SESSION,
+        Ok(_) => return None,
     };
-    format!("[b-studio] {name}: {reason}")
+    Some(format!("[b-studio] {name}: {reason}"))
+}
+
+/// 도구를 실행하지 않는 처리기의 거절 글: `gate_refusal`을 지나도 아직 실행하지 않는다(통과시키는 갈래가 없다)
+pub fn refusal_for(project: &JsValue, name: &str) -> String {
+    gate_refusal(project, name).unwrap_or_else(|| format!("[b-studio] {name}: {NOT_RUNNING_YET}"))
 }

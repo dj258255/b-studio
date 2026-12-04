@@ -178,11 +178,12 @@ fn 도구_호출은_어떤_이름이든_거절이고_거절_갈래마다_글이_
     for name in ["call_external_api", "get_contract", "Write", "write_file", "", "run_in_service ", "RUN_IN_SERVICE", "mcp__b-studio__run_in_service"] {
         assert_eq!(refusal_for(&project, name), format!("[b-studio] {name}: {NOT_LISTED}"), "{name:?}");
     }
-    // 시크릿 세션은 목록에 있는 이름이어도, 없는 이름이어도 시크릿 글이다
+    // 시크릿 세션은 목록에 있는 이름이면 시크릿 글이고, 목록에 없는 이름은 목록 글이다(목록 확인이 먼저: Node의 순서)
     let secret = js_json::parse(r#"{"managed":[["app",{"port":3000}]],"composeServices":["app"],"secrets":[{"name":"K"}]}"#).unwrap();
-    for name in ["run_in_service", "http_request", "nope"] {
+    for name in ["run_in_service", "http_request"] {
         assert_eq!(refusal_for(&secret, name), format!("[b-studio] {name}: {SECRET_SESSION}"));
     }
+    assert_eq!(refusal_for(&secret, "nope"), format!("[b-studio] nope: {NOT_LISTED}"));
     // 모양을 모르면 목록을 모르는 것이다
     let unknown = js_json::parse(r#"{"managed":5,"secrets":[]}"#).unwrap();
     assert_eq!(refusal_for(&unknown, "run_in_service"), format!("[b-studio] run_in_service: {LIST_UNKNOWN}"));

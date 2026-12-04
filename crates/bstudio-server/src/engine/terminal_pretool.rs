@@ -185,15 +185,15 @@ pub trait PreToolEffects: PromptEffects {
 // ───────────────────────── 사실 ─────────────────────────
 
 /// `terminalRunForWork`의 결과: 실행을 얻었거나 바쁘다
-enum Access {
+pub(super) enum Access {
     Got(Arc<ActiveRun>),
     Busy(String),
 }
 
 /// 읽은 사실과 거절할 때 쓸 글
-struct Read {
-    facts: PreToolFacts,
-    texts: Vec<(&'static str, String)>,
+pub(super) struct Read {
+    pub(super) facts: PreToolFacts,
+    pub(super) texts: Vec<(&'static str, String)>,
 }
 
 fn texts_json(texts: &[(&'static str, String)]) -> String {
@@ -201,12 +201,12 @@ fn texts_json(texts: &[(&'static str, String)]) -> String {
     bstudio_guard::js_json::to_native(&object(pairs))
 }
 
-fn deny_text(kind: DenyKind, texts: &[(&'static str, String)]) -> Result<String, String> {
+pub(super) fn deny_text(kind: DenyKind, texts: &[(&'static str, String)]) -> Result<String, String> {
     pretool_deny_text(kind.as_str(), &texts_json(texts), READ_ONLY_MARK)
 }
 
 /// `terminalPreToolFacts`: **한 줄로** 읽는다(기다림이 없다). 토큰 한도 글은 파일을 읽는다(읽지 못하면 `Err`)
-fn read_facts(host: &dyn PreToolHost, usage: &dyn UsageSource, access: &Access, read_tool: bool) -> Result<Read, String> {
+pub(super) fn read_facts(host: &dyn PreToolHost, usage: &dyn UsageSource, access: &Access, read_tool: bool) -> Result<Read, String> {
     let budget = budget_message(host, usage)?;
     let mut texts: Vec<(&'static str, String)> = Vec::new();
     if let Some(text) = &budget {
@@ -275,7 +275,7 @@ fn usage_silent_now(host: &dyn PreToolHost, run: &ActiveRun) -> bool {
 }
 
 /// 거절하는 판정이면 그 글. 허용이면 `None`
-fn denial(read: &Read) -> Result<Option<String>, String> {
+pub(super) fn denial(read: &Read) -> Result<Option<String>, String> {
     match decide_pre_tool(&read.facts) {
         PreToolDecision::Allow => Ok(None),
         PreToolDecision::Deny(kind) => deny_text(kind, &read.texts).map(Some),
@@ -283,13 +283,13 @@ fn denial(read: &Read) -> Result<Option<String>, String> {
 }
 
 /// **최종 판정**: 기다림이 없다. 마지막 `await` 바로 뒤에서 불러 그 값을 곧바로 돌려준다(위 "최종 허용")
-fn final_decision(host: &dyn PreToolHost, usage: &dyn UsageSource, run: &Arc<ActiveRun>, read_tool: bool) -> Result<Option<String>, String> {
+pub(super) fn final_decision(host: &dyn PreToolHost, usage: &dyn UsageSource, run: &Arc<ActiveRun>, read_tool: bool) -> Result<Option<String>, String> {
     denial(&read_facts(host, usage, &Access::Got(run.clone()), read_tool)?)
 }
 
 /// `terminalRunForWork`: 열린 실행이 있으면 그것, 바쁘면 바쁨 글, 아니면 요청 없이 실행을 연다(`fromPrompt:false`).
 /// 열기는 점유를 잡은 뒤 Git 맞추기(`realign_git`)를 거친다: 에이전트가 이미 `git commit`으로 HEAD를 옮겼다면 열지 않고 바쁨 글로 거절한다(#1300 댓글 5)
-async fn run_for_work(host: &dyn PreToolHost, effects: &dyn PreToolEffects) -> Result<Access, String> {
+pub(super) async fn run_for_work(host: &dyn PreToolHost, effects: &dyn PreToolEffects) -> Result<Access, String> {
     let run_host: &dyn RunHost = host;
     if let Some(run) = open_terminal_run(run_host) {
         return Ok(Access::Got(run));

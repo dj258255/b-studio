@@ -226,6 +226,8 @@ pub struct ActiveRun {
     /// 도구 호출과 턴 끝 검증을 한 줄로 세운다(`serialQueue`)
     pub serial: tokio::sync::Mutex<()>,
     verification: VerificationSlot,
+    /// 도구 결과 캐시(`ToolContext.toolResults`). 실행마다 하나다: 새 실행은 빈 캐시로 시작하고 닫힌 실행의 것을 이어받지 않는다(H7b-2)
+    tool_results: Mutex<bstudio_guard::tool_output::ToolResultCache>,
 }
 
 impl std::fmt::Debug for ActiveRun {
@@ -238,6 +240,11 @@ impl ActiveRun {
     /// 이 실행의 터미널 상태(짧게 쥐고 놓는다. 쥔 채 기다리지 않는다)
     pub fn terminal(&self) -> MutexGuard<'_, TerminalRunState> {
         lock(&self.terminal)
+    }
+
+    /// 이 실행의 도구 결과 캐시(짧게 쥐고 놓는다. 쥔 채 기다리지 않는다)
+    pub fn tool_results(&self) -> MutexGuard<'_, bstudio_guard::tool_output::ToolResultCache> {
+        lock(&self.tool_results)
     }
 
     /// `terminalVerification`의 자리. 실행마다 한 번 만든다. 같이 부른 쪽은 한 시도를 기다려 같은 결과를 받는다.
@@ -551,6 +558,7 @@ pub async fn begin_terminal_run(host: &dyn RunHost, effects: &dyn RunEffects, re
         terminal: Mutex::new(terminal),
         serial: tokio::sync::Mutex::new(()),
         verification: VerificationSlot::default(),
+        tool_results: Mutex::new(bstudio_guard::tool_output::ToolResultCache::default()),
     });
     {
         let mut slot = host.runs().lock();
