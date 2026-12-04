@@ -125,7 +125,7 @@ pub struct TerminalHooks {
     env: Env,
     /// 열린 터미널의 감시 등록부(요청 시작이 새 실행을 열 때 살아 있는 위반을 읽는다, ADR-282). 이어지지 않았으면 `None`이고, 그때는 "읽을 수 없음"을 위반으로 적는다
     watches: Option<Arc<WatchRegistry>>,
-    /// 도구 본체를 통째로 바꾸는 값(시험이 끼운다). 없으면 호출마다 세션의 켜기 값으로 `ServiceTools`를 만든다(H7b-3: `run_in_service`만 돌고 나머지는 거절)
+    /// 도구 본체를 통째로 바꾸는 값(시험이 끼운다). 없으면 호출마다 세션의 켜기 값으로 `ServiceTools`를 만든다(H7b-3·4: `run_in_service`·`service_logs`·`service_stats`만 돌고 나머지는 거절)
     tool_body: Option<Arc<dyn ToolBody>>,
     /// `run_in_service`의 시간·상한(시험이 줄인다)
     exec_limits: ExecLimits,
@@ -168,7 +168,12 @@ impl TerminalHooks {
             let base = boot.base();
             ExecTarget { compose: base.compose_ref(config.docker_bin()), override_path: base.override_path.clone(), sandbox_id: base.id.clone() }
         });
-        Arc::new(ServiceTools::new(target.map_err(|reason| format!("샌드박스 설정을 읽지 못했습니다: {reason}")), self_check_of(&self.env), self.exec_limits, Arc::new(NotRunningYet)))
+        let tools = ServiceTools::new(target.map_err(|reason| format!("샌드박스 설정을 읽지 못했습니다: {reason}")), self_check_of(&self.env), self.exec_limits, Arc::new(NotRunningYet));
+        // managed 이름을 읽지 못하면 정하지 않은 채 둔다: `service_logs`·`service_stats`가 거절한다(빈 목록으로 읽지 않는다)
+        Arc::new(match terminal_tools::service_names(boot.project()) {
+            Ok(managed) => tools.with_managed(managed),
+            Err(_) => tools,
+        })
     }
 
     /// `terminalSession(id)`: 이 서버에서 터미널을 쓸 수 있고(403), 세션이 있고(404·보관 409), 멈추지 않았다(409). 세션의 켜기 값이 없으면(만드는 중) 모른다

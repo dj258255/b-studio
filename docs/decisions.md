@@ -16450,3 +16450,45 @@ claude 말고는, 컨테이너 방식은 거절한다. 시크릿 세션은 거�
 - 진짜 docker로 돌리지 않았다: `-`로 시작하는 인자가 컨테이너 안 프로그램에 그대로 가는지, 꺼진 서비스의 stderr 글이 `service "app" is not running`인지는 소스·Node의 기존 글로만 확인했다. 진짜 CLI가 이 도구를 부르는 것도 확인하지 않았다.
 - 시간 상한·세션 중지 뒤에도 컨테이너 안의 명령은 계속 돈다(Node와 같다).
 - 어디에도 잇지 않았다(열기는 501). 나머지 도구(`restart_service`·`service_logs`·`service_stats`·`http_request`)는 계속 거절한다(H7b-4~6). 실험 경로(다른 CLI·컨테이너 방식·게시판 도구)는 확인하지 않았다.
+
+## ADR-294 Rust 엔진이 터미널 도구 `service_logs`·`service_stats`의 본체를 옮기되, 로그는 managed 서비스만 읽고 docker가 실패하면 `(no logs)`가 아니라 실패로 알리며, 줄 수는 1~400으로 맞추고 30000자로 자르고, 사용량은 Node와 같은 순서로 읽는다
+
+상태: 채택(#1644, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 도구 서버 조각 H7b-4). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 docker로 돌리지 않았다)
+관련: ADR-292(판정 순서와 `ToolBody`), ADR-293(`run_in_service`, 같은 모듈·같은 방식), 트러블슈팅 551~553, 결정은 #1300의 2026-12-03 H7b 댓글 ②④⑤⑥
+
+### 맥락
+- H7b-3(ADR-293) 뒤 `ServiceTools`는 `run_in_service`만 돌고 나머지는 `inner`(`NotRunningYet`)가 거절했다. 이 조각은 `service_logs`와 `service_stats`를 더한다. `restart_service`·`http_request`는 계속 거절한다(H7b-5·6).
+- Node 원문: `tools.ts`의 `service_logs` 갈래(`tailLogs`: `sandbox.logs({ services: [서비스], tail, follow: false })`의 줄을 `\n`으로 잇고 비면 `(no logs)`, `clamp(integer(lines), 1, 400)`, `clipText(raw, 30000)`, `rawChars = raw.length`)와 `service_stats` 갈래(`sandbox.stats()`의 줄을 `describeUsage`로 만들어 `\n`으로 잇고 비면 `(no containers)`). `compose-provider.ts`의 `logs`(줄마다 `parseLogLine`으로 시각·접두를 떼고 가림)와 `stats`(`readStats`: `compose ps` → `inspect` → 실행 중인 것만 `stats --no-stream`, 상한 15초).
+
+### 결정
+1. **모듈**: `engine/terminal_service_tool.rs`의 `ServiceTools`가 두 이름을 더 돌린다. 처리기가 호출마다 세션의 `studio.yaml`에서 읽은 managed 서비스 이름을 `with_managed`로 넘긴다(읽지 못하면 정하지 않은 채 두고, **정하지 않은 본체는 두 도구가 모두 거절한다**: 빈 목록으로 읽지 않는다). `ExecLimits`에 `stats_timeout`(15초)을 더했다.
+2. **`service_logs`**: `docker compose … logs --no-color --timestamps --tail N <서비스>`(`compose_logs_args`, follow 없음)를 인자 배열로 부른다. 줄 수는 입력 검사가 정수임을 확인한 값을 `clamp(…, 1, 400)`(`tool_input::clamp`)해 `String`으로 만든다. NaN이면 거절한다(상한을 풀지 않는다).
+3. **서비스 이름은 managed만(결정 ②)**: 입력 검사(`judge_call`)는 `serviceOrAddonName`이라 compose가 아는 부가 서비스(`db`)도 통과시킨다. 본체가 `service_allowed`(글자 그대로 같음)로 한 번 더 거르고, 아니면 **"service_logs는 managed 서비스만 읽습니다 (부가 서비스는 읽지 않습니다): <이름>"**으로 거절한다(실패 결과, docker를 부르지 않는다). `-`로 시작하는 이름은 `docker compose logs`가 옵션으로 읽을 수 있어 managed에 있어도 거절한다(`run_in_service`와 같은 칸). **Node와 다른 점**: Node는 부가 서비스 로그를 읽는다.
+4. **출력**: 자식(`run_command_with_limit_flagged`)이 낸 stdout을 줄로 나눠(`str::lines`: `\n`로 끊고 줄 끝의 `\r`만 뗀다. Node의 LogStream과 같다) 줄마다 `parse_log_line`으로 시각·서비스 접두를 떼고 내용 없는 줄은 버리고 **가림**(빈 `Redactor`, ADR-293 결정 5와 같은 불변식)한 뒤 `\n`으로 잇고 `clip_text(30000)`으로 자른다. 순서는 가림 → 잇기 → 자르기다. 줄이 없으면 `(no logs)`. `rawChars`는 자르기 전 UTF-16 길이(`(no logs)`일 때 9). 이벤트의 `chars`·`rawChars`는 처리기가 낸다(같은 결과 묶기도 처리기가 한다).
+5. **docker가 실패하면 실패로 알린다(Node와 다른 점)**: Node `tailLogs`는 스트림의 stdout만 읽어 docker가 실패(서비스 없음·docker 없음)해도 `ok: true`·`(no logs)`다. 여기는 종료 코드가 0이 아니면(상한을 넘겨 죽인 경우 제외) `ok: false`와 "로그를 읽지 못했습니다 (docker 종료 코드 N)" 아래 가린 stderr(30000자로 자름)를 돌려준다. 시간 상한·신호로 죽인 경우도 이 길이나 닫힘 글이다. 그 글이 `is not running`(Node `describeSandboxFailure`의 판별, 단어 경계)을 가리키면 끝에 ADR-293의 안내(`INFRA_NOTE`)를 붙이되 **다시 올리지 않는다**(결정 ⑤, docker는 한 번만 부른다).
+6. **`service_stats`**: `read_stats`(`StatsInput`: 같은 `ComposeRef`·override·managed·edge 서비스 이름·15초)를 부른다. 순서는 Node `sandbox.stats()`와 같은 읽기 함수라 같다(`compose ps --all --quiet` → 비면 `[]` → `docker inspect <id…>` → 실행 중인 것이 있을 때만 `docker stats --no-stream --format {{json .}} <이름…>`, 시험이 부른 순서와 인자를 본다). 결과 JSON을 `describe_usage`로 줄로 만들어 `\n`으로 잇고 없으면 `(no containers)`. 목록·inspect를 읽지 못하면 "컨테이너 없음"이 아니라 Node와 같은 글의 실패다: `컨테이너 목록을 읽지 못했습니다 (<세션 id>)\n<stderr>`, `컨테이너 상태를 읽지 못했습니다 (…)`, `컨테이너 사용량을 읽지 못했습니다 (…)\n도커가 15초 안에 응답하지 않았습니다`(시간 초과일 때 원본 stderr 대신 이 글). 글이 `is not running`이면 같은 안내를 붙인다. 읽은 글은 가림을 거친다(빈 `Redactor`라 같다; Node는 사용량 줄을 가리지 않는다).
+7. **시간 상한**: `service_stats`는 Node와 같은 15초다. `service_logs`는 **Node에 시간 상한이 없다**(신호만 본다). 이 엔진은 H7b-3과 같은 180초를 둔다(원문에 없는 값을 넣은 것이다). 스트림 상한은 스트림마다 16MiB에서 읽는 중에 끊는다(결정 ④). 넘으면 `ok: false`로 알리고 안내를 붙인다(`service_stats`의 자식 출력은 `read_stats`가 Node와 같은 256MiB 한계로 읽는다. 16MiB로 줄이지 않았다: 별도 변경이 필요하다, 남은 한계).
+8. **신호와 닫힘**: 세션 중지·실행 취소·턴 끝 시간 상한(`ToolCtx::aborted`)이 서면 `logs`는 자식을 죽이고(`run_command_with_limit_flagged`의 취소 인자), `stats`는 읽기 Future를 버려 자식을 `kill_on_drop`으로 죽인다(`read_stats`가 신호 인자를 받지 않아 `select!`로 겨룬다). 신호가 서 있으면 자식을 띄우지 않고, 자식이 끝난 뒤에도 서 있으면 닫힘 글(`TERMINAL_RUN_CLOSED_DENY`)을 돌려준다.
+
+### Node와 다른 점
+docker 실패를 `(no logs)`로 삼키지 않는다(결정 5), 부가 서비스 로그를 읽지 않는다(결정 3), `service_logs`에 180초 시간 상한이 있다(결정 7), 신호에 자식을 죽인다(Node의 `sandbox.stats()`는 신호를 받지 않는다), `-`로 시작하는 서비스 이름 거절, 꺼진 컨테이너 안내(복구 없음). 그 밖의 출력 글·길이·`rawChars`는 진짜 TS와 같다(벡터).
+
+### 막는 검사로서 점검
+- 이 함수를 부르는 자리마다: 서비스 이름 확인은 **여는 쪽(허용 목록)**이다. 여는 칸은 두 겹이고 둘 다 글자 그대로 같을 때만 연다: H7b-2의 입력 검사(compose 서비스 이름)와 이 조각의 본체(managed 이름). 본체는 더 좁힐 뿐 넓히지 않는다. 모르는 입력(managed 목록을 읽지 못함)은 범위 밖으로 처리한다(거절). 줄 수 `clamp`는 한계를 정하는 쪽이라 결과가 [1, 400] 밖으로 나가지 않는다는 것을 벡터(0·1·2·399·400·401·음수·10^30·-0)로 본다.
+- 가림은 자르기 앞이다(트러블슈팅 548과 같은 칸을 로그에 넣었다: 값이 자르기 경계에 걸린 줄로 본다). 실제 세션은 빈 `Redactor`다(켜기가 시크릿을 거절하고 `gate_refusal`이 도구를 거절한다).
+- 상한은 읽기 전에 본다(읽는 중 끊기). 조용히 건너뛰는 자리: Node가 삼키던 docker 실패를 실패로 알린다. 읽지 못한 로그를 `(no logs)`로 읽지 않는다. 개수 상한으로 건너뛰는 곳은 없다(줄 수는 `--tail`로 docker가 자른다).
+- 읽는 쪽과 쓰는 쪽: 입력 검사와 본체가 같은 `args`를 다르게 읽는가. 서비스 이름은 두 곳 모두 JSON에서 읽은 글 그대로다. 줄 수는 입력 검사가 정수를 확인하고 본체가 같은 값을 다시 읽는다(둘 사이에 기다림이 없다: H7b-2의 최종 판정과 본체 첫 폴링 사이).
+- Future가 버려지거나 패닉하거나 종료 신호가 오면: 처리기가 도구 처리 전체를 `tokio::spawn`으로 돌린다. 본체가 버려지면 `kill_on_drop`으로 `docker compose logs`·`ps`·`inspect`·`stats` 자식이 죽는다. 이 도구들은 읽기뿐이라 컨테이너 안에 남는 것이 없다(`run_in_service`와 다르다). `read_stats` 안의 시간 상한 타이머 태스크는 Future를 버려도 최대 15초 뒤 스스로 끝난다.
+- 직접 짠 코드이고 막는 검사(서비스 허용 목록)를 건드렸으므로 보안 검토를 머지 전에 받아야 한다.
+
+### 시험
+- 진짜 세션(가짜 docker, 기존 API만): 로그 줄(시각·접두를 뗌), 사용량 줄. 두 시험은 본체를 옮기기 전 코드에서 `[b-studio] service_logs: 이 도구는 아직 이 엔진에서 돌지 않습니다`로 실패했다.
+- 가짜 docker: 인자 배열 전체(`logs --no-color --timestamps --tail N <서비스>`, follow 없음), clamp 경계(0·1·2·399·400·401·음수·10억)와 소수·글·없음은 입력 검사가 거절하고 docker를 부르지 않음, 부가 서비스·없는 서비스·`-` 이름·managed 목록 미설정·읽지 못한 대상 거절, 시각 뗌·빈 줄 버림·`(no logs)`·30000자 경계(30000은 그대로, 30001은 자름)와 이벤트 `chars`·`rawChars`, 같은 결과 묶기, docker 실패·꺼짐 안내·docker 없음, 스트림 상한에서 끊김과 자식 종료, 시간 상한·세 신호에 자식 종료(로그·사용량 모두), 이미 닫힌 실행에서 자식을 띄우지 않음, 가림 → 자르기 순서, 사용량의 호출 순서·인자·`(no containers)`·실행 중인 것이 없으면 `stats`를 부르지 않음·목록/inspect 실패·시간 초과 글.
+- 벡터(진짜 TS `executeTool`의 두 갈래, 가짜 샌드박스): 로그 12사례(빈 출력, 빈 줄, 한글, 30000·30001 경계, 긴 여러 줄, 서로게이트 쌍이 경계에 걸림, CRLF·NUL), 줄 수 clamp 12개, 사용량 10사례(없음, 한도, 여러 개, 137·OOM, 값 없음, 한글 이름)가 `ok`·`content`·`rawChars`·`tail`까지 같다. 기계에 달린 값은 없다.
+- 변이 17개를 돌렸다. 시험이 잡은 것 15개: clamp 빼기, 자르기 빼기, 가림 빼기, 가림을 자른 뒤로, 넘침 알림 빼기, 로그의 취소 무시, 사용량의 취소 무시, 부가 서비스 허용, `(no logs)` 빼기, `(no containers)` 빼기, managed 미설정 허용, docker 실패 삼키기, `-` 이름 허용, follow 켜기, 목록 실패를 빈 목록으로. 처음에 **사용량의 취소 무시**를 못 잡았다(읽기 자신의 15초 상한이 먼저 자식을 끝내 시험의 20초 안에 들었다). 신호 시험에서 사용량 상한을 120초로 늘려 신호만이 끝낼 수 있게 고쳐 다시 돌려 잡았다. **못 잡은 둘**: 로그·사용량의 "이미 닫혔으면 자식을 띄우지 않는다" 앞 확인 빼기. 자식이 끝난 뒤의 닫힘 확인이 같은 글을 돌려줘 결과가 같고, 자식이 떴는지는 가짜 docker가 죽기 전에 적을지가 경쟁이라 결정적으로 볼 수 없다(`run_in_service`의 같은 시험도 같은 한계).
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker로 돌리지 않았다: `compose logs`의 출력 모양(시각·접두 줄)은 기존 파서와 Node 시험의 글로만 확인했다. 진짜 CLI가 이 도구를 부르는 것도 확인하지 않았다.
+- `service_stats`의 자식 출력 상한은 `read_stats`의 기존 한계(256MiB)다(결정 7).
+- docker가 잘못된 UTF-8을 내면 Rust 쪽은 바꿔 읽고 계속하고, Node의 LogStream은 그 줄에서 끝난다(Rust가 더 읽는 쪽이다).
+- 어디에도 잇지 않았다(열기는 501). 나머지 도구(`restart_service`·`http_request`)는 계속 거절한다(H7b-5·6). 실험 경로(다른 CLI·컨테이너 방식·게시판 도구)는 확인하지 않았다.
