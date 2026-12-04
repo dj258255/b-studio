@@ -152,7 +152,7 @@ pub fn user_limit_setting(get: &dyn Fn(&str) -> Option<String>, by: Option<&str>
 }
 
 /// `describeWindow`
-fn describe_window(window: UsageWindow) -> &'static str {
+pub(super) fn describe_window(window: UsageWindow) -> &'static str {
     match window {
         UsageWindow::Day => "오늘",
         UsageWindow::Month => "이번 달",

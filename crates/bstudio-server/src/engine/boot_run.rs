@@ -145,8 +145,10 @@ pub struct LiveBoot {
     run_slot: super::terminal_run::RunSlot,
     /// 마지막 요청 글(`session.terminalLabel`)과 CLI가 모르는 채 되돌려진 변경의 알림(`session.terminalNotes`, ADR-282). 메모리에만 있다
     terminal_memory: Mutex<TerminalMemory>,
-    /// `session.terminalUsageSilent`: 한 번 사용량 소식이 끊긴 것으로 판정된 세션은 소식이 올 때까지 다음 실행에도 이어 막는다(ADR-213, H5). 소식을 받아 지우는 쪽(H7)은 아직 없다
+    /// `session.terminalUsageSilent`: 한 번 사용량 소식이 끊긴 것으로 판정된 세션은 소식이 올 때까지 다음 실행에도 이어 막는다(ADR-213, H5). 소식을 받아 지우는 쪽은 텔레메트리 처리기다(H7)
     usage_silent: AtomicBool,
+    /// 텔레메트리 처리가 기억하는 것: 센 요청 번호·실행에 붙인 번호·막 닫힌 실행·사람 몫에 쓰지 못한 양(H7, ADR-290). 메모리에만 있다
+    telemetry: super::terminal_telemetry::TelemetryMemory,
 }
 
 /// `session.terminalLabel`·`session.terminalNotes`
@@ -191,6 +193,7 @@ impl LiveBoot {
             run_slot: super::terminal_run::RunSlot::default(),
             terminal_memory: Mutex::new(TerminalMemory::default()),
             usage_silent: AtomicBool::new(false),
+            telemetry: super::terminal_telemetry::TelemetryMemory::default(),
         }
     }
 
@@ -250,6 +253,11 @@ impl LiveBoot {
     /// `session.terminalUsageSilent === true`
     pub(super) fn usage_silent(&self) -> bool {
         self.usage_silent.load(Ordering::SeqCst)
+    }
+
+    /// 텔레메트리 처리의 기억(`session.countedUsageIds`·`seenUsageIds`·`terminalRun`·`ownerUnsaved`)
+    pub(super) fn telemetry_memory(&self) -> &super::terminal_telemetry::TelemetryMemory {
+        &self.telemetry
     }
 
     /// `session.terminalUsageSilent = true | undefined`
