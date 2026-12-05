@@ -19,7 +19,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use axum::response::Response;
-use bstudio_guard::js_json::{object, JsValue};
+use bstudio_guard::js_json::JsValue;
 use bstudio_guard::node_path;
 use bstudio_io::lifecycle_io::DestroyOutcome;
 use bstudio_io::spec_load::load_project;
@@ -575,10 +575,7 @@ impl Run {
             return Err(self.unknown_fail(format!("폴더 신뢰 기록을 Node와 같게 적는다고 확신하지 못했습니다: {reason}")));
         }
         if let Some(text) = outcome.notice {
-            let at = iso_now();
-            let event = object(vec![("type", Some(JsValue::str("notice"))), ("text", Some(JsValue::Str(text))), ("at", Some(JsValue::Str(at.clone())))]);
-            let emitted = locked(&self.shared).entry_mut(&id).map(|entry| entry.emit_event(&event, at));
-            if let Some(Err(reason)) = emitted {
+            if let Err(reason) = super::session_effects::emit_notice(&self.shared, &id, &text) {
                 return Err(self.unknown_fail(format!("알림을 기록하지 못했습니다: {reason}")));
             }
         }

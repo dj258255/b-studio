@@ -447,7 +447,7 @@ impl VerificationDeps for EngineVerificationDeps {
     }
 
     fn project(&self) -> BoxFut<'_, Result<JsValue, String>> {
-        Box::pin(async move { Ok(self.boot.project().clone()) })
+        Box::pin(async move { Ok((*self.boot.project()).clone()) })
     }
 
     fn last_checkpoint(&self) -> BoxFut<'_, Result<Option<String>, String>> {

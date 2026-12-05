@@ -29,7 +29,7 @@ use bstudio_guard::node_path;
 use bstudio_guard::workflow;
 use serde_json::{json, Map, Value};
 
-use crate::checkpoint_remote::{node_error_message, sort_utf16, trim, Fail, Repo, Res};
+use crate::checkpoint_remote::{node_error_message, sort_utf16, trim, Fail, Hook, Remembered, Repo, Res};
 
 const BACKUP_DIRNAME: &str = "b-studio/discarded";
 /// 백업은 이 개수를 넘으면 오래된 것부터 지운다. 방금 만든 백업은 이 한도를 넘어도 지우지 않는다
@@ -1496,6 +1496,124 @@ impl Repo {
         }
         Ok(json!({ "checkpoint": self.checkpoint(&commit).await?, "files": sort_utf16(merged), "backup": backup }))
     }
+}
+
+// ── 되돌리기 합성(H6a-1) ────────────────────────────────────────────────
+
+/// 합성 함수가 콜백 사이에 쥐는 상태(TS `restoreRememberedHead`의 `excluded`·`backup`·`reverted`와 같다). 콜백이 실패하면 그 오류를 따로 담아 둔다
+#[derive(Default)]
+struct RestoreState {
+    excluded: Vec<Value>,
+    backup: Option<Value>,
+    reverted: Vec<String>,
+    failure: Option<Fail>,
+}
+
+impl Repo {
+    /// 같은 저장소를 가리키는 새 `Repo`(캐시는 비운다). 콜백 안에서 `&mut`로 git을 부를 때 쓴다
+    fn sibling(&self, hook: Option<Hook>) -> Repo {
+        Repo {
+            root: self.root.clone(),
+            git_bin: self.git_bin.clone(),
+            git_dir: self.git_dir.clone(),
+            start: self.start.clone(),
+            subdir: self.subdir.clone(),
+            hook,
+            author_email: self.author_email.clone(),
+            author_name: self.author_name.clone(),
+            has_excluded_files: self.has_excluded_files,
+        }
+    }
+}
+
+/// 터미널이 어긋낸 Git 기록을 기억한 체크포인트로 되돌리되 생성 파일(사이드카)까지 함께 돌린다. TS `CheckpointStore.restoreRememberedHead`와 같은 순서와 결과다:
+/// 생성 파일 차이 읽기(`excluded_diff`, 지금 HEAD 기준) → 백업(`backup_changes`, 기억한 체크포인트 기준) → 되돌리기(`Repo::restore_remembered_head`) → 생성 파일 적용(`apply_excluded_diff`).
+/// 돌려주는 값은 `{ files, patch, backup? }`(`files`는 되돌리기가 바꾼 파일과 생성 파일의 합집합을 중복 없이 UTF-16 순으로, 글자는 `run`의 결과와 같은 인코딩 꼴. 버릴 것이 없으면 `backup` 키가 없다).
+///
+/// **지우는 코드다. 본체(`checkout -f`·`reset --hard`·`clean -fd`)는 다시 쓰지 않고 `restore_remembered_head`를 그대로 부른다.** 이 함수는 그 순서의 `beforeRestore`·`backup`·`afterRestore` 콜백 자리에
+/// 위 세 단계를 꽂을 뿐이다. 백업이 실패하면(`backup` 콜백이 실패) 본체가 `checkout`·`reset`·`clean`을 부르지 않고 그 오류를 그대로 돌려준다(삼키지 않는다).
+/// `repo.hook`은 `excludedFiles`와 `backupIdentity`를 답해야 한다(그 밖의 `op`도 그쪽으로 넘긴다). 없거나 답하지 못하면 해당 단계가 실패한다.
+pub async fn restore_remembered_head_with_sidecar(repo: &mut Repo, remembered: &Remembered) -> Res<Value> {
+    let state = std::sync::Arc::new(tokio::sync::Mutex::new(RestoreState::default()));
+    let base = repo.hook.clone();
+    let template = repo.sibling(None);
+    let template = std::sync::Arc::new(template);
+    let hook: Hook = {
+        let (state, base, template) = (state.clone(), base.clone(), template.clone());
+        std::sync::Arc::new(move |request: String| {
+            let (state, base, template) = (state.clone(), base.clone(), template.clone());
+            Box::pin(async move {
+                let parsed: Value = serde_json::from_str(&request).ok()?;
+                let op = parsed.get("op").and_then(Value::as_str).unwrap_or_default().to_owned();
+                if !matches!(op.as_str(), "beforeRestore" | "backup" | "afterRestore") {
+                    // 합성 단계가 아닌 요청(`excludedFiles`·`backupIdentity`)은 원래 훅이 답한다
+                    return match &base {
+                        Some(base) => base(request).await,
+                        None => None,
+                    };
+                }
+                // 바깥 `Repo`가 읽어 둔 캐시를 이어받는다(콜백 안의 git 호출 순서가 옛 코드와 같다)
+                let mut inner = template.sibling(base.clone());
+                inner.start = parsed.get("start").and_then(Value::as_str).map(str::to_owned).or(inner.start);
+                inner.subdir = parsed.get("subdir").and_then(Value::as_str).map(str::to_owned).or(inner.subdir);
+                let mut state = state.lock().await;
+                let step: Res<()> = async {
+                    match op.as_str() {
+                        "beforeRestore" => {
+                            let head = inner.head_sha().await?;
+                            state.excluded = inner.excluded_diff(&head).await?;
+                        }
+                        "backup" => {
+                            let files = string_array(parsed.get("files"));
+                            let Some(checkpoint) = parsed.get("checkpoint").and_then(Value::as_str) else { return Err(Fail::Hook) };
+                            let excluded = state.excluded.clone();
+                            let backup = inner.backup_changes(&files, &excluded, checkpoint).await?;
+                            state.backup = if backup.is_null() { None } else { Some(backup) };
+                        }
+                        _ => {
+                            let excluded = state.excluded.clone();
+                            state.reverted = inner.apply_excluded_diff(&excluded).await?;
+                        }
+                    }
+                    Ok(())
+                }
+                .await;
+                match step {
+                    Ok(()) => Some(json!({ "ok": true }).to_string()),
+                    Err(failure) => {
+                        state.failure = Some(failure);
+                        None
+                    }
+                }
+            })
+        })
+    };
+    let mut outer = repo.sibling(Some(hook));
+    let done = outer.restore_remembered_head(remembered).await;
+    // 캐시는 돌려준다(바깥 호출이 읽은 값)
+    repo.start = outer.start.take();
+    repo.subdir = outer.subdir.take();
+    let mut state = state.lock().await;
+    let done = match done {
+        Ok(done) => done,
+        // 콜백이 실패했으면 본체는 `Hook`만 알고 있다: 콜백이 담아 둔 진짜 오류를 돌려준다
+        Err(Fail::Hook) => return Err(state.failure.take().unwrap_or(Fail::Hook)),
+        Err(other) => return Err(other),
+    };
+    let mut merged: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for file in string_array(done.get("files")).into_iter().chain(state.reverted.iter().cloned()) {
+        if seen.insert(file.clone()) {
+            merged.push(file);
+        }
+    }
+    let mut out = Map::new();
+    out.insert("files".into(), json!(sort_utf16(merged)));
+    out.insert("patch".into(), done.get("patch").cloned().unwrap_or(Value::String(String::new())));
+    if let Some(backup) = state.backup.take() {
+        out.insert("backup".into(), backup);
+    }
+    Ok(Value::Object(out))
 }
 
 // ── 걷기(D1c) ──────────────────────────────────────────────────────────

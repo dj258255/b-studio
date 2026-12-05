@@ -589,7 +589,8 @@ impl TelemetryHost for EngineRunHost {
     }
 
     fn max_turns(&self) -> Option<f64> {
-        let turns = self.boot().project().prop("spec").and_then(|spec| spec.prop("workflow")).and_then(|workflow| workflow.prop("maxTurns"));
+        let project = self.boot().project();
+        let turns = project.prop("spec").and_then(|spec| spec.prop("workflow")).and_then(|workflow| workflow.prop("maxTurns"));
         match turns {
             None | Some(JsValue::Null) => None,
             Some(JsValue::Num(number)) => Some(*number),

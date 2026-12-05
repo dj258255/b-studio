@@ -504,7 +504,7 @@ impl RunEffects for EnginePromptEffects {
     /// `realignGitBeforeRun`: 기억한 Git이 없으면 건너뛴다(Node와 같다). 있으면 지금 HEAD·브랜치가 기억과 같을 때만 통과한다(위 5)
     fn realign_git(&self) -> BoxFut<'_, Result<(), String>> {
         Box::pin(async move {
-            let Some(memory) = self.boot.git_memory().cloned() else { return Ok(()) };
+            let Some(memory) = self.boot.git_memory() else { return Ok(()) };
             let state = self.repo().head_state_value().await.map_err(|fail| format!("작업 복사본의 HEAD·브랜치를 읽지 못했습니다: {}", fail_text(&fail)))?;
             let head = state.get("head").and_then(serde_json::Value::as_str).ok_or_else(|| "작업 복사본의 HEAD를 읽지 못했습니다".to_owned())?;
             let branch = state.get("branch").and_then(serde_json::Value::as_str);

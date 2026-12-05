@@ -16,7 +16,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use bstudio_guard::js_json::{object, JsValue};
-use bstudio_session::store::TempName;
 use bstudio_session::terminal::gateway::is_resumable_conversation;
 
 use super::boot_run::LiveBoot;
@@ -171,7 +170,7 @@ impl TerminalHooks {
         });
         let tools = ServiceTools::new(target.map_err(|reason| format!("샌드박스 설정을 읽지 못했습니다: {reason}")), self_check_of(&self.env), self.exec_limits, Arc::new(NotRunningYet));
         // managed 이름을 읽지 못하면 정하지 않은 채 둔다: `service_logs`·`service_stats`가 거절한다(빈 목록으로 읽지 않는다)
-        let tools: Arc<dyn ToolBody> = Arc::new(match terminal_tools::service_names(boot.project()) {
+        let tools: Arc<dyn ToolBody> = Arc::new(match terminal_tools::service_names(&boot.project()) {
             Ok(managed) => tools.with_managed(managed),
             Err(_) => tools,
         });
@@ -227,20 +226,11 @@ impl TerminalHooks {
     }
 
     fn persist_later(&self, boot: Arc<LiveBoot>) {
-        let (shared, id) = (self.shared.clone(), self.id.clone());
-        let work = move || {
-            // Node는 저장을 예약하고(500ms 모음) 실패해도 세션을 계속한다. 이 엔진은 바로 쓴다. 실패는 서버 로그에 남긴다
-            if let Err(reason) = boot.persist_now(&shared, &id, TempName::Random) {
-                eprintln!("[b-studio] 세션 {id}의 CLI 대화를 저장하지 못했습니다: {reason}");
-            }
-        };
+        // Node는 저장을 예약하고(500ms 모음) 실패해도 세션을 계속한다. 이 엔진은 바로 쓴다. 실패는 서버 로그에 남긴다
+        let handle = super::session_effects::schedule_persist(&boot, &self.shared, &self.id);
         let mut pending = self.persists.lock().unwrap_or_else(PoisonError::into_inner);
         pending.retain(|handle| !handle.is_finished());
-        match tokio::runtime::Handle::try_current() {
-            Ok(runtime) => pending.push(runtime.spawn_blocking(work)),
-            // 실행 환경 밖에서 불렸다(시험의 동기 호출): 바로 쓴다
-            Err(_) => work(),
-        }
+        pending.extend(handle);
     }
 }
 
@@ -250,7 +240,7 @@ impl GatewayHandlers for TerminalHooks {
     fn note(&self) -> BoxFut<'_, Result<Option<String>, String>> {
         Box::pin(async move {
             let live = self.session()?;
-            let note = terminal_gateway_note(live.boot.project(), live.mode == TerminalMode::Host)?;
+            let note = terminal_gateway_note(&live.boot.project(), live.mode == TerminalMode::Host)?;
             self.terminals.note_cli(&self.id, true);
             Ok(Some(note))
         })
@@ -317,7 +307,7 @@ impl GatewayHandlers for TerminalHooks {
     fn tool_specs(&self) -> BoxFut<'_, Result<String, String>> {
         Box::pin(async move {
             let live = self.session()?;
-            terminal_tools::engine_tools_json(live.boot.project())
+            terminal_tools::engine_tools_json(&live.boot.project())
         })
     }
 
@@ -336,7 +326,7 @@ impl GatewayHandlers for TerminalHooks {
             let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));
             let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
             let host: Arc<dyn PreToolHost> = host;
-            let deps = ToolDeps { host, effects, usage, body: self.service_body(&live.boot), project: live.boot.project().clone() };
+            let deps = ToolDeps { host, effects, usage, body: self.service_body(&live.boot), project: (*live.boot.project()).clone() };
             match tokio::spawn(run_terminal_tool(deps, name.to_owned(), args.to_owned())).await {
                 Ok(outcome) => outcome,
                 Err(_) => Err("도구 처리가 비정상으로 끝났습니다".to_owned()),
