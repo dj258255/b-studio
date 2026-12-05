@@ -37,6 +37,7 @@
 pub mod backend_ready;
 pub mod boot_run;
 pub mod checkpoint_hooks;
+pub mod close_revert;
 pub mod cleanup;
 pub mod create;
 pub mod create_reads;
