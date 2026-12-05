@@ -25,6 +25,7 @@
 //! - `terminal_run`: 터미널 실행 상태(`ActiveRun`·`TerminalRunState`)와 실행 열기(`beginTerminalRun`)의 단계 순서·점유. 효과는 trait이다. 어디에도 잇지 않았다(ADR-281)
 //! - `terminal_hooks`: 관문의 훅 처리기 중 판정과 무관한 것(안내 글·CLI 떴다 표시·대화 id 기억·CLI 끝). 어디에도 잇지 않았다(열기를 켜는 조각이 `EngineApp::terminal_handlers`로 만든다, ADR-279)
 //! - `terminal_tools`: 관문 도구 서버의 도구 목록(`gatewayToolSpecs`)과 호출 거절. 안내 글의 도구 이름도 같은 목록에서 나온다. 도구는 아직 실행하지 않는다. 어디에도 잇지 않았다(H7b-1, ADR-291)
+//! - `terminal_restart_tool`: 도구 `restart_service`의 본체(바뀐 파일 동기화 → 다시 만들기 → 준비 확인 → 프로세스 기준선). 어디에도 잇지 않았다(H7b-6, ADR-296)
 //! - `terminal_service_tool`: 도구 `run_in_service`의 본체(`docker compose exec -T`, 출력 조립·자르기, 시간·상한·취소). 어디에도 잇지 않았다(H7b-3, ADR-293)
 //! - `terminal_http_tool`: 도구 `http_request`의 본체(edge 포트로만 보내기·응답 본문 1MiB 상한·가림→벗기기→가림→자르기). 어디에도 잇지 않았다(H7b-5, ADR-295)
 //! - `terminal_tool`: 도구 호출의 판정 순서와 공통 처리(`runTerminalTool`·`executeTool`: 정책·입력 검사·결과 반복 대체·줄·이벤트). 본체는 모두 거절한다. 어디에도 잇지 않았다(H7b-2, ADR-292)
@@ -62,6 +63,7 @@ pub mod terminal_prompt;
 pub mod terminal_route;
 pub mod terminal_telemetry;
 pub mod terminal_http_tool;
+pub mod terminal_restart_tool;
 pub mod terminal_service_tool;
 pub mod terminal_tool;
 pub mod terminal_tools;

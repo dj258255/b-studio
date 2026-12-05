@@ -881,6 +881,70 @@ pub async fn boot_sandbox(
     outcome
 }
 
+/// 서비스 하나를 다시 띄우고 준비를 확인한 결과(`LocalDockerSandbox.restart`의 반환값과 그 뒤 `#recordProcessBaseline`이 남기는 값)
+#[derive(Debug, Clone)]
+pub struct RestartSuccess {
+    pub endpoint: Endpoint,
+    /// 다시 띄운 서비스에서 지금 떠 있는 프로세스. 읽지 못했으면 `None`이다: 호출자는 그 서비스의 옛 기준선을 지워야 한다
+    pub baseline: Option<Vec<ScannedProcess>>,
+}
+
+/// managed 서비스 하나를 다시 만들어 띄운다(`LocalDockerSandbox.restart`, ADR-296, #1647): 상태 `starting` 알림 → `up --build --no-deps --force-recreate <서비스>`(`up`은 켜기와 같은 줄·마스크·포트 상태를 지난다)
+/// → 준비 확인(켜기와 같은 `await_ready`: 일시 오류로 죽었으면 한 번만 다시 만든다) → 프로세스 기준선 읽기. 켜기 전 거름·시크릿·끊긴 표시는 `boot_sandbox`와 같은 자리에서 같은 글로 닫는다.
+/// 샌드박스를 내리지 않는다(실패해도 컨테이너는 남는다). `created`의 마스크·포트는 override에 마지막으로 쓴 값으로 맞춘다(실패·취소여도).
+///
+/// 버려지면: 이 Future가 버려지면 docker 자식은 `kill_on_drop`으로 죽지만 `up`이 override에 쓴 포트·마스크는 `created`에 돌려받지 못할 수 있어 `boot_in_flight`가 참으로 남는다(`boot_sandbox`와 같다. 그 `created`로는 다시 켜지도 다시 띄우지도 않는다).
+/// 패닉하면: 같은 이유로 표시를 지우지 않고 실패로 돌려준다.
+pub async fn restart_sandbox_service(
+    config: &SandboxConfig,
+    created: &mut CreatedSandbox,
+    project: &JsValue,
+    name: &str,
+    options: &BootOptions,
+    cancel: &Cancel,
+    sink: &(dyn Fn(BootEvent) + Send + Sync),
+) -> Result<RestartSuccess, BootError> {
+    if let Err(reasons) = screen_project(project, &BootRequest::default()) {
+        return Err(unsupported(&reasons));
+    }
+    if created.has_secrets() {
+        return Err(unsupported(&["시크릿 값을 넣어 만든 샌드박스입니다".to_owned()]));
+    }
+    if created.boot_in_flight() {
+        return Err(unsupported(&["앞선 켜기나 재시작이 중간에 끊겨 포트·마스크 상태를 알 수 없습니다".to_owned()]));
+    }
+    created.set_boot_in_flight(true);
+    let run = Run {
+        config,
+        project,
+        id: created.id.clone(),
+        services: services_of(project),
+        options,
+        sink,
+        user: cancel,
+        inner: Cancel::default(),
+        reason: std::sync::Mutex::new(None),
+        failed_first: std::sync::Mutex::new(None),
+        first_error: std::sync::Mutex::new(None),
+        up_state: Mutex::new(UpState { mask: created.git_mask.clone(), host_ports: created.host_ports.clone() }),
+        compose: created.compose_ref(config.docker_bin()),
+        override_path: created.override_path.clone(),
+        assets: created.evaluation_assets.iter().map(|slot| AssetCopy { path: slot.path.clone(), source: slot.source.clone() }).collect(),
+    };
+    let outcome = match Guarded(Box::pin(run.restart(name))).await {
+        Ok(outcome) => outcome,
+        // 패닉: 어디까지 했는지, override에 마지막으로 쓴 값이 무엇인지 모른다. `boot_in_flight`를 지우지 않는다
+        Err(panic) => return Err(failure(format!("서비스 {name}를 다시 띄우는 중 내부 오류가 났습니다: {panic}"), None, false)),
+    };
+    let state = run.up_state.lock().await;
+    created.git_mask = state.mask.clone();
+    created.host_ports = state.host_ports.clone();
+    drop(state);
+    drop(run);
+    created.set_boot_in_flight(false);
+    outcome
+}
+
 impl<'a> Run<'a> {
     async fn start(&self, request: &BootRequest) -> Result<BootSuccess, BootError> {
         // 서비스 선택(ADR-083): 주면 그 서비스만 띄우고 나머지 managed 서비스는 'off'로 알린다(실패가 아니다). `new Set(options.services)`처럼 중복은 하나로 센다
@@ -952,12 +1016,8 @@ impl<'a> Run<'a> {
             .iter()
             .map(|service| {
                 let name = service.name.clone();
-                let input = ScanInput { compose: self.compose.clone(), override_path: self.override_path.clone(), script: PROCESS_SCAN_SCRIPT.to_owned(), secrets: Vec::new() };
                 Box::pin(async move {
-                    let found = match scan_processes(&input, &name, None).await {
-                        ScanOutcome::Processes(processes) => Some(processes),
-                        ScanOutcome::Error(_) => None,
-                    };
+                    let found = self.baseline_of(&name).await;
                     (name, found)
                 }) as Task<'_, (String, Option<Vec<ScannedProcess>>)>
             })
@@ -966,6 +1026,44 @@ impl<'a> Run<'a> {
 
         self.report_boot_network().await;
         Ok(BootSuccess { endpoints, baselines })
+    }
+
+    /// `restart(name)`(compose-provider.ts): managed인지 보고 → `starting` → 다시 만들기 → 준비 확인 → 기준선. 준비 확인은 사용자의 취소를 합친 신호(`inner`)로 멈춘다(켜기와 같다)
+    async fn restart(&self, name: &str) -> Result<RestartSuccess, BootError> {
+        // `#managed(name)`
+        if !self.services.iter().any(|service| service.name == name) {
+            return Err(failure(managed_service_required_message(name), None, false));
+        }
+        self.status(name, ServicePhase::Starting);
+        // 소스를 마운트하는 개발 이미지는 이미지가 그대로여도 컨테이너를 새로 만들어야 변경이 반영된다
+        self.compose_or_throw(&service_recreate_args(name), Scope::Main).await?;
+        if self.user.is_cancelled() {
+            self.forward_user_cancel();
+        }
+        let ready = self.await_ready(name);
+        tokio::pin!(ready);
+        let mut forwarded = self.user.is_cancelled();
+        let endpoint = loop {
+            tokio::select! {
+                biased;
+                _ = self.user.cancelled(), if !forwarded => {
+                    self.forward_user_cancel();
+                    forwarded = true;
+                }
+                result = &mut ready => break result,
+            }
+        }?;
+        let baseline = self.baseline_of(name).await;
+        Ok(RestartSuccess { endpoint, baseline })
+    }
+
+    /// `#recordProcessBaseline`의 읽는 쪽: 서비스 안에서 PID 1과 세션이 다른 프로세스를 찾는다. 읽지 못하면 `None`(호출자가 옛 기준선을 지운다). 켜기와 재시작이 같은 함수를 쓴다
+    async fn baseline_of(&self, name: &str) -> Option<Vec<ScannedProcess>> {
+        let input = ScanInput { compose: self.compose.clone(), override_path: self.override_path.clone(), script: PROCESS_SCAN_SCRIPT.to_owned(), secrets: Vec::new() };
+        match scan_processes(&input, name, None).await {
+            ScanOutcome::Processes(processes) => Some(processes),
+            ScanOutcome::Error(_) => None,
+        }
     }
 
     /// 서비스가 모두 준비된 직후 한 번 stats를 읽어 기동 중 받은 바이트를 알린다. 못 읽어도(알림을 받는 쪽이 던져도) 기동은 계속한다
