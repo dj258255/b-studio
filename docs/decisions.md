@@ -16655,3 +16655,54 @@ Node `revertRunDetailed`(sessions.ts)의 Git 쪽을 Rust 엔진에 옮긴다. �
 
 ### 남은 한계·돌리지 않은 검증
 어디에도 잇지 않았다. 둘째 맞추기 `unrestorable`은 진짜 git으로 만들기 어려워 가짜 효과로만 본다. 진짜 docker·진짜 CLI로 돌리지 않았다. 실험 경로(컨테이너 방식·카드 실행 맥락·다른 CLI)는 확인하지 않았다. 막는 검사를 건드렸으므로 보안 검토를 머지 전에 받아야 한다.
+
+## ADR-299 Rust 엔진이 되돌린 뒤 서비스를 다시 띄우는 훅 연산과 `reverted` 이벤트를 옮기되, 되돌린 studio.yaml이 켜기 거름에 걸리면 다시 띄우지 않고 알리기만 하고, `systemPackages`는 Dockerfile이 선언과 이미 같을 때만 통과시킨다
+
+상태: 채택(#1660, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 H6a 셋째 조각 H6a-3). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 docker·진짜 CLI로 돌리지 않았다)
+관련: ADR-296(`restart_service`: 동기화·재시작·기준선 부품을 그대로 쓴다), ADR-297(`reload_project`·`schedule_persist`·`emit_notice`), ADR-195(4f A5a, `verify_io`의 `restartServicesFor` 조율), ADR-218(되돌리기 순서 코어), 트러블슈팅 560·568~571, 조사 `local-notes/조사/2026-12-05 H6a 닫기 효과 조각.md` 5절 a3·"사용자 답"
+
+### 맥락
+Node의 `revertRunDetailed` 끝(`sessions.ts` 2304~2330)은 되돌린 파일의 서비스를 `restartServicesFor`로 다시 띄우고 `reverted` 이벤트를 낸다. 조율(재시도·지운 파일 언급·unverified·꺼 둔 서비스)은 이미 Rust(`bstudio_io::verify_io`)에 있고 TS는 훅 연산만 들고 있었다. 이 엔진에는 그 훅 연산이 없었다. 이 조각이 `engine/revert_restart.rs`로 더한다. 되돌리기 순서(a2)와 닫기 조립(a4)은 하지 않는다. a2가 돌려줄 값(`files`·`patch`·`backup`·`RevertTail`)은 이 조각이 입력 타입(`RevertedFiles`·`RevertRequest`)으로 정하고 a2가 맞춘다.
+
+### 결정
+1. **(A) 조율은 그대로, 훅만 구현한다**: `verify_io::run("restartServicesFor", …, hook)`을 부르고 훅 연산 `loadProject`·`servicesForFiles`·`syncSystemPackages`·`sync`·`restart`·`stats`·`logs`·`egressDenials`·`sleep`을 엔진의 값으로 답한다. 동기화(`sync_files`)·재시작(`restart_sandbox_service`)·기준선·서비스 상태 거울(`apply_boot_event`, 도구 쪽에서 꺼내 함께 쓴다)은 ADR-296의 부품을 새로 쓰지 않고 재사용한다. 입력은 `root`·`files`·`alsoRestart`·`offServices`(켜기 선택에서 꺼 둔 compose 서비스)·`managed`(`hasContract`는 늘 거짓: 켜기 거름이 계약 선언을 거절한다)·`composeChanged`·`retryDelayMs`이고 `hasEnsureInfra`는 거짓이다(이 엔진은 부가 서비스를 다시 띄우지 않는다, ADR-296 결정 ②).
+2. **`loadProject` 훅은 지역 값만 바꾼다**: Node의 훅도 지역 `declared`만 갈아 끼우고 세션의 `project`는 건드리지 않는다. 그래서 `reload_project`(세션 값을 바꾸고 실패 때 `notice`를 남긴다)를 쓰지 않고 `load_project`를 직접 부른다. 실패는 `{ok:false, error:{message}}`로 조율에 돌려주고 조율이 `specError`로 옛 project로 계속한다(Node와 같다). 오류 글은 `reload_project`와 같은 함수(`spec_failure_text`)다.
+3. **`syncSystemPackages`는 쓰지 않는다. 같을 때만 통과한다**: **확인 결과 `screen_project`는 `systemPackages` 선언을 거르지 않는다**(거름 목록: 포트·스냅샷·준비 확인·계약·외부 API·compose 서비스·공유 볼륨·databases·시크릿·평가 자산·공개 주소 참조·서비스 선택). 그래서 훅이 "모르는 것을 성공으로 답하지" 않도록, 다시 띄울 서비스마다 생성 Dockerfile(`Dockerfile.b-studio`)을 읽어 `apply_system_packages`(코어)가 낸 결과가 지금 파일과 **같을 때만** 통과시킨다. 다르면(선언이 있는데 아직 안 들어감, 선언을 지웠는데 옛 설치 블록이 남음, 베이스 이미지를 몰라 적용 불가) Dockerfile을 쓰지 않고 오류로 닫는다. 파일이 없으면(`NotFound`) 건너뛴다(Node와 같다: b-studio가 만든 Dockerfile이 아니면 건드리지 않는다). 그 밖의 읽기 오류는 건너뛰지 않고 오류다. 이슈의 "선언이 있으면 오류"보다 한 걸음 더 나간 것은, 이미 같은 Dockerfile은 막을 이유가 없고 선언을 지운 뒤 남은 블록은 선언이 없어도 막아야 하기 때문이다.
+4. **재시작 대상(몫)을 가릴 입력을 읽지 못하면 빈 몫이 아니라 오류**(트러블슈팅 560, ADR-296과 같다): `managed`·`root`·`composePath`·`systemPackages`의 모양을 읽지 못하면 훅이 던지고 `restart_services_for`는 `Err`다. 꺼 둔 서비스는 코어(`verify_io`)가 건너뛰고 `skippedOff`에 남긴다.
+5. **`unsettled`**(`unsettled_of`): 취소이고 host_only가 아닐 때만 스냅샷 `services` 중 `state != 'ready'`의 이름이다. 서비스 목록·이름을 읽지 못하면 **빼지 않고 오류**다(다시 띄울 서비스를 줄이는 쪽으로 틀리지 않게). 취소가 아니면 모양을 읽지 않는다(Node와 같다).
+6. **`reverted` 이벤트 두 모양**(`reverted_event`): 키 순서 `type, runId, cancelled?, files, patch, restarted, databases, sync?, backup?`. `cancelled`는 참일 때만(`cancelled || undefined`), `backup`은 있을 때만, `databases`는 늘 `[]`(이 엔진은 DB 복원을 옮기지 않는다: 켜기 거름이 `databases` 선언을 거절한다), host_only 모양은 `restarted: []`에 `sync` 키가 없다. 글자는 진짜 TS가 낸 이벤트와 같다(벡터).
+7. **되돌린 studio.yaml이 켜기 거름에 걸리면 서비스를 다시 띄우지 않고 `notice`만 낸다**(사용자 결정 2026-12-05): `finish_revert`가 서비스를 다시 띄우기 전에 `screen_project(boot.project())`를 본다(되돌리기가 `reload_project`로 갈아 끼운 값). 걸리면 docker를 부르지 않고 `notice`("되돌린 studio.yaml에 이 엔진이 다루지 않는 선언이 있어 서비스를 다시 띄우지 않았습니다: <이유들>") 한 줄을 낸 뒤 **`reverted` 이벤트는 `restarted: []`·`sync` 없음(host_only 모양)으로 낸다**. 파일은 이미 되돌렸고 그 사실을 화면이 알아야 하기 때문이다(Node에는 이 갈래가 없다: Node는 거름이 없어 늘 다시 띄운다). 순서는 `notice` → `reverted`다. 다음 실행을 거름으로 거절하는 것은 이음의 몫이고 이 모듈은 열기를 건드리지 않는다. 모르는 모양은 거름이 걸린 것으로 읽는다(거름이 그렇다).
+8. **끝낸 뒤**: `reverted`를 낸 다음 저장을 예약하고 그 끝을 기다린다(Node의 `emit`이 `schedulePersist`를 부르는 것과 같다). 재시작이 훅 오류·취소로 `Err`가 되면 이벤트를 내지 않고 오류를 돌려준다(Node도 `restartServicesFor`가 던지면 이벤트 없이 던진다. 닫기 조립이 "변경을 되돌리지 못했습니다: …"로 적는다). 서비스 하나가 준비되지 않은 것은 `Err`가 아니라 점검 항목의 `ready:false`이고 이벤트는 나간다. `RevertRequest.tail`이 `revert_tail(…)` 계산과 어긋나면 아무것도 하지 않고 오류다.
+
+### Node와 다른 점
+- 서비스를 **차례로** 다시 띄운다(Node는 병렬). `created`(포트·마스크 상태)가 한 잠금이라 합쳐서 쓸 수 없다. 점검 목록의 순서는 같다.
+- `egressDenials` 훅은 **빈 목록**이다. 엔진에 edge 로그의 막힌 접속 해석기(`parseEgressDenial`)가 없다. 실패한 재시작의 `blockedEgress` 진단이 비는 것뿐이고 통과를 정하는 값이 아니다.
+- `syncSystemPackages`는 Dockerfile을 고쳐 쓰지 않는다(결정 3). Node는 읽기 오류를 모두 "파일 없음"으로 읽지만 이 엔진은 `NotFound`만 건너뛴다.
+- 켜기 거름에 걸린 studio.yaml이면 다시 띄우지 않는다(결정 7). 새 부가 서비스 올리기(`ensureInfra`)와 DB 복원은 옮기지 않는다.
+- 훅이 `restart`에서 취소를 알리는 기준은 세션 종료 신호(`session.stop`)이고, Node는 `start.signal`이 같은 신호다.
+
+### 막는 검사로서 점검
+- **부르는 자리마다 막는 쪽인가 여는 쪽인가**: `screen_project`(`finish_revert`)는 막는 쪽, 몫 거르기(`services_for_files`)는 동기화·재시작 대상을 **좁히는** 칸이라 코어를 그대로 부르고 꼴을 맞추지 않는다, `unsettled_of`는 다시 띄울 것을 **넓히는** 칸이라 모르는 모양을 오류로 닫는다, `systemPackages` 비교는 막는 쪽(같을 때만 통과).
+- **확인하는 쪽과 동작하는 쪽이 같은 입력을 읽는가**: 몫 거르기와 동기화는 같은 `files`·같은 `declared`를 읽고, 재시작은 세션의 `project`를 읽는다. 둘이 어긋날 수 있는 자리는 `loadProject`가 다시 읽은 `declared`와 되돌리기가 갈아 끼운 세션 값인데, 되돌리기가 파일을 되돌린 직후에 같은 파일을 읽으므로 같은 값이고, 거름은 세션 값(재시작이 실제로 쓰는 값)으로 한다.
+- **근거를 읽는 대상과 내보내는 대상이 같은가**: 동기화하는 파일(`files`)과 재시작하는 서비스의 몫은 한 호출의 같은 입력에서 나온다.
+- **한번 설정된 상태가 남는가**: `declared`·`thrown`은 호출마다 새로 만든다. 재시작이 끊겨 남는 `boot_in_flight` 표시는 ADR-296 규칙 그대로다(아래).
+- **조용히 건너뛰는 자리**: 훅 오류는 첫 오류 글을 돌려주고 삼키지 않는다(변이로 확인). `egressDenials`를 비우는 것만 일부러 건너뛴다(위, 진단뿐).
+- 지우는 코드는 없다(이 조각은 Dockerfile을 쓰지 않는다). 막는 검사에 가까운 변경(재시작 거름·`systemPackages` 비교·`unsettled`)이라 보안 검토를 머지 전에 받아야 한다.
+
+### 끊기면 무엇이 남나
+- 세션 종료 신호는 동기화 확인의 자식과 `docker compose up` 자식을 죽이고 `Err`로 돌아온다. `restart_sandbox_service`가 `created`를 돌려받고 표시를 지운다.
+- **호출(Future)이 버려지면** 훅도 함께 버려진다(훅을 `tokio::spawn`으로 따로 띄우지 않고 같은 Future 안에서 돌린다, 트러블슈팅 568). 그때 `up`이 쓴 포트·마스크를 돌려받지 못해 표시가 **참으로 남고** 그 세션으로는 더 다시 띄우지 않는다(다음 호출은 점검 항목에 "앞선 켜기나 재시작이 중간에 끊겨…"를 싣는다). 패닉도 같다(훅 오류로 닫고 표시를 지우지 않는다).
+- 되돌리기는 이미 파일을 버렸다. 재시작이 `Err`면 `reverted`가 나가지 않으므로 화면은 되돌렸다는 사실을 이벤트로 모른다. 닫기 조립의 글이 그것을 알린다(a4).
+
+### 시험
+- 진짜 TS 벡터(`reverted-event-vectors.json` 4사례): 일반, 취소(`cancelled: true`), host_only(켠 적 없는 세션), 파일 없이 취소하고 준비 안 된 서비스만 다시 띄움(`backup` 없음, `unsettled` 증거). 진짜 세션 흐름(`failTerminalTurn`·`cancelRun`)이 낸 이벤트의 JSON 글자이고 기계에 달린 값(보관본 id·시각·runId)은 고정 글자로 바꿨다. 생성·견주기: `apps/studio/lib/server/sessions-reverted-event-vectors.test.ts`(`VECTOR_OUT=<경로>`로 쓰고, 없으면 지금 TS가 벡터와 같은지 본다).
+- 진짜 세션 + 가짜 docker(`engine_revert_restart`, 18개): 몫만 동기화하고 다시 띄우고 기준선이 바뀜·서비스 알림, 몫 없는 파일이 unverified로 남고 `also_restart`는 파일 없이 다시 띄움, 꺼 둔 서비스가 `skippedOff`, 동기화 실패가 보고의 `sync.error`·`platform`이고 다시 띄우지 않음, 다시 만들기 실패가 점검 항목(오류·최근 로그 60줄)이고 기준선 그대로이며 다음 재시작이 됨, 호출이 버려지면 표시가 남아 다시 만들지 않음, 세션을 멈추면 자식이 죽고 오류, 지운 파일 때문에 실패하면 한 번만 다시 띄움, `systemPackages`(파일 없음·선언과 다름·같음·선언을 지웠는데 블록이 남음), 스키마에 맞지 않는 studio.yaml이 `specError`, `reverted` 이벤트(서비스 알림 뒤·키·저장 파일에 쌓임), host_only·Nothing·어긋난 tail, 거름에 걸린 studio.yaml(notice → reverted, docker 호출 없음), 재시작 오류에 `reverted` 없음, 스냅샷의 `unsettled`.
+- 고치기 전 실패(훅 연산·이벤트·`finish_revert`·`unsettled_of`를 비어 있는 구현으로 둔 코드): 18개 모두 실패(예: `left: "{}"  right: "{\"sync\":{\"elapsedMs\":0},\"restarted\":[{\"service\":\"app\",\"ready\":true}],…}"`, `reverted 이벤트 … left: "{\"type\":\"reverted\",\"runId\":\"<runId>\"}"`, `unsettled … left: []  right: ["db", "web", "off"]`, `NoEvent`가 `HostOnly`가 아님).
+- 변이 12개를 파일 복사본으로 돌렸다(`git stash` 없음): `unsettled`가 취소를 보지 않음, `cancelled` 키를 늘 냄, 거름 확인 빼기, `systemPackages` 비교 빼기, 기준선 기록 빼기, 훅 오류 삼키기, 저장 예약 빼기, 취소를 알리지 않음, `offServices`를 비움, tail 확인 빼기, 훅을 `tokio::spawn`으로 띄움, 동기화 오류 삼키기. 모두 시험이 잡았다.
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker·진짜 CLI로 돌리지 않았다(가짜 docker의 답으로 순서·인자·글을 확인했다). 어디에도 잇지 않았다: 되돌리기 순서(a2)가 파일과 보관본을 돌려주고 닫기 조립(a4)이 이 모듈을 부른다.
+- `egressDenials`를 비워 둔다(위). 재시작이 서비스를 차례로 띄우므로 서비스가 여럿이면 병렬인 Node보다 느리다.
+- 거름에 걸린 studio.yaml로 서비스를 다시 띄우지 않은 세션의 컨테이너는 옛 코드·옛 설정 그대로 남는다(다음 실행의 거절은 이음의 몫).
+- Node `loadProject`의 오류 글과 Rust `load_project`의 오류 글이 모든 입력에서 같은지는 이 조각에서 새로 재지 않았다.
+- 실험 경로(다른 CLI·컨테이너 방식·Kubernetes 제공자·부가 서비스 재시작·`ensureInfra`)는 확인하지 않았다. 다른 러너·제공자는 타입 검사로만 확인했다.

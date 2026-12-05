@@ -516,7 +516,7 @@ enum Scope {
 }
 
 /// 패닉을 잡아 값으로 돌려주는 Future(한 번 패닉하면 다시 부르지 않는다)
-struct Guarded<F>(Pin<Box<F>>);
+pub(super) struct Guarded<F>(pub(super) Pin<Box<F>>);
 
 impl<F: Future> Future for Guarded<F> {
     type Output = Result<F::Output, String>;
