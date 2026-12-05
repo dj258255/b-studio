@@ -16492,3 +16492,46 @@ docker 실패를 `(no logs)`로 삼키지 않는다(결정 5), 부가 서비스 
 - `service_stats`의 자식 출력 상한은 `read_stats`의 기존 한계(256MiB)다(결정 7).
 - docker가 잘못된 UTF-8을 내면 Rust 쪽은 바꿔 읽고 계속하고, Node의 LogStream은 그 줄에서 끝난다(Rust가 더 읽는 쪽이다).
 - 어디에도 잇지 않았다(열기는 501). 나머지 도구(`restart_service`·`http_request`)는 계속 거절한다(H7b-5·6). 실험 경로(다른 CLI·컨테이너 방식·게시판 도구)는 확인하지 않았다.
+
+## ADR-295 Rust 엔진이 터미널 도구 `http_request`의 본체를 옮기되, edge가 공개한 포트로만 보내고 요청 줄과 Host를 풀린 주소 하나에서 만들며, 응답 본문은 읽는 중에 1MiB에서 끊고 알리고, 가림 → 태그 벗기기 → 가림 → 4000자 자르기 순서를 지키며, 연결 실패는 자동 복구 없이 실패로 알린다
+
+상태: 채택(#1646, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 도구 서버 조각 H7b-5). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 docker·진짜 서비스로 돌리지 않았다)
+관련: ADR-292(판정 순서와 `ToolBody`), ADR-293·294(같은 방식의 본체), 트러블슈팅 554~557, 결정은 #1300의 2026-12-03 H7b 댓글 ④⑤⑥
+
+### 맥락
+- H7b-4 뒤 `ServiceTools`는 `run_in_service`·`service_logs`·`service_stats`를 돌고 `restart_service`·`http_request`는 `inner`(`NotRunningYet`)가 거절했다. 이 조각은 `http_request`를 더한다. `restart_service`는 계속 거절한다(H7b-6).
+- Node 원문: `tools.ts`의 `httpRequest`(`sandbox.endpoint(서비스)` → `new URL(path, endpoint.url)` → origin 확인 → `fetch(redirect: 'manual', 30초)` → `response.text()` → 가림 → `clipBody`)와 `tool-output.ts`의 `HTTP_BODY_BUDGET`(4000)·`visibleHtml`·`isHtmlContent`. `endpoint()`는 `compose port b-studio-edge <edge 포트>`로 edge가 공개한 호스트 포트를 읽는다.
+
+### 결정
+1. **모듈**: `engine/terminal_http_tool.rs`가 `ServiceTools::http_request`를 더한다. `ExecLimits`에 `http_timeout`(30초)·`http_body_limit`(1MiB)을 더했다(시험이 줄인다).
+2. **포트는 게이트와 같은 함수로 읽는다**: `readiness_io::read_edge_port`(새로 공개, `compose port <edge> <포트>` 읽기와 `parse_host_port`)를 준비 확인(`await_ready_once`)도 이제 같은 함수로 부른다(복사가 아니라 그 코드를 옮겨 뺐다). 포트 이름은 `edge_port_for`(managed 순서)로 만든다. 목록에 없는 서비스는 이 함수가 거절한다. 시험은 둘째 서비스(`web`, 20001)에서 게이트와 도구가 같은 포트를 보는지 본다.
+3. **풀기와 확인과 보내기는 같은 값에서 나온다**: `resolve_target(port, path)` 하나가 `http://127.0.0.1:<포트>`를 밑으로 `path`를 WHATWG 규칙(`url` 크레이트)으로 풀고, 풀린 주소의 origin이 밑과 같을 때만(`same_origin`) 통과시키며, 요청 줄의 대상(`경로?쿼리`, 조각은 버림)과 `Host`를 **그 풀린 주소에서만** 만든다. 연결은 늘 `127.0.0.1:<그 포트>`다. `readiness_io::request_target`은 쓰지 않았다: 그 함수는 호스트를 풀지 않아 `//other-host/x`를 같은 호스트의 경로로 읽는다(준비 확인은 경로를 우리가 정하므로 괜찮지만 에이전트가 정하는 경로에는 맞지 않는다). `//other-host/…`·`/\\other-host`·탭/줄바꿈을 끼운 `//`·`///…`·`//host@…`는 거절, 절대 URL·빈 글·`/`로 시작하지 않는 글은 입력 검사(`http_path_ok`)가 거절한다. `/.//x`처럼 풀린 경로가 `//`로 시작하는 것은 같은 호스트의 경로이고 `GET //x`로 나간다.
+4. **메서드·본문·머리글**: GET/POST/PUT/PATCH/DELETE만(허용 목록, 그 밖은 거절). GET에 본문이 있으면 Node `fetch`의 오류 글과 같게 거절한다. 본문이 있으면 `content-type: application/json`. 머리글은 Node가 보내던 `accept: */*`·`accept-language: *`·`sec-fetch-mode: cors`·`user-agent: node`에 `connection: close`(Node는 keep-alive). `accept-encoding`은 보내지 않는다. 리다이렉트는 따르지 않는다(3xx를 그대로 돌려준다).
+5. **응답 본문은 읽는 중에 1MiB에서 끊는다(결정 ④)**: 조각마다 남은 칸만 받고 멈추고 연결을 닫는다. 끝나지 않는 본문도 상한에서 끝난다. 끊으면 `ok`는 그대로 true(요청은 수행됐다)이고 4000자 자르기 **뒤에** 한 줄 `[b-studio] 응답 본문이 1048576바이트를 넘어 읽는 중에 끊었습니다. 위 본문은 앞부분만입니다`를 붙인다(자르기에 잘리지 않게). `rawChars`는 읽은 만큼의 길이다. 정확히 상한인 본문은 끊긴 것이 아니다.
+6. **시간 상한 30초는 연결부터 본문 끝까지 전체에 건다**(Node `AbortSignal.timeout`과 같다). 넘으면 Node와 같은 글 `The operation was aborted due to timeout`의 실패이고 연결을 닫는다. 세션 중지·실행 취소·턴 끝 시간 상한이 서면 요청을 버리고(연결은 `AbortOnDrop`이 닫는다) 닫힘 글을 돌려주며, 이미 닫혔으면 docker도 연결도 하지 않는다.
+7. **출력**: `HTTP <상태>\ncontent-type: <값 또는 unknown>\n\n<본문>`. 순서는 Node와 같다: 본문 디코딩(UTF-8, BOM 벗김, 잘못된 바이트는 U+FFFD) → 가림 → HTML이면 태그 벗기기 → **다시 가림**(엔티티가 풀리면 앞의 가림을 빠져나간 값이 원래 모양이 된다, #751) → 4000자 자르기. `content-type` 머리글은 Node처럼 가리지 않는다. 4xx·5xx도 `ok: true`. 가림은 빈 `Redactor`다(Rust 세션은 시크릿을 쥐지 않는다, 켜기와 `gate_refusal`이 거절). 순서는 시험 전용 `with_redactor`로 고정한다.
+8. **연결 실패**: Node처럼 `fetch failed`(`ok: false`, 원인 코드를 싣지 않는다). `compose port`가 실패하면 `엔드포인트를 읽지 못했습니다 (<세션 id>)\n<stderr>`이고 `is not running`이면 ADR-293의 안내를 붙인다. 읽은 포트가 TCP 포트가 아니면 Node의 `new URL`처럼 `Invalid URL`. **자동 복구는 하지 않는다**(결정 ⑤, docker는 `compose port` 한 번).
+
+### Node와 다른 점
+본문 1MiB 상한(Node는 상한 없음), 메서드 허용 목록(Node `fetch`는 아무 글이나 시도), `accept-encoding` 없음(서비스가 그래도 압축해 보내면 압축된 바이트가 글로 읽힌다), `connection: close`, `url` 크레이트와 Node WHATWG 구현의 차이(`///host/x`처럼 세 슬래시: Node는 "같은 호스트가 아님", Rust는 `Invalid URL`로 둘 다 거절), 신호에 요청을 버린다.
+
+### 막는 검사로서 점검
+- 이 함수를 부르는 자리마다 막는 쪽/여는 쪽: **여는 칸은 요청이 가는 곳 하나**다(`resolve_target`의 origin 확인과 연결 주소). 허용 목록처럼 다룬다: 풀리지 않거나 origin이 다르거나 모르는 입력이면 거절한다. 서비스 이름(managed)·메서드(다섯 개)도 허용 목록이고 모르는 입력은 범위 밖으로 처리한다. 막는 칸(`http_path_ok`·GET 본문·닫힘)은 넓게 맞춰도 더 막을 뿐이다. 같은 꼴 맞추기 함수를 둘에 쓰지 않았다.
+- 확인하는 쪽과 보내는 쪽이 같은 입력을 다르게 읽는가: 요청 줄·`Host`는 `resolve_target`이 돌려준 값만 쓰고 원문 `path`를 hyper에 넘기지 않는다(변이로 확인). 연결 주소는 포트 하나에서 온다. 진짜 TS의 `new URL`과 62개 경로(절대 URL·`//`·`\`·탭·줄바꿈·`%2e`·IPv4 변형·`@`·포트 변형·잘못된 호스트)를 견줬다: Rust가 보내는 것은 TS도 같은 대상으로 보내고, TS가 거절한 것을 Rust가 보낸 사례는 없다. 반대 방향(TS는 보내는데 Rust가 거절)도 없다(시험이 단언).
+- 상한은 읽기 전에: 본문은 조각을 받을 때마다 남은 칸만 받는다(다 읽고 재지 않는다). 끝나지 않는 본문과 느리게 오는 본문으로 확인했다.
+- 한번 설정된 상태가 남는가: 요청마다 연결을 새로 열고 `connection: close`라 남는 상태가 없다. 결과 반복 대체는 정확히 같은 호출·같은 결과일 때만(ADR-292).
+- 조용히 건너뛰는 자리: 읽지 못한 포트·응답 오류는 실패로 알린다. 끊긴 본문은 안내로 알린다.
+- Future가 버려지거나 패닉하거나 종료 신호가 오면: 연결을 돌리는 작업을 `AbortOnDrop`이 끝내 소켓이 닫힌다. 서비스 쪽에서 돌던 요청이 멈추는 것은 아니다(Node도 같다).
+- 직접 짠 코드이고 막는 검사(보내는 곳)를 건드렸으므로 보안 검토를 머지 전에 받아야 한다.
+
+### 시험
+- 진짜 세션(가짜 docker, 기존 API만, tokio 임시 포트 서버): `http_request`가 `compose port b-studio-edge 20000`이 가리키는 포트로 GET을 보내 `HTTP 200\ncontent-type: unknown\n\nok`를 돌려준다. 이 시험은 본체를 옮기기 전 코드에서 실제로 `ToolOutcome { ok: false, content: "[b-studio] http_request: 이 도구는 아직 이 엔진에서 돌지 않습니다" }`로 실패했다.
+- 서버가 받은 바이트로: 다섯 메서드·본문·머리글(`content-type`은 본문이 있을 때만, `accept-encoding` 없음)·`Host`·`compose port` 인자, 허용 밖 메서드·GET 본문·부가·없는 서비스·managed 미설정은 docker도 연결도 없음, 리다이렉트를 따르지 않음(다른 서버의 연결 0), 404·500·503도 `ok: true`, HTML 벗기기와 4000 경계(4000/4001)와 이벤트 `rawChars`, 끝없는 본문이 1MiB에서 끊기고 서버가 닫힘을 봄·정확히 상한은 안 끊김, 시간 상한(응답 없음·한 바이트씩 오는 본문)과 연결 닫힘, 세 신호에 요청 버림·이미 닫힌 실행은 docker·연결 없음, 다른 호스트·포트로 가는 경로 거절과 같은 호스트 경로의 요청 줄, 게이트와 도구가 같은 포트(둘째 서비스), 연결 실패·`compose port` 실패·읽지 못한 출력·범위 밖 포트, 같은 결과 묶기, 가림 순서 둘(엔티티·4000 경계).
+- 벡터(진짜 TS `executeTool`의 `http_request`, 가짜 `fetch`·진짜 `Redactor`): 출력 23사례(content-type 없음·빈 값, 301·4xx·5xx, 4000 경계, 한글·서로게이트 쌍, HTML·xhtml·JSON 안의 태그, BOM, 잘못된 UTF-8, 시크릿 셋)의 `ok`·`content`·`rawChars`와 TS가 `fetch`에 넘긴 메서드·본문·머리글·`redirect: manual`, 경로 62사례의 요청 대상 또는 거절 글이 같다(글이 다른 것은 `///host` 계열 하나, 위). 기계에 달린 값은 없다.
+- 변이 14개: 본문 상한 빼기, 시간 상한 빼기, 취소 무시, 같은 호스트 확인 빼기, 가림 순서 바꾸기, 벗긴 뒤 다시 가림 빼기, 다른 포트 함수, `Host`를 다른 값으로, 요청 줄 대상을 원문 `path`로, 끊김 안내 빼기, HTML 벗기기 빼기, 4000자 자르기 빼기, 메서드 허용 목록 빼기를 시험이 잡았다. **못 잡은 하나**: "이미 닫혔으면 연결하지 않는다" 앞 확인 빼기(`select!`의 첫 갈래가 같은 글을 돌려줘 결과가 같다, ADR-294와 같은 한계). **변이로 만들 수 없는 것**: 리다이렉트 따르기(hyper 낮은 층은 따르는 코드가 없다. 시험이 다른 서버의 연결 0을 본다).
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker·진짜 edge·진짜 서비스로 돌리지 않았다. 진짜 CLI가 이 도구를 부르는 것도 확인하지 않았다.
+- `accept-encoding`을 보내지 않으므로 압축해 보내는 서비스의 응답은 풀리지 않는다.
+- `url` 크레이트와 Node의 WHATWG 구현이 어긋나는 입력은 `///host` 계열만 찾았다(62개 중). 더 있다면 Rust가 거절하는 쪽이어야 한다(위 단언이 이 방향을 지킨다).
+- 어디에도 잇지 않았다(열기는 501). `restart_service`는 계속 거절한다(H7b-6). 실험 경로(다른 CLI·컨테이너 방식·게시판 도구)는 확인하지 않았다.
