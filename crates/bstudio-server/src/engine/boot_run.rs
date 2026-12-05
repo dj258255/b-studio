@@ -305,6 +305,11 @@ impl LiveBoot {
         &self.selection
     }
 
+    /// 켜기가 쓰는 샌드박스(마스크·포트 상태를 쥔다). 켜는 동안과 재시작하는 동안 잠겨 있다(ADR-296)
+    pub(super) fn created(&self) -> &tokio::sync::Mutex<CreatedSandbox> {
+        &self.created
+    }
+
     /// 내릴 때 쓰는 샌드박스(ADR-266)
     pub(super) fn base(&self) -> &CreatedSandbox {
         &self.base
@@ -496,48 +501,7 @@ impl Run {
             return;
         }
         let Some(entry) = table.entry_mut(&self.id) else { return };
-        let Some(service) = service_mut(entry.snapshot_mut(), service_name) else { return };
-        match phase {
-            ServicePhase::Starting => {
-                service.set("state", JsValue::str("starting"));
-                service.remove("detail");
-            }
-            ServicePhase::Probing { probe_json } => {
-                let detail = probe_detail(&probe_json);
-                // 같은 결과가 반복되므로 바뀔 때만 알린다
-                if service.get("state").and_then(JsValue::as_str) == Some("probing") && service.get("detail").and_then(JsValue::as_str) == Some(detail.as_str()) {
-                    return;
-                }
-                service.set("state", JsValue::str("probing"));
-                service.set("detail", JsValue::Str(detail));
-            }
-            ServicePhase::Ready { url, .. } => {
-                service.set("state", JsValue::str("ready"));
-                service.set("url", JsValue::Str(url));
-                // 미리보기 주소는 미리보기 관문을 켠 서버에만 있다(그 서버의 세션은 만들기가 닫는다)
-                service.remove("previewUrl");
-                service.remove("detail");
-            }
-            ServicePhase::Failed { reason } => {
-                service.set("state", JsValue::str("failed"));
-                service.set("detail", JsValue::Str(reason));
-            }
-            ServicePhase::Off => {
-                service.set("state", JsValue::str("off"));
-                service.remove("url");
-                service.remove("previewUrl");
-                service.remove("detail");
-            }
-        }
-        let event = object(vec![
-            ("type", Some(JsValue::str("service"))),
-            ("service", Some(JsValue::str(service_name))),
-            ("state", service.get("state").cloned()),
-            ("url", service.get("url").cloned()),
-            ("previewUrl", service.get("previewUrl").cloned()),
-            ("detail", service.get("detail").cloned()),
-        ]);
-        if let Err(reason) = entry.emit_event(&event, iso_now()) {
+        if let Err(reason) = apply_service_status(entry, service_name, phase) {
             eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
         }
     }
@@ -834,6 +798,53 @@ pub(super) fn mirror_status(entry: &mut super::table::Entry, change: &Change) ->
         }
     }
     let event = object(vec![("type", Some(JsValue::str("status"))), ("status", Some(JsValue::str(change.status.as_str()))), ("error", change.error.clone().map(JsValue::Str))]);
+    entry.emit_event(&event, iso_now())
+}
+
+/// `onServiceStatus`의 거울: 서비스 상태 변화를 스냅샷에 옮기고 `service` 이벤트를 낸다(켜기와 재시작이 같은 함수를 쓴다). 서비스가 스냅샷에 없거나 같은 확인 결과가 반복되면 아무것도 하지 않는다.
+/// 기록에 쌓지 못하면 까닭을 돌려준다
+pub(super) fn apply_service_status(entry: &mut super::table::Entry, service_name: &str, phase: ServicePhase) -> Result<(), String> {
+    let Some(service) = service_mut(entry.snapshot_mut(), service_name) else { return Ok(()) };
+    match phase {
+        ServicePhase::Starting => {
+            service.set("state", JsValue::str("starting"));
+            service.remove("detail");
+        }
+        ServicePhase::Probing { probe_json } => {
+            let detail = probe_detail(&probe_json);
+            // 같은 결과가 반복되므로 바뀔 때만 알린다
+            if service.get("state").and_then(JsValue::as_str) == Some("probing") && service.get("detail").and_then(JsValue::as_str) == Some(detail.as_str()) {
+                return Ok(());
+            }
+            service.set("state", JsValue::str("probing"));
+            service.set("detail", JsValue::Str(detail));
+        }
+        ServicePhase::Ready { url, .. } => {
+            service.set("state", JsValue::str("ready"));
+            service.set("url", JsValue::Str(url));
+            // 미리보기 주소는 미리보기 관문을 켠 서버에만 있다(그 서버의 세션은 만들기가 닫는다)
+            service.remove("previewUrl");
+            service.remove("detail");
+        }
+        ServicePhase::Failed { reason } => {
+            service.set("state", JsValue::str("failed"));
+            service.set("detail", JsValue::Str(reason));
+        }
+        ServicePhase::Off => {
+            service.set("state", JsValue::str("off"));
+            service.remove("url");
+            service.remove("previewUrl");
+            service.remove("detail");
+        }
+    }
+    let event = object(vec![
+        ("type", Some(JsValue::str("service"))),
+        ("service", Some(JsValue::str(service_name))),
+        ("state", service.get("state").cloned()),
+        ("url", service.get("url").cloned()),
+        ("previewUrl", service.get("previewUrl").cloned()),
+        ("detail", service.get("detail").cloned()),
+    ]);
     entry.emit_event(&event, iso_now())
 }
 

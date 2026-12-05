@@ -16535,3 +16535,55 @@ docker 실패를 `(no logs)`로 삼키지 않는다(결정 5), 부가 서비스 
 - `accept-encoding`을 보내지 않으므로 압축해 보내는 서비스의 응답은 풀리지 않는다.
 - `url` 크레이트와 Node의 WHATWG 구현이 어긋나는 입력은 `///host` 계열만 찾았다(62개 중). 더 있다면 Rust가 거절하는 쪽이어야 한다(위 단언이 이 방향을 지킨다).
 - 어디에도 잇지 않았다(열기는 501). `restart_service`는 계속 거절한다(H7b-6). 실험 경로(다른 CLI·컨테이너 방식·게시판 도구)는 확인하지 않았다.
+
+## ADR-296 Rust 엔진이 터미널 도구 `restart_service`의 본체를 옮기되, 이 서비스 몫의 바뀐 파일만 동기화한 뒤 켜기와 같은 재생성·준비 확인 코드로 다시 띄우고 프로세스 기준선을 새로 남기며, 부가 서비스는 다시 띄우지 않고, 끊기면 포트·마스크 표시를 남겨 그 샌드박스를 다시 쓰지 않는다
+
+상태: 채택(#1647, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 도구 서버 조각 H7b-6). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 docker로 돌리지 않았다)
+관련: ADR-264(켜기 모듈, `Run::await_ready`·`up` 줄·`boot_in_flight`), ADR-265·272(켜기·기준선·상태 거울), ADR-292(판정 순서와 `ToolBody`), ADR-293·294(같은 방식의 본체), 트러블슈팅 558~561, 결정은 #1300의 2026-12-03 H7b 댓글 ②⑤
+
+### 맥락
+- H7b-4(ADR-294) 뒤 `restart_service`는 `NotRunningYet`이 거절했다. 이 조각이 본체를 더한다. `http_request`(H7b-5)는 다른 worktree가 같은 시각에 만든다: 나중에 합치기 쉽게 본체를 새 파일(`engine/terminal_restart_tool.rs`)에 두고 `terminal_service_tool.rs`는 고치지 않았다.
+- Node 원문: `tools.ts`의 `restart_service` 갈래(`workspace.changedFiles()` 가운데 `servicesForFiles(project, [file]).services.includes(target)`인 것 → `sandbox.sync(owned, { signal })` → `sandbox.restart(target, { signal, onStatus })` → `"<서비스> is ready at <url>"`, 실패하면 `describe(error)` + `\n--- recent logs\n` + `clipText(tailLogs(…, 60), 30000)`)와 `compose-provider.ts`의 `restart`(`starting` 알림 → `up --detach --build --no-deps --force-recreate <서비스>` → `awaitReady` → `#recordProcessBaseline`)·`sync`(60초 상한).
+
+### 결정
+1. **모듈과 연결**: `engine/terminal_restart_tool.rs`의 `RestartTool`이 `ToolBody`를 감싼다. `restart_service`만 이 본체가 돌리고 나머지 이름은 `inner`(`ServiceTools`)에 그대로 넘긴다. `terminal_service_tool.rs`·`ToolCtx`·`Verification`은 고치지 않았고, 처리기(`TerminalHooks::service_body`)가 호출마다 `RestartTool`로 한 번 감싼다. 바뀐 파일은 도구 호출 순서가 이미 만들어 둔 변경 전 기준의 작업 공간에서 읽는다(`ActiveRun::ensure_verification`이 만들어 둔 것을 돌려준다. 없으면 만들지 않고 거절한다).
+2. **순서**: 바뀐 파일(`Workspace::changed_files`) → **이 서비스 몫만**(파일마다 `bstudio_guard::services::services_for_files`) → `bstudio_io::sync_relay::sync_files`(호스트 해시가 컨테이너에 보일 때까지, 60초·250ms, 확인 스크립트는 TS와 같은 글을 시험이 견준다) → 재생성 → 준비 확인 → 프로세스 기준선(`Baselines::record`). 이 서비스 몫이 비면 동기화는 부르지 않고 재시작만 한다. 몫 거름의 입력(managed의 `path`·`includes`, `root`·`composePath`)을 읽지 못하면 **빈 몫으로 읽지 않고 거절한다**(동기화를 건너뛰고 재시작하면 옛 코드가 빌드된다).
+3. **재생성·준비 확인은 켜기와 같은 코드**: `sandbox_boot.rs`에 `restart_sandbox_service`를 더했다. 켜기와 같은 `Run`(같은 `up` 줄·마스크·포트 상태, 같은 `await_ready`: 일시 오류로 죽으면 한 번만 `--force-recreate`, 취소·준비 실패·서비스 상태 알림)을 만들어 `starting` 알림 → `service_recreate_args` → `await_ready` → 기준선 읽기(`baseline_of`)를 돈다. 켜기의 `start`는 기준선 읽기를 같은 `baseline_of`로 바꿨을 뿐 순서·인자·알림은 그대로다. 사용자의 취소는 켜기와 같은 방식으로 준비 확인의 합친 신호에 옮긴다. 재시작은 부팅 네트워크(`stats`)를 읽지 않는다(Node의 `restart`도 읽지 않는다).
+4. **서비스 상태 알림**: 켜기 작업의 `on_service_status`가 하던 스냅샷 거울(`state`·`url`·`detail`)과 `service` 이벤트를 `boot_run::apply_service_status`로 떼어 켜기와 재시작이 같은 함수를 쓴다(`probing`은 같은 결과가 반복되면 알리지 않는다). 세션이 멈췄거나 켜기 세대가 바뀌었으면 쓰지 않는다. `ready` 알림에서 Node가 하는 로그 따라가기 다시 붙이기(`followLogs(session, 20)`)는 하지 않았다(남은 한계).
+5. **부가 서비스는 거절(결정 ②)**: managed가 아닌 이름은 docker를 부르지 않고 거절한다. 순서는 Node와 같다: 데이터베이스(`project.databases`, Rust 세션은 켜기 거름이 databases 선언을 거절하므로 늘 비어 있다)와 꺼 둔 서비스(`ServiceSelection::off_services`)는 Node 원문 글 그대로이고(`ok: false`), 그 밖의 부가 서비스는 "restart_service는 managed 서비스만 다시 띄웁니다 (부가 서비스는 다시 띄우지 않습니다): <이름>"이다(`service_logs`와 같은 꼴). `-`로 시작하는 서비스 이름도 거절한다.
+6. **도구 목록의 설명 글**: `restart_service`의 설명 글은 TS와 같아 부가 서비스를 말하지만 열거값(`enum`)에는 managed 이름만 있다(ADR-291). **이 조각은 목록을 바꾸지 않는다**: 목록 벡터가 TS와 같아야 하고, 엄격 스키마가 열거값 밖의 이름을 막으므로 모델이 부가 서비스 이름을 내기 어렵다. 본체의 거절은 CLI가 스키마를 어기고 보낸 경우의 마지막 막이다.
+7. **실패 글**: 동기화·재생성·준비 확인이 실패하면 오류 글(Node의 `SandboxError` 글: 동기화 실패는 "샌드박스 파일 반영 확인에 실패했습니다\n<stderr>", 호스트 파일을 읽지 못함, 시간 초과는 `describe_timeout` 글) 뒤에 `\n--- recent logs\n`과 `service_logs`의 본체(같은 코드, 줄 수 60, 가림 → 자르기 30000자)가 읽은 글을 붙인다. 로그를 읽지 못하면 그 실패 글이 들어간다(`(no logs)`로 읽지 않는다). 오류 글은 가림(빈 `Redactor`)을 지난다. 켜기 거름에 걸린 재시작(시크릿·끊긴 표시)은 docker를 부르지 않았으므로 로그를 읽지 않는다.
+8. **끊기면(막는 검사 점검의 핵심)**:
+   - 세션 중지·실행 취소·턴 끝 상한(`ToolCtx::aborted`)이 서면 동기화 자식이나 `docker compose` 자식을 죽이고 닫힘 글을 돌려준다. 이미 닫혔으면 시작하지 않는다. 취소된 뒤에는 로그를 읽지 않는다.
+   - `up`이 override 파일에 쓴 포트·마스크는 `CreatedSandbox`가 돌려받아야 파일과 맞는다. 재시작은 켜기와 같은 `boot_in_flight` 표시를 쓴다: 시작할 때 참으로 하고, 정상 끝·실패·취소에서는 마지막으로 쓴 값을 돌려받고 거짓으로 되돌린다. **Future가 버려지거나 패닉하면 돌려받지 못하므로 참으로 남는다.** 그 `created`로는 다시 켜지도 다시 띄우지도 않는다(`Unsupported`, docker를 부르지 않는다). 만든 컨테이너는 남는다. 켜기와 재시작은 같은 `created` 잠금을 쥐어 동시에 돌지 않는다(기다리는 동안 신호가 서면 놓는다).
+   - 처리기가 도구 처리 전체를 `tokio::spawn`으로 돌려 호출 연결이 끊겨도 본체는 끝까지 돈다. 그래도 런타임이 끝나며 버려지면 위 표시가 남는다.
+   - 재시작이 실패하면 프로세스 기준선은 옛것 그대로다(Node도 같다). 새 컨테이너의 프로세스는 옛 기준선에 없으므로 게이트는 더 의심하는 쪽이다. 읽지 못한 기준선은 옛 기준선을 지운다.
+
+### Node와 다른 점
+부가 서비스를 다시 띄우지 않는다(결정 5), 꺼진 컨테이너를 자동으로 다시 올리지 않는다(결정 ⑤: `ensureInfra` 없음), 몫 거름의 입력을 읽지 못하면 거절한다, `-` 이름 거절, 켜기 거름(시크릿·끊긴 표시)에 걸리면 거절, 취소된 뒤에는 로그를 읽지 않고 닫힘 글을 돌려준다, 로그 읽기 실패를 `(no logs)`로 삼키지 않는다(ADR-294), 서비스 로그 따라가기를 다시 붙이지 않는다(결정 4). 성공 글·`--- recent logs` 모양·동기화 대상·재생성 인자는 Node와 같다.
+
+### 막는 검사로서 점검
+- 이 모듈의 판정은 모두 **막는 쪽**이다(managed가 아니면 거절, `-` 이름 거절, 읽지 못한 입력 거절, 취소·닫힘 거절). 여는 칸은 이 모듈에 없다: 서비스 이름 허용은 H7b-2의 입력 검사(글자 그대로 같을 때만)가 열고, 본체는 더 좁힌다. 모르는 입력(몫 거름의 입력, `databases` 모양, managed 목록)은 범위 밖·거절로 처리한다.
+- **이 서비스 몫 거름은 허용이 아니라 동기화 대상을 좁히는 칸이다.** 틀려서 넓어지면 남의 파일까지 확인하고, 좁아지면 이 서비스 몫이 빠진다. 그래서 코어(`services_for_files`)를 그대로 부르고 이 모듈이 꼴을 맞추지 않는다. 파일마다 따로 부르는 것은 Node와 같다.
+- **근거를 읽는 대상과 쓰는 대상**: 동기화할 파일은 이 호출이 읽은 `changed_files()` 하나에서 나오고 재시작은 그 뒤에 한다. 그 사이 CLI가 더 고친 파일은 이번 재시작이 모른다(Node도 같다). 바뀐 표는 마지막 `tracker.sync()` 시점의 것이고 이 도구는 추적기를 먼저 돌리지 않는다(Node도 같다).
+- **"하나라도 맞으면 통과"**: 동기화 확인은 `sync_files`의 판정(줄이 없거나 같은 파일의 줄이 둘이거나 모양을 모르면 통과가 아니다)을 그대로 쓴다. 준비 확인은 켜기와 같은 함수다.
+- **한번 설정된 상태가 남아 나중의 무관한 동작에 적용되는가**: 표시(`boot_in_flight`)는 끊긴 재시작이 남기고 켜기와 다음 재시작이 읽어 거절한다(위). 기준선은 성공했을 때만 바꾸고 읽지 못하면 지운다. 서비스 상태 알림은 세대(`generation`)를 시작 때 한 번 읽어 늦은 알림을 막는다.
+- **조용히 건너뛰는 자리**: 동기화 실패를 삼키지 않는다(실패 글 + 로그). 기준선을 읽지 못한 것을 "변경 없음"으로 읽지 않는다. 읽지 못한 몫 입력을 빈 몫으로 읽지 않는다. 로그 읽기 실패를 `(no logs)`로 읽지 않는다.
+- 지우는 코드는 없다. 컨테이너를 내리거나 지우지 않는다(다시 만들기는 compose의 `--force-recreate`가 한다).
+- 켜기 모듈에서 바꾼 것은 `restart_sandbox_service`·`Run::restart`·`Run::baseline_of` 추가, `start`의 기준선 읽기를 `baseline_of` 호출로 바꿈, `boot_run`의 서비스 상태 거울을 함수로 뗌과 `created()` 접근자뿐이다. 켜기의 시험(`engine_sandbox_boot`의 진짜 TS 벡터 사례, `engine_boot_run`, `engine_boot_route`)이 그대로 통과한다.
+- 직접 짠 코드이고 막는 검사(허용 목록·취소·동기화 근거)를 건드렸으므로 보안 검토를 머지 전에 받아야 한다.
+
+### 시험
+- 진짜 세션(가짜 docker, 기존 API만, `engine_terminal_restart`): 이 서비스 몫(`app/`·compose 파일)과 아닌 몫(`other/`)이 바뀌어 있을 때 동기화 호출이 몫만 넘기고 다시 만들기보다 먼저인지, `up --no-start --build --no-deps --force-recreate app`(`up`은 만들기·시작 둘로 나뉜다), 준비 확인, 기준선(둘에서 하나로 바뀜), `service` 알림(`starting` → … → `ready`)과 스냅샷의 `ready`·url, 성공 글 `app is ready at http://127.0.0.1:<포트>`. 바뀐 파일이 없으면 동기화 호출이 없음. 동기화 확인 실패(재시작 안 함, 오류 글 + 로그), 다시 만들기 실패(오류 글 + `--tail 60` + follow 없음 + 기준선 그대로), 준비 확인 실패(`failed` 알림), 부가 서비스·꺼 둔 서비스 거절(docker를 부르지 않음), 동기화·다시 만들기가 멈춘 채 세션 중지(자식이 죽고 닫힘 글, 동기화 취소 뒤 다시 만들기 없음).
+- 직접(`engine_sandbox_boot`): `restart_sandbox_service`의 호출 순서(`up` → `port` → `exec`, 빌드·내리기 없음)·알림, managed가 아닌 이름·이미 취소된 호출·시크릿 샌드박스에서 docker를 부르지 않음, 버려진 재시작 뒤 다시 띄우기·켜기가 모두 `Unsupported`(docker 호출 없음)이고 자식이 죽음, 알림 받는 쪽 패닉 → 실패(플랫폼 표시 없음)·표시 유지, 취소 뒤에는 표시를 지워 다시 띄울 수 있음.
+- 모듈 안: 몫 고르기(자기 폴더·includes·compose·studio.yaml, 아닌 몫 제외), 읽지 못한 입력은 오류, `databases` 판정, 반영 확인 스크립트가 TS 원문(`format.ts`)과 같은 글, 거절 글이 Node 원문.
+- 고치기 전 실패(본체를 옮기기 전 코드): `assertion left == right failed  left: ToolOutcome { ok: false, content: "[b-studio] restart_service: 이 도구는 아직 이 엔진에서 돌지 않습니다" }  right: ToolOutcome { ok: true, content: "app is ready at http://127.0.0.1:55491" }`.
+- 변이 13개를 파일 복사본으로 돌렸다(`git stash` 없음): 동기화 빼기, 몫 거르기 빼기, 준비 확인 빼기, 기준선 기록 빼기, 부가 서비스 허용, 다시 만들기·동기화의 취소 무시, 실패 로그 빼기, 상태 알림 거울 빼기, 동기화 실패 무시, 끝에 표시 안 지움, 시작에 표시 안 켬. 모두 시험이 잡았다(표시 안 켬과 다시 만들기의 취소 무시는 시험이 끝나지 않고 멈춰 있어 내가 직접 끊어 확인했다. 표시 안 켬은 패닉 시험도 실패했다).
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker로 돌리지 않았다: 가짜 docker의 답으로만 순서·인자·글을 확인했다. 진짜 CLI가 이 도구를 부르는 것도 확인하지 않았다. 반영 확인의 60초 시간 초과 갈래는 처리기에서 줄일 길이 없어 진짜 세션 시험으로 재지 않았다(`sync_files` 자체의 시간 초과는 `bstudio-io`의 시험이 본다).
+- 재시작한 컨테이너에 로그 따라가기를 다시 붙이지 않았다(Node는 `ready` 알림에서 `followLogs(session, 20)`). Rust의 로그 따라가기는 `docker compose logs --follow` 하나이고, 다시 만든 컨테이너에 붙는지는 재지 않았다.
+- 재시작이 버려지거나 패닉하면 그 세션은 다시 켜지도 다시 띄우지도 못한다(표시가 남는다). 세션을 멈추고 새로 시작해야 한다.
+- 꺼진 컨테이너를 다시 올리지 않으므로(결정 ⑤) `docker compose up`이 `is not running`을 내는 경로의 안내는 붙이지 않았다.
+- `Workspace`의 바뀐 표가 마지막 `tracker.sync()` 시점의 것이라 도구를 거치지 않은 최신 편집이 빠질 수 있다(Node도 같다).
+- 어디에도 잇지 않았다(열기는 501). 나머지 도구(`http_request`)는 H7b-5가 옮긴다. 실험 경로(다른 CLI·컨테이너 방식·게시판 도구·부가 서비스 재시작)는 확인하지 않았다.

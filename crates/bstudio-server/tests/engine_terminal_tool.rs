@@ -935,15 +935,15 @@ async fn 진짜_세션에서_처리기는_node와_같은_글로_거절하고_통
     // 목록 밖: 실행을 열지 않는다
     assert_eq!(run("Write", "{}").await, ToolOutcome { ok: false, content: format!("[b-studio] Write: {NOT_LISTED}") });
     assert_eq!(world.count("build"), 0);
-    // 통과 갈래: 기준을 만들고 본체(거절)를 거쳐 tool_result를 낸다
-    let first = run("restart_service", r#"{"service":"app"}"#).await;
-    assert_eq!(first, ToolOutcome { ok: false, content: format!("[b-studio] restart_service: {NOT_RUNNING_YET}") });
+    // 통과 갈래: 기준을 만들고 본체(가짜 docker의 사용량)를 거쳐 tool_result를 낸다
+    let first = run("service_stats", "{}").await;
+    assert_eq!(first, ToolOutcome { ok: true, content: "app: running, CPU 0.5%, 메모리 10MiB\nb-studio-edge: running, CPU 0.5%, 메모리 10MiB".to_owned() });
     assert!(world.count("build") >= 1, "{:?}", world.calls());
     let host = host_of(&engine, &session.id).await;
     let open = open_terminal_run(&host).expect("열린 실행");
     assert_eq!(open.terminal().write_hooks, 1);
     // 같은 호출의 같은 결과는 참조로 바뀐다
-    assert_eq!(run("restart_service", r#"{"service":"app"}"#).await.content, "(앞의 1번째 호출 결과와 같습니다)");
+    assert_eq!(run("service_stats", "{}").await.content, "(앞의 1번째 호출 결과와 같습니다)");
     // 정책 거절(기본 금지 명령)은 번호를 올리지 않는다
     assert_eq!(run("run_in_service", r#"{"service":"app","command":["docker","ps"]}"#).await.content, "blocked by execution policy: command is blocked by execution policy: docker");
     let events = send(&engine, "GET", &format!("/api/sessions/{}/events", session.id), None).await;

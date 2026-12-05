@@ -15,7 +15,7 @@ use std::time::Duration;
 use bstudio_guard::js_json::JsValue;
 use bstudio_io::container_verify::Cancel;
 use bstudio_server::auth::Env;
-use bstudio_server::engine::sandbox_boot::{boot_sandbox, is_docker_unreachable, screen_project, BootError, BootErrorKind, BootEvent, BootOptions, BootRequest, ReadinessOverride, ServicePhase};
+use bstudio_server::engine::sandbox_boot::{boot_sandbox, is_docker_unreachable, restart_sandbox_service, screen_project, BootError, BootErrorKind, BootEvent, BootOptions, BootRequest, ReadinessOverride, ServicePhase};
 use bstudio_server::engine::sandbox_create::{create_sandbox, process_env, CreatedSandbox, SandboxConfig};
 use regex::Regex;
 use serde_json::{json, Value};
@@ -733,4 +733,157 @@ fn 외부_api_선언은_어느_쪽에_있어도_거르고_모양을_모르면_�
         let reasons = screen(text).expect_err(name);
         assert!(reasons.iter().any(|reason| reason.contains("외부 API")), "{name}: {reasons:?}");
     }
+}
+
+// ── 서비스 하나 다시 띄우기(`restart_sandbox_service`, H7b-6, ADR-296) ───────────────────
+
+/// 다시 띄우기는 켜기와 같은 줄(`up`)·같은 준비 확인을 지나 엔드포인트와 프로세스 기준선을 돌려주고, 알림은 `starting`으로 시작해 `ready`로 끝난다
+#[tokio::test]
+async fn 서비스_하나를_다시_띄우면_다시_만들기_준비_확인_기준선_순서로_돌려준다() {
+    let _guard = SERIAL.lock().await;
+    let file: Value = serde_json::from_str(VECTORS).unwrap();
+    let lab = Lab::new(file["baseEnv"].as_object().unwrap()).await;
+    let (mut created, project, config) = simple_case(&lab, &[], false).await;
+    let events = Mutex::new(Vec::<String>::new());
+    let sink = |event: BootEvent| {
+        if let BootEvent::Status { service, phase } = event {
+            events.lock().unwrap().push(format!("{service}:{}", match phase { ServicePhase::Starting => "starting", ServicePhase::Probing { .. } => "probing", ServicePhase::Ready { .. } => "ready", ServicePhase::Failed { .. } => "failed", ServicePhase::Off => "off" }));
+        }
+    };
+    let done = restart_sandbox_service(&config, &mut created, &project, "web", &BootOptions { dependency_poll_ms: 20, ..BootOptions::default() }, &Cancel::default(), &sink).await.unwrap();
+    assert_eq!(done.endpoint.url, format!("http://127.0.0.1:{}", lab.http_port));
+    assert!(done.baseline.is_some(), "기준선을 읽었다");
+    let events = events.lock().unwrap().clone();
+    assert_eq!(events.first().map(String::as_str), Some("web:starting"), "{events:?}");
+    assert_eq!(events.last().map(String::as_str), Some("web:ready"), "{events:?}");
+    // 순서: 다시 만들기(`up … --force-recreate web`) → 엔드포인트(`port`) → 준비 확인(`ps`) → 기준선(`exec`). 빌드·내리기는 부르지 않는다
+    let kinds: Vec<String> = lab.raw_calls().iter().filter_map(|(args, _)| args.iter().find(|arg| ["up", "port", "ps", "exec", "build", "down", "config"].contains(&arg.as_str())).cloned()).collect();
+    let first = |word: &str| kinds.iter().position(|kind| kind == word).unwrap_or_else(|| panic!("{word} 호출이 없다: {kinds:?}"));
+    assert!(first("up") < first("port") && first("port") < first("exec"), "{kinds:?}");
+    assert!(!kinds.iter().any(|kind| kind == "build" || kind == "down"), "{kinds:?}");
+    assert!(lab.raw_calls().iter().any(|(args, _)| args.iter().any(|arg| arg == "--force-recreate") && args.last().map(String::as_str) == Some("web")));
+    // 표시가 지워졌다: 다시 띄울 수 있다
+    restart_sandbox_service(&config, &mut created, &project, "web", &BootOptions { dependency_poll_ms: 20, ..BootOptions::default() }, &Cancel::default(), &sink).await.unwrap();
+}
+
+#[tokio::test]
+async fn 다시_띄우기는_managed가_아닌_이름과_이미_취소된_호출과_시크릿_샌드박스에서_docker를_부르지_않는다() {
+    let _guard = SERIAL.lock().await;
+    let file: Value = serde_json::from_str(VECTORS).unwrap();
+    let lab = Lab::new(file["baseEnv"].as_object().unwrap()).await;
+    let (mut created, project, config) = simple_case(&lab, &[], false).await;
+    let sink = |_: BootEvent| {};
+    let options = BootOptions { dependency_poll_ms: 20, ..BootOptions::default() };
+    // managed가 아닌 이름
+    lab.reset_state();
+    let error = restart_sandbox_service(&config, &mut created, &project, "db", &options, &Cancel::default(), &sink).await.unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Failed, "{error:?}");
+    assert!(lab.raw_calls().is_empty(), "docker를 불렀습니다: {:?}", lab.raw_calls());
+    // 이미 취소됨: 다시 만들기 호출을 시작하지 않는다
+    let cancelled = Cancel::default();
+    cancelled.cancel();
+    let error = restart_sandbox_service(&config, &mut created, &project, "web", &options, &cancelled, &sink).await.unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Cancelled, "{error:?}");
+    assert!(!lab.raw_calls().iter().any(|(args, _)| args.iter().any(|arg| arg == "up")), "취소됐는데 up을 불렀습니다: {:?}", lab.raw_calls());
+    // 시크릿을 넣어 만든 샌드박스
+    lab.write_project(&project_files("", "", PLAIN_COMPOSE));
+    lab.reset_state();
+    let project = load(&lab).await;
+    lab.write_answers(&[("config.out".to_owned(), Value::String("{\"services\":{}}".into()))].into_iter().collect());
+    let mut secret = create_sandbox(&config, &project, &[("API_KEY".to_owned(), "s3cr3t-value-1647".to_owned())], &[]).await.unwrap();
+    std::fs::write(lab.bin.join("sandbox.id"), &secret.id).unwrap();
+    lab.reset_state();
+    let error = restart_sandbox_service(&config, &mut secret, &project, "web", &options, &Cancel::default(), &sink).await.unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Unsupported, "{error:?}");
+    assert!(lab.raw_calls().is_empty(), "{:?}", lab.raw_calls());
+}
+
+/// 다시 띄우기가 중간에 버려지면 override에 쓴 포트·마스크를 돌려받지 못했을 수 있어 그 샌드박스로는 다시 띄우지도 켜지도 않는다
+#[tokio::test]
+async fn 다시_띄우기가_중간에_버려진_샌드박스는_다시_띄우지도_켜지도_않는다() {
+    let _guard = SERIAL.lock().await;
+    let file: Value = serde_json::from_str(VECTORS).unwrap();
+    let lab = Lab::new(file["baseEnv"].as_object().unwrap()).await;
+    let (mut created, project, config) = simple_case(&lab, &[("up.hang", "")], false).await;
+    let sink = |_: BootEvent| {};
+    let (options, cancel) = (BootOptions { dependency_poll_ms: 20, ..BootOptions::default() }, Cancel::default());
+    {
+        let work = restart_sandbox_service(&config, &mut created, &project, "web", &options, &cancel, &sink);
+        assert!(tokio::time::timeout(Duration::from_millis(1500), work).await.is_err());
+    }
+    let pid = std::fs::read_to_string(lab.bin.join("hang.pid")).expect("up이 불려야 한다");
+    let mut gone = false;
+    for _ in 0..100 {
+        if !alive(&pid) {
+            gone = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(gone, "버려진 뒤에도 up 자식({pid})이 남았습니다");
+    lab.reset_state();
+    let error = restart_sandbox_service(&config, &mut created, &project, "web", &options, &cancel, &sink).await.unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Unsupported, "{error:?}");
+    let request = BootRequest { services: Some(vec!["web".into()]) };
+    let error = boot_sandbox(&config, &mut created, &project, &request, &options, &cancel, &sink).await.unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Unsupported, "켜기도 닫혀야 한다: {error:?}");
+    assert!(lab.raw_calls().is_empty(), "docker를 불렀습니다: {:?}", lab.raw_calls());
+}
+
+/// 알림을 받는 쪽이 패닉하면 실패로 돌려주고 표시를 지우지 않는다(어디까지 했는지 모른다)
+#[tokio::test]
+async fn 다시_띄우다_알림을_받는_쪽이_패닉하면_실패로_돌려주고_다시_띄우지_않는다() {
+    let _guard = SERIAL.lock().await;
+    let file: Value = serde_json::from_str(VECTORS).unwrap();
+    let lab = Lab::new(file["baseEnv"].as_object().unwrap()).await;
+    let (mut created, project, config) = simple_case(&lab, &[], true).await;
+    let options = BootOptions { dependency_poll_ms: 20, ..BootOptions::default() };
+    let sink = |event: BootEvent| {
+        if matches!(event, BootEvent::Status { phase: ServicePhase::Probing { .. }, .. }) {
+            panic!("알림을 받는 쪽의 패닉");
+        }
+    };
+    let error = restart_sandbox_service(&config, &mut created, &project, "web", &options, &Cancel::default(), &sink).await.unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Failed, "{error:?}");
+    assert!(error.message.contains("내부 오류") && !error.platform, "{error:?}");
+    lab.reset_state();
+    let error = restart_sandbox_service(&config, &mut created, &project, "web", &options, &Cancel::default(), &|_: BootEvent| {}).await.unwrap_err();
+    assert_eq!(error.kind, BootErrorKind::Unsupported, "{error:?}");
+    assert!(lab.raw_calls().is_empty(), "{:?}", lab.raw_calls());
+}
+
+/// 사용자의 취소가 서면 멈춘 `up` 자식을 죽이고 취소로 돌려준다. 이때는 포트·마스크를 돌려받았으므로 표시를 지운다(다시 띄울 수 있다)
+#[tokio::test]
+async fn 다시_띄우다_취소되면_자식을_죽이고_표시를_지운다() {
+    let _guard = SERIAL.lock().await;
+    let file: Value = serde_json::from_str(VECTORS).unwrap();
+    let lab = Lab::new(file["baseEnv"].as_object().unwrap()).await;
+    let (mut created, project, config) = simple_case(&lab, &[("up.hang", "")], false).await;
+    let options = BootOptions { dependency_poll_ms: 20, ..BootOptions::default() };
+    let cancel = Arc::new(Cancel::default());
+    let stopper = {
+        let (cancel, bin) = (cancel.clone(), lab.bin.clone());
+        tokio::spawn(async move {
+            while !bin.join("hang.pid").exists() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            cancel.cancel();
+        })
+    };
+    let error = tokio::time::timeout(Duration::from_secs(20), restart_sandbox_service(&config, &mut created, &project, "web", &options, &cancel, &|_: BootEvent| {})).await.expect("취소했는데 끝나지 않았다").unwrap_err();
+    stopper.await.unwrap();
+    assert!(matches!(error.kind, BootErrorKind::Cancelled | BootErrorKind::Failed), "{error:?}");
+    let pid = std::fs::read_to_string(lab.bin.join("hang.pid")).unwrap();
+    assert!(!alive(&pid), "취소했는데 up 자식({pid})이 남았습니다");
+    // 표시가 지워졌다: 안 멈추는 답을 치우고 다시 띄우면 된다
+    lab.write_answers(&[
+        ("list.out", "c1\nc2\n"),
+        ("state.web.out", "{\"Service\":\"web\",\"State\":\"running\"}\n"),
+        ("port.20000.out", "0.0.0.0:@HTTP@\n"),
+    ]
+    .into_iter()
+    .map(|(name, text)| (name.to_owned(), Value::String(text.to_owned())))
+    .collect());
+    let again = restart_sandbox_service(&config, &mut created, &project, "web", &options, &Cancel::default(), &|_: BootEvent| {}).await;
+    assert!(!matches!(&again, Err(error) if error.kind == BootErrorKind::Unsupported), "취소는 표시를 남기면 안 된다: {again:?}");
 }
