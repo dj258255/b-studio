@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3430"/><stop offset="1" stop-color="#1A1716"/></linearGradient>
+<radialGradient id="sheen" cx="0.25" cy="0.1" r="0.8"><stop offset="0" stop-color="#fff" stop-opacity="0.12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="2" fill="#fff" fill-opacity="0.06"/></pattern>
+<linearGradient id="wood" x1="0" y1="176" x2="0" y2="696" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E9BE84"/><stop offset="1" stop-color="#B0743F"/></linearGradient>
+<pattern id="grain" width="1024" height="34" patternUnits="userSpaceOnUse"><path d="M0 17 C 120 9, 260 25, 400 16 S 700 8, 1024 18" fill="none" stroke="#6B3E1C" stroke-opacity="0.18" stroke-width="3"/></pattern>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+<mask id="totem" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><g fill="#fff"><rect x="233" y="176" width="196" height="124" rx="42"/><rect x="196" y="320" width="270" height="232" rx="60"/><rect x="196" y="572" width="270" height="124" rx="42"/></g><path d="M 244 388 L 294 436 L 244 484 M 361 436 L 433 436" fill="none" stroke="#000" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/></mask>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#dots)"/><rect width="1024" height="1024" fill="url(#sheen)"/>
+<rect width="1024" height="1024" fill="#000" opacity="0.4" mask="url(#totem)" filter="url(#shadow)" transform="translate(0 14)"/><g mask="url(#totem)"><rect width="1024" height="1024" fill="url(#wood)"/><rect width="1024" height="1024" fill="url(#grain)"/></g>
+</svg>

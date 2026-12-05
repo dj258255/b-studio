@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="wood" x1="0" y1="176" x2="0" y2="696" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#9A9A9A"/></linearGradient>
+<pattern id="grain" width="1024" height="34" patternUnits="userSpaceOnUse"><path d="M0 17 C 120 9, 260 25, 400 16 S 700 8, 1024 18" fill="none" stroke="#3A3A3A" stroke-opacity="0.18" stroke-width="3"/></pattern>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+<mask id="totem" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><g fill="#fff"><rect x="233" y="176" width="196" height="124" rx="42"/><rect x="196" y="320" width="270" height="232" rx="60"/><rect x="196" y="572" width="270" height="124" rx="42"/></g><path d="M 244 388 L 294 436 L 244 484 M 361 436 L 433 436" fill="none" stroke="#000" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/></mask>
+</defs>
+<g mask="url(#totem)"><rect width="1024" height="1024" fill="url(#wood)"/><rect width="1024" height="1024" fill="url(#grain)"/></g>
+</svg>
