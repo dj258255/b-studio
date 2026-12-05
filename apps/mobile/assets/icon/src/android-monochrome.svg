@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<mask id="totem" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><g fill="#fff"><rect x="355.56" y="229.2" width="152.88" height="96.72" rx="32.76"/><rect x="326.7" y="341.52" width="210.6" height="180.96" rx="46.8"/><rect x="326.7" y="538.08" width="210.6" height="96.72" rx="32.76"/></g><path d="M 364.14 394.56 L 403.14 432 L 364.14 469.44 M 455.4 432 L 511.56 432" fill="none" stroke="#000" stroke-width="32.76" stroke-linecap="round" stroke-linejoin="round"/></mask>
+</defs>
+<rect width="1024" height="1024" fill="#fff" mask="url(#totem)"/>
+</svg>
