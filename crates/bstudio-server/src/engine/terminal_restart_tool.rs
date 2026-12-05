@@ -127,7 +127,7 @@ fn failed(content: String) -> BodyOutcome {
 }
 
 /// `project.managed`에서 이 서비스 몫 거름이 읽는 것(이름·path·includes). 모양을 읽지 못하면 `Err`다(몫이 없는 것으로 읽지 않는다)
-fn managed_of(project: &JsValue) -> Result<Vec<ManagedService>, String> {
+pub(super) fn managed_of(project: &JsValue) -> Result<Vec<ManagedService>, String> {
     let Some(JsValue::Arr(entries)) = project.prop("managed") else { return Err("프로젝트 값의 managed를 읽지 못했습니다".to_owned()) };
     entries
         .iter()
@@ -146,11 +146,58 @@ fn managed_of(project: &JsValue) -> Result<Vec<ManagedService>, String> {
 }
 
 /// `project.root ?? ''`·`project.composePath ?? ''`
-fn text_or_empty<'a>(project: &'a JsValue, key: &str) -> Result<&'a str, String> {
+pub(super) fn text_or_empty<'a>(project: &'a JsValue, key: &str) -> Result<&'a str, String> {
     match project.prop(key) {
         None | Some(JsValue::Null) => Ok(""),
         Some(JsValue::Str(text)) => Ok(text),
         Some(_) => Err(format!("프로젝트 값의 {key}가 글이 아닙니다")),
+    }
+}
+
+/// 켜기·재시작이 내는 알림을 세션의 스냅샷과 기록에 옮긴다. 세션이 멈췄거나 켜기 세대가 바뀌었으면 쓰지 않는다(`Run::silent`와 같다).
+/// `restart_service` 도구와 되돌린 뒤 서비스 다시 띄우기(`revert_restart`)가 함께 쓴다
+pub(super) fn apply_boot_event(boot: &LiveBoot, shared: &Shared, id: &str, generation: u64, event: BootEvent) {
+    let silent = || boot.is_cancelled() || !boot.state().live(generation);
+    match event {
+        BootEvent::Status { service, phase } => {
+            let mut table = locked(shared);
+            if silent() {
+                return;
+            }
+            let Some(entry) = table.entry_mut(id) else { return };
+            if let Err(reason) = apply_service_status(entry, &service, phase) {
+                eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {id}: {reason}");
+            }
+        }
+        BootEvent::TransientRetry { service, reason } => {
+            let text = format!("[b-studio] {service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: {reason}");
+            let event = object(vec![("type", Some(JsValue::str("log"))), ("service", Some(JsValue::str(service))), ("text", Some(JsValue::Str(text))), ("at", Some(JsValue::Str(iso_now())))]);
+            let mut table = locked(shared);
+            if silent() {
+                return;
+            }
+            if let Some(entry) = table.entry_mut(id) {
+                if let Err(reason) = entry.emit_event(&event, iso_now()) {
+                    eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {id}: {reason}");
+                }
+            }
+        }
+        // 재시작은 부팅 네트워크를 읽지 않는다(Node의 `restart`도 `reportBootNetwork`를 부르지 않는다)
+        BootEvent::BootNetwork { .. } => {}
+    }
+}
+
+/// `sync_files`의 결과를 Node의 `SandboxError`와 같은 글로 바꾼다. 성공이면 걸린 시간(ms), 실패면 `(글, 플랫폼 쪽 문제인가)`.
+/// 호스트 파일을 읽지 못한 것만 플랫폼 문제가 아니다(`sync-relay.ts`: 나머지는 `platform: true`). 모르는 결과는 통과가 아니라 실패다
+pub(super) fn sync_result(outcome: SyncOutcome) -> Result<f64, (String, bool)> {
+    match outcome {
+        SyncOutcome::Done { elapsed_ms, .. } => Ok(elapsed_ms as f64),
+        // 호스트 파일을 읽지 못하면 반영됐는지 알 수 없다
+        SyncOutcome::HostRead { file, message } => Err((sandbox_error("샌드박스 파일 반영을 확인하려고 호스트 파일을 읽지 못했습니다", Some(if message.is_empty() { &file } else { &message }), false).message, false)),
+        SyncOutcome::Docker { stderr } => Err((sandbox_error("샌드박스 파일 반영 확인에 실패했습니다", Some(&stderr), true).message, true)),
+        SyncOutcome::Timeout(message) => Err((message, true)),
+        // 취소 신호가 서지 않았는데 취소로 끝났다: 모르는 결과는 통과가 아니다
+        SyncOutcome::Aborted => Err((sandbox_error("샌드박스 파일 반영 확인 결과를 알 수 없습니다", Some("aborted"), true).message, true)),
     }
 }
 
@@ -169,39 +216,9 @@ pub fn owned_files(project: &JsValue, cwd: &str, target: &str, changed: &[String
 }
 
 impl RestartTool {
-    /// 서비스 상태·일시 오류 알림을 세션의 스냅샷과 기록에 옮긴다. 세션이 멈췄거나 켜기 세대가 바뀌었으면 쓰지 않는다(`Run::silent`와 같다)
+    /// 서비스 상태·일시 오류 알림을 세션의 스냅샷과 기록에 옮긴다(`apply_boot_event`)
     fn on_event(&self, generation: u64, event: BootEvent) {
-        match event {
-            BootEvent::Status { service, phase } => {
-                let mut table = locked(&self.shared);
-                if self.silent(generation) {
-                    return;
-                }
-                let Some(entry) = table.entry_mut(&self.id) else { return };
-                if let Err(reason) = apply_service_status(entry, &service, phase) {
-                    eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
-                }
-            }
-            BootEvent::TransientRetry { service, reason } => {
-                let text = format!("[b-studio] {service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: {reason}");
-                let event = object(vec![("type", Some(JsValue::str("log"))), ("service", Some(JsValue::str(service))), ("text", Some(JsValue::Str(text))), ("at", Some(JsValue::Str(iso_now())))]);
-                let mut table = locked(&self.shared);
-                if self.silent(generation) {
-                    return;
-                }
-                if let Some(entry) = table.entry_mut(&self.id) {
-                    if let Err(reason) = entry.emit_event(&event, iso_now()) {
-                        eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
-                    }
-                }
-            }
-            // 재시작은 부팅 네트워크를 읽지 않는다(Node의 `restart`도 `reportBootNetwork`를 부르지 않는다)
-            BootEvent::BootNetwork { .. } => {}
-        }
-    }
-
-    fn silent(&self, generation: u64) -> bool {
-        self.boot.is_cancelled() || !self.boot.state().live(generation)
+        apply_boot_event(&self.boot, &self.shared, &self.id, generation, event);
     }
 
     /// 실패 글 + `--- recent logs` + 최근 60줄. 로그는 `service_logs`와 같은 코드(`inner`)로 읽는다(가림 → 자르기 순서·docker 실패 글이 같다)
@@ -245,15 +262,7 @@ impl RestartTool {
         if ctx.is_aborted() {
             return Ok(false);
         }
-        match outcome {
-            SyncOutcome::Done { .. } => Ok(true),
-            // 호스트 파일을 읽지 못하면 반영됐는지 알 수 없다
-            SyncOutcome::HostRead { file, message } => Err(sandbox_error("샌드박스 파일 반영을 확인하려고 호스트 파일을 읽지 못했습니다", Some(if message.is_empty() { &file } else { &message }), false).message),
-            SyncOutcome::Docker { stderr } => Err(sandbox_error("샌드박스 파일 반영 확인에 실패했습니다", Some(&stderr), true).message),
-            SyncOutcome::Timeout(message) => Err(message),
-            // 취소 신호가 서지 않았는데 취소로 끝났다: 모르는 결과는 통과가 아니다
-            SyncOutcome::Aborted => Err(sandbox_error("샌드박스 파일 반영 확인 결과를 알 수 없습니다", Some("aborted"), true).message),
-        }
+        sync_result(outcome).map(|_| true).map_err(|(message, _)| message)
     }
 
     async fn restart_service(&self, args: &JsValue, ctx: &ToolCtx<'_>) -> Result<BodyOutcome, String> {

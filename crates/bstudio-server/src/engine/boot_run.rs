@@ -261,13 +261,7 @@ impl LiveBoot {
                     *self.project.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(project);
                     return true;
                 }
-                Err(failure) => {
-                    let mut text = failure.message;
-                    if !failure.issues.is_empty() {
-                        text = format!("{text}\n{}", failure.issues.iter().map(|issue| format!("  - {issue}")).collect::<Vec<_>>().join("\n"));
-                    }
-                    text
-                }
+                Err(failure) => spec_failure_text(failure),
             },
         };
         if let Err(reason) = super::session_effects::emit_notice(shared, id, &format!("studio.yaml을 다시 읽지 못해 이전 설정으로 계속합니다: {failure}")) {
@@ -859,6 +853,15 @@ impl EngineApp {
         let table = locked(&shared);
         Some(table.get(session_id)?.live_boot()?.baselines().summary())
     }
+}
+
+/// `SpecError.message`: 글 + (항목이 있으면) 줄마다 `  - 항목`(`packages/spec/src/load.ts`). studio.yaml을 읽지 못한 알림과 재시작 훅의 `loadProject` 실패가 같은 글을 쓴다
+pub(super) fn spec_failure_text(failure: bstudio_guard::spec_load::SpecFailure) -> String {
+    let mut text = failure.message;
+    if !failure.issues.is_empty() {
+        text = format!("{text}\n{}", failure.issues.iter().map(|issue| format!("  - {issue}")).collect::<Vec<_>>().join("\n"));
+    }
+    text
 }
 
 // ───────────────────────── 스냅샷 거울의 도우미 ─────────────────────────
