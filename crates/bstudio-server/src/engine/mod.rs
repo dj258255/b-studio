@@ -31,10 +31,12 @@
 //! - `terminal_tool`: 도구 호출의 판정 순서와 공통 처리(`runTerminalTool`·`executeTool`: 정책·입력 검사·결과 반복 대체·줄·이벤트). 본체는 모두 거절한다. 어디에도 잇지 않았다(H7b-2, ADR-292)
 //! - `terminal_pretool`: 쓰기 직전(PreToolUse) 처리기의 판정과 사실 읽기(`terminalToolDecision`). 처리기(`TerminalHooks::pre_tool`)가 부른다. 어디에도 잇지 않았다(H5, ADR-288)
 //! - `session_infra`: 준비된 세션의 컨테이너가 모두 running인지 읽기만 하는 확인(자동 복구 없음, 사용자 결정). 어디에도 잇지 않았다(H4c, ADR-285)
+//! - `session_effects`·`checkpoint_hooks`: 엔진 어디서나 부르는 `notice` 이벤트·저장 예약 도우미와, 체크포인트 저장소의 훅 세트(백업 id 순번·시크릿 훅·`onCommitted`). 훅 세트는 어디에도 잇지 않았다(H6a-1, ADR-297)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
 pub mod boot_run;
+pub mod checkpoint_hooks;
 pub mod cleanup;
 pub mod create;
 pub mod create_reads;
@@ -49,6 +51,7 @@ pub mod sandbox_assets;
 pub mod sandbox_boot;
 pub mod sandbox_create;
 pub mod serve;
+pub mod session_effects;
 pub mod session_infra;
 pub mod shutdown;
 pub mod snapshot;

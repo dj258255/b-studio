@@ -1,0 +1,2283 @@
+{
+ "generator": "gen-restore-sidecar-vectors.ts",
+ "cases": [
+  {
+   "name": "clean-head",
+   "excluded": null,
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    }
+   ],
+   "expected": {
+    "files": [],
+    "patch": "",
+    "hasBackup": false,
+    "backupMeta": null,
+    "backupTree": null,
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": false
+   }
+  },
+  {
+   "name": "dirty-tracked-and-untracked",
+   "excluded": null,
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 2;\n"
+    },
+    {
+     "op": "write",
+     "path": "new.txt",
+     "content": "new\n"
+    },
+    {
+     "op": "rm",
+     "path": "README.md"
+    },
+    {
+     "op": "write",
+     "path": "deep/dir/x.ts",
+     "content": "x\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "README.md",
+     "deep/dir/x.ts",
+     "new.txt",
+     "src/main.ts"
+    ],
+    "patch": "diff --git a/README.md b/README.md\ndeleted file mode 100644\nindex fc72a5c..0000000\n--- a/README.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-# demo\ndiff --git a/deep/dir/x.ts b/deep/dir/x.ts\nnew file mode 100644\nindex 0000000..587be6b\n--- /dev/null\n+++ b/deep/dir/x.ts\n@@ -0,0 +1 @@\n+x\ndiff --git a/new.txt b/new.txt\nnew file mode 100644\nindex 0000000..3e75765\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+new\ndiff --git a/src/main.ts b/src/main.ts\nindex cc798ff..66d48fc 100644\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 2;\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "README.md",
+      "deep/dir/x.ts",
+      "new.txt",
+      "src/main.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL1JFQURNRS5tZCBiL1JFQURNRS5tZApkZWxldGVkIGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggZmM3MmE1Yy4uMDAwMDAwMAotLS0gYS9SRUFETUUubWQKKysrIC9kZXYvbnVsbApAQCAtMSArMCwwIEBACi0jIGRlbW8KZGlmZiAtLWdpdCBhL2RlZXAvZGlyL3gudHMgYi9kZWVwL2Rpci94LnRzCm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLjU4N2JlNmIKLS0tIC9kZXYvbnVsbAorKysgYi9kZWVwL2Rpci94LnRzCkBAIC0wLDAgKzEgQEAKK3gKZGlmZiAtLWdpdCBhL25ldy50eHQgYi9uZXcudHh0Cm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLjNlNzU3NjUKLS0tIC9kZXYvbnVsbAorKysgYi9uZXcudHh0CkBAIC0wLDAgKzEgQEAKK25ldwpkaWZmIC0tZ2l0IGEvc3JjL21haW4udHMgYi9zcmMvbWFpbi50cwppbmRleCBjYzc5OGZmLi42NmQ0OGZjIDEwMDY0NAotLS0gYS9zcmMvbWFpbi50cworKysgYi9zcmMvbWFpbi50cwpAQCAtMSArMSBAQAotZXhwb3J0IGNvbnN0IGEgPSAxOworZXhwb3J0IGNvbnN0IGEgPSAyOwo=",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": false
+   }
+  },
+  {
+   "name": "terminal-committed-on-same-branch",
+   "excluded": null,
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 3;\n"
+    },
+    {
+     "op": "write",
+     "path": "added.txt",
+     "content": "added\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "-m",
+      "터미널이 만든 커밋"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 4;\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "added.txt",
+     "src/main.ts"
+    ],
+    "patch": "diff --git a/added.txt b/added.txt\nnew file mode 100644\nindex 0000000..d5f7fc3\n--- /dev/null\n+++ b/added.txt\n@@ -0,0 +1 @@\n+added\ndiff --git a/src/main.ts b/src/main.ts\nindex cc798ff..5f18f6f 100644\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 4;\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "added.txt",
+      "src/main.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FkZGVkLnR4dCBiL2FkZGVkLnR4dApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi5kNWY3ZmMzCi0tLSAvZGV2L251bGwKKysrIGIvYWRkZWQudHh0CkBAIC0wLDAgKzEgQEAKK2FkZGVkCmRpZmYgLS1naXQgYS9zcmMvbWFpbi50cyBiL3NyYy9tYWluLnRzCmluZGV4IGNjNzk4ZmYuLjVmMThmNmYgMTAwNjQ0Ci0tLSBhL3NyYy9tYWluLnRzCisrKyBiL3NyYy9tYWluLnRzCkBAIC0xICsxIEBACi1leHBvcnQgY29uc3QgYSA9IDE7CitleHBvcnQgY29uc3QgYSA9IDQ7Cg==",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": false
+   }
+  },
+  {
+   "name": "terminal-switched-branch",
+   "excluded": null,
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "git",
+     "args": [
+      "checkout",
+      "-q",
+      "-b",
+      "other"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "other.txt",
+     "content": "o\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "-m",
+      "다른 브랜치"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 5;\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "other.txt",
+     "src/main.ts"
+    ],
+    "patch": "diff --git a/other.txt b/other.txt\nnew file mode 100644\nindex 0000000..13e7564\n--- /dev/null\n+++ b/other.txt\n@@ -0,0 +1 @@\n+o\ndiff --git a/src/main.ts b/src/main.ts\nindex cc798ff..5e66f37 100644\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 5;\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "other.txt",
+      "src/main.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL290aGVyLnR4dCBiL290aGVyLnR4dApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi4xM2U3NTY0Ci0tLSAvZGV2L251bGwKKysrIGIvb3RoZXIudHh0CkBAIC0wLDAgKzEgQEAKK28KZGlmZiAtLWdpdCBhL3NyYy9tYWluLnRzIGIvc3JjL21haW4udHMKaW5kZXggY2M3OThmZi4uNWU2NmYzNyAxMDA2NDQKLS0tIGEvc3JjL21haW4udHMKKysrIGIvc3JjL21haW4udHMKQEAgLTEgKzEgQEAKLWV4cG9ydCBjb25zdCBhID0gMTsKK2V4cG9ydCBjb25zdCBhID0gNTsK",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main",
+     "other"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": false
+   }
+  },
+  {
+   "name": "branch-deleted-detached",
+   "excluded": null,
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "git",
+     "args": [
+      "checkout",
+      "-q",
+      "--detach"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "branch",
+      "-q",
+      "-D",
+      "main"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "stray.txt",
+     "content": "s\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "stray.txt"
+    ],
+    "patch": "diff --git a/stray.txt b/stray.txt\nnew file mode 100644\nindex 0000000..b478595\n--- /dev/null\n+++ b/stray.txt\n@@ -0,0 +1 @@\n+s\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "stray.txt"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL3N0cmF5LnR4dCBiL3N0cmF5LnR4dApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi5iNDc4NTk1Ci0tLSAvZGV2L251bGwKKysrIGIvc3RyYXkudHh0CkBAIC0wLDAgKzEgQEAKK3MK",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": false
+   }
+  },
+  {
+   "name": "second-checkpoint",
+   "excluded": null,
+   "remember": {
+    "branch": "main",
+    "mark": "cp2"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 6;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "-m",
+      "두 번째"
+     ]
+    },
+    {
+     "op": "mark",
+     "name": "cp2"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 7;\n"
+    },
+    {
+     "op": "write",
+     "path": "late.txt",
+     "content": "l\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "late.txt",
+     "src/main.ts"
+    ],
+    "patch": "diff --git a/late.txt b/late.txt\nnew file mode 100644\nindex 0000000..1f9d725\n--- /dev/null\n+++ b/late.txt\n@@ -0,0 +1 @@\n+l\ndiff --git a/src/main.ts b/src/main.ts\nindex 13e5638..3215bd2 100644\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-export const a = 6;\n+export const a = 7;\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "late.txt",
+      "src/main.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2xhdGUudHh0IGIvbGF0ZS50eHQKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uMWY5ZDcyNQotLS0gL2Rldi9udWxsCisrKyBiL2xhdGUudHh0CkBAIC0wLDAgKzEgQEAKK2wKZGlmZiAtLWdpdCBhL3NyYy9tYWluLnRzIGIvc3JjL21haW4udHMKaW5kZXggMTNlNTYzOC4uMzIxNWJkMiAxMDA2NDQKLS0tIGEvc3JjL21haW4udHMKKysrIGIvc3JjL21haW4udHMKQEAgLTEgKzEgQEAKLWV4cG9ydCBjb25zdCBhID0gNjsKK2V4cG9ydCBjb25zdCBhID0gNzsK",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSA2Owo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": false
+   }
+  },
+  {
+   "name": "binary-and-mode-change",
+   "excluded": null,
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "CQD/AQ=="
+    },
+    {
+     "op": "chmod",
+     "path": "run.sh",
+     "mode": "644"
+    }
+   ],
+   "expected": {
+    "files": [
+     "bin.dat",
+     "run.sh"
+    ],
+    "patch": "diff --git a/bin.dat b/bin.dat\nindex bfa7018..84845c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/run.sh b/run.sh\nold mode 100755\nnew mode 100644\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "bin.dat",
+      "run.sh"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2Jpbi5kYXQgYi9iaW4uZGF0CmluZGV4IGJmYTcwMThlMzBjNTEwOTk5YmJlNDYyMzE2YmRkMzgzOWE1OGFhNTYuLjg0ODQ1YzE1YWQyZWIyOWU5MjNhZGY3N2NiOGMxZDI3YWIwZDA3ZGUgMTAwNjQ0CkdJVCBiaW5hcnkgcGF0Y2gKbGl0ZXJhbCA0CkxjbWQ7Tl98RkljMHcpMHEKCmxpdGVyYWwgNQpNY21aUXpXY3ZSUDAwUnBHMFJSOTEKCmRpZmYgLS1naXQgYS9ydW4uc2ggYi9ydW4uc2gKb2xkIG1vZGUgMTAwNzU1Cm5ldyBtb2RlIDEwMDY0NAo=",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": false
+   }
+  },
+  {
+   "name": "excluded-and-tracked-changed",
+   "excluded": [
+    "studio.yaml",
+    "compose.b-studio.yaml"
+   ],
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: demo\n"
+    },
+    {
+     "op": "write",
+     "path": "compose.b-studio.yaml",
+     "content": "services: {}\n"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/studio.yaml\n/compose.b-studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: changed\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 8;\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "src/main.ts",
+     "studio.yaml"
+    ],
+    "patch": "diff --git a/src/main.ts b/src/main.ts\nindex cc798ff..c42852b 100644\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 8;\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "src/main.ts",
+      "studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL3NyYy9tYWluLnRzIGIvc3JjL21haW4udHMKaW5kZXggY2M3OThmZi4uYzQyODUyYiAxMDA2NDQKLS0tIGEvc3JjL21haW4udHMKKysrIGIvc3JjL21haW4udHMKQEAgLTEgKzEgQEAKLWV4cG9ydCBjb25zdCBhID0gMTsKK2V4cG9ydCBjb25zdCBhID0gODsK",
+      "exec": false
+     },
+     "excluded/studio.yaml": {
+      "content": "bmFtZTogY2hhbmdlZAo=",
+      "exec": false
+     },
+     "excluded-manifest.json": {
+      "content": "eyJzdHVkaW8ueWFtbCI6dHJ1ZX0=",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "compose.b-studio.yaml": {
+      "content": "c2VydmljZXM6IHt9Cg==",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "bmFtZTogZGVtbwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": true
+   }
+  },
+  {
+   "name": "excluded-only-changed",
+   "excluded": [
+    "studio.yaml"
+   ],
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: demo\n"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: only\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "studio.yaml"
+    ],
+    "patch": "",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "excluded/studio.yaml": {
+      "content": "bmFtZTogb25seQo=",
+      "exec": false
+     },
+     "excluded-manifest.json": {
+      "content": "eyJzdHVkaW8ueWFtbCI6dHJ1ZX0=",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "bmFtZTogZGVtbwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": true
+   }
+  },
+  {
+   "name": "excluded-deleted-and-created",
+   "excluded": [
+    "studio.yaml",
+    "compose.b-studio.yaml"
+   ],
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: demo\n"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/studio.yaml\n/compose.b-studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "rm",
+     "path": "studio.yaml"
+    },
+    {
+     "op": "write",
+     "path": "compose.b-studio.yaml",
+     "content": "services: {}\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "compose.b-studio.yaml",
+     "studio.yaml"
+    ],
+    "patch": "",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "compose.b-studio.yaml",
+      "studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "excluded/compose.b-studio.yaml": {
+      "content": "c2VydmljZXM6IHt9Cg==",
+      "exec": false
+     },
+     "excluded-manifest.json": {
+      "content": "eyJjb21wb3NlLmItc3R1ZGlvLnlhbWwiOnRydWUsInN0dWRpby55YW1sIjpmYWxzZX0=",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "bmFtZTogZGVtbwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": true
+   }
+  },
+  {
+   "name": "excluded-in-subdir-removed",
+   "excluded": [
+    "gen/studio.yaml"
+   ],
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "gen/studio.yaml",
+     "content": "name: demo\n"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/gen/studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "rm",
+     "path": "gen"
+    }
+   ],
+   "expected": {
+    "files": [
+     "gen/studio.yaml"
+    ],
+    "patch": "",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "gen/studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "excluded-manifest.json": {
+      "content": "eyJnZW4vc3R1ZGlvLnlhbWwiOmZhbHNlfQ==",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "gen/studio.yaml": {
+      "content": "bmFtZTogZGVtbwo=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": true
+   }
+  },
+  {
+   "name": "excluded-link-replaced-by-file",
+   "excluded": [
+    "studio.yaml"
+   ],
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "spec/real.yaml",
+     "content": "inside\n"
+    },
+    {
+     "op": "link",
+     "path": "studio.yaml",
+     "target": "spec/real.yaml"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "rm",
+     "path": "studio.yaml"
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "now a file\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "studio.yaml"
+    ],
+    "patch": "",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "excluded/studio.yaml": {
+      "content": "bm93IGEgZmlsZQo=",
+      "exec": false
+     },
+     "excluded-manifest.json": {
+      "content": "eyJzdHVkaW8ueWFtbCI6dHJ1ZX0=",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "spec/real.yaml": {
+      "content": "aW5zaWRlCg==",
+      "exec": false
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "link:spec/real.yaml",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": true
+   }
+  },
+  {
+   "name": "excluded-file-replaced-by-link",
+   "excluded": [
+    "studio.yaml"
+   ],
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: demo\n"
+    },
+    {
+     "op": "write",
+     "path": "spec/other.yaml",
+     "content": "other\n"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "rm",
+     "path": "studio.yaml"
+    },
+    {
+     "op": "link",
+     "path": "studio.yaml",
+     "target": "spec/other.yaml"
+    }
+   ],
+   "expected": {
+    "files": [
+     "studio.yaml"
+    ],
+    "patch": "",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "excluded-manifest.json": {
+      "content": "eyJzdHVkaW8ueWFtbCI6Imxpbms6c3BlYy9vdGhlci55YW1sIn0=",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "spec/other.yaml": {
+      "content": "b3RoZXIK",
+      "exec": false
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "bmFtZTogZGVtbwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": true
+   }
+  },
+  {
+   "name": "excluded-unchanged-tracked-changed",
+   "excluded": [
+    "studio.yaml"
+   ],
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: demo\n"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 9;\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "src/main.ts"
+    ],
+    "patch": "diff --git a/src/main.ts b/src/main.ts\nindex cc798ff..71726d1 100644\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 9;\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "src/main.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL3NyYy9tYWluLnRzIGIvc3JjL21haW4udHMKaW5kZXggY2M3OThmZi4uNzE3MjZkMSAxMDA2NDQKLS0tIGEvc3JjL21haW4udHMKKysrIGIvc3JjL21haW4udHMKQEAgLTEgKzEgQEAKLWV4cG9ydCBjb25zdCBhID0gMTsKK2V4cG9ydCBjb25zdCBhID0gOTsK",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "bmFtZTogZGVtbwo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": true
+   }
+  },
+  {
+   "name": "ignored-change-without-provider",
+   "excluded": null,
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: demo\n"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: changed\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 10;\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "src/main.ts"
+    ],
+    "patch": "diff --git a/src/main.ts b/src/main.ts\nindex cc798ff..30e9636 100644\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 10;\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "src/main.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL3NyYy9tYWluLnRzIGIvc3JjL21haW4udHMKaW5kZXggY2M3OThmZi4uMzBlOTYzNiAxMDA2NDQKLS0tIGEvc3JjL21haW4udHMKKysrIGIvc3JjL21haW4udHMKQEAgLTEgKzEgQEAKLWV4cG9ydCBjb25zdCBhID0gMTsKK2V4cG9ydCBjb25zdCBhID0gMTA7Cg==",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "bmFtZTogY2hhbmdlZAo=",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": false
+   }
+  },
+  {
+   "name": "excluded-with-moved-head",
+   "excluded": [
+    "studio.yaml"
+   ],
+   "remember": {
+    "branch": "main",
+    "mark": "cp"
+   },
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "src/한글 파일.ts",
+     "content": "export const k = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\necho hi\n",
+     "mode": "755"
+    },
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "AAEC//4="
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: demo\n"
+    },
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "/studio.yaml\n"
+    },
+    {
+     "op": "init"
+    },
+    {
+     "op": "mark",
+     "name": "cp"
+    },
+    {
+     "op": "write",
+     "path": "src/main.ts",
+     "content": "export const a = 11;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "-m",
+      "터미널 커밋"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "name: moved\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "src/main.ts"
+    ],
+    "patch": "diff --git a/src/main.ts b/src/main.ts\nindex cc798ff..9607546 100644\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 11;\n",
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "src/main.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL3NyYy9tYWluLnRzIGIvc3JjL21haW4udHMKaW5kZXggY2M3OThmZi4uOTYwNzU0NiAxMDA2NDQKLS0tIGEvc3JjL21haW4udHMKKysrIGIvc3JjL21haW4udHMKQEAgLTEgKzEgQEAKLWV4cG9ydCBjb25zdCBhID0gMTsKK2V4cG9ydCBjb25zdCBhID0gMTE7Cg==",
+      "exec": false
+     }
+    },
+    "worktree": {
+     "README.md": {
+      "content": "IyBkZW1vCg==",
+      "exec": false
+     },
+     "bin.dat": {
+      "content": "AAEC//4=",
+      "exec": false
+     },
+     "run.sh": {
+      "content": "IyEvYmluL3NoCmVjaG8gaGkK",
+      "exec": true
+     },
+     "src/main.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGEgPSAxOwo=",
+      "exec": false
+     },
+     "src/한글 파일.ts": {
+      "content": "ZXhwb3J0IGNvbnN0IGsgPSAxOwo=",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "bmFtZTogbW92ZWQK",
+      "exec": false
+     }
+    },
+    "branch": "main",
+    "branches": [
+     "main"
+    ],
+    "headIsMark": true,
+    "status": "",
+    "excludedDirExists": true
+   }
+  }
+ ]
+}

@@ -419,7 +419,8 @@ impl PreToolHost for EngineRunHost {
     }
 
     fn max_turns_text(&self) -> String {
-        let turns = self.boot().project().prop("spec").and_then(|spec| spec.prop("workflow")).and_then(|workflow| workflow.prop("maxTurns"));
+        let project = self.boot().project();
+        let turns = project.prop("spec").and_then(|spec| spec.prop("workflow")).and_then(|workflow| workflow.prop("maxTurns"));
         match turns {
             None | Some(JsValue::Null) => "0".to_owned(),
             Some(value) => value.to_js_string(),

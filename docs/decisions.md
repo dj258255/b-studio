@@ -16587,3 +16587,40 @@ docker 실패를 `(no logs)`로 삼키지 않는다(결정 5), 부가 서비스 
 - 꺼진 컨테이너를 다시 올리지 않으므로(결정 ⑤) `docker compose up`이 `is not running`을 내는 경로의 안내는 붙이지 않았다.
 - `Workspace`의 바뀐 표가 마지막 `tracker.sync()` 시점의 것이라 도구를 거치지 않은 최신 편집이 빠질 수 있다(Node도 같다).
 - 어디에도 잇지 않았다(열기는 501). 나머지 도구(`http_request`)는 H7b-5가 옮긴다. 실험 경로(다른 CLI·컨테이너 방식·게시판 도구·부가 서비스 재시작)는 확인하지 않았다.
+
+## ADR-297 Rust 엔진이 세션의 Git 기억과 studio.yaml 값을 갈아 끼울 수 있게 하고, 체크포인트 훅 세트와 "제외 파일 차이 → 백업 → 되돌리기 → 제외 파일 적용" 합성 함수를 더한다
+
+상태: 채택(#1657, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 H6a 첫 조각 H6a-1). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 docker·진짜 CLI로 돌리지 않았다)
+관련: ADR-218(`rememberGit`), ADR-099·141(되살리기 백업·생성 파일 사이드카), ADR-195(4f A2, `restoreRememberedHead`), ADR-265·281·296(`LiveBoot`·켜기·재시작), 트러블슈팅 562~564, 조사 `local-notes/조사/2026-12-05 H6a 닫기 효과 조각.md` 3~5절
+
+### 맥락
+H6(턴 끝)이 실행을 닫으며 되돌릴 때(H6a)와 체크포인트를 남길 때(H6d), 엔진에 세 가지가 막혀 있었다: Git 기억이 불변(`PersistBase.git`), `project`가 불변(`LiveBoot.project`), 체크포인트 훅이 `excludedFiles`만 답함. 엔진 어디서나 부를 저장 예약·`notice` 도우미도 없었다. 이 조각은 닫는 순서 자체(a2)나 서비스 다시 띄우기(a3)를 옮기지 않고 그 부품만 더한다.
+
+### 결정
+1. **Git 기억은 가변**: `LiveBoot::git_memory()`는 복제본이다. `remember_git(shared, id, head, branch, created)`는 판정 코어(`decide_remember`)를 그대로 부른다(읽지 못했거나 분리된 HEAD면 기억하지 않고 저장도 예약하지 않는다: **여는 쪽**이라 모르면 건드리지 않는다). 원격 주소는 그대로 두고 빈 글자는 Node처럼 버린다. 바뀌었으면 같은 호출에서 저장을 예약한다(짝). 저장 본문은 저장 차례(`persist_lock`) 안에서 기억을 읽는다. 이슈에는 `remember_git(branch, last_checkpoint)`라고 적었으나, 분리된 HEAD 판정을 부르는 쪽마다 되풀이하지 않도록 코어와 같은 입력(`head`·`branch`·`created`)을 받는다.
+2. **`project`는 갈아 끼운다**: `RwLock<Arc<JsValue>>`, `project()`는 `Arc<JsValue>`다(부르는 곳 9곳이 `&`를 `Arc`로). 받아 둔 값은 그 뒤 갈아 끼워도 바뀌지 않는다(재시작은 시작할 때의 값으로 끝까지 간다). `reload_project(shared, id)`는 `load_project(root)`로 다시 읽고, 못 읽으면 옛 값을 두고 Node의 글(`studio.yaml을 다시 읽지 못해 이전 설정으로 계속합니다: <오류>`, 항목은 줄마다 `  - `)로 `notice`를 남기고 `false`다. 다시 읽은 값이 켜기 거름(`screen_project`)에 걸려도 값은 갈아 끼운다(거름은 다음 실행 열기의 몫이고 이 조각은 잇지 않는다). 서비스 선택(`selection`)은 따로 쥐므로 Node의 `offServices` 옮기기는 필요 없고, 카드 실행 맥락(`terminalTaskContext`)은 이 엔진이 열지 않는다.
+3. **공용 도우미**(`engine/session_effects.rs`): `notice_event`·`emit_notice`(없는 세션이면 `Ok(false)`, 기록하지 못하면 `Err`)·`schedule_persist`(실행 환경 안이면 블로킹 작업을 돌려주고 밖이면 바로 쓴다, 실패는 로그). 만들기·켜기·터미널 처리기가 각자 조립하던 것을 꺼냈고 동작은 같다.
+4. **체크포인트 훅 세트**(`engine/checkpoint_hooks.rs`): `excludedFiles`(기존 제공자)·`backupIdentity`·`findSecrets`·`redact`·`onCommitted`. 모르는 `op`는 답하지 않는다(콜백 실패 = 그 뒤를 하지 않음, 막는 쪽). **백업 id**는 Node의 `backupId`와 같은 꼴(`<ISO 시각에서 콜론·점을 하이픈으로>-<순번 36진수 4자리>`)이고, 시각 읽기와 순번 올리기를 한 잠금에서 해 사전순이 생성 순서와 같다. Node에 없는 보강: 시계가 거꾸로 가면 앞 시각 아래로 내려가지 않고, 순번이 4자리를 넘으면 사전순을 보장할 수 없으므로 id를 만들지 않는다. **시크릿 훅은 시크릿을 쥐지 않는 세션에서만 빈 답을 낸다**: 이 엔진의 켜기 거름이 시크릿 선언 프로젝트와 시크릿 값을 넣어 만든 샌드박스를 거절하므로(시험이 다시 읽은 값이 시크릿을 선언하면 거름이 거절함을 묶는다) 가릴 값이 없다. 값을 넣어 만든 세션이면 "없다"고 답하지 않고 답하지 않는다.
+5. **합성 함수**(`bstudio_io::checkpoint_local::restore_remembered_head_with_sidecar`): 지우는 본체(`restore_remembered_head`의 `checkout -f`·`reset --hard`·`clean -fd`)를 다시 쓰지 않고, 그 순서의 `beforeRestore`·`backup`·`afterRestore` 콜백 자리에 기존 비공개 `excluded_diff`(지금 HEAD 기준)·`backup_changes`(기억한 체크포인트 기준)·`apply_excluded_diff`를 꽂는 얇은 함수다. TS `restoreRememberedHead`와 같은 순서·결과(`{files, patch, backup?}`, 파일은 합집합을 중복 없이 UTF-16 순). 콜백 안의 git은 같은 저장소를 가리키는 새 `Repo`로 부른다(캐시는 요청에서 이어받는다). 합성 단계의 요청은 원래 훅으로 새지 않고, 그 밖의 요청(`excludedFiles`·`backupIdentity`)만 원래 훅이 답한다. **백업이 실패하면 본체가 지우는 명령을 부르지 않고, 오류는 `Hook`으로 뭉개지 않고 백업이 낸 실제 오류를 그대로 돌려준다**(트러블슈팅 562).
+
+### Node와 다른 점
+위험한 저장소 설정이면 `add -A` 앞에서 멈춘다(트러블슈팅 195, 본체가 이미 그렇다). 백업 id의 시계 보정·4자리 상한(결정 4). `remember_git`이 코어 입력을 받는 모양(결정 1). 시크릿을 쥔 세션의 시크릿 훅은 답하지 않는다.
+
+### 막는 검사로서 점검
+- **부르는 자리마다 막는 쪽인가 여는 쪽인가**: `remember_git`은 여는 쪽(다음 맞추기가 이 값을 믿는다)이라 모르면 기억하지 않는다. `reload_project`는 못 읽으면 옛 값을 두고 알린다(조용히 건너뛰지 않는다). 시크릿 훅은 모르면 답하지 않는다. 합성 함수는 지우는 쪽이라 백업이 먼저고, 실패하면 지우지 않는다.
+- **확인하는 쪽과 동작하는 쪽이 같은 입력을 읽는가**: 합성 함수의 `excluded_diff`는 TS와 같은 기준(지금 HEAD)을 쓰므로 HEAD가 터미널 커밋으로 옮겨져 그 HEAD의 스냅샷이 없으면 생성 파일 차이는 비고 생성 파일은 되돌려지지 않는다(TS와 같다, 벡터 사례 `excluded-with-moved-head`).
+- **한번 설정된 상태가 남는가**: 합성 함수의 콜백 상태(`excluded`·`backup`·`reverted`)는 호출마다 새로 만든다. 백업 id의 순번은 세션마다 하나씩 늘기만 한다.
+- **조용히 건너뛰는 자리**: 백업 오류·생성 파일 읽기 오류를 삼키지 않는다. 링크가 낀 생성 파일 이름은 `workspace_io`의 nofollow 경로가 오류로 돌려준다.
+- **지우는 코드**: 작업 복사본 안의 폴더 링크·파일 링크, 루트 자체가 링크일 때 링크 너머의 미끼가 그대로임을 시험이 묶는다.
+- 막는 검사(지우기 앞의 백업 순서·시크릿 훅의 답하지 않음)를 건드렸으므로 보안 검토를 머지 전에 받아야 한다.
+
+### 시험
+- 진짜 TS 벡터(`restoreRememberedHead` 16사례: 깨끗함, 추적·추적 안 된 변경, 터미널이 같은 브랜치에 커밋, 다른 브랜치로 옮김, 브랜치가 지워지고 분리됨, 둘째 체크포인트, 바이너리·모드, 생성 파일 변경·삭제·생성·하위 폴더·링크↔파일, 제공자 없음, 터미널 커밋 뒤의 생성 파일): `files`·`patch`·백업 폴더의 파일과 meta(id·시각 제외)·작업 폴더·브랜치·HEAD·`git status`가 같다. 생성기 `crates/bstudio-io/tests/vectors/gen-restore-sidecar-vectors.ts`. 기계에 달린 값(경로·sha·시각)은 벡터에 없다.
+- 직접(`restore_sidecar_vectors`): 백업 쓰기 실패 → `checkout`·`reset`·`clean`이 한 번도 안 불리고 작업 폴더 그대로이며 오류가 백업의 실제 오류(`Io`), 백업 id를 받지 못해도 같음, 버릴 것이 없으면 id를 묻지 않음, 합성 요청이 원래 훅으로 새지 않음, 링크 미끼(폴더 링크·파일 링크·루트 링크·생성 파일 링크·중간 폴더 링크), 위험한 설정.
+- 서버(`engine_close_state` + `checkpoint_hooks` 단위): `remember_git`(바꿈·저장 파일에 실림·원격 주소 유지·`created` 우선·읽지 못함/분리/빈 HEAD는 기억도 저장도 없음), `reload_project`(갈아 끼움·받아 둔 값 그대로·형식 오류와 파일 없음은 옛 값 + `notice`·거름에 걸려도 갈아 끼우고 거름이 시크릿 선언을 거절함), `emit_notice` 키 순서·없는 세션, `schedule_persist` 안/밖, 백업 id(꼴·같은 밀리초·시계 역행·4자리 상한)와 훅 세트.
+- 고치기 전 실패·변이 확인은 PR 본문에 적는다.
+
+### 남은 한계·돌리지 않은 검증
+- 어디에도 잇지 않았다(열기는 501). 되돌리기 순서 기계(a2)·서비스 다시 띄우기(a3)·닫기 조립(a4)·체크포인트 저장(H6d)은 하지 않았다. DB 복원과 `keptAgentChanges`는 옮기지 않는다(켜기 거름이 `databases` 선언을 거절하고 `check_eligibility`가 내 폴더 방식을 거절한다).
+- Node `loadProject`의 오류 글과 Rust `load_project`의 오류 글이 모든 입력에서 같은지는 이 조각에서 새로 재지 않았다(형식 오류의 항목 줄과 파일 없음의 글은 시험이 본다).
+- 진짜 docker·진짜 CLI로 돌리지 않았다. 실험 경로(다른 CLI·컨테이너 방식·카드 실행 맥락)는 확인하지 않았다.

@@ -259,10 +259,10 @@ impl RestartTool {
     async fn restart_service(&self, args: &JsValue, ctx: &ToolCtx<'_>) -> Result<BodyOutcome, String> {
         let config = self.config.as_ref().map_err(Clone::clone)?;
         let target = args.prop("service").and_then(JsValue::as_str).ok_or("service가 글이 아닙니다")?;
-        let managed = super::terminal_tools::service_names(self.boot.project())?;
+        let managed = super::terminal_tools::service_names(&self.boot.project())?;
         // 여는 쪽이 아니라 막는 쪽: managed가 아니면 거절한다(결정 ②). 데이터베이스·꺼 둔 서비스는 Node 원문의 거절이다
         if !managed.iter().any(|name| name == target) {
-            if database_declared(self.boot.project(), target)? {
+            if database_declared(&self.boot.project(), target)? {
                 return Ok(failed(database_text(target)));
             }
             if self.boot.selection().off_services.iter().any(|name| name == target) {
@@ -285,7 +285,7 @@ impl RestartTool {
             .await
             .map_err(|error| format!("변경 전 기준을 읽지 못했습니다: {}", error.message))?;
         let changed = verification.workspace.changed_files();
-        let owned = owned_files(self.boot.project(), self.process_cwd(), target, &changed)?;
+        let owned = owned_files(&self.boot.project(), self.process_cwd(), target, &changed)?;
         // 방금 쓴 파일을 샌드박스가 보기 전에 재시작하면 옛 코드가 빌드된다
         match self.sync(config, owned, ctx).await {
             Ok(true) => {}
@@ -301,8 +301,10 @@ impl RestartTool {
         let generation = self.boot.state().generation();
         let cancel = Cancel::default();
         let sink = |event: BootEvent| self.on_event(generation, event);
+        // 다시 만드는 동안 쓸 프로젝트 값(그 사이 `reload_project`가 갈아 끼워도 이 재시작은 시작할 때의 값으로 끝까지 간다)
+        let project = self.boot.project();
         let result = {
-            let work = restart_sandbox_service(config, &mut created, self.boot.project(), target, &self.options, &cancel, &sink);
+            let work = restart_sandbox_service(config, &mut created, &project, target, &self.options, &cancel, &sink);
             tokio::pin!(work);
             let mut fired = false;
             loop {

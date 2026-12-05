@@ -17,7 +17,7 @@
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 
 use bstudio_guard::compose_args::{compose_command_args, compose_logs_args};
@@ -104,6 +104,7 @@ impl Baselines {
 /// 저장 파일의 본문을 다시 만들 때 필요한, 만들 때 정해지고 바뀌지 않는 값
 pub struct PersistBase {
     pub preview_token: String,
+    /// 만들 때 기억한 Git. `LiveBoot::new`가 가변 기억으로 옮겨 가므로 만든 뒤에는 읽지 않는다(바꾸는 길은 `LiveBoot::remember_git`)
     pub git: Option<GitMemory>,
     pub source_dirty_files: usize,
     /// 저장 파일이 있는 세션 상태 폴더(작업 복사본)
@@ -125,7 +126,8 @@ pub struct LiveBoot {
     state: Arc<SessionState>,
     /// 만든 그대로의 샌드박스(멈추기가 내릴 때 쓴다. 켜기가 `created`를 쥐고 있어도 읽을 수 있게 따로 쥔다: 내리는 데 쓰는 값(id·작업 폴더·override 경로·compose 대상)은 켜는 동안 바뀌지 않는다, ADR-266)
     base: CreatedSandbox,
-    project: JsValue,
+    /// `session.project`. studio.yaml을 다시 읽으면 통째로 갈아 끼운다(`reload_project`). 읽는 쪽은 `Arc`를 받아 쓰는 동안 값이 바뀌지 않는다
+    project: RwLock<Arc<JsValue>>,
     selection: ServiceSelection,
     /// 만들 때 시크릿 값을 받았는가(`created`는 켜는 동안 잠겨 있어 따로 쥔다)
     has_secrets: bool,
@@ -133,6 +135,10 @@ pub struct LiveBoot {
     /// `session.stop`: 종료 신호가 올린다. 한 번 올라가면 이 세션의 켜기는 모두 조용히 끝난다
     cancel: Cancel,
     persist: PersistBase,
+    /// `session.git`: 세션 브랜치·마지막 체크포인트·원격 주소의 기억(`rememberGit`이 바꾼다). 저장 본문이 같은 값을 읽는다. 잠금은 맨 끝이다(이것을 쥔 채 다른 잠금을 잡지 않는다)
+    git: Mutex<Option<GitMemory>>,
+    /// 체크포인트 백업 id의 순번(`backupSequence`). 세션의 저장소마다 하나만 쓴다
+    backup_ids: Arc<super::checkpoint_hooks::BackupIds>,
     /// 저장 파일 쓰기를 차례로 잇는다(켜기 작업의 저장과 종료의 동기 저장이 같은 임시 파일을 쓰지 않게)
     persist_lock: Mutex<()>,
     slot: Mutex<Slot>,
@@ -149,6 +155,14 @@ pub struct LiveBoot {
     usage_silent: AtomicBool,
     /// 텔레메트리 처리가 기억하는 것: 센 요청 번호·실행에 붙인 번호·막 닫힌 실행·사람 몫에 쓰지 못한 양(H7, ADR-290). 메모리에만 있다
     telemetry: super::terminal_telemetry::TelemetryMemory,
+}
+
+/// `LiveBoot::remember_git`의 결과
+pub struct Remembered {
+    /// 기억을 바꿨는가
+    pub remembered: bool,
+    /// 바꾼 뒤 예약한 저장 작업(실행 환경 밖에서 불렸으면 바로 쓰고 없다)
+    pub persist: Option<tokio::task::JoinHandle<()>>,
 }
 
 /// `session.terminalLabel`·`session.terminalNotes`
@@ -173,18 +187,21 @@ enum Plan {
 }
 
 impl LiveBoot {
-    pub fn new(created: CreatedSandbox, project: JsValue, selection: ServiceSelection, state: Arc<SessionState>, persist: PersistBase) -> Self {
+    pub fn new(created: CreatedSandbox, project: JsValue, selection: ServiceSelection, state: Arc<SessionState>, mut persist: PersistBase) -> Self {
+        let git = Mutex::new(persist.git.take());
         LiveBoot {
             sandbox_id: created.id.clone(),
             provider: created.provider,
             has_secrets: created.has_secrets(),
             base: created.clone(),
             state,
-            project,
+            project: RwLock::new(Arc::new(project)),
             selection,
             created: tokio::sync::Mutex::new(created),
             cancel: Cancel::default(),
             persist,
+            git,
+            backup_ids: Arc::new(super::checkpoint_hooks::BackupIds::new()),
             persist_lock: Mutex::new(()),
             slot: Mutex::new(Slot { current: None, platform: None }),
             baselines: Baselines::default(),
@@ -225,9 +242,38 @@ impl LiveBoot {
         &self.state
     }
 
-    /// 세션이 읽은 프로젝트 값(`session.project`). 관문의 안내 글이 서비스 이름·도구 목록을 읽는다
-    pub(super) fn project(&self) -> &JsValue {
-        &self.project
+    /// 세션이 읽은 프로젝트 값(`session.project`). 관문의 안내 글이 서비스 이름·도구 목록을 읽는다. 받은 값은 그 뒤 `reload_project`가 갈아 끼워도 바뀌지 않는다
+    pub fn project(&self) -> Arc<JsValue> {
+        self.project.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// studio.yaml을 다시 읽어 세션의 프로젝트 값을 갈아 끼운다(`reloadSessionProject`). 읽었으면 `true`.
+    /// 못 읽으면 옛 값을 그대로 두고, 조용히 넘어가지 않도록 `notice` 이벤트를 남기고 `false`다(Node 글 그대로: 오류 글은 `SpecError.message`, 항목은 줄마다 `  - `).
+    /// 다시 읽은 값이 켜기 거름(`screen_project`)에 걸려도 값은 갈아 끼운다: 거름은 다음 실행 열기가 다시 본다(이 조각은 잇지 않는다).
+    /// 서비스 선택(`selection`)은 프로젝트 값과 따로 쥐므로 Node가 `offServices`를 옮겨 붙이던 일은 필요 없다. 카드 실행 맥락(`terminalTaskContext`)은 이 엔진이 열지 않는다.
+    /// 이벤트 기록은 `updatedAt`만 바꾼다. 저장은 부르는 쪽 몫이다(Node의 `emit`은 저장을 예약하지만 이 도우미는 저장 파일을 쓰지 않는다)
+    pub async fn reload_project(&self, shared: &Shared, id: &str) -> bool {
+        let root = self.project().prop("root").and_then(JsValue::as_str).map(str::to_owned);
+        let failure = match root {
+            None => "프로젝트 루트를 알 수 없습니다".to_owned(),
+            Some(root) => match bstudio_io::spec_load::load_project(&root).await {
+                Ok(project) => {
+                    *self.project.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(project);
+                    return true;
+                }
+                Err(failure) => {
+                    let mut text = failure.message;
+                    if !failure.issues.is_empty() {
+                        text = format!("{text}\n{}", failure.issues.iter().map(|issue| format!("  - {issue}")).collect::<Vec<_>>().join("\n"));
+                    }
+                    text
+                }
+            },
+        };
+        if let Err(reason) = super::session_effects::emit_notice(shared, id, &format!("studio.yaml을 다시 읽지 못해 이전 설정으로 계속합니다: {failure}")) {
+            eprintln!("[b-studio] 세션 {id}의 알림을 기록하지 못했습니다: {reason}");
+        }
+        false
     }
 
     /// 훅으로 온 CLI 대화를 기억한다(`session.terminalConversation = { cli, id }`). 같은 CLI의 같은 id면 바꾸지 않고 `false`다(저장할 것이 없다)
@@ -285,9 +331,30 @@ impl LiveBoot {
         std::mem::take(&mut lock(&self.terminal_memory).notes)
     }
 
-    /// 만들 때 기억한 Git(`session.git`). 없으면 Git 상태를 읽지 못한 채 만든 세션이다
-    pub(super) fn git_memory(&self) -> Option<&GitMemory> {
-        self.persist.git.as_ref()
+    /// 지금 기억한 Git(`session.git`). 없으면 Git 상태를 읽지 못한 채 만든 세션이다. 복제본이다(기억이 바뀌어도 받은 값은 그대로다)
+    pub fn git_memory(&self) -> Option<GitMemory> {
+        lock(&self.git).clone()
+    }
+
+    /// b-studio가 스스로 HEAD를 움직인 자리마다 기억해 두는 Git 상태를 맞춘다(`rememberGit`, 이슈 #699). 인자는 판정 코어(`decide_remember`)가 받는 것과 같다:
+    /// `head`·`branch`는 방금 읽은 상태(읽지 못했으면 `None`), `created`는 b-studio가 방금 만든 커밋·복원 대상이다(있으면 지금 HEAD를 다시 읽은 값이 아니라 그것을 기억한다).
+    /// 읽지 못했거나 분리된 HEAD면 기억하지 않고(**여는 쪽**이라 모르면 건드리지 않는다) 아무것도 예약하지 않는다. 원격 주소는 그대로 둔다(빈 글자는 Node처럼 버린다).
+    /// **갱신은 저장 예약과 짝이다**: 바뀌었으면 같은 호출에서 저장을 예약하고 그 작업을 돌려준다(시험이 끝을 기다린다)
+    pub fn remember_git(self: &Arc<Self>, shared: &Shared, id: &str, head: Option<&str>, branch: Option<&str>, created: Option<&str>) -> Remembered {
+        let Some(memory) = head.and_then(|head| bstudio_session::git_realign::decide_remember(head, branch, created)) else {
+            return Remembered { remembered: false, persist: None };
+        };
+        {
+            let mut git = lock(&self.git);
+            let origin_url = git.as_ref().and_then(|have| have.origin_url.clone()).filter(|url| !url.is_empty());
+            *git = Some(GitMemory { branch: memory.branch, last_checkpoint: memory.last_checkpoint, origin_url });
+        }
+        Remembered { remembered: true, persist: super::session_effects::schedule_persist(self, shared, id) }
+    }
+
+    /// 체크포인트 저장소의 훅 세트(`excludedFiles`·`backupIdentity`·`findSecrets`·`redact`·`onCommitted`, H6a-1). 시크릿 값을 넣어 만든 세션이면 시크릿 훅은 답하지 않는다(빈 목록으로 읽지 않는다)
+    pub fn checkpoint_hook(&self, on_committed: Option<super::checkpoint_hooks::OnCommitted>) -> bstudio_io::checkpoint_remote::Hook {
+        super::checkpoint_hooks::checkpoint_hook(self.backup_ids.clone(), self.has_secrets, on_committed)
     }
 
     /// 이 세션의 샌드박스 id. 터미널의 감시가 이 이름으로 등록된다
@@ -337,7 +404,7 @@ impl LiveBoot {
 
     /// 켜기 전 거름. **상태 코어를 건드리기 전에** 본다(걸리면 아무것도 바뀌지 않는다). 거름이 보는 프로젝트와 켜기 모듈이 쓰는 프로젝트는 같은 값이다(`self.project`)
     fn screen(&self) -> Result<(), BootRunError> {
-        if let Err(reasons) = screen_project(&self.project, &self.request()) {
+        if let Err(reasons) = screen_project(&self.project(), &self.request()) {
             return Err(BootRunError::Unsupported(format!("이 프로젝트는 Rust 엔진이 아직 켜지 못합니다: {}", reasons.join("; "))));
         }
         if self.has_secrets {
@@ -388,6 +455,7 @@ impl LiveBoot {
                 _ => return Err("저장 시각을 읽지 못했습니다".to_owned()),
             };
             let conversation = self.terminal_conversation();
+            let git = self.git_memory();
             let input = PersistedInput {
                 terminal_conversation: conversation.as_ref().map(|(cli, id)| (cli.as_str(), id.as_str())),
                 snapshot: entry.snapshot(),
@@ -397,7 +465,7 @@ impl LiveBoot {
                 sandbox_id: &self.sandbox_id,
                 provider: self.provider,
                 preview_token: &self.persist.preview_token,
-                git: self.persist.git.as_ref(),
+                git: git.as_ref(),
             };
             persisted_session_bytes_with(&input, entry.record()).map_err(|failure| match failure {
                 ReadFailure::Unknown(reason) => reason,
@@ -486,7 +554,7 @@ impl Run {
             boot: self.boot.clone(),
             compose,
             override_path: self.boot.base().override_path.clone(),
-            managed: managed_names(&self.boot.project),
+            managed: managed_names(&self.boot.project()),
             stats_timeout_ms: self.options.stats_timeout_ms,
             usage_interval: self.options.usage_interval,
             panic: self.panic_in_watch,
@@ -577,7 +645,7 @@ impl Run {
             return;
         }
         // `ensureBooted`의 순서: notice → 상태 거울(`starting`)
-        self.emit_now(vec![("type", Some(JsValue::str("notice"))), ("text", Some(JsValue::str(NOTICE_TEXT))), ("at", Some(JsValue::Str(iso_now())))]);
+        self.emit(&super::session_effects::notice_event(NOTICE_TEXT, &iso_now()), iso_now());
         if let Some(change) = change {
             let _ = self.apply_status(&change);
         }
@@ -591,7 +659,7 @@ impl Run {
         }
         let mut created = self.boot.created.lock().await;
         let sink = |event: BootEvent| self.on_event(event);
-        let outcome = boot_sandbox(&self.config, &mut created, &self.boot.project, &self.boot.request(), &self.options, &self.boot.cancel, &sink).await;
+        let outcome = boot_sandbox(&self.config, &mut created, &self.boot.project(), &self.boot.request(), &self.options, &self.boot.cancel, &sink).await;
         match outcome {
             Ok(success) => {
                 // 기준선은 샌드박스의 것이라 이 켜기가 늦은 결과여도 기록한다(읽지 못한 서비스는 옛 것을 지운다)
@@ -776,6 +844,13 @@ impl EngineApp {
         let shared = self.table()?;
         let table = locked(&shared);
         Some(table.get(session_id)?.live_boot()?.watchers().running())
+    }
+
+    /// 시험용: 이 엔진이 만든 살아 있는 세션의 켜기 값과 세션 표. 세션이 없거나 이 엔진이 만든 세션이 아니면 `None`
+    pub fn live_session(&self, session_id: &str) -> Option<(Arc<LiveBoot>, Shared)> {
+        let shared = self.table()?;
+        let boot = locked(&shared).get(session_id)?.live_boot()?;
+        Some((boot, shared))
     }
 
     /// 시험용: 세션이 쥔 프로세스 기준선(서비스 이름, 프로세스 수). 세션이 없거나 이 엔진이 만든 세션이 아니면 `None`
