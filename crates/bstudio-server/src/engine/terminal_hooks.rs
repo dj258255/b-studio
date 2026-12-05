@@ -89,7 +89,7 @@ pub fn terminal_gateway_note(project: &JsValue, host: bool) -> Result<String, St
 }
 
 /// `terminalCliKind(session)`: 세션 터미널에서 띄울 CLI 이름. 컨테이너 방식은 claude와 codex뿐이고, 이 컴퓨터 방식의 실험 CLI는 실험 스위치가 켜졌을 때만이다(아니면 claude다)
-pub fn terminal_cli_kind(env: &Env, mode: TerminalMode, backend: &str) -> &'static str {
+pub(super) fn terminal_cli_kind(env: &Env, mode: TerminalMode, backend: &str) -> &'static str {
     if mode != TerminalMode::Host {
         return if backend == "codex" { "codex" } else { "claude" };
     }

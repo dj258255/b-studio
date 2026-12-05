@@ -413,7 +413,6 @@ pub(crate) mod tests {
     use crate::fake_docker::Fake;
     use serde_json::json;
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
     pub(crate) struct Project {

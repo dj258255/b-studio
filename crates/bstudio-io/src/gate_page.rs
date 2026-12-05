@@ -764,7 +764,7 @@ mod tests {
     }
 
     #[test]
-    fn expectAnyText는_하나라도_있으면_통과하고_빈_배열은_실패다() {
+    fn expect_any_text는_하나라도_있으면_통과하고_빈_배열은_실패다() {
         let any = |list: &str| problems(&format!(r#"{{{BASE},"expectAnyText":{list}}}"#), RENDERED).unwrap();
         assert!(any(r#"["없음","주문"]"#).is_empty());
         assert_eq!(any(r#"["없음","또"]"#), vec!["화면에 '없음', '또' 중 어느 것도 없습니다"]);

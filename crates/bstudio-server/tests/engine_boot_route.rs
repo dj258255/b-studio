@@ -26,8 +26,6 @@ use tokio::sync::oneshot;
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 const FAKE_DOCKER: &str = include_str!("vectors/boot-fake-docker.sh");
-/// Node가 이름 바꾸기 시나리오(`desk-rename`)를 돌려 적어 둔 기준 사진
-const RENAME_BASELINE: &str = include_str!("../../../apps/studio/server/baseline/__baselines__/desk-rename.json");
 
 const STUDIO_YAML: &str = "version: 1\nname: demo\nworkflow:\n  required: [implement, checkpoint]\nservices:\n  app:\n    source: managed\n    template: nextjs\n    path: app\n    port: 3000\n    preview: browser\n    ready: { path: /, timeoutSeconds: 20 }\n";
 const COMPOSE_YAML: &str = "services:\n  app:\n    image: busybox:1.37\n    command: [\"sleep\", \"3600\"]\n";
@@ -199,17 +197,6 @@ impl World {
 
     fn stored(&self, id: &str) -> Value {
         serde_json::from_slice(&std::fs::read(self.stored_path(id)).unwrap()).unwrap()
-    }
-
-    /// 멈춘 가짜 docker 호출(`hang`)의 자식을 정리한다(이 시험이 띄운 것만, PID로)
-    fn kill_hung(&self) {
-        if let Ok(pid) = std::fs::read_to_string(self.bin.join("hang.pid")) {
-            let _ = std::process::Command::new("kill").arg(pid.trim()).stderr(std::process::Stdio::null()).status();
-        }
-    }
-
-    fn session_dir_count(&self) -> usize {
-        std::fs::read_dir(&self.sessions).unwrap().count()
     }
 }
 

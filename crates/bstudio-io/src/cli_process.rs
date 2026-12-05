@@ -381,10 +381,19 @@ pub struct CliHandle {
     backpressure: Arc<Backpressure>,
 }
 
+/// 쌓인 줄 수에서 `n`을 뺀다. 받은 것보다 많이 빼도 0에서 멈춘다(넘쳐 큰 수가 되면 읽기가 다시 풀리지 않는다)
+fn release_pending(pending: &AtomicUsize, n: usize) {
+    // `fetch_update`는 1.100에서 deprecated이고 새 이름 `try_update`는 선언한 최소 판(1.89)보다 나중이라 같은 반복을 직접 쓴다
+    let mut current = pending.load(Ordering::Acquire);
+    while let Err(actual) = pending.compare_exchange_weak(current, current.saturating_sub(n), Ordering::AcqRel, Ordering::Acquire) {
+        current = actual;
+    }
+}
+
 impl CliHandle {
     /// 줄 `n`개를 소비했다고 알린다(읽기를 멈춰 둔 것을 풀 수 있다). 받은 것보다 많이 알려도 0에서 멈춘다
     pub fn consumed(&self, n: usize) {
-        let _ = self.backpressure.pending.fetch_update(Ordering::AcqRel, Ordering::Acquire, |pending| Some(pending.saturating_sub(n)));
+        release_pending(&self.backpressure.pending, n);
         self.backpressure.wake.notify_one();
     }
 
@@ -673,6 +682,17 @@ mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn release_pending_stops_at_zero() {
+        let pending = AtomicUsize::new(3);
+        release_pending(&pending, 2);
+        assert_eq!(pending.load(Ordering::Acquire), 1);
+        release_pending(&pending, 5);
+        assert_eq!(pending.load(Ordering::Acquire), 0);
+        release_pending(&pending, usize::MAX);
+        assert_eq!(pending.load(Ordering::Acquire), 0);
+    }
 
     // ── 순수 부분: UTF-8 디코더(Node StringDecoder), 줄 나누기(Node readline), 표준 오류 끝부분 ──
 
