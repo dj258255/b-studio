@@ -1935,7 +1935,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn 검증과_다른_생성_파일은_StagedMismatch로_멈춘다() {
+    async fn 검증과_다른_생성_파일은_staged_mismatch로_멈춘다() {
         let dir = tempfile::tempdir().unwrap();
         init(dir.path());
         std::fs::create_dir_all(dir.path().join(".git/info")).unwrap();

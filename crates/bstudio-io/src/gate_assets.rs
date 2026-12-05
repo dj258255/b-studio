@@ -308,11 +308,6 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
-    fn sh(dir: &Path, args: &[&str]) {
-        let out = std::process::Command::new("git").arg("-C").arg(dir).args(["-c", "user.name=t", "-c", "user.email=t@e"]).args(args).output().expect("git");
-        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    }
-
     #[tokio::test]
     async fn 지문은_일반_파일을_바이트로_해시하고_폴더를_걷는다() {
         let dir = tempfile::tempdir().unwrap();

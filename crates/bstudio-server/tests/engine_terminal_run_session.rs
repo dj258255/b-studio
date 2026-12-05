@@ -117,10 +117,6 @@ impl World {
     fn stored_path(&self, id: &str) -> PathBuf {
         self.sessions.join(format!("demo-{id}/.git/b-studio/session.json"))
     }
-
-    fn stored_text(&self, id: &str) -> String {
-        String::from_utf8(std::fs::read(self.stored_path(id)).unwrap()).unwrap()
-    }
 }
 
 struct Engine {

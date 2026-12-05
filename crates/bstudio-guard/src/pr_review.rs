@@ -653,7 +653,7 @@ mod tests {
     }
 
     #[test]
-    fn 앞쪽_자르기는_utf16_단위이고_범위를_JS처럼_바로잡는다() {
+    fn 앞쪽_자르기는_utf16_단위이고_범위를_js처럼_바로잡는다() {
         assert_eq!(slice_head("abcdef", 3.0), "abc");
         assert_eq!(slice_head("abcdef", 99.0), "abcdef");
         assert_eq!(slice_head("abcdef", -2.0), "abcd");
@@ -665,7 +665,7 @@ mod tests {
     }
 
     #[test]
-    fn js_정규식_옮기기는_점과_공백과_경계를_JS처럼_읽는다() {
+    fn js_정규식_옮기기는_점과_공백과_경계를_js처럼_읽는다() {
         let dot = js_regex(r"^a.b$", false);
         assert!(dot.is_match("axb"));
         assert!(!dot.is_match("a\u{2028}b"));
