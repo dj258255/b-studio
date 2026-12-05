@@ -380,7 +380,7 @@ fn is_hex_sha(text: &str) -> bool {
 }
 
 /// 마지막 체크포인트의 sha. `checkpoints`가 배열이 아니거나 첫 항목의 `sha`가 글이 아니면 읽지 못한 것이다
-fn last_checkpoint_sha(snapshot: &JsValue) -> Result<Option<String>, String> {
+pub(super) fn last_checkpoint_sha(snapshot: &JsValue) -> Result<Option<String>, String> {
     match snapshot.prop("checkpoints") {
         Some(JsValue::Arr(list)) => match list.first() {
             None => Ok(None),

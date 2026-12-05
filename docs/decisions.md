@@ -16624,3 +16624,34 @@ H6(턴 끝)이 실행을 닫으며 되돌릴 때(H6a)와 체크포인트를 남�
 - 어디에도 잇지 않았다(열기는 501). 되돌리기 순서 기계(a2)·서비스 다시 띄우기(a3)·닫기 조립(a4)·체크포인트 저장(H6d)은 하지 않았다. DB 복원과 `keptAgentChanges`는 옮기지 않는다(켜기 거름이 `databases` 선언을 거절하고 `check_eligibility`가 내 폴더 방식을 거절한다).
 - Node `loadProject`의 오류 글과 Rust `load_project`의 오류 글이 모든 입력에서 같은지는 이 조각에서 새로 재지 않았다(형식 오류의 항목 줄과 파일 없음의 글은 시험이 본다).
 - 진짜 docker·진짜 CLI로 돌리지 않았다. 실험 경로(다른 CLI·컨테이너 방식·카드 실행 맥락)는 확인하지 않았다.
+
+## ADR-298 Rust 엔진이 실행 닫기의 되돌리기 순서 중 Git 쪽(맞추기 → 문서 지키기 → 버리기 → 알림 → 기억 → 둘째 맞추기 → 합치기)을 효과 trait으로 옮기고, 바뀐 요구사항 문서는 체크포인트로 남기지 않고 보관본으로만 남긴다
+
+상태: 채택(#1659, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 H6a 둘째 조각 H6a-2). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 docker·진짜 CLI로 돌리지 않았다)
+관련: ADR-297(바탕), ADR-218(`realignGit`·`planRevert`), ADR-157(위조 검증 기록 되돌려 쓰기), ADR-099(문서 지키기), 트러블슈팅 565~567, 조사 `local-notes/조사/2026-12-05 H6a 닫기 효과 조각.md` 5절 a2
+
+### 맥락
+Node `revertRunDetailed`(sessions.ts)의 Git 쪽을 Rust 엔진에 옮긴다. 판정 코어(`bstudio_session::git_realign`)는 이미 있어 이 모듈(`engine/close_revert.rs`)은 **순서와 접착**만 한다. DB 복원·서비스 다시 띄우기·`reverted` 이벤트(a3)와 닫기 조립(a4)은 하지 않는다.
+
+### 결정
+1. **효과는 trait(`RevertEffects`)**: 시험은 호출을 기록하는 가짜로 단계 순서를 보고, 엔진판(`EngineRevertEffects`)은 진짜 git(`checkpoint_remote::run`·`pending_files`·a1의 합성 `restore_remembered_head_with_sidecar`)과 a1의 훅 세트·가변 기억·`reload_project`를 쓴다.
+2. **순서**(`revert_run`): 마지막 체크포인트 읽기 → 첫 맞추기(`allowUnwind:false`; 기억이 있을 때만) → `plan_revert` → 문서 지키기(`protect_docs`일 때) → `discard`(이미 맞추면서 되돌렸으면 건너뜀) → 알림(요구사항·기억 없음) → 무시된 파일 알림(기준은 문서를 지키기 전 체크포인트, 20개까지) → `docs_checkpoint` 기록(스냅샷 앞에 더하고 이벤트·저장 예약) → `remember_after_revert`(이 컴퓨터 방식이라 문서 체크포인트만 기억) → 둘째 맞추기(`unrestorable`이면 오류) → 파일 합집합(UTF-16 순)·패치 잇기·보관본(둘째 것 우선) → `revert_tail`이 `Nothing`이 아니고 되돌린 파일에 `studio.yaml`이 있으면 `reload_project`.
+3. **돌려주는 값**(`Reverted`): `files`·`patch`·`backup`·`kept_docs`·`database_touched`(늘 `false`)·`next`(`RevertTail`). a3·a4가 이어 쓴다.
+4. **같은 일을 하는 코드는 부른다**: `pending_files`·`restore_remembered_head_with_sidecar`·`session_repo`·`last_checkpoint_sha`·`checkpoint_hook`·`remember_git`·`reload_project`. 맞추기 판정은 코어이고 조상은 읽지 않는다(풀지 않으므로 `NeedAncestor`도 `Restore`다).
+5. **막는 쪽/여는 쪽**: 첫·둘째 맞추기와 `plan_revert`는 막는 쪽(모르는 결정은 되돌리지 못한 것). 문서 지키기는 **여는 쪽**이라 읽기만 요청의 위반에서는 열지 않고, 기억한 체크포인트(`expectedHead`)가 있을 때만 연다. 요구사항 문서 빼기는 막는 쪽이라 이름을 넓게 맞춘다(대소문자·정규화·끝의 점·`..`·역슬래시, 알아볼 수 없는 이름 포함: 늘어 봐야 보관본으로만 남는 파일이 늘 뿐이다). 문서 경로는 여는 쪽이라 `is_doc_checkpoint_path`의 정확한 모양만 쓴다.
+
+### Node와 다른 점
+1. **바뀐 `docs/requirements.md`는 문서 지키기에서 뺀다**(사용자 결정 2026-12-05). Node는 위조된 검증 기록만 되돌려 쓰고(ADR-157) 문서를 커밋한다. 이 엔진에는 요구사항 id를 읽는 파서가 없다. 그 파일은 체크포인트로 남기지 않고 보관본으로만 남기며(`discard`가 작업 폴더에서는 버린다) 알림 한 줄을 낸다. 파서 옮기기는 H6c 때 다시 묻는다.
+2. **기억한 Git이 없으면 문서를 지키지 않는다**(Node는 `expectedHead` 없이 커밋). 보관본에는 남고 알림 한 줄을 낸다.
+3. 옮기지 않은 것: 풀기(`unwound`, H6e), `keptAgentChanges`(내 폴더 방식 거절), DB 복원(켜기 거름이 `databases` 선언 거절), 위조 기록 되돌려 쓰기.
+
+### 지우는 코드
+링크 너머는 지워지지 않는다(작업 복사본 안 폴더 링크·루트 아래 폴더가 링크로 바뀜·파일이 링크로 바뀜·문서 자리 링크). 보관본 쓰기 실패는 되돌리지 않고 오류다(버리기·맞추기 둘 다). 무시된 파일 목록 읽기 실패는 알림만 생략한다(Node도 같다). 둘째 맞추기 `unrestorable`은 오류다. 실패를 삼키는 `catch`는 없다.
+끊기면: 단계마다 앞 단계를 되돌리지 않는다(Node와 같다). 문서 체크포인트를 만든 뒤·기억하기 전, 또는 버리기 뒤·기억하기 전에 멈추면 HEAD가 기억과 달라 다음 실행 열기 앞의 맞추기가 보관본을 남기고 기억한 체크포인트로 되돌린다. 보관본이 먼저라 파일을 조용히 잃지 않는다.
+
+### 시험
+- 단계 순서·판정(가짜 효과, 단위 35개), 진짜 git(엔진 세션, `engine_close_revert` 15개: 문서 지키기·읽기만·요구사항 빼기·터미널 커밋·브랜치 이동·studio.yaml 다시 읽기·링크 decoy 4개·보관본 쓰기 실패 2개·`expectedHead`).
+- 진짜 TS와 견줌: `gen-close-revert-vectors.ts`가 진짜 `CheckpointStore`와 판정 코어로 21사례의 `files`·`patch`·`keptDocs`·보관본·이벤트 순서·기억·작업 폴더·`git status`를 뽑고, Rust가 같은 단계를 진짜 세션에서 돌려 같은지 본다. **한계**: `revertRunDetailed`는 내보내지 않아 같은 순서로 옮겨 적은 생성기다(순서는 단위 시험과 줄 대조로 본다). 요구사항 문서와 기억 없음은 Node와 다르므로 벡터가 아니라 직접 시험한다.
+
+### 남은 한계·돌리지 않은 검증
+어디에도 잇지 않았다. 둘째 맞추기 `unrestorable`은 진짜 git으로 만들기 어려워 가짜 효과로만 본다. 진짜 docker·진짜 CLI로 돌리지 않았다. 실험 경로(컨테이너 방식·카드 실행 맥락·다른 CLI)는 확인하지 않았다. 막는 검사를 건드렸으므로 보안 검토를 머지 전에 받아야 한다.

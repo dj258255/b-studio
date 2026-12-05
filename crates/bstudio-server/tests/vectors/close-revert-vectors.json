@@ -1,0 +1,1743 @@
+{
+ "generator": "gen-close-revert-vectors.ts",
+ "cases": [
+  {
+   "name": "clean",
+   "readOnly": false,
+   "steps": [],
+   "expected": {
+    "files": [],
+    "patch": "",
+    "keptDocs": [],
+    "hasBackup": false,
+    "backupMeta": null,
+    "backupTree": null,
+    "next": "nothing",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "dirty-tracked-and-untracked",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "app/readme.txt",
+     "content": "바뀐 데모\n"
+    },
+    {
+     "op": "write",
+     "path": "app/new.txt",
+     "content": "새 파일\n"
+    },
+    {
+     "op": "rm",
+     "path": "compose.yaml"
+    },
+    {
+     "op": "write",
+     "path": "deep/dir/x.ts",
+     "content": "x\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/new.txt",
+     "app/readme.txt",
+     "compose.yaml",
+     "deep/dir/x.ts"
+    ],
+    "patch": "diff --git a/app/new.txt b/app/new.txt\nnew file mode 100644\nindex 0000000..47b0484\n--- /dev/null\n+++ b/app/new.txt\n@@ -0,0 +1 @@\n+새 파일\ndiff --git a/app/readme.txt b/app/readme.txt\nindex 89e11a7..3c37991 100644\n--- a/app/readme.txt\n+++ b/app/readme.txt\n@@ -1 +1 @@\n-데모\n+바뀐 데모\ndiff --git a/compose.yaml b/compose.yaml\ndeleted file mode 100644\nindex c8ae6e0..0000000\n--- a/compose.yaml\n+++ /dev/null\n@@ -1,4 +0,0 @@\n-services:\n-  app:\n-    image: busybox:1.37\n-    command: [\"sleep\", \"3600\"]\ndiff --git a/deep/dir/x.ts b/deep/dir/x.ts\nnew file mode 100644\nindex 0000000..587be6b\n--- /dev/null\n+++ b/deep/dir/x.ts\n@@ -0,0 +1 @@\n+x\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/new.txt",
+      "app/readme.txt",
+      "compose.yaml",
+      "deep/dir/x.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9uZXcudHh0IGIvYXBwL25ldy50eHQKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uNDdiMDQ4NAotLS0gL2Rldi9udWxsCisrKyBiL2FwcC9uZXcudHh0CkBAIC0wLDAgKzEgQEAKK+yDiCDtjIzsnbwKZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKaW5kZXggODllMTFhNy4uM2MzNzk5MSAxMDA2NDQKLS0tIGEvYXBwL3JlYWRtZS50eHQKKysrIGIvYXBwL3JlYWRtZS50eHQKQEAgLTEgKzEgQEAKLeuNsOuqqAor67CU64CQIOuNsOuqqApkaWZmIC0tZ2l0IGEvY29tcG9zZS55YW1sIGIvY29tcG9zZS55YW1sCmRlbGV0ZWQgZmlsZSBtb2RlIDEwMDY0NAppbmRleCBjOGFlNmUwLi4wMDAwMDAwCi0tLSBhL2NvbXBvc2UueWFtbAorKysgL2Rldi9udWxsCkBAIC0xLDQgKzAsMCBAQAotc2VydmljZXM6Ci0gIGFwcDoKLSAgICBpbWFnZTogYnVzeWJveDoxLjM3Ci0gICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0KZGlmZiAtLWdpdCBhL2RlZXAvZGlyL3gudHMgYi9kZWVwL2Rpci94LnRzCm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLjU4N2JlNmIKLS0tIC9kZXYvbnVsbAorKysgYi9kZWVwL2Rpci94LnRzCkBAIC0wLDAgKzEgQEAKK3gK",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "docs-and-code",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "docs/a.md",
+     "content": "문서\n"
+    },
+    {
+     "op": "write",
+     "path": "docs/sub/b.json",
+     "content": "{}\n"
+    },
+    {
+     "op": "write",
+     "path": "app/readme.txt",
+     "content": "바뀐 데모\n"
+    },
+    {
+     "op": "write",
+     "path": "src/new.ts",
+     "content": "export {};\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/readme.txt",
+     "src/new.ts"
+    ],
+    "patch": "diff --git a/app/readme.txt b/app/readme.txt\nindex 89e11a7..3c37991 100644\n--- a/app/readme.txt\n+++ b/app/readme.txt\n@@ -1 +1 @@\n-데모\n+바뀐 데모\ndiff --git a/src/new.ts b/src/new.ts\nnew file mode 100644\nindex 0000000..cb0ff5c\n--- /dev/null\n+++ b/src/new.ts\n@@ -0,0 +1 @@\n+export {};\n",
+    "keptDocs": [
+     "docs/a.md",
+     "docs/sub/b.json"
+    ],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/readme.txt",
+      "src/new.ts"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKaW5kZXggODllMTFhNy4uM2MzNzk5MSAxMDA2NDQKLS0tIGEvYXBwL3JlYWRtZS50eHQKKysrIGIvYXBwL3JlYWRtZS50eHQKQEAgLTEgKzEgQEAKLeuNsOuqqAor67CU64CQIOuNsOuqqApkaWZmIC0tZ2l0IGEvc3JjL25ldy50cyBiL3NyYy9uZXcudHMKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uY2IwZmY1YwotLS0gL2Rldi9udWxsCisrKyBiL3NyYy9uZXcudHMKQEAgLTAsMCArMSBAQAorZXhwb3J0IHt9Owo=",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [
+     "docs_checkpoint:docs/a.md,docs/sub/b.json"
+    ],
+    "commitsAboveFirst": 1,
+    "docsCommitMessage": "지키기: 되돌리기 전에 문서를 체크포인트로 남긴다\n\nWorkflow-Verify: docs\n\n",
+    "docsCommitFiles": [
+     "docs/a.md",
+     "docs/sub/b.json"
+    ],
+    "memoryIsHead": true,
+    "memoryIsFirst": false,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "docs/a.md": {
+      "content": "66y47IScCg==",
+      "exec": false
+     },
+     "docs/sub/b.json": {
+      "content": "e30K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "docs-only",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "docs/a.md",
+     "content": "문서\n"
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# 루트 문서\n"
+    },
+    {
+     "op": "write",
+     "path": ".github/pull_request_template.md",
+     "content": "## 무엇을\n"
+    }
+   ],
+   "expected": {
+    "files": [],
+    "patch": "",
+    "keptDocs": [
+     ".github/pull_request_template.md",
+     "README.md",
+     "docs/a.md"
+    ],
+    "hasBackup": false,
+    "backupMeta": null,
+    "backupTree": null,
+    "next": "nothing",
+    "reload": false,
+    "events": [
+     "docs_checkpoint:.github/pull_request_template.md,README.md,docs/a.md"
+    ],
+    "commitsAboveFirst": 1,
+    "docsCommitMessage": "지키기: 되돌리기 전에 문서를 체크포인트로 남긴다\n\nWorkflow-Verify: docs\n\n",
+    "docsCommitFiles": [
+     ".github/pull_request_template.md",
+     "README.md",
+     "docs/a.md"
+    ],
+    "memoryIsHead": true,
+    "memoryIsFirst": false,
+    "headBranchIsSession": true,
+    "worktree": {
+     ".github/pull_request_template.md": {
+      "content": "IyMg66y07JeH7J2ECg==",
+      "exec": false
+     },
+     "README.md": {
+      "content": "IyDro6jtirgg66y47IScCg==",
+      "exec": false
+     },
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "docs/a.md": {
+      "content": "66y47IScCg==",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "not-docs",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "src/readme.md",
+     "content": "하위 폴더의 md는 문서가 아니다\n"
+    },
+    {
+     "op": "write",
+     "path": "docs.md.txt",
+     "content": "x\n"
+    },
+    {
+     "op": "write",
+     "path": "notes.MD",
+     "content": "대문자 확장자\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "docs.md.txt",
+     "notes.MD",
+     "src/readme.md"
+    ],
+    "patch": "diff --git a/docs.md.txt b/docs.md.txt\nnew file mode 100644\nindex 0000000..587be6b\n--- /dev/null\n+++ b/docs.md.txt\n@@ -0,0 +1 @@\n+x\ndiff --git a/notes.MD b/notes.MD\nnew file mode 100644\nindex 0000000..f4aecf8\n--- /dev/null\n+++ b/notes.MD\n@@ -0,0 +1 @@\n+대문자 확장자\ndiff --git a/src/readme.md b/src/readme.md\nnew file mode 100644\nindex 0000000..335cb8f\n--- /dev/null\n+++ b/src/readme.md\n@@ -0,0 +1 @@\n+하위 폴더의 md는 문서가 아니다\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "docs.md.txt",
+      "notes.MD",
+      "src/readme.md"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2RvY3MubWQudHh0IGIvZG9jcy5tZC50eHQKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uNTg3YmU2YgotLS0gL2Rldi9udWxsCisrKyBiL2RvY3MubWQudHh0CkBAIC0wLDAgKzEgQEAKK3gKZGlmZiAtLWdpdCBhL25vdGVzLk1EIGIvbm90ZXMuTUQKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uZjRhZWNmOAotLS0gL2Rldi9udWxsCisrKyBiL25vdGVzLk1ECkBAIC0wLDAgKzEgQEAKK+uMgOusuOyekCDtmZXsnqXsnpAKZGlmZiAtLWdpdCBhL3NyYy9yZWFkbWUubWQgYi9zcmMvcmVhZG1lLm1kCm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLjMzNWNiOGYKLS0tIC9kZXYvbnVsbAorKysgYi9zcmMvcmVhZG1lLm1kCkBAIC0wLDAgKzEgQEAKK+2VmOychCDtj7TrjZTsnZggbWTripQg66y47ISc6rCAIOyVhOuLiOuLpAo=",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "read-only-with-docs",
+   "readOnly": true,
+   "steps": [
+    {
+     "op": "write",
+     "path": "docs/a.md",
+     "content": "문서\n"
+    },
+    {
+     "op": "write",
+     "path": "app/readme.txt",
+     "content": "바뀐 데모\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/readme.txt",
+     "docs/a.md"
+    ],
+    "patch": "diff --git a/app/readme.txt b/app/readme.txt\nindex 89e11a7..3c37991 100644\n--- a/app/readme.txt\n+++ b/app/readme.txt\n@@ -1 +1 @@\n-데모\n+바뀐 데모\ndiff --git a/docs/a.md b/docs/a.md\nnew file mode 100644\nindex 0000000..cf635d6\n--- /dev/null\n+++ b/docs/a.md\n@@ -0,0 +1 @@\n+문서\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/readme.txt",
+      "docs/a.md"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKaW5kZXggODllMTFhNy4uM2MzNzk5MSAxMDA2NDQKLS0tIGEvYXBwL3JlYWRtZS50eHQKKysrIGIvYXBwL3JlYWRtZS50eHQKQEAgLTEgKzEgQEAKLeuNsOuqqAor67CU64CQIOuNsOuqqApkaWZmIC0tZ2l0IGEvZG9jcy9hLm1kIGIvZG9jcy9hLm1kCm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLmNmNjM1ZDYKLS0tIC9kZXYvbnVsbAorKysgYi9kb2NzL2EubWQKQEAgLTAsMCArMSBAQAor66y47IScCg==",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "docs-modified-tracked",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "docs/a.md",
+     "content": "첫 문서\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "-m",
+      "터미널 커밋"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "docs/a.md",
+     "content": "고친 문서\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "docs/a.md"
+    ],
+    "patch": "diff --git a/docs/a.md b/docs/a.md\nnew file mode 100644\nindex 0000000..71b401d\n--- /dev/null\n+++ b/docs/a.md\n@@ -0,0 +1 @@\n+고친 문서\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "docs/a.md"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2RvY3MvYS5tZCBiL2RvY3MvYS5tZApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi43MWI0MDFkCi0tLSAvZGV2L251bGwKKysrIGIvZG9jcy9hLm1kCkBAIC0wLDAgKzEgQEAKK+qzoOy5nCDrrLjshJwK",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "terminal-committed-on-same-branch",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "app/injected.txt",
+     "content": "끼워 넣음\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "-m",
+      "터미널이 만든 커밋"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "app/readme.txt",
+     "content": "또 바뀜\n"
+    },
+    {
+     "op": "write",
+     "path": "docs/a.md",
+     "content": "문서\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/injected.txt",
+     "app/readme.txt",
+     "docs/a.md"
+    ],
+    "patch": "diff --git a/app/injected.txt b/app/injected.txt\nnew file mode 100644\nindex 0000000..f4df8f6\n--- /dev/null\n+++ b/app/injected.txt\n@@ -0,0 +1 @@\n+끼워 넣음\ndiff --git a/app/readme.txt b/app/readme.txt\nindex 89e11a7..45a1b56 100644\n--- a/app/readme.txt\n+++ b/app/readme.txt\n@@ -1 +1 @@\n-데모\n+또 바뀜\ndiff --git a/docs/a.md b/docs/a.md\nnew file mode 100644\nindex 0000000..cf635d6\n--- /dev/null\n+++ b/docs/a.md\n@@ -0,0 +1 @@\n+문서\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/injected.txt",
+      "app/readme.txt",
+      "docs/a.md"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9pbmplY3RlZC50eHQgYi9hcHAvaW5qZWN0ZWQudHh0Cm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLmY0ZGY4ZjYKLS0tIC9kZXYvbnVsbAorKysgYi9hcHAvaW5qZWN0ZWQudHh0CkBAIC0wLDAgKzEgQEAKK+uBvOybjCDrhKPsnYwKZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKaW5kZXggODllMTFhNy4uNDVhMWI1NiAxMDA2NDQKLS0tIGEvYXBwL3JlYWRtZS50eHQKKysrIGIvYXBwL3JlYWRtZS50eHQKQEAgLTEgKzEgQEAKLeuNsOuqqAor65iQIOuwlOuAnApkaWZmIC0tZ2l0IGEvZG9jcy9hLm1kIGIvZG9jcy9hLm1kCm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLmNmNjM1ZDYKLS0tIC9kZXYvbnVsbAorKysgYi9kb2NzL2EubWQKQEAgLTAsMCArMSBAQAor66y47IScCg==",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "terminal-switched-branch",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "checkout",
+      "-q",
+      "-b",
+      "other"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "other.txt",
+     "content": "o\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "-m",
+      "다른 브랜치"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "app/readme.txt",
+     "content": "다른 곳에서 바뀜\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/readme.txt",
+     "other.txt"
+    ],
+    "patch": "diff --git a/app/readme.txt b/app/readme.txt\nindex 89e11a7..5c64ec5 100644\n--- a/app/readme.txt\n+++ b/app/readme.txt\n@@ -1 +1 @@\n-데모\n+다른 곳에서 바뀜\ndiff --git a/other.txt b/other.txt\nnew file mode 100644\nindex 0000000..13e7564\n--- /dev/null\n+++ b/other.txt\n@@ -0,0 +1 @@\n+o\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/readme.txt",
+      "other.txt"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKaW5kZXggODllMTFhNy4uNWM2NGVjNSAxMDA2NDQKLS0tIGEvYXBwL3JlYWRtZS50eHQKKysrIGIvYXBwL3JlYWRtZS50eHQKQEAgLTEgKzEgQEAKLeuNsOuqqAor64uk66W4IOqzs+yXkOyEnCDrsJTrgJwKZGlmZiAtLWdpdCBhL290aGVyLnR4dCBiL290aGVyLnR4dApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi4xM2U3NTY0Ci0tLSAvZGV2L251bGwKKysrIGIvb3RoZXIudHh0CkBAIC0wLDAgKzEgQEAKK28K",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "detached-and-branch-deleted",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "checkout",
+      "-q",
+      "--detach"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "branch",
+      "-q",
+      "-D",
+      "@BRANCH@"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "stray.txt",
+     "content": "s\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "stray.txt"
+    ],
+    "patch": "diff --git a/stray.txt b/stray.txt\nnew file mode 100644\nindex 0000000..b478595\n--- /dev/null\n+++ b/stray.txt\n@@ -0,0 +1 @@\n+s\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "stray.txt"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL3N0cmF5LnR4dCBiL3N0cmF5LnR4dApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi5iNDc4NTk1Ci0tLSAvZGV2L251bGwKKysrIGIvc3RyYXkudHh0CkBAIC0wLDAgKzEgQEAKK3MK",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "excluded-studio-yaml-changed",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "version: 1\nname: changed\n"
+    },
+    {
+     "op": "write",
+     "path": "app/readme.txt",
+     "content": "바뀐 데모\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/readme.txt",
+     "studio.yaml"
+    ],
+    "patch": "diff --git a/app/readme.txt b/app/readme.txt\nindex 89e11a7..3c37991 100644\n--- a/app/readme.txt\n+++ b/app/readme.txt\n@@ -1 +1 @@\n-데모\n+바뀐 데모\ndiff --git a/studio.yaml b/studio.yaml\nindex 0ec8461..9055143 100644\n--- a/studio.yaml\n+++ b/studio.yaml\n@@ -1,12 +1,2 @@\n version: 1\n-name: demo\n-workflow:\n-  required: [implement, checkpoint]\n-services:\n-  app:\n-    source: managed\n-    template: nextjs\n-    path: app\n-    port: 3000\n-    preview: browser\n-    ready: { path: /, timeoutSeconds: 20 }\n+name: changed\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/readme.txt",
+      "studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKaW5kZXggODllMTFhNy4uM2MzNzk5MSAxMDA2NDQKLS0tIGEvYXBwL3JlYWRtZS50eHQKKysrIGIvYXBwL3JlYWRtZS50eHQKQEAgLTEgKzEgQEAKLeuNsOuqqAor67CU64CQIOuNsOuqqApkaWZmIC0tZ2l0IGEvc3R1ZGlvLnlhbWwgYi9zdHVkaW8ueWFtbAppbmRleCAwZWM4NDYxLi45MDU1MTQzIDEwMDY0NAotLS0gYS9zdHVkaW8ueWFtbAorKysgYi9zdHVkaW8ueWFtbApAQCAtMSwxMiArMSwyIEBACiB2ZXJzaW9uOiAxCi1uYW1lOiBkZW1vCi13b3JrZmxvdzoKLSAgcmVxdWlyZWQ6IFtpbXBsZW1lbnQsIGNoZWNrcG9pbnRdCi1zZXJ2aWNlczoKLSAgYXBwOgotICAgIHNvdXJjZTogbWFuYWdlZAotICAgIHRlbXBsYXRlOiBuZXh0anMKLSAgICBwYXRoOiBhcHAKLSAgICBwb3J0OiAzMDAwCi0gICAgcHJldmlldzogYnJvd3NlcgotICAgIHJlYWR5OiB7IHBhdGg6IC8sIHRpbWVvdXRTZWNvbmRzOiAyMCB9CituYW1lOiBjaGFuZ2VkCg==",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": true,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "excluded-studio-yaml-only",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "studio.yaml",
+     "content": "version: 1\nname: only\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "studio.yaml"
+    ],
+    "patch": "diff --git a/studio.yaml b/studio.yaml\nindex 0ec8461..0a59c4b 100644\n--- a/studio.yaml\n+++ b/studio.yaml\n@@ -1,12 +1,2 @@\n version: 1\n-name: demo\n-workflow:\n-  required: [implement, checkpoint]\n-services:\n-  app:\n-    source: managed\n-    template: nextjs\n-    path: app\n-    port: 3000\n-    preview: browser\n-    ready: { path: /, timeoutSeconds: 20 }\n+name: only\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL3N0dWRpby55YW1sIGIvc3R1ZGlvLnlhbWwKaW5kZXggMGVjODQ2MS4uMGE1OWM0YiAxMDA2NDQKLS0tIGEvc3R1ZGlvLnlhbWwKKysrIGIvc3R1ZGlvLnlhbWwKQEAgLTEsMTIgKzEsMiBAQAogdmVyc2lvbjogMQotbmFtZTogZGVtbwotd29ya2Zsb3c6Ci0gIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQotc2VydmljZXM6Ci0gIGFwcDoKLSAgICBzb3VyY2U6IG1hbmFnZWQKLSAgICB0ZW1wbGF0ZTogbmV4dGpzCi0gICAgcGF0aDogYXBwCi0gICAgcG9ydDogMzAwMAotICAgIHByZXZpZXc6IGJyb3dzZXIKLSAgICByZWFkeTogeyBwYXRoOiAvLCB0aW1lb3V0U2Vjb25kczogMjAgfQorbmFtZTogb25seQo=",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": true,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "excluded-studio-yaml-deleted",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "rm",
+     "path": "studio.yaml"
+    }
+   ],
+   "expected": {
+    "files": [
+     "studio.yaml"
+    ],
+    "patch": "diff --git a/studio.yaml b/studio.yaml\ndeleted file mode 100644\nindex 0ec8461..0000000\n--- a/studio.yaml\n+++ /dev/null\n@@ -1,12 +0,0 @@\n-version: 1\n-name: demo\n-workflow:\n-  required: [implement, checkpoint]\n-services:\n-  app:\n-    source: managed\n-    template: nextjs\n-    path: app\n-    port: 3000\n-    preview: browser\n-    ready: { path: /, timeoutSeconds: 20 }\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "studio.yaml"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL3N0dWRpby55YW1sIGIvc3R1ZGlvLnlhbWwKZGVsZXRlZCBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDBlYzg0NjEuLjAwMDAwMDAKLS0tIGEvc3R1ZGlvLnlhbWwKKysrIC9kZXYvbnVsbApAQCAtMSwxMiArMCwwIEBACi12ZXJzaW9uOiAxCi1uYW1lOiBkZW1vCi13b3JrZmxvdzoKLSAgcmVxdWlyZWQ6IFtpbXBsZW1lbnQsIGNoZWNrcG9pbnRdCi1zZXJ2aWNlczoKLSAgYXBwOgotICAgIHNvdXJjZTogbWFuYWdlZAotICAgIHRlbXBsYXRlOiBuZXh0anMKLSAgICBwYXRoOiBhcHAKLSAgICBwb3J0OiAzMDAwCi0gICAgcHJldmlldzogYnJvd3NlcgotICAgIHJlYWR5OiB7IHBhdGg6IC8sIHRpbWVvdXRTZWNvbmRzOiAyMCB9Cg==",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": true,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "folder-link-inside",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "link",
+     "path": "app/linkdir",
+     "target": "../deep"
+    },
+    {
+     "op": "write",
+     "path": "deep/keep.txt",
+     "content": "링크 너머\n"
+    },
+    {
+     "op": "write",
+     "path": "app/new.txt",
+     "content": "새 파일\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/linkdir",
+     "app/new.txt",
+     "deep/keep.txt"
+    ],
+    "patch": "diff --git a/app/linkdir b/app/linkdir\nnew file mode 120000\nindex 0000000..b679a40\n--- /dev/null\n+++ b/app/linkdir\n@@ -0,0 +1 @@\n+../deep\n\\ No newline at end of file\ndiff --git a/app/new.txt b/app/new.txt\nnew file mode 100644\nindex 0000000..47b0484\n--- /dev/null\n+++ b/app/new.txt\n@@ -0,0 +1 @@\n+새 파일\ndiff --git a/deep/keep.txt b/deep/keep.txt\nnew file mode 100644\nindex 0000000..5f552c1\n--- /dev/null\n+++ b/deep/keep.txt\n@@ -0,0 +1 @@\n+링크 너머\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/linkdir",
+      "app/new.txt",
+      "deep/keep.txt"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9saW5rZGlyIGIvYXBwL2xpbmtkaXIKbmV3IGZpbGUgbW9kZSAxMjAwMDAKaW5kZXggMDAwMDAwMC4uYjY3OWE0MAotLS0gL2Rldi9udWxsCisrKyBiL2FwcC9saW5rZGlyCkBAIC0wLDAgKzEgQEAKKy4uL2RlZXAKXCBObyBuZXdsaW5lIGF0IGVuZCBvZiBmaWxlCmRpZmYgLS1naXQgYS9hcHAvbmV3LnR4dCBiL2FwcC9uZXcudHh0Cm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLjQ3YjA0ODQKLS0tIC9kZXYvbnVsbAorKysgYi9hcHAvbmV3LnR4dApAQCAtMCwwICsxIEBACivsg4gg7YyM7J28CmRpZmYgLS1naXQgYS9kZWVwL2tlZXAudHh0IGIvZGVlcC9rZWVwLnR4dApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi41ZjU1MmMxCi0tLSAvZGV2L251bGwKKysrIGIvZGVlcC9rZWVwLnR4dApAQCAtMCwwICsxIEBACivrp4Htgawg64SI66i4Cg==",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "file-replaced-by-link",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "target.txt",
+     "content": "링크 대상\n"
+    },
+    {
+     "op": "rm",
+     "path": "app/readme.txt"
+    },
+    {
+     "op": "link",
+     "path": "app/readme.txt",
+     "target": "../target.txt"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/readme.txt",
+     "target.txt"
+    ],
+    "patch": "diff --git a/app/readme.txt b/app/readme.txt\ndeleted file mode 100644\nindex 89e11a7..0000000\n--- a/app/readme.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-데모\ndiff --git a/app/readme.txt b/app/readme.txt\nnew file mode 120000\nindex 0000000..f9b1b32\n--- /dev/null\n+++ b/app/readme.txt\n@@ -0,0 +1 @@\n+../target.txt\n\\ No newline at end of file\ndiff --git a/target.txt b/target.txt\nnew file mode 100644\nindex 0000000..fe1294f\n--- /dev/null\n+++ b/target.txt\n@@ -0,0 +1 @@\n+링크 대상\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/readme.txt",
+      "target.txt"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKZGVsZXRlZCBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDg5ZTExYTcuLjAwMDAwMDAKLS0tIGEvYXBwL3JlYWRtZS50eHQKKysrIC9kZXYvbnVsbApAQCAtMSArMCwwIEBACi3rjbDrqqgKZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKbmV3IGZpbGUgbW9kZSAxMjAwMDAKaW5kZXggMDAwMDAwMC4uZjliMWIzMgotLS0gL2Rldi9udWxsCisrKyBiL2FwcC9yZWFkbWUudHh0CkBAIC0wLDAgKzEgQEAKKy4uL3RhcmdldC50eHQKXCBObyBuZXdsaW5lIGF0IGVuZCBvZiBmaWxlCmRpZmYgLS1naXQgYS90YXJnZXQudHh0IGIvdGFyZ2V0LnR4dApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi5mZTEyOTRmCi0tLSAvZGV2L251bGwKKysrIGIvdGFyZ2V0LnR4dApAQCAtMCwwICsxIEBACivrp4Htgawg64yA7IOBCg==",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "folder-replaced-by-link",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "elsewhere/x.txt",
+     "content": "다른 곳\n"
+    },
+    {
+     "op": "rm",
+     "path": "app"
+    },
+    {
+     "op": "link",
+     "path": "app",
+     "target": "elsewhere"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app",
+     "app/readme.txt",
+     "elsewhere/x.txt"
+    ],
+    "patch": "diff --git a/app b/app\nnew file mode 120000\nindex 0000000..f98eb10\n--- /dev/null\n+++ b/app\n@@ -0,0 +1 @@\n+elsewhere\n\\ No newline at end of file\ndiff --git a/app/readme.txt b/app/readme.txt\ndeleted file mode 100644\nindex 89e11a7..0000000\n--- a/app/readme.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-데모\ndiff --git a/elsewhere/x.txt b/elsewhere/x.txt\nnew file mode 100644\nindex 0000000..bb6b2b0\n--- /dev/null\n+++ b/elsewhere/x.txt\n@@ -0,0 +1 @@\n+다른 곳\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app",
+      "app/readme.txt",
+      "elsewhere/x.txt"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcCBiL2FwcApuZXcgZmlsZSBtb2RlIDEyMDAwMAppbmRleCAwMDAwMDAwLi5mOThlYjEwCi0tLSAvZGV2L251bGwKKysrIGIvYXBwCkBAIC0wLDAgKzEgQEAKK2Vsc2V3aGVyZQpcIE5vIG5ld2xpbmUgYXQgZW5kIG9mIGZpbGUKZGlmZiAtLWdpdCBhL2FwcC9yZWFkbWUudHh0IGIvYXBwL3JlYWRtZS50eHQKZGVsZXRlZCBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDg5ZTExYTcuLjAwMDAwMDAKLS0tIGEvYXBwL3JlYWRtZS50eHQKKysrIC9kZXYvbnVsbApAQCAtMSArMCwwIEBACi3rjbDrqqgKZGlmZiAtLWdpdCBhL2Vsc2V3aGVyZS94LnR4dCBiL2Vsc2V3aGVyZS94LnR4dApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi5iYjZiMmIwCi0tLSAvZGV2L251bGwKKysrIGIvZWxzZXdoZXJlL3gudHh0CkBAIC0wLDAgKzEgQEAKK+uLpOuluCDqs7MK",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "utf16-order-and-korean",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "～.txt",
+     "content": "a\n"
+    },
+    {
+     "op": "write",
+     "path": "😀.txt",
+     "content": "b\n"
+    },
+    {
+     "op": "write",
+     "path": "a.txt",
+     "content": "c\n"
+    },
+    {
+     "op": "write",
+     "path": "한글 파일.ts",
+     "content": "d\n"
+    },
+    {
+     "op": "write",
+     "path": "docs/가.md",
+     "content": "문서\n"
+    },
+    {
+     "op": "write",
+     "path": "docs/😀.md",
+     "content": "문서\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "a.txt",
+     "한글 파일.ts",
+     "😀.txt",
+     "～.txt"
+    ],
+    "patch": "diff --git a/a.txt b/a.txt\nnew file mode 100644\nindex 0000000..f2ad6c7\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+c\ndiff --git \"a/\\355\\225\\234\\352\\270\\200 \\355\\214\\214\\354\\235\\274.ts\" \"b/\\355\\225\\234\\352\\270\\200 \\355\\214\\214\\354\\235\\274.ts\"\nnew file mode 100644\nindex 0000000..4bcfe98\n--- /dev/null\n+++ \"b/\\355\\225\\234\\352\\270\\200 \\355\\214\\214\\354\\235\\274.ts\"\t\n@@ -0,0 +1 @@\n+d\ndiff --git \"a/\\357\\275\\236.txt\" \"b/\\357\\275\\236.txt\"\nnew file mode 100644\nindex 0000000..7898192\n--- /dev/null\n+++ \"b/\\357\\275\\236.txt\"\n@@ -0,0 +1 @@\n+a\ndiff --git \"a/\\360\\237\\230\\200.txt\" \"b/\\360\\237\\230\\200.txt\"\nnew file mode 100644\nindex 0000000..6178079\n--- /dev/null\n+++ \"b/\\360\\237\\230\\200.txt\"\n@@ -0,0 +1 @@\n+b\n",
+    "keptDocs": [
+     "docs/가.md",
+     "docs/😀.md"
+    ],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "a.txt",
+      "한글 파일.ts",
+      "😀.txt",
+      "～.txt"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2EudHh0IGIvYS50eHQKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uZjJhZDZjNwotLS0gL2Rldi9udWxsCisrKyBiL2EudHh0CkBAIC0wLDAgKzEgQEAKK2MKZGlmZiAtLWdpdCAiYS9cMzU1XDIyNVwyMzRcMzUyXDI3MFwyMDAgXDM1NVwyMTRcMjE0XDM1NFwyMzVcMjc0LnRzIiAiYi9cMzU1XDIyNVwyMzRcMzUyXDI3MFwyMDAgXDM1NVwyMTRcMjE0XDM1NFwyMzVcMjc0LnRzIgpuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi40YmNmZTk4Ci0tLSAvZGV2L251bGwKKysrICJiL1wzNTVcMjI1XDIzNFwzNTJcMjcwXDIwMCBcMzU1XDIxNFwyMTRcMzU0XDIzNVwyNzQudHMiCQpAQCAtMCwwICsxIEBACitkCmRpZmYgLS1naXQgImEvXDM1N1wyNzVcMjM2LnR4dCIgImIvXDM1N1wyNzVcMjM2LnR4dCIKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uNzg5ODE5MgotLS0gL2Rldi9udWxsCisrKyAiYi9cMzU3XDI3NVwyMzYudHh0IgpAQCAtMCwwICsxIEBACithCmRpZmYgLS1naXQgImEvXDM2MFwyMzdcMjMwXDIwMC50eHQiICJiL1wzNjBcMjM3XDIzMFwyMDAudHh0IgpuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi42MTc4MDc5Ci0tLSAvZGV2L251bGwKKysrICJiL1wzNjBcMjM3XDIzMFwyMDAudHh0IgpAQCAtMCwwICsxIEBACitiCg==",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [
+     "docs_checkpoint:docs/가.md,docs/😀.md"
+    ],
+    "commitsAboveFirst": 1,
+    "docsCommitMessage": "지키기: 되돌리기 전에 문서를 체크포인트로 남긴다\n\nWorkflow-Verify: docs\n\n",
+    "docsCommitFiles": [
+     "\"docs/\\352\\260\\200.md\"",
+     "\"docs/\\360\\237\\230\\200.md\""
+    ],
+    "memoryIsHead": true,
+    "memoryIsFirst": false,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "docs/가.md": {
+      "content": "66y47IScCg==",
+      "exec": false
+     },
+     "docs/😀.md": {
+      "content": "66y47IScCg==",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "binary-and-mode-change",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": "bin.dat",
+     "base64": "CQD/AQ=="
+    },
+    {
+     "op": "write",
+     "path": "run.sh",
+     "content": "#!/bin/sh\n",
+     "mode": "755"
+    }
+   ],
+   "expected": {
+    "files": [
+     "bin.dat",
+     "run.sh"
+    ],
+    "patch": "diff --git a/bin.dat b/bin.dat\nnew file mode 100644\nindex 0000000..84845c1\nBinary files /dev/null and b/bin.dat differ\ndiff --git a/run.sh b/run.sh\nnew file mode 100755\nindex 0000000..1a24852\n--- /dev/null\n+++ b/run.sh\n@@ -0,0 +1 @@\n+#!/bin/sh\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "bin.dat",
+      "run.sh"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2Jpbi5kYXQgYi9iaW4uZGF0Cm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAuLjg0ODQ1YzE1YWQyZWIyOWU5MjNhZGY3N2NiOGMxZDI3YWIwZDA3ZGUKR0lUIGJpbmFyeSBwYXRjaApsaXRlcmFsIDQKTGNtZDtOX3xGSWMwdykwcQoKbGl0ZXJhbCAwCkhjbVY/ZDAwMDAxCgpkaWZmIC0tZ2l0IGEvcnVuLnNoIGIvcnVuLnNoCm5ldyBmaWxlIG1vZGUgMTAwNzU1CmluZGV4IDAwMDAwMDAuLjFhMjQ4NTIKLS0tIC9kZXYvbnVsbAorKysgYi9ydW4uc2gKQEAgLTAsMCArMSBAQAorIyEvYmluL3NoCg==",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "ignored-files-notice",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "*.log\n"
+    },
+    {
+     "op": "write",
+     "path": "x.log",
+     "content": "log\n"
+    },
+    {
+     "op": "future",
+     "path": "x.log"
+    },
+    {
+     "op": "write",
+     "path": "app/new.txt",
+     "content": "새 파일\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/new.txt"
+    ],
+    "patch": "diff --git a/app/new.txt b/app/new.txt\nnew file mode 100644\nindex 0000000..47b0484\n--- /dev/null\n+++ b/app/new.txt\n@@ -0,0 +1 @@\n+새 파일\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/new.txt"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9uZXcudHh0IGIvYXBwL25ldy50eHQKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uNDdiMDQ4NAotLS0gL2Rldi9udWxsCisrKyBiL2FwcC9uZXcudHh0CkBAIC0wLDAgKzEgQEAKK+yDiCDtjIzsnbwK",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [
+     "notice:되돌렸지만 무시된(.gitignore) 파일은 지우지 않아 남아 있습니다. 다음 검사에 영향을 줄 수 있으니 필요 없으면 지우세요: x.log"
+    ],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     },
+     "x.log": {
+      "content": "bG9nCg==",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "ignored-files-over-twenty",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "*.tmp\n"
+    },
+    {
+     "op": "write",
+     "path": "t01.tmp",
+     "content": "0\n"
+    },
+    {
+     "op": "future",
+     "path": "t01.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t02.tmp",
+     "content": "1\n"
+    },
+    {
+     "op": "future",
+     "path": "t02.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t03.tmp",
+     "content": "2\n"
+    },
+    {
+     "op": "future",
+     "path": "t03.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t04.tmp",
+     "content": "3\n"
+    },
+    {
+     "op": "future",
+     "path": "t04.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t05.tmp",
+     "content": "4\n"
+    },
+    {
+     "op": "future",
+     "path": "t05.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t06.tmp",
+     "content": "5\n"
+    },
+    {
+     "op": "future",
+     "path": "t06.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t07.tmp",
+     "content": "6\n"
+    },
+    {
+     "op": "future",
+     "path": "t07.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t08.tmp",
+     "content": "7\n"
+    },
+    {
+     "op": "future",
+     "path": "t08.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t09.tmp",
+     "content": "8\n"
+    },
+    {
+     "op": "future",
+     "path": "t09.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t10.tmp",
+     "content": "9\n"
+    },
+    {
+     "op": "future",
+     "path": "t10.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t11.tmp",
+     "content": "10\n"
+    },
+    {
+     "op": "future",
+     "path": "t11.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t12.tmp",
+     "content": "11\n"
+    },
+    {
+     "op": "future",
+     "path": "t12.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t13.tmp",
+     "content": "12\n"
+    },
+    {
+     "op": "future",
+     "path": "t13.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t14.tmp",
+     "content": "13\n"
+    },
+    {
+     "op": "future",
+     "path": "t14.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t15.tmp",
+     "content": "14\n"
+    },
+    {
+     "op": "future",
+     "path": "t15.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t16.tmp",
+     "content": "15\n"
+    },
+    {
+     "op": "future",
+     "path": "t16.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t17.tmp",
+     "content": "16\n"
+    },
+    {
+     "op": "future",
+     "path": "t17.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t18.tmp",
+     "content": "17\n"
+    },
+    {
+     "op": "future",
+     "path": "t18.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t19.tmp",
+     "content": "18\n"
+    },
+    {
+     "op": "future",
+     "path": "t19.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t20.tmp",
+     "content": "19\n"
+    },
+    {
+     "op": "future",
+     "path": "t20.tmp"
+    },
+    {
+     "op": "write",
+     "path": "t21.tmp",
+     "content": "20\n"
+    },
+    {
+     "op": "future",
+     "path": "t21.tmp"
+    }
+   ],
+   "expected": {
+    "files": [],
+    "patch": "",
+    "keptDocs": [],
+    "hasBackup": false,
+    "backupMeta": null,
+    "backupTree": null,
+    "next": "nothing",
+    "reload": false,
+    "events": [
+     "notice:되돌렸지만 무시된(.gitignore) 파일은 지우지 않아 남아 있습니다. 다음 검사에 영향을 줄 수 있으니 필요 없으면 지우세요: t01.tmp, t02.tmp, t03.tmp, t04.tmp, t05.tmp, t06.tmp, t07.tmp, t08.tmp, t09.tmp, t10.tmp, t11.tmp, t12.tmp, t13.tmp, t14.tmp, t15.tmp, t16.tmp, t17.tmp, t18.tmp, t19.tmp, t20.tmp 외 1개"
+    ],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     },
+     "t01.tmp": {
+      "content": "MAo=",
+      "exec": false
+     },
+     "t02.tmp": {
+      "content": "MQo=",
+      "exec": false
+     },
+     "t03.tmp": {
+      "content": "Mgo=",
+      "exec": false
+     },
+     "t04.tmp": {
+      "content": "Mwo=",
+      "exec": false
+     },
+     "t05.tmp": {
+      "content": "NAo=",
+      "exec": false
+     },
+     "t06.tmp": {
+      "content": "NQo=",
+      "exec": false
+     },
+     "t07.tmp": {
+      "content": "Ngo=",
+      "exec": false
+     },
+     "t08.tmp": {
+      "content": "Nwo=",
+      "exec": false
+     },
+     "t09.tmp": {
+      "content": "OAo=",
+      "exec": false
+     },
+     "t10.tmp": {
+      "content": "OQo=",
+      "exec": false
+     },
+     "t11.tmp": {
+      "content": "MTAK",
+      "exec": false
+     },
+     "t12.tmp": {
+      "content": "MTEK",
+      "exec": false
+     },
+     "t13.tmp": {
+      "content": "MTIK",
+      "exec": false
+     },
+     "t14.tmp": {
+      "content": "MTMK",
+      "exec": false
+     },
+     "t15.tmp": {
+      "content": "MTQK",
+      "exec": false
+     },
+     "t16.tmp": {
+      "content": "MTUK",
+      "exec": false
+     },
+     "t17.tmp": {
+      "content": "MTYK",
+      "exec": false
+     },
+     "t18.tmp": {
+      "content": "MTcK",
+      "exec": false
+     },
+     "t19.tmp": {
+      "content": "MTgK",
+      "exec": false
+     },
+     "t20.tmp": {
+      "content": "MTkK",
+      "exec": false
+     },
+     "t21.tmp": {
+      "content": "MjAK",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  },
+  {
+   "name": "ignored-and-docs-and-moved-head",
+   "readOnly": false,
+   "steps": [
+    {
+     "op": "write",
+     "path": ".git/info/exclude",
+     "content": "*.log\n"
+    },
+    {
+     "op": "write",
+     "path": "x.log",
+     "content": "log\n"
+    },
+    {
+     "op": "future",
+     "path": "x.log"
+    },
+    {
+     "op": "write",
+     "path": "app/injected.txt",
+     "content": "i\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "-m",
+      "끼어든 커밋"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "docs/a.md",
+     "content": "문서\n"
+    }
+   ],
+   "expected": {
+    "files": [
+     "app/injected.txt",
+     "docs/a.md"
+    ],
+    "patch": "diff --git a/app/injected.txt b/app/injected.txt\nnew file mode 100644\nindex 0000000..0ddf2ba\n--- /dev/null\n+++ b/app/injected.txt\n@@ -0,0 +1 @@\n+i\ndiff --git a/docs/a.md b/docs/a.md\nnew file mode 100644\nindex 0000000..cf635d6\n--- /dev/null\n+++ b/docs/a.md\n@@ -0,0 +1 @@\n+문서\n",
+    "keptDocs": [],
+    "hasBackup": true,
+    "backupMeta": {
+     "files": [
+      "app/injected.txt",
+      "docs/a.md"
+     ]
+    },
+    "backupTree": {
+     "changes.patch": {
+      "content": "ZGlmZiAtLWdpdCBhL2FwcC9pbmplY3RlZC50eHQgYi9hcHAvaW5qZWN0ZWQudHh0Cm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAuLjBkZGYyYmEKLS0tIC9kZXYvbnVsbAorKysgYi9hcHAvaW5qZWN0ZWQudHh0CkBAIC0wLDAgKzEgQEAKK2kKZGlmZiAtLWdpdCBhL2RvY3MvYS5tZCBiL2RvY3MvYS5tZApuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwLi5jZjYzNWQ2Ci0tLSAvZGV2L251bGwKKysrIGIvZG9jcy9hLm1kCkBAIC0wLDAgKzEgQEAKK+usuOyEnAo=",
+      "exec": false
+     }
+    },
+    "next": "restart_services",
+    "reload": false,
+    "events": [
+     "notice:되돌렸지만 무시된(.gitignore) 파일은 지우지 않아 남아 있습니다. 다음 검사에 영향을 줄 수 있으니 필요 없으면 지우세요: x.log"
+    ],
+    "commitsAboveFirst": 0,
+    "docsCommitMessage": null,
+    "docsCommitFiles": null,
+    "memoryIsHead": true,
+    "memoryIsFirst": true,
+    "headBranchIsSession": true,
+    "worktree": {
+     "app/readme.txt": {
+      "content": "642w66qoCg==",
+      "exec": false
+     },
+     "compose.yaml": {
+      "content": "c2VydmljZXM6CiAgYXBwOgogICAgaW1hZ2U6IGJ1c3lib3g6MS4zNwogICAgY29tbWFuZDogWyJzbGVlcCIsICIzNjAwIl0K",
+      "exec": false
+     },
+     "studio.yaml": {
+      "content": "dmVyc2lvbjogMQpuYW1lOiBkZW1vCndvcmtmbG93OgogIHJlcXVpcmVkOiBbaW1wbGVtZW50LCBjaGVja3BvaW50XQpzZXJ2aWNlczoKICBhcHA6CiAgICBzb3VyY2U6IG1hbmFnZWQKICAgIHRlbXBsYXRlOiBuZXh0anMKICAgIHBhdGg6IGFwcAogICAgcG9ydDogMzAwMAogICAgcHJldmlldzogYnJvd3NlcgogICAgcmVhZHk6IHsgcGF0aDogLywgdGltZW91dFNlY29uZHM6IDIwIH0K",
+      "exec": false
+     },
+     "x.log": {
+      "content": "bG9nCg==",
+      "exec": false
+     }
+    },
+    "status": ""
+   }
+  }
+ ]
+}
