@@ -354,7 +354,7 @@ describe('runLaunch: 브라우저를 열지 않는다(화면은 터미널 작업
 
     expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
     const text = log.mock.calls.flat().join('\n');
-    expect(text).toContain('pnpm studio desk');
+    expect(text).toContain('jangseung desk');
     expect(text).not.toContain('--web');
     expect(text).not.toContain('local-auth');
     expect('open' in h.deps).toBe(false);

@@ -1,6 +1,6 @@
 /**
  * 스튜디오에 붙는다. 개인 PC는 desk와 같은 로컬 토큰 파일(findStudio)을 쓰고, 인증을 켠 서버(token 방식)는
- * 이름과 접근 토큰(`studio auth token`이 내준 것)으로 로그인해 세션 쿠키를 받아 쓴다. 판정은 모두 스튜디오가 한다
+ * 이름과 접근 토큰(`jangseung auth token`이 내준 것)으로 로그인해 세션 쿠키를 받아 쓴다. 판정은 모두 스튜디오가 한다
  */
 import { findStudio, StudioClient } from '../desk/client';
 import { loginRemote, normalizeOrigin, plainHttpWarning, RemoteLoginError } from '../desk/remote';
@@ -29,7 +29,7 @@ export async function connectStudio(env: Record<string, string | undefined>, opt
     if (!origin) throw new CtlError(`--url(B_STUDIO_URL)은 http://주소:포트 꼴이어야 합니다 (지금 값: ${url})`, EXIT.usage);
     const user = options.user ?? env.B_STUDIO_USER;
     const token = options.token ?? env.B_STUDIO_TOKEN;
-    if (!user || !token) throw new CtlError('인증을 켠 서버에는 이름과 접근 토큰이 필요합니다: B_STUDIO_USER·B_STUDIO_TOKEN 환경 변수(또는 --user·--token). 토큰은 `studio auth token <이름>`이 내줍니다', EXIT.usage);
+    if (!user || !token) throw new CtlError('인증을 켠 서버에는 이름과 접근 토큰이 필요합니다: B_STUDIO_USER·B_STUDIO_TOKEN 환경 변수(또는 --user·--token). 토큰은 `jangseung auth token <이름>`이 내줍니다', EXIT.usage);
     // 로그인·쿠키 검사·리다이렉트 거절은 desk와 같은 코드다(desk/remote.ts)
     const warning = plainHttpWarning(origin);
     if (warning) console.error(warning);

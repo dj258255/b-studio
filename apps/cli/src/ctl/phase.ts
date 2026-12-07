@@ -1,5 +1,5 @@
 /**
- * 스크립트 제어 명령(studio ls·wait …)이 세션 상태를 읽는 순수 함수. 새 판정은 만들지 않는다 —
+ * 스크립트 제어 명령(jangseung ls·wait …)이 세션 상태를 읽는 순수 함수. 새 판정은 만들지 않는다 —
  * 스튜디오가 /api/agents에 준 state·terminal.waiting·gate를 이름만 붙여 가르고, 게이트 결과는 그대로 옮긴다.
  */
 import { gateOf, phaseOf } from '@b-studio/phone-client/shared';
@@ -68,7 +68,7 @@ export function judgeWait(item: DeskItem, target: WaitTarget): WaitVerdict | und
       if (target === 'gate' && gate !== 'verifying' && gate !== 'none') return { ...gateVerdict()!, settle: false };
       return { code: EXIT.ended, reason: '세션이 끝났습니다', settle: false };
     case 'permission':
-      return target === 'permission' ? { code: EXIT.ok, reason: '권한 확인을 기다립니다', settle: false } : { code: EXIT.permission, reason: '권한 확인 창에서 기다립니다(studio keys로 답하세요)', settle: false };
+      return target === 'permission' ? { code: EXIT.ok, reason: '권한 확인을 기다립니다', settle: false } : { code: EXIT.permission, reason: '권한 확인 창에서 기다립니다(jangseung keys로 답하세요)', settle: false };
     case 'question':
     case 'input':
       return target === 'input' ? { code: EXIT.ok, reason: phase === 'question' ? '질문을 기다립니다' : '입력을 기다립니다', settle: false } : { code: EXIT.input, reason: phase === 'question' ? '질문에서 기다립니다' : '입력 요구에서 기다립니다', settle: false };

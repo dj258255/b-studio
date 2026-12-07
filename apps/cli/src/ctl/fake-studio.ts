@@ -210,7 +210,7 @@ export class FakeStudio {
       this.requestUsers.push(`logout:${user ?? ''}`);
       return json(200, { loggedOut: true });
     }
-    if (!this.#authorized(req)) return this.options.auth ? json(401, { error: '로그인이 필요합니다' }) : json(403, { error: '터미널은 `pnpm studio launch`가 연 창에서 씁니다' });
+    if (!this.#authorized(req)) return this.options.auth ? json(401, { error: '로그인이 필요합니다' }) : json(403, { error: '터미널은 `jangseung launch`가 연 창에서 씁니다' });
     const user = this.options.auth ? this.#sessionUser(req) : undefined;
 
     if (url.pathname === '/api/agents' && req.method === 'GET') return json(200, { items: [...this.sessions.values()].map((entry) => entry.item) });

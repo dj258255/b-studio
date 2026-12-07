@@ -5,6 +5,7 @@
 ## 아직 릴리스하지 않음
 
 ### 바뀜
+- 실행 명령 이름을 `jangseung`으로 바꿨습니다(#1690, 추적 #1689·#1666). `pnpm cli:install`이 `~/.local/bin/jangseung`을 만들고, `jangseung`만 치면 스튜디오를 띄워 desk를 엽니다. 사용법·오류 글의 명령 이름도 `jangseung …`입니다. 하위 명령·인자·종료 코드·`--json` 출력은 그대로입니다. 옛 `b-studio` 명령은 같은 명령을 돌리고 stderr에 이름이 바뀌었다는 안내 한 줄만 냅니다(이미 만든 링크는 설치가 지우지 않고, `cli:uninstall`이 이 저장소가 만든 것만 함께 지웁니다).
 - 안내 문서(README·CONTRIBUTING·AGENTS·ROADMAP·SECURITY·`docs/`·`wiki/`·앱·예제 README)의 글로 쓴 제품 이름을 b-studio에서 jangseung으로 바꿨습니다(#1676, 추적 #1666, ADR-302). 명령·경로·환경 변수·패키지·크레이트·파일 이름·URL과 지난 기록은 그대로이고 다음 단계에서 코드와 함께 바꿉니다. 동작은 바뀌지 않습니다. 옛 이름의 환경 변수·데이터 폴더는 이름을 바꾼 뒤에도 한동안 읽도록 정했습니다.
 
 ### 고침

@@ -187,9 +187,9 @@ function typeBlockError(block: NonNullable<ReturnType<typeof typeBlock>>): CtlEr
       return new CtlError('이 세션의 터미널에 CLI가 떠 있지 않습니다. 글이나 키가 셸에 들어가 명령으로 실행될 수 있어 보내지 않습니다', EXIT.failed);
     case 'permission':
       // 권한·질문 창에서 글 뒤의 Enter는 그 창의 기본 선택이 된다. 사람(또는 keys를 부르는 스크립트)이 고르게 한다
-      return new CtlError('권한 확인 창이 떠 있습니다. 글 대신 studio keys로 답하세요(예: studio keys <세션> 1)', EXIT.permission);
+      return new CtlError('권한 확인 창이 떠 있습니다. 글 대신 jangseung keys로 답하세요(예: jangseung keys <세션> 1)', EXIT.permission);
     case 'input':
-      return new CtlError('CLI가 질문이나 입력 요구로 기다립니다. 글 대신 studio keys로 답하거나 studio read로 화면을 보세요', EXIT.input);
+      return new CtlError('CLI가 질문이나 입력 요구로 기다립니다. 글 대신 jangseung keys로 답하거나 jangseung read로 화면을 보세요', EXIT.input);
   }
 }
 
@@ -248,7 +248,7 @@ export async function send(ctx: Ctx, ref: string, rawText: string, options: { ec
   if (!confirmed) {
     const screen = echoScreen ? await readScreen(ctx.client, item.id, { settleMs: ctx.timing.readSettleMs }).catch(() => undefined) : undefined;
     const tail = screen ? pickLines(screen, { lines: 8 }) : [];
-    const message = 'Enter를 두 번 보냈지만 CLI가 요청을 받았다는 흔적(작업 시작·활동 시각 갱신)이 없습니다. studio read로 입력줄을 확인하세요';
+    const message = 'Enter를 두 번 보냈지만 CLI가 요청을 받았다는 흔적(작업 시작·활동 시각 갱신)이 없습니다. jangseung read로 입력줄을 확인하세요';
     if (ctx.json) emitJson(ctx, { ok: false, session: item.id, confirmed: false, retried: true, error: message, screen: tail });
     else {
       ctx.err(message);
@@ -613,6 +613,6 @@ export function exitFor(error: unknown): { code: number; message: string } {
     return { code: EXIT.failed, message: error.message };
   }
   // fetch가 연결하지 못했다(스튜디오가 꺼져 있다)
-  if (error instanceof TypeError) return { code: EXIT.unreachable, message: `스튜디오에 붙지 못했습니다: ${error.cause instanceof Error ? error.cause.message : error.message}. 먼저 \`studio launch\`로 띄우세요` };
+  if (error instanceof TypeError) return { code: EXIT.unreachable, message: `스튜디오에 붙지 못했습니다: ${error.cause instanceof Error ? error.cause.message : error.message}. 먼저 \`jangseung launch\`로 띄우세요` };
   return { code: EXIT.failed, message: error instanceof Error ? error.message : String(error) };
 }

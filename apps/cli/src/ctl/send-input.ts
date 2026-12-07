@@ -1,5 +1,5 @@
 /**
- * `studio send`가 보낼 글을 명령 인자 말고 표준 입력·파일에서 받는 길.
+ * `jangseung send`가 보낼 글을 명령 인자 말고 표준 입력·파일에서 받는 길.
  * 인자로 준 글은 ps 출력과 셸 기록에 남고 여러 줄은 따옴표로 다루기 어렵다. 이 길은 글을 명령줄에 올리지 않는다.
  * 읽는 양의 상한은 읽기 전에(파일은 크기, 표준 입력은 읽는 도중) 본다
  */
@@ -57,7 +57,7 @@ function tooLong(what: string): CtlError {
 
 /** 표준 입력을 끝까지 읽는다. 터미널이면 기다리지 않고 거절한다(스크립트가 영원히 멈추지 않게) */
 export async function readStdinText(stdin: StdinLike): Promise<string> {
-  if (stdin.isTTY) throw new CtlError('표준 입력이 터미널입니다. --stdin은 파이프나 리다이렉트로 글을 줄 때 씁니다(예: echo 글 | studio send <세션> --stdin)', EXIT.usage);
+  if (stdin.isTTY) throw new CtlError('표준 입력이 터미널입니다. --stdin은 파이프나 리다이렉트로 글을 줄 때 씁니다(예: echo 글 | jangseung send <세션> --stdin)', EXIT.usage);
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of stdin) {

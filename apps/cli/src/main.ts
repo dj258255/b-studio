@@ -15,18 +15,18 @@ import { workflow } from './commands/workflow';
 import { CTL_COMMANDS, CTL_USAGE, ctlMain } from './ctl/main';
 
 const USAGE = `사용법:
-  studio [--mode local|commandcode|codex] [--port <n>] [--no-notify] [--no-mouse]
-  studio up <프로젝트 경로> [--keep]
-  studio launch [--mode local|commandcode|codex] [--port <n>]
-  studio stop [--json]
-  studio ls|new|send|keys|wait|read|status|events ... · studio stop --session <세션>  (스크립트로 세션 제어, 아래)
-  studio desk [--port <n> | --url <주소>] [--no-notify] [--no-mouse]
-  studio desk logout --url <주소>
-  studio boot-probe <프로젝트 경로> [--json]
-  studio workflow <프로젝트 경로> [--pi-env]
-  studio verify <프로젝트 경로> [--allow-breaking] [--keep] [--logs]
-  studio auth token <이름>
-  studio sandbox prune [--dry-run]
+  jangseung [--mode local|commandcode|codex] [--port <n>] [--no-notify] [--no-mouse]
+  jangseung up <프로젝트 경로> [--keep]
+  jangseung launch [--mode local|commandcode|codex] [--port <n>]
+  jangseung stop [--json]
+  jangseung ls|new|send|keys|wait|read|status|events ... · jangseung stop --session <세션>  (스크립트로 세션 제어, 아래)
+  jangseung desk [--port <n> | --url <주소>] [--no-notify] [--no-mouse]
+  jangseung desk logout --url <주소>
+  jangseung boot-probe <프로젝트 경로> [--json]
+  jangseung workflow <프로젝트 경로> [--pi-env]
+  jangseung verify <프로젝트 경로> [--allow-breaking] [--keep] [--logs]
+  jangseung auth token <이름>
+  jangseung sandbox prune [--dry-run]
 
 verify:
   편집기·명령으로 바꾼 현재 변경을 에이전트와 같은 검증 게이트로 확인한다. 체크포인트는 만들지 않는다
@@ -35,10 +35,10 @@ verify:
   --keep             끝나거나 실패해도 컨테이너를 지우지 않는다 (디버깅용)
   --logs             서비스 로그를 함께 출력한다
 
-studio (명령 없이):
+jangseung (명령 없이):
   스튜디오를 브라우저 없이 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 터미널 작업대(desk)를 연다
   실험 기능(B_STUDIO_EXPERIMENTAL=1)과 Codex(B_STUDIO_BACKENDS=codex)를 켜서 띄운다. 직접 정한 값이 있으면 그대로 쓴다
-  desk를 나가도 스튜디오는 뒤에서 돈다. 끄기는 studio stop
+  desk를 나가도 스튜디오는 뒤에서 돈다. 끄기는 jangseung stop
 
 launch:
   스튜디오를 화면 없이 백그라운드로 띄운다. 이미 떠 있으면 새로 띄우지 않는다. 화면은 desk다
@@ -48,7 +48,7 @@ launch:
 
 desk:
   터미널 하나에서 여러 AI CLI를 나란히 쓴다. 왼쪽은 스페이스(프로젝트), 오른쪽은 세션 카드 화면(Ctrl-b w) 또는 터미널 칸 1·2·4개
-  띄워 둔 스튜디오에 붙는다(이 컴퓨터 방식 세션 터미널, 개인 PC 모드). 띄우기까지 한 번에 하려면 studio(명령 없이). 나가도 세션과 CLI는 계속 돈다
+  띄워 둔 스튜디오에 붙는다(이 컴퓨터 방식 세션 터미널, 개인 PC 모드). 띄우기까지 한 번에 하려면 jangseung(명령 없이). 나가도 세션과 CLI는 계속 돈다
   Ctrl-b 다음에  숫자 칸 고르기 · ↑↓ 사이드바 · Enter 고른 세션을 칸에 열기 · n 새 요청(규칙으로 AI를 골라 터미널로) · w 카드 화면
                  l 칸 수 1→2→4 · x 칸 비우기 · p 세션 멈추기 · r 이어서 작업 · , 이름 바꾸기 · ? 도움말 · q 나가기
                  g 설정(계정 더하기·로그인·그림, 라우팅 규칙, 화면, 키·알림)
@@ -68,7 +68,7 @@ desk:
               받은 세션 쿠키만 설정 폴더(~/.config/b-studio/remote/)에 서버별로 저장해 다음에 다시 쓴다. 접근 토큰은 저장하지 않는다
               세션 목록·세션 터미널(보기·쓰기)·닫기를 쓴다. 쓰기는 세션을 만든 사람만 되고, 서버가 거절하면 그 글이 그대로 보인다
               암호화하지 않은 http 주소(이 컴퓨터가 아닌 곳)는 토큰이 평문으로 나간다고 먼저 알린다
-  logout      studio desk logout --url <주소>: 서버의 세션을 끝내고 저장된 쿠키를 지운다
+  logout      jangseung desk logout --url <주소>: 서버의 세션을 끝내고 저장된 쿠키를 지운다
   --no-notify 벨과 OS 알림을 내지 않는다(사이드바 표시와 아래 줄 알림은 그대로)
   --no-mouse  마우스를 받지 않는다(터미널의 글 고르기를 그대로 쓴다)
 
@@ -89,7 +89,7 @@ auth token:
   웹 스튜디오 token 모드에 쓸 접근 토큰과, 서버의 B_STUDIO_AUTH_TOKENS에 넣을 해시 값을 만든다
 
 sandbox:
-  studio sandbox prune  b-studio가 만들었지만 쓰지 않는 Docker 자원(컨테이너·이미지·볼륨·네트워크)을 찾아 지운다
+  jangseung sandbox prune  jangseung이 만들었지만 쓰지 않는 Docker 자원(컨테이너·이미지·볼륨·네트워크)을 찾아 지운다
   --dry-run             지울 목록만 보여 주고 아무것도 지우지 않는다
 
 공통 옵션:
@@ -157,7 +157,7 @@ async function main(argv: string[]): Promise<number> {
       ...(values['no-notify'] ? { notify: false } : {}),
       ...(values['no-mouse'] ? { mouse: false } : {}),
     });
-    // desk가 끝난 뒤 남은 연결이 프로세스를 붙잡지 않게 바로 끝낸다(studio desk와 같다)
+    // desk가 끝난 뒤 남은 연결이 프로세스를 붙잡지 않게 바로 끝낸다(jangseung desk와 같다)
     process.exit(code);
   }
 
@@ -176,7 +176,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === 'desk') {
-    // `studio desk logout --url <주소>`: 원격 서버의 로그인을 끝내고 저장된 쿠키를 지운다
+    // `jangseung desk logout --url <주소>`: 원격 서버의 로그인을 끝내고 저장된 쿠키를 지운다
     if (dir === 'logout' && request === undefined) {
       const url = values.url ?? process.env.B_STUDIO_URL?.trim();
       if (!url) {
@@ -248,7 +248,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === 'agent') {
-    console.error('studio agent(터미널 없이 한 번 돌리고 끝나는 명령)는 없어졌습니다. 세션 터미널을 쓰세요: studio(desk) 또는 studio new·send·wait(스크립트 제어)');
+    console.error('jangseung agent(터미널 없이 한 번 돌리고 끝나는 명령)는 없어졌습니다. 세션 터미널을 쓰세요: jangseung(desk) 또는 jangseung new·send·wait(스크립트 제어)');
     return 2;
   }
 

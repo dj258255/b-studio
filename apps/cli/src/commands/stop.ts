@@ -23,7 +23,7 @@ interface PidInfo {
 }
 
 /**
- * `studio launch`가 띄운 스튜디오를 멈춘다. PID 파일의 프로세스 그룹에 SIGTERM을 보내고 파일을 지운다.
+ * `jangseung launch`가 띄운 스튜디오를 멈춘다. PID 파일의 프로세스 그룹에 SIGTERM을 보내고 파일을 지운다.
  * 다른 프로세스를 죽이지 않도록, PID 파일의 포트가 응답하거나 명령줄에 next가 있을 때만 죽인다.
  */
 export async function runStop(deps: StopDeps, options: { json?: boolean } = {}): Promise<number> {

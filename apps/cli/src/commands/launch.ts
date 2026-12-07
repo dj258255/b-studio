@@ -48,7 +48,7 @@ export interface ExecResult {
 }
 
 /**
- * `studio launch`가 쓰는 바깥 세계. 테스트는 이걸 바꿔 끼워 colima를 켜거나 스튜디오를 실제로 띄우지 않는다.
+ * `jangseung launch`가 쓰는 바깥 세계. 테스트는 이걸 바꿔 끼워 colima를 켜거나 스튜디오를 실제로 띄우지 않는다.
  */
 export interface LaunchDeps {
   platform: NodeJS.Platform;
@@ -67,7 +67,7 @@ export interface LaunchDeps {
   spawn: (command: string, args: readonly string[], options: { cwd: string; env: NodeJS.ProcessEnv; logPath: string }) => { pid: number | undefined };
   /** pid가 살아 있는지(스테일한 서버를 죽이기 전에 확인한다) */
   isAlive: (pid: number) => boolean;
-  /** 분리해 띄운 프로세스 그룹에 신호를 보낸다(`studio stop`과 같은 방식) */
+  /** 분리해 띄운 프로세스 그룹에 신호를 보낸다(`jangseung stop`과 같은 방식) */
   killGroup: (pid: number, signal: NodeJS.Signals) => void;
   /**
    * 지금 pnpm-lock.yaml의 해시. 읽을 수 없으면(예: 테스트의 가짜 repoRoot) undefined를 돌려주고,
@@ -128,7 +128,7 @@ export function frontBuildArgs(repoRoot: string): string[] {
 }
 
 /**
- * `studio launch`가 앞단 실행 파일에 넘기는 인자(저장소 루트에서 부른다). 순수 함수라 테스트로 확인한다.
+ * `jangseung launch`가 앞단 실행 파일에 넘기는 인자(저장소 루트에서 부른다). 순수 함수라 테스트로 확인한다.
  * 공개 포트는 앞단이 열고, `--` 뒤의 명령(Next 없이 도는 API 서버 apps/studio/server, tsx로 바로 돈다)을 앞단이 유닉스 소켓의 자식으로 띄운다.
  * 화면이 없어 next dev 길은 두지 않는다(ADR-186, ADR-188, ADR-195)
  */
@@ -254,14 +254,14 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
 
   // 6. 안내
   info(`스튜디오가 떴습니다: ${url}`);
-  info(`종료: pnpm studio stop · 로그: ${deps.paths.log}`);
+  info(`종료: jangseung stop · 로그: ${deps.paths.log}`);
   finish(info);
   return 0;
 }
 
 /** 다음에 할 일을 알린다. 토큰은 찍지 않는다(터미널 기록에 남는다) */
 function finish(info: (text: string) => void): void {
-  info('터미널 작업대: pnpm studio desk');
+  info('터미널 작업대: jangseung desk');
 }
 
 /** base에 없는(또는 빈) 변수만 defaults로 채운다 */
@@ -399,7 +399,7 @@ export function createLaunchDeps(env: NodeJS.ProcessEnv = process.env, platform:
     lockfileHash: () => realLockfileHash(repoRoot),
     readInstallMarker: () => realReadInstallMarker(installMarker),
     writeInstallMarker: (hash) => realWriteInstallMarker(installMarker, hash),
-    // `studio stop`과 같은 방식: 살아 있는지는 신호 0으로, 죽이기는 프로세스 그룹(-pid)으로
+    // `jangseung stop`과 같은 방식: 살아 있는지는 신호 0으로, 죽이기는 프로세스 그룹(-pid)으로
     isAlive: (pid) => {
       try {
         process.kill(pid, 0);

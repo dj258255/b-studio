@@ -294,7 +294,7 @@ describe('쿠키는 받은 출처에만 간다', () => {
       const wrong = new StudioClient({ origin: `http://127.0.0.1:${local.port}`, token: 'wrong' });
       const error = (await wrong.agents().catch((caught: unknown) => caught)) as StudioRequestError;
       expect(error.status).toBe(403);
-      expect(error.message).toContain('pnpm studio launch');
+      expect(error.message).toContain('jangseung launch');
       expect(local.calls).not.toContain('POST /api/auth/login');
     } finally {
       await local.close();

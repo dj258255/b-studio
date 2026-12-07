@@ -71,7 +71,7 @@ async function login(origin: string, deps: RemoteDeps, make: (cookie: string) =>
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const prompted = userFromEnv === undefined || tokenFromEnv === undefined;
     const user = userFromEnv ?? (await ask('이름: ', false))?.trim();
-    const token = user ? (tokenFromEnv ?? (await ask('접근 토큰(`studio auth token <이름>`이 내준 것): ', true))) : undefined;
+    const token = user ? (tokenFromEnv ?? (await ask('접근 토큰(`jangseung auth token <이름>`이 내준 것): ', true))) : undefined;
     if (!user || !token) return { error: '로그인을 취소했습니다', code: 1 };
     try {
       const session = await loginRemote(origin, user, token, deps.fetchImpl, deps.now);
@@ -99,7 +99,7 @@ async function login(origin: string, deps: RemoteDeps, make: (cookie: string) =>
   return { error: '로그인하지 못했습니다', code: 1 };
 }
 
-/** `studio desk logout --url <주소>`: 서버의 로그아웃을 부르고 저장된 로그인을 지운다. 서버가 거절해도 로컬 항목은 지운다 */
+/** `jangseung desk logout --url <주소>`: 서버의 로그아웃을 부르고 저장된 로그인을 지운다. 서버가 거절해도 로컬 항목은 지운다 */
 export async function logoutRemote(url: string, deps: RemoteDeps): Promise<number> {
   const origin = normalizeOrigin(url);
   if (!origin) {

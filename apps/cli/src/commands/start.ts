@@ -1,5 +1,5 @@
 /**
- * `pnpm studio`(인자 없이): 스튜디오 서버를 브라우저 없이 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 터미널 작업대(desk)를 연다.
+ * `jangseung`(인자 없이): 스튜디오 서버를 브라우저 없이 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 터미널 작업대(desk)를 연다.
  * 서버를 띄우고 기다리는 일은 launch가, 화면은 desk가 한다. 여기서는 둘을 잇고, 기다리는 동안 한 줄 진행 표시를 보인다
  */
 import { desk, type DeskOptions } from '../desk/desk';
@@ -64,7 +64,7 @@ export async function runStudio(options: StudioOptions, deps: StudioDeps): Promi
   // 떠 있던 서버를 재사용했으면 세션 터미널이 꺼진 채일 수 있다. 그러면 desk의 칸이 열리지 않으니 먼저 알린다
   if (terminalOff(await deps.probe(`${studioOrigin(options.port)}${HEALTH_PATH}`))) {
     console.error('떠 있는 스튜디오는 세션 터미널을 쓸 수 없게 떠 있습니다(개인 PC 모드가 아니거나, 컨테이너 방식인데 실험 기능이 꺼짐).');
-    console.error('pnpm studio stop으로 끈 뒤 pnpm studio를 다시 실행하세요.');
+    console.error('jangseung stop으로 끈 뒤 jangseung을 다시 실행하세요.');
     return 1;
   }
 
@@ -73,7 +73,7 @@ export async function runStudio(options: StudioOptions, deps: StudioDeps): Promi
     ...(options.notify === undefined ? {} : { notify: options.notify }),
     ...(options.mouse === undefined ? {} : { mouse: options.mouse }),
   });
-  console.log('스튜디오는 뒤에서 계속 돕니다. 다시 열기: pnpm studio · 끄기: pnpm studio stop');
+  console.log('스튜디오는 뒤에서 계속 돕니다. 다시 열기: jangseung · 끄기: jangseung stop');
   return deskCode;
 }
 

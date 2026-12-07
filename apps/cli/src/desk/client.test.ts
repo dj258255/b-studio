@@ -63,7 +63,7 @@ describe('스튜디오 찾기', () => {
 
   it('토큰이 없으면 launch로 띄우라고 알린다', async () => {
     const found = await findStudio({ HOME: home }, { port: 3101 });
-    expect('error' in found && found.error).toContain('studio launch');
+    expect('error' in found && found.error).toContain('jangseung launch');
   });
 });
 

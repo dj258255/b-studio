@@ -1,7 +1,7 @@
 /**
  * desk가 스튜디오에 붙는 손님. 터미널·관문·게이트는 모두 스튜디오가 하고, desk는 API만 부른다(ADR-183).
  *
- * 인증: 개인 PC 모드의 터미널 통로는 `studio launch`로 띄운 서버가 만든 로컬 토큰 쿠키를 요구한다(ADR-173 덧붙임).
+ * 인증: 개인 PC 모드의 터미널 통로는 `jangseung launch`로 띄운 서버가 만든 로컬 토큰 쿠키를 요구한다(ADR-173 덧붙임).
  * desk는 같은 사용자로 돌므로 그 파일(0600)을 읽어 쿠키로 싣는다. 주소는 이 컴퓨터 주소(127.0.0.1)만 쓴다 —
  * 스튜디오가 터미널 통로를 이 컴퓨터 주소로 온 요청에만 열기 때문이다. Origin은 싣지 않는다(같은 출처 검사는 Origin이 없으면 지난다)
  */
@@ -57,7 +57,7 @@ export async function findStudio(env: Record<string, string | undefined>, option
   }
   const tokenFile = env.B_STUDIO_LOCAL_TOKEN_FILE?.trim() || path.join(launchDir(env), 'local-token');
   const token = (await readFile(tokenFile, 'utf8').catch(() => ''))?.trim();
-  if (!token) return { error: '스튜디오의 로컬 토큰이 없습니다. 먼저 `pnpm studio launch`로 스튜디오를 띄우세요' };
+  if (!token) return { error: '스튜디오의 로컬 토큰이 없습니다. 먼저 `jangseung launch`로 스튜디오를 띄우세요' };
   return { origin: `http://127.0.0.1:${port ?? 3000}`, token };
 }
 
@@ -144,7 +144,7 @@ export class StudioClient {
     if (response.status === 401) {
       await response.body?.cancel().catch(() => {});
       this.#connection.onUnauthorized?.();
-      throw new StudioRequestError('로그인이 끝났습니다. studio desk를 다시 실행해 로그인하세요', 401);
+      throw new StudioRequestError('로그인이 끝났습니다. jangseung desk를 다시 실행해 로그인하세요', 401);
     }
     return response;
   }

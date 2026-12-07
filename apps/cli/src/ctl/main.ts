@@ -1,5 +1,5 @@
 /**
- * `studio ls·new·send·keys·wait·read·status·events`와 `studio stop --session <id>`의 진입점.
+ * `jangseung ls·new·send·keys·wait·read·status·events`와 `jangseung stop --session <id>`의 진입점.
  * 이 명령들은 desk와 같은 스튜디오 API를 부르는 얇은 겉이다(새 판정 없음). 자기 옵션을 따로 읽는다 —
  * 기존 명령의 옵션(--backend의 기본값 api 등)과 뜻이 겹치지 않게
  */
@@ -12,17 +12,17 @@ import { EXIT, WAIT_TARGETS, type WaitTarget } from './phase';
 export const CTL_COMMANDS: readonly string[] = ['ls', 'new', 'send', 'keys', 'wait', 'read', 'status', 'events'];
 
 export const CTL_USAGE = `스크립트로 세션 제어:
-  studio ls [--project <p>] [--json]
-  studio new <프로젝트> "<요청>" [--backend <b>] [--account <a>] [--model <m>] [--json]
-  studio send <세션> "<글>" [--json]
-  studio send <세션> --stdin [--json]
-  studio send <세션> --from-file <경로> [--json]
-  studio keys <세션> <키...> [--json]
-  studio wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--changed] [--json]
-  studio read <세션> [--lines <N>] [--raw] [--json]
-  studio status <세션> [--json]
-  studio stop --session <세션> [--json]
-  studio events [--session <세션>] [--json]
+  jangseung ls [--project <p>] [--json]
+  jangseung new <프로젝트> "<요청>" [--backend <b>] [--account <a>] [--model <m>] [--json]
+  jangseung send <세션> "<글>" [--json]
+  jangseung send <세션> --stdin [--json]
+  jangseung send <세션> --from-file <경로> [--json]
+  jangseung keys <세션> <키...> [--json]
+  jangseung wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--changed] [--json]
+  jangseung read <세션> [--lines <N>] [--raw] [--json]
+  jangseung status <세션> [--json]
+  jangseung stop --session <세션> [--json]
+  jangseung events [--session <세션>] [--json]
   모든 명령: --port <n>(스튜디오 포트, 기본: launch가 남긴 포트, 없으면 3000)
 
   <세션>은 id 전체나 겹치지 않는 앞부분이다. <프로젝트>는 id나 이름이다
@@ -47,7 +47,7 @@ export const CTL_USAGE = `스크립트로 세션 제어:
             any         위 가운데 먼저 오는 것
   read    터미널 화면의 글(서식 없음). --lines N이면 지난 줄까지 합친 마지막 N줄, --raw면 서식 제어 문자를 남긴 지금 화면
   status  게이트 결과, 체크포인트, 바뀐 파일, 토큰, 확인 필요 항목
-  stop    세션을 멈춘다(기록과 작업 복사본은 남는다). 스튜디오를 끄는 \`studio stop\`(옵션 없음)과 다르다. 빈 변수가 스튜디오를 끄지 않게 --session을 꼭 준다
+  stop    세션을 멈춘다(기록과 작업 복사본은 남는다). 스튜디오를 끄는 \`jangseung stop\`(옵션 없음)과 다르다. 빈 변수가 스튜디오를 끄지 않게 --session을 꼭 준다
   events  세션 상태가 바뀔 때마다 한 줄씩 낸다(--json이면 한 줄 JSON). 처음에 지금 세션을 snapshot으로 낸다. Ctrl-c로 끝낸다
 
 종료 코드:
@@ -59,8 +59,8 @@ export const CTL_USAGE = `스크립트로 세션 제어:
   5 질문·입력 요구에서 기다린다
 
 인증:
-  개인 PC는 studio launch가 만든 로컬 토큰 파일을 desk처럼 읽는다.
-  인증을 켠 서버는 B_STUDIO_URL(또는 --url), B_STUDIO_USER(--user), B_STUDIO_TOKEN(--token)을 준다. 토큰은 studio auth token <이름>이 내준 것이다.
+  개인 PC는 jangseung launch가 만든 로컬 토큰 파일을 desk처럼 읽는다.
+  인증을 켠 서버는 B_STUDIO_URL(또는 --url), B_STUDIO_USER(--user), B_STUDIO_TOKEN(--token)을 준다. 토큰은 jangseung auth token <이름>이 내준 것이다.
   토큰은 명령줄 대신 환경 변수로 주는 편이 낫다(프로세스 목록에 보이지 않는다)
   터미널을 움직이는 명령(send·keys)은 세션을 만든 사람만 된다. 서버가 판정하고 이 명령은 그대로 따른다`;
 
@@ -136,22 +136,22 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
     const need = (count: number, text: string): void => {
       if (rest.length !== count) throw new CtlError(`사용법: ${text}`, EXIT.usage);
     };
-    if (values.changed && command !== 'wait') throw new CtlError('--changed는 studio wait에서만 씁니다', EXIT.usage);
-    if ((values.stdin || values['from-file'] !== undefined) && command !== 'send') throw new CtlError('--stdin·--from-file은 studio send에서만 씁니다', EXIT.usage);
+    if (values.changed && command !== 'wait') throw new CtlError('--changed는 jangseung wait에서만 씁니다', EXIT.usage);
+    if ((values.stdin || values['from-file'] !== undefined) && command !== 'send') throw new CtlError('--stdin·--from-file은 jangseung send에서만 씁니다', EXIT.usage);
     let sendText: { text: string; fromArg: boolean } | undefined;
     switch (command) {
       case 'ls':
-        need(0, 'studio ls [--project <p>] [--json]');
+        need(0, 'jangseung ls [--project <p>] [--json]');
         run = (ctx) => ls(ctx, { ...(values.project === undefined ? {} : { project: values.project }) });
         break;
       case 'new':
-        need(2, 'studio new <프로젝트> "<요청>" [--backend <b>] [--account <a>] [--model <m>] [--json]');
+        need(2, 'jangseung new <프로젝트> "<요청>" [--backend <b>] [--account <a>] [--model <m>] [--json]');
         if (!rest[1]!.trim()) throw new CtlError('요청이 비어 있습니다', EXIT.usage);
         if ((values.account !== undefined || values.model !== undefined) && values.backend === undefined) throw new CtlError('--account·--model은 --backend와 함께 줍니다', EXIT.usage);
         run = (ctx) => newSession(ctx, { project: rest[0]!, request: rest[1]!, ...(values.backend === undefined ? {} : { backend: values.backend }), ...(values.account === undefined ? {} : { account: values.account }), ...(values.model === undefined ? {} : { model: values.model }) });
         break;
       case 'send':
-        if (rest.length < 1 || rest.length > 2) throw new CtlError('사용법: studio send <세션> "<글>" | --stdin | --from-file <경로> [--json]', EXIT.usage);
+        if (rest.length < 1 || rest.length > 2) throw new CtlError('사용법: jangseung send <세션> "<글>" | --stdin | --from-file <경로> [--json]', EXIT.usage);
         {
           const source = sendSourceOf({ stdin: values.stdin, fromFile: values['from-file'], arg: rest[1] });
           // 글은 스튜디오에 붙기 전에 읽는다(상한·종류 오류가 연결 오류로 가려지지 않고, 틀린 입력으로는 연결도 하지 않는다)
@@ -161,11 +161,11 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
         run = (ctx) => send(ctx, rest[0]!, sendText!.text, { echoScreen: sendText!.fromArg });
         break;
       case 'keys':
-        if (rest.length < 2) throw new CtlError('사용법: studio keys <세션> <키...> [--json]', EXIT.usage);
+        if (rest.length < 2) throw new CtlError('사용법: jangseung keys <세션> <키...> [--json]', EXIT.usage);
         run = (ctx) => keys(ctx, rest[0]!, rest.slice(1));
         break;
       case 'wait': {
-        need(1, 'studio wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--changed] [--json]');
+        need(1, 'jangseung wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--changed] [--json]');
         const target = values.for ?? 'any';
         if (!WAIT_TARGETS.includes(target as WaitTarget)) throw new CtlError(`--for는 ${WAIT_TARGETS.join(', ')} 중 하나여야 합니다 (지금 값: ${target})`, EXIT.usage);
         const timeout = positiveInt(values.timeout, '--timeout', 0);
@@ -174,23 +174,23 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
         break;
       }
       case 'read': {
-        need(1, 'studio read <세션> [--lines <N>] [--raw] [--json]');
+        need(1, 'jangseung read <세션> [--lines <N>] [--raw] [--json]');
         const lines = positiveInt(values.lines, '--lines', 1);
         if (lines instanceof CtlError) throw lines;
         run = (ctx) => read(ctx, rest[0]!, { ...(lines === undefined ? {} : { lines }), raw: values.raw });
         break;
       }
       case 'status':
-        need(1, 'studio status <세션> [--json]');
+        need(1, 'jangseung status <세션> [--json]');
         run = (ctx) => status(ctx, rest[0]!);
         break;
       case 'stop':
-        need(0, 'studio stop --session <세션> [--json]');
-        if (!values.session) throw new CtlError('--session에 세션 id를 주세요(스튜디오를 끄려면 옵션 없이 studio stop)', EXIT.usage);
+        need(0, 'jangseung stop --session <세션> [--json]');
+        if (!values.session) throw new CtlError('--session에 세션 id를 주세요(스튜디오를 끄려면 옵션 없이 jangseung stop)', EXIT.usage);
         run = (ctx) => stopSession(ctx, values.session!);
         break;
       case 'events':
-        need(0, 'studio events [--session <세션>] [--json]');
+        need(0, 'jangseung events [--session <세션>] [--json]');
         run = (ctx) => events(ctx, { ...(values.session === undefined ? {} : { session: values.session }) });
         break;
       default:
