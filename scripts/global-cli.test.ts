@@ -37,6 +37,16 @@ describe('jangseung 실행 파일', () => {
     expect(result.stdout).toContain('사용법:');
   }, 60_000);
 
+  it('--version과 version은 apps/cli/package.json의 버전 하나만 찍는다(저장소 체크아웃에는 설치본 표지가 없다)', () => {
+    const expected = (JSON.parse(readFileSync(path.join(root, 'apps', 'cli', 'package.json'), 'utf8')) as { version: string }).version;
+    const cwd = temp('b-studio-cwd-');
+    for (const args of [['--version'], ['version']]) {
+      const result = run(launcher, args, cwd);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toBe(`${expected}\n`);
+    }
+  }, 60_000);
+
   it('종료 코드를 그대로 돌려준다(모르는 명령)', () => {
     const cwd = temp('b-studio-cwd-');
     const direct = spawnSync(process.execPath, [tsxCli, '--tsconfig', path.join(root, 'apps/cli/tsconfig.json'), path.join(root, 'apps/cli/src/main.ts'), '없는-명령'], { cwd, encoding: 'utf8', timeout: 60_000 });

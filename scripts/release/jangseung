@@ -1,0 +1,17 @@
+#!/bin/sh
+# jangseung 설치본의 실행 스크립트. 묶음 안 `bin/jangseung`로 들어간다(scripts/build-release.mjs).
+# Homebrew는 `/opt/homebrew/bin/jangseung` -> Caskroom 안의 이 파일로 링크를 건다. 링크를 따라가 자기 실제 위치를 찾고,
+# 묶음의 Node로 묶음의 `app/bin/jangseung.mjs`를 돌린다. 사용자 기계의 Node·pnpm·cargo는 쓰지 않는다.
+# macOS 기본 셸만 쓴다(`readlink -f`는 macOS에 없다). 작업 폴더는 바꾸지 않는다.
+self="$0"
+while [ -L "$self" ]; do
+  dir=$(cd "$(dirname "$self")" && pwd -P) || exit 1
+  link=$(readlink "$self") || exit 1
+  case "$link" in
+    /*) self="$link" ;;
+    *) self="$dir/$link" ;;
+  esac
+done
+bin=$(cd "$(dirname "$self")" && pwd -P) || exit 1
+root=$(dirname "$bin")
+exec "$root/node/bin/node" "$root/app/bin/jangseung.mjs" "$@"

@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { createRouteDispatcher, createStudioHandler } from './app';
+import { isDirectRun } from './direct-run';
 import { routes } from './routes.gen';
 
 function argValue(args: readonly string[], name: string): string | undefined {
@@ -80,7 +81,7 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (isDirectRun(import.meta.filename, process.argv[1])) {
   main().catch((error: unknown) => {
     console.error('[b-studio] 서버를 띄우지 못했습니다:', error instanceof Error ? error.message : String(error));
     process.exit(1);

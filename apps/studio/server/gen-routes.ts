@@ -7,7 +7,7 @@
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isDirectRun } from './direct-run';
 import { routePathOf } from './router';
 
 export interface ScannedRoute {
@@ -63,7 +63,7 @@ async function main(): Promise<void> {
   console.log(`라우트 ${routes.length}개를 server/routes.gen.ts에 적었습니다`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isDirectRun(import.meta.filename, process.argv[1])) {
   main().catch((error: unknown) => {
     console.error(error);
     process.exit(1);

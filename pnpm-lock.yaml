@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      tsx:
+        specifier: ^4.23.13
+        version: 4.23.13
     devDependencies:
       '@types/node':
         specifier: ^22.20.2
@@ -20,9 +24,6 @@ importers:
       playwright-core:
         specifier: 1.63.0
         version: 1.63.0
-      tsx:
-        specifier: ^4.23.13
-        version: 4.23.13
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -62,9 +63,6 @@ importers:
 
   apps/studio:
     dependencies:
-      '@anthropic-ai/claude-agent-sdk':
-        specifier: 0.3.267
-        version: 0.3.267(@anthropic-ai/sdk@0.124.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(zod@4.6.7)
       '@b-studio/agent':
         specifier: workspace:*
         version: link:../../packages/agent
@@ -90,6 +88,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@anthropic-ai/claude-agent-sdk':
+        specifier: 0.3.267
+        version: 0.3.267(@anthropic-ai/sdk@0.124.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(zod@4.6.7)
       '@b-studio/phone-client':
         specifier: workspace:*
         version: link:../../packages/phone-client

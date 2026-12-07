@@ -23,8 +23,16 @@ interface PidInfo {
 }
 
 /**
+ * `ps`의 명령줄이 launch가 띄운 앞단 실행 파일(`.../bstudio-server <인자>`)인지. 첫 낱말이 그 이름으로 끝날 때만 맞다 —
+ * `vim .../bstudio-server`나 `not-bstudio-server`는 아니다. 경로에 공백이 있으면 맞지 않는 쪽(죽이지 않는 쪽)으로 틀린다
+ */
+export function isFrontCommand(command: string): boolean {
+  return /^\s*(?:\S*\/)?bstudio-server(?:\s|$)/.test(command);
+}
+
+/**
  * `jangseung launch`가 띄운 스튜디오를 멈춘다. PID 파일의 프로세스 그룹에 SIGTERM을 보내고 파일을 지운다.
- * 다른 프로세스를 죽이지 않도록, PID 파일의 포트가 응답하거나 명령줄에 next가 있을 때만 죽인다.
+ * 다른 프로세스를 죽이지 않도록, PID 파일의 포트가 응답하거나 명령줄이 앞단 실행 파일일 때만 죽인다.
  */
 export async function runStop(deps: StopDeps, options: { json?: boolean } = {}): Promise<number> {
   const json = options.json === true;
@@ -57,10 +65,10 @@ export async function runStop(deps: StopDeps, options: { json?: boolean } = {}):
     return finish(false);
   }
 
-  // 다른 프로세스를 죽이지 않도록 스튜디오인지 확인한다: 그 포트가 응답하거나 명령줄에 next가 있어야 한다
+  // 다른 프로세스를 죽이지 않도록 스튜디오인지 확인한다: 그 포트가 응답하거나 명령줄이 앞단(bstudio-server) 실행 파일이어야 한다
   const responding = info.port !== undefined && (await deps.probe(`http://127.0.0.1:${info.port}/`)).reachable;
   const command = await deps.commandLine(pid);
-  if (!responding && !command.includes('next')) {
+  if (!responding && !isFrontCommand(command)) {
     await rm(deps.paths.pid, { force: true });
     say('PID 파일의 프로세스가 스튜디오가 아닌 것 같아 죽이지 않고 PID 파일만 지웠습니다');
     return finish(false);
