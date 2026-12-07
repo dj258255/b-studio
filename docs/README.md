@@ -8,7 +8,7 @@ jangseung이 무엇이고 왜 이렇게 만들었는지 알고 싶다면 이 순
 
 1. [README](../README.md): 무엇을 하는 도구인지, 핵심 설계 세 가지, 측정으로 고른 결과
 2. [핵심 결정 요약](key-decisions.md): ADR 201개 중 이 도구의 생각을 이루는 결정 열두 묶음. 문제, 버린 것, 고른 것, 그 결과를 원문 숫자로 적었습니다
-3. [실험 기록](experiments/README.md): 결정 전에 같은 과제를 반복 실행해 잰 결과
+3. [실험 기록](experiments.md): 결정 전에 같은 과제를 반복 실행해 잰 결과
 4. [검증 기록과 한계](verification.md): 실제 환경에서 확인한 것과 확인하지 못한 것
 5. [구현 상태](status.md#지원-범위): 지원하는 경로와 실험으로 숨긴 경로, 기능마다 마지막으로 실제 확인한 날짜
 
@@ -34,15 +34,15 @@ ADR을 더 읽고 싶다면 [ADR 지도](adr-map.md)에서 시작합니다. 200�
 - [변경 기록](../CHANGELOG.md) — 날짜별로 정리한 사용자 변경
 - [구현 상태와 일정](status.md) — 영역별 구현 상태와 만든 순서, 작업 방식
 - [공구함](toolkit.md) — 신뢰 장치별 역할·코드 위치·뒷받침하는 측정
-- [실험 기록](experiments/README.md) — 결정 전에 측정한 결과
+- [실험 기록](experiments.md) — 결정 전에 측정한 결과
 - [문서 양식](templates/adr.md) — ADR과 [실험 보고서](templates/experiment-report.md) 작성 틀
-- [검토 문서](research/2026-09-25-knowledge-sharing-and-model-handoff.md) — 결정 전 아이디어 검토(에이전트 간 지식 공유, 작업 중 모델 교체)
-- [여러 에이전트 관리 도구 조사](research/2026-09-29-multi-agent-management.md) — herdr·Conductor·claude-squad 등 여러 에이전트를 한 곳에서 다루는 도구와 개입 필요 인박스
-- [부하·동시성·테스트 조사](research/2026-09-29-testing-load-concurrency.md) — 빅테크의 테스트 품질·동시성 검사 사례와 jangseung 적용 메모
-- [PR 중심 에이전트 작업 흐름 조사](research/2026-09-30-pr-agent-workflows.md) — 에이전트가 PR을 만들고 리뷰를 받는 흐름의 빅테크 사례
-- [토큰 줄이기 조사](research/2026-09-30-token-reduction-sources.md) — 빅테크 기술 블로그·오픈소스 에이전트 코드가 호출마다 다시 읽히는 문맥을 줄이는 방법, jangseung에 적용할 후보
-- [도메인 범위와 ML·데이터 검증 조사](research/2026-10-16-domain-scope-and-ml-verification.md) — 다른 에이전트 도구의 도메인 범위와 완료 전 검증, ML·데이터 작업의 거짓 성공 사례와 종료 코드로 잡는 검사(ADR-175)
-- [문서 관리 실무 조사](research/2026-10-12-bigtech-doc-management-practice.md) — 빅테크가 사내 문서를 관리하는 규칙(문서를 코드처럼, owner·신선도, 타입 분리), 문서 관련 결정에 참고할 후보
+- [검토 문서](experiments.md#조사-2026-09-25-지식-공유와-모델-교체) — 결정 전 아이디어 검토(에이전트 간 지식 공유, 작업 중 모델 교체)
+- [여러 에이전트 관리 도구 조사](experiments.md#조사-2026-09-29-여러-에이전트-관리-도구) — herdr·Conductor·claude-squad 등 여러 에이전트를 한 곳에서 다루는 도구와 개입 필요 인박스
+- [부하·동시성·테스트 조사](experiments.md#조사-2026-09-29-부하-동시성-테스트) — 빅테크의 테스트 품질·동시성 검사 사례와 jangseung 적용 메모
+- [PR 중심 에이전트 작업 흐름 조사](experiments.md#조사-2026-09-30-pr-중심-에이전트-흐름) — 에이전트가 PR을 만들고 리뷰를 받는 흐름의 빅테크 사례
+- [토큰 줄이기 조사](experiments.md#조사-2026-09-30-에이전트-토큰-줄이기) — 빅테크 기술 블로그·오픈소스 에이전트 코드가 호출마다 다시 읽히는 문맥을 줄이는 방법, jangseung에 적용할 후보
+- [도메인 범위와 ML·데이터 검증 조사](experiments.md#조사-2026-10-16-도메인-범위와-ml-검증) — 다른 에이전트 도구의 도메인 범위와 완료 전 검증, ML·데이터 작업의 거짓 성공 사례와 종료 코드로 잡는 검사(ADR-175)
+- [문서 관리 실무 조사](experiments.md#조사-2026-10-12-빅테크-문서-관리-실무) — 빅테크가 사내 문서를 관리하는 규칙(문서를 코드처럼, owner·신선도, 타입 분리), 문서 관련 결정에 참고할 후보
 - [설계 결정 기록](decisions.md) — ADR-001부터 이어지는 선택과 트레이드오프. 길잡이는 [ADR 지도](adr-map.md). 지워진 화면의 옛 결정 본문은 [지난 ADR 보관 문서](decisions-archive.md)
 - [휴대폰 앱](phone-app.md) — Expo 앱 설치·짝 맺기·쓰는 법·같은 와이파이와 사설망·한계(ADR-250)
 - [휴대폰 암호 통로 프로토콜](phone-protocol.md) — 휴대폰 앱이 짝을 맺고 세션 터미널을 비추는 QR 형식·메시지 틀·번호 규칙·오류 표(ADR-249)
