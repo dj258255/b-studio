@@ -10626,3 +10626,15 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 ## 571. `loadProject` 훅에 `reload_project`를 쓰면 세션 값이 바뀌고 알림이 두 번 나간다(#1660)
 - 증상: `loadProject` 훅이 세션의 값을 갈아 끼우는 `reload_project`를 부르면, Node와 달리 훅이 세션의 `project`를 바꾸고 읽기 실패 때 `notice`를 내며, 조율이 `specError`로 같은 오류를 또 돌려준다. Node의 훅은 지역 `declared`만 바꾼다(구현 중 점검에서 찾았다. 사고는 아니다).
 - 고침: 훅은 `load_project`를 직접 부르고 지역 값에만 둔다. 오류 글만 `reload_project`와 같은 함수(`spec_failure_text`)로 만든다. 세션 값을 갈아 끼우는 것은 되돌리기(a2)의 몫이다. 시험(`스키마에_맞지_않는_studio_yaml은_spec_error로…`)이 `specError`와 옛 project로 계속함을 본다.
+
+## 572. 벡터에 짝 없는 서로게이트가 들어가면 Rust 시험이 벡터 파일을 읽지 못한다(#1664)
+- 증상: 알림 글 사례에 이모지가 200자 경계에 걸리게 넣었더니(`clipText`가 서로게이트 쌍 가운데를 자른다) 진짜 TS는 짝 없는 `\ud83d`를 쓰는 JSON을 냈고, Rust 시험의 `serde_json`이 `unexpected end of hex escape`로 파일 전체를 읽지 못해 열 개 시험이 한꺼번에 실패했다.
+- 고침: 그 사례를 경계가 이모지를 가르지 않는 글로 바꿨다. Rust 문자열은 짝 없는 서로게이트를 담지 못해(`clip_text`·`clean_model_name`은 U+FFFD) 이 차이는 벡터에 두지 않고 ADR-300의 한계로 적었다.
+
+## 573. 사용량이 "없음"과 "호출 0번"이 Rust에서는 같은 값이다(#1664)
+- 증상: Node의 `run.terminalUsage`는 첫 모델 호출이 붙을 때 만들어져 없을 수 있고, 없으면 `run_finished`에 `usage`·`metrics`가 없다. Rust의 `TerminalRunState.terminal_usage`는 늘 있는 값(기본값)이라 그대로 싣으면 모델을 한 번도 부르지 않은 실행에도 0으로 채운 `usage`·`metrics`가 나간다.
+- 고침: 호출 수가 0이면 없는 것으로 보는 `run_usage_of`를 두고 이벤트 입력은 `Option`으로 받는다(Node에서 호출 0인 기록은 만들어지지 않는다).
+
+## 574. 관측 파일을 통째로 읽으면 FIFO에서 멈추고 아주 큰 파일은 메모리를 쓴다(#1664)
+- 증상: Node `observations()`는 `readFileSync`로 크기를 보지 않고 통째로 읽는다. 관측 파일 자리가 FIFO면 열자마자 멈추고, 아주 큰 파일이면 다 읽은 뒤에야 5000개로 자른다(상한을 읽은 뒤에 본다). Rust로 그대로 옮기면 같은 문제를 닫기 경로로 옮긴다.
+- 고침: 열기 전에 종류(정규 파일)와 크기(8MiB)를 보고, 연 뒤에 한 번 더 보고, 읽는 양도 상한 + 1바이트로 막는다. 읽지 못한 값 위에 새로 쓰면 이전 기록이 사라지므로 이 경우는 기록하지 않는다. 세 겹을 하나씩 지우면 나머지가 잡고 셋을 모두 지워야 시험이 실패한다(변이로 확인).

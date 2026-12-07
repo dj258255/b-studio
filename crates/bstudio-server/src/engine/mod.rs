@@ -33,18 +33,21 @@
 //! - `session_infra`: 준비된 세션의 컨테이너가 모두 running인지 읽기만 하는 확인(자동 복구 없음, 사용자 결정). 어디에도 잇지 않았다(H4c, ADR-285)
 //! - `session_effects`·`checkpoint_hooks`: 엔진 어디서나 부르는 `notice` 이벤트·저장 예약 도우미와, 체크포인트 저장소의 훅 세트(백업 id 순번·시크릿 훅·`onCommitted`). 훅 세트는 어디에도 잇지 않았다(H6a-1, ADR-297)
 //! - `revert_restart`: 되돌린 뒤 서비스 다시 띄우기(`restartServicesFor`의 훅 연산)와 `reverted` 이벤트. 어디에도 잇지 않았다(H6a-3, ADR-299)
+//! - `close_text`·`model_observation`: 터미널 실행을 닫을 때의 글(되돌린 결과·멈춘 이유·알림)과 `run_finished` 이벤트·모델 이름 다듬기, 모델 관측 파일 기록. 어디에도 잇지 않았다(H6a-4a, ADR-300)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
 pub mod boot_run;
 pub mod checkpoint_hooks;
 pub mod close_revert;
+pub mod close_text;
 pub mod cleanup;
 pub mod create;
 pub mod create_reads;
 pub mod create_run;
 pub mod json_out;
 pub mod local_token;
+pub mod model_observation;
 pub mod mutate;
 pub mod projects;
 pub mod read;
