@@ -1,6 +1,6 @@
 # 프로젝트 설정
 
-`studio.yaml`은 compose와 OpenAPI 위에 b-studio 전용 작업·검증·정책 정보를 추가합니다.
+`studio.yaml`은 compose와 OpenAPI 위에 jangseung 전용 작업·검증·정책 정보를 추가합니다.
 
 ## 최소 예시
 
@@ -37,7 +37,7 @@ resources:
 
 ## 서비스 종류
 
-`managed`는 b-studio가 코드를 바꾸고 샌드박스에서 실행하는 서비스입니다. `browser`, `openapi`, `logs` 미리보기와 readiness, OpenAPI 추출 경로, 재사용할 스냅샷 볼륨을 설정할 수 있습니다.
+`managed`는 jangseung이 코드를 바꾸고 샌드박스에서 실행하는 서비스입니다. `browser`, `openapi`, `logs` 미리보기와 readiness, OpenAPI 추출 경로, 재사용할 스냅샷 볼륨을 설정할 수 있습니다.
 
 `external`은 이미 운영 중인 API입니다. 에이전트가 코드를 바꾸지 않으며 edge 정책 프록시를 통해서만 호출합니다.
 

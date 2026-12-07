@@ -1,6 +1,6 @@
 # 운영
 
-이 문서는 b-studio를 개인 개발 환경이 아닌 공유 서버에서 운영할 때 확인해야 할 항목을 정리합니다.
+이 문서는 jangseung을 개인 개발 환경이 아닌 공유 서버에서 운영할 때 확인해야 할 항목을 정리합니다.
 
 ## 실행 모드
 
@@ -43,7 +43,7 @@
 
 `opencode` 모드는 `pnpm studio:opencode`(`B_STUDIO_MODE=opencode`)로 켭니다. **모델을 반드시 골라야 합니다**(CLI·벤치·스튜디오 모두 기본 모델을 추측하지 않습니다). 로그인한 제공자의 모델을 고르고, 로그인 파일(`~/.local/share/opencode/auth.json`)이 있으면 실행마다 임시 HOME에 심볼릭 링크로만 빌려옵니다(내용을 읽거나 복사하지 않습니다). `B_STUDIO_OPENCODE_FREE_ONLY=1`이면 무료 모델만 보여줍니다(기본은 꺼짐). 실제로 쓴 모델 이름은 세션 이벤트로 기록됩니다.
 
-**무료 Zen 거절(중요).** 무료 Zen 티어(`opencode` 제공자의 free 모델)는 b-studio처럼 내장 도구를 좁힌 구성을 거절합니다. 조건을 나눠 잰 결과입니다(무료 모델, 요청 "reply with the single word ok").
+**무료 Zen 거절(중요).** 무료 Zen 티어(`opencode` 제공자의 free 모델)는 jangseung처럼 내장 도구를 좁힌 구성을 거절합니다. 조건을 나눠 잰 결과입니다(무료 모델, 요청 "reply with the single word ok").
 
 | 조건 | 결과 |
 |---|---|
@@ -51,7 +51,7 @@
 | 전용 에이전트 `b-studio`(`*: deny`, `read: allow`), MCP 없음 | 403 `OpenCode's free tier can only be used from within OpenCode` |
 | 내장 `build` 에이전트 권한만 덮어씀(`*: deny`, `read: allow`), MCP 없음 | 같은 403 |
 
-원인은 격리 HOME도 MCP도 아니라 **내장 도구 구성을 좁힌 것**입니다. b-studio 경계("모델은 b-studio 도구만")를 풀어 이 검사를 통과시키지 않습니다 — 보안 후퇴이고 제공자 정책 우회입니다. 대신 무료 Zen 모델을 `usable: false`로 표시해 고를 수 없게 하고, 러너는 이 오류를 `provider_gate`로 분류해 재시도하지 않고 한 번만 알립니다(게이트 재시도·fork 포함). 그 오류 뒤 `opencode run`이 멈출 수 있어, 러너는 오류 이벤트를 받으면 자식을 죽이고 제한 시간 안에 실패로 끝냅니다. 쓸 수 있는 모델이 하나도 없으면 화면이 `opencode auth login` 안내를 보여줍니다.
+원인은 격리 HOME도 MCP도 아니라 **내장 도구 구성을 좁힌 것**입니다. jangseung 경계("모델은 jangseung 도구만")를 풀어 이 검사를 통과시키지 않습니다 — 보안 후퇴이고 제공자 정책 우회입니다. 대신 무료 Zen 모델을 `usable: false`로 표시해 고를 수 없게 하고, 러너는 이 오류를 `provider_gate`로 분류해 재시도하지 않고 한 번만 알립니다(게이트 재시도·fork 포함). 그 오류 뒤 `opencode run`이 멈출 수 있어, 러너는 오류 이벤트를 받으면 자식을 죽이고 제한 시간 안에 실패로 끝냅니다. 쓸 수 있는 모델이 하나도 없으면 화면이 `opencode auth login` 안내를 보여줍니다.
 
 격리는 세 겹입니다: 실행마다 만드는 빈 작업 폴더 + 그 폴더의 `opencode.json`에 정의한 전용 에이전트 `b-studio`(`permission`에서 넓은 `*: deny`를 먼저, 좁은 `b_studio_*: allow`를 나중에 둡니다 — opencode는 마지막으로 맞는 규칙이 이기고, 허용 키는 MCP 도구 이름 글롭입니다) + 빈 임시 HOME(XDG 경로까지 임시 HOME 아래로 돌리고, `OPENCODE_CONFIG`로 실행별 설정만 싣고 `OPENCODE_DISABLE_PROJECT_CONFIG`로 상위 폴더 설정을 막습니다). OpenCode는 대화를 갈라(fork) 이어받으므로 이전 대화를 이어서 작업할 수 있습니다. 다른 사람이 쓰는 서버가 아니라 **본인 PC 전용**입니다.
 
@@ -85,7 +85,7 @@ pnpm studio auth token alice
 
 ### proxy 모드
 
-oauth2-proxy 같은 신뢰할 수 있는 인증 프록시 뒤에 둘 때 사용합니다. `B_STUDIO_AUTH=proxy`, `B_STUDIO_AUTH_PROXY_SECRET`, `B_STUDIO_AUTH_USER_HEADER`를 설정하고, 외부 요청이 b-studio에 직접 닿지 않도록 네트워크 계층에서도 프록시를 강제하세요.
+oauth2-proxy 같은 신뢰할 수 있는 인증 프록시 뒤에 둘 때 사용합니다. `B_STUDIO_AUTH=proxy`, `B_STUDIO_AUTH_PROXY_SECRET`, `B_STUDIO_AUTH_USER_HEADER`를 설정하고, 외부 요청이 jangseung에 직접 닿지 않도록 네트워크 계층에서도 프록시를 강제하세요.
 
 ## 토큰 사용량 제한
 
