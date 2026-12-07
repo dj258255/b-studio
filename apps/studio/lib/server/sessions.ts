@@ -2025,6 +2025,9 @@ async function initialGitMemory(checkpoints: CheckpointStore): Promise<Remembere
  * b-studio가 움직인 것이 아닌 모양이면 건드리지 않는다(그 모양은 다음 턴의 검사가 잡는다)
  */
 async function rememberGit(session: Session, created?: string): Promise<void> {
+  // 이 함수는 체크포인트를 남기거나 복원·따라잡기·되돌리기로 작업 복사본의 기준(HEAD)이 바뀐 직후에 불린다. desk 목록이 5초 기억한 "바뀐 파일 수"는
+  // 옛 기준으로 센 값이라 틀리므로 버리고, 새 기준으로 다시 읽은 값이 들어온 뒤에 이어 간다(이슈 #1711). 읽지 못해도 풀린다
+  await pendingFilesCache.refresh(session.snapshot.id);
   const read = await session.checkpoints.headState().then((state) => state, () => undefined);
   // b-studio가 방금 만든 커밋(복원 대상 포함)을 알면 지금 HEAD를 다시 읽은 값이 아니라 그 커밋을 기억한다(이슈 #706, ADR-218). 만든 직후에 끼어든
   // 커밋이 있으면 기억과 HEAD가 달라 다음 검사가 잡는다. 읽지 못했거나 분리된 HEAD면 기억하지 않는다(코어)
@@ -2078,7 +2081,7 @@ async function realignGit(session: Session, remembered: RememberedGit, { allowUn
   const reread = async (): Promise<{ head: string; branch: string | undefined } | undefined> => session.checkpoints.headState().then((read) => read, () => undefined);
   let reason: RestoreReason;
   if (step.kind === 'unwind') {
-    const count = await session.checkpoints.uncommitTo(remembered.lastCheckpoint);
+    const count = await session.checkpoints.uncommitTo(remembered.lastCheckpoint).finally(() => pendingFilesCache.invalidate(session.snapshot.id));
     if (alignedAfterAction(remembered, await reread())) {
       if (count > 0) {
         const text = `[b-studio] 작업 복사본에 b-studio가 만들지 않은 커밋 ${count}개가 있어 풀었습니다. b-studio가 검증한 뒤 직접 커밋합니다.`;
@@ -2094,7 +2097,7 @@ async function realignGit(session: Session, remembered: RememberedGit, { allowUn
   }
   const which = describeRestoreReason(reason, state.branch);
   try {
-    const reverted = await session.checkpoints.restoreRememberedHead(remembered);
+    const reverted = await session.checkpoints.restoreRememberedHead(remembered).finally(() => pendingFilesCache.invalidate(session.snapshot.id));
     if (!alignedAfterAction(remembered, await reread())) {
       return { kind: 'unrestorable', which, error: new Error('되돌린 뒤에도 HEAD·브랜치가 b-studio가 기억한 것과 다릅니다') };
     }
@@ -2284,6 +2287,8 @@ async function revertRunDetailed(
     plan.kind === 'already_restored' && realigned.kind === 'restored'
       ? { docsCheckpoint: undefined, files: realigned.files, patch: realigned.patch, backup: realigned.backup, restoredRecords: [] as string[] }
       : await discardWorkingCopy(session.checkpoints, session.project.root, (text) => session.sandbox.findSecrets(text), expectedHeadFor(session), plan.kind === 'discard' ? plan.protectDocs : false);
+  // 변경을 버렸으므로 기억한 "바뀐 파일 수"는 틀린 값이다(이슈 #1711)
+  pendingFilesCache.invalidate(session.snapshot.id);
   if (restoredRecords.length > 0) emit(session, { type: 'notice', text: verificationRestoredNotice(restoredRecords), at: new Date().toISOString() });
   await noticeIgnoredChanges(session, dbRestorePoint, '되돌렸지만 무시된(.gitignore) 파일은 지우지 않아 남아 있습니다. 다음 검사에 영향을 줄 수 있으니 필요 없으면 지우세요');
   if (docsCheckpoint) {

@@ -117,4 +117,90 @@ describe('바뀐 파일 수 기억', () => {
     await settle();
     expect(t.cache.size()).toBe(1);
   });
+
+  // 기준점(체크포인트)이 바뀌면 기억한 값은 틀린 값이다. 5초 안이어도 쓰지 않는다
+  describe('기준이 바뀐 뒤(invalidate·refresh)', () => {
+    function gated(initial: number) {
+      let clock = 1_000;
+      let truth = initial;
+      const pending: Array<{ saw: number; release: () => void }> = [];
+      let changed = 0;
+      const cache = createPendingCountCache({
+        read: async () => {
+          const saw = truth;
+          await new Promise<void>((resolve) => pending.push({ saw, release: resolve }));
+          return saw;
+        },
+        onChange: () => {
+          changed += 1;
+        },
+        now: () => clock,
+        ttlMs: 5_000,
+      });
+      return { cache, setTruth: (value: number) => (truth = value), pending, changed: () => changed, advance: (ms: number) => (clock += ms) };
+    }
+
+    it('invalidate 뒤에는 5초 안이어도 낡은 값을 주지 않고(모름) 다시 읽는다', async () => {
+      const t = setup({ a: 1 });
+      t.cache.get('a');
+      await settle();
+      expect(t.cache.get('a')).toBe(1);
+      t.cache.invalidate('a');
+      expect(t.cache.get('a')).toBeUndefined();
+      await settle();
+      expect(t.calls).toEqual(['a', 'a']);
+      expect(t.cache.get('a')).toBe(1);
+    });
+
+    it('invalidate 전에 시작한 읽기가 늦게 끝나도 그 값을 쓰지 않고, 새로 읽은 값을 쓴다', async () => {
+      const t = gated(1);
+      t.cache.get('a');
+      expect(t.pending).toHaveLength(1);
+      // 체크포인트가 남아 바뀐 파일이 0이 됐다. 읽기는 옛 상태(1)를 본 채 아직 끝나지 않았다
+      t.setTruth(0);
+      t.cache.invalidate('a');
+      t.pending[0]!.release();
+      await settle();
+      expect(t.cache.get('a')).toBeUndefined();
+      expect(t.changed()).toBe(0);
+      // 새 읽기가 따로 시작됐다
+      expect(t.pending).toHaveLength(2);
+      expect(t.pending[1]!.saw).toBe(0);
+      t.pending[1]!.release();
+      await settle();
+      expect(t.cache.get('a')).toBe(0);
+    });
+
+    it('refresh는 invalidate 뒤에 시작한 읽기가 끝나야 풀린다(옛 읽기가 끝나도 풀리지 않는다)', async () => {
+      const t = gated(1);
+      t.cache.get('a');
+      t.setTruth(0);
+      let done = false;
+      const refreshed = t.cache.refresh('a').then(() => {
+        done = true;
+      });
+      t.pending[0]!.release();
+      await settle();
+      expect(done).toBe(false);
+      t.pending[1]!.release();
+      await refreshed;
+      expect(t.cache.get('a')).toBe(0);
+    });
+
+    it('refresh 때 기억이 없으면(목록이 이 세션을 본 적 없으면) 읽지 않고 바로 풀린다', async () => {
+      const t = setup({ a: 1 });
+      await t.cache.refresh('a');
+      expect(t.calls).toEqual([]);
+    });
+
+    it('읽기가 실패해도 refresh는 풀린다(체크포인트 쪽이 막히지 않게)', async () => {
+      const values: Record<string, number | undefined | Error> = { a: 2 };
+      const t = setup(values);
+      t.cache.get('a');
+      await settle();
+      values.a = new Error('git 실패');
+      await t.cache.refresh('a');
+      expect(t.cache.get('a')).toBeUndefined();
+    });
+  });
 });

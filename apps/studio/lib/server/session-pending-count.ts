@@ -21,6 +21,13 @@ export interface PendingCountDeps {
 export interface PendingCountCache {
   /** 기억한 값(없거나 모르면 undefined). 낡았으면 뒤에서 다시 읽게 예약한다 */
   get: (id: string) => number | undefined;
+  /**
+   * 이 세션의 기준(마지막 체크포인트)이 바뀌었다. 기억한 값은 틀린 값이므로 쓰지 않고(모름) 뒤에서 다시 읽게 예약한다.
+   * 이미 돌고 있던 읽기는 바뀌기 전 상태를 읽었을 수 있으므로 늦게 끝나도 그 값을 쓰지 않고 다시 읽는다. 기억이 없으면(목록이 이 세션을 본 적 없으면) 할 일이 없다
+   */
+  invalidate: (id: string) => void;
+  /** invalidate하고, 그 뒤에 시작한 읽기가 끝날 때까지(성공하든 실패하든) 기다린다. 기억이 없으면 바로 풀린다 */
+  refresh: (id: string) => Promise<void>;
   /** 기억한 세션 수(시험용) */
   size: () => number;
 }
@@ -34,7 +41,16 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
   const now = deps.now ?? Date.now;
   const ttlMs = deps.ttlMs ?? PENDING_COUNT_TTL_MS;
   const concurrency = Math.max(1, deps.concurrency ?? PENDING_COUNT_CONCURRENCY);
-  const entries = new Map<string, { value: number | undefined; readAt: number | undefined; askedAt: number }>();
+  interface Entry {
+    value: number | undefined;
+    readAt: number | undefined;
+    askedAt: number;
+    /** invalidate할 때마다 오른다. 읽기는 시작할 때의 세대를 들고 있다가, 끝났을 때 달라졌으면 값을 버린다 */
+    generation: number;
+    /** 세대가 맞는 읽기가 끝나면 푼다(refresh). 버려진 읽기는 풀지 않는다 */
+    waiters: Array<() => void>;
+  }
+  const entries = new Map<string, Entry>();
   const queue = new Set<string>();
   const running = new Set<string>();
 
@@ -45,6 +61,7 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
       const id = next.value;
       queue.delete(id);
       running.add(id);
+      const startedGeneration = entries.get(id)?.generation;
       void (async () => {
         let value: number | undefined;
         try {
@@ -55,7 +72,10 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
         }
         const entry = entries.get(id);
         running.delete(id);
-        if (entry) {
+        if (entry && entry.generation !== startedGeneration) {
+          // 읽는 사이 기준이 바뀌었다. 이 값은 바뀌기 전 상태일 수 있으므로 버리고 다시 읽는다
+          queue.add(id);
+        } else if (entry) {
           const before = entry.value;
           entry.value = value;
           entry.readAt = now();
@@ -66,13 +86,37 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
               // 알림이 깨져도 읽기 차례는 이어 간다
             }
           }
+          const waiting = entry.waiters;
+          entry.waiters = [];
+          for (const resolve of waiting) resolve();
         }
         drain();
       })();
     }
   };
 
+  const invalidate = (id: string): void => {
+    const entry = entries.get(id);
+    if (!entry) return;
+    entry.generation += 1;
+    entry.value = undefined;
+    entry.readAt = undefined;
+    entry.askedAt = now();
+    if (!queue.has(id) && !running.has(id)) {
+      queue.add(id);
+      drain();
+    }
+    // 돌고 있는 읽기는 끝나면서 세대가 달라진 것을 보고 스스로 다시 예약한다
+  };
+
   return {
+    invalidate,
+    refresh(id) {
+      const entry = entries.get(id);
+      if (!entry) return Promise.resolve();
+      invalidate(id);
+      return new Promise<void>((resolve) => entry.waiters.push(resolve));
+    },
     get(id) {
       const at = now();
       for (const [key, entry] of entries) {
@@ -80,7 +124,7 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
       }
       let entry = entries.get(id);
       if (!entry) {
-        entry = { value: undefined, readAt: undefined, askedAt: at };
+        entry = { value: undefined, readAt: undefined, askedAt: at, generation: 0, waiters: [] };
         entries.set(id, entry);
       }
       entry.askedAt = at;
