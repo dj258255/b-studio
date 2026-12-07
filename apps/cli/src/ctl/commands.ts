@@ -85,6 +85,8 @@ export function summaryOf(item: DeskItem): Record<string, unknown> {
     ...(item.terminal?.inferred ? { inferred: true } : {}),
     gate: gateOf(item),
     ...(item.attention ? { attention: item.attention } : {}),
+    // 세션이 일하는 Git 브랜치(서버가 아는 때만). 서버 글이라 거른다
+    ...(item.branch && clean(item.branch) ? { branch: clean(item.branch) } : {}),
     lastActivityAt: item.lastActivityAt,
   };
 }
@@ -443,6 +445,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
   const phase = phaseOf(item);
   ctx.out(`세션   ${item.id} · ${clean(item.title) || '(제목 없음)'}`);
   ctx.out(`프로젝트 ${item.projectName} · ${item.backend ?? '-'}${item.model ? ` (${item.model})` : ''}`);
+  if (item.branch && clean(item.branch)) ctx.out(`브랜치 ${clean(item.branch)}`);
   ctx.out(`상태   ${PHASE_LABEL[phase]} · 마지막 활동 ${ago(item.lastActivityAt)}`);
   ctx.out(`게이트 ${GATE_LABEL[gateOf(item)]} · 체크포인트 ${item.gate?.checkpoints ?? 0}개`);
   if (checkpoints === undefined) ctx.out(`체크포인트 목록을 읽지 못했습니다(${'error' in detail ? detail.error : '모름'})`);

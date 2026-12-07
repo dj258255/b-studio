@@ -58,11 +58,19 @@ describe('진짜 argv(ADR-219 후속)', () => {
     try {
       const pid = child.pid!;
       let argv: string[] | null = null;
+      // 막 띄운 자식은 exec가 끝나기 전 잠깐 argv를 읽지 못할 수 있다(읽기가 던진다, #1712). 그 동안은 다시 읽고, 끝내 못 읽으면 마지막 오류로 실패한다
+      let lastError: unknown;
       for (let i = 0; i < 100; i += 1) {
-        argv = processArgv(pid);
+        try {
+          argv = processArgv(pid);
+          lastError = undefined;
+        } catch (error) {
+          lastError = error;
+        }
         if (argv?.includes('--settings')) break;
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
+      if (lastError !== undefined && !argv?.includes('--settings')) throw lastError;
       expect(argv).toEqual([process.execPath, script, '--mcp-config', mcp, '--settings', settings, 'explain --settings x']);
       // ps 한 줄은 따옴표를 잃는다: 인자들이 공백으로 이어진 한 줄
       const processes = [
