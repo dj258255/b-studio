@@ -20,7 +20,7 @@ import { sessionTerminalPresence } from './session-terminal';
 import { cleanDraftText } from './session-terminal-draft';
 import type { ActivityContext, ActivityNow, ActivitySubagent, ActivityTodos, ActivityUsage, TerminalActivityView } from './terminal-activity';
 import type { AgentCapabilities, TerminalAgentRow } from './terminal-agents';
-import { overviewSessions, sessionBackend, sessionCapabilities, sessionChangeSize, sessionGateRepeat, sessionHistory, sessionTerminalActivity, sessionTerminalAgents } from './sessions';
+import { overviewSessions, sessionBackend, sessionCapabilities, sessionBranch, sessionChangeSize, sessionGateRepeat, sessionPendingFiles, sessionHistory, sessionTerminalActivity, sessionTerminalAgents } from './sessions';
 import { listTaskPlans } from './task-plans';
 import { totalTokens } from '@/lib/usage';
 import { userLimitSetting } from './session-limits';
@@ -119,6 +119,10 @@ export interface AgentItem {
    * 새 체크포인트가 남거나 되돌려 그 체크포인트가 최신이 아니게 되면 없어진다
    */
   changeSize?: ChangeSizeView;
+  /** 세션이 일하는 Git 브랜치(#1675). 모르면 없다 */
+  branch?: string;
+  /** 마지막 체크포인트 이후 바뀐 파일 수(#1675). 모르면 없고, 0은 바뀐 것이 없다는 뜻이다 */
+  pendingFiles?: number;
 }
 
 /** `studio status`·desk가 보이는 병합 미리 재생 요약. 파일 이름은 앞 다섯 개만 싣는다(전체 수는 total) */
@@ -224,6 +228,10 @@ export interface SessionOverviewSource {
   gateRepeat?: GateRepeatView;
   /** 최근 체크포인트의 변경 크기(withDeskFacts가 붙인다, ADR-269) */
   changeSize?: ChangeSizeView;
+  /** 세션이 일하는 Git 브랜치(#1675). 모르면 없다 */
+  branch?: string;
+  /** 마지막 체크포인트 이후 바뀐 파일 수(#1675). 모르면 없고, 0은 바뀐 것이 없다는 뜻이다 */
+  pendingFiles?: number;
 }
 
 /** studio desk 사이드바의 사실을 모으는 곳. 테스트가 바꿔 끼운다 */
@@ -242,6 +250,17 @@ export interface DeskFactDeps {
   gateRepeat?: (sessionId: string) => GateRepeatView | undefined;
   /** 최근 체크포인트의 변경 크기(ADR-269). 주지 않으면 붙이지 않는다 */
   changeSize?: (sessionId: string) => ChangeSizeView | undefined;
+  /** 세션의 Git 브랜치(#1675). 주지 않거나 모르면 붙이지 않는다 */
+  branch?: (sessionId: string) => string | undefined;
+  /** 바뀐 파일 수(#1675). 주지 않거나 모르면 붙이지 않는다 */
+  pendingFiles?: (sessionId: string) => number | undefined;
+}
+
+/** 브랜치 이름은 git이 준 글이라 제어 문자·이스케이프를 거르고 길이를 자른다. 거르고 나서 비면 모름이다 */
+function cleanBranch(branch: string | undefined): string | undefined {
+  if (!branch) return undefined;
+  const clean = stripAnsi(branch).replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim();
+  return clean ? clean.slice(0, 200) : undefined;
 }
 
 /** 수집한 세션에 터미널 CLI 상태와 비용을 붙인다(#835). 모르는 값은 붙이지 않는다 */
@@ -255,6 +274,8 @@ export function withDeskFacts(sessions: readonly SessionOverviewSource[], deps: 
     const tokenLimit = deps.tokenLimit?.(source.snapshot);
     const gateRepeat = deps.gateRepeat?.(source.snapshot.id);
     const changeSize = deps.changeSize?.(source.snapshot.id);
+    const branch = cleanBranch(deps.branch?.(source.snapshot.id));
+    const pendingFiles = deps.pendingFiles?.(source.snapshot.id);
     return {
       ...source,
       ...(terminal ? { terminal } : {}),
@@ -265,6 +286,8 @@ export function withDeskFacts(sessions: readonly SessionOverviewSource[], deps: 
       ...(tokenLimit ? { tokenLimit } : {}),
       ...(gateRepeat ? { gateRepeat } : {}),
       ...(changeSize ? { changeSize } : {}),
+      ...(branch ? { branch } : {}),
+      ...(pendingFiles !== undefined ? { pendingFiles } : {}),
     };
   });
 }
@@ -312,6 +335,10 @@ interface AgentRow {
   tokenLimit?: TokenLimitView;
   gateRepeat?: GateRepeatView;
   changeSize?: ChangeSizeView;
+  /** 세션이 일하는 Git 브랜치(#1675). 모르면 없다 */
+  branch?: string;
+  /** 마지막 체크포인트 이후 바뀐 파일 수(#1675). 모르면 없고, 0은 바뀐 것이 없다는 뜻이다 */
+  pendingFiles?: number;
 }
 
 function emptyUsage(): AgentUsage {
@@ -413,7 +440,7 @@ export function buildAgentOverview(input: AgentOverviewInput): { items: AgentIte
   return { items, totals: totalsOf(items) };
 }
 
-function deskFactsOf(source: SessionOverviewSource): Pick<AgentRow, 'terminal' | 'costUsd' | 'agents' | 'capabilities' | 'live' | 'tokenLimit' | 'gateRepeat' | 'changeSize'> {
+function deskFactsOf(source: SessionOverviewSource): Pick<AgentRow, 'terminal' | 'costUsd' | 'agents' | 'capabilities' | 'live' | 'tokenLimit' | 'gateRepeat' | 'changeSize' | 'branch' | 'pendingFiles'> {
   return {
     ...(source.live ? { live: source.live } : {}),
     ...(source.terminal ? { terminal: source.terminal } : {}),
@@ -423,6 +450,8 @@ function deskFactsOf(source: SessionOverviewSource): Pick<AgentRow, 'terminal' |
     ...(source.tokenLimit ? { tokenLimit: source.tokenLimit } : {}),
     ...(source.gateRepeat ? { gateRepeat: source.gateRepeat } : {}),
     ...(source.changeSize ? { changeSize: source.changeSize } : {}),
+    ...(source.branch ? { branch: source.branch } : {}),
+    ...(source.pendingFiles !== undefined ? { pendingFiles: source.pendingFiles } : {}),
   };
 }
 
@@ -449,6 +478,8 @@ export async function listAgentOverview(user: string): Promise<{ items: AgentIte
     tokenLimit: (snapshot) => sessionTokenLimitView(snapshot),
     gateRepeat: (id) => sessionGateRepeat(id),
     changeSize: (id) => sessionChangeSize(id),
+    branch: (id) => sessionBranch(id),
+    pendingFiles: (id) => sessionPendingFiles(id),
   });
   return buildAgentOverview({ sessions, plans: listTaskPlans(user), fleets: listFleets(user) });
 }
@@ -536,6 +567,8 @@ function evaluate(row: AgentRow, now: number): AgentItem {
     ...(row.tokenLimit ? { tokenLimit: row.tokenLimit } : {}),
     ...(row.gateRepeat ? { gateRepeat: row.gateRepeat } : {}),
     ...(row.changeSize ? { changeSize: row.changeSize } : {}),
+    ...(row.branch ? { branch: row.branch } : {}),
+    ...(row.pendingFiles !== undefined ? { pendingFiles: row.pendingFiles } : {}),
   };
 }
 

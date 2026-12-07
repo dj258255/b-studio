@@ -3,7 +3,7 @@
  * 고른 세션이 든 스페이스 아래에만 그 세션들을 한 줄씩 짧게 편다. 세션의 자세한 내용(지금 하는 일, 서브에이전트, 게이트, 토큰)은 스페이스 화면의 카드에 있다
  */
 import { agentLine } from './agent-line';
-import { fit, fitAnsi, stringWidth } from './screen';
+import { cleanText, fit, fitAnsi, stringWidth } from './screen';
 import { fg, RESET, DEFAULT_THEME, type ColorToken, type Theme } from './theme';
 import type { DeskAgent, DeskItem, DeskUsage } from './types';
 import { statusColor, statusMark } from './widgets';
@@ -457,6 +457,8 @@ export function sidebarRows(
       // 고른 서브에이전트 줄이 지금 보이면 그 줄이 고른 줄이다(세션 줄은 고른 줄이 아니다)
       const picked = index === selected && side.agent !== undefined && shown?.agents.some((agent) => agent.id === side.agent) ? side.agent : undefined;
       rows.push({ text: spreadPlain(line, marks, marksWidth, width), selected: index === selected && picked === undefined, item: index });
+      const facts = branchLine(item, width, theme);
+      if (facts) rows.push({ text: facts, selected: false, item: index });
       if (!shown) continue;
       const summary = [shown.more > 0 ? `외 ${shown.more}개` : '', shown.finished > 0 ? `끝남 ${shown.finished}` : ''].filter(Boolean).join(' · ');
       shown.agents.forEach((agent, at) => {
@@ -468,6 +470,26 @@ export function sidebarRows(
   }
   rows.push(folder);
   return rows;
+}
+
+/**
+ * 세션 줄 아래의 브랜치·바뀐 파일 줄(#1675). 모르는 것은 적지 않고, 둘 다 모르면 줄이 없다.
+ * 좁으면 개수(짧고 바뀌는 값)를 온전히 남기고 브랜치를 …로 줄인다
+ */
+function branchLine(item: DeskItem, width: number, theme: Theme): string | undefined {
+  const branch = cleanText(item.branch).replace(/\s+/g, ' ').trim();
+  const count = typeof item.pendingFiles === 'number' && Number.isSafeInteger(item.pendingFiles) && item.pendingFiles >= 0 ? item.pendingFiles : undefined;
+  if (!branch && count === undefined) return undefined;
+  const muted = fg(theme, 'muted');
+  const lead = '     ';
+  const countText = count === undefined ? '' : count === 0 ? '변경 없음' : `파일 ${count}`;
+  const countColor = count ? fg(theme, 'text') : muted;
+  const glue = branch && countText ? ' · ' : '';
+  const room = width - stringWidth(lead) - stringWidth(glue) - stringWidth(countText);
+  // 브랜치가 들어갈 자리가 두 칸도 없으면 개수만 남긴다
+  const shown = branch && room >= 2 ? ellipsize(`⎇ ${branch}`, room) : '';
+  const parts = [shown ? `${muted}${shown}${RESET}` : '', shown && countText ? `${muted} · ${RESET}` : '', countText ? `${countColor}${countText}${RESET}` : ''].join('');
+  return parts ? fitAnsi(`${lead}${parts}`, width) : undefined;
 }
 
 /** 넘치면 …로 줄인다 */
