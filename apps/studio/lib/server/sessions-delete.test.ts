@@ -51,12 +51,26 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
   return { ...actual, providerFromEnv: () => ({ name: 'fake', isolation: undefined, create: async () => sandbox }) };
 });
 
+// 화면 꼬리 파일 지우기는 실제 코드를 부르되 무엇을 지우자고 했는지 기록한다(세션 폴더를 통째로 지우기 전에 부르는지 본다)
+const removed = vi.hoisted(() => ({ files: [] as string[] }));
+vi.mock('./session-terminal-scrollback', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./session-terminal-scrollback')>();
+  return {
+    ...actual,
+    removeScrollbackFile: async (file: string) => {
+      removed.files.push(file);
+      await actual.removeScrollbackFile(file);
+    },
+  };
+});
+
 // 프로젝트 탐색만 임시 폴더의 studio.yaml로 바꾼다(작업 복사본·체크포인트·기동 흐름은 실제 코드가 돈다)
 vi.mock('./projects', () => ({
   findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
 }));
 
 import { createSession, deleteSession, getSnapshot, stopSession } from './sessions';
+import { terminalScrollbackFile } from './session-terminal-scrollback';
 
 let root: string;
 const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR };
@@ -138,5 +152,24 @@ describe('세션 기록 지우기', () => {
     // 사용자의 실제 폴더와 그 안의 파일은 그대로 남아 있다
     expect(await exists(created.workDir)).toBe(true);
     expect(await readFile(path.join(created.workDir, 'studio.yaml'), 'utf8')).toContain('name: localproj');
+  });
+
+  it('세션을 지우면 화면 꼬리 파일(가린 화면 글)도 지운다. 그 세션 상태 폴더의 파일만 지우자고 한다', async () => {
+    const projectDir = path.join(root, 'scroll-project');
+    await makeProject(projectDir, 'scrollproj');
+    fake.root = projectDir;
+
+    const created = await createSession('scrollproj', 'kim', 'local');
+    const file = terminalScrollbackFile(created.stateDir!);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, '남은 화면 글\n');
+    removed.files.length = 0;
+
+    await stopSession(created.id);
+    await deleteSession(created.id);
+
+    expect(removed.files).toEqual([file]);
+    expect(await exists(file)).toBe(false);
+    expect(await exists(created.workDir)).toBe(true);
   });
 });

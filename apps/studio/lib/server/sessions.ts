@@ -71,6 +71,7 @@ import { claudeCodeAsk } from './claude-code-ask';
 import { modelFamily } from './model-family';
 import { hasWatch, liveWatchViolation, verifyWatch } from './session-terminal-watch';
 import { settleDraftStops } from './session-terminal-draft';
+import { removeScrollbackFile, settleScrollbackStops, terminalScrollbackFile } from './session-terminal-scrollback';
 import { disposeSessionTerminal, interruptSessionTerminal, noteSessionTerminalCli, removeTerminalLeftovers, reviewFixBlockReason, sessionTerminalCliAlive, sessionTerminalInputState, sessionTerminalMode, startupCheckAnswer, terminalPause, warnSessionTerminal, writeSessionTerminal, type TerminalPause } from './session-terminal';
 import { terminalPasteText } from '../terminal';
 import { closeSessionGateway, ensureSessionGateway, type TerminalGatewayHandlers } from './terminal-gateway';
@@ -1175,6 +1176,9 @@ export async function deleteSession(id: string): Promise<void> {
   await forgetFolderTrust(snapshot, home);
   // 닫는 중인 터미널의 쓰다 만 글 저장이 끝난 뒤에 지운다(늦게 끝난 쓰기가 지운 폴더를 되살리거나 지우기와 겹치지 않게, ADR-237)
   await settleDraftStops();
+  // 화면 꼬리 파일(가린 화면 글)도 먼저 지운다. 폴더를 통째로 지우는 것이 거절돼도 남지 않게. 일반 파일일 때만 지운다
+  await settleScrollbackStops();
+  await removeScrollbackFile(terminalScrollbackFile(stateDirOf(snapshot)));
   // 내 폴더 세션이어도 사용자 폴더는 지우지 않는다: 세션 폴더(상태 폴더)만 지운다. Rust가 지우기 직전에 다시 확인한다
   await removeSessionHome(root, home, snapshot);
 }
@@ -5816,6 +5820,8 @@ export function sessionTerminalTarget(id: string): {
   accountDir: () => Promise<string | undefined>;
   model?: string;
   draftFile?: string;
+  /** 화면 꼬리를 가려 저장·재생할 설정(ADR-303) */
+  scrollback: { file: string; redact: (text: string) => string };
   selfAgent?: () => Promise<{ profile: Record<string, unknown>; apiKey?: string }>;
   /** 컨테이너 방식 API 모드: 모델 키 없이 서버 프록시 주소와 세션 토큰을 건넨다(ADR-247) */
   selfAgentProxy?: () => Promise<AgentSelfProxy>;
@@ -5876,6 +5882,8 @@ export function sessionTerminalTarget(id: string): {
     ...(selfAgentTerminal(session) ? (sessionTerminalMode() === 'host' ? { selfAgent: () => selfAgentModel(session) } : { selfAgentProxy: () => selfAgentProxyModel(id, session) }) : {}),
     // 입력창에 쓰다 만 글을 저장·복원한다(ADR-237). 입력창 모양을 확인한 claude만. 자체 CLI·codex는 모양을 확인하지 못해 읽지 않는다
     ...(terminalCliKind(session) === 'claude' && !selfAgentTerminal(session) ? { draftFile: terminalDraftFile(session) } : {}),
+    // 화면 꼬리를 가려 세션 상태 폴더에 남긴다(ADR-303). 가림은 활동 기록과 같은 수단(세션 샌드박스가 아는 비밀 값 + 모양으로 아는 자격 증명)
+    scrollback: { file: terminalScrollbackFile(stateDirOf(session.snapshot)), redact: activityRedactor(session) },
   };
 }
 
