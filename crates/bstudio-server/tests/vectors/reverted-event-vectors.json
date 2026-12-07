@@ -1,0 +1,20 @@
+{
+ "cases": [
+  {
+   "name": "restart",
+   "event": "{\"type\":\"reverted\",\"runId\":\"<runId>\",\"files\":[\"api/src/Order.java\"],\"patch\":\"diff --git a/api/src/Order.java b/api/src/Order.java\\nindex c292ea6..64de29d 100644\\n--- a/api/src/Order.java\\n+++ b/api/src/Order.java\\n@@ -1 +1 @@\\n-class Order {}\\n+class Order { String memo; }\\n\",\"restarted\":[{\"service\":\"api\",\"ready\":true}],\"databases\":[],\"sync\":{\"elapsedMs\":0},\"backup\":{\"id\":\"<id>\",\"files\":[\"api/src/Order.java\"],\"createdAt\":\"<createdAt>\"}}"
+  },
+  {
+   "name": "restart_cancelled",
+   "event": "{\"type\":\"reverted\",\"runId\":\"<runId>\",\"cancelled\":true,\"files\":[\"api/src/Order.java\"],\"patch\":\"diff --git a/api/src/Order.java b/api/src/Order.java\\nindex c292ea6..64de29d 100644\\n--- a/api/src/Order.java\\n+++ b/api/src/Order.java\\n@@ -1 +1 @@\\n-class Order {}\\n+class Order { String memo; }\\n\",\"restarted\":[{\"service\":\"api\",\"ready\":true}],\"databases\":[],\"sync\":{\"elapsedMs\":0},\"backup\":{\"id\":\"<id>\",\"files\":[\"api/src/Order.java\"],\"createdAt\":\"<createdAt>\"}}"
+  },
+  {
+   "name": "host_only",
+   "event": "{\"type\":\"reverted\",\"runId\":\"<runId>\",\"files\":[\"api/src/Order.java\"],\"patch\":\"diff --git a/api/src/Order.java b/api/src/Order.java\\nindex c292ea6..64de29d 100644\\n--- a/api/src/Order.java\\n+++ b/api/src/Order.java\\n@@ -1 +1 @@\\n-class Order {}\\n+class Order { String memo; }\\n\",\"restarted\":[],\"databases\":[],\"backup\":{\"id\":\"<id>\",\"files\":[\"api/src/Order.java\"],\"createdAt\":\"<createdAt>\"}}"
+  },
+  {
+   "name": "restart_unsettled_no_backup",
+   "event": "{\"type\":\"reverted\",\"runId\":\"<runId>\",\"cancelled\":true,\"files\":[],\"patch\":\"\",\"restarted\":[{\"service\":\"api\",\"ready\":true}],\"databases\":[],\"sync\":{\"elapsedMs\":0}}"
+  }
+ ]
+}
