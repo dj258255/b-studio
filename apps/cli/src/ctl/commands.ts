@@ -82,6 +82,7 @@ export function summaryOf(item: DeskItem): Record<string, unknown> {
     phase,
     ...(item.terminal ? { cli: item.terminal.cli } : {}),
     ...(item.terminal?.waiting ? { waiting: item.terminal.waiting } : {}),
+    ...(item.terminal?.inferred ? { inferred: true } : {}),
     gate: gateOf(item),
     ...(item.attention ? { attention: item.attention } : {}),
     lastActivityAt: item.lastActivityAt,
@@ -286,6 +287,8 @@ export interface WaitResult {
   reason: string;
   item?: DeskItem;
   waitedMs: number;
+  /** 끝난 것이 아니라 사람이 끊은 듯하다는 추정으로 끝났다(ADR-304). --json의 inferred와 같다 */
+  inferred?: true;
 }
 
 /**
@@ -337,13 +340,13 @@ export async function waitFor(ctx: Ctx, ref: string, target: WaitTarget, timeout
         settleKey = '';
         return;
       }
-      if (!verdict.settle) return finish({ code: verdict.code, reason: verdict.reason, item });
+      if (!verdict.settle) return finish({ code: verdict.code, reason: verdict.reason, item, ...(verdict.inferred ? { inferred: true as const } : {}) });
       // 쉬는 상태는 잠깐 그대로일 때만 확정한다(게이트가 막 시작하거나 다음 작업이 막 시작하는 사이를 건너뛰지 않게)
       const key = `${phaseOf(item)}:${gateOf(item)}:${verdict.code}`;
       if (key === settleKey) return;
       clearTimeout(settleTimer);
       settleKey = key;
-      settleTimer = setTimeout(() => finish({ code: verdict.code, reason: verdict.reason, item: last ?? item }), ctx.timing.settleMs);
+      settleTimer = setTimeout(() => finish({ code: verdict.code, reason: verdict.reason, item: last ?? item, ...(verdict.inferred ? { inferred: true as const } : {}) }), ctx.timing.settleMs);
     };
     onItems([first]);
     watchSessions(ctx.client, onItems, controller.signal, ctx.timing.watch).catch((error: unknown) => {
@@ -363,7 +366,7 @@ export async function wait(ctx: Ctx, ref: string, target: WaitTarget, timeoutSec
   const phase = item ? phaseOf(item) : undefined;
   const gate = item ? gateOf(item) : undefined;
   if (ctx.json) {
-    emitJson(ctx, { ok: result.code === EXIT.ok, code: result.code, reason: result.reason, session: item?.id ?? ref, ...(phase ? { phase } : {}), ...(gate ? { gate } : {}), waitedMs: result.waitedMs });
+    emitJson(ctx, { ok: result.code === EXIT.ok, code: result.code, reason: result.reason, session: item?.id ?? ref, ...(phase ? { phase } : {}), ...(gate ? { gate } : {}), ...(result.inferred ? { inferred: true } : {}), waitedMs: result.waitedMs });
   } else {
     ctx.out(`${result.reason}${phase ? ` · ${PHASE_LABEL[phase]}` : ''}${gate && gate !== 'none' ? ` · 게이트 ${GATE_LABEL[gate]}` : ''}`);
   }

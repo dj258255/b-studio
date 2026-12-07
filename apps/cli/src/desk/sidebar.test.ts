@@ -19,6 +19,16 @@ describe('사이드바 상태', () => {
     expect(agentStatus({ ...base, state: 'done' })).toEqual({ label: '끝남', tone: 'ok' });
   });
 
+  it('사람이 끊은 듯한 추정은 작업 중이 아니라 흐린 "끊긴 듯함(추정)"이고 급한 순에서 작업 중보다 앞서지 않는다(ADR-304)', () => {
+    const inferred: DeskItem = { ...base, state: 'working', terminal: { cli: 'up', inferred: 'interrupted' } };
+    expect(agentStatus(inferred)).toEqual({ label: '끊긴 듯함(추정)', tone: 'muted' });
+    expect(urgencyRank(inferred, false)).toBe(0);
+    // 사람을 기다리는 창이 이긴다
+    expect(agentStatus({ ...inferred, terminal: { cli: 'up', waiting: 'permission', inferred: 'interrupted' } }).label).toBe('권한 대기');
+    // 작업 중이 아닌 세션에는 걸리지 않는다
+    expect(agentStatus({ ...inferred, state: 'idle' }).label).toBe('CLI 대기');
+  });
+
   it('기다리는 종류마다 다른 글과 색: 권한은 노랑, 답은 보라, 입력 필요는 청록. 쉬며 기다리면 CLI 대기(#921)', () => {
     expect(agentStatus({ ...base, terminal: { cli: 'up', waiting: 'question' } })).toEqual({ label: '답 기다림', tone: 'warn', color: 'purple' });
     expect(agentStatus({ ...base, terminal: { cli: 'up', waiting: 'input' } })).toEqual({ label: '입력 필요', tone: 'warn', color: 'teal' });

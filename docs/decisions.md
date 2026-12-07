@@ -16822,7 +16822,7 @@ Node의 `abandonTerminalRun`·`settleTerminalRun`·`finishTerminalClose`·`detac
 
 ## ADR-303 터미널 화면의 글 꼬리를 가려서 세션 상태 폴더에 남기고 다시 띄운 터미널은 그 꼬리를 구분 줄과 함께 재생 맨 앞에 되돌려 준다
 
-상태: 채택(#1669, 추적 [#1667](https://github.com/dj258255/b-studio/issues/1667)). **임시 번호**(병합 순서로 맞춘다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸고 실제 Claude Code 세션으로는 돌리지 않았다)
+상태: 채택(#1669, 추적 [#1667](https://github.com/dj258255/b-studio/issues/1667)). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸고 실제 Claude Code 세션으로는 돌리지 않았다)
 관련: ADR-237(쓰다 만 글의 저장 파일: 같은 폴더·같은 링크 규칙), ADR-232(활동 기록의 가림), ADR-173(이 컴퓨터 방식 터미널), 트러블슈팅 580~581
 
 ### 맥락
@@ -16849,3 +16849,33 @@ Node의 `abandonTerminalRun`·`settleTerminalRun`·`finishTerminalClose`·`detac
 - 구분 줄은 이어진 기록마다 하나씩 쌓이고 256KiB 꼬리에서 앞부터 밀려난다.
 - 컨테이너 방식·다른 CLI(codex·api·Command Code·OpenCode·Gemini)·desk 화면에서는 확인하지 않았다(같은 터미널 코드를 거치므로 타입 검사와 가짜 터미널 시험만 간접으로 닿는다).
 - 폴더 `.git/b-studio/terminal-scrollback`은 0700으로 만들지만 앞서 있던 `.git/b-studio`는 권한을 바꾸지 않는다(경로 chmod를 하지 않는다).
+
+## ADR-304 사람이 끊은 턴은 끊는 키 뒤 1초 안에 훅이 하나도 없을 때만 끊긴 듯함(추정)으로 표시하고 실행은 닫지 않으며 wait는 추정으로 done·gate를 성공시키지 않는다
+
+상태: 채택(#1668, 추적 [#1667](https://github.com/dj258255/b-studio/issues/1667)). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(실제 세션으로 돌리지 않았다)
+관련: ADR-170(터미널의 요청을 훅으로 잡음), ADR-214(StopFailure로 오류 턴 닫기), ADR-239(정체 재촉), 트러블슈팅 584·585
+
+### 맥락
+Claude Code 훅 문서의 Stop 절은 "Runs when the main Claude Code agent has finished responding. Does not run if the stoppage occurred due to a user interrupt. API errors fire StopFailure instead"(https://code.claude.com/docs/en/hooks.md, 2026-12-07에 읽음)라고 쓴다. 사람이 desk나 `studio keys`로 Esc·Ctrl-C를 보내 턴을 끊으면 Stop도 StopFailure도 오지 않아, 실행이 열린 채 "작업 중"으로 남았다. 상태는 정체 알림(기본 120초)이 날 때까지 바뀌지 않았고, desk의 급한 순(`j`)·휴대폰·`studio wait`가 틀린 상태를 봤다. 같은 문제를 tty7이 "끊는 키 뒤 1초 안에 훅이 없으면 끝남으로 보고 추정 표시를 남기고, 다음 진짜 훅이 지운다"로 푼다.
+
+### 결정
+1. **추정이다, 사실이 아니다.** 스냅샷에 `terminalInferred: { kind: 'interrupted', at }`, 이벤트 `terminal_inferred`, `/api/agents`의 `terminal.inferred: 'interrupted'`로 따로 싣는다. 사람을 기다리는 표시(`terminalAttention`)를 재사용하지 않는다(그건 "사람이 답해야 한다"는 뜻이라 desk가 권한 창처럼 급하게 올린다).
+2. **걸 조건은 모두 맞을 때만이다.** (a) 사람이 보낸 입력이다: 터미널 입력 라우트(`POST …/terminal`의 `input`, desk·`studio keys`가 닿는 길)에서만 부른다. 서버가 스스로 보내는 Esc(`interruptSessionTerminal`: 화면의 취소·한도 중단)와 정체 재촉·작업 카드 레인의 쓰기는 이 길을 거치지 않는다. (b) 입력이 끊는 키다: `\x1b` 하나 또는 `\x03`. 붙여넣기 표지 안의 글은 키가 아니다. (c) 이 세션의 터미널이 지원 CLI(claude)이고 CLI가 떠 있다. (d) 그 시점에 열린 터미널 실행이 있고 검사(게이트)가 도는 중이 아니다. (e) 사람의 답을 기다리는 창(권한·되묻기·입력 필요)이 열려 있지 않고 입력창 신호(`cliAtInput`)도 없다: 그 상태의 Esc는 창을 닫는 키이거나 턴을 끊는 키가 아니고, 창이 남아 있을 수 있어 "끊김"으로 보면 다음 Enter가 승인을 누를 수 있다. (f) 1초(정착 대기) 안에 그 세션에 **훅**이 하나도 오지 않았고 그때도 같은 실행이 열려 있다. 텔레메트리는 훅이 아니다(모아서 늦게 와서 끊기 앞 요청의 것일 수 있다).
+3. **지운다.** 다음 훅(어떤 종류든)이 오면, 실행이 닫히면(`finishTerminalClose`), 세션이 멈추면(`clear_terminal_attention` 단계) 지운다. 에이전트 목록에는 열린 실행(`running`)과 떠 있는 CLI와 사람의 창 없음일 때만 싣는다(닫힌 실행에 남은 표시를 내보내지 않는 두 번째 방어선).
+4. **표시와 기다리기에만 쓴다.** 실행을 닫지 않고, 게이트를 돌리지 않고, 되돌리지 않고, 체크포인트를 만들지 않는다. 실행은 열린 채이고 다음 요청의 Stop 훅에서 게이트가 평소처럼 돈다(시험이 확인한다).
+5. **표시.** 새 단계 `interrupted`, 글 "끊긴 듯함(추정)"(`PHASE_LABEL`). 사람을 기다리는 창·오류·끝남이 추정보다 앞서고 작업 중(`state: working`)인 세션에만 걸린다. desk는 흐린 글(`muted`)로 보이고 급한 정도는 쉼과 같다(작업 중보다 낮다 — 사람이 직접 끊었으니 알림거리가 아니다). 휴대폰은 "요청이 끝났습니다" 알림을 만들지 않는다(끝난 것이 아니다). `studio ls --json`·`status --json`에 `inferred: true`.
+6. **`studio wait`.** 추정은 끝났다는 증거가 아니다: `--for done`·`gate`·`permission`은 추정으로 성공하지 않고 계속 기다린다(시간 초과는 3). `--for idle`·`any`·`input`은 "CLI가 사람의 입력을 받을 수 있다"는 추정으로, 잠깐(settle) 그대로일 때 0으로 끝내되 `--json`에 `inferred: true`를 싣고 글에 "끊긴 듯합니다(추정 …)"를 쓴다. 게이트가 검증 중이면 기다린다.
+
+### 점검(AGENTS.md 「게이트와 판정을 고칠 때」)
+- 확인하는 쪽과 쓰는 쪽: 입력 라우트가 쓴 바이트를 그대로 판정에 쓴다(쓰기 뒤에, 쓰지 못했으면 판정하지 않는다). 붙여넣기 표지는 CLI가 해석하는 규칙대로 건너뛴다.
+- 읽는 대상과 내보내는 대상: 추정은 실행 id를 잡고, 정착 뒤 같은 실행이 아직 열려 있을 때만 건다.
+- 하나라도 맞으면 통과: 여기서 "통과"는 없다 — 추정은 어떤 게이트도 열지 않는다(`wait`의 done·gate도 열지 않는다).
+- 남은 상태: 표시는 훅·닫기·정지가 지우고, 새 실행이 열려도(훅이 연다) 지워진다. 타이머는 세션당 하나이고 재입력·훅·닫기·정지에서 거둔다.
+- 조용히 건너뛰는 자리: 건너뛰면 지금까지와 같다(작업 중으로 남음)는 쪽으로만 틀린다. 아래 한계에 적었다.
+
+### 남은 한계
+- 정착 대기 안에 훅이 오면(끊긴 도구의 PostToolUse가 늦게 오는 경우 등) 걸지 않는다. 끊김을 놓치면 예전처럼 정체 알림까지 작업 중으로 남는다.
+- 거짓 양성: 끊는 키가 아니었는데(예: Claude가 이미 쉬는데 입력창이 아직 입력 대기 알림 전이고 Esc를 누름) 걸릴 수 있다. 표시는 추정이라 말하고 다음 훅이 지운다.
+- 끊은 뒤 60초쯤 지나 오는 입력 대기 알림(`idle_prompt`)도 훅이라 표시를 지우고, 그러면 상태는 정체 알림 전까지 다시 작업 중으로 보인다(훅이 곧 증거라는 규칙을 지켰다).
+- 입력 라우트를 거치지 않고 터미널에 직접(다른 터미널 창에서) 끊는 키를 보내면 알 수 없다. 다른 CLI(codex·gemini·command code·opencode)는 걸지 않는다.
+- 실제 Claude Code로 끊고 Stop 훅이 오지 않는 것은 문서로만 확인했고 이 변경에서 실제 세션으로 재지 않았다(시험은 가짜 훅으로 돌렸다).

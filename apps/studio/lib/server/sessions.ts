@@ -143,6 +143,7 @@ import {
 import { changeSizeNotice, changeSizeView, measureChangeSize, type ChangeSizeView } from './session-change-size';
 import { exhaustReasonSuffix } from './session-gate-exhaust-reason';
 import { gateRepeatNotice, gateRepeatView, stepGateRepeat, type GateRepeatState, type GateRepeatView } from './session-gate-repeat';
+import { isInterruptInput } from './session-terminal-interrupt';
 import { decideSilence, decideStall, decideUsage, EARLY_USAGE_MS, LATE_USAGE_MS, stallIntervalMs } from './session-terminal-usage';
 import { beginTerminalClose, cliEnded, retryRoute, runTerminalClose, terminalRunClosed, terminalRunOpen, turnFailed, violationRoute, type CloseActions } from './session-terminal-close';
 import { activityLog, activityView, cleanModelName, clearActivityLog, newTerminalActivity, noteActivityHook, noteActivityPing, noteCliEnded, noteStatusline, noteToolDenied, noteToolUse, noteTurnEnded, noteTurnStarted, notificationMessage, permissionMessage, type ActivityLogView, type TerminalActivity, type TerminalActivityView } from './terminal-activity';
@@ -377,6 +378,10 @@ interface Session {
   usageTimer?: NodeJS.Timeout;
   /** 터미널 실행의 정체를 보는 타이머(#B5). 열린 터미널 실행이 있을 때만 돌고, 실행이 닫히거나 세션이 멈추면 지운다 */
   terminalStallTimer?: NodeJS.Timeout;
+  /** 이 세션에 훅(텔레메트리는 아님)이 온 수. 사람이 끊는 키를 보낸 뒤 1초 동안 훅이 하나도 없었는지 견준다(ADR-304) */
+  terminalHookSeq?: number;
+  /** 끊는 키 뒤의 정착 대기 타이머(ADR-304). 훅이 오거나 실행이 닫히거나 세션이 멈추면 지운다 */
+  terminalInferTimer?: NodeJS.Timeout;
   /** 에이전트 도구를 거치지 않은 파일 변경(서비스 안에서 명령이 만든 파일 등)을 코드 화면에 알린다 */
   fileWatcher?: FileWatcher;
   /** 내 폴더에서 새로 만든 폴더를 서비스 컨테이너 안에서 옮겼다 되돌린 시각. 그 이동이 다시 변경 알림으로 오는 것을 거른다 */
@@ -1086,7 +1091,10 @@ export async function stopSession(id: string): Promise<SessionSnapshot> {
       session.pendingViolation = undefined;
     },
     // 멈춘 세션에는 사람을 기다리는 터미널도 없다(B7)
-    clear_terminal_attention: () => clearTerminalAttention(session),
+    clear_terminal_attention: () => {
+      clearTerminalAttention(session);
+      clearTerminalInferred(session);
+    },
     // 터미널에서 연 실행은 기다리는 러너가 없다. 여기서 닫아 두지 않으면 세션에 걸린 채 남는다(끝났다는 알림은 내지 않는다 — 멈춘 세션의 실행은 기록을 읽을 때 중단으로 본다)
     settle_terminal_run: async () => {
       const terminalRun = openTerminalRun(session);
@@ -6542,10 +6550,67 @@ function closeHumanPrompt(id: string, { settled = false }: { settled?: boolean }
   run.terminal.humanPromptAt = undefined;
 }
 
-function noteTerminalBusy(id: string): void {
+function noteTerminalBusy(id: string, { hook = true }: { hook?: boolean } = {}): void {
   const session = store.sessions.get(id);
   const run = session ? openTerminalRun(session) : undefined;
   if (run) run.terminal.cliAtInput = false;
+  // 훅이 왔다: CLI가 움직인다는 증거라서 끊겼다는 추정을 거둔다. 텔레메트리는 모아서 늦게 오므로 끊기 앞의 것이 닿을 수 있어 증거로 세지 않는다(ADR-304)
+  if (session && hook) noteTerminalHookEvent(session);
+}
+
+/** 끊는 키 뒤 훅이 없어야 하는 정착 대기(ms). tty7과 같은 1초 */
+const TERMINAL_INTERRUPT_SETTLE_MS = 1_000;
+
+/** 훅이 왔다: 세는 값을 올리고, 기다리던 추정을 취소하고, 이미 건 추정을 지운다(어떤 훅이든, ADR-304) */
+function noteTerminalHookEvent(session: Session): void {
+  session.terminalHookSeq = (session.terminalHookSeq ?? 0) + 1;
+  clearTerminalInferred(session);
+}
+
+/** 끊긴 듯함(추정)을 걸어도 되는 실행인가. 사람의 창·입력창 신호·검사 중이면 아니다(그 상태의 Esc는 턴을 끊는 키가 아니거나 창을 닫는 키다) */
+function interruptInferable(session: Session, run: ActiveRun & { terminal: TerminalRunState }): boolean {
+  if (run.terminal.checking || run.terminal.cliAtInput || run.terminal.humanPromptAt !== undefined) return false;
+  const attention = session.snapshot.terminalAttention;
+  if (attention !== undefined && attention.kind !== 'idle_prompt') return false;
+  return terminalCliKind(session) === 'claude' && sessionTerminalCliAlive(session.snapshot.id);
+}
+
+/**
+ * 사람이 터미널에 입력을 보냈다(터미널 입력 라우트, desk·studio keys가 닿는 길). 끊는 키(Esc·Ctrl-C)이고 열린 실행이 있으면
+ * 1초 안에 훅이 오는지 본다. 오지 않으면 `terminalInferred`를 건다(ADR-304). Claude Code는 사용자 중단으로 멈추면 Stop을 부르지 않는다.
+ * 실행을 닫거나 게이트를 돌리거나 되돌리거나 체크포인트를 만들지 않는다: 표시와 기다리기에만 쓴다. 다음 요청의 Stop 훅에서 게이트는 평소처럼 돈다.
+ * 서버가 스스로 보내는 끊기(취소·한도 중단)는 이 길을 거치지 않고 실행을 닫는 쪽이 상태를 정리한다
+ */
+export function noteHumanTerminalInput(id: string, data: string): void {
+  if (!isInterruptInput(data)) return;
+  const session = store.sessions.get(id);
+  const run = session ? openTerminalRun(session) : undefined;
+  if (!session || !run || !interruptInferable(session, run)) return;
+  // 앞 끊기의 기다림이 남아 있으면 이 키를 기준으로 다시 센다
+  clearTimeout(session.terminalInferTimer);
+  const baseline = session.terminalHookSeq ?? 0;
+  const runId = run.id;
+  const timer = setTimeout(() => {
+    if (session.terminalInferTimer === timer) session.terminalInferTimer = undefined;
+    if ((session.terminalHookSeq ?? 0) !== baseline) return;
+    const open = openTerminalRun(session);
+    if (!open || open.id !== runId || !interruptInferable(session, open)) return;
+    if (session.snapshot.terminalInferred) return;
+    const at = new Date().toISOString();
+    session.snapshot.terminalInferred = { kind: 'interrupted', at };
+    emit(session, { type: 'terminal_inferred', kind: 'interrupted', at });
+  }, TERMINAL_INTERRUPT_SETTLE_MS);
+  timer.unref?.();
+  session.terminalInferTimer = timer;
+}
+
+/** 끊긴 듯함(추정)을 지우고 기다리던 정착 타이머도 거둔다. 없으면 아무 일도 하지 않는다 */
+function clearTerminalInferred(session: Session): void {
+  clearTimeout(session.terminalInferTimer);
+  session.terminalInferTimer = undefined;
+  if (!session.snapshot.terminalInferred) return;
+  session.snapshot.terminalInferred = undefined;
+  emit(session, { type: 'terminal_inferred', at: new Date().toISOString() });
 }
 
 /**
@@ -7149,6 +7214,8 @@ async function settleTerminalRun(
  * 끊는다고 CLI에 Esc를 보내거나 점유 단계를 `취소 중`으로 바꾸지 않는다(그 둘은 화면의 취소와 한도 중단이 직접 한다)
  */
 async function finishTerminalClose(session: Session, run: ActiveRun & { terminal: TerminalRunState }, actions: CloseActions): Promise<void> {
+  // 닫힌 실행에 "끊긴 듯함(추정)"이 남지 않게 한다(ADR-304)
+  clearTerminalInferred(session);
   if (!run.cancel.signal.aborted) run.cancel.abort(new DOMException('요청을 닫았습니다', 'AbortError'));
   await runTerminalClose(session.life, run.ticket, actions, (error, step) => console.error(`[b-studio] 터미널 실행을 닫는 단계(${step})가 실패했습니다`, error));
 }
@@ -8975,7 +9042,7 @@ function terminalGatewayHandlers(id: string): TerminalGatewayHandlers {
       noteStatusline((terminalSession(id).terminalActivity ??= newTerminalActivity()), input);
     },
     telemetry: async (body) => {
-      noteTerminalBusy(id);
+      noteTerminalBusy(id, { hook: false });
       await terminalTelemetry(id, body);
     },
     conversation: (conversation) => noteTerminalConversation(id, conversation),

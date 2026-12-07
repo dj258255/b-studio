@@ -25,6 +25,32 @@ describe('phaseOf', () => {
   });
 });
 
+describe('judgeWait: 사람이 끊은 듯한 추정 상태(ADR-304)', () => {
+  const interrupted = (partial: Partial<DeskItem> = {}) => item({ state: 'working', terminal: { cli: 'up', inferred: 'interrupted' }, ...partial });
+
+  it('추정은 끝남의 증거가 아니다: done·gate·permission 기다림은 추정으로 성공하지 않고 계속 기다린다', () => {
+    expect(phaseOf(interrupted())).toBe('interrupted');
+    for (const target of ['done', 'gate', 'permission'] as const) expect(judgeWait(interrupted(), target), target).toBeUndefined();
+    // 게이트 판정이 없어도(통과 기록이 앞 실행 것이어도) 추정이 0을 만들지 않는다
+    expect(judgeWait(interrupted({ gate: { state: 'passed', checkpoints: 1 } }), 'done')).toBeUndefined();
+    expect(judgeWait(interrupted({ gate: { state: 'passed', checkpoints: 1 } }), 'gate')).toBeUndefined();
+  });
+
+  it('idle·any·input 기다림은 추정으로 끝내되 inferred를 싣고 settle로 잠깐 그대로일 때만 확정한다', () => {
+    for (const target of ['idle', 'any', 'input'] as const) {
+      expect(judgeWait(interrupted(), target), target).toMatchObject({ code: EXIT.ok, inferred: true, settle: true });
+    }
+    // 게이트가 도는 중이면 기다린다
+    expect(judgeWait(interrupted({ gate: { state: 'verifying', checkpoints: 1 } }), 'idle')).toBeUndefined();
+  });
+
+  it('진짜 쉼·끝남·권한은 inferred 없이 판정한다', () => {
+    expect(judgeWait(item({ gate: { state: 'passed', checkpoints: 1 } }), 'idle')?.inferred).toBeUndefined();
+    expect(judgeWait(item({ state: 'stopped' }), 'done')?.inferred).toBeUndefined();
+    expect(judgeWait(item({ state: 'working', terminal: { cli: 'up', waiting: 'permission', inferred: 'interrupted' } }), 'idle')?.code).toBe(EXIT.permission);
+  });
+});
+
 describe('judgeWait: 종료 코드', () => {
   const gate = (state: 'verifying' | 'passed' | 'failed' | 'none') => ({ gate: { state, checkpoints: 1 } });
   const cases: Array<[string, Partial<DeskItem>, WaitTarget, number | undefined]> = [
