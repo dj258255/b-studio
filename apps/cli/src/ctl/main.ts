@@ -6,6 +6,7 @@
 import { parseArgs } from 'node:util';
 import { connectStudio, CtlError, type ConnectOptions } from './connect';
 import { DEFAULT_TIMING, events, exitFor, keys, ls, newSession, read, send, status, stopSession, wait, type Ctx } from './commands';
+import { finishSendText, readFileText, readStdinText, sendSourceOf, type StdinLike } from './send-input';
 import { EXIT, WAIT_TARGETS, type WaitTarget } from './phase';
 
 export const CTL_COMMANDS: readonly string[] = ['ls', 'new', 'send', 'keys', 'wait', 'read', 'status', 'events'];
@@ -14,6 +15,8 @@ export const CTL_USAGE = `스크립트로 세션 제어:
   studio ls [--project <p>] [--json]
   studio new <프로젝트> "<요청>" [--backend <b>] [--account <a>] [--model <m>] [--json]
   studio send <세션> "<글>" [--json]
+  studio send <세션> --stdin [--json]
+  studio send <세션> --from-file <경로> [--json]
   studio keys <세션> <키...> [--json]
   studio wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--changed] [--json]
   studio read <세션> [--lines <N>] [--raw] [--json]
@@ -28,6 +31,10 @@ export const CTL_USAGE = `스크립트로 세션 제어:
           성공하면 stdout에 세션 id 한 줄만 쓴다(나머지는 stderr). --account·--model은 --backend와 함께 준다
   send    그 세션 터미널에 글을 붙여 넣고 Enter를 보낸다. CLI가 받았는지(작업 시작·활동 시각 갱신)를 확인하고, 아니면 Enter를 한 번 더 보낸다.
           그래도 확인하지 못하면 종료 코드 9. CLI가 안 떠 있거나 권한·질문 창이 떠 있으면 보내지 않는다(권한·질문은 keys로)
+          --stdin  글을 표준 입력에서 끝까지 읽는다. --from-file <경로>  글을 정규 파일에서 읽는다. 인자 글·--stdin·--from-file은 하나만 쓴다(둘 이상이면 2).
+                   명령줄에 글이 안 남아 ps 출력·셸 기록에 보이지 않고 여러 줄도 따옴표 없이 보낸다. 끝의 줄바꿈 하나(\n 또는 \r\n)는 떼고 보낸다
+                   (echo·파일이 붙이는 줄바꿈이 빈 줄이 되어 Enter가 두 번 가지 않게). 빈 글은 2, 상한은 256KiB에서 붙여넣기 표지 12바이트를 뺀 값(서버가 받는 입력 상한).
+                   표준 입력이 터미널이면 기다리지 않고 2로 끝난다. 이 둘로 보낸 글은 --json 출력·오류 글(CLI가 못 받았을 때의 화면 끝 줄 포함)에 싣지 않는다
   keys    키를 차례로 보낸다: ${'Enter Esc Tab S-Tab Space BSpace Delete Up Down Left Right Home End PgUp PgDn C-<글자> M-<글자> 또는 글자 하나(1 y n …)'}
   wait    조건이 될 때까지 기다린다(스튜디오의 이벤트 통로를 쓴다). 기본 --for any, 기본 --timeout 1800(0이면 끝없이)
           --changed  기다리기 시작한 순간의 상태는 무시하고, 상태가 한 번 바뀐 뒤에 조건이 맞을 때만 끝낸다(send 직후 아직 쉬는 상태를 보고 끝나지 않게).
@@ -70,6 +77,8 @@ const options = {
   for: { type: 'string' },
   timeout: { type: 'string' },
   changed: { type: 'boolean', default: false },
+  stdin: { type: 'boolean', default: false },
+  'from-file': { type: 'string' },
   lines: { type: 'string' },
   raw: { type: 'boolean', default: false },
   session: { type: 'string' },
@@ -97,6 +106,8 @@ export interface CtlDeps {
   connect?: (env: Record<string, string | undefined>, options: ConnectOptions) => ReturnType<typeof connectStudio>;
   timing?: Partial<typeof DEFAULT_TIMING>;
   signal?: AbortSignal;
+  /** --stdin이 읽는 곳(기본: process.stdin). 테스트가 끼운다 */
+  stdin?: StdinLike;
 }
 
 /** argv는 명령 이름부터다(예: ['wait', 's1', '--for', 'idle']). 종료 코드를 돌려준다 */
@@ -126,6 +137,8 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
       if (rest.length !== count) throw new CtlError(`사용법: ${text}`, EXIT.usage);
     };
     if (values.changed && command !== 'wait') throw new CtlError('--changed는 studio wait에서만 씁니다', EXIT.usage);
+    if ((values.stdin || values['from-file'] !== undefined) && command !== 'send') throw new CtlError('--stdin·--from-file은 studio send에서만 씁니다', EXIT.usage);
+    let sendText: { text: string; fromArg: boolean } | undefined;
     switch (command) {
       case 'ls':
         need(0, 'studio ls [--project <p>] [--json]');
@@ -138,8 +151,14 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
         run = (ctx) => newSession(ctx, { project: rest[0]!, request: rest[1]!, ...(values.backend === undefined ? {} : { backend: values.backend }), ...(values.account === undefined ? {} : { account: values.account }), ...(values.model === undefined ? {} : { model: values.model }) });
         break;
       case 'send':
-        need(2, 'studio send <세션> "<글>" [--json]');
-        run = (ctx) => send(ctx, rest[0]!, rest[1]!);
+        if (rest.length < 1 || rest.length > 2) throw new CtlError('사용법: studio send <세션> "<글>" | --stdin | --from-file <경로> [--json]', EXIT.usage);
+        {
+          const source = sendSourceOf({ stdin: values.stdin, fromFile: values['from-file'], arg: rest[1] });
+          // 글은 스튜디오에 붙기 전에 읽는다(상한·종류 오류가 연결 오류로 가려지지 않고, 틀린 입력으로는 연결도 하지 않는다)
+          const raw = source === 'arg' ? rest[1]! : source === 'stdin' ? await readStdinText(deps.stdin ?? process.stdin) : await readFileText(values['from-file']!);
+          sendText = { text: finishSendText(raw, source), fromArg: source === 'arg' };
+        }
+        run = (ctx) => send(ctx, rest[0]!, sendText!.text, { echoScreen: sendText!.fromArg });
         break;
       case 'keys':
         if (rest.length < 2) throw new CtlError('사용법: studio keys <세션> <키...> [--json]', EXIT.usage);
