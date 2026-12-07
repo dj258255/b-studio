@@ -193,6 +193,31 @@ describe('바뀐 파일 수 기억', () => {
       expect(t.calls).toEqual([]);
     });
 
+    it('읽기가 끝나지 않아도 refresh는 상한 뒤에 풀리고 값은 모름으로 남는다(화면용 값이 체크포인트를 붙잡지 않는다)', async () => {
+      let release: () => void = () => {};
+      let reads = 0;
+      const cache = createPendingCountCache({
+        read: async () => {
+          reads += 1;
+          if (reads === 1) return 1;
+          await new Promise<void>((resolve) => (release = resolve));
+          return 0;
+        },
+        onChange: () => {},
+        refreshTimeoutMs: 30,
+      });
+      cache.get('a');
+      await settle();
+      expect(cache.get('a')).toBe(1);
+      const started = Date.now();
+      await cache.refresh('a');
+      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(cache.get('a')).toBeUndefined();
+      release();
+      await settle();
+      expect(cache.get('a')).toBe(0);
+    });
+
     it('읽기가 실패해도 refresh는 풀린다(체크포인트 쪽이 막히지 않게)', async () => {
       const values: Record<string, number | undefined | Error> = { a: 2 };
       const t = setup(values);

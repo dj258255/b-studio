@@ -16,6 +16,8 @@ export interface PendingCountDeps {
   ttlMs?: number;
   /** 동시에 읽는 수. 기본 2 */
   concurrency?: number;
+  /** refresh가 다시 읽기를 기다리는 상한. 넘으면 값은 모름인 채로 푼다(화면용 값이 체크포인트 쪽을 붙잡지 않게). 기본 2초 */
+  refreshTimeoutMs?: number;
 }
 
 export interface PendingCountCache {
@@ -34,6 +36,7 @@ export interface PendingCountCache {
 
 export const PENDING_COUNT_TTL_MS = 5_000;
 export const PENDING_COUNT_CONCURRENCY = 2;
+export const PENDING_COUNT_REFRESH_TIMEOUT_MS = 2_000;
 /** 이 배수만큼 오래 부르지 않은 세션의 기억은 지운다 */
 const FORGET_AFTER_TTLS = 60;
 
@@ -41,6 +44,7 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
   const now = deps.now ?? Date.now;
   const ttlMs = deps.ttlMs ?? PENDING_COUNT_TTL_MS;
   const concurrency = Math.max(1, deps.concurrency ?? PENDING_COUNT_CONCURRENCY);
+  const refreshTimeoutMs = Math.max(0, deps.refreshTimeoutMs ?? PENDING_COUNT_REFRESH_TIMEOUT_MS);
   interface Entry {
     value: number | undefined;
     readAt: number | undefined;
@@ -115,12 +119,27 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
       const entry = entries.get(id);
       if (!entry) return Promise.resolve();
       invalidate(id);
-      return new Promise<void>((resolve) => entry.waiters.push(resolve));
+      // 읽기가 멈추거나(git), 다른 세션 차례에 밀리거나, 기준이 거듭 바뀌어 세대가 맞는 읽기가 끝나지 않아도 상한 뒤에는 푼다. 값은 그대로 모름이다
+      return new Promise<void>((resolve) => {
+        let done = false;
+        const finish = (): void => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(finish, refreshTimeoutMs);
+        timer.unref?.();
+        entry.waiters.push(finish);
+      });
     },
     get(id) {
       const at = now();
       for (const [key, entry] of entries) {
-        if (at - entry.askedAt > ttlMs * FORGET_AFTER_TTLS && !running.has(key) && !queue.has(key)) entries.delete(key);
+        if (at - entry.askedAt > ttlMs * FORGET_AFTER_TTLS && !running.has(key) && !queue.has(key)) {
+          for (const resolve of entry.waiters) resolve();
+          entries.delete(key);
+        }
       }
       let entry = entries.get(id);
       if (!entry) {
