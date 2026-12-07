@@ -5,6 +5,7 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { ensureExamples, readInstallMarker, type InstallMarker } from '../install-mode';
+import { autoNotice } from '../update-runtime';
 
 /** launch가 띄울 수 있는 모드. local은 개인 PC의 Claude Code 로그인(B_STUDIO_MODE=claude-code)을 쓴다 */
 export type LaunchMode = 'local' | 'commandcode' | 'codex';
@@ -96,6 +97,8 @@ export interface LaunchDeps {
   prepareExamples?: (dest: string) => Promise<void>;
   readyTimeoutMs?: number;
   readyIntervalMs?: number;
+  /** 새 판 알림 한 줄(하루 한 번 확인, 끄면 없음). 없으면 알리지 않는다. 던지지 않는다 */
+  updateNotice?: () => Promise<string | undefined>;
   /**
    * 사람에게 예/아니오를 묻는다(#943). 터미널이 아니면(파이프·CI·에이전트) 없다 — 그때는 묻지 않고 바깥 상태를 바꾸는 일(colima start)을 하지 않는다
    */
@@ -184,6 +187,7 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
     if (!stale) {
       info(`이미 스튜디오가 ${url}에서 실행 중입니다 (모드 ${stored.mode}).`);
       finish(info);
+      await announceUpdate(deps, info);
       return 0;
     }
     info(`스튜디오가 떠 있지만 라우트 표가 오래된 것 같아 다시 켭니다 (포트 ${options.port}).`);
@@ -298,7 +302,14 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
   info(`스튜디오가 떴습니다: ${url}`);
   info(`종료: jangseung stop · 로그: ${deps.paths.log}`);
   finish(info);
+  await announceUpdate(deps, info);
   return 0;
+}
+
+/** 새 판이 있으면 한 줄로 알린다. 스튜디오는 이미 떠 있어서 기다려도 띄우기를 막지 않는다(확인에는 상한이 있다) */
+async function announceUpdate(deps: LaunchDeps, info: (text: string) => void): Promise<void> {
+  const line = await deps.updateNotice?.().catch(() => undefined);
+  if (line) info(line);
 }
 
 /** 다음에 할 일을 알린다. 토큰은 찍지 않는다(터미널 기록에 남는다) */
@@ -456,6 +467,7 @@ export function createLaunchDeps(env: NodeJS.ProcessEnv = process.env, platform:
     },
     // 설치본 모드: 표지가 있을 때만. 예제는 `~/.cache/b-studio/examples`로 옮겨 쓴다(데이터 폴더는 launch와 같은 HOME 기준)
     ...(marker ? { installed: { marker, nodeBinary: process.execPath, examplesDest: path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'examples') } } : {}),
+    updateNotice: () => autoNotice(env),
     // 입력과 출력이 모두 터미널일 때만 묻는다(#943)
     ...(process.stdin.isTTY && process.stderr.isTTY ? { ask: askYesNo } : {}),
   };

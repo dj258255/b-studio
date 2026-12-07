@@ -192,6 +192,7 @@ flowchart LR
 | `jangseung launch` · `jangseung stop` | 스튜디오를 화면 없이 백그라운드로 켠다 · 끈다 |
 | `jangseung desk` | 띄워 둔 스튜디오의 세션 터미널을 터미널 하나에서 나란히 쓴다 |
 | `jangseung ls` · `new` · `send` · `keys` · `wait` · `read` · `status` · `events` | 스크립트에서 세션을 만들고 보내고 기다리고 읽는다(`--json`, 종료 코드) |
+| `jangseung update [--check] [--yes]` | 설치본(brew)을 새 판으로 올린다. `--check`는 새 판이 있는지만 본다(종료 코드 0 최신 · 10 새 판 있음 · 11 확인 못 함). 하루 한 번 새 판을 알리며 끄는 법은 [시작하기](docs/getting-started.md#새-판-확인과-업데이트) |
 | `jangseung stop --session <id>` | 세션 하나를 멈춘다(옵션 없는 `stop`은 스튜디오 끄기) |
 | `jangseung verify <path>` | 편집기로 바꾼 지금 변경을 같은 게이트로 확인(체크포인트는 만들지 않음) |
 | `jangseung workflow <path>` | `studio.yaml`이 강제하는 단계·테스트·화면 확인·보호 경로를 보여 준다 |

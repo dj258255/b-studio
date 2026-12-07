@@ -46,6 +46,15 @@ describe('desk.json 설정', () => {
     expect(loadDeskConfig(dir)).toEqual({ config: { prefix: { key: '\x01', label: 'Ctrl-a' }, notify: false, mouse: false, color: '256' }, warnings: [] });
   });
 
+  it('updateCheck를 읽고, 불리언이 아니면 알린다', () => {
+    writeFileSync(join(dir, 'desk.json'), JSON.stringify({ updateCheck: false }));
+    expect(loadDeskConfig(dir)).toEqual({ config: { updateCheck: false }, warnings: [] });
+    writeFileSync(join(dir, 'desk.json'), JSON.stringify({ updateCheck: 'no' }));
+    const { config, warnings } = loadDeskConfig(dir);
+    expect(config).toEqual({});
+    expect(warnings.join('\n')).toMatch(/updateCheck/);
+  });
+
   it('copyOnSelect를 읽고, 불리언이 아니면 알린다', () => {
     writeFileSync(join(dir, 'desk.json'), JSON.stringify({ copyOnSelect: false }));
     expect(loadDeskConfig(dir)).toEqual({ config: { copyOnSelect: false }, warnings: [] });

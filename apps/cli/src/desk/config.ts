@@ -36,6 +36,8 @@ export interface DeskConfig {
   animate?: boolean;
   /** 그림을 그리는 법: auto(기본, Ghostty·kitty면 Kitty 그래픽)·kitty·blocks(반칸 블록) */
   graphics?: GraphicsSetting;
+  /** 하루 한 번 새 판을 확인해 알린다. false면 끈다. 없으면 설치본에서만 켠다(저장소 체크아웃은 끔) */
+  updateCheck?: boolean;
 }
 
 export type SpriteSetting = 'random' | 'named' | 'off';
@@ -100,10 +102,10 @@ export function loadDeskConfig(dir: string): { config: DeskConfig; warnings: str
     if (prefix) config.prefix = prefix;
     else warnings.push(`prefix는 "C-a" 꼴이어야 합니다(Ctrl-c·h·i·j·m은 쓸 수 없음). Ctrl-b를 씁니다`);
   }
-  for (const key of ['notify', 'notifyDone', 'notifyInput', 'mouse', 'copyOnSelect', 'animate'] as const) {
+  for (const key of ['notify', 'notifyDone', 'notifyInput', 'mouse', 'copyOnSelect', 'animate', 'updateCheck'] as const) {
     if (values[key] === undefined) continue;
     if (typeof values[key] === 'boolean') config[key] = values[key];
-    else warnings.push(`${key}는 true나 false여야 합니다. 기본값(켬)을 씁니다`);
+    else warnings.push(key === 'updateCheck' ? 'updateCheck는 true나 false여야 합니다. 설치본에서만 확인하는 기본값을 씁니다' : `${key}는 true나 false여야 합니다. 기본값(켬)을 씁니다`);
   }
   if (values.sprites !== undefined) {
     if (SPRITE_SETTINGS.includes(values.sprites as SpriteSetting)) config.sprites = values.sprites as SpriteSetting;

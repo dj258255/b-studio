@@ -37,6 +37,7 @@ import { openSettings, type SettingsAccount, type SettingsEffect, type SettingsS
 import { DEFAULT_THEME, type ThemeName } from './theme';
 import type { DeskAccount, DeskItem, DeskLoginProgress, DeskTerminalMessage } from './types';
 import { accountSprite, sessionLimits, usageAccounts, usageScreen, usageSpriteKey } from './usage';
+import { autoNotice, cachedNotice } from '../update-runtime';
 
 /** 사이드바를 새로 받는 주기 */
 const POLL_MS = 1_500;
@@ -322,6 +323,8 @@ export interface DeskAppOptions {
   commentStore?: DeskCommentStore;
   /** 시작할 때 아래 줄에 보일 설정 알림(잘못된 값) */
   warnings?: string[];
+  /** 시작할 때 아래 줄에 보일 새 판 알림 한 줄(기록에 남은 것, 네트워크 없이 읽는다) */
+  updateNotice?: string;
   /** 셸 칸을 띄우는 자리(기본은 node-pty, #873) */
   spawnShell?: SpawnShell;
   /** 셸 칸에 넘길 환경의 바탕(기본은 desk의 환경. B_STUDIO_로 시작하는 것은 뺀다) */
@@ -477,6 +480,7 @@ export async function desk(options: DeskOptions, env: NodeJS.ProcessEnv = proces
     }
   }
   const { config, warnings } = loadDeskConfig(dir);
+  const initialNotice = cachedNotice(env);
   // 카드 그림: 그림 폴더의 AI 이름별 그림과 default(#887), 그 밖에는 세션마다 그림 폴더에서 무작위(#902)
   const spriteSetting = config.sprites ?? 'random';
   const sprites: Record<string, Sprite> = {};
@@ -528,6 +532,11 @@ export async function desk(options: DeskOptions, env: NodeJS.ProcessEnv = proces
     draftStore: createDraftStore(dir),
     commentStore: { load: (id) => loadComments(dir, id), save: (id, comments) => saveComments(dir, id, comments) },
     warnings,
+    ...(initialNotice ? { updateNotice: initialNotice } : {}),
+  });
+  // 기록이 낡았으면 뒤에서 한 번 확인한다(상한 3초). 화면을 막지 않고, 새 판이 새로 알려졌을 때만 아래 줄에 알린다
+  void autoNotice(env).then((line) => {
+    if (line && line !== initialNotice) app.announce(line);
   });
   const code = await app.run();
   if (app.exitWarning) console.error(app.exitWarning);
@@ -678,7 +687,8 @@ export class DeskApp {
     this.#requirementsHost = options.requirements ?? { editor: systemEditor(process.env) };
     this.#accounts = options.accounts ?? [];
     const prefix = options.prefix ? { prefixKey: options.prefix.key, prefixLabel: options.prefix.label } : {};
-    const warnings = options.warnings?.length ? { message: `설정: ${options.warnings.join(' / ')}` } : {};
+    const startMessage = [options.warnings?.length ? `설정: ${options.warnings.join(' / ')}` : '', options.updateNotice ?? ''].filter(Boolean).join(' / ');
+    const warnings = startMessage ? { message: startMessage } : {};
     const theme = { name: options.theme ?? 'dark', depth: this.#truecolor ? 'truecolor' : '256' } as const;
     const restored = this.#restoredLayout(items);
     // 열린 칸이 없으면 스페이스 화면(카드)부터 보인다(#887)
@@ -692,6 +702,11 @@ export class DeskApp {
       for (const [key, text] of loaded.drafts) this.#drafts.set(key, text);
       if (loaded.warning) this.#state = { ...this.#state, message: [this.#state.message, loaded.warning].filter(Boolean).join(' / ') };
     }
+  }
+
+  /** 아래 줄에 한 줄을 알린다(밖에서 늦게 알게 된 것, 예: 새 판) */
+  announce(message: string): void {
+    this.#say(message);
   }
 
   /** 나갈 때 배치를 저장하지 못했으면 그 알림(desk가 화면을 되돌린 뒤 보인다) */
