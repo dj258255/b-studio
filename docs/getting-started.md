@@ -452,7 +452,7 @@ jangseung status "$id" --json
 
 - `wait --for gate`: 종료 코드 0은 게이트 통과, 1은 실패, 10은 판정 없음(질문이거나 바뀐 것이 없는 요청)
 - `status --json`의 `checkpoints[]`(`sha`·`message`·`files`)와 `changedFiles[]`가 세션이 남긴 체크포인트와 지금 바뀐 파일. `checkpoints`가 `{"unknown": …}`이면 읽지 못한 것이지 없는 것이 아님
-- 세션이 일하는 브랜치는 `ls --json`·`status --json`의 `branch`와 `status`의 `브랜치` 줄에 나옴(서버가 모르면 없음). 원격 저장소 세션은 이 브랜치를 `git fetch`해 `git log`·`git diff`로 읽음
+- 세션이 일하는 브랜치는 `ls --json`·`status --json`의 `branch`와 `status`의 `브랜치` 줄에 나옴(서버가 모르면 없음). 원격 저장소 세션은 스튜디오가 이 브랜치를 올린 뒤 `git fetch`해 `git log`·`git diff`로 읽을 수 있음
 - 아직 안 됨: 작업 복사본 경로는 내지 않음. 로컬 폴더 세션은 사용자 저장소의 `.git`이 아닌 별도 Git 디렉터리를 써서, 체크포인트 sha를 사용자 저장소에서 바로 `git show`할 수 없음. 그때는 `status --json`의 `checkpoints[].files`와 `changedFiles[]`를 근거로 씀
 
 **4. 첫 전송 뒤 Enter가 먹었는지 확인함.**
