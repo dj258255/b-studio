@@ -16952,3 +16952,37 @@ Claude Code 훅 문서의 Stop 절은 "Runs when the main Claude Code agent has 
 - 태그가 `main`의 커밋인지는 확인하지 않음(쓰기 권한이 있으면 아무 커밋에나 태그를 올릴 수 있음). 태그 보호 규칙은 저장소 설정이라 이 단계에서 바꾸지 않음
 - 격리 표시가 붙은 묶음의 실행, macOS 13 미만, Intel에서의 실제 실행은 이 단계에서 확인하지 않음(x64는 만들기·확인만 같은 Intel 러너에서 함)
 - tap·cask 갱신, 업데이트 확인은 다음 단계
+
+## ADR-307 새 판 확인은 GitHub의 최신 릴리스 리다이렉트 Location만 읽어 하루 한 번 알리기만 하고, jangseung update는 설치본에서만 brew upgrade를 부른다
+
+상태: 채택(추적 [#1689](https://github.com/dj258255/b-studio/issues/1689)의 5단계, 이슈 [#1682](https://github.com/dj258255/b-studio/issues/1682)). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않음(실제 GitHub·brew를 부르지 않았음)
+관련: ADR-305(설치본 표지·`--version`), ADR-302(환경 변수·데이터 폴더 이름)
+
+### 맥락
+- 새 판이 나와도 알 길이 없음. 사용자 결정(2026-12-07): 하루 한 번 확인해 알리기만 하고, 설정으로 끌 수 있고, `jangseung update`가 `brew upgrade --cask jangseung`을 돌림. 묻지 않고 바꿔 끼우지 않음
+- GitHub API는 무인증 시간당 60회라 공유 IP(회사·학교)에서 쉽게 막힘
+
+### 결정
+1. **출처**: `https://github.com/<소유자>/<저장소>/releases/latest`를 `redirect: 'manual'`로 한 번 요청해 Location 헤더만 읽음. 정확히 같은 출처의 `/<저장소>/releases/tag/vX.Y.Z`일 때만 받고, 그 밖(릴리스 없음으로 `/releases`로 감, 200·404, 다른 출처, 쿼리·해시·덧붙은 경로, `%`, 엄격하지 않은 semver 태그, 256자 넘는 Location)은 모두 "모름". 응답 본문은 읽지 않고 버리므로 Location 길이 상한이 응답 크기 상한임. 시간 상한 3초. 저장소 주소는 `update-check.ts`의 상수 한 곳(ADR-302 8단계에서 저장소 이름을 바꾸면 여기만 고침. GitHub의 옛 주소 리다이렉트는 태그 주소가 아니라서 의존하지 않음)
+2. **비교**: 지금 판은 `cliVersion`(ADR-305). semver 2.0.0 우선순위를 직접 구현함(새 의존성 없음). 태그와 지금 판은 엄격한 꼴(앞 0 없음, `+빌드` 없음)만 받음. 사전 배포 판은 같은 숫자의 안정판보다 낮음(`0.2.0-rc.1`은 `0.2.0`에 새 판 있음, `0.2.0`은 `0.2.0-rc.1`에 알리지 않음). GitHub의 `/releases/latest`는 사전 배포 릴리스를 건너뜀
+3. **실패는 "모름"**: 네트워크 오류·시간 초과·이상한 응답이면 알림을 내지 않고, "새 판 없음(최신)"으로 기록하지도 않음. 기록에는 실패 시각만 남기고, 실패 뒤 1시간은 다시 묻지 않음(막힌 네트워크에서 실행마다 3초씩 기다리지 않게). 이전 성공 기록이 새 판을 가리키면 그 사실은 계속 알림
+4. **하루 한 번**: 성공한 확인은 24시간 동안 다시 하지 않음. 기록이 미래 시각(시계가 뒤로 감)이면 낡은 것으로 봄. 기록은 `~/.cache/b-studio/update-check.json`(HOME 기준, launch 상태 폴더와 같은 곳, ADR-302 7단계에서 함께 옮김), `{"checkedAt":<ms>,"latest":"X.Y.Z"}`와 실패 시 `"failedAt":<ms>`, 권한 0600, 임시 파일에 쓰고 이름을 바꿈. 모양이 틀린 기록은 확인한 적 없는 것으로 봄. 쓰지 못해도 그 확인의 결과는 알림에 쓰고 다음 실행에 다시 확인함
+5. **알리는 곳**: `jangseung launch`는 안내 끝에 한 줄(확인은 스튜디오가 뜬 뒤 하고 기록이 낡았을 때만 최대 3초). `jangseung desk`는 시작할 때 기록에 남은 새 판을 아래 줄(설정 경고와 같은 `message` 줄)에 보이고, 기록이 낡았으면 뒤에서 확인해 새로 알게 된 새 판만 같은 줄로 알림. desk 화면을 막지 않음. 알리기만 하고 받지 않음
+6. **끄기**: `~/.config/b-studio/desk.json`의 `"updateCheck": false`, 환경 변수 `B_STUDIO_NO_UPDATE_CHECK=1`(ADR-302 6단계에 맞춰 `JANGSEUNG_NO_UPDATE_CHECK`도 받음. 비어 있거나 `0`·`false`·`no`·`off`가 아니면 끔). 환경 변수가 설정보다 앞섬. **설정이 없으면 설치본에서만 켬**: 저장소 체크아웃은 새 판을 brew로 받는 상태가 아니고 개발·시험 중 네트워크를 부르지 않게 함(`"updateCheck": true`로 켤 수 있음)
+7. **`jangseung update --check`**: 사람이 직접 부르므로 모드·끄기 설정과 무관하게, 기록을 건너뛰고 늘 네트워크로 확인해 "새 판 있음 / 최신 / 확인 못 함(이유)"을 찍음. 종료 코드 0 최신 · 10 새 판 있음 · 11 확인 못 함. `--json`이면 한 줄 JSON
+8. **`jangseung update`**: 저장소 체크아웃이면 brew도 네트워크도 부르지 않고 "git pull 뒤 pnpm install" 안내만 하고 종료 코드 2. 설치본이면 새 판을 확인(최신이면 아무것도 안 하고 끝, 확인을 못 했으면 brew가 판단하게 둠) → PATH의 절대 경로 폴더에서 `brew`를 찾음(없으면 멈추고 안내, 상대 경로 항목은 건너뜀) → `jangseung stop`이 쓰는 PID 파일로 스튜디오가 떠 있는지 봄 → 떠 있으면 올리는 동안 Caskroom의 옛 판 폴더가 지워지므로 먼저 멈춰야 하고 진행 중인 세션의 CLI도 끝난다고 알린 뒤 묻고(기본 아니오, `--yes`면 묻지 않음, 물을 수 없는 환경이면 `--yes` 없이는 멈추지 않음) `runStop`으로 멈춤 → `brew upgrade --cask jangseung`을 인자 배열로 실행(출력은 그대로 이어 보임). brew가 실패하면 종료 코드 1 cask는 tap까지 적은 완전한 이름(`dj258255/jangseung/jangseung`)으로 부름: 공식 저장소에 같은 이름이 생겨도 다른 것을 올리지 않고, Homebrew 6+는 완전한 이름으로 설치한 cask를 그 이름으로 신뢰함(`cmd/install.rb`의 `trust_fully_qualified_items!`, 로컬 Homebrew 7.0.19 소스 확인)
+
+### 검증
+- 시험: 로컬 http 서버로 실제 `fetch`의 리다이렉트 처리(따라가지 않음, 요청 하나), 태그 꼴 14종 거절, 200·404·`/releases`, 시간 초과(80ms 상한), 연결 거절. 시계 주입으로 하루 한 번·실패 쉬기·시계 역행·실패가 최신으로 적히지 않음·기록 모양. 끄기(환경 변수 두 이름, 설정, 개발 모드 기본 끔, 설정으로 켬). `update`는 주입한 실행기로 설치본·개발 모드·확인 못 함·brew 없음·스튜디오 떠 있음(승낙·거절·`--yes`·물을 수 없음·멈추기 실패)·brew 실패의 호출 순서와 인자
+- 핵심 줄을 파일 복사본으로 되돌려 시험이 다시 실패하는지 확인함(사전 배포 비교, 24시간 건너뛰기, 실패를 최신으로 기록, 출처 확인, 개발 모드 기본 끔, 리다이렉트 따라가기, 멈추기 건너뛰기, 개발 모드 brew 가드, launch 알림)
+- 실제 GitHub·네트워크·brew는 부르지 않음
+
+### 남은 한계·돌리지 않은 검증
+- 실제 GitHub 응답은 2026-12-07에 한 번 확인함: `/releases/latest`가 302로 `https://github.com/dj258255/b-studio/releases/tag/v0.4.0`을 넘기고, 저장소에서 `jangseung update --check`(임시 HOME)가 "최신입니다(0.4.0)"·종료 0, `--json`은 `{"status":"current",…}`. brew 업그레이드는 묶음이 붙는 첫 릴리스(v0.5.0) 뒤에 재야 함
+- 저장소 이름을 바꾸면 GitHub가 옛 주소를 새 저장소 경로로 넘겨 확인이 "모름"이 됨(안전한 쪽). `RELEASE_REPO`를 함께 고쳐야 함
+- 사용자가 `brew upgrade`를 직접 해도 `update-check.json`의 기록은 그대로지만, 지금 판이 올라가면 비교가 알려 주지 않으므로 알림은 사라짐
+- brew 탭이 GitHub 릴리스보다 늦게 갱신되면 알림은 뜨는데 `brew upgrade`가 올릴 것이 없을 수 있음(그때 brew가 "이미 최신"이라고 알림)
+- desk 설정 화면(`g`)에는 이 키가 없고 파일로만 끔
+- 열려 있는 다른 desk 창은 멈추지 않음(안내만). 스튜디오가 `jangseung launch`로 띄운 것이 아니면(PID 파일 없음) 떠 있는 줄 모름
+- desk 연결·`main.ts` 연결은 단위 시험이 없고 `desk()` 안의 `cachedNotice`·`autoNotice` 호출은 시험하지 않음(그 함수들과 `DeskApp` 표시는 시험함)
+- 확인 요청은 `User-Agent: jangseung-update-check` 하나만 보냄. 프록시 환경 변수는 따로 다루지 않음(Node `fetch`가 읽는 범위)
