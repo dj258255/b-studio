@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { nativeLoadMessage } from './native-load-message';
 
 /**
  * Rust로 옮긴 spec의 판정·읽기(crates/bstudio-guard, ADR-195 4e 뒤 3단계 (a)). sandbox와 같은 `.node` 파일을 싣는다
@@ -53,7 +54,7 @@ function load(): NativeSpec {
   try {
     return createRequire(import.meta.url)('../../sandbox/native/bstudio_node.node') as NativeSpec;
   } catch (error) {
-    throw new Error(`b-studio 네이티브 모듈을 불러오지 못했습니다. 저장소 루트에서 pnpm build:native 를 실행하세요: ${(error as Error).message}`);
+    throw new Error(nativeLoadMessage((error as Error).message));
   }
 }
 

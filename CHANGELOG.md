@@ -4,6 +4,9 @@
 
 ## 아직 릴리스하지 않음
 
+### 바뀜
+- README와 시작하기에 Homebrew 설치 절(`brew install --cask dj258255/jangseung/jangseung`)을 두고 소스 실행을 둘째 경로로 옮겼습니다(#1704, 추적 #1689). 네이티브 모듈을 불러오지 못했을 때 저장소용 안내(`pnpm build:native`)와 함께 설치본용 안내(`brew reinstall --cask jangseung`, 격리 표시가 남은 경우)를 냅니다.
+
 ## [0.5.0] - 2026-12-08
 
 Homebrew로 설치하는 첫 릴리스입니다. `brew install --cask dj258255/jangseung/jangseung` 뒤 `jangseung`만 치면 스튜디오가 뒤에서 뜨고 터미널 작업대(desk)가 열립니다. 설치본은 Node·운영 의존성·네이티브 모듈·Rust 앞단을 묶은 macOS(arm64·x64) 묶음이라 저장소·pnpm·cargo가 없어도 돌고, 하루 한 번 새 판을 알려 `jangseung update`로 올립니다. 실행 명령과 문서의 제품 이름은 jangseung으로 바뀌었습니다(저장소·패키지 이름은 그대로). 묶음은 Apple 서명·공증을 하지 않았습니다.
