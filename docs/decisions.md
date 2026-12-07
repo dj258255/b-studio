@@ -16921,3 +16921,34 @@ Claude Code 훅 문서의 Stop 절은 "Runs when the main Claude Code agent has 
 - 격리 표시가 붙은 묶음의 실행, Intel(x64) 묶음, macOS 13 미만은 확인하지 않음
 - 설치본 모드에서도 Docker 확인 단계는 그대로라 Docker가 꺼져 있으면 묻고 멈춤(개발 모드와 같음)
 - 릴리스 워크플로, tap·cask, 업데이트 확인은 다음 단계
+
+## ADR-306 릴리스는 `v*` 태그에서 macOS arm64·x64 러너가 묶음을 만들어 확인하고 한 job만 쓰기 권한으로 초안 릴리스에 올려 공개하며, 같은 태그를 다시 돌리면 덮지 않고 멈춘다
+
+상태: 채택(추적 [#1689](https://github.com/dj258255/b-studio/issues/1689)의 3단계, 이슈 [#1702](https://github.com/dj258255/b-studio/issues/1702)). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않음(워크플로를 GitHub에서 돌려 보지 않았음)
+관련: ADR-305(설치본 묶음)
+
+### 맥락
+- ADR-305의 `scripts/build-release.mjs`는 이 컴퓨터 아키텍처의 묶음만 만들고 올리지 않음. x64 묶음은 한 번도 만들어 보지 않았음
+- tap·cask 단계가 GitHub Release의 묶음 URL과 sha256을 고정해 읽음. 한 번 공개한 자산의 해시가 바뀌면 설치가 깨짐
+
+### 결정
+1. **트리거**: `v*` 태그 push는 만들기 + 확인 + 올리기. 묶음의 꼴을 바꾸는 파일(워크플로, `scripts/build-release.mjs`, `scripts/release/**`, 모든 `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `Cargo.lock`, `bin/**`)이 바뀐 PR은 만들기 + 확인까지만 하고 올리지 않음(`github.ref_type == 'tag'`일 때만 올리는 job이 돎). 머지 전에 x64 묶음이 만들어지는지 알려고 함. 앱 코드(`apps/`·`crates/`·`packages/`)만 바뀐 PR에서는 돌지 않음. macOS 빌드 둘(arm64·x64)이 거의 모든 PR에 붙지 않게 하려는 것임. 그 경우 묶음이 깨지는 변경은 태그 때 확인 단계에서 올리기 전에 드러남
+2. **러너**: arm64는 `macos-15`, x64는 `macos-15-intel`. GitHub 문서의 공개 저장소 표(<https://docs.github.com/en/actions/reference/runners/github-hosted-runners>, 2026-12-07)에서 `macos-15`=arm64(M1), `macos-15-intel`=Intel로 확인함. `macos-13`은 이 표에 없어 쓰지 않음. 러너 OS가 묶음의 최저 macOS를 정하지 않음(`MACOSX_DEPLOYMENT_TARGET=13.0`이 정함). 각 job은 `node -p process.arch`가 행렬의 값과 같은지 먼저 확인함. Intel 러너는 GitHub가 줄여 가는 쪽이라 라벨이 바뀌면 이 값만 고침
+3. **버전**: 묶음 표지 버전은 태그에서 `v`를 뗀 값이며 `scripts/release/tag-version.mjs`가 `v<주>.<부>.<수>[-<표지>]`(앞자리 0 없음, `+` 빌드 메타 없음)만 받음. 태그는 `GITHUB_REF_NAME`을 환경 변수로만 넘기고 스크립트가 검사하며 올리는 job도 정규식으로 다시 검사함. **`apps/cli/package.json`의 버전과 다르면 멈춤**: 저장소에서 도는 `jangseung --version`(package 값)과 설치본(표지 = 태그 값)이 다른 번호를 내지 않게 함. 릴리스는 package 판을 올린 커밋에 태그를 닮. v0.1.0~v0.4.0은 묶음 없이 태그·릴리스만 있으므로 묶음이 붙는 첫 릴리스는 v0.5.0임(업데이트 확인과 cask 갱신은 묶음 `.sha256`이 없는 옛 릴리스를 건너뜀)
+4. **확인 단계**(`scripts/release/verify-bundle.mjs`, 로컬에서도 같은 명령): `.sha256`이 묶음과 맞는지, 푼 묶음의 `jangseung/bin/jangseung --version`(`HOME`=임시, `PATH=/usr/bin:/bin`)이 태그 버전과 정확히 같은 한 줄인지, 앞단 + 서버를 Docker 없이 직접 띄워 `/api/health`가 정확히 200인지(기다리는 중 서버가 먼저 끝나면 바로 실패, 끝나면 PID로만 끔). 푼 폴더·홈·실행 폴더는 `mkdtemp`로 만든 고유 폴더이고 끝나면 지움
+5. **권한**: 워크플로 기본은 `contents: read`. `contents: write`는 올리는 job에만 있고 그 job은 저장소 코드를 받지도 실행하지도 않음(받은 묶음 파일과 `gh`만 씀). 기본 `GITHUB_TOKEN`만 쓰고 시크릿은 없음. 서드파티 액션(`pnpm/action-setup`)과 `actions/*`는 커밋 sha로 고정함(기존 `ci.yml`은 태그로 씀)
+6. **올리기**: 두 러너가 묶음을 아티팩트로 올리고, 둘 다 통과해야 올리는 job이 돎. 받은 파일 이름이 기대한 네 개와 정확히 같은지, `sha256sum -c`가 맞는지 보고, 릴리스를 **초안으로 만들어 네 파일을 모두 올린 뒤** 공개함(반쪽 릴리스를 공개하지 않음). `-`가 든 버전은 사전 릴리스로 표시함
+7. **같은 태그를 다시 돌 때**: 그 태그의 릴리스(초안 포함)가 이미 있으면 덮지 않고 멈춤(`--clobber` 없음). 한 번 공개된 해시가 바뀌면 cask 설치가 깨지기 때문임. 대가는 올리다 실패해 초안이 남으면 사람이 그 초안을 지워야 다시 돌 수 있음
+8. 동시 실행은 태그·PR 단위로 줄 세우고 돌던 릴리스를 끊지 않음(올리는 도중에 끊기면 초안이 남음)
+
+### 검증
+- 시험: 태그 → 버전(정상, `v` 없음·자리 부족·앞자리 0·`+`·셸·경로·줄바꿈 문자 거절), 확인 스크립트의 순수 부분(`.sha256` 맞음·해시 다름·이름 다름·모양 틀림·없음, `--version` 출력 정확 일치, 서버 명령이 절대 경로 인자 배열, 포트 범위, health는 정확히 200만 통과·연결 거절 뒤 재시도·서버가 먼저 끝나면 즉시 실패)
+- 핵심 줄을 파일 복사본으로 되돌려 시험이 다시 실패하는지 확인함(200 판정을 `< 300`으로, 해시 비교 제거, 버전 정확 일치를 부분 일치로, 태그 시작 앵커 제거)
+- `actionlint .github/workflows/release.yml` 통과
+- 로컬 실측(한 번 잰 값, macOS arm64, `--version 0.1.0-wf`): 묶음 만들기 82초, 확인 스크립트 통과(sha256, `--version`, `/api/health` 200). 기대 버전을 다르게 주면 종료 1로 실패. 확인 뒤 임시 폴더는 모두 지워짐
+
+### 남은 한계·돌리지 않은 검증
+- 워크플로 자체는 GitHub에서 돌려 보지 않았음(PR의 첫 실행이 첫 실측). 특히 x64(Intel) 러너의 Rust 빌드·pnpm 설치, `gh release create --draft`·`upload`·`edit` 순서, 아티팩트 병합은 로컬로 확인할 수 없었음
+- 태그가 `main`의 커밋인지는 확인하지 않음(쓰기 권한이 있으면 아무 커밋에나 태그를 올릴 수 있음). 태그 보호 규칙은 저장소 설정이라 이 단계에서 바꾸지 않음
+- 격리 표시가 붙은 묶음의 실행, macOS 13 미만, Intel에서의 실제 실행은 이 단계에서 확인하지 않음(x64는 만들기·확인만 같은 Intel 러너에서 함)
+- tap·cask 갱신, 업데이트 확인은 다음 단계

@@ -37,7 +37,7 @@ CI도 이 순서로 돌립니다(`.github/workflows/ci.yml`의 `check`). `pnpm -
 
 1. `chore/release-<버전>` 브랜치에서 [CHANGELOG.md](CHANGELOG.md)의 "아직 릴리스하지 않음" 항목을 `## [버전] - 날짜` 아래로 옮기고, 모든 `package.json`의 `version`을 맞춥니다.
 2. PR로 병합하고 `main` CI가 통과한 것을 확인합니다.
-3. 병합 커밋에 `v<버전>` 태그를 달고 `gh release create`로 릴리스를 만듭니다. 노트에는 주요 변경, 기본값이 바뀐 것, 실험으로 확인한 것, 알려진 한계를 적습니다.
+3. 병합 커밋에 `v<버전>` 태그를 답니다. 태그를 올리면 `.github/workflows/release.yml`이 macOS 묶음(arm64·x64)을 만들어 확인하고 초안 릴리스에 올려 공개합니다(`apps/cli/package.json`의 판이 태그와 다르거나 같은 태그의 릴리스가 이미 있으면 멈춥니다. ADR-306). 워크플로가 만든 릴리스의 노트를 `gh release edit`로 고칩니다. 노트에는 주요 변경, 기본값이 바뀐 것, 실험으로 확인한 것, 알려진 한계를 적습니다.
 
 ## 이슈와 PR 연결
 
