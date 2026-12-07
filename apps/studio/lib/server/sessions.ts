@@ -140,6 +140,7 @@ import {
   type Landed,
   type SaveFailureKind,
 } from './session-terminal-turn-end-rest';
+import { createPendingCountCache } from './session-pending-count';
 import { changeSizeNotice, changeSizeView, measureChangeSize, type ChangeSizeView } from './session-change-size';
 import { exhaustReasonSuffix } from './session-gate-exhaust-reason';
 import { gateRepeatNotice, gateRepeatView, stepGateRepeat, type GateRepeatState, type GateRepeatView } from './session-gate-repeat';
@@ -5629,6 +5630,32 @@ export function sessionChangeSize(id: string): ChangeSizeView | undefined {
   const session = store.sessions.get(id);
   const size = session?.changeSize;
   return size && session?.snapshot.checkpoints[0]?.sha === size.sha ? size : undefined;
+}
+
+/**
+ * desk 사이드바에 보일 세션의 Git 브랜치(#1675). b-studio가 기억해 둔 값이다(분리된 HEAD처럼 기억하지 못한 모양이면 없다). git을 부르지 않는다
+ */
+export function sessionBranch(id: string): string | undefined {
+  return store.sessions.get(id)?.git?.branch;
+}
+
+/**
+ * 마지막 체크포인트 이후 바뀐 파일 수(#1675). 변경 화면(`liveChanges`)과 같은 기준으로(보호 경로 제외) 세지만, 세션 목록을 만들 때마다 git을 부르지 않도록
+ * 세션마다 5초 동안 기억하고 동시에 2개까지만 읽는다. 처음·읽지 못했을 때는 undefined(모름)다. 값이 바뀌면 목록을 다시 만들게 알린다.
+ * 멈춘 세션은 읽지 않는다
+ */
+const pendingFilesCache = createPendingCountCache({
+  read: async (id) => {
+    const session = store.sessions.get(id);
+    if (!session || session.stop.signal.aborted) return undefined;
+    const pending = await session.checkpoints.pendingChanges();
+    return pending.filter((change) => !isDeniedPath(change.file)).length;
+  },
+  onChange: notifyAgentsChanged,
+});
+
+export function sessionPendingFiles(id: string): number | undefined {
+  return store.sessions.get(id) ? pendingFilesCache.get(id) : undefined;
 }
 
 function emit(session: Session, event: StudioEvent): void {

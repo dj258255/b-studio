@@ -58,6 +58,7 @@
         "items": [
           {
             "backend": "claude-code",
+            "branch": "b-studio/demo-<sid>",
             "capabilities": {
               "backend": "claude-code",
               "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트",
@@ -168,6 +169,7 @@
           {
             "activity": "도구 Write",
             "backend": "claude-code",
+            "branch": "b-studio/demo-<sid>",
             "capabilities": {
               "backend": "claude-code",
               "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트",
@@ -188,6 +190,7 @@
               "tool": "Write"
             },
             "owner": "local",
+            "pendingFiles": 0,
             "projectName": "demo",
             "runningForMs": "<runningForMs>",
             "state": "working",
@@ -239,6 +242,7 @@
         "items": [
           {
             "backend": "claude-code",
+            "branch": "b-studio/demo-<sid>",
             "capabilities": {
               "backend": "claude-code",
               "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트",
@@ -255,6 +259,7 @@
             "lastActivityAt": "<time>",
             "lastMessage": "고쳤습니다.",
             "owner": "local",
+            "pendingFiles": 0,
             "projectName": "demo",
             "state": "idle",
             "terminal": {

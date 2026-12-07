@@ -77,6 +77,10 @@ export interface DeskItem {
    * 가장 최근 체크포인트가 알릴 만큼 컸다는 표시(ADR-269): 바뀐 파일 수·줄 수(추가+삭제, 잠금 파일 제외)와 가장 많이 바뀐 파일(서버가 거른 글). 없으면 크지 않거나 셀 수 없었거나 옛 서버다
    */
   changeSize?: { sha?: string; files: number; lines: number; top?: string };
+  /** 세션이 일하는 Git 브랜치. 모르거나 옛 서버면 없다(추정하지 않는다) */
+  branch?: string;
+  /** 마지막 체크포인트 이후 바뀐 파일 수(변경 화면과 같은 기준, 몇 초 전 값일 수 있다). 0은 바뀐 것이 없음이고, 모르거나 옛 서버면 없다 */
+  pendingFiles?: number;
 }
 
 export interface DeskNow {
