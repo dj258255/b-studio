@@ -58,6 +58,7 @@
         "items": [
           {
             "backend": "claude-code",
+            "branch": "b-studio/demo-<sid>",
             "capabilities": {
               "backend": "claude-code",
               "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트",
@@ -155,6 +156,7 @@
         "items": [
           {
             "backend": "claude-code",
+            "branch": "b-studio/demo-<sid>",
             "capabilities": {
               "backend": "claude-code",
               "permission": "CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트",
@@ -170,6 +172,7 @@
             "kind": "session",
             "lastActivityAt": "<time>",
             "owner": "local",
+            "pendingFiles": 0,
             "projectName": "demo",
             "state": "dormant",
             "title": "통로 확인용 이름"
