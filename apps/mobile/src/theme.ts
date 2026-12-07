@@ -33,7 +33,6 @@ export const GATE_COLOR: Record<GateState, string> = { verifying: color.accent, 
 // 안드로이드는 fontWeight만으로 다른 파일을 고르지 못하므로 굵기마다 글꼴 이름을 따로 둔다(fontWeight는 쓰지 않는다).
 export const font = {
   regular: { fontFamily: 'Pretendard-Regular' },
-  medium: { fontFamily: 'Pretendard-Medium' },
   semibold: { fontFamily: 'Pretendard-SemiBold' },
   bold: { fontFamily: 'Pretendard-Bold' },
   // 바뀐 내용·터미널 꼬리처럼 칸이 맞아야 하는 글은 고정폭 그대로 둔다

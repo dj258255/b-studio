@@ -56,7 +56,7 @@ npx expo start
 
 ## 글꼴
 
-본문은 Pretendard v1.3.9(정적 OTF Regular·Medium·SemiBold·Bold)입니다. 출처는 https://github.com/orioncactus/pretendard 릴리스이고 SIL OFL 1.1이며 라이선스 전문은 `apps/mobile/assets/fonts/Pretendard-OFL.txt`입니다. `app.json`의 `expo-font` 플러그인이 빌드 때 넣으므로 Expo Go가 아니라 직접 빌드한 앱에서 적용됩니다. 글꼴 이름은 `apps/mobile/src/theme.ts`의 `font`에서만 정하고, 화면은 `src/text.tsx`의 `Text`·`TextInput`을 씁니다. 바뀐 내용·터미널 꼬리는 고정폭(Menlo/monospace)입니다.
+본문은 Pretendard v1.3.9(정적 OTF Regular·SemiBold·Bold)입니다. 출처는 https://github.com/orioncactus/pretendard 릴리스이고 SIL OFL 1.1이며 라이선스 전문은 `apps/mobile/assets/fonts/Pretendard-OFL.txt`입니다. `app.json`의 `expo-font` 플러그인이 빌드 때 넣으므로 Expo Go가 아니라 직접 빌드한 앱에서 적용됩니다. 글꼴 이름은 `apps/mobile/src/theme.ts`의 `font`에서만 정하고, 화면은 `src/text.tsx`의 `Text`·`TextInput`을 씁니다. 바뀐 내용·터미널 꼬리는 고정폭(Menlo/monospace)입니다.
 
 ## 개발자용
 

@@ -48,8 +48,13 @@ describe('휴대폰 앱 글꼴', () => {
 
   it('굵기마다 정적 글꼴 이름이 있고 그 파일이 있고 expo-font 플러그인이 넣는다', () => {
     const theme = code(path.join(src, 'theme.ts'));
-    const names = ['regular', 'medium', 'semibold', 'bold'].map((w) => new RegExp(`\\b${w}:\\s*\\{\\s*fontFamily:\\s*'(Pretendard-\\w+)'`).exec(theme)?.[1]);
-    expect(names).toEqual(['Pretendard-Regular', 'Pretendard-Medium', 'Pretendard-SemiBold', 'Pretendard-Bold']);
+    // 굵기 목록은 theme에서 읽는다. 쓰지 않는 굵기는 파일 하나(약 1.5MB)만큼 앱을 키우므로 화면에서 쓰는 것만 둔다
+    const weights = [...theme.matchAll(/\b(\w+):\s*\{\s*fontFamily:\s*'Pretendard-\w+'/g)].map((m) => m[1]!);
+    expect(weights).toEqual(['regular', 'semibold', 'bold']);
+    const screens = files.filter((f) => !f.endsWith('theme.ts')).map(code).join('\n');
+    for (const w of weights) expect(screens, `font.${w}를 쓰는 화면이 없다`).toMatch(new RegExp(`\\bfont\\.${w}\\b`));
+    const names = weights.map((w) => new RegExp(`\\b${w}:\\s*\\{\\s*fontFamily:\\s*'(Pretendard-\\w+)'`).exec(theme)?.[1]);
+    expect(names).toEqual(['Pretendard-Regular', 'Pretendard-SemiBold', 'Pretendard-Bold']);
     const app = JSON.parse(readFileSync(path.join(mobile, 'app.json'), 'utf8')) as { expo: { plugins: unknown[] } };
     const plugin = app.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-font') as [string, { fonts: string[] }] | undefined;
     expect(plugin?.[1].fonts.map((f) => path.basename(f, '.otf'))).toEqual(names);
