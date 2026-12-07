@@ -116,6 +116,44 @@ const stale: ProbeResult = { reachable: true, status: 404, body: '<!doctype html
 const nestedOk: ProbeResult = { reachable: true, status: 200, body: '{"ok":true}' };
 const down: ProbeResult = { reachable: false, status: 0, body: '' };
 
+describe('새 판 알림', () => {
+  it('새로 띄운 뒤 안내 끝에 한 줄을 더한다', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const h = harness({ probe: [down, health] });
+    const deps = { ...h.deps, updateNotice: async () => '새 판 0.2.0이 나왔습니다(지금 0.1.0). 받으려면 jangseung update' };
+    expect(await runLaunch({ mode: 'local', port: 3000 }, deps)).toBe(0);
+    const lines = log.mock.calls.map((call) => String(call[0]));
+    expect(lines.at(-1)).toBe('새 판 0.2.0이 나왔습니다(지금 0.1.0). 받으려면 jangseung update');
+    expect(lines.filter((line) => line.includes('새 판'))).toHaveLength(1);
+  });
+
+  it('이미 떠 있는 서버를 재사용할 때도 알린다', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const h = harness({ probe: [health, nestedOk] });
+    const deps = { ...h.deps, updateNotice: async () => '새 판 알림' };
+    expect(await runLaunch({ mode: 'local', port: 3000 }, deps)).toBe(0);
+    expect(log.mock.calls.map((call) => String(call[0])).at(-1)).toBe('새 판 알림');
+  });
+
+  it('알림이 없거나 확인이 던져도 launch는 그대로 성공한다', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const quiet = harness({ probe: [health, nestedOk] });
+    expect(await runLaunch({ mode: 'local', port: 3000 }, { ...quiet.deps, updateNotice: async () => undefined })).toBe(0);
+    const broken = harness({ probe: [health, nestedOk] });
+    expect(await runLaunch({ mode: 'local', port: 3000 }, { ...broken.deps, updateNotice: async () => { throw new Error('boom'); } })).toBe(0);
+    expect(log.mock.calls.map((call) => String(call[0])).join('\n')).not.toContain('새 판');
+  });
+
+  it('서버를 띄우지 못하면 알리지 않는다', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let called = false;
+    const h = harness({ probe: [upOther] });
+    expect(await runLaunch({ mode: 'local', port: 3000 }, { ...h.deps, updateNotice: async () => ((called = true), 'x') })).toBe(1);
+    expect(called).toBe(false);
+  });
+});
+
 describe('launch 유틸', () => {
   it('모드와 인자를 만든다', () => {
     expect(LAUNCH_MODES).toEqual(['local', 'commandcode', 'codex']);

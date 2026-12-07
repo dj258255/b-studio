@@ -693,6 +693,16 @@ describe('desk 작업대: 세션 조작과 알림(#864)', () => {
     expect(ctx.io.all).toContain('알림: Claude · 요청 a · 권한 대기');
   });
 
+  it('기록에 남은 새 판 알림을 시작할 때 아래 줄에 보이고, 늦게 안 새 판은 announce로 보인다', async () => {
+    const ctx = setup([item('a')], { updateNotice: '새 판 0.2.0이 나왔습니다(지금 0.1.0). 받으려면 jangseung update' });
+    expect(stripAnsi(ctx.io.all)).toContain('새 판 0.2.0이 나왔습니다');
+    const late = setup([item('a')]);
+    expect(stripAnsi(late.io.all)).not.toContain('새 판');
+    late.app.announce('새 판 0.3.0이 나왔습니다(지금 0.1.0). 받으려면 jangseung update');
+    await tick();
+    expect(stripAnsi(late.io.all)).toContain('새 판 0.3.0이 나왔습니다');
+  });
+
   it('알림을 끄면 벨과 OS 알림을 내지 않는다', async () => {
     const ctx = setup([item('a'), item('b', { state: 'working' })], { notify: false });
     ctx.client.items = [item('a'), item('b', { state: 'idle', terminal: { cli: 'up', waiting: 'permission' } })];
