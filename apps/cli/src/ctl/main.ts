@@ -15,7 +15,7 @@ export const CTL_USAGE = `스크립트로 세션 제어:
   studio new <프로젝트> "<요청>" [--backend <b>] [--account <a>] [--model <m>] [--json]
   studio send <세션> "<글>" [--json]
   studio keys <세션> <키...> [--json]
-  studio wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--json]
+  studio wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--changed] [--json]
   studio read <세션> [--lines <N>] [--raw] [--json]
   studio status <세션> [--json]
   studio stop --session <세션> [--json]
@@ -30,6 +30,8 @@ export const CTL_USAGE = `스크립트로 세션 제어:
           그래도 확인하지 못하면 종료 코드 9. CLI가 안 떠 있거나 권한·질문 창이 떠 있으면 보내지 않는다(권한·질문은 keys로)
   keys    키를 차례로 보낸다: ${'Enter Esc Tab S-Tab Space BSpace Delete Up Down Left Right Home End PgUp PgDn C-<글자> M-<글자> 또는 글자 하나(1 y n …)'}
   wait    조건이 될 때까지 기다린다(스튜디오의 이벤트 통로를 쓴다). 기본 --for any, 기본 --timeout 1800(0이면 끝없이)
+          --changed  기다리기 시작한 순간의 상태는 무시하고, 상태가 한 번 바뀐 뒤에 조건이 맞을 때만 끝낸다(send 직후 아직 쉬는 상태를 보고 끝나지 않게).
+                     시작 상태를 읽지 못하면 바뀐 것으로 치지 않는다. 시간 초과는 그대로 3
             idle        요청이 끝나 쉬는 중이고 게이트가 끝났다(게이트 실패면 종료 코드 1)
             input       CLI가 질문이나 입력을 기다린다
             permission  CLI가 권한 확인을 기다린다
@@ -67,6 +69,7 @@ const options = {
   model: { type: 'string' },
   for: { type: 'string' },
   timeout: { type: 'string' },
+  changed: { type: 'boolean', default: false },
   lines: { type: 'string' },
   raw: { type: 'boolean', default: false },
   session: { type: 'string' },
@@ -122,6 +125,7 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
     const need = (count: number, text: string): void => {
       if (rest.length !== count) throw new CtlError(`사용법: ${text}`, EXIT.usage);
     };
+    if (values.changed && command !== 'wait') throw new CtlError('--changed는 studio wait에서만 씁니다', EXIT.usage);
     switch (command) {
       case 'ls':
         need(0, 'studio ls [--project <p>] [--json]');
@@ -142,12 +146,12 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
         run = (ctx) => keys(ctx, rest[0]!, rest.slice(1));
         break;
       case 'wait': {
-        need(1, 'studio wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--json]');
+        need(1, 'studio wait <세션> [--for idle|input|permission|done|gate|any] [--timeout <초>] [--changed] [--json]');
         const target = values.for ?? 'any';
         if (!WAIT_TARGETS.includes(target as WaitTarget)) throw new CtlError(`--for는 ${WAIT_TARGETS.join(', ')} 중 하나여야 합니다 (지금 값: ${target})`, EXIT.usage);
         const timeout = positiveInt(values.timeout, '--timeout', 0);
         if (timeout instanceof CtlError) throw timeout;
-        run = (ctx) => wait(ctx, rest[0]!, target as WaitTarget, timeout ?? 1800);
+        run = (ctx) => wait(ctx, rest[0]!, target as WaitTarget, timeout ?? 1800, values.changed);
         break;
       }
       case 'read': {
