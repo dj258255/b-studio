@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { authorizeSession, authorizeSessionOwner } from '@/lib/server/access';
 import { errorResponse, StudioError } from '@/lib/server/errors';
 import { closeSessionTerminal, MAX_TERMINAL_INPUT, openSessionTerminal, resizeSessionTerminal, subscribeSessionTerminal, writeSessionTerminal, type TerminalMessage } from '@/lib/server/session-terminal';
-import { sessionTerminalTarget } from '@/lib/server/sessions';
+import { noteHumanTerminalInput, sessionTerminalTarget } from '@/lib/server/sessions';
 import { assertTerminalAccess } from '@/lib/server/terminal-access';
 
 const size = { cols: z.number().int().min(1).max(1000), rows: z.number().int().min(1).max(1000) };
@@ -127,6 +127,14 @@ export async function POST(request: Request, context: RouteContext<'/api/session
         return Response.json({ ok: true });
       case 'input':
         writeSessionTerminal(id, body.data);
+        // 사람이 보낸 입력이다(desk·studio keys): 턴을 끊는 키면 끊긴 듯함을 추정한다(ADR-304). 쓰기 뒤에 본다 — 쓰지 못했으면(409) 끊은 것이 아니다
+        // 글은 이미 CLI에 썼다. 추정은 표시일 뿐이라 실패해도 성공으로 답한다 — 실패로 답하면 휴대폰·스크립트가 다시 보내 입력이 두 번 들어간다.
+        // 추정이 빠지면 표시는 지금까지처럼 "작업 중"으로 남는다(틀려도 끝났다고 말하지 않는 쪽)
+        try {
+          noteHumanTerminalInput(id, body.data);
+        } catch (error) {
+          console.error('[b-studio] 끊는 키 추정을 하지 못했습니다(입력은 들어갔습니다)', error);
+        }
         return Response.json({ ok: true });
       case 'resize':
         await resizeSessionTerminal(id, body);

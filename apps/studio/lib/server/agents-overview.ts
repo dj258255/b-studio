@@ -155,6 +155,11 @@ export interface AgentTerminalStatus {
   message?: string;
   /** 입력창에 되살리지 못한 "쓰다 만 글"(ADR-237). 복사할 수 있게 desk가 보인다. 없으면 없다 */
   draft?: string;
+  /**
+   * 사람이 끊은 턴으로 **추정**한다(ADR-304): 끊는 키 뒤 1초 안에 훅이 없었다. 끝났다는 증거가 아니다 — 표시와 기다리기에만 쓰고, 다음 훅이 오면 사라진다.
+   * 실행이 열려 있고 CLI가 떠 있고 사람을 기다리는 창이 없을 때만 싣는다
+   */
+  inferred?: 'interrupted';
 }
 
 export type AgentWaitingKind = 'permission' | 'question' | 'input' | 'idle';
@@ -611,7 +616,9 @@ export function terminalStatusOf(terminal: TerminalPresence, snapshot: SessionSn
   const attention = terminal.cliAlive ? snapshot?.terminalAttention : undefined;
   const waiting = attention ? WAITING_KIND[attention.kind] : undefined;
   const message = waiting && attention?.message ? oneLine(attention.message) : undefined;
-  return { cli: terminal.cliAlive ? 'up' : 'down', ...(waiting ? { waiting } : {}), ...(message ? { message } : {}), ...(draftOf(terminal.draft) ? { draft: draftOf(terminal.draft) } : {}) };
+  // 추정은 열린 실행(snapshot.running)과 떠 있는 CLI가 있고 사람의 창(권한·질문·입력)이 없을 때만 보인다. 닫힌 실행에 남은 표시는 내보내지 않는다
+  const inferred = terminal.cliAlive && snapshot?.running === true && snapshot.terminalInferred && (!waiting || waiting === 'idle') ? snapshot.terminalInferred.kind : undefined;
+  return { cli: terminal.cliAlive ? 'up' : 'down', ...(waiting ? { waiting } : {}), ...(message ? { message } : {}), ...(inferred ? { inferred } : {}), ...(draftOf(terminal.draft) ? { draft: draftOf(terminal.draft) } : {}) };
 }
 
 /**

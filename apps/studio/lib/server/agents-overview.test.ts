@@ -293,6 +293,24 @@ describe('띄우는 중인 세션의 시작 시각(#961)', () => {
   });
 });
 
+describe('끊긴 듯함 추정(ADR-304)', () => {
+  const inferred = { kind: 'interrupted' as const, at: '2026-12-07T00:00:00.000Z' };
+
+  it('열린 실행·떠 있는 CLI·사람의 창 없음일 때만 싣는다', () => {
+    expect(terminalStatusOf({ cliAlive: true }, snapshot({ running: true, terminalInferred: inferred }), NOW)).toEqual({ cli: 'up', inferred: 'interrupted' });
+    // 닫힌 실행(running=false)에 남은 표시는 내보내지 않는다
+    expect(terminalStatusOf({ cliAlive: true }, snapshot({ running: false, terminalInferred: inferred }), NOW).inferred).toBeUndefined();
+    // CLI가 없다
+    expect(terminalStatusOf({ cliAlive: false }, snapshot({ running: true, terminalInferred: inferred }), NOW).inferred).toBeUndefined();
+    // 권한 창이 떠 있다
+    const asking = snapshot({ running: true, terminalInferred: inferred, terminalAttention: { kind: 'permission_prompt', message: '', at: '2026-12-07T00:00:00.000Z' } });
+    expect(terminalStatusOf({ cliAlive: true }, asking, NOW)).toMatchObject({ waiting: 'permission' });
+    expect(terminalStatusOf({ cliAlive: true }, asking, NOW).inferred).toBeUndefined();
+    // 표시가 없으면 없다
+    expect(terminalStatusOf({ cliAlive: true }, snapshot({ running: true }), NOW).inferred).toBeUndefined();
+  });
+});
+
 describe('쓰다 만 글(ADR-237)', () => {
   it('내보내는 글에서 ESC·제어·글 방향 문자를 뺀다(desk가 화면 줄에 그대로 그린다)', () => {
     expect(terminalStatusOf({ cliAlive: true, draft: '앞\x1b[2J\x1b]0;x\x07뒤\u202e끝\n둘째' }, snapshot(), NOW).draft).toBe('앞[2J]0;x뒤끝\n둘째');

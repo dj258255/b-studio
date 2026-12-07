@@ -22,6 +22,7 @@ vi.mock('@/lib/server/sessions', () => ({
   getSnapshot: (id: string) => mocks.sessions.get(id),
   recoverSessions: async () => {},
   sessionTerminalTarget: (id: string) => ({ sandboxId: `studio-${id}`, root: `/work/${id}`, projectId: 'orders' }),
+  noteHumanTerminalInput: () => {},
 }));
 vi.mock('@/lib/server/session-terminal', () => ({
   MAX_TERMINAL_INPUT: 256 * 1024,
