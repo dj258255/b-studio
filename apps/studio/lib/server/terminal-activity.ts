@@ -871,6 +871,19 @@ function scrub(raw: string, redact: Redact | undefined): string {
   return result;
 }
 
+/**
+ * 터미널 화면의 글을 디스크에 남기기 전에 가린다(ADR-303). 활동 기록과 같은 가림(세션이 아는 비밀 값 → 주소 속 계정 정보 → 모양으로 아는 자격 증명 → 비밀 이름의 대입)을 쓴다.
+ * 가리지 못하면(가림 함수가 던지거나 끝 표시만 남은 개인 키 조각이 보이면) undefined다 — 호출한 쪽은 그 글을 쓰지 않는다. 자르기는 이 뒤에 한다
+ */
+export function redactTerminalScreen(raw: string, redact: Redact): string | undefined {
+  try {
+    return scrub(raw, redact);
+  } catch (error) {
+    if (error instanceof Withhold) return undefined;
+    throw error;
+  }
+}
+
 /** 줄 수·줄 길이로 자른다. side가 tail이면 끝 줄을 남긴다. 뒤쪽 빈 줄은 센 줄이 아니다 */
 function cutLines(value: string, maxLines: number, side: 'head' | 'tail'): { text: string; truncated: boolean } {
   const lines = value.replace(/\r\n?/g, '\n').split('\n');

@@ -55,6 +55,7 @@ import { localFolderAllowed } from './repo-token';
 import { commandCodeTerminalReason, containerApiRefusal, containerRunnableBackend, geminiTerminalReason, openCodeTerminalReason, resolveTerminalMode, type TerminalMode } from './terminal-allowed';
 import { DraftKeeper, readDraftFile, settleDraftStops, writeDraftFile } from './session-terminal-draft';
 import { draftSealFor } from './session-terminal-draft-key';
+import { loadScrollbackReplay, ScrollbackKeeper, settleScrollbackStops, type TerminalScrollbackConfig } from './session-terminal-scrollback';
 import { armModClock, disarmModClock } from './session-terminal-mod';
 import { newWatchState, registerWatch, unregisterWatch, watchRound, watchView, type WatchControl, type WatchFileCheck, type WatchPsCheck } from './session-terminal-watch';
 
@@ -175,6 +176,8 @@ interface TerminalState {
   draftFile?: string;
   /** 입력창에 되살리지 못해 desk에 보이는 "쓰다 만 글" */
   draftLeftover?: string;
+  /** 화면 꼬리를 가려 디스크에 남기는 것(ADR-303). 터미널이 열려 있는 동안만 있다 */
+  scrollback?: ScrollbackKeeper;
 }
 
 export interface TerminalTarget {
@@ -232,6 +235,11 @@ export interface TerminalTarget {
    * 이어 붙이기를 받는 백엔드(이 컴퓨터 방식)에서만 쓴다. 주지 않으면 화면을 읽지도 저장하지도 않는다
    */
   draftFile?: string;
+  /**
+   * 화면 꼬리를 가려 저장·재생할 설정(이슈 #1669, ADR-303). 파일과 가림 함수가 함께 온다. 주지 않으면 화면을 디스크에 남기지 않는다.
+   * 모든 백엔드가 같은 터미널 코드를 거치므로 컨테이너 방식도 받는다(그 방식으로는 따로 확인하지 않았다)
+   */
+  scrollback?: TerminalScrollbackConfig;
   /**
    * 감시가 위반(관문 파일 변조, 훅 없이 뜬 CLI)을 찾았을 때 부른다. 세션은 이 실행을 실패로 닫고 되돌린다(이슈 #695)
    */
@@ -734,6 +742,7 @@ export async function openSessionTerminal(
     state.size = wanted;
     await state.terminal.resize(wanted);
     state.draft?.resize(wanted);
+    state.scrollback?.resize(wanted);
     return { initialPromptUsed: false };
   }
   const current = state;
@@ -765,6 +774,10 @@ export async function openSessionTerminal(
       if (gateway && !(await backend.reachable(place))) {
         throw new Error(backend.unreachable);
       }
+      // 지난 화면(디스크에 남긴 꼬리)을 읽는다. 읽지 못하면 빈 재생으로 시작한다 — 기동을 막지 않는다
+      // 앞 터미널을 닫으며 하는 마지막 저장이 끝난 뒤에 읽는다(닫고 바로 다시 열어도 그 화면이 이어진다)
+      if (target.scrollback) await settleScrollbackStops();
+      const previous = target.scrollback ? await loadScrollbackReplay(target.scrollback.file).catch(() => undefined) : undefined;
       const terminal = await backend.open(place, {
         id: TERMINAL_ID,
         size: wanted,
@@ -779,6 +792,12 @@ export async function openSessionTerminal(
       current.size = wanted;
       current.chunks = [];
       current.bytes = 0;
+      // 지난 화면을 재생 맨 앞에 둔다. 이미 붙어 있는 화면에도 보낸다(화면은 열기보다 먼저 구독한다)
+      if (previous) {
+        remember(current, previous.replay);
+        emit(current, { kind: 'data', data: previous.replay.toString('base64') });
+      }
+      current.scrollback = target.scrollback ? new ScrollbackKeeper({ ...target.scrollback, size: wanted, ...(previous ? { seed: previous.seed } : {}) }) : undefined;
       // 입력창에 쓰다 만 글을 지킨다(ADR-237). 이어 붙이기를 받는 방식(이 컴퓨터)에서 파일을 받았을 때만. 출력을 놓치지 않게 구독보다 먼저 만든다
       const keeper =
         target.draftFile && backend.acceptsResume === true
@@ -803,6 +822,7 @@ export async function openSessionTerminal(
       terminal.onData((chunk) => {
         remember(current, chunk);
         keeper?.feed(chunk);
+        current.scrollback?.feed(chunk);
         emit(current, { kind: 'data', data: chunk.toString('base64') });
       });
       terminal.onExit((code) => {
@@ -810,6 +830,7 @@ export async function openSessionTerminal(
         if (current.terminal !== terminal) return;
         current.terminal = undefined;
         stopDraft(current);
+        stopScrollback(current);
         stopWatching(current);
         setCli(current, false);
         emit(current, { kind: 'exit', code });
@@ -977,6 +998,7 @@ export async function resizeSessionTerminal(sessionId: string, size: { cols?: un
   state.size = clampTerminalSize(size);
   await state.terminal.resize(state.size);
   state.draft?.resize(state.size);
+  state.scrollback?.resize(state.size);
 }
 
 /** 쓰다 만 글 지킴이를 멈춘다(마지막으로 한 번 저장한다). 터미널이 닫히거나 끝날 때 부른다. 여러 번 불려도 안전하다 */
@@ -986,6 +1008,14 @@ function stopDraft(state: TerminalState): void {
   if (!keeper) return;
   // 닫는 쓰기가 끝나기를 기다리는 길은 settleDraftStops다(disposeSessionTerminal·세션 지우기가 부른다)
   void keeper.stop().catch((error: unknown) => console.error('[b-studio] 쓰다 만 글을 저장하지 못했습니다', error instanceof Error ? error.message : String(error)));
+}
+
+/** 화면 꼬리 저장을 멈춘다(바뀐 것이 있으면 마지막으로 한 번 저장한다). 터미널이 닫히거나 끝날 때 부른다. 여러 번 불려도 안전하다 */
+function stopScrollback(state: TerminalState): void {
+  const keeper = state.scrollback;
+  state.scrollback = undefined;
+  // 닫는 쓰기가 끝나기를 기다리는 길은 settleScrollbackStops다(disposeSessionTerminal·세션 지우기가 부른다)
+  void keeper?.stop();
 }
 
 /** 열려 있는 터미널의 감시를 멈춘다. 여러 번 불려도 안전하다(멈춤 함수를 한 번만 부른다) */
@@ -1020,6 +1050,7 @@ export function closeSessionTerminal(sessionId: string): void {
   state.terminal = undefined;
   stopDraft(state);
   stopWatching(state);
+  stopScrollback(state);
   terminal.close();
   setCli(state, false);
   emit(state, { kind: 'status', state: 'closed' });
@@ -1036,5 +1067,6 @@ export async function disposeSessionTerminal(sessionId: string, sandboxId: strin
   terminals.delete(sessionId);
   // 쓰다 만 글의 마지막 저장이 끝난 뒤에 돌려준다(그 뒤에 세션 폴더가 지워질 수 있다)
   await settleDraftStops();
+  await settleScrollbackStops();
   await backend.remove(sandboxId).catch(() => {});
 }
