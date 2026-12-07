@@ -4,6 +4,7 @@ import { chmodSync, closeSync, openSync } from 'node:fs';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { ensureExamples, readInstallMarker, type InstallMarker } from '../install-mode';
 
 /** launch가 띄울 수 있는 모드. local은 개인 PC의 Claude Code 로그인(B_STUDIO_MODE=claude-code)을 쓴다 */
 export type LaunchMode = 'local' | 'commandcode' | 'codex';
@@ -39,6 +40,15 @@ export interface ProbeResult {
   /** HTTP 상태 코드(응답을 못 받았으면 0) */
   status: number;
   body: string;
+}
+
+/** 묶음에서 실행 중일 때(설치본 모드)만 있는 정보. 표지가 없으면(저장소 체크아웃) deps에 없다 */
+export interface InstalledApp {
+  marker: InstallMarker;
+  /** 서버를 돌릴 Node 실행 파일(절대 경로). 묶음의 node다 */
+  nodeBinary: string;
+  /** 사용자 쓰기 가능한 예제 폴더. 설치 폴더에는 쓰지 않는다 */
+  examplesDest: string;
 }
 
 export interface ExecResult {
@@ -80,6 +90,10 @@ export interface LaunchDeps {
   readInstallMarker: () => Promise<string | undefined>;
   /** `pnpm install`이 성공한 뒤 지금 해시를 적어 둔다(다음 launch가 다시 설치하지 않게) */
   writeInstallMarker: (hash: string) => Promise<void>;
+  /** 설치본 모드(묶음에서 실행)이면 있다. 있으면 pnpm install·cargo build를 하지 않고 서버를 묶음의 node로 띄운다 */
+  installed?: InstalledApp;
+  /** 설치본의 예제를 `dest`에 준비한다(없는 것만 복사). 설치본 모드에서만 부른다 */
+  prepareExamples?: (dest: string) => Promise<void>;
   readyTimeoutMs?: number;
   readyIntervalMs?: number;
   /**
@@ -127,13 +141,21 @@ export function frontBuildArgs(repoRoot: string): string[] {
   return ['build', '--release', '--locked', '--manifest-path', path.join(repoRoot, 'Cargo.toml'), '-p', 'bstudio-server'];
 }
 
+/** 개발 모드(저장소 체크아웃)의 서버 명령. 저장소 루트에서 부르고 `pnpm exec`가 node_modules/.bin을 PATH에 넣는다는 전제다 */
+const DEV_SERVER_COMMAND: readonly string[] = ['pnpm', 'exec', 'tsx', '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'];
+
+/** 설치본 모드의 서버 명령. pnpm 없이 묶음의 node가 tsx를 돌리고, 모든 경로가 절대 경로라 작업 폴더에 기대지 않는다 */
+export function installedServerCommand(repoRoot: string, nodeBinary: string): string[] {
+  return [nodeBinary, path.join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'), '--tsconfig', path.join(repoRoot, 'apps', 'studio', 'tsconfig.json'), path.join(repoRoot, 'apps', 'studio', 'server', 'main.ts')];
+}
+
 /**
- * `jangseung launch`가 앞단 실행 파일에 넘기는 인자(저장소 루트에서 부른다). 순수 함수라 테스트로 확인한다.
+ * `jangseung launch`가 앞단 실행 파일에 넘기는 인자(개발 모드는 저장소 루트에서 부른다). 순수 함수라 테스트로 확인한다.
  * 공개 포트는 앞단이 열고, `--` 뒤의 명령(Next 없이 도는 API 서버 apps/studio/server, tsx로 바로 돈다)을 앞단이 유닉스 소켓의 자식으로 띄운다.
  * 화면이 없어 next dev 길은 두지 않는다(ADR-186, ADR-188, ADR-195)
  */
-export function launchArgs(port: number, runDir: string): string[] {
-  return ['--hostname', '127.0.0.1', '--port', String(port), '--run-dir', runDir, '--', 'pnpm', 'exec', 'tsx', '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'];
+export function launchArgs(port: number, runDir: string, serverCommand: readonly string[] = DEV_SERVER_COMMAND): string[] {
+  return ['--hostname', '127.0.0.1', '--port', String(port), '--run-dir', runDir, '--', ...serverCommand];
 }
 
 /**
@@ -202,42 +224,62 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
     }
   }
 
-  // 3. 의존성 — pnpm-lock.yaml이 마지막으로 설치를 끝냈을 때와 달라졌으면 먼저 설치한다.
-  // git pull로 새 의존성이 들어와도 아무도 pnpm install을 불러 주지 않아서, 안 그러면 Next.js가
-  // "Module not found" 오류 화면을 띄운 채로 서버가 뜬다
-  const lockHash = await deps.lockfileHash();
-  if (lockHash !== undefined && lockHash !== (await deps.readInstallMarker())) {
-    info('pnpm-lock.yaml이 바뀌어 의존성을 설치합니다… (pnpm install)');
-    const install = await deps.exec('pnpm', ['install', '--frozen-lockfile', '--prefer-offline']);
-    if (install.stdout.trim()) info(install.stdout.trimEnd());
-    if (install.stderr.trim()) console.error(install.stderr.trimEnd());
-    if (install.code !== 0) {
-      console.error('pnpm install이 실패했습니다. 깨진 서버를 띄우지 않고 멈춥니다. 위 출력을 확인하세요.');
+  // 설치본 모드(묶음에서 실행)에는 저장소·pnpm·cargo가 없다. 묶음이 이미 의존성과 앞단 실행 파일을 담고 있어 3·3b를 건너뛴다
+  const installed = deps.installed;
+  if (!installed) {
+    // 3. 의존성 — pnpm-lock.yaml이 마지막으로 설치를 끝냈을 때와 달라졌으면 먼저 설치한다.
+    // git pull로 새 의존성이 들어와도 아무도 pnpm install을 불러 주지 않아서, 안 그러면 Next.js가
+    // "Module not found" 오류 화면을 띄운 채로 서버가 뜬다
+    const lockHash = await deps.lockfileHash();
+    if (lockHash !== undefined && lockHash !== (await deps.readInstallMarker())) {
+      info('pnpm-lock.yaml이 바뀌어 의존성을 설치합니다… (pnpm install)');
+      const install = await deps.exec('pnpm', ['install', '--frozen-lockfile', '--prefer-offline']);
+      if (install.stdout.trim()) info(install.stdout.trimEnd());
+      if (install.stderr.trim()) console.error(install.stderr.trimEnd());
+      if (install.code !== 0) {
+        console.error('pnpm install이 실패했습니다. 깨진 서버를 띄우지 않고 멈춥니다. 위 출력을 확인하세요.');
+        return 1;
+      }
+      await deps.writeInstallMarker(lockHash);
+    }
+
+    // 3b. 앞단(Rust) — 공개 포트를 여는 실행 파일이다(ADR-195). 바뀐 것이 없으면 cargo가 바로 끝난다.
+    // 빌드하지 못하면 옛 방식(Node가 공개 포트를 직접 여는 것)으로 돌아가지 않고 멈춘다 — 앞단 없이 뜬 서버는 인증 판단의 앞단이 없는 다른 서버다
+    info('앞단(Rust 서버)을 확인합니다… (cargo build --release -p bstudio-server)');
+    const build = await deps.exec('cargo', frontBuildArgs(deps.repoRoot));
+    if (build.code !== 0) {
+      if (build.stdout.trim()) info(build.stdout.trimEnd());
+      if (build.stderr.trim()) console.error(build.stderr.trimEnd());
+      console.error('앞단(Rust 서버)을 빌드하지 못했습니다. 서버를 띄우지 않고 멈춥니다. Rust 툴체인(cargo, https://rustup.rs)을 확인하세요.');
       return 1;
     }
-    await deps.writeInstallMarker(lockHash);
-  }
-
-  // 3b. 앞단(Rust) — 공개 포트를 여는 실행 파일이다(ADR-195). 바뀐 것이 없으면 cargo가 바로 끝난다.
-  // 빌드하지 못하면 옛 방식(Node가 공개 포트를 직접 여는 것)으로 돌아가지 않고 멈춘다 — 앞단 없이 뜬 서버는 인증 판단의 앞단이 없는 다른 서버다
-  info('앞단(Rust 서버)을 확인합니다… (cargo build --release -p bstudio-server)');
-  const build = await deps.exec('cargo', frontBuildArgs(deps.repoRoot));
-  if (build.code !== 0) {
-    if (build.stdout.trim()) info(build.stdout.trimEnd());
-    if (build.stderr.trim()) console.error(build.stderr.trimEnd());
-    console.error('앞단(Rust 서버)을 빌드하지 못했습니다. 서버를 띄우지 않고 멈춥니다. Rust 툴체인(cargo, https://rustup.rs)을 확인하세요.');
-    return 1;
   }
   const frontBinary = frontBinaryPath(deps.repoRoot);
   if (!(await deps.fileExists(frontBinary))) {
-    console.error(`앞단 실행 파일이 없습니다: ${frontBinary}. \`cargo build --release -p bstudio-server\`가 만드는 파일입니다. 서버를 띄우지 않고 멈춥니다.`);
+    console.error(
+      installed
+        ? `앞단 실행 파일이 없습니다: ${frontBinary}. 설치한 묶음이 깨진 것 같습니다. 다시 설치하세요. 서버를 띄우지 않고 멈춥니다.`
+        : `앞단 실행 파일이 없습니다: ${frontBinary}. \`cargo build --release -p bstudio-server\`가 만드는 파일입니다. 서버를 띄우지 않고 멈춥니다.`,
+    );
     return 1;
   }
 
   // 4. 띄우기 — 부모가 끝나도 살아 있게 분리하고, 로그·PID를 남긴다
   await mkdir(path.dirname(deps.paths.pid), { recursive: true });
-  const env = { ...withDefaults(deps.env, options.serverEnv), B_STUDIO_MODE: envMode };
-  const child = deps.spawn(frontBinary, launchArgs(options.port, deps.paths.run), { cwd: deps.repoRoot, env, logPath: deps.paths.log });
+  const env: NodeJS.ProcessEnv = { ...withDefaults(deps.env, options.serverEnv), B_STUDIO_MODE: envMode };
+  if (installed && !env.B_STUDIO_PROJECTS_DIR?.trim()) {
+    // 기본 예제 폴더(`<cwd>/../../examples`)는 설치 폴더 안이다. 예제에서 세션을 열면 그 폴더에 git init이 일어나므로 사용자 데이터 폴더로 옮겨 쓴다.
+    // 사용자가 폴더를 정했으면(B_STUDIO_PROJECTS_DIR) 그대로 쓰고 복사하지 않는다
+    try {
+      await (deps.prepareExamples ?? ((dest: string) => ensureExamples(path.join(deps.repoRoot, 'examples'), dest)))(installed.examplesDest);
+    } catch (error) {
+      console.error(`예제 폴더를 준비하지 못했습니다: ${error instanceof Error ? error.message : String(error)}. 서버를 띄우지 않고 멈춥니다.`);
+      return 1;
+    }
+    env.B_STUDIO_PROJECTS_DIR = installed.examplesDest;
+  }
+  const serverCommand = installed ? installedServerCommand(deps.repoRoot, installed.nodeBinary) : undefined;
+  const child = deps.spawn(frontBinary, launchArgs(options.port, deps.paths.run, serverCommand), { cwd: deps.repoRoot, env, logPath: deps.paths.log });
   await writeFile(deps.paths.pid, `${JSON.stringify({ pid: child.pid, port: options.port, mode: options.mode }, null, 2)}\n`, { mode: 0o600 });
   info(`스튜디오를 시작합니다 (모드 ${options.mode}, 포트 ${options.port}, 로그 ${deps.paths.log})`);
 
@@ -386,6 +428,7 @@ export function createLaunchDeps(env: NodeJS.ProcessEnv = process.env, platform:
   const launchDir = path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'launch');
   const repoRoot = path.resolve(import.meta.dirname, '../../../..');
   const installMarker = path.join(launchDir, 'install.hash');
+  const marker = readInstallMarker(repoRoot);
   return {
     platform,
     env,
@@ -411,6 +454,8 @@ export function createLaunchDeps(env: NodeJS.ProcessEnv = process.env, platform:
     killGroup: (pid, signal) => {
       process.kill(-pid, signal);
     },
+    // 설치본 모드: 표지가 있을 때만. 예제는 `~/.cache/b-studio/examples`로 옮겨 쓴다(데이터 폴더는 launch와 같은 HOME 기준)
+    ...(marker ? { installed: { marker, nodeBinary: process.execPath, examplesDest: path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'examples') } } : {}),
     // 입력과 출력이 모두 터미널일 때만 묻는다(#943)
     ...(process.stdin.isTTY && process.stderr.isTTY ? { ask: askYesNo } : {}),
   };

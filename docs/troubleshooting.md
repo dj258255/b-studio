@@ -10691,3 +10691,11 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 시험만의 문제가 아니었음: 터미널 입력 라우트는 글을 CLI에 **쓴 뒤** 추정을 부름. 추정이 던지면 입력은 들어갔는데 500으로 답함. 휴대폰·스크립트는 실패로 보고 다시 보내 입력이 두 번 들어갈 수 있음.
 - 고침: 라우트가 추정의 실패를 로그로만 남기고 성공으로 답함. 추정이 빠지면 표시는 "작업 중"으로 남음(끝났다고 잘못 말하지 않는 쪽). 휴대폰 시험의 가짜에도 함수를 더함.
 - 시험: 추정이 던져도 200·`{ ok: true }`이고 쓰기는 한 번. 고치기 전 `expected 500 to be 200`으로 실패함.
+
+## 586. 링크를 거친 경로로 서버를 띄우면 Node 서버가 아무 출력 없이 exit 0으로 끝났다(#1697)
+- 증상: 설치본 묶음을 `/var/folders/…`(macOS에서 `/var`는 `/private/var`로 가는 링크) 경로로 띄우면 앞단이 "Node 서버가 준비되기 전에 끝났습니다"를 냄. Node 서버는 출력 없이 종료 코드 0으로 끝남. 링크 없는 `/private/var/…` 경로에서는 2초 만에 health 200·routes 200이었음(리뷰어 실측, 한 번 잰 값).
+- 원인: `apps/studio/server/main.ts`의 직접 실행 판정이 `path.resolve(process.argv[1]) === path.resolve(import.meta.filename)`임. `import.meta.filename`은 링크가 풀린 경로이고 `argv[1]`은 사용자가 친 경로(링크일 수 있음)라 같은 파일인데 다르다고 봄 → `main()`을 부르지 않고 끝남. Homebrew의 링크, 링크를 건 폴더에서도 같은 일이 남. 개발 모드는 저장소를 링크 없는 경로로 띄워 드러나지 않았음.
+- 고침: `apps/studio/server/direct-run.ts`의 `isDirectRun(selfFile, argv1)`이 두 쪽을 `realpathSync`로 푼 뒤 비교함. 값이 없거나 풀 수 없으면 기존처럼 직접 실행이 아님. `main.ts`, `gen-routes.ts`, `packages/sandbox/edge/edge.mjs`(의존성 없이 도는 파일이라 같은 판정을 안에 둠)가 쓴다. `scripts/build-release.mjs`도 같은 꼴이라 고침.
+- 시험: 링크(파일·폴더)로 부른 `gen-routes.ts --check`가 출력을 내는지 봄. 고치기 전에는 `expected '' to contain '최신입니다'`로 실패함. 판정에서 `realpathSync`를 빼거나 `gen-routes.ts`를 옛 판정으로 되돌리면 시험이 다시 실패함.
+- 전수 확인: `git grep -n "argv\[1\]\|require.main"`로 시험을 뺀 모든 곳을 봄. 같은 꼴(링크가 풀린 `import.meta.url`·`filename`과 `argv[1]`을 문자열로 비교)은 `main.ts`, `gen-routes.ts`, `edge.mjs`, `scripts/build-release.mjs`였고 고침. 같은 꼴이지만 고치지 않은 곳(개발·CI 스크립트, 묶음에 들지 않음): `scripts/build-agent-bundle.mjs:54`, `.github/scripts/check-pr-body.mjs:80`.
+- **같이 고친 벡터**: `edge.mjs`는 Rust가 `include_str!`로 그대로 포함하고, 샌드박스 만들기 벡터(`crates/bstudio-server/tests/vectors/sandbox-create-vectors.json`)에는 Node가 만든 compose override 안에 그 원문이 들어 있음. 처음 커밋은 벡터를 다시 만들지 않아 CI의 `engine_sandbox_create`가 "디스크가 다릅니다"로 실패함. 생성기(`gen-sandbox-create-vectors.ts`)로 다시 만들었고 바뀐 곳은 사례마다 override 안의 `edge.mjs` 판정 부분뿐임. `edge.mjs`를 고치면 이 벡터도 다시 만들어야 함. 같은 이유로 세션 만들기 기준 사진 4개(`create-success-*.json`)의 `overrideDigest`(override 글자의 지문)도 바뀜(`ab3b6327` → `ecf7b06b`, 11곳). 둘째 CI가 이것만 잡았고(다른 파일 620개·Rust 전체 통과), 로컬에서 같은 시험 6개가 새 값으로 통과함

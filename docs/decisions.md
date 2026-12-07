@@ -16879,3 +16879,45 @@ Claude Code 훅 문서의 Stop 절은 "Runs when the main Claude Code agent has 
 - 끊은 뒤 60초쯤 지나 오는 입력 대기 알림(`idle_prompt`)도 훅이라 표시를 지우고, 그러면 상태는 정체 알림 전까지 다시 작업 중으로 보인다(훅이 곧 증거라는 규칙을 지켰다).
 - 입력 라우트를 거치지 않고 터미널에 직접(다른 터미널 창에서) 끊는 키를 보내면 알 수 없다. 다른 CLI(codex·gemini·command code·opencode)는 걸지 않는다.
 - 실제 Claude Code로 끊고 Stop 훅이 오지 않는 것은 문서로만 확인했고 이 변경에서 실제 세션으로 재지 않았다(시험은 가짜 훅으로 돌렸다).
+
+## ADR-305 macOS 설치본은 Node를 포함한 묶음으로 만들고 앱 폴더의 표지 파일이 있을 때만 저장소·pnpm·cargo 없이 띄우며 예제는 사용자 데이터 폴더로 옮겨 쓴다
+
+상태: 채택(추적 [#1689](https://github.com/dj258255/b-studio/issues/1689)의 2단계, 이슈 [#1697](https://github.com/dj258255/b-studio/issues/1697)). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않음(묶음으로 스튜디오를 실제로 띄워 보지 않았음)
+관련: ADR-195(앞단이 공개 포트를 엶), ADR-302(제품 이름 jangseung)
+
+### 맥락
+- `brew install --cask`로 설치하려면 저장소·pnpm·cargo 없이 도는 묶음이 필요함
+- 개발 모드의 `jangseung launch`는 저장소 루트를 전제로 `pnpm install`(잠금 파일 해시가 바뀌면), `cargo build --release -p bstudio-server`, `pnpm exec tsx …`를 부름
+- 실행 스크립트·자체 CLI 로더가 루트 `node_modules/tsx`를 쓰는데 `tsx`가 루트 devDependency라 `--prod` 설치에서 빠짐
+- 기본 예제 폴더가 `<cwd>/../../examples`라 설치 폴더 안임. 예제에서 세션을 열면 그 폴더에 `git init`이 일어날 수 있음
+
+### 결정
+1. **설치본 모드는 앱 폴더의 표지 파일 `.jangseung-install.json`(`{"version","arch","node"}`)으로만 판별함.** 환경 변수로 켜지 않음(사용자 환경이 모드를 바꾸지 못하게). 표지가 없거나 깨졌거나 링크이거나 모양이 틀리면 개발 모드이며, 개발 모드의 동작은 바뀌지 않음. 표지는 묶음 스크립트만 씀
+2. **설치본 모드의 `launch`**: 잠금 파일 해시 확인·`pnpm install`·`cargo build`를 건너뜀. 앞단은 묶음 안 `app/target/release/bstudio-server`(개발 모드와 같은 상대 위치), 서버 명령은 `<묶음 node> <app>/node_modules/tsx/dist/cli.mjs --tsconfig <app>/apps/studio/tsconfig.json <app>/apps/studio/server/main.ts`(모두 절대 경로, `pnpm` 없음). 앞단 파일이 없으면 빌드하지 않고 "묶음이 깨졌다"로 멈춤. Docker 확인 단계는 그대로임
+3. **묶음 구성**(`jangseung-<버전>-darwin-<arm64|x64>.tar.gz`, 최상위 `jangseung/`): `node/`(공식 Node 22 배포의 `bin/node`와 `LICENSE`), `app/`(추적 파일 중 `scripts/release/bundle-files.mjs`의 포함 목록에 드는 것: 루트 설정 파일, `bin/`, `apps/cli`, `apps/studio`, `packages/{agent,sandbox,spec,phone-client}`, `examples/`. 시험·e2e·bench·baseline·fixtures·Dockerfile·agent-image 제외), 운영 `node_modules`(`pnpm install --prod --frozen-lockfile --ignore-scripts`), 네이티브 모듈 `.node`, 앞단 실행 파일, 표지), `bin/jangseung`(sh)
+4. **포함 목록 방식**: 새 폴더가 생겨도 묶음에 저절로 들어가지 않음. 묶는 대상은 작업 폴더가 아니라 `HEAD` 커밋의 추적 파일(`git archive`)임. 링크·서브모듈은 거절함
+5. **Node를 묶음에 포함**: 사용자 기계의 Node 판에 기대지 않음(네이티브 모듈 ABI·`engines` 어긋남을 막음). 대가는 묶음 크기임. Node 판은 스크립트에 고정하고 `SHASUMS256.txt`로 sha256을 확인함(맞지 않으면 받은 파일을 지우고 멈춤). SHASUMS 자체의 서명(GPG)은 확인하지 않음(TLS에 기댐)
+6. **실행 스크립트 `bin/jangseung`는 sh**: 링크(`/opt/homebrew/bin/jangseung` → Caskroom 안 파일)를 `readlink`(옵션 없음)로 따라가 자기 위치를 찾고 `exec <묶음>/node/bin/node <묶음>/app/bin/jangseung.mjs "$@"`. `readlink -f`는 macOS 기본에 없음. 작업 폴더는 바꾸지 않음
+7. **예제는 사용자 데이터 폴더로**: 설치본의 `launch`가 `B_STUDIO_PROJECTS_DIR`(사용자가 정하지 않았을 때만)를 `~/.cache/b-studio/examples`로 정해 서버에 넘김. 묶음의 예제를 예제 폴더 단위로, 같은 이름이 없을 때만 복사함(임시 이름에 복사한 뒤 이름 바꾸기, 원본·목적지의 링크는 거절). 사용자가 고친 예제는 덮지 않음. 대가는 사용자가 지운 예제가 업그레이드 뒤 다시 생길 수 있음. 데이터 폴더 이름은 ADR-302 7단계에서 `~/.cache/jangseung`으로 옮길 때 같이 바뀜
+8. **`jangseung --version`(`version`)**: 설치본이면 표지의 버전, 아니면 `apps/cli/package.json`의 버전을 한 줄로 찍음(업데이트 확인이 읽음)
+9. **서명·공증은 하지 않음.** Rust 실행 파일·`.node`·Node가 격리 표시(quarantine)가 붙은 채 실행이 막힐 수 있음. 다음 단계(tap·cask)에서 격리 표시를 처리함. Rust 산출물은 `MACOSX_DEPLOYMENT_TARGET=13.0`(환경에 있으면 그 값)으로 빌드해 최저 macOS를 고정함. 이 값 아래의 OS에서는 돌려 보지 않음
+10. **곁다리 고침**: 루트 `tsx`를 `dependencies`로, `@anthropic-ai/claude-agent-sdk`(약 191MB, 운영 코드가 쓰지 않고 `apps/studio/bench`만 씀)를 `devDependencies`로 옮김. `jangseung stop`의 "스튜디오가 맞는가" 판정(포트가 응답하지 않을 때)을 옛 `next`에서 명령줄 첫 낱말이 `bstudio-server`로 끝나는지로 고침(경로에 공백이 있으면 죽이지 않는 쪽으로 틀림)
+
+### 검증
+- 시험: 표지 판별(없음·깨짐·모양 틀림·링크), 설치본 `launch`(설치·빌드 안 부름, 절대 경로 서버 명령, 앞단 경로, 예제 폴더, 사용자 지정 값 존중, 준비 실패 시 멈춤), 개발 모드 불변, 예제 복사(덮지 않음·링크 거절·동시 호출), `stop` 판정, 실행 스크립트(임시 폴더의 절대·상대·이중 링크, 공백 경로, 작업 폴더 유지), 포함 목록, `--version`
+- 핵심 줄을 파일 복사본으로 되돌려 시험이 다시 실패하는지 확인함(건너뛰기 조건, `stop` 판정, 이미 있는 예제 확인, 표지 링크 거절, 링크 따라가기, 예제 폴더 환경 변수)
+- 묶음 실측: 아래 "실측"
+
+### 실측
+한 번 잰 값임(2026-12-07, macOS arm64, Node 22.23.5 포함, `--version 0.0.0-test`).
+- 묶음 `jangseung-0.0.0-test-darwin-arm64.tar.gz`: 압축 61.6MiB, 푼 크기 224MB, 파일 7,516개(스크립트가 센 값. 푼 뒤 `find -type f`는 7,198개이며 나머지는 링크), 링크 318개(pnpm의 상대 링크)
+- 풀어서 `jangseung/bin/jangseung --version`은 `0.0.0-test`, `--help`는 사용법을 찍음. 링크를 거쳐도 같음. 이때 PATH는 `/usr/bin:/bin`뿐(pnpm·cargo 없음)
+- 묶음의 `node_modules`로 `@lydell/node-pty`(cli 쪽)와 `tweetnacl`·`zod`·`@b-studio/sandbox`(studio 쪽)가 풀리고, 묶음의 node와 tsx로 `apps/studio/server/routes.gen.ts`를 불러오는 데 성공함(서버를 띄우지는 않음)
+- `jangseung-sh.test.ts` 등 시험은 이 묶음과 별개로 임시 폴더에서 돎
+- 묶음으로 앞단 + 서버를 직접 띄움(Docker가 꺼져 있어 `launch`를 거치지 않음, 쓰기 금지로 푼 폴더, 빈 HOME, PATH에 pnpm·node·cargo 없음): 링크가 섞인 경로(`/var/folders/...`)에서 처음에는 서버가 출력 없이 exit 0으로 끝남(트러블슈팅 586). 직접 실행 판정을 고쳐 다시 만든 묶음(파일 7,519개, 압축 61.6MiB)에서는 같은 경로에서 4초 만에 `/api/health` 200, SIGTERM에 앞단·서버가 함께 닫힘
+
+### 남은 한계·돌리지 않은 검증
+- `jangseung launch` 전체 흐름(Docker 확인 → 예제 복사 → 앞단·서버 → desk)은 묶음으로 돌려 보지 않음(Docker VM이 꺼져 있었음). 앞단 + 서버는 위 실측처럼 직접 띄워 health 200까지 확인함
+- 격리 표시가 붙은 묶음의 실행, Intel(x64) 묶음, macOS 13 미만은 확인하지 않음
+- 설치본 모드에서도 Docker 확인 단계는 그대로라 Docker가 꺼져 있으면 묻고 멈춤(개발 모드와 같음)
+- 릴리스 워크플로, tap·cask, 업데이트 확인은 다음 단계

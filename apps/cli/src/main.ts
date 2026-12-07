@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadProject, SpecError } from '@b-studio/spec';
 import { authToken } from './commands/auth';
@@ -13,9 +14,11 @@ import { up } from './commands/up';
 import { verify } from './commands/verify';
 import { workflow } from './commands/workflow';
 import { CTL_COMMANDS, CTL_USAGE, ctlMain } from './ctl/main';
+import { cliVersion } from './install-mode';
 
 const USAGE = `사용법:
   jangseung [--mode local|commandcode|codex] [--port <n>] [--no-notify] [--no-mouse]
+  jangseung --version | version
   jangseung up <프로젝트 경로> [--keep]
   jangseung launch [--mode local|commandcode|codex] [--port <n>]
   jangseung stop [--json]
@@ -138,6 +141,7 @@ async function main(argv: string[]): Promise<number> {
       port: { type: 'string' },
       url: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
+      version: { type: 'boolean', default: false },
       'no-notify': { type: 'boolean', default: false },
       'no-mouse': { type: 'boolean', default: false },
     },
@@ -146,6 +150,21 @@ async function main(argv: string[]): Promise<number> {
 
   if (values.help) {
     console.log(USAGE);
+    return 0;
+  }
+
+  // 버전: 설치본이면 묶음의 표지, 저장소 체크아웃이면 apps/cli/package.json의 값. 값 하나만 찍는다(다른 도구가 읽는다)
+  if (values.version || command === 'version') {
+    if (dir !== undefined) {
+      console.error(USAGE);
+      return 2;
+    }
+    const version = cliVersion(path.resolve(import.meta.dirname, '../../..'));
+    if (version === undefined) {
+      console.error('버전을 읽지 못했습니다');
+      return 1;
+    }
+    console.log(version);
     return 0;
   }
 

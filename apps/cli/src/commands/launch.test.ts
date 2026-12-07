@@ -3,7 +3,7 @@ import { chmod, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { frontBinaryPath, frontBuildArgs, HEALTH_PATH, isBStudioHealth, LAUNCH_MODES, launchArgs, MODE_ENV, openLaunchLog, runLaunch, studioOrigin, studioUrl, type ExecResult, type LaunchDeps, type ProbeResult } from './launch';
+import { frontBinaryPath, frontBuildArgs, HEALTH_PATH, installedServerCommand, isBStudioHealth, LAUNCH_MODES, launchArgs, MODE_ENV, openLaunchLog, runLaunch, studioOrigin, studioUrl, type ExecResult, type LaunchDeps, type ProbeResult } from './launch';
 
 let dir: string;
 
@@ -22,6 +22,7 @@ interface Harness {
   spawns: Array<{ command: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; logPath: string }>;
   killed: Array<{ pid: number; signal: NodeJS.Signals }>;
   markerWrites: string[];
+  examplesPrepared: string[];
 }
 
 function harness(
@@ -38,6 +39,12 @@ function harness(
     answer?: boolean;
     /** 앞단 실행 파일이 빌드 뒤에도 없는 상태 */
     frontMissing?: boolean;
+    /** 설치본 모드(묶음에서 실행). 표지가 있는 상태다 */
+    installed?: boolean;
+    /** 설치본의 예제 복사가 하는 일. 생략하면 부른 목적지만 기록한다 */
+    prepareExamples?: (dest: string) => Promise<void>;
+    /** 사용자 환경에 미리 있는 값 */
+    env?: NodeJS.ProcessEnv;
   } = {},
 ): Harness {
   const probes: string[] = [];
@@ -45,12 +52,13 @@ function harness(
   const spawns: Harness['spawns'] = [];
   const killed: Array<{ pid: number; signal: NodeJS.Signals }> = [];
   const markerWrites: string[] = [];
+  const examplesPrepared: string[] = [];
   const alive = new Set(options.alivePids ?? []);
   const probeQueue = [...(options.probe ?? [])];
   const execQueue = [...(options.exec ?? [])];
   const deps: LaunchDeps = {
     platform: options.platform ?? 'darwin',
-    env: { PATH: '/usr/bin:/bin', HOME: dir, B_STUDIO_BACKENDS: 'kept' },
+    env: { PATH: '/usr/bin:/bin', HOME: dir, B_STUDIO_BACKENDS: 'kept', ...options.env },
     repoRoot: '/repo',
     paths: { log: path.join(dir, 'studio.log'), pid: path.join(dir, 'studio.pid'), run: path.join(dir, 'run') },
     probe: async (url) => {
@@ -80,8 +88,17 @@ function harness(
     readyTimeoutMs: 3,
     readyIntervalMs: 1,
     ...(options.answer === undefined ? {} : { ask: async () => options.answer! }),
+    ...(options.installed
+      ? {
+          installed: { marker: { version: '0.1.0', arch: 'arm64', node: '22.12.0' }, nodeBinary: '/app/node/bin/node', examplesDest: path.join(dir, 'data', 'examples') },
+          prepareExamples: async (dest: string) => {
+            examplesPrepared.push(dest);
+            await options.prepareExamples?.(dest);
+          },
+        }
+      : {}),
   };
-  return { deps, probes, execs, spawns, killed, markerWrites };
+  return { deps, probes, execs, spawns, killed, markerWrites, examplesPrepared };
 }
 
 /** 앞단 빌드 명령(cargo는 바뀐 것이 없으면 바로 끝난다) */
@@ -412,5 +429,86 @@ describe('runLaunch: 앞단(Rust) 빌드와 실행 파일(ADR-195 4a)', () => {
 
     expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
     expect(h.execs).toEqual([]);
+  });
+});
+
+describe('runLaunch 설치본 모드(묶음에서 실행)', () => {
+  it('pnpm install·cargo build를 부르지 않고, 서버를 절대 경로의 node·tsx로 띄운다', async () => {
+    // 잠금 파일이 바뀐 것처럼 보여도(개발 모드라면 설치할 상황) 설치본은 설치하지 않는다
+    const h = harness({ probe: [down, health], installed: true, lockHash: 'new', installMarker: 'old' });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3123 }, h.deps)).toBe(0);
+    expect(h.execs.map((entry) => `${entry.command} ${entry.args.join(' ')}`)).toEqual(['docker info']);
+    expect(h.markerWrites).toEqual([]);
+    expect(h.spawns).toHaveLength(1);
+    const spawn = h.spawns[0]!;
+    expect(spawn.command).toBe('/repo/target/release/bstudio-server');
+    expect(spawn.args).toEqual(launchArgs(3123, path.join(dir, 'run'), installedServerCommand('/repo', '/app/node/bin/node')));
+    expect(spawn.args.slice(spawn.args.indexOf('--') + 1)).toEqual([
+      '/app/node/bin/node',
+      '/repo/node_modules/tsx/dist/cli.mjs',
+      '--tsconfig',
+      '/repo/apps/studio/tsconfig.json',
+      '/repo/apps/studio/server/main.ts',
+    ]);
+    expect(spawn.args).not.toContain('pnpm');
+    expect(spawn.cwd).toBe('/repo');
+  });
+
+  it('예제 폴더를 사용자 데이터 폴더로 정해 서버에 넘기고, 그 폴더를 준비한다(설치 폴더에는 쓰지 않는다)', async () => {
+    const h = harness({ probe: [down, health], installed: true });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
+    const expected = path.join(dir, 'data', 'examples');
+    expect(h.examplesPrepared).toEqual([expected]);
+    expect(h.spawns[0]!.env.B_STUDIO_PROJECTS_DIR).toBe(expected);
+  });
+
+  it('사용자가 B_STUDIO_PROJECTS_DIR를 정했으면 그대로 두고 예제를 복사하지 않는다', async () => {
+    const h = harness({ probe: [down, health], installed: true, env: { B_STUDIO_PROJECTS_DIR: '/mine/projects' } });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
+    expect(h.examplesPrepared).toEqual([]);
+    expect(h.spawns[0]!.env.B_STUDIO_PROJECTS_DIR).toBe('/mine/projects');
+  });
+
+  it('예제를 준비하지 못하면 서버를 띄우지 않고 종료 코드 1', async () => {
+    const h = harness({
+      probe: [down],
+      installed: true,
+      prepareExamples: async () => {
+        throw new Error('링크라서 거절');
+      },
+    });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(1);
+    expect(h.spawns).toEqual([]);
+    expect(errors.mock.calls.flat().join('\n')).toContain('링크라서 거절');
+  });
+
+  it('묶음 안에 앞단 실행 파일이 없으면 빌드하지 않고 멈춘다', async () => {
+    const h = harness({ probe: [down], installed: true, frontMissing: true });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(1);
+    expect(h.execs.map((entry) => entry.command)).toEqual(['docker']);
+    expect(h.spawns).toEqual([]);
+    expect(errors.mock.calls.flat().join('\n')).toContain('묶음');
+  });
+
+  it('개발 모드는 그대로다: 예제를 건드리지 않고 pnpm exec tsx로 띄운다', async () => {
+    const h = harness({ probe: [down, health] });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
+    expect(h.spawns[0]!.args).toEqual(launchArgs(3000, path.join(dir, 'run')));
+    expect(h.spawns[0]!.args).toContain('pnpm');
+    expect(h.spawns[0]!.env.B_STUDIO_PROJECTS_DIR).toBeUndefined();
   });
 });

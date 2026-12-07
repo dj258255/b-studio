@@ -9,7 +9,8 @@ import dns from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 export const PROXY_PORT = 3128;
 const EGRESS_PORTS = new Set([80, 443]);
@@ -521,7 +522,15 @@ export function startApiProxy({ externals, secrets = {}, resolveCaller, port = A
 }
 
 // 컨테이너에서는 `node --input-type=module -e <스크립트>`로 실행하므로 EDGE_MAIN으로 시작 여부를 정한다
-const invokedDirectly = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+// argv[1]은 링크일 수 있고(import.meta.url은 풀린 경로) 문자열 비교는 같은 파일을 다르다고 본다 — 둘 다 풀어 비교한다. 풀 수 없으면 직접 실행이 아니다
+const invokedDirectly = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
 if (process.env.EDGE_MAIN === '1' || invokedDirectly) {
   const forwards = parseForwards(process.env.EDGE_FORWARDS);
   const rules = parseEgressRules(process.env.EDGE_EGRESS ?? process.env.EDGE_ALLOW);
