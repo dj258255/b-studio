@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { keyBytes, markOf, pasteText, phaseOf, reacted, typeBlock, type PhaseItem } from './shared';
+import { keyBytes, markOf, pasteText, PHASE_LABEL, phaseOf, reacted, typeBlock, type PhaseItem } from './shared';
 
 const item = (patch: Partial<PhaseItem> = {}): PhaseItem => ({ id: 'a', state: 'idle', lastActivityAt: '2026-11-30T00:00:00Z', terminal: { cli: 'up' }, ...patch });
+
+describe('추정 상태(ADR-304)', () => {
+  const working = (terminal: PhaseItem['terminal']) => item({ state: 'working', terminal });
+
+  it('작업 중이고 서버가 끊긴 듯하다고 알리면 interrupted다. 라벨은 추정임을 밝힌다', () => {
+    expect(phaseOf(working({ cli: 'up', inferred: 'interrupted' }))).toBe('interrupted');
+    expect(PHASE_LABEL.interrupted).toBe('끊긴 듯함(추정)');
+    expect(phaseOf(working({ cli: 'up' }))).toBe('working');
+  });
+
+  it('사람을 기다리는 창·오류·끝남이 추정보다 앞서고, 작업 중이 아닌 세션에는 걸리지 않는다', () => {
+    expect(phaseOf(working({ cli: 'up', waiting: 'permission', inferred: 'interrupted' }))).toBe('permission');
+    expect(phaseOf(item({ state: 'error', terminal: { cli: 'up', inferred: 'interrupted' } }))).toBe('error');
+    expect(phaseOf(item({ state: 'stopped', terminal: { cli: 'up', inferred: 'interrupted' } }))).toBe('done');
+    expect(phaseOf(item({ state: 'idle', terminal: { cli: 'up', inferred: 'interrupted' } }))).toBe('idle');
+  });
+
+  it('추정에서 작업 중으로 돌아간 것은 보낸 글에 CLI가 반응한 것이다(훅이 표시를 지웠다)', () => {
+    const before = markOf(working({ cli: 'up', inferred: 'interrupted' }));
+    expect(reacted(before, working({ cli: 'up', inferred: 'interrupted' }))).toBe(false);
+    expect(reacted(before, working({ cli: 'up' }))).toBe(true);
+  });
+});
 
 describe('입력 규칙(CLI의 send·keys와 같은 규칙)', () => {
   it('권한·질문·입력 요구 창에서는 글을 막고 키는 허용한다', () => {

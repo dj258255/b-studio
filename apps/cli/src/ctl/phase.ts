@@ -41,6 +41,8 @@ export interface WaitVerdict {
   /** 이 종료 코드로 끝낸다 */
   code: number;
   reason: string;
+  /** 끝난 것이 아니라 추정한 상태로 끝낸다(ADR-304: 사람이 끊은 듯함). --json에 inferred로 싣는다 */
+  inferred?: true;
   /** 쉬는 상태에서 나온 판정이다: 게이트가 막 끝나는 사이의 깜빡임을 피하려고 잠깐(settle) 그대로일 때만 확정한다 */
   settle: boolean;
 }
@@ -72,6 +74,13 @@ export function judgeWait(item: DeskItem, target: WaitTarget): WaitVerdict | und
     case 'question':
     case 'input':
       return target === 'input' ? { code: EXIT.ok, reason: phase === 'question' ? '질문을 기다립니다' : '입력을 기다립니다', settle: false } : { code: EXIT.input, reason: phase === 'question' ? '질문에서 기다립니다' : '입력 요구에서 기다립니다', settle: false };
+    case 'interrupted':
+      // 사람이 끊은 턴으로 **추정**한 것이다(ADR-304). 끝났다는 증거가 아니라서 done·gate·permission은 계속 기다린다(추정으로 성공하지 않는다).
+      // idle·any·input은 "CLI가 사람의 입력을 받을 수 있다"는 추정으로 끝내되 추정임을 밝힌다. 게이트가 도는 중(verifying)이면 기다린다
+      if ((target === 'idle' || target === 'any' || target === 'input') && gate !== 'verifying') {
+        return { code: EXIT.ok, reason: '끊긴 듯합니다(추정: 사람이 끊는 키를 보냈고 CLI의 끝 신호가 없습니다)', settle: true, inferred: true };
+      }
+      return undefined;
     case 'idle':
       if (target === 'gate') return gateVerdict();
       if (target === 'idle' || target === 'any') {

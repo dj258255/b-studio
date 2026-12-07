@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   sessionTerminalTarget: vi.fn((): { sandboxId: string; root: string; projectId: string } => ({ sandboxId: 'studio-orders-abc123', root: '/work/orders', projectId: 'orders' })),
   openSessionTerminal: vi.fn(async () => {}),
   writeSessionTerminal: vi.fn(),
+  noteHumanTerminalInput: vi.fn(),
   resizeSessionTerminal: vi.fn(async () => {}),
   closeSessionTerminal: vi.fn(),
   subscribeSessionTerminal: vi.fn(() => () => {}),
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/server/access', () => ({ requireUser: () => 'kim', authorizeSession: mocks.authorizeSession, authorizeSessionOwner: mocks.authorizeSessionOwner }));
-vi.mock('@/lib/server/sessions', () => ({ recoverSessions: async () => {}, sessionTerminalTarget: mocks.sessionTerminalTarget }));
+vi.mock('@/lib/server/sessions', () => ({ recoverSessions: async () => {}, sessionTerminalTarget: mocks.sessionTerminalTarget, noteHumanTerminalInput: mocks.noteHumanTerminalInput }));
 vi.mock('@/lib/server/session-terminal', () => ({
   MAX_TERMINAL_INPUT: 256 * 1024,
   openSessionTerminal: mocks.openSessionTerminal,
@@ -55,6 +56,26 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe('사람이 보낸 입력은 끊는 키 추정으로 넘긴다 (ADR-304)', () => {
+  it('input 요청은 쓴 뒤에 그 글을 세션에 알린다. 쓰지 못했으면(409) 알리지 않는다', async () => {
+    expect((await post({ action: 'input', data: '\x1b' })).status).toBe(200);
+    expect(mocks.writeSessionTerminal).toHaveBeenCalledWith('s1', '\x1b');
+    expect(mocks.noteHumanTerminalInput).toHaveBeenCalledWith('s1', '\x1b');
+    mocks.noteHumanTerminalInput.mockClear();
+    mocks.writeSessionTerminal.mockImplementationOnce(() => {
+      throw new StudioError(409, '터미널이 열려 있지 않습니다');
+    });
+    expect((await post({ action: 'input', data: '\x1b' })).status).toBe(409);
+    expect(mocks.noteHumanTerminalInput).not.toHaveBeenCalled();
+  });
+
+  it('입력이 아닌 요청(열기·크기·닫기)은 알리지 않는다', async () => {
+    await post({ action: 'resize', cols: 80, rows: 24 });
+    await post({ action: 'close' });
+    expect(mocks.noteHumanTerminalInput).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /api/sessions/[id]/terminal (이슈 #673)', () => {

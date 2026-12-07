@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { authorizeSession, authorizeSessionOwner } from '@/lib/server/access';
 import { errorResponse, StudioError } from '@/lib/server/errors';
 import { closeSessionTerminal, MAX_TERMINAL_INPUT, openSessionTerminal, resizeSessionTerminal, subscribeSessionTerminal, writeSessionTerminal, type TerminalMessage } from '@/lib/server/session-terminal';
-import { sessionTerminalTarget } from '@/lib/server/sessions';
+import { noteHumanTerminalInput, sessionTerminalTarget } from '@/lib/server/sessions';
 import { assertTerminalAccess } from '@/lib/server/terminal-access';
 
 const size = { cols: z.number().int().min(1).max(1000), rows: z.number().int().min(1).max(1000) };
@@ -127,6 +127,8 @@ export async function POST(request: Request, context: RouteContext<'/api/session
         return Response.json({ ok: true });
       case 'input':
         writeSessionTerminal(id, body.data);
+        // 사람이 보낸 입력이다(desk·studio keys): 턴을 끊는 키면 끊긴 듯함을 추정한다(ADR-304). 쓰기 뒤에 본다 — 쓰지 못했으면(409) 끊은 것이 아니다
+        noteHumanTerminalInput(id, body.data);
         return Response.json({ ok: true });
       case 'resize':
         await resizeSessionTerminal(id, body);

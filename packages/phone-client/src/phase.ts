@@ -13,11 +13,12 @@ export interface PhaseItem {
   backend?: string;
   lastActivityAt: string;
   workingSince?: string;
-  terminal?: { cli: 'up' | 'down'; waiting?: 'permission' | 'question' | 'input' | 'idle'; message?: string };
+  terminal?: { cli: 'up' | 'down'; waiting?: 'permission' | 'question' | 'input' | 'idle'; message?: string; inferred?: 'interrupted' };
   gate?: { state: 'verifying' | 'passed' | 'failed' | 'none'; checkpoints: number };
 }
 
-export type Phase = 'working' | 'idle' | 'input' | 'permission' | 'question' | 'done' | 'error' | 'booting' | 'dormant';
+/** interrupted: 사람이 끊은 턴으로 **추정**한 상태(ADR-304). 끝났다는 증거가 아니다 */
+export type Phase = 'working' | 'interrupted' | 'idle' | 'input' | 'permission' | 'question' | 'done' | 'error' | 'booting' | 'dormant';
 
 /** 사람을 기다리는 것(권한·질문·입력)이 작업 중보다 앞선다: 기다리는 동안에도 state는 working일 수 있다 */
 export function phaseOf(item: PhaseItem): Phase {
@@ -29,12 +30,15 @@ export function phaseOf(item: PhaseItem): Phase {
   if (waiting === 'input') return 'input';
   if (item.state === 'booting') return 'booting';
   if (item.state === 'dormant') return 'dormant';
+  // 사람이 끊어 Stop 훅이 오지 않은 것으로 추정한 턴(ADR-304). 작업 중으로 남은 세션에만 쓴다: 서버가 끊는 키 뒤 훅이 없을 때만 싣고 다음 훅이 지운다
+  if (item.state === 'working' && item.terminal?.inferred === 'interrupted') return 'interrupted';
   if (item.state === 'working') return 'working';
   return 'idle';
 }
 
 export const PHASE_LABEL: Readonly<Record<Phase, string>> = {
   working: '작업 중',
+  interrupted: '끊긴 듯함(추정)',
   idle: '쉼(다음 요청 대기)',
   input: '입력 필요',
   permission: '권한 대기',

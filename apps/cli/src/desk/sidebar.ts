@@ -232,6 +232,8 @@ export function agentStatus(item: DeskItem, options: { unseen?: boolean } = {}):
     const { label, color } = ATTENTION[kind];
     return { label, tone: 'warn', ...(color ? { color } : {}) };
   }
+  // 사람이 끊은 턴으로 추정한 것(ADR-304): 작업 중이 아니다. 끝났다는 증거도 아니라 흐린 글로 "추정"임을 밝힌다. 다음 훅이 오면 사라진다
+  if (item.state === 'working' && item.terminal?.inferred === 'interrupted') return { label: '끊긴 듯함(추정)', tone: 'muted' };
   if (item.state === 'working') return { label: '작업 중', tone: 'busy' };
   // 샌드박스와 서비스를 띄우는 중(#944). "켜는 중"은 무엇을 켜는지 몰랐다
   if (item.state === 'booting') return { label: '준비 중', tone: 'busy' };

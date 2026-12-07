@@ -73,6 +73,21 @@ describe('세션 하나를 처음부터 끝까지', () => {
     expect((await run(['wait', id, '--for', 'done', '--timeout', '5'])).code).toBe(EXIT.ok);
   });
 
+  it('wait: 사람이 끊은 듯한 추정(ADR-304)은 done으로 성공하지 않고, idle·any는 inferred를 싣고 끝난다', async () => {
+    const session = studio.addSession({ state: 'working', workingSince: new Date().toISOString(), terminal: { cli: 'up', inferred: 'interrupted' } });
+    const id = session.item.id;
+    // done은 끝남의 증거가 있어야 한다: 추정만으로는 시간 초과다
+    const done = await run(['wait', id, '--for', 'done', '--timeout', '1', '--json']);
+    expect(done.code).toBe(EXIT.timeout);
+    expect(JSON.parse(done.out[0]!)).toMatchObject({ ok: false, phase: 'interrupted' });
+    expect(JSON.parse(done.out[0]!).inferred).toBeUndefined();
+    const idle = await run(['wait', id, '--for', 'idle', '--timeout', '5', '--json']);
+    expect(idle.code).toBe(EXIT.ok);
+    expect(JSON.parse(idle.out[0]!)).toMatchObject({ ok: true, phase: 'interrupted', inferred: true });
+    expect(JSON.parse((await run(['status', id, '--json'])).out[0]!)).toMatchObject({ phase: 'interrupted', inferred: true });
+    expect((await run(['wait', id, '--for', 'any', '--timeout', '5'])).out.join('\n')).toContain('끊긴 듯함(추정)');
+  });
+
   it('new: --backend·--account·--model은 직접 고름으로 보내고, 규칙일 때는 보내지 않는다', async () => {
     const direct = await run(['new', 'demo', '일', '--backend', 'codex', '--account', 'work', '--model', 'gpt-x']);
     expect(direct.code).toBe(EXIT.ok);

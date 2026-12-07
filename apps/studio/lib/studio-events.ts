@@ -150,6 +150,12 @@ export interface SessionSnapshot {
    */
   terminalAttention?: { kind: string; message: string; at: string };
   /**
+   * 사람이 끊는 키(Esc·Ctrl-C)를 보낸 뒤 1초 안에 그 세션의 훅이 하나도 오지 않았다(ADR-304). Claude Code는 사용자 중단으로 멈추면 Stop 훅을 부르지 않아
+   * 실행이 열린 채 "작업 중"으로 남는다. 이것은 **추정**이다: 끝났다는 증거가 아니고 실행·게이트·되돌림에 쓰지 않는다(표시와 기다리기에만).
+   * 다음 훅(아무것이나)이 오거나 실행이 닫히거나 세션이 멈추면 지운다. 없으면 추정한 것이 없다
+   */
+  terminalInferred?: { kind: 'interrupted'; at: string };
+  /**
    * 터미널 세션의 다음 요청 하나에서 확인 선언(studio.yaml의 tests·pageChecks …)의 변경을 받아들인다(#916, ADR-164).
    * 사람이 desk에서 켜고(로컬 토큰이 있는 요청만), 그 뒤 처음 시작되는 만들기 실행이 가져가며 꺼진다
    */
@@ -387,6 +393,8 @@ export type StudioEvent =
    * 풀 때는 kind 없이 온다(그때 terminalAttention을 지운다). 기록을 다시 재생해도 같은 상태가 되게 스냅샷으로 접는다
    */
   | { type: 'terminal_attention'; kind?: string; message?: string; at: string }
+  /** 사람이 끊은 턴을 추정했거나(kind가 있다) 그 추정을 지웠다(kind 없이 온다, ADR-304). terminalInferred로 접는다 */
+  | { type: 'terminal_inferred'; kind?: 'interrupted'; at: string }
   /**
    * 터미널 실행의 CLI가 텔레메트리로 알려 온 모델 요청 한 건의 사용량(#726). 로그 내보내기 주기(1초)가 있어
    * 실행이 닫힌 뒤 몇 초 안에 도착한 것도 그 실행에 붙는다. 토큰·캐시·비용·모델별 사용량을 이것을 합쳐 만든다

@@ -14,6 +14,7 @@ export const color = {
 
 export const PHASE_COLOR: Record<Phase, string> = {
   working: color.accent,
+  interrupted: color.dim,
   idle: color.dim,
   input: color.warn,
   permission: color.warn,
