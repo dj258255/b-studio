@@ -21,6 +21,10 @@ pub struct Config {
     pub upstream_socket: Option<PathBuf>,
     /// Node를 띄우는 명령(`--` 뒤). 앞단이 `--socket <경로>`를 덧붙인다
     pub node_command: Vec<String>,
+    /// 서버가 되기 전에 커널 잠금(flock)을 잡을 파일(ADR-308). 없으면 잠금을 쓰지 않는다
+    pub lock_file: Option<PathBuf>,
+    /// 잠금이 비었는지만 보고 끝낸다(`jangseung launch`가 서버를 띄울지 정할 때 쓴다). `--lock-file`이 있어야 한다
+    pub probe_lock: bool,
 }
 
 /// 인자 → 환경 변수(PORT·HOSTNAME) → 3000·127.0.0.1 차례다(apps/studio/server/main.ts의 serverAddress와 같다).
@@ -36,6 +40,8 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
     let mut ready_secs: Option<String> = None;
     let mut upstream_socket: Option<PathBuf> = None;
     let mut engine_name: Option<String> = None;
+    let mut lock_file: Option<PathBuf> = None;
+    let mut probe_lock = false;
     let mut iter = own.iter();
     while let Some(arg) = iter.next() {
         let mut value = |name: &str| iter.next().cloned().ok_or_else(|| format!("{name} 값이 없습니다"));
@@ -46,10 +52,22 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
             "--ready-timeout-secs" => ready_secs = Some(value(arg)?),
             "--upstream-socket" => upstream_socket = Some(PathBuf::from(value(arg)?)),
             "--engine" => engine_name = Some(value(arg)?),
+            "--lock-file" => lock_file = Some(PathBuf::from(value(arg)?)),
+            "--probe-lock" => probe_lock = true,
             other => return Err(format!("알 수 없는 인자입니다: {other}")),
         }
     }
 
+    if probe_lock {
+        // 잠금만 보고 끝난다. 다른 인자와 섞이면 무엇이 쓰일지 헷갈리므로 거절한다
+        if lock_file.is_none() {
+            return Err("--probe-lock에는 --lock-file이 있어야 합니다".to_string());
+        }
+        if engine_name.is_some() || !node_command.is_empty() || upstream_socket.is_some() {
+            return Err("--probe-lock에는 --engine·--upstream-socket·`-- <Node 명령>`을 함께 쓸 수 없습니다".to_string());
+        }
+        return Ok(Config { engine: EngineKind::Node, port: 0, hostname: String::new(), run_dir: PathBuf::new(), ready_timeout: Duration::ZERO, upstream_socket: None, node_command, lock_file, probe_lock });
+    }
     let engine = match engine_name.as_deref() {
         None | Some("node") => EngineKind::Node,
         Some("rust") => EngineKind::Rust,
@@ -62,6 +80,9 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
         }
         if upstream_socket.is_some() {
             return Err("--engine rust에는 --upstream-socket을 함께 쓸 수 없습니다: 이 엔진은 Node에 붙지 않습니다".to_string());
+        }
+        if lock_file.is_some() {
+            return Err("--engine rust에는 --lock-file을 함께 쓸 수 없습니다: 이 엔진에는 아직 잠금이 없습니다".to_string());
         }
         if run_dir.is_some() || ready_secs.is_some() {
             return Err("--engine rust에는 --run-dir·--ready-timeout-secs를 함께 쓸 수 없습니다: 소켓도 Node도 없습니다".to_string());
@@ -91,7 +112,7 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
     if engine == EngineKind::Node && node_command.is_empty() && upstream_socket.is_none() {
         return Err("Node를 띄울 명령이 없습니다: `-- <명령> [인자...]`로 적으세요".to_string());
     }
-    Ok(Config { engine, port, hostname, run_dir, ready_timeout, upstream_socket, node_command })
+    Ok(Config { engine, port, hostname, run_dir, ready_timeout, upstream_socket, node_command, lock_file, probe_lock })
 }
 
 #[cfg(test)]
@@ -166,5 +187,19 @@ mod tests {
         assert!(parse(&args(&["--", "n"]), &no_env).is_err());
         assert!(parse(&args(&["--run-dir", "/r", "--", "n"]), &no_env).is_ok());
         assert!(parse(&args(&["--upstream-socket", "/s"]), &no_env).is_ok());
+    }
+
+    #[test]
+    fn 잠금_인자는_짝이_맞아야_한다() {
+        let c = parse(&args(&["--lock-file", "/l", "--", "n"]), &|k| (k == "HOME").then(|| "/h".to_string())).unwrap();
+        assert_eq!((c.lock_file, c.probe_lock), (Some(PathBuf::from("/l")), false));
+        let c = parse(&args(&["--probe-lock", "--lock-file", "/l"]), &no_env).unwrap();
+        assert!(c.probe_lock);
+        // 잠금 파일 없이 보기, 다른 인자와 섞기, rust 엔진과 섞기는 거절한다
+        assert!(parse(&args(&["--probe-lock"]), &no_env).is_err());
+        assert!(parse(&args(&["--probe-lock", "--lock-file", "/l", "--", "n"]), &no_env).is_err());
+        assert!(parse(&args(&["--probe-lock", "--lock-file", "/l", "--engine", "node"]), &no_env).is_err());
+        assert!(parse(&args(&["--engine", "rust", "--lock-file", "/l"]), &no_env).is_err());
+        assert!(parse(&args(&["--lock-file"]), &no_env).is_err());
     }
 }
