@@ -250,9 +250,26 @@ fn spy() -> (String, PathBuf) {
     let dir = tempfile::Builder::new().prefix("rsspy-").tempdir().unwrap().keep();
     let log = dir.join("calls.log");
     let file = dir.join("git-spy.sh");
-    std::fs::write(&file, format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexec git \"$@\"\n", log.display())).unwrap();
+    // 확인 인자는 로그에 적기 전에 끝낸다(지우는 명령 검사에 섞이지 않게)
+    std::fs::write(&file, format!("#!/bin/sh\n[ \"${{1-}}\" = {SPY_PROBE_ARG} ] && exit 0\nprintf '%s\\n' \"$*\" >> '{}'\nexec git \"$@\"\n", log.display())).unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    wait_until_executable(&file);
     (file.to_string_lossy().into_owned(), log)
+}
+
+const SPY_PROBE_ARG: &str = "__b_studio_exec_probe__";
+
+/// 방금 쓴 실행 파일을 다른 시험 스레드가 fork한 자식이 쓰기 fd로 쥐고 있으면 리눅스는 실행을 ETXTBSY(26)로 거절한다.
+/// 제품 코드에 넘기기 전에 실행될 때까지 기다린다(bstudio-server `tests/common`의 `wait_until_executable`과 같다, 트러블슈팅 414·433)
+fn wait_until_executable(path: &Path) {
+    for _ in 0..500 {
+        match Command::new(path).arg(SPY_PROBE_ARG).env_clear().stdin(std::process::Stdio::null()).output() {
+            Err(error) if error.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(10)),
+            Err(error) => panic!("방금 쓴 실행 파일을 실행하지 못했습니다({}): {error}", path.display()),
+            Ok(_) => return,
+        }
+    }
+    panic!("방금 쓴 실행 파일이 500번을 기다려도 ETXTBSY가 사라지지 않았습니다: {}", path.display());
 }
 
 /// 부른 git의 하위 명령 중 지우는 것(`checkout`·`reset`·`clean`)이 있는가

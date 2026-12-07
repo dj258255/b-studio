@@ -943,6 +943,12 @@ fn is_watch_read(args: &[String]) -> bool {
     args.iter().any(|arg| matches!(arg.as_str(), "ps" | "inspect" | "stats" | "logs"))
 }
 
+/// ready 뒤 로그 감시가 다시 붙는 `logs --follow`인가. 가짜 docker의 로그는 바로 끝나서 감시가 언제든 다시 부른다.
+/// `is_watch_read`보다 좁다: 검증 만들기가 부를 수 있는 `ps`(인프라 확인)는 걸러지지 않게 한다
+fn is_log_follow(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "logs") && args.iter().any(|arg| arg == "--follow")
+}
+
 // ───────────────────────── 세션이 쥔 값 ─────────────────────────
 
 #[tokio::test]
@@ -1308,7 +1314,9 @@ async fn 세션에_걸린_실행이_아니면_만들지_않는다() {
     world.reset_docker();
     let error = make_verification(&engine, &session.id, &run).await.unwrap_err();
     assert!(error.message.contains("걸린 실행이 아니라"), "{}", error.message);
-    assert!(world.calls().is_empty(), "{:?}", world.calls());
+    // ready 세션이라 로그 감시가 뒤에서 `logs --follow`를 다시 부를 수 있다(리눅스 CI에서 한 번 걸림). 그 밖의 호출은 없어야 한다
+    let calls: Vec<Vec<String>> = world.calls().into_iter().filter(|args| !is_log_follow(args)).collect();
+    assert!(calls.is_empty(), "{calls:?}");
     assert!(!run.verification_started());
     // 모르는 세션도 거절한다
     assert!(make_verification(&engine, "nosuch01", &run).await.is_err());
