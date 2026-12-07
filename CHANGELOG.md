@@ -5,7 +5,8 @@
 ## 아직 릴리스하지 않음
 
 ### 바뀜
-- 체크포인트를 남기거나 복원·되돌린 직후에 desk 목록의 "바뀐 파일 수"가 최대 5초 옛 값으로 남던 것을 고쳤습니다. 기준이 바뀌면 기억을 버리고 새로 읽으며, 늦게 끝난 옛 읽기의 값은 쓰지 않습니다. 기준 사진 `desk-agents-overview`가 0·1로 흔들리던 원인이었습니다(#1711, 트러블슈팅 587).
+- CI의 단위 테스트 job 상한을 20분에서 30분으로 올렸습니다. 성공 실행이 15~20분이라 시험 도중 취소가 났습니다(#1709).
+- 터미널 감시의 진짜 argv 시험이 막 띄운 자식의 argv 읽기가 잠깐 던지는 동안 다시 읽게 했습니다(CI 흔들림, #1712). 감시 자체는 이미 읽기 실패를 "믿을 수 없음"으로 처리합니다.
 - `jangseung ls`·`status`가 세션이 일하는 Git 브랜치(`branch`)를 냅니다(서버가 아는 때만, #1674).
 - 다른 에이전트가 `jangseung` 명령으로 일을 맡길 때 따를 지침 다섯 규칙(대화형·작업 복사본·git에서 읽기·Enter 확인·남의 세션은 읽기만)을 `docs/getting-started.md`의 "스크립트로 제어하기" 아래에 더했습니다(#1674). 그 절과 "스크립트로 제어하기"의 명령 이름을 `jangseung`으로 맞췄습니다. 문서의 명령·옵션·종료 코드가 CLI와 맞는지 시험이 확인합니다(`agent-guide-docs.test.ts`). 지금 명령으로 안 되는 것(브랜치·작업 복사본 경로를 명령이 내지 않음, 개인 PC에서 남의 세션 쓰기를 막지 못함)은 문서에 "아직 안 됨"으로 적었습니다.
 - 하루 한 번 새 판을 확인해 알리고(`jangseung launch` 끝 한 줄, desk 아래 줄), `jangseung update`가 설치본이면 `brew upgrade --cask jangseung`을 돌립니다(#1682, 추적 #1689, ADR-307). 새 판은 GitHub의 최신 릴리스 리다이렉트만 읽어 알아봅니다(API 한도에 기대지 않음). 받지는 않고 알리기만 하며, 확인이 실패하면 "최신"이 아니라 "모름"입니다. 끄기: `desk.json`의 `"updateCheck": false` 또는 환경 변수 `B_STUDIO_NO_UPDATE_CHECK=1`. 저장소 체크아웃에서는 기본으로 확인하지 않습니다. `jangseung update --check`는 종료 코드로 구분합니다(0 최신 · 10 새 판 있음 · 11 확인 못 함). 스튜디오가 떠 있으면 멈춰야 한다고 알리고 묻습니다(`--yes`로 건너뜀).
@@ -13,6 +14,7 @@
 - macOS 설치본 묶음을 만드는 스크립트(`node scripts/build-release.mjs`)와 묶음에서 저장소·pnpm·cargo 없이 도는 설치본 모드를 더했습니다(#1697, 추적 #1689, ADR-305). 묶음(`jangseung-<버전>-darwin-<arm64|x64>.tar.gz`)은 Node 22, 운영 의존성, 네이티브 모듈, 앞단 실행 파일, 실행 스크립트를 담고, 앱 폴더의 표지 파일(`.jangseung-install.json`)이 있을 때만 설치본 모드입니다. 설치본 모드의 `jangseung`은 의존성 설치와 `cargo build`를 건너뛰고 서버를 묶음의 Node로 띄우며, 예제는 설치 폴더가 아니라 `~/.cache/b-studio/examples`로 복사해 씁니다(이미 있는 예제는 덮지 않음). `jangseung --version`(`version`)이 버전을 찍습니다. 저장소 체크아웃(표지 없음)의 동작은 그대로입니다. 서명·공증은 하지 않습니다. 루트 `tsx`는 `dependencies`로, `@anthropic-ai/claude-agent-sdk`(운영 코드가 쓰지 않음)는 `devDependencies`로 옮겼습니다.
 - 실험·조사 보고서 70개(`docs/experiments/`·`docs/research/`)를 `docs/experiments.md` 한 문서로 합치고 `wiki/`를 지웠습니다. 보고서 링크는 `docs/experiments.md#…` 앵커로 바꿨습니다(#1683, 문서 통합 1단계).
 - 실행 명령 이름을 `jangseung`으로 바꿨습니다(#1690, 추적 #1689·#1666). `pnpm cli:install`이 `~/.local/bin/jangseung`을 만들고, `jangseung`만 치면 스튜디오를 띄워 desk를 엽니다. 사용법·오류 글의 명령 이름도 `jangseung …`입니다. 하위 명령·인자·종료 코드·`--json` 출력은 그대로입니다. 옛 `b-studio` 명령은 같은 명령을 돌리고 stderr에 이름이 바뀌었다는 안내 한 줄만 냅니다(이미 만든 링크는 설치가 지우지 않고, `cli:uninstall`이 이 저장소가 만든 것만 함께 지웁니다).
+- 체크포인트를 남기거나 복원·되돌린 직후에 desk 목록의 "바뀐 파일 수"가 최대 5초 옛 값으로 남던 것을 고쳤습니다. 기준이 바뀌면 기억을 버리고 새로 읽으며, 늦게 끝난 옛 읽기의 값은 쓰지 않습니다. 기준 사진 `desk-agents-overview`가 0·1로 흔들리던 원인이었습니다(#1711, 트러블슈팅 589).
 - 안내 문서(README·CONTRIBUTING·AGENTS·ROADMAP·SECURITY·`docs/`·`wiki/`·앱·예제 README)의 글로 쓴 제품 이름을 b-studio에서 jangseung으로 바꿨습니다(#1676, 추적 #1666, ADR-302). 명령·경로·환경 변수·패키지·크레이트·파일 이름·URL과 지난 기록은 그대로이고 다음 단계에서 코드와 함께 바꿉니다. 동작은 바뀌지 않습니다. 옛 이름의 환경 변수·데이터 폴더는 이름을 바꾼 뒤에도 한동안 읽도록 정했습니다.
 
 ### 고침
