@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import type { LiveChanges } from '@b-studio/phone-client';
 import { messageOf, usePhone } from '../phone';
-import { color } from '../theme';
+import { color, font } from '../theme';
 import { Button, Header } from './ui';
 
 export function ChangesScreen({ id, onBack }: { id: string; onBack: () => void }) {
@@ -58,10 +59,10 @@ export function ChangesScreen({ id, onBack }: { id: string; onBack: () => void }
 
 const styles = StyleSheet.create({
   file: { backgroundColor: color.card, borderRadius: 8, padding: 10, gap: 6, borderWidth: 1, borderColor: color.border },
-  name: { color: color.text, fontSize: 14, fontWeight: '600' },
+  name: { color: color.text, fontSize: 14, ...font.semibold },
   dim: { color: color.dim, fontSize: 13 },
   error: { color: color.bad },
-  mono: { color: '#d7dde6', fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 12, lineHeight: 16 },
+  mono: { color: '#d7dde6', ...font.mono, fontSize: 12, lineHeight: 16 },
   add: { color: color.ok },
   del: { color: color.bad },
   hunk: { color: color.accent },

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../text';
 import * as Haptics from 'expo-haptics';
 import { phaseOf, PHASE_LABEL, ScreenText, type AgentItem } from '@b-studio/phone-client';
 import { messageOf, usePhone } from '../phone';
-import { color, PHASE_COLOR } from '../theme';
+import { color, PHASE_COLOR, font } from '../theme';
 import { Button, Header } from './ui';
 
 const KEYS: { label: string; key: string }[] = [
@@ -118,7 +119,7 @@ export function SessionScreen({ id, items, onBack, onChanges }: { id: string; it
 const styles = StyleSheet.create({
   phase: { paddingHorizontal: 16, paddingVertical: 6, fontSize: 13 },
   terminal: { flex: 1, backgroundColor: '#05070a', margin: 8, borderRadius: 8, padding: 8 },
-  mono: { color: '#d7dde6', fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 12, lineHeight: 16 },
+  mono: { color: '#d7dde6', ...font.mono, fontSize: 12, lineHeight: 16 },
   note: { color: color.warn, paddingHorizontal: 16, fontSize: 13 },
   keys: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 8, paddingVertical: 6 },
   key: { minWidth: 52, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: color.card, borderWidth: 1, borderColor: color.border, alignItems: 'center' },

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../text';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { messageOf, usePhone } from '../phone';
-import { color } from '../theme';
+import { color, font } from '../theme';
 import { Button } from './ui';
 
 export function PairScreen({ onPaired }: { onPaired: () => void }) {
@@ -52,7 +53,7 @@ export function PairScreen({ onPaired }: { onPaired: () => void }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, padding: 16, gap: 14 },
-  title: { color: color.text, fontSize: 22, fontWeight: '700' },
+  title: { color: color.text, fontSize: 22, ...font.bold },
   help: { color: color.dim, fontSize: 14, lineHeight: 20 },
   camera: { flex: 1, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: color.border },
   input: { minHeight: 120, color: color.text, borderWidth: 1, borderColor: color.border, borderRadius: 8, padding: 10, backgroundColor: color.card },

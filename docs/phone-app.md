@@ -54,6 +54,10 @@ npx expo start
 - **원격 푸시**: 앱이 꺼져 있어도 권한·질문 대기를 알리려면 Apple Developer·Expo 계정과 푸시 중계가 필요합니다. 만들지 않았습니다.
 - **스토어 배포·직접 빌드**: 같은 이유로 계정이 필요합니다.
 
+## 글꼴
+
+본문은 Pretendard v1.3.9(정적 OTF Regular·SemiBold·Bold)입니다. 출처는 https://github.com/orioncactus/pretendard 릴리스이고 SIL OFL 1.1이며 라이선스 전문은 `apps/mobile/assets/fonts/Pretendard-OFL.txt`입니다. `app.json`의 `expo-font` 플러그인이 빌드 때 넣으므로 Expo Go가 아니라 직접 빌드한 앱에서 적용됩니다. 글꼴 이름은 `apps/mobile/src/theme.ts`의 `font`에서만 정하고, 화면은 `src/text.tsx`의 `Text`·`TextInput`을 씁니다. 바뀐 내용·터미널 꼬리는 고정폭(Menlo/monospace)입니다.
+
 ## 개발자용
 
 통신 클라이언트는 `packages/phone-client`(순수 TS, `tweetnacl` 하나)이고, 시험은 진짜 서버 통로를 127.0.0.1 임시 포트에 띄워 왕복합니다: `pnpm exec vitest run apps/studio/lib/server/phone/phone-client.test.ts packages/phone-client`. 상태 판정·입력 규칙·키 표·반응 확인은 `packages/phone-client/src/phase.ts`·`keys.ts`에 있고 CLI(`apps/cli/src/ctl`)도 같은 것을 씁니다.
