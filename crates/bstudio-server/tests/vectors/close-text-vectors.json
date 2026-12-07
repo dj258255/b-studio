@@ -1,0 +1,6474 @@
+{
+ "revertedText": [
+  {
+   "reverted": [],
+   "keptDocs": [],
+   "restorable": false,
+   "text": "바뀐 파일은 없었습니다"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [],
+   "restorable": true,
+   "text": "바뀐 파일은 없었습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [],
+   "restorable": false,
+   "text": "바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [],
+   "restorable": true,
+   "text": "바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [],
+   "restorable": false,
+   "text": "바뀐 파일 22개를 되돌렸습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [],
+   "restorable": true,
+   "text": "바뀐 파일 22개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "restorable": false,
+   "text": "되돌릴 변경은 없었고 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "restorable": true,
+   "text": "되돌릴 변경은 없었고 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "restorable": false,
+   "text": "바뀐 파일 1개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "restorable": true,
+   "text": "바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "restorable": false,
+   "text": "바뀐 파일 22개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "restorable": true,
+   "text": "바뀐 파일 22개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md"
+   ],
+   "restorable": false,
+   "text": "되돌릴 변경은 없었고 문서 5개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md"
+   ],
+   "restorable": true,
+   "text": "되돌릴 변경은 없었고 문서 5개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md"
+   ],
+   "restorable": false,
+   "text": "바뀐 파일 1개를 되돌렸습니다. 문서 5개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md"
+   ],
+   "restorable": true,
+   "text": "바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 5개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md"
+   ],
+   "restorable": false,
+   "text": "바뀐 파일 22개를 되돌렸습니다. 문서 5개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md"
+   ],
+   "restorable": true,
+   "text": "바뀐 파일 22개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 5개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "restorable": false,
+   "text": "되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "restorable": true,
+   "text": "되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "restorable": false,
+   "text": "바뀐 파일 1개를 되돌렸습니다. 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "restorable": true,
+   "text": "바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "restorable": false,
+   "text": "바뀐 파일 22개를 되돌렸습니다. 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "restorable": true,
+   "text": "바뀐 파일 22개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md",
+    "docs/g.md"
+   ],
+   "restorable": false,
+   "text": "되돌릴 변경은 없었고 문서 7개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 2개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md",
+    "docs/g.md"
+   ],
+   "restorable": true,
+   "text": "되돌릴 변경은 없었고 문서 7개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 2개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md",
+    "docs/g.md"
+   ],
+   "restorable": false,
+   "text": "바뀐 파일 1개를 되돌렸습니다. 문서 7개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 2개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md",
+    "docs/g.md"
+   ],
+   "restorable": true,
+   "text": "바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 7개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 2개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md",
+    "docs/g.md"
+   ],
+   "restorable": false,
+   "text": "바뀐 파일 22개를 되돌렸습니다. 문서 7개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 2개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md",
+    "docs/g.md"
+   ],
+   "restorable": true,
+   "text": "바뀐 파일 22개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 7개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 2개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  }
+ ],
+ "stoppedSummary": [
+  {
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "요청을 취소했지만 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "요청을 취소했습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "요청을 취소하고 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "요청을 취소하고 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "요청을 취소했습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "cancelled",
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "요청을 취소했지만 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "cancelled",
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "요청을 취소했습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "cancelled",
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "요청을 취소하고 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "cancelled",
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "요청을 취소하고 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "cancelled",
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "요청을 취소했습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 1234567
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(123.5만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 1234567
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(123.5만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 1234567
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(123.5만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 1234567
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "세션 토큰 한도(123.5만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 1234567
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "세션 토큰 한도(123.5만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 999
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(999)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 999
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(999)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 999
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(999)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 999
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "세션 토큰 한도(999)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 999
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "세션 토큰 한도(999)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 9950
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(1만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 9950
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(1만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 9950
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(1만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 9950
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "세션 토큰 한도(1만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 9950
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "세션 토큰 한도(1만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "env": {},
+    "tokenLimit": 50000
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(5만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "env": {},
+    "tokenLimit": 50000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(5만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "env": {},
+    "tokenLimit": 50000
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "세션 토큰 한도(5만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "env": {},
+    "tokenLimit": 50000
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "세션 토큰 한도(5만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "env": {},
+    "tokenLimit": 50000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "세션 토큰 한도(5만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2_000_000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2_000_000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2_000_000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2_000_000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "오늘 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2_000_000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "오늘 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2000000",
+     "window": "month"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "이번 달 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2000000",
+     "window": "month"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "이번 달 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2000000",
+     "window": "month"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "이번 달 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2000000",
+     "window": "month"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "이번 달 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "2000000",
+     "window": "month"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "이번 달 쓸 수 있는 토큰 한도(200만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "15000",
+     "window": "DAY"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(1.5만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "15000",
+     "window": "DAY"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(1.5만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "15000",
+     "window": "DAY"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(1.5만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "15000",
+     "window": "DAY"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "오늘 쓸 수 있는 토큰 한도(1.5만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "15000",
+     "window": "DAY"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "오늘 쓸 수 있는 토큰 한도(1.5만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "오늘 쓸 수 있는 토큰 한도(0)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "usage_unreadable",
+    "by": "kim",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "text": "사람별 토큰 사용량 기록을 읽지 못해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "usage_unreadable",
+    "by": "kim",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "사람별 토큰 사용량 기록을 읽지 못해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "usage_unreadable",
+    "by": "kim",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "text": "사람별 토큰 사용량 기록을 읽지 못해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "usage_unreadable",
+    "by": "kim",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "text": "사람별 토큰 사용량 기록을 읽지 못해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "usage_unreadable",
+    "by": "kim",
+    "env": {
+     "limit": "5000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "text": "사람별 토큰 사용량 기록을 읽지 못해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  }
+ ],
+ "closedSummary": [
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": ""
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "stopped",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "변경을 되돌리지 못했습니다: git 오류: lock."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "바뀐 파일은 없었습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "변경을 되돌리지 못했습니다: git 오류: lock."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n변경을 되돌리지 못했습니다: git 오류: lock."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n바뀐 파일은 없었습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유\n\n되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n변경을 되돌리지 못했습니다: git 오류: lock."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유\n\n되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n변경을 되돌리지 못했습니다: git 오류: lock."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n바뀐 파일은 없었습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n변경을 되돌리지 못했습니다: git 오류: lock."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "앞뒤 공백 \n\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "reverted",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "앞뒤 공백 \n\n\n되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "요청을 취소했지만 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소했습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소하고 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "요청을 취소하고 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "요청을 취소했습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "요청을 취소했지만 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소하고 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "요청을 취소하고 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "요청을 취소했습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "요청을 취소했지만 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소했습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소하고 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "요청을 취소하고 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "요청을 취소했습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "요청을 취소했지만 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소하고 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "요청을 취소하고 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "요청을 취소했습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "요청을 취소했지만 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소했습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일은 없었습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소하고 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "요청을 취소하고 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "요청을 취소했습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "요청을 취소했지만 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 변경을 되돌리지 못했습니다: git 오류: lock"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "요청을 취소하고 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 1개를 되돌렸습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "요청을 취소하고 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 바뀐 파일 2개를 되돌렸습니다. 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "요청을 취소했습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "session",
+    "env": {},
+    "tokenLimit": 500000
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "세션 토큰 한도(50만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "cancelled_report",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "stopReason": "budget",
+    "limitKind": "user",
+    "by": "kim",
+    "env": {
+     "limit": "3000000"
+    }
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "오늘 쓸 수 있는 토큰 한도(300만)에 도달해 요청을 멈췄습니다. 되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다"
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": ""
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "[b-studio] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[b-studio] 사유"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "  앞뒤 공백 \n"
+  },
+  {
+   "text": "settled",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "  앞뒤 공백 \n"
+  }
+ ],
+ "terminalNote": [
+  {
+   "request": "메모 필드 추가",
+   "reverted": [
+    "a.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "메모 필드 추가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "메모 필드 추가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "메모 필드 추가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "reverted": [
+    "a.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "reverted": [
+    "a.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다끝",
+   "reverted": [
+    "a.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다끝",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다끝",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다끝",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "a\nb \"따옴표\"",
+   "reverted": [
+    "a.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "a\nb \"따옴표\"",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "a\nb \"따옴표\"",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  },
+  {
+   "request": "a\nb \"따옴표\"",
+   "reverted": [
+    "src/file0.ts",
+    "src/file1.ts",
+    "src/file2.ts",
+    "src/file3.ts",
+    "src/file4.ts",
+    "src/file5.ts",
+    "src/file6.ts",
+    "src/file7.ts",
+    "src/file8.ts",
+    "src/file9.ts",
+    "src/file10.ts",
+    "src/file11.ts",
+    "src/file12.ts",
+    "src/file13.ts",
+    "src/file14.ts",
+    "src/file15.ts",
+    "src/file16.ts",
+    "src/file17.ts",
+    "src/file18.ts",
+    "src/file19.ts",
+    "src/file20.ts",
+    "src/file21.ts"
+   ],
+   "out": "[b-studio] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+  }
+ ],
+ "platformNotice": [
+  {
+   "failure": "docker 응답 없음",
+   "out": "b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: docker 응답 없음"
+  },
+  {
+   "failure": "",
+   "out": "b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: "
+  },
+  {
+   "failure": "a\n\"b\"",
+   "out": "b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: a\n\"b\""
+  }
+ ],
+ "runFinished": [
+  {
+   "name": "done_minimal",
+   "input": {
+    "finished": {
+     "status": "done",
+     "summary": "완료"
+    },
+    "usage": null,
+    "snapshot": {},
+    "durationMs": 1234
+   },
+   "event": "{\"type\":\"run_finished\",\"runId\":\"run-1\",\"status\":\"done\",\"summary\":\"완료\",\"durationMs\":1234}"
+  },
+  {
+   "name": "done_incomplete_unguarded",
+   "input": {
+    "finished": {
+     "status": "done",
+     "summary": "턴 상한",
+     "incomplete": "max_turns",
+     "unguardedWrites": true
+    },
+    "usage": null,
+    "snapshot": {
+     "tokens": {
+      "inputTokens": 1,
+      "outputTokens": 2,
+      "cacheReadTokens": 3,
+      "cacheWriteTokens": 4
+     }
+    },
+    "durationMs": 0
+   },
+   "event": "{\"type\":\"run_finished\",\"runId\":\"run-1\",\"status\":\"done\",\"summary\":\"턴 상한\",\"incomplete\":\"max_turns\",\"unguardedWrites\":true,\"durationMs\":0,\"sessionTokens\":{\"inputTokens\":1,\"outputTokens\":2,\"cacheReadTokens\":3,\"cacheWriteTokens\":4}}"
+  },
+  {
+   "name": "failed_platform",
+   "input": {
+    "finished": {
+     "status": "failed",
+     "summary": "샌드박스 문제\n\n변경은 되돌리지 않았습니다.",
+     "platformFailure": "docker 응답 없음"
+    },
+    "usage": null,
+    "snapshot": {
+     "tokens": {
+      "inputTokens": 2,
+      "outputTokens": 4,
+      "cacheReadTokens": 6,
+      "cacheWriteTokens": 8
+     },
+     "nextDemoRequest": "다음 요청",
+     "nextDemoQuestion": "질문?"
+    },
+    "durationMs": 98765
+   },
+   "event": "{\"type\":\"run_finished\",\"runId\":\"run-1\",\"status\":\"failed\",\"summary\":\"샌드박스 문제\\n\\n변경은 되돌리지 않았습니다.\",\"platformFailure\":\"docker 응답 없음\",\"durationMs\":98765,\"sessionTokens\":{\"inputTokens\":2,\"outputTokens\":4,\"cacheReadTokens\":6,\"cacheWriteTokens\":8},\"nextDemoRequest\":\"다음 요청\",\"nextDemoQuestion\":\"질문?\"}"
+  },
+  {
+   "name": "cancelled_with_usage",
+   "input": {
+    "finished": {
+     "status": "cancelled",
+     "summary": "요청을 취소했습니다. 바뀐 파일은 없었습니다."
+    },
+    "usage": {
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 20,
+      "cacheReadTokens": 30,
+      "cacheWriteTokens": 40
+     },
+     "usageByModel": {
+      "claude-sonnet-4-5": {
+       "inputTokens": 10,
+       "outputTokens": 20,
+       "cacheReadTokens": 30,
+       "cacheWriteTokens": 40
+      }
+     },
+     "modelCalls": 3
+    },
+    "snapshot": {
+     "tokens": {
+      "inputTokens": 10,
+      "outputTokens": 20,
+      "cacheReadTokens": 30,
+      "cacheWriteTokens": 40
+     }
+    },
+    "durationMs": 4321
+   },
+   "event": "{\"type\":\"run_finished\",\"runId\":\"run-1\",\"status\":\"cancelled\",\"summary\":\"요청을 취소했습니다. 바뀐 파일은 없었습니다.\",\"usage\":{\"inputTokens\":10,\"outputTokens\":20,\"cacheReadTokens\":30,\"cacheWriteTokens\":40},\"metrics\":{\"modelCalls\":3,\"maxContextTokens\":0,\"toolMs\":0,\"gateMs\":0,\"usageByModel\":{\"claude-sonnet-4-5\":{\"inputTokens\":10,\"outputTokens\":20,\"cacheReadTokens\":30,\"cacheWriteTokens\":40}}},\"model\":\"claude-sonnet-4-5\",\"durationMs\":4321,\"sessionTokens\":{\"inputTokens\":10,\"outputTokens\":20,\"cacheReadTokens\":30,\"cacheWriteTokens\":40}}"
+  },
+  {
+   "name": "done_two_models",
+   "input": {
+    "finished": {
+     "status": "done",
+     "summary": "완료"
+    },
+    "usage": {
+     "usage": {
+      "inputTokens": 5,
+      "outputTokens": 10,
+      "cacheReadTokens": 15,
+      "cacheWriteTokens": 20
+     },
+     "usageByModel": {
+      "claude-haiku-4-5": {
+       "inputTokens": 2,
+       "outputTokens": 4,
+       "cacheReadTokens": 6,
+       "cacheWriteTokens": 8
+      },
+      "claude-sonnet-4-5": {
+       "inputTokens": 3,
+       "outputTokens": 6,
+       "cacheReadTokens": 9,
+       "cacheWriteTokens": 12
+      }
+     },
+     "modelCalls": 2
+    },
+    "snapshot": {
+     "tokens": {
+      "inputTokens": 5,
+      "outputTokens": 10,
+      "cacheReadTokens": 15,
+      "cacheWriteTokens": 20
+     }
+    },
+    "durationMs": 77
+   },
+   "event": "{\"type\":\"run_finished\",\"runId\":\"run-1\",\"status\":\"done\",\"summary\":\"완료\",\"usage\":{\"inputTokens\":5,\"outputTokens\":10,\"cacheReadTokens\":15,\"cacheWriteTokens\":20},\"metrics\":{\"modelCalls\":2,\"maxContextTokens\":0,\"toolMs\":0,\"gateMs\":0,\"usageByModel\":{\"claude-haiku-4-5\":{\"inputTokens\":2,\"outputTokens\":4,\"cacheReadTokens\":6,\"cacheWriteTokens\":8},\"claude-sonnet-4-5\":{\"inputTokens\":3,\"outputTokens\":6,\"cacheReadTokens\":9,\"cacheWriteTokens\":12}}},\"durationMs\":77,\"sessionTokens\":{\"inputTokens\":5,\"outputTokens\":10,\"cacheReadTokens\":15,\"cacheWriteTokens\":20}}"
+  },
+  {
+   "name": "done_model_needs_cleaning",
+   "input": {
+    "finished": {
+     "status": "done",
+     "summary": "완료"
+    },
+    "usage": {
+     "usage": {
+      "inputTokens": 1,
+      "outputTokens": 2,
+      "cacheReadTokens": 3,
+      "cacheWriteTokens": 4
+     },
+     "usageByModel": {
+      "  claude\u001b[1m-opus  \n 4  ": {
+       "inputTokens": 1,
+       "outputTokens": 2,
+       "cacheReadTokens": 3,
+       "cacheWriteTokens": 4
+      }
+     },
+     "modelCalls": 1
+    },
+    "snapshot": {
+     "nextDemoRequest": "이어서"
+    },
+    "durationMs": 5
+   },
+   "event": "{\"type\":\"run_finished\",\"runId\":\"run-1\",\"status\":\"done\",\"summary\":\"완료\",\"usage\":{\"inputTokens\":1,\"outputTokens\":2,\"cacheReadTokens\":3,\"cacheWriteTokens\":4},\"metrics\":{\"modelCalls\":1,\"maxContextTokens\":0,\"toolMs\":0,\"gateMs\":0,\"usageByModel\":{\"  claude\\u001b[1m-opus  \\n 4  \":{\"inputTokens\":1,\"outputTokens\":2,\"cacheReadTokens\":3,\"cacheWriteTokens\":4}}},\"model\":\"claude-opus 4\",\"durationMs\":5,\"nextDemoRequest\":\"이어서\"}"
+  },
+  {
+   "name": "done_empty_usage_record",
+   "input": {
+    "finished": {
+     "status": "done",
+     "summary": "완료"
+    },
+    "usage": {
+     "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "usageByModel": {},
+     "modelCalls": 0
+    },
+    "snapshot": {
+     "tokens": null
+    },
+    "durationMs": 1
+   },
+   "event": "{\"type\":\"run_finished\",\"runId\":\"run-1\",\"status\":\"done\",\"summary\":\"완료\",\"usage\":{\"inputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"metrics\":{\"modelCalls\":0,\"maxContextTokens\":0,\"toolMs\":0,\"gateMs\":0,\"usageByModel\":{}},\"durationMs\":1,\"sessionTokens\":null}"
+  }
+ ],
+ "observedModel": [
+  {
+   "usageByModel": null,
+   "out": {}
+  },
+  {
+   "usageByModel": {},
+   "out": {}
+  },
+  {
+   "usageByModel": {
+    "claude-sonnet-4-5": {
+     "inputTokens": 1,
+     "outputTokens": 2,
+     "cacheReadTokens": 3,
+     "cacheWriteTokens": 4
+    }
+   },
+   "out": {
+    "model": "claude-sonnet-4-5"
+   }
+  },
+  {
+   "usageByModel": {
+    "a": {
+     "inputTokens": 1,
+     "outputTokens": 2,
+     "cacheReadTokens": 3,
+     "cacheWriteTokens": 4
+    },
+    "b": {
+     "inputTokens": 1,
+     "outputTokens": 2,
+     "cacheReadTokens": 3,
+     "cacheWriteTokens": 4
+    }
+   },
+   "out": {}
+  },
+  {
+   "usageByModel": {
+    "": {
+     "inputTokens": 1,
+     "outputTokens": 2,
+     "cacheReadTokens": 3,
+     "cacheWriteTokens": 4
+    }
+   },
+   "out": {}
+  },
+  {
+   "usageByModel": {
+    "   ": {
+     "inputTokens": 1,
+     "outputTokens": 2,
+     "cacheReadTokens": 3,
+     "cacheWriteTokens": 4
+    }
+   },
+   "out": {}
+  },
+  {
+   "usageByModel": {
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": {
+     "inputTokens": 1,
+     "outputTokens": 2,
+     "cacheReadTokens": 3,
+     "cacheWriteTokens": 4
+    }
+   },
+   "out": {
+    "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "usageByModel": {
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": {
+     "inputTokens": 1,
+     "outputTokens": 2,
+     "cacheReadTokens": 3,
+     "cacheWriteTokens": 4
+    }
+   },
+   "out": {
+    "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+   }
+  },
+  {
+   "usageByModel": {
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  y z": {
+     "inputTokens": 1,
+     "outputTokens": 2,
+     "cacheReadTokens": 3,
+     "cacheWriteTokens": 4
+    }
+   },
+   "out": {
+    "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y…"
+   }
+  }
+ ],
+ "cleanModelName": [
+  {
+   "input": null,
+   "out": null
+  },
+  {
+   "input": "",
+   "out": null
+  },
+  {
+   "input": "   ",
+   "out": null
+  },
+  {
+   "input": "claude-sonnet-4-5",
+   "out": "claude-sonnet-4-5"
+  },
+  {
+   "input": "  claude   sonnet\t4\n5 ",
+   "out": "claude sonnet 4 5"
+  },
+  {
+   "input": "\u001b[31mred\u001b[0m model",
+   "out": "red model"
+  },
+  {
+   "input": "\u001b]8;;http://x\u0007link\u001b]8;;\u001b\\ name",
+   "out": "link name"
+  },
+  {
+   "input": "a\u0000bc\u0001d",
+   "out": "a b c d"
+  },
+  {
+   "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+  },
+  {
+   "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  tail",
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+  },
+  {
+   "input": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다",
+   "out": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가…"
+  },
+  {
+   "input": " 　nbsp ",
+   "out": "nbsp"
+  },
+  {
+   "input": " line sep",
+   "out": "line sep"
+  },
+  {
+   "input": "ab",
+   "out": "ab"
+  },
+  {
+   "input": "﻿bom",
+   "out": "bom"
+  }
+ ],
+ "cliModelOverride": [
+  {
+   "input": null,
+   "out": null
+  },
+  {
+   "input": "",
+   "out": null
+  },
+  {
+   "input": "   ",
+   "out": null
+  },
+  {
+   "input": "sonnet",
+   "out": "sonnet"
+  },
+  {
+   "input": " sonnet ",
+   "out": "sonnet"
+  },
+  {
+   "input": "local-cli",
+   "out": null
+  },
+  {
+   "input": "local-cli:claude-code",
+   "out": null
+  },
+  {
+   "input": " local-cli:x",
+   "out": null
+  },
+  {
+   "input": "Local-CLI",
+   "out": "Local-CLI"
+  },
+  {
+   "input": "claude-sonnet-4-5",
+   "out": "claude-sonnet-4-5"
+  },
+  {
+   "input": " opus ",
+   "out": "opus"
+  },
+  {
+   "input": "local",
+   "out": "local"
+  }
+ ],
+ "observation": [
+  {
+   "name": "empty_file_one_record",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "sonnet",
+     "passed": true,
+     "latencyMs": 1200
+    }
+   ],
+   "errors": [],
+   "count": 1,
+   "text": "[\n  {\n    \"modelId\": \"sonnet\",\n    \"passed\": true,\n    \"latencyMs\": 1200\n  }\n]"
+  },
+  {
+   "name": "two_records_order",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "sonnet",
+     "passed": true,
+     "latencyMs": 1200
+    },
+    {
+     "modelId": "opus",
+     "passed": false,
+     "latencyMs": 0
+    }
+   ],
+   "errors": [],
+   "count": 2,
+   "text": "[\n  {\n    \"modelId\": \"sonnet\",\n    \"passed\": true,\n    \"latencyMs\": 1200\n  },\n  {\n    \"modelId\": \"opus\",\n    \"passed\": false,\n    \"latencyMs\": 0\n  }\n]"
+  },
+  {
+   "name": "cost_kept",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "sonnet",
+     "passed": true,
+     "latencyMs": 1.5,
+     "costUsd": 0.25
+    }
+   ],
+   "errors": [],
+   "count": 1,
+   "text": "[\n  {\n    \"modelId\": \"sonnet\",\n    \"passed\": true,\n    \"latencyMs\": 1.5,\n    \"costUsd\": 0.25\n  }\n]"
+  },
+  {
+   "name": "invalid_negative_latency",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "sonnet",
+     "passed": true,
+     "latencyMs": -1
+    }
+   ],
+   "errors": [
+    "모델 실측값이 올바르지 않습니다"
+   ],
+   "count": 0,
+   "text": null
+  },
+  {
+   "name": "invalid_nan_latency",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "sonnet",
+     "passed": true,
+     "latencyMs": "@NaN"
+    }
+   ],
+   "errors": [
+    "모델 실측값이 올바르지 않습니다"
+   ],
+   "count": 0,
+   "text": null
+  },
+  {
+   "name": "invalid_infinite_latency",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "sonnet",
+     "passed": true,
+     "latencyMs": "@Infinity"
+    }
+   ],
+   "errors": [
+    "모델 실측값이 올바르지 않습니다"
+   ],
+   "count": 0,
+   "text": null
+  },
+  {
+   "name": "invalid_negative_cost",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "sonnet",
+     "passed": true,
+     "latencyMs": 1,
+     "costUsd": -0.1
+    }
+   ],
+   "errors": [
+    "모델 실측값이 올바르지 않습니다"
+   ],
+   "count": 0,
+   "text": null
+  },
+  {
+   "name": "invalid_model_type",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": 7,
+     "passed": true,
+     "latencyMs": 1
+    }
+   ],
+   "errors": [
+    "모델 실측값이 올바르지 않습니다"
+   ],
+   "count": 0,
+   "text": null
+  },
+  {
+   "name": "invalid_passed_type",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "m",
+     "passed": 1,
+     "latencyMs": 1
+    }
+   ],
+   "errors": [
+    "모델 실측값이 올바르지 않습니다"
+   ],
+   "count": 0,
+   "text": null
+  },
+  {
+   "name": "existing_filtered",
+   "initial": "[{\"modelId\":\"a\",\"passed\":true,\"latencyMs\":5},{\"modelId\":1},null,[],{\"modelId\":\"b\",\"passed\":false,\"latencyMs\":-1},{\"modelId\":\"c\",\"passed\":true,\"latencyMs\":1.5,\"costUsd\":0.25,\"extra\":{\"k\":[1,2],\"s\":\"가\\n\"}},\"text\",{\"modelId\":\"d\",\"passed\":false,\"latencyMs\":2,\"costUsd\":-1}]",
+   "fill": null,
+   "records": [
+    {
+     "modelId": "new",
+     "passed": true,
+     "latencyMs": 9
+    }
+   ],
+   "errors": [],
+   "count": 3,
+   "text": "[\n  {\n    \"modelId\": \"a\",\n    \"passed\": true,\n    \"latencyMs\": 5\n  },\n  {\n    \"modelId\": \"c\",\n    \"passed\": true,\n    \"latencyMs\": 1.5,\n    \"costUsd\": 0.25,\n    \"extra\": {\n      \"k\": [\n        1,\n        2\n      ],\n      \"s\": \"가\\n\"\n    }\n  },\n  {\n    \"modelId\": \"new\",\n    \"passed\": true,\n    \"latencyMs\": 9\n  }\n]"
+  },
+  {
+   "name": "existing_not_array",
+   "initial": "{\"modelId\":\"a\",\"passed\":true,\"latencyMs\":5}",
+   "fill": null,
+   "records": [
+    {
+     "modelId": "new",
+     "passed": true,
+     "latencyMs": 9
+    }
+   ],
+   "errors": [],
+   "count": 1,
+   "text": "[\n  {\n    \"modelId\": \"new\",\n    \"passed\": true,\n    \"latencyMs\": 9\n  }\n]"
+  },
+  {
+   "name": "existing_corrupt",
+   "initial": "not json",
+   "fill": null,
+   "records": [
+    {
+     "modelId": "new",
+     "passed": true,
+     "latencyMs": 9
+    }
+   ],
+   "errors": [],
+   "count": 1,
+   "text": "[\n  {\n    \"modelId\": \"new\",\n    \"passed\": true,\n    \"latencyMs\": 9\n  }\n]"
+  },
+  {
+   "name": "existing_empty_array",
+   "initial": "[]",
+   "fill": null,
+   "records": [
+    {
+     "modelId": "new",
+     "passed": false,
+     "latencyMs": 3
+    }
+   ],
+   "errors": [],
+   "count": 1,
+   "text": "[\n  {\n    \"modelId\": \"new\",\n    \"passed\": false,\n    \"latencyMs\": 3\n  }\n]"
+  },
+  {
+   "name": "existing_empty_text",
+   "initial": "",
+   "fill": null,
+   "records": [
+    {
+     "modelId": "new",
+     "passed": false,
+     "latencyMs": 3
+    }
+   ],
+   "errors": [],
+   "count": 1,
+   "text": "[\n  {\n    \"modelId\": \"new\",\n    \"passed\": false,\n    \"latencyMs\": 3\n  }\n]"
+  },
+  {
+   "name": "cap_5000_plus_one",
+   "initial": null,
+   "fill": 5000,
+   "records": [
+    {
+     "modelId": "new",
+     "passed": true,
+     "latencyMs": 1
+    }
+   ],
+   "errors": [],
+   "count": 5000,
+   "first": {
+    "modelId": "m1",
+    "passed": false,
+    "latencyMs": 1
+   },
+   "last": {
+    "modelId": "new",
+    "passed": true,
+    "latencyMs": 1
+   },
+   "textLength": 375283
+  },
+  {
+   "name": "cap_4999_plus_one",
+   "initial": null,
+   "fill": 4999,
+   "records": [
+    {
+     "modelId": "new",
+     "passed": true,
+     "latencyMs": 1
+    }
+   ],
+   "errors": [],
+   "count": 5000,
+   "first": {
+    "modelId": "m0",
+    "passed": true,
+    "latencyMs": 0
+   },
+   "last": {
+    "modelId": "new",
+    "passed": true,
+    "latencyMs": 1
+   },
+   "textLength": 375276
+  },
+  {
+   "name": "cap_5003_plus_one",
+   "initial": null,
+   "fill": 5003,
+   "records": [
+    {
+     "modelId": "new",
+     "passed": true,
+     "latencyMs": 1
+    }
+   ],
+   "errors": [],
+   "count": 5000,
+   "first": {
+    "modelId": "m4",
+    "passed": true,
+    "latencyMs": 4
+   },
+   "last": {
+    "modelId": "new",
+    "passed": true,
+    "latencyMs": 1
+   },
+   "textLength": 375300
+  },
+  {
+   "name": "unicode_model_id",
+   "initial": null,
+   "fill": null,
+   "records": [
+    {
+     "modelId": "모델 \"\\\u0001",
+     "passed": true,
+     "latencyMs": 12345678901234
+    }
+   ],
+   "errors": [],
+   "count": 1,
+   "text": "[\n  {\n    \"modelId\": \"모델 \\\"\\\\\\u0001\",\n    \"passed\": true,\n    \"latencyMs\": 12345678901234\n  }\n]"
+  }
+ ],
+ "realFlow": {
+  "runFinished": "{\"type\":\"run_finished\",\"runId\":\"<runId>\",\"status\":\"failed\",\"summary\":\"API 오류(rate_limit)로 턴이 끝나 요청을 닫았습니다.\\n\\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다).\",\"durationMs\":-1}",
+  "revertedFiles": [
+   "api/src/Order.java"
+  ]
+ }
+}

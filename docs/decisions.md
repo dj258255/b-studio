@@ -16706,3 +16706,32 @@ Node의 `revertRunDetailed` 끝(`sessions.ts` 2304~2330)은 되돌린 파일의 
 - 거름에 걸린 studio.yaml로 서비스를 다시 띄우지 않은 세션의 컨테이너는 옛 코드·옛 설정 그대로 남는다(다음 실행의 거절은 이음의 몫).
 - Node `loadProject`의 오류 글과 Rust `load_project`의 오류 글이 모든 입력에서 같은지는 이 조각에서 새로 재지 않았다.
 - 실험 경로(다른 CLI·컨테이너 방식·Kubernetes 제공자·부가 서비스 재시작·`ensureInfra`)는 확인하지 않았다. 다른 러너·제공자는 타입 검사로만 확인했다.
+
+## ADR-300 Rust 엔진이 터미널 실행의 끝 글과 run_finished 이벤트와 모델 관측 기록을 옮기되 상태 줄이 알린 모델은 옮기지 않고 관측 파일이 정규 파일이 아니거나 상한을 넘으면 읽지도 쓰지도 않는다
+
+상태: 채택(#1664, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 H6a 넷째 조각 중 앞부분 H6a-4a). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-298(되돌리기 순서), ADR-299(`reverted` 이벤트), ADR-210(수명 코어의 `CloseText` 갈래), ADR-282(사람 한도·`describe_window`·`format_token_count`), 트러블슈팅 572~574, 조사 `local-notes/조사/2026-12-05 H6a 닫기 효과 조각.md` 1-3절·5절 a4·6절 결정 3
+
+### 맥락
+Node `abandonTerminalRun`·`announceTerminalRun`은 실행을 닫을 때 글(되돌린 결과, 한도로 멈춘 이유, 알림)과 `run_finished` 이벤트를 만들고 모델 관측을 남긴다. 닫는 갈래는 코어(`CloseText`)가 이미 정하고 글 조립은 TS가 했다. 엔진에는 이 글·이벤트·관측이 없었다. 이 조각은 그것을 순수 함수(`engine/close_text.rs`)와 작은 IO 모듈(`engine/model_observation.rs`)로 더한다. 닫기 조립(순서·효과 묶기)은 다음 조각(H6a-4b, #1662)이 한다.
+
+### 결정
+1. **글은 갈래를 입력으로 받는 순수 함수다**: `reverted_text`·`stopped_summary`·`closed_summary`(네 갈래)·`reverted_terminal_note`·`platform_notice_text`. 이미 있던 `describe_window`·`format_token_count`·`user_limit_setting`·`clip_text`를 다시 만들지 않았다. 사람 한도 설정이 틀리거나 토큰 수를 글로 쓰지 못하면 글을 지어내지 않고 `Err`다(Node는 던지고, 닫기 단계가 로그만 남기고 요약을 바꾸지 않는다).
+2. **`run_finished` 이벤트**: 키 순서 `type, runId, status, summary, incomplete?, unguardedWrites?, platformFailure?, usage?, metrics?, model?, durationMs, sessionTokens?, nextDemoRequest?, nextDemoQuestion?`, Node의 `undefined`는 키를 만들지 않는다. 빈 `platformFailure`는 키를 만들지 않는다(Node의 참/거짓 판정). 사용량은 모델 호출이 하나라도 있을 때만 있는 것으로 본다(`run_usage_of`).
+3. **`model`은 둘째 갈래만 옮겼다(사용자 결정 2026-12-05)**: 상태 줄이 알린 모델(`terminalActivity.model`)은 엔진에 상태 줄 처리가 없어 옮기지 않았다. 텔레메트리에 모델 이름이 하나뿐이면 그것(`cleanModelName`으로 다듬음), 둘 이상이면 비운다. 그래서 Node에서 상태 줄이 모델을 알린 실행은 Rust 엔진에서 `model`이 비거나 다를 수 있다. 표시용 필드이고 관측(라우팅)은 세션에 정한 모델 id만 쓰므로 판정과 무관하다.
+4. **관측 기록은 여는 쪽이라 조건을 넓히지 않는다**: 게이트까지 간 실행, `done`→통과 / `failed`이고 `platformFailure` 없음→실패, `cliModelOverride`가 있는 모델. 그 밖(취소·오류·샌드박스 쪽 실패·모델 미지정·`local-cli` 접두)은 기록하지 않는다. 텔레메트리의 모델 이름·토큰·비용은 쓰지 않는다(꾸며 보내면 모든 프로젝트가 읽는 관측에 거짓 근거가 쌓인다).
+5. **관측 파일 쓰기는 Node와 같은 모양, 더 좁게**: 폴더(0700) → 읽어 거름(`valid`) → 새 항목 → 마지막 5000개 → 임시 파일(0600) → 이름 바꾸기, 글자는 `JSON.stringify(목록, null, 2)`. 더 좁힌 곳: 임시 파일은 `create_new`라 이미 있는 이름(링크 포함)을 따라가지 않고, 관측 파일이 정규 파일이 아니거나(폴더·FIFO) 8MiB를 넘으면 **읽기 전에** 거절하고 기록하지 않으며(Node는 통째로 읽는다), 환경이 가리킨 위치가 빈 값·상대 경로면 정하지 못한 것으로 본다. 한 프로세스 안의 기록은 잠금으로 한 줄로 세운다. 프로세스 사이의 동시 쓰기는 Node처럼 막지 않는다.
+6. **링크**: 관측 파일 자리가 링크면 읽기는 따라가고(Node와 같다) 쓰기는 그 자리를 정규 파일로 갈아 끼운다. 링크 너머의 파일은 덮이지 않는다(시험의 링크 decoy).
+7. **쓰기가 실패해도 던지지 않되 삼키지 않는다**: `eprintln!`로 남기고 `false`를 돌려준다. 이미 닫힌 실행의 결과를 바꾸지 않는다.
+8. **환경 이름**: `B_STUDIO_MODEL_OBSERVATIONS_FILE`을 `Env` 스냅샷 목록(`auth::ENV_KEYS`)에 더하고 시험이 이름을 고정한다(빠지면 늘 기본 위치에 쓴다).
+
+### 검증
+- 진짜 TS와 글자까지 같음: `tests/vectors/close-text-vectors.json`(생성 `sessions-close-text-vectors.test.ts`)에 `revertedText` 30사례, `stoppedSummary` 60, 닫기 글 네 갈래 240, 알림 글 20+3, `run_finished` 7, `observedRunModel` 9, `cleanModelName` 16, `cliModelOverride` 12, 관측 파일 18, 진짜 세션 흐름(API 오류로 끝난 요청을 되돌림)이 낸 `run_finished`와 요약 1. 벡터에 기계에 달린 값(시각·경로·inode·`core.ignorecase`)은 없다. 닫기 코드가 인라인으로 쓰던 글·이벤트 조립은 같은 글자로 내보낸 함수(`closedSummary`·`runFinishedEvent` 등)로 뽑았고 닫기 코드가 그것을 부른다.
+- 라우터(`aggregate_model_stats`)가 새 쓰기의 결과를 읽어 모델별 실행·통과·시간을 모은다.
+
+### 남은 한계·돌리지 않은 검증
+- `run_finished.usage.usageByModel`·`metrics.usageByModel`의 키 순서는 이름순이다(`RunUsage`가 삽입 순서를 기억하지 않는다). 모델이 둘 이상일 때만 보인다.
+- 모델 이름이 80자 경계에서 서로게이트 쌍 가운데를 자르면 Node는 짝 없는 서로게이트를 남기고 Rust는 U+FFFD가 된다(표시 전용).
+- 관측 파일은 프로세스 사이의 동시 쓰기를 막지 않는다(Node와 같다). 엔진과 Node가 같은 파일에 동시에 쓰는 일은 이음 전에는 없다(추정).
+- 파일 IO가 동기라 비동기 실행기 안에서는 `spawn_blocking`으로 불러야 한다(닫기 조립의 몫).
+- 진짜 docker·진짜 CLI·진짜 모델로 돌리지 않았다. 실험 경로(다른 CLI·컨테이너 방식)는 확인하지 않았다.

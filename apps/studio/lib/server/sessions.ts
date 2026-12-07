@@ -1906,7 +1906,7 @@ function flushOwnerUnsaved(session: Session): void {
 }
 
 /** 한도로 멈췄을 때 어느 한도인지 알린다. 사람 한도는 새 세션을 만들어도 풀리지 않으므로 구분해서 말한다 */
-function limitReason(run: ActiveRun, limit: number | undefined): string {
+function limitReason(run: Pick<ActiveRun, 'limitKind' | 'by'>, limit: number | undefined): string {
   if (run.limitKind === 'usage_unreadable') return '사람별 토큰 사용량 기록을 읽지 못해';
   if (run.limitKind === 'user') {
     const personal = userLimitSetting(run.by);
@@ -1916,7 +1916,7 @@ function limitReason(run: ActiveRun, limit: number | undefined): string {
 }
 
 /** 멈춘 이유와 되돌린 결과. revertError가 있으면 되돌리지 못했다 */
-function stoppedSummary(run: ActiveRun, limit: number | undefined, reverted: string[] | undefined, revertError: unknown, keptDocs: readonly string[] = []): string {
+export function stoppedSummary(run: Pick<ActiveRun, 'stopReason' | 'limitKind' | 'by'>, limit: number | undefined, reverted: string[] | undefined, revertError: unknown, keptDocs: readonly string[] = []): string {
   if (run.stopReason === 'budget') {
     const reason = `${limitReason(run, limit)} 요청을 멈췄습니다`;
     if (!reverted) return `${reason}. 변경을 되돌리지 못했습니다: ${describe(revertError)}`;
@@ -6838,7 +6838,7 @@ async function attributeRunUsage(session: Session, request: ModelCall): Promise<
 }
 
 /** 터미널 실행의 합계를 run_finished.metrics에 실을 꼴로 만든다. 매 호출은 모델 이름별로만 세고 툴 시간은 재지 않는다 */
-function terminalRunMetrics(run: ActiveRun): RunMetrics {
+export function terminalRunMetrics(run: Pick<ActiveRun, 'terminalUsage'>): RunMetrics {
   return { modelCalls: run.terminalUsage?.modelCalls ?? 0, maxContextTokens: 0, toolMs: 0, gateMs: 0, ...(run.terminalUsage ? { usageByModel: run.terminalUsage.usageByModel } : {}) };
 }
 
@@ -7094,28 +7094,18 @@ async function abandonTerminalRun(
         return undefined;
       });
     if (reverted && reverted.length > 0) {
-      (session.terminalNotes ??= []).push(
-        `[b-studio] 앞 요청("${clipText(run.terminal.request, 200)}")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 ${reverted.length}개: ${reverted.slice(0, 20).join(', ')}${reverted.length > 20 ? ' 외' : ''}. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다.`,
-      );
+      (session.terminalNotes ??= []).push(revertedTerminalNote(run.terminal.request, reverted));
     }
   };
   const actions: CloseActions = {
     revert_run: () => revert(false),
     revert_host_only: () => revert(true),
     notice_platform: () => {
-      const text = `b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: ${platformFailure}`;
-      emit(session, { type: 'notice', text, at: new Date().toISOString() });
+      emit(session, { type: 'notice', text: platformNoticeText(platformFailure), at: new Date().toISOString() });
     },
     // 결과를 말하는 글은 되돌리기가 끝난 뒤에 붙인다. 사유 글(reason)에는 "되돌렸다"를 미리 쓰지 않는다
     build_summary: (text) => {
-      if (text === 'platform_kept') summary = `${summary}\n\n변경은 되돌리지 않았습니다.`.trim();
-      else if (text === 'kept') summary = `${summary}\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다.`.trim();
-      else if (text === 'reverted' || text === 'cancelled_report') {
-        // 사유가 이미 결과를 말했고(요청 사이 Git 맞추기의 되돌림) 이 되돌리기가 아무것도 찾지 못했으면 "바뀐 파일은 없었습니다"를 덧붙이지 않는다(이슈 #1303)
-        if (outcomeKnown && reverted !== undefined && reverted.length === 0 && keptDocs.length === 0) return;
-        const outcome = !reverted ? `변경을 되돌리지 못했습니다: ${describe(revertError)}` : revertedText(reverted, keptDocs, { restorable: true });
-        summary = text === 'cancelled_report' ? stoppedSummary(run, session.snapshot.tokenLimit, reverted, revertError, keptDocs) : `${summary}\n\n${outcome}.`.trim();
-      }
+      summary = closedSummary(text, summary, { outcomeKnown, reverted, keptDocs, revertError, run, tokenLimit: session.snapshot.tokenLimit });
     },
     detach_run: () => detachTerminalRun(session, run),
     announce_run: (endStatus) => {
@@ -7173,18 +7163,66 @@ function announceTerminalRun(session: Session, run: ActiveRun & { terminal: Term
   // 세션이 멈추는 중이면 stopSession이 상태를 정리한다. 여기서는 끝났다는 알림만 건너뛴다
   if (session.stop.signal.aborted) return;
   recordTerminalObservation(session, run, finished);
-  emit(session, {
+  emit(session, runFinishedEvent(session, run, finished, Math.round(performance.now() - run.terminal.startedMs)));
+}
+
+/** `run_finished` 이벤트를 만든다(키 순서가 JSON 글자의 순서다. `finished`의 키는 호출한 쪽이 정한 순서이고, 사용·지표·모델·시간·합계·다음 데모가 그 뒤에 온다) */
+export function runFinishedEvent(
+  session: Pick<Session, 'terminalActivity' | 'snapshot'>,
+  run: Pick<ActiveRun, 'id' | 'terminalUsage'>,
+  finished: Pick<Extract<StudioEvent, { type: 'run_finished' }>, 'status' | 'summary' | 'incomplete' | 'unguardedWrites' | 'platformFailure'>,
+  durationMs: number,
+): Extract<StudioEvent, { type: 'run_finished' }> {
+  return {
     type: 'run_finished',
     runId: run.id,
     ...finished,
     // CLI가 알려 온 사용량이 있으면 실행 지표와 함께 싣는다(텔레메트리를 못 받았으면 지금처럼 없다)
     ...(run.terminalUsage ? { usage: run.terminalUsage.usage, metrics: terminalRunMetrics(run) } : {}),
     ...observedRunModel(session, run),
-    durationMs: Math.round(performance.now() - run.terminal.startedMs),
+    durationMs,
     sessionTokens: session.snapshot.tokens,
     nextDemoRequest: session.snapshot.nextDemoRequest,
     nextDemoQuestion: session.snapshot.nextDemoQuestion,
-  });
+  };
+}
+
+/** 되돌린 실행의 변경을 다음 요청의 에이전트에게 알리는 글(`terminalNotes`에 쌓는다) */
+export function revertedTerminalNote(request: string, reverted: readonly string[]): string {
+  return `[b-studio] 앞 요청("${clipText(request, 200)}")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 ${reverted.length}개: ${reverted.slice(0, 20).join(', ')}${reverted.length > 20 ? ' 외' : ''}. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다.`;
+}
+
+/** 샌드박스·도커 쪽 문제로 검증하지 못했을 때 알리는 글 */
+export function platformNoticeText(platformFailure: string | undefined): string {
+  return `b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: ${platformFailure}`;
+}
+
+/**
+ * 닫기 글의 갈래(코어가 정한 `CloseText`)마다 요약 글을 만든다. 되돌리기가 끝난 뒤에 결과를 붙인다. 사유 글(summary)에는 "되돌렸다"를 미리 쓰지 않는다
+ * (`stopped`·`settled`는 글을 바꾸지 않는다)
+ */
+export function closedSummary(
+  text: string,
+  summary: string,
+  input: {
+    outcomeKnown: boolean;
+    reverted: string[] | undefined;
+    keptDocs: readonly string[];
+    revertError: unknown;
+    run: Pick<ActiveRun, 'stopReason' | 'limitKind' | 'by'>;
+    tokenLimit: number | undefined;
+  },
+): string {
+  const { outcomeKnown, reverted, keptDocs, revertError, run, tokenLimit } = input;
+  if (text === 'platform_kept') return `${summary}\n\n변경은 되돌리지 않았습니다.`.trim();
+  if (text === 'kept') return `${summary}\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다.`.trim();
+  if (text === 'reverted' || text === 'cancelled_report') {
+    // 사유가 이미 결과를 말했고(요청 사이 Git 맞추기의 되돌림) 이 되돌리기가 아무것도 찾지 못했으면 "바뀐 파일은 없었습니다"를 덧붙이지 않는다(이슈 #1303)
+    if (outcomeKnown && reverted !== undefined && reverted.length === 0 && keptDocs.length === 0) return summary;
+    const outcome = !reverted ? `변경을 되돌리지 못했습니다: ${describe(revertError)}` : revertedText(reverted, keptDocs, { restorable: true });
+    return text === 'cancelled_report' ? stoppedSummary(run, tokenLimit, reverted, revertError, keptDocs) : `${summary}\n\n${outcome}.`.trim();
+  }
+  return summary;
 }
 
 /**
@@ -7192,7 +7230,7 @@ function announceTerminalRun(session: Session, run: ActiveRun & { terminal: Term
  * 텔레메트리에 모델이 둘 이상이면(서브에이전트·보조 호출이 섞인다) 어느 것이 메인인지 알 수 없어 비운다. 세션에 정해 둔 모델(`snapshot.modelId`)은
  * CLI에 넘긴 요청일 뿐 실제로 쓴 모델이 아니라서(터미널에서 `/model`로 바꿀 수 있다) 쓰지 않는다. CLI가 보낸 값이라 표시에만 쓴다
  */
-function observedRunModel(session: Session, run: ActiveRun): { model?: string } {
+export function observedRunModel(session: Pick<Session, 'terminalActivity'>, run: Pick<ActiveRun, 'terminalUsage'>): { model?: string } {
   const reported = session.terminalActivity?.model;
   if (reported) return { model: reported };
   const names = Object.keys(run.terminalUsage?.usageByModel ?? {});

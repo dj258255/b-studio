@@ -31,7 +31,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 46] = [
+const ENV_KEYS: [&str; 47] = [
     "B_STUDIO_AUTH",
     "B_STUDIO_AUTH_USER_HEADER",
     "B_STUDIO_AUTH_ADMINS",
@@ -87,6 +87,8 @@ const ENV_KEYS: [&str; 46] = [
     "B_STUDIO_TERMINAL_STALL_SECONDS",
     "B_STUDIO_TERMINAL_STALL_NUDGE",
     "B_STUDIO_TERMINAL_STALL_NUDGE_MAX",
+    // 닫힌 터미널 실행의 모델 관측 기록(ADR-300)이 읽는다: 관측 파일 위치. **이 목록에 없으면 늘 기본 위치에 쓴다**
+    "B_STUDIO_MODEL_OBSERVATIONS_FILE",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
@@ -913,6 +915,7 @@ mod tests {
             "B_STUDIO_TERMINAL_STALL_SECONDS",
             "B_STUDIO_TERMINAL_STALL_NUDGE",
             "B_STUDIO_TERMINAL_STALL_NUDGE_MAX",
+            "B_STUDIO_MODEL_OBSERVATIONS_FILE",
             "HOME",
         ] {
             assert!(ENV_KEYS.contains(&name), "{name}이(가) 환경 목록에 없다");
