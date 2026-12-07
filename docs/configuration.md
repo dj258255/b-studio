@@ -586,7 +586,7 @@ workflow:
 
 ### 가볍게 확인 (지움)
 
-요청 옵션 `verify: "light"`는 채팅식 요청 경로(`POST /api/sessions/<id>/messages`)에만 있었고, 그 경로와 함께 지웠습니다(ADR-251). 세션 터미널의 턴 끝 게이트는 항상 전체 검증입니다. 옛 가볍게 확인 체크포인트의 `Workflow-Verify: light` 트레일러는 읽을 수 있습니다. E5의 측정은 [보고서](experiments/2026-09-29-e5-light-verify.md)에 남아 있습니다.
+요청 옵션 `verify: "light"`는 채팅식 요청 경로(`POST /api/sessions/<id>/messages`)에만 있었고, 그 경로와 함께 지웠습니다(ADR-251). 세션 터미널의 턴 끝 게이트는 항상 전체 검증입니다. 옛 가볍게 확인 체크포인트의 `Workflow-Verify: light` 트레일러는 읽을 수 있습니다. E5의 측정은 [보고서](experiments.md#2026-09-29-e5-가볍게-확인)에 남아 있습니다.
 
 ### 턴 상한 (`workflow.maxTurns`)
 
@@ -612,9 +612,9 @@ workflow:
 
 - **프롬프트**: `run_in_service`는 필요한 명령만 돌리고 전체 빌드·테스트를 확인용으로 돌리지 말라고, `restart_service`·`http_request`는 무엇을 쓸지 정하려고 동작을 볼 때만 쓰고 끝난 변경을 확인하는 데 쓰지 말라고 안내합니다. 턴을 끝내면 게이트가 재시작·준비·계약과 워크플로의 확인을 돌려 실패를 돌려준다는 설명은 같습니다.
 - **명령 출력**: 성공한(종료 코드 0) `run_in_service` 출력은 800자(`LEAN_SUCCESS_OUTPUT_BUDGET`)만 돌려줍니다. 실패한 명령은 원인을 봐야 하므로 기본 예산(6,000자) 그대로입니다.
-- **왜**: E6([보고서](experiments/2026-09-30-e6-token-breakdown.md))에서 jangseung의 모델 호출은 그냥 Claude Code의 3.4배였고, 문맥 합의 61%가 도구 결과를 다시 읽은 양, 그중 `run_in_service`가 32.7%였습니다. 고정 문맥(시스템 프롬프트·도구 설명)은 오히려 jangseung이 작았습니다.
+- **왜**: E6([보고서](experiments.md#2026-09-30-e6-토큰-출처-분해))에서 jangseung의 모델 호출은 그냥 Claude Code의 3.4배였고, 문맥 합의 61%가 도구 결과를 다시 읽은 양, 그중 `run_in_service`가 32.7%였습니다. 고정 문맥(시스템 프롬프트·도구 설명)은 오히려 jangseung이 작았습니다.
 - **쓰이는 곳**: 모든 러너(API 루프, Claude Code, Codex, Command Code, OpenCode)와 모든 세션(일반·레인·통합·Fleet). 벤치는 앞선 실험과 비교하려고 기본이 `full`이고, `--self-check lean`으로 켭니다.
-- **효과**: E7([보고서](experiments/2026-09-30-e7-lean-self-check.md))에서 성공 9/9 대 9/9, 게이트 실패 0건 대 0건, 성공 1건당 토큰 −41.4%(짝지은 비교 p = 0.164), `run_in_service` 재읽기 −77%였습니다.
+- **효과**: E7([보고서](experiments.md#2026-09-30-e7-자가-확인-lean))에서 성공 9/9 대 9/9, 게이트 실패 0건 대 0건, 성공 1건당 토큰 −41.4%(짝지은 비교 p = 0.164), `run_in_service` 재읽기 −77%였습니다.
 - **한계**: 레인 게이트 시간은 +64%(에이전트가 하지 않은 재시작을 게이트가 맡음). 작은 과제 3개 × 9회에서 잰 결과이고, 과제가 커지면 게이트 재시도가 늘 수 있습니다. 그때는 `full`로 되돌리세요.
 
 ### 지시문이 바뀌면 (로컬 CLI 러너)

@@ -5365,7 +5365,7 @@ claude 2.1.302는 여러 줄로 붙여 넣은 요청을 요청 시작 훅(UserPr
 
 ## 161. 진짜 claude가 폴더 신뢰 창에서 기다리는 세션이 desk에 꺼짐으로 보였음: 첫 요청을 넘기고도 CLI가 뜨지 않으면 입력 필요로 본다
 
-**구분:** 2026-10-27 진짜 Claude Code(2.1.310)로 한 desk 실측([실측 기록](experiments/2026-10-27-real-claude-desk.md)) → 테스트로 재현·확인([#966](https://github.com/dj258255/b-studio/issues/966), [PR #968](https://github.com/dj258255/b-studio/pull/968))
+**구분:** 2026-10-27 진짜 Claude Code(2.1.310)로 한 desk 실측([실측 기록](experiments.md#2026-10-27-실제-claude-desk-1차)) → 테스트로 재현·확인([#966](https://github.com/dj258255/b-studio/issues/966), [PR #968](https://github.com/dj258255/b-studio/pull/968))
 
 ### 겪은 것
 - desk에서 새 요청을 보내자 세션이 만들어지고 첫 요청이 CLI 실행 인자로 넘어갔다. claude는 새 작업 복사본 폴더에서 "Yes, I trust this folder"를 묻고 기다렸다.
@@ -5403,7 +5403,7 @@ claude 2.1.302는 여러 줄로 붙여 넣은 요청을 요청 시작 훅(UserPr
 - 도구를 주는 내장 기능을 모두 끄고 `web_search = "disabled"`. 코드 모드는 남긴다: 모듈을 불러오지 못하고 네트워크 전역이 없어 `ALL_TOOLS`의 도구만 부른다. 끈 뒤 남는 것은 b-studio 도구, `apply_patch`(빈 폴더·읽기 전용), 시계, MCP 자원 읽기다.
 - 앞 턴 누적값과의 차이를 그 턴의 사용량으로 쓰고, 입력에서 캐시 몫을 뺀다.
 - 끄는 목록은 새 판이 더한 기능을 모른다. 실행 전에 묶인 바이너리의 `codex features list`를 같은 설정으로 읽어, 확인한 목록에 없는 기능이 켜져 있거나 목록을 읽지 못하면 모델을 부르지 않는다(#980). 0.157.0의 `unified_exec`처럼 덮어쓰기를 무시하는 기능도 여기서 드러난다.
-- 기록: [실측 문서](experiments/2026-10-28-codex-real.md).
+- 기록: [실측 문서](experiments.md#2026-10-28-codex-실측).
 
 ### 배운 것
 - **"실측하지 못했다"고 적은 가정은 실측할 수 있게 되는 날 먼저 확인한다.** 세 문제 모두 코드 주석이나 이슈에 미확인으로 남아 있던 자리였다.
@@ -5926,7 +5926,7 @@ claude 2.1.302는 여러 줄로 붙여 넣은 요청을 요청 시작 훅(UserPr
 - **고정값의 수명.** 고정값은 `Workspace` 인스턴스에만 있고, 이 인스턴스는 러너·게이트·터미널 준비가 실행마다 새로 만든다. 다음 실행이나 다른 세션에 남지 않는다.
 
 ### 재현·확인
-- 실제 세션(2026-11-11, Claude Code 2.1.322, [기록](experiments/2026-11-11-rust-front-session.md)): Edit로 `compose.yaml`에 주석을 더하자 첫 게이트가 protected-paths로 실패했고, 에이전트가 Edit로 그 줄을 지워 원래 바이트로 되돌리자 다음 게이트가 통과해 README 변경이 체크포인트로 남았다. 세 번 실패해 되돌려지는 경로(되돌리기 문구)는 보지 않았다.
+- 실제 세션(2026-11-11, Claude Code 2.1.322, [기록](experiments.md#2026-11-11-rust-앞단-실제-세션)): Edit로 `compose.yaml`에 주석을 더하자 첫 게이트가 protected-paths로 실패했고, 에이전트가 Edit로 그 줄을 지워 원래 바이트로 되돌리자 다음 게이트가 통과해 README 변경이 체크포인트로 남았다. 세 번 실패해 되돌려지는 경로(되돌리기 문구)는 보지 않았다.
 - `gate.test.ts` "보호 경로를 쓰고 실행 시작 때 내용으로 되돌리면 protected-paths를 통과한다": 통과하는 경우(파일 도구·훅 방식 되돌리기, 추적하지 않는 파일의 되돌리기, 만들었다 지운 파일, 지웠다 같은 내용으로 다시 만든 파일)와 계속 실패하는 경우(고쳐 둔 채, 한 바이트 차이, 0xff와 0xfe 같은 잘못된 UTF-8, 고정값 없음, 사람이 먼저 고친 파일, 셸이 먼저 고친 파일, 만들고 지우지 않음, 링크로 바뀜·원래 링크, 상한 초과, 읽을 수 없음, 앞 실행의 고정값, 도구 밖 변경을 옮기지 못함)을 못 박는다.
 - 변이로 확인했다(고친 줄을 지우면 새 시험이 실패한다): 바뀐 목록 확인, 바이트 비교, "없음" 비교, 완전한 읽기 확인, 게이트가 결과를 쓰는 줄, 도구 밖 변경 옮기기, 옮기지 못했을 때 고정 안 함, 보호 경로 규칙 알림, 크기 상한, 보호 경로만 고정하는 거름, 이미 고정했으면 다시 고정하지 않음. Rust는 위치 제외·정수·범위·음수·입력 무시·키 이름 변이를 `cargo test`가 잡는다. 각 변이는 한 번씩만 돌렸다.
 
@@ -6144,7 +6144,7 @@ claude 2.1.302는 여러 줄로 붙여 넣은 요청을 요청 시작 훅(UserPr
 - `packages/sandbox/src/docker/readiness-scenarios.test.ts`(요청 줄 35개 입력이 옛 `fetch`와 같은 줄·머리글로 가고, `ready.path` HARDENED 입력은 옛 쪽이 `example.com`으로 풀리고 새 쪽은 127.0.0.1의 서버만 받는 것), `readiness-hardened.test.ts`(`LocalDockerProvider.restart` 수준: 서버가 받은 요청 줄·Host 헤더), `crates/bstudio-io/src/readiness_io.rs`(요청 줄 규칙·응답 읽기), `packages/spec/src/spec.test.ts`(`ready.path`는 역슬래시·제어 문자를 거부).
 
 ### 실측
-- 실제 Docker([기록](experiments/2026-11-12-a4c3a-readiness.md)): 스펙이 `ready.path: "/\\example.com/"`을 거절했다. 스펙을 거치지 않고 네이티브 준비 확인에 `/\example.com/a4c3a-marker.txt`를 넘기자 요청이 이 세션의 edge를 거쳐 web 컨테이너에 도착했고(httpd 로그 `url:/\example.com/a4c3a-marker.txt`), 작업 폴더의 그 파일로 200이 나와 준비됨이었다. `/<탭>/example.com/`도 web에 도착해 404였다. 옛 해석은 둘 다 `http://example.com/…`이다.
+- 실제 Docker([기록](experiments.md#2026-11-12-a4c-3a-준비-확인복구)): 스펙이 `ready.path: "/\\example.com/"`을 거절했다. 스펙을 거치지 않고 네이티브 준비 확인에 `/\example.com/a4c3a-marker.txt`를 넘기자 요청이 이 세션의 edge를 거쳐 web 컨테이너에 도착했고(httpd 로그 `url:/\example.com/a4c3a-marker.txt`), 작업 폴더의 그 파일로 200이 나와 준비됨이었다. `/<탭>/example.com/`도 web에 도착해 404였다. 옛 해석은 둘 다 `http://example.com/…`이다.
 
 ### 같은 종류로 남은 것(이번에 고치지 않았다)
 - 게이트(A5)가 부르는 `new URL(path, endpoint.url)` 가운데 출처를 비교하지 않는 자리가 있다: `packages/agent/src/verify.ts`의 계약 읽기(`service.contract.extract`, 두 곳)와 `packages/agent/src/gate.ts`의 헤드리스 브라우저 대체 확인(`probe.path`, 1241줄 근처). 같은 `SERVICE_PATH`를 쓰므로 `/\example.com/`이 다른 호스트를 가리킬 수 있다(나머지 자리는 `url.origin`을 견준다). A5에서 호스트 고정으로 옮길 때 함께 닫는다.
@@ -6272,7 +6272,7 @@ claude 2.1.302는 여러 줄로 붙여 넣은 요청을 요청 시작 훅(UserPr
 
 ### 증상
 
-A5a 실측(2026-11-14, [기록](experiments/2026-11-14-a5a-verify.md))에서 "openapi.json의 Order 스키마에서 total 속성을 지워 줘"라고 요청했는데, 게이트가 `property-removed Order.total` 아래에 "요청에 삭제·변경이 명시되지 않았으므로 호환을 깨는 변경은 허용되지 않습니다"라고 적고 세 번 막은 뒤 되돌렸다. 에이전트도 "게이트가 이 요청의 문구를 삭제 요청으로 인식하지 못한 것으로 보인다"고 잘못 짐작했다.
+A5a 실측(2026-11-14, [기록](experiments.md#2026-11-14-a5a-게이트-조율))에서 "openapi.json의 Order 스키마에서 total 속성을 지워 줘"라고 요청했는데, 게이트가 `property-removed Order.total` 아래에 "요청에 삭제·변경이 명시되지 않았으므로 호환을 깨는 변경은 허용되지 않습니다"라고 적고 세 번 막은 뒤 되돌렸다. 에이전트도 "게이트가 이 요청의 문구를 삭제 요청으로 인식하지 못한 것으로 보인다"고 잘못 짐작했다.
 
 ### 원인
 
@@ -7215,7 +7215,7 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 ### 확인
 
 - 고치기 전: `sessions-terminal-close.test.ts`의 "Stop 검사가 도는 중에 SessionEnd가 오고…"가 실패했다(`feedback`이 돌아옴: `expected '[b-studio 검증 게이트] …' to be undefined`). 재시도 갈림만 빼고 값을 찍어 보면 `running: true`·열린 실행 id 그대로·`finished: 0`·파일은 되돌려지지 않은 채다. 고친 뒤 통과하고 점유가 풀려 다음 요청이 새 실행으로 열린다. 표시를 남기는 줄과 재시도의 갈림을 각각 빼면 시험이 실패한다(차등 시험 D2 포함).
-- 실제 세션(2026-11-16, 실제 Claude Code, [기록](experiments/2026-11-16-b4a-terminal-close.md)): 화면 확인이 실패하는 요청에서 턴 끝 검사가 시작된 1.5초 뒤 터미널을 닫았다. 고치기 전 코드(main 049c882)는 검사가 끝난 뒤 3분 동안 실행이 열린 채였고 검증을 통과하지 못한 `index.html` 변경이 남았다. 터미널을 다시 열어 넣은 다음 요청(고치지 말라는 읽기 요청)은 새 실행이 아니라 옛 실행에 붙었고, 새 CLI의 턴마다 옛 변경을 다시 검사해 재시도 3번을 다 쓴 뒤에야(닫은 뒤 약 4분 20초) 실패로 닫혔다. 고친 뒤에는 검사가 끝나고 13초 뒤(되돌리기 포함) `failed`로 닫혔고 다음 요청은 새 실행으로 열렸다.
+- 실제 세션(2026-11-16, 실제 Claude Code, [기록](experiments.md#2026-11-16-b4a-터미널-닫기-실측)): 화면 확인이 실패하는 요청에서 턴 끝 검사가 시작된 1.5초 뒤 터미널을 닫았다. 고치기 전 코드(main 049c882)는 검사가 끝난 뒤 3분 동안 실행이 열린 채였고 검증을 통과하지 못한 `index.html` 변경이 남았다. 터미널을 다시 열어 넣은 다음 요청(고치지 말라는 읽기 요청)은 새 실행이 아니라 옛 실행에 붙었고, 새 CLI의 턴마다 옛 변경을 다시 검사해 재시도 3번을 다 쓴 뒤에야(닫은 뒤 약 4분 20초) 실패로 닫혔다. 고친 뒤에는 검사가 끝나고 13초 뒤(되돌리기 포함) `failed`로 닫혔고 다음 요청은 새 실행으로 열렸다.
 
 ## 232. 터미널 실행을 닫는 도중 던지면 점유가 풀리지 않았음 — 코어가 표로 점유를 풀고 앞 단계가 실패해도 푼다
 

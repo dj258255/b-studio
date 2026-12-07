@@ -64,7 +64,7 @@ CI도 이 순서로 돌립니다(`.github/workflows/ci.yml`의 `check`). `pnpm -
 ## 실험
 
 - 결정 전에 측정이 필요한 일은 "실험" 양식으로 이슈를 엽니다. 가설이 맞을 때와 틀릴 때 각각 무엇을 할지 먼저 적습니다.
-- 결과는 `docs/experiments/`에 [실험 보고서 양식](docs/templates/experiment-report.md)으로 남깁니다. 가설이 틀린 결과도 남깁니다.
+- 실험 기록은 [docs/experiments.md](docs/experiments.md)에 절 하나를 더합니다. 절 안의 항목은 [실험 보고서 양식](docs/templates/experiment-report.md)을 따릅니다. 가설이 틀린 결과도 남깁니다.
 - 반복 횟수가 적으면 비율을 퍼센트가 아니라 건수(`7/12`)로 씁니다. 결과의 적용 범위(저장소·모델·과제)를 한정해서 씁니다.
 
 ## 이 저장소에서 쓰는 측정 용어
