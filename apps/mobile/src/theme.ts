@@ -29,7 +29,7 @@ export const PHASE_COLOR: Record<Phase, string> = {
 export const GATE_COLOR: Record<GateState, string> = { verifying: color.accent, passed: color.ok, failed: color.bad, none: color.dim };
 
 // 글꼴은 여기서만 정한다(화면은 fontFamily·fontWeight를 직접 쓰지 않고 `font`를 펼친다).
-// 파일은 assets/fonts의 정적 OTF 넷이고 app.json의 expo-font 플러그인이 빌드 때 넣는다. 이름은 파일 이름(= PostScript 이름)이다.
+// 파일은 assets/fonts의 정적 OTF 셋(화면이 쓰는 굵기만)이고 app.json의 expo-font 플러그인이 빌드 때 넣는다. 이름은 파일 이름(= PostScript 이름)이다.
 // 안드로이드는 fontWeight만으로 다른 파일을 고르지 못하므로 굵기마다 글꼴 이름을 따로 둔다(fontWeight는 쓰지 않는다).
 export const font = {
   regular: { fontFamily: 'Pretendard-Regular' },
