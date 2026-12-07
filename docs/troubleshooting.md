@@ -10699,3 +10699,13 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 시험: 링크(파일·폴더)로 부른 `gen-routes.ts --check`가 출력을 내는지 봄. 고치기 전에는 `expected '' to contain '최신입니다'`로 실패함. 판정에서 `realpathSync`를 빼거나 `gen-routes.ts`를 옛 판정으로 되돌리면 시험이 다시 실패함.
 - 전수 확인: `git grep -n "argv\[1\]\|require.main"`로 시험을 뺀 모든 곳을 봄. 같은 꼴(링크가 풀린 `import.meta.url`·`filename`과 `argv[1]`을 문자열로 비교)은 `main.ts`, `gen-routes.ts`, `edge.mjs`, `scripts/build-release.mjs`였고 고침. 같은 꼴이지만 고치지 않은 곳(개발·CI 스크립트, 묶음에 들지 않음): `scripts/build-agent-bundle.mjs:54`, `.github/scripts/check-pr-body.mjs:80`.
 - **같이 고친 벡터**: `edge.mjs`는 Rust가 `include_str!`로 그대로 포함하고, 샌드박스 만들기 벡터(`crates/bstudio-server/tests/vectors/sandbox-create-vectors.json`)에는 Node가 만든 compose override 안에 그 원문이 들어 있음. 처음 커밋은 벡터를 다시 만들지 않아 CI의 `engine_sandbox_create`가 "디스크가 다릅니다"로 실패함. 생성기(`gen-sandbox-create-vectors.ts`)로 다시 만들었고 바뀐 곳은 사례마다 override 안의 `edge.mjs` 판정 부분뿐임. `edge.mjs`를 고치면 이 벡터도 다시 만들어야 함. 같은 이유로 세션 만들기 기준 사진 4개(`create-success-*.json`)의 `overrideDigest`(override 글자의 지문)도 바뀜(`ab3b6327` → `ecf7b06b`, 11곳). 둘째 CI가 이것만 잡았고(다른 파일 620개·Rust 전체 통과), 로컬에서 같은 시험 6개가 새 값으로 통과함
+
+## 587. 같은 포트로 앞단을 둘 띄우면 둘째도 Node를 먼저 띄우고 그 뒤에 포트에서 실패했다(#1671)
+- 증상: 서버가 기동 중일 때(health가 아직 답하지 않을 때) 두 번째 `jangseung launch`가 서버를 또 띄웠다. 앞단 둘을 같은 포트로 띄우면 둘째의 가짜 Node도 pid를 남겼고(둘 다 떴다), 둘째는 Node 준비를 기다린 뒤에야 `공개 포트를 열지 못했습니다: Address already in use`로 끝났다. launch는 그 사이 PID 파일을 둘째의 pid로 덮었다.
+- 원인: 서버가 있는지를 health 응답 하나로 판정했고, 포트는 Node가 준비된 뒤에야 열기 때문에 기존 충돌 장치가 늦었다.
+- 고침: 서버가 되는 앞단이 데이터 폴더의 잠금(flock)을 먼저 잡고, launch는 잠금이 쥐어져 있으면 띄우지 않는다(ADR-308).
+
+## 588. 앞단을 SIGKILL로 죽였더니 Node 자식이 고아로 남았다(#1671)
+- 증상: 잠금 해제를 확인하려고 앞단을 SIGKILL로 죽였더니 잠금은 풀렸지만 가짜 Node가 살아 소켓을 쥐고 있었다(`lsof`로 확인해 pid로 끝냈다).
+- 원인: Node는 앞단의 `kill_on_drop`으로만 정리되는데 SIGKILL은 그 코드가 돌 틈을 주지 않는다. 잠금은 커널이 풀지만 자식은 풀어 주지 않는다.
+- 고침: 이 변경에서는 고치지 않았다(ADR-308의 남은 한계). 시험은 앞단의 SIGKILL 뒤 가짜 Node를 pid로 따로 끝낸다.

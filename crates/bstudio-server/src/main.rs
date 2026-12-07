@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::{ExitCode, Stdio};
 use std::time::{Duration, Instant};
 
-use bstudio_server::{cli, proxy, runtime};
+use bstudio_server::{cli, lock, proxy, runtime};
 use hyper::client::conn::http1;
 use hyper_util::rt::TokioIo;
 use tokio::net::{TcpListener, UnixStream};
@@ -29,9 +29,35 @@ async fn main() -> ExitCode {
 async fn run() -> Result<ExitCode, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let config = cli::parse(&args, &|key| std::env::var(key).ok())?;
+    if config.probe_lock {
+        return Ok(probe_lock(&config));
+    }
     if config.engine == cli::EngineKind::Rust {
         return run_rust(&config).await;
     }
+
+    // 0. 서버가 되기 전에 데이터 폴더의 잠금을 잡는다(ADR-308). 쥔 쪽이 있으면 소켓도 Node도 건드리지 않고 멈춘다.
+    // 잠금은 이 프로세스가 끝날 때까지 쥔다(Node 자식은 물려받지 않는다). 잡은 뒤에만 낡은 소켓을 지운다
+    let _lock_guard = match &config.lock_file {
+        None => None,
+        Some(file) => match lock::acquire(file) {
+            Ok(guard) => {
+                if config.upstream_socket.is_none() {
+                    match lock::sweep_stale_sockets(&guard, &config.run_dir) {
+                        Ok(0) => {}
+                        Ok(count) => log(&format!("낡은 소켓 {count}개를 지웠습니다")),
+                        Err(error) => return Err(format!("낡은 소켓을 지우지 못했습니다({}): {error}", config.run_dir.display())),
+                    }
+                }
+                Some(guard)
+            }
+            Err(lock::LockError::Held(pid)) => {
+                let who = pid.map(|p| format!("(PID {p})")).unwrap_or_default();
+                return Err(format!("이미 다른 서버{who}가 이 데이터 폴더를 쓰고 있어 띄우지 않습니다: {}", file.display()));
+            }
+            Err(lock::LockError::Unknown(message)) => return Err(format!("서버 잠금을 잡지 못해 띄우지 않습니다: {message}")),
+        },
+    };
 
     // 1. 소켓 준비(Node를 띄우기 전에 모두 확인한다). 경로 길이는 폴더를 만들기 전에 본다
     let mut node: Option<Child> = None;
@@ -112,6 +138,22 @@ async fn run() -> Result<ExitCode, String> {
     server.abort();
     cleanup_socket(&socket, config.upstream_socket.is_none());
     Ok(code)
+}
+
+/// `--probe-lock`: 잠금이 비었는지만 본다. 종료 코드 0=비었다, 10=쥔 쪽이 있다(표준 출력에 `held <pid>`), 1=판정하지 못했다(표준 오류에 이유)
+fn probe_lock(config: &cli::Config) -> ExitCode {
+    let Some(file) = &config.lock_file else { return ExitCode::FAILURE };
+    match lock::probe(file) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(lock::LockError::Held(pid)) => {
+            println!("held {}", pid.map(|p| p.to_string()).unwrap_or_default());
+            ExitCode::from(10)
+        }
+        Err(lock::LockError::Unknown(message)) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// `--engine rust`: Node를 띄우지 않는다. 세션 저장 폴더를 정하고(Node와 같은 규칙) 공개 포트를 열어 앞단이 직접 답한다

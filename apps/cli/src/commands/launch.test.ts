@@ -3,7 +3,7 @@ import { chmod, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { frontBinaryPath, frontBuildArgs, HEALTH_PATH, installedServerCommand, isBStudioHealth, LAUNCH_MODES, launchArgs, MODE_ENV, openLaunchLog, runLaunch, studioOrigin, studioUrl, type ExecResult, type LaunchDeps, type ProbeResult } from './launch';
+import { frontBinaryPath, frontBuildArgs, HEALTH_PATH, installedServerCommand, isBStudioHealth, LAUNCH_MODES, launchArgs, MODE_ENV, openLaunchLog, runLaunch, studioOrigin, studioUrl, type ExecResult, type LaunchDeps, type LockState, type ProbeResult } from './launch';
 
 let dir: string;
 
@@ -23,6 +23,7 @@ interface Harness {
   killed: Array<{ pid: number; signal: NodeJS.Signals }>;
   markerWrites: string[];
   examplesPrepared: string[];
+  lockProbes: string[];
 }
 
 function harness(
@@ -45,6 +46,8 @@ function harness(
     prepareExamples?: (dest: string) => Promise<void>;
     /** 사용자 환경에 미리 있는 값 */
     env?: NodeJS.ProcessEnv;
+    /** 잠금 확인이 차례로 돌려줄 상태. 다 쓰면 비었다(free) */
+    lock?: LockState[];
   } = {},
 ): Harness {
   const probes: string[] = [];
@@ -53,6 +56,8 @@ function harness(
   const killed: Array<{ pid: number; signal: NodeJS.Signals }> = [];
   const markerWrites: string[] = [];
   const examplesPrepared: string[] = [];
+  const lockProbes: string[] = [];
+  const lockQueue = [...(options.lock ?? [])];
   const alive = new Set(options.alivePids ?? []);
   const probeQueue = [...(options.probe ?? [])];
   const execQueue = [...(options.exec ?? [])];
@@ -60,7 +65,11 @@ function harness(
     platform: options.platform ?? 'darwin',
     env: { PATH: '/usr/bin:/bin', HOME: dir, B_STUDIO_BACKENDS: 'kept', ...options.env },
     repoRoot: '/repo',
-    paths: { log: path.join(dir, 'studio.log'), pid: path.join(dir, 'studio.pid'), run: path.join(dir, 'run') },
+    paths: { log: path.join(dir, 'studio.log'), pid: path.join(dir, 'studio.pid'), lock: path.join(dir, 'studio.lock'), run: path.join(dir, 'run') },
+    probeLock: async (binary, file) => {
+      lockProbes.push(`${binary} ${file}`);
+      return lockQueue.shift() ?? { state: 'free' };
+    },
     probe: async (url) => {
       probes.push(url);
       return probeQueue.shift() ?? { reachable: false, status: 0, body: '' };
@@ -98,7 +107,7 @@ function harness(
         }
       : {}),
   };
-  return { deps, probes, execs, spawns, killed, markerWrites, examplesPrepared };
+  return { deps, probes, execs, spawns, killed, markerWrites, examplesPrepared, lockProbes };
 }
 
 /** 앞단 빌드 명령(cargo는 바뀐 것이 없으면 바로 끝난다) */
@@ -135,6 +144,13 @@ describe('새 판 알림', () => {
     expect(log.mock.calls.map((call) => String(call[0])).at(-1)).toBe('새 판 알림');
   });
 
+  it('잠금을 쥔 서버(기동 중)를 기다려 붙을 때도 알린다', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const h = harness({ probe: [down, down, health], lock: [{ state: 'held', pid: 777 }] });
+    expect(await runLaunch({ mode: 'local', port: 3000 }, { ...h.deps, updateNotice: async () => '새 판 알림' })).toBe(0);
+    expect(log.mock.calls.map((call) => String(call[0])).at(-1)).toBe('새 판 알림');
+  });
+
   it('알림이 없거나 확인이 던져도 launch는 그대로 성공한다', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     const quiet = harness({ probe: [health, nestedOk] });
@@ -163,7 +179,7 @@ describe('launch 유틸', () => {
     expect(studioUrl(3123)).toBe('http://127.0.0.1:3123/');
     expect(studioOrigin(3123)).toBe('http://127.0.0.1:3123');
     // 공개 포트는 Rust 앞단이 열고, Node 서버(tsx, Next 없음)는 앞단이 소켓의 자식으로 띄운다(ADR-195)
-    expect(launchArgs(3000, '/run')).toEqual(['--hostname', '127.0.0.1', '--port', '3000', '--run-dir', '/run', '--', 'pnpm', 'exec', 'tsx', '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts']);
+    expect(launchArgs(3000, '/run', '/run/../studio.lock')).toEqual(['--hostname', '127.0.0.1', '--port', '3000', '--run-dir', '/run', '--lock-file', '/run/../studio.lock', '--', 'pnpm', 'exec', 'tsx', '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts']);
     expect(frontBinaryPath('/repo')).toBe('/repo/target/release/bstudio-server');
     expect(frontBuildArgs('/repo')).toEqual(['build', '--release', '--locked', '--manifest-path', '/repo/Cargo.toml', '-p', 'bstudio-server']);
     expect(HEALTH_PATH).toBe('/api/health');
@@ -243,7 +259,7 @@ describe('runLaunch', () => {
     expect(h.spawns).toHaveLength(1);
     const spawn = h.spawns[0]!;
     expect(spawn.command).toBe('/repo/target/release/bstudio-server');
-    expect(spawn.args).toEqual(launchArgs(3123, path.join(dir, 'run')));
+    expect(spawn.args).toEqual(launchArgs(3123, path.join(dir, 'run'), path.join(dir, 'studio.lock')));
     expect(spawn.cwd).toBe('/repo');
     expect(spawn.logPath).toBe(path.join(dir, 'studio.log'));
     // 모드는 B_STUDIO_MODE로, 사용자 환경 변수는 그대로 넘긴다
@@ -482,7 +498,7 @@ describe('runLaunch 설치본 모드(묶음에서 실행)', () => {
     expect(h.spawns).toHaveLength(1);
     const spawn = h.spawns[0]!;
     expect(spawn.command).toBe('/repo/target/release/bstudio-server');
-    expect(spawn.args).toEqual(launchArgs(3123, path.join(dir, 'run'), installedServerCommand('/repo', '/app/node/bin/node')));
+    expect(spawn.args).toEqual(launchArgs(3123, path.join(dir, 'run'), h.deps.paths.lock, installedServerCommand('/repo', '/app/node/bin/node')));
     expect(spawn.args.slice(spawn.args.indexOf('--') + 1)).toEqual([
       '/app/node/bin/node',
       '/repo/node_modules/tsx/dist/cli.mjs',
@@ -545,8 +561,130 @@ describe('runLaunch 설치본 모드(묶음에서 실행)', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
     expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
-    expect(h.spawns[0]!.args).toEqual(launchArgs(3000, path.join(dir, 'run')));
+    expect(h.spawns[0]!.args).toEqual(launchArgs(3000, path.join(dir, 'run'), h.deps.paths.lock));
     expect(h.spawns[0]!.args).toContain('pnpm');
     expect(h.spawns[0]!.env.B_STUDIO_PROJECTS_DIR).toBeUndefined();
+  });
+});
+
+describe('두 launch가 겹칠 때(#1671, ADR-308)', () => {
+  /**
+   * 한 데이터 폴더를 두 launch가 함께 본다: spawn한 앞단이 잠금을 쥐고, 일정 횟수 확인이 지나야 /api/health가 답한다.
+   * 진짜 잠금처럼 이미 쥔 쪽이 있으면 뒤에 spawn한 앞단은 잠금을 못 잡고 끝난다(Node는 안 뜬다)
+   */
+  function sharedWorld() {
+    const world = { spawned: [] as number[], holder: undefined as number | undefined, probesSinceSpawn: 0, nextPid: 5000 };
+    const make = (): Harness => {
+      const h = harness({ exec: [OK, OK] });
+      h.deps.probe = async () => {
+        if (world.holder === undefined) return down;
+        world.probesSinceSpawn += 1;
+        return world.probesSinceSpawn > 6 ? health : down;
+      };
+      h.deps.probeLock = async () => (world.holder === undefined ? { state: 'free' } : { state: 'held', pid: world.holder });
+      h.deps.spawn = () => {
+        const pid = world.nextPid++;
+        world.spawned.push(pid);
+        world.holder ??= pid;
+        return { pid };
+      };
+      h.deps.readyTimeoutMs = 50;
+      return h;
+    };
+    return { world, make };
+  }
+
+  it('기동 중이라 health가 아직 답하지 않아도 서버를 하나만 띄운다', async () => {
+    const { world, make } = sharedWorld();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const first = runLaunch({ mode: 'local', port: 3000 }, make().deps);
+    await new Promise((r) => setTimeout(r, 0));
+    const second = runLaunch({ mode: 'local', port: 3000 }, make().deps);
+    expect(await Promise.all([first, second])).toEqual([0, 0]);
+    expect(world.spawned).toHaveLength(1);
+  });
+
+  it('잠금이 쥐어져 있으면 도커·빌드도 하지 않고 서버가 답할 때까지만 기다린다', async () => {
+    const h = harness({ probe: [down, down, health], lock: [{ state: 'held', pid: 777 }] });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
+    expect(h.spawns).toEqual([]);
+    expect(h.execs).toEqual([]);
+    expect(log.mock.calls.flat().join('\n')).toContain('PID 777');
+  });
+
+  it('잠금을 쥔 서버가 끝내 답하지 않으면 새로 띄우지 않고 종료 코드 1', async () => {
+    const h = harness({ probe: [down], lock: [{ state: 'held', pid: 777 }] });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(1);
+    expect(h.spawns).toEqual([]);
+    expect(error.mock.calls.flat().join('\n')).toContain('새로 띄우지 않았습니다');
+  });
+
+  it('앞단 실행 파일이 아직 없으면 처음 확인은 건너뛰고 빌드 뒤에 확인한다', async () => {
+    const h = harness({ probe: [down, health], exec: [OK, OK] });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    let built = false;
+    h.deps.fileExists = async () => built;
+    const baseExec = h.deps.exec;
+    h.deps.exec = async (command, args) => {
+      if (command === 'cargo') built = true;
+      return baseExec(command, args);
+    };
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
+    expect(h.lockProbes).toHaveLength(2);
+    expect(h.spawns).toHaveLength(1);
+  });
+
+  it('잠금을 판정하지 못하면 알리고 health 판정으로 띄운다(조용히 넘기지 않는다)', async () => {
+    const h = harness({ probe: [down, health], lock: [{ state: 'unknown', reason: '잠금 파일을 열지 못했습니다' }, { state: 'unknown', reason: '잠금 파일을 열지 못했습니다' }] });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
+    expect(h.spawns).toHaveLength(1);
+    expect(error.mock.calls.flat().join('\n')).toContain('서버 잠금을 판정하지 못해');
+  });
+
+  it('띄운 앞단이 잠금 경쟁에서 졌으면 이긴 서버의 pid로 PID 파일을 바로잡는다', async () => {
+    // 확인 때는 비었는데 spawn한 4242가 지고, 이긴 서버(9001)가 health에 답한다
+    const h = harness({ probe: [down, health], lock: [{ state: 'free' }, { state: 'free' }, { state: 'held', pid: 9001 }] });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
+    const stored = JSON.parse(await readFile(h.deps.paths.pid, 'utf8')) as { pid: number };
+    expect(stored.pid).toBe(9001);
+  });
+
+  it('내가 띄운 앞단이 잠금을 쥐고 있으면 PID 파일은 그대로다', async () => {
+    const h = harness({ probe: [down, health], lock: [{ state: 'free' }, { state: 'free' }, { state: 'held', pid: 4242 }] });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
+    expect(JSON.parse(await readFile(h.deps.paths.pid, 'utf8')) as { pid: number }).toMatchObject({ pid: 4242 });
+  });
+
+  it('스테일한 서버를 죽였는데 잠금이 아직 쥐어져 있으면 새로 띄우지 않고 멈춘다', async () => {
+    const h = harness({ probe: [health, stale], exec: [OK], alivePids: [555], lock: [{ state: 'held', pid: 555 }] });
+    await writeFile(h.deps.paths.pid, JSON.stringify({ pid: 555, port: 3000, mode: 'local' }));
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(1);
+    expect(h.spawns).toEqual([]);
+    expect(error.mock.calls.flat().join('\n')).toContain('아직 끝나지 않아');
+  });
+
+  it('앞단 인자에 이 데이터 폴더의 잠금 파일을 넘긴다', async () => {
+    const h = harness({ probe: [down, health], exec: [OK] });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await runLaunch({ mode: 'local', port: 3000 }, h.deps);
+    expect(h.spawns[0]?.args).toContain(h.deps.paths.lock);
+    expect(h.spawns[0]?.args.indexOf('--lock-file')).toBeGreaterThan(-1);
   });
 });
