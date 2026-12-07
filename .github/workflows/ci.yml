@@ -16,7 +16,8 @@ jobs:
   check:
     name: 타입 검사·단위 테스트·lint·스튜디오 빌드
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # main의 성공 실행이 15~20분(2026-12-07에 19분 55초까지 잼). 20분 상한은 시험 도중 취소를 냈다(#1709)
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       # package.json의 packageManager에 적은 pnpm 버전을 쓴다
