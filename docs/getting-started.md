@@ -338,21 +338,21 @@ desk 기록 화면(`Ctrl-b h`)의 **AI별 결과**는 모든 세션의 만들기
 
 ### 스크립트로 제어하기
 
-desk에서 하던 일을 셸 스크립트에서 합니다. 띄워 둔 스튜디오(`studio launch` 또는 `studio`)의 API를 부르기만 하는 명령이라, 게이트·권한·소유자 검사는 desk와 똑같이 서버가 합니다(새 판정도 우회도 없습니다). 세션을 만들 때 터미널 통로와 같은 검사(이 컴퓨터 주소·로컬 토큰)를 거칩니다.
+desk에서 하던 일을 셸 스크립트에서 합니다. 띄워 둔 스튜디오(`jangseung launch` 또는 `jangseung`)의 API를 부르기만 하는 명령이라, 게이트·권한·소유자 검사는 desk와 똑같이 서버가 합니다(새 판정도 우회도 없습니다). 세션을 만들 때 터미널 통로와 같은 검사(이 컴퓨터 주소·로컬 토큰)를 거칩니다.
 
 | 명령 | 하는 일 |
 |---|---|
-| `studio ls [--project p] [--json]` | 세션 목록: id, 상태(작업 중·쉼·권한 대기·질문·입력 필요·끝남·오류), 게이트, 프로젝트, AI, 제목, 마지막 활동 |
-| `studio new <프로젝트> "<요청>" [--backend b] [--account a] [--model m]` | desk의 `n`과 같은 길로 세션을 만들고 첫 요청을 터미널로 보낸다. `--backend`가 없으면 라우팅 규칙이 고른다. 성공하면 세션 id 한 줄만 stdout에 쓴다 |
-| `studio send <세션> "<글>"`<br>`studio send <세션> --stdin`<br>`studio send <세션> --from-file <경로>` | 그 세션 터미널에 글을 붙여 넣고 Enter. CLI가 받았는지 확인하고, 아니면 Enter를 한 번 더 보낸다. 긴 글·여러 줄·민감한 글은 `--stdin`(`echo 글 \| studio send <세션> --stdin`)이나 `--from-file`로 줍니다: 글이 명령줄에 남지 않아 `ps` 출력과 셸 기록에 보이지 않습니다. 인자 글·`--stdin`·`--from-file`은 하나만 쓰고(둘 이상이면 2), 끝의 줄바꿈 하나는 떼고 보내며(Enter가 두 번 가지 않게), 빈 글과 상한(256KiB에서 붙여넣기 표지를 뺀 값) 초과는 2입니다. `--from-file`은 정규 파일만 받고 크기를 읽기 전에 봅니다. 표준 입력이 터미널이면 기다리지 않고 2로 끝납니다. 이 둘로 보낸 글은 `--json` 출력과 오류 글에 싣지 않습니다(CLI가 못 받았을 때 인자 글에는 붙던 화면 끝 줄도 붙이지 않습니다) |
-| `studio keys <세션> <키...>` | `Enter Esc Tab S-Tab Space BSpace Delete Up Down Left Right Home End PgUp PgDn C-<글자> M-<글자>`나 글자 하나(`1`·`y`). 권한 창에 답할 때 쓴다 |
-| `studio wait <세션> [--for idle\|input\|permission\|done\|gate\|any] [--timeout 초] [--changed]` | 조건이 될 때까지 기다린다(스튜디오의 목록 이벤트 통로, 없는 옛 스튜디오면 1초 간격으로 읽는다). 기본 `any`, 기본 시간 1800초(0이면 끝없이). 기다리기 시작한 순간에 세션이 이미 그 상태면 곧장 끝난다. `--changed`를 주면 그 첫 상태는 무시하고, 상태(작업 상태와 게이트)가 한 번 바뀐 뒤에 조건이 맞을 때만 끝낸다(권한·질문 알림도 바뀐 뒤부터). `studio send` 직후 CLI가 받기 전의 쉬는 상태를 보고 끝나는 것을 막는다. 시작 상태를 읽지 못하면 바뀐 것으로 치지 않아 시간 초과(3)로 끝난다 |
-| `studio read <세션> [--lines N] [--raw]` | 터미널 화면의 글. 기본은 지금 화면, `--lines N`은 지난 줄까지 합친 마지막 N줄, `--raw`는 색 같은 서식 제어 문자를 남긴 지금 화면 |
-| `studio status <세션> [--json]` | 게이트 결과, 체크포인트, 바뀐 파일, 토큰, 확인 필요 항목 |
-| `studio stop --session <세션>` | 세션을 멈춘다(기록과 작업 복사본은 남는다) |
-| `studio events [--session s] [--json]` | 세션 상태가 바뀔 때마다 한 줄. 처음에 지금 세션을 `snapshot`으로 낸다. Ctrl-c로 끝낸다 |
+| `jangseung ls [--project p] [--json]` | 세션 목록: id, 상태(작업 중·쉼·권한 대기·질문·입력 필요·끝남·오류), 게이트, 프로젝트, AI, 제목, 마지막 활동 |
+| `jangseung new <프로젝트> "<요청>" [--backend b] [--account a] [--model m]` | desk의 `n`과 같은 길로 세션을 만들고 첫 요청을 터미널로 보낸다. `--backend`가 없으면 라우팅 규칙이 고른다. 성공하면 세션 id 한 줄만 stdout에 쓴다 |
+| `jangseung send <세션> "<글>"`<br>`jangseung send <세션> --stdin`<br>`jangseung send <세션> --from-file <경로>` | 그 세션 터미널에 글을 붙여 넣고 Enter. CLI가 받았는지 확인하고, 아니면 Enter를 한 번 더 보낸다. 긴 글·여러 줄·민감한 글은 `--stdin`(`echo 글 \| jangseung send <세션> --stdin`)이나 `--from-file`로 줍니다: 글이 명령줄에 남지 않아 `ps` 출력과 셸 기록에 보이지 않습니다. 인자 글·`--stdin`·`--from-file`은 하나만 쓰고(둘 이상이면 2), 끝의 줄바꿈 하나는 떼고 보내며(Enter가 두 번 가지 않게), 빈 글과 상한(256KiB에서 붙여넣기 표지를 뺀 값) 초과는 2입니다. `--from-file`은 정규 파일만 받고 크기를 읽기 전에 봅니다. 표준 입력이 터미널이면 기다리지 않고 2로 끝납니다. 이 둘로 보낸 글은 `--json` 출력과 오류 글에 싣지 않습니다(CLI가 못 받았을 때 인자 글에는 붙던 화면 끝 줄도 붙이지 않습니다) |
+| `jangseung keys <세션> <키...>` | `Enter Esc Tab S-Tab Space BSpace Delete Up Down Left Right Home End PgUp PgDn C-<글자> M-<글자>`나 글자 하나(`1`·`y`). 권한 창에 답할 때 쓴다 |
+| `jangseung wait <세션> [--for idle\|input\|permission\|done\|gate\|any] [--timeout 초] [--changed]` | 조건이 될 때까지 기다린다(스튜디오의 목록 이벤트 통로, 없는 옛 스튜디오면 1초 간격으로 읽는다). 기본 `any`, 기본 시간 1800초(0이면 끝없이). 기다리기 시작한 순간에 세션이 이미 그 상태면 곧장 끝난다. `--changed`를 주면 그 첫 상태는 무시하고, 상태(작업 상태와 게이트)가 한 번 바뀐 뒤에 조건이 맞을 때만 끝낸다(권한·질문 알림도 바뀐 뒤부터). `jangseung send` 직후 CLI가 받기 전의 쉬는 상태를 보고 끝나는 것을 막는다. 시작 상태를 읽지 못하면 바뀐 것으로 치지 않아 시간 초과(3)로 끝난다 |
+| `jangseung read <세션> [--lines N] [--raw]` | 터미널 화면의 글. 기본은 지금 화면, `--lines N`은 지난 줄까지 합친 마지막 N줄, `--raw`는 색 같은 서식 제어 문자를 남긴 지금 화면 |
+| `jangseung status <세션> [--json]` | 게이트 결과, 체크포인트, 바뀐 파일, 토큰, 확인 필요 항목 |
+| `jangseung stop --session <세션>` | 세션을 멈춘다(기록과 작업 복사본은 남는다) |
+| `jangseung events [--session s] [--json]` | 세션 상태가 바뀔 때마다 한 줄. 처음에 지금 세션을 `snapshot`으로 낸다. Ctrl-c로 끝낸다 |
 
-모든 명령이 `--json`(결과·오류가 한 줄 JSON)과 `--port`를 받습니다. `<세션>`은 id 전체나 겹치지 않는 앞부분이고 `<프로젝트>`는 id나 이름입니다. 세션 멈추기를 `studio stop --session <id>`로 정한 까닭: `studio stop`은 이미 스튜디오 끄기이고, `studio stop $ID`로 만들면 `ID`가 비었을 때 스튜디오가 꺼집니다. 그래서 `--session`을 꼭 주게 했고 값이 비어도 사용법 오류(2)로 끝납니다. 나머지 명령은 겹치는 이름이 없어 맨 위에 둡니다.
+모든 명령이 `--json`(결과·오류가 한 줄 JSON)과 `--port`를 받습니다. `<세션>`은 id 전체나 겹치지 않는 앞부분이고 `<프로젝트>`는 id나 이름입니다. 세션 멈추기를 `jangseung stop --session <id>`로 정한 까닭: `jangseung stop`은 이미 스튜디오 끄기이고, `jangseung stop $ID`로 만들면 `ID`가 비었을 때 스튜디오가 꺼집니다. 그래서 `--session`을 꼭 주게 했고 값이 비어도 사용법 오류(2)로 끝납니다. 나머지 명령은 겹치는 이름이 없어 맨 위에 둡니다.
 
 `wait`의 `--for`:
 
@@ -372,7 +372,7 @@ desk에서 하던 일을 셸 스크립트에서 합니다. 띄워 둔 스튜디�
 | 1 | 게이트 실패, 세션 오류, 스튜디오가 요청을 거절함(만든 사람이 아님 등. 거절 이유를 stderr에 적는다) |
 | 2 | 사용법이 틀렸다(스튜디오에 붙기 전에 검사한다) |
 | 3 | `wait`가 시간 안에 조건을 보지 못했다 |
-| 4 | 권한 확인 창에서 기다린다. `studio keys`로 답한다 |
+| 4 | 권한 확인 창에서 기다린다. `jangseung keys`로 답한다 |
 | 5 | 질문이나 입력 요구에서 기다린다 |
 | 6 | 세션이 끝났는데 기다리던 조건이 아니다 |
 | 7 | 스튜디오에 붙지 못했거나 인증이 거절됐다 |
@@ -380,14 +380,14 @@ desk에서 하던 일을 셸 스크립트에서 합니다. 띄워 둔 스튜디�
 | 9 | `send`: 보냈지만 CLI가 받았다는 확인을 하지 못했다 |
 | 10 | `wait --for gate`: 쉬는 중인데 게이트 판정이 없다 |
 
-`send`가 Enter를 확인하는 방법: 글을 붙여넣기 표지로 보내고 Enter를 따로 보낸 뒤, 5초 동안 스튜디오의 세션 상태에 CLI가 받은 흔적이 생기는지 봅니다(작업 시작 시각이 새로 찍힘, 마지막 활동 시각이 앞섬, 권한·질문 창으로 넘어감). 없으면 Enter를 한 번만 더 보내고 같은 확인을 합니다. 그래도 없으면 입력줄을 보라는 메시지와 화면 끝 8줄을 stderr에 적고 9로 끝납니다. 이미 작업 중인 세션에는 "작업 중"이 증거가 되지 못해 앞의 두 가지만 보므로 확인이 더 약합니다. 다음은 보내지 않고 거절합니다: CLI가 안 떠 있을 때(글이 셸에 들어가 명령으로 실행됩니다), 권한 창이 떠 있을 때(글 뒤의 Enter가 그 창의 기본 선택이 됩니다), 질문·입력 요구 창이 떠 있을 때. 권한·질문에는 `studio keys`로 답합니다. `keys`도 CLI가 안 떠 있으면 보내지 않습니다.
+`send`가 Enter를 확인하는 방법: 글을 붙여넣기 표지로 보내고 Enter를 따로 보낸 뒤, 5초 동안 스튜디오의 세션 상태에 CLI가 받은 흔적이 생기는지 봅니다(작업 시작 시각이 새로 찍힘, 마지막 활동 시각이 앞섬, 권한·질문 창으로 넘어감). 없으면 Enter를 한 번만 더 보내고 같은 확인을 합니다. 그래도 없으면 입력줄을 보라는 메시지와 화면 끝 8줄을 stderr에 적고 9로 끝납니다. 이미 작업 중인 세션에는 "작업 중"이 증거가 되지 못해 앞의 두 가지만 보므로 확인이 더 약합니다. 다음은 보내지 않고 거절합니다: CLI가 안 떠 있을 때(글이 셸에 들어가 명령으로 실행됩니다), 권한 창이 떠 있을 때(글 뒤의 Enter가 그 창의 기본 선택이 됩니다), 질문·입력 요구 창이 떠 있을 때. 권한·질문에는 `jangseung keys`로 답합니다. `keys`도 CLI가 안 떠 있으면 보내지 않습니다.
 
 `read`는 새 화면 API를 쓰지 않고 desk 칸이 쓰는 터미널 통로를 잠깐 열어 받은 최근 출력(최대 512KiB)을 desk와 같은 해석기로 되살립니다. 통로가 열린 터미널의 크기를 알려 주므로 그 크기로 해석합니다. 출력이 512KiB를 넘어 앞이 잘렸거나 CLI가 그 뒤 화면을 다시 그리지 않았으면 화면이 어긋날 수 있습니다. 읽는 일뿐이라 입력도 크기 변경도 하지 않습니다.
 
 인증:
 
 - 개인 PC: desk와 같은 로컬 토큰 파일(`~/.cache/b-studio/launch/local-token`)을 읽습니다. 포트는 `--port`, 없으면 `launch`가 남긴 포트, 없으면 3000입니다.
-- 인증을 켠 서버(token 방식): `B_STUDIO_URL=http://서버:포트`, `B_STUDIO_USER=이름`, `B_STUDIO_TOKEN=토큰`(`studio auth token <이름>`이 내준 것)을 주면 로그인해 받은 세션 쿠키로 요청합니다(`--url`·`--user`·`--token` 옵션도 같습니다. 토큰은 프로세스 목록에 보이지 않게 환경 변수가 낫습니다). 평문 http로 서버에 붙으면 토큰이 평문으로 갑니다. 신뢰하는 사설망이나 터널 안에서만 쓰세요. 서버 방식에서 `send`·`keys`는 세션을 만든 사람만 됩니다(서버가 판정합니다).
+- 인증을 켠 서버(token 방식): `B_STUDIO_URL=http://서버:포트`, `B_STUDIO_USER=이름`, `B_STUDIO_TOKEN=토큰`(`jangseung auth token <이름>`이 내준 것)을 주면 로그인해 받은 세션 쿠키로 요청합니다(`--url`·`--user`·`--token` 옵션도 같습니다. 토큰은 프로세스 목록에 보이지 않게 환경 변수가 낫습니다). 평문 http로 서버에 붙으면 토큰이 평문으로 갑니다. 신뢰하는 사설망이나 터널 안에서만 쓰세요. 서버 방식에서 `send`·`keys`는 세션을 만든 사람만 됩니다(서버가 판정합니다).
 
 두 AI에 같은 일을 보내고 기다렸다가 결과를 읽는 예시입니다.
 
@@ -398,26 +398,76 @@ set -u
 project=orders
 request="주문 목록 API에 페이지네이션을 넣어 줘"
 
-claude_id=$(studio new "$project" "$request" --backend claude-code) || exit 1
-codex_id=$(studio new "$project" "$request" --backend codex) || exit 1
+claude_id=$(jangseung new "$project" "$request" --backend claude-code) || exit 1
+codex_id=$(jangseung new "$project" "$request" --backend codex) || exit 1
 
 for id in "$claude_id" "$codex_id"; do
-  studio wait "$id" --for any --timeout 900 --json > "/tmp/wait-$id.json"
+  jangseung wait "$id" --for any --timeout 900 --json > "/tmp/wait-$id.json"
   code=$?
   case $code in
     0) echo "$id: 쉬는 중, 게이트 통과" ;;
     1) echo "$id: 게이트 실패 또는 오류" ;;
     3) echo "$id: 15분 안에 안 끝남" ;;
-    4) echo "$id: 권한 확인에서 기다림 (studio keys $id 1 Enter 로 허락할 수 있음)" ;;
-    5) echo "$id: 질문에서 기다림 (studio read $id 로 확인)" ;;
+    4) echo "$id: 권한 확인에서 기다림 (jangseung keys $id 1 Enter 로 허락할 수 있음)" ;;
+    5) echo "$id: 질문에서 기다림 (jangseung read $id 로 확인)" ;;
     *) echo "$id: 종료 코드 $code" ;;
   esac
-  studio status "$id"
-  studio read "$id" --lines 30
+  jangseung status "$id"
+  jangseung read "$id" --lines 30
 done
 ```
 
 `new`가 쓰는 라우팅 규칙·계정은 [터미널 작업대](#터미널-작업대studio-desk)의 설정과 같습니다. 계정은 `--backend codex --account <id>`로 고릅니다.
+
+#### 다른 에이전트에게 일을 맡길 때
+
+Claude Code·Codex 같은 에이전트가 `jangseung` 명령으로 다른 세션에 일을 맡길 때 따를 규칙 다섯 개임. 각 규칙은 지금 명령으로 되는 방법과, 아직 안 되는 것을 함께 적음. 사용자 설정 폴더(`~/.claude` 등)에 이 지침을 자동으로 심지 않음. 읽는 쪽이 이 절을 가져다 씀.
+
+**1. 대화형으로 맡김.** 긴 지시 한 번으로 끝내지 않고 보내기 → 기다리기 → 읽기를 되풀이함.
+
+```bash
+id=$(jangseung new orders "주문 목록 API의 현재 구조를 요약해 줘" --backend claude-code) || exit 1
+jangseung wait "$id" --for idle --timeout 600
+jangseung read "$id" --lines 40
+jangseung send "$id" "요약대로 페이지네이션 계획만 세워 줘"
+jangseung wait "$id" --for idle --changed --timeout 600
+jangseung read "$id" --lines 40
+```
+
+- 여러 줄·긴 글은 `echo "글" | jangseung send "$id" --stdin`이나 `jangseung send "$id" --from-file plan.md`로 보냄(명령줄에 글이 남지 않음)
+- `wait`가 종료 코드 4(권한 확인)나 5(질문)로 끝나면 먼저 `jangseung read "$id" --lines 40`으로 무엇을 묻는지 읽고, 권한 창에는 `jangseung keys "$id" 1 Enter`로 답함
+- 재지 않음: `new` 직후 첫 `wait --for idle`이 CLI가 일을 시작하기 전의 쉬는 상태를 보고 일찍 끝날 수 있음. 끝났으면 `read`로 일이 시작됐는지 봄
+
+**2. 파일을 쓰는 워커는 자기 작업 복사본에서 일함.** 같은 프로젝트에 파일을 쓰는 워커 둘을 맡길 때는 `jangseung new`를 따로 불러 세션을 둘 만듦. 등록한 git 프로젝트는 세션마다 별도 작업 복사본을 받음(`docs/architecture.md`의 세션 작업 복사본). 한 세션에 서로 다른 일을 섞어 보내지 않음.
+
+- 사용자가 연 로컬 폴더 프로젝트는 복사본 없이 그 폴더를 직접 씀. 같은 폴더를 쓰는 두 번째 세션은 스튜디오가 거절하므로(종료 코드 1) 병렬 워커가 되지 않음
+- 아직 안 됨: 이 세션이 복사본인지 로컬 폴더인지, 작업 복사본의 경로가 어디인지 `jangseung` 출력에 없음
+
+**3. 결과는 화면이 아니라 git에서 읽음.** 에이전트가 "다 했다"고 말한 화면 글은 근거가 아님.
+
+```bash
+jangseung wait "$id" --for gate --timeout 900
+jangseung status "$id" --json
+```
+
+- `wait --for gate`: 종료 코드 0은 게이트 통과, 1은 실패, 10은 판정 없음(질문이거나 바뀐 것이 없는 요청)
+- `status --json`의 `checkpoints[]`(`sha`·`message`·`files`)와 `changedFiles[]`가 세션이 남긴 체크포인트와 지금 바뀐 파일. `checkpoints`가 `{"unknown": …}`이면 읽지 못한 것이지 없는 것이 아님
+- 아직 안 됨: 세션의 브랜치 이름과 작업 복사본 경로를 `jangseung`이 내지 않아 셸에서 바로 `git log`·`git diff`를 못 함. 브랜치는 desk 사이드바에는 보이지만 `ls`·`status`에는 없음. 체크포인트 sha로 git 내용을 보려면 작업 복사본을 직접 찾아야 함
+
+**4. 첫 전송 뒤 Enter가 먹었는지 확인함.**
+
+- `send`가 스스로 확인함: 5초 안에 CLI가 받은 흔적(작업 시작·마지막 활동 갱신·권한/질문 창)이 없으면 Enter를 한 번 더 보내고, 그래도 없으면 종료 코드 9로 끝남. 9는 성공이 아님
+- 종료 코드 9이면 같은 글을 `send`로 다시 보내지 않음(글이 두 번 들어감). `jangseung read "$id" --lines 5`로 입력줄을 보고 글이 남아 있으면 `jangseung keys "$id" Enter`만 보냄
+- `send` 뒤 기다릴 때는 `wait --changed`를 씀. 쉬는 상태가 그대로일 때 끝나지 않고 상태가 바뀐 뒤에 조건을 봄
+- `new`는 첫 요청까지 터미널에 넣음. 넣지 못하면 종료 코드 1. 넣었는지는 `jangseung status "$id"`의 상태와 마지막 활동으로 한 번 확인함
+- CLI가 안 떠 있거나 권한·질문 창이 떠 있으면 `send`는 보내지 않고 거절함. 권한·질문에는 `keys`로 답함
+
+**5. 내가 만들지 않은 세션은 읽기만 함.** 사람이 연 세션이나 다른 에이전트가 만든 세션에 글·키를 보내면 그 사람의 작업이 깨짐.
+
+- 읽기: `jangseung ls`, `jangseung status`, `jangseung read`, `jangseung wait`, `jangseung events`. 쓰기: `jangseung send`, `jangseung keys`, `jangseung stop --session <id>`
+- `jangseung new`가 찍은 id를 변수나 파일에 적어 두고, 쓰기 명령은 그 id에만 부름. 끝나면 내가 만든 세션만 `jangseung stop --session "$id"`로 멈춤
+- 인증을 켠 서버(token 방식)는 세션을 만든 사람이 아니면 서버가 `send`·`keys`를 거절함(종료 코드 1)
+- 아직 안 됨: 개인 PC(로컬 토큰)에서는 어느 세션에든 `send`·`keys`가 되고 막는 장치가 없음. `ls`에도 만든 사람 표시가 없어 내 세션인지 명령으로 가릴 수 없음. 이 규칙은 쓰는 쪽이 지켜야 함
 
 ## 9. 탐색형 QA
 
