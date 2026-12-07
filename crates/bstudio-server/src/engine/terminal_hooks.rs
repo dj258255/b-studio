@@ -202,19 +202,7 @@ impl TerminalHooks {
 
     /// `clearTerminalAttention(session)`: 사람을 기다린다는 표시가 있으면 지우고 알린다(CLI가 끝났으면 기다릴 일도 없다)
     fn clear_attention(&self) {
-        let mut table = locked(&self.shared);
-        let Some(entry) = table.entry_mut(&self.id) else { return };
-        if !entry.snapshot().prop("terminalAttention").is_some_and(JsValue::truthy) {
-            return;
-        }
-        if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
-            snapshot.remove("terminalAttention");
-        }
-        let at = iso_now();
-        let event = object(vec![("type", Some(JsValue::str("terminal_attention"))), ("at", Some(JsValue::str(&at)))]);
-        if let Err(reason) = entry.emit_event(&event, at) {
-            eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {}: {reason}", self.id);
-        }
+        clear_terminal_attention(&self.shared, &self.id);
     }
 
     /// 저장 쓰기가 모두 끝나기를 기다린다(시험이 쓴다)
@@ -386,6 +374,24 @@ impl EngineApp {
             State::Refused(reason) => return Err(reason.clone()),
         };
         Ok(Arc::new(TerminalHooks::new(self.clone(), shared, self.terminals().clone(), self.env().clone(), id)))
+    }
+}
+
+/// `clearTerminalAttention(session)`: 사람을 기다린다는 표시(`terminalAttention`)가 있으면 지우고 `terminal_attention` 이벤트를 낸다. 표시가 없거나 세션이 표에 없으면 아무것도 하지 않는다.
+/// 엔진 어디서든 부를 수 있게 처리기 밖으로 꺼냈다(실행 닫기 조립이 부른다, H6a-4b). 동작은 그대로다. **지우는 쪽**이다(표시를 거둘 뿐 새로 세우지 않는다)
+pub fn clear_terminal_attention(shared: &Shared, id: &str) {
+    let mut table = locked(shared);
+    let Some(entry) = table.entry_mut(id) else { return };
+    if !entry.snapshot().prop("terminalAttention").is_some_and(JsValue::truthy) {
+        return;
+    }
+    if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
+        snapshot.remove("terminalAttention");
+    }
+    let at = iso_now();
+    let event = object(vec![("type", Some(JsValue::str("terminal_attention"))), ("at", Some(JsValue::str(&at)))]);
+    if let Err(reason) = entry.emit_event(&event, at) {
+        eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {id}: {reason}");
     }
 }
 
