@@ -1,4 +1,4 @@
-**b-studio Wiki**
+**jangseung Wiki**
 
 - [[홈|Home]]
 - [[시작하기|Getting-Started]]
