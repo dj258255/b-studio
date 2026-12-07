@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../text';
 import { messageOf, usePhone } from '../phone';
 import { color } from '../theme';
 import { Button, Header } from './ui';

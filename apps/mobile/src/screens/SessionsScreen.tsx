@@ -1,7 +1,8 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { gateOf, GATE_LABEL, phaseOf, PHASE_LABEL, type AgentItem } from '@b-studio/phone-client';
 import { usePhone } from '../phone';
-import { color, GATE_COLOR, PHASE_COLOR } from '../theme';
+import { color, GATE_COLOR, PHASE_COLOR, font } from '../theme';
 import { Button, Header } from './ui';
 
 export function SessionsScreen({ items, error, onOpen, onSettings }: { items: AgentItem[]; error: string | undefined; onOpen: (id: string) => void; onSettings: () => void }) {
@@ -47,9 +48,9 @@ function Card({ item, onPress }: { item: AgentItem; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: color.card, borderRadius: 12, padding: 14, gap: 6, borderWidth: 1, borderColor: color.border },
-  cardTitle: { color: color.text, fontSize: 16, fontWeight: '600' },
+  cardTitle: { color: color.text, fontSize: 16, ...font.semibold },
   row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  badge: { fontSize: 14, fontWeight: '600' },
+  badge: { fontSize: 14, ...font.semibold },
   meta: { color: color.dim, fontSize: 13 },
   empty: { color: color.dim, textAlign: 'center', marginTop: 40 },
   error: { color: color.bad, padding: 16 },

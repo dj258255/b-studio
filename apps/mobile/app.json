@@ -29,6 +29,17 @@
     },
     "plugins": [
       ["expo-camera", { "cameraPermission": "데스크톱의 QR을 읽어 짝을 맺으려면 카메라가 필요합니다." }],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Pretendard-Regular.otf",
+            "./assets/fonts/Pretendard-Medium.otf",
+            "./assets/fonts/Pretendard-SemiBold.otf",
+            "./assets/fonts/Pretendard-Bold.otf"
+          ]
+        }
+      ],
       "expo-secure-store",
       "expo-notifications"
     ]

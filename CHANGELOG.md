@@ -5,6 +5,7 @@
 ## 아직 릴리스하지 않음
 
 ### 바뀜
+- 휴대폰 앱(`apps/mobile`)의 글꼴을 Pretendard(정적 OTF Regular·Medium·SemiBold·Bold, OFL)로 바꿨습니다(#1692). `expo-font` 설정 플러그인이 빌드 때 넣고, 글꼴 이름은 `src/theme.ts`의 `font` 한 곳에서 정합니다. 바뀐 내용·터미널 꼬리는 고정폭 그대로입니다.
 - `v*` 태그를 올리면 macOS arm64·x64 묶음을 만들어 확인한 뒤 GitHub Release에 올리는 워크플로(`.github/workflows/release.yml`)와 묶음 확인 스크립트(`node scripts/release/verify-bundle.mjs --archive … --version …`)를 더했습니다(#1702, 추적 #1689, ADR-306). 확인은 `.sha256`, 푼 묶음의 `jangseung --version`, 앞단 + 서버의 `/api/health` 200입니다. 릴리스 관련 파일이 바뀐 PR은 만들기·확인까지만 하고 올리지 않습니다. 쓰기 권한은 올리는 job에만 있고, 같은 태그의 릴리스가 이미 있으면 덮지 않고 멈춥니다. 묶음 버전은 태그 값이며 `apps/cli/package.json`과 달라도 경고만 냅니다. GitHub에서는 아직 돌려 보지 않았습니다.
 - macOS 설치본 묶음을 만드는 스크립트(`node scripts/build-release.mjs`)와 묶음에서 저장소·pnpm·cargo 없이 도는 설치본 모드를 더했습니다(#1697, 추적 #1689, ADR-305). 묶음(`jangseung-<버전>-darwin-<arm64|x64>.tar.gz`)은 Node 22, 운영 의존성, 네이티브 모듈, 앞단 실행 파일, 실행 스크립트를 담고, 앱 폴더의 표지 파일(`.jangseung-install.json`)이 있을 때만 설치본 모드입니다. 설치본 모드의 `jangseung`은 의존성 설치와 `cargo build`를 건너뛰고 서버를 묶음의 Node로 띄우며, 예제는 설치 폴더가 아니라 `~/.cache/b-studio/examples`로 복사해 씁니다(이미 있는 예제는 덮지 않음). `jangseung --version`(`version`)이 버전을 찍습니다. 저장소 체크아웃(표지 없음)의 동작은 그대로입니다. 서명·공증은 하지 않습니다. 루트 `tsx`는 `dependencies`로, `@anthropic-ai/claude-agent-sdk`(운영 코드가 쓰지 않음)는 `devDependencies`로 옮겼습니다.
 - 실험·조사 보고서 70개(`docs/experiments/`·`docs/research/`)를 `docs/experiments.md` 한 문서로 합치고 `wiki/`를 지웠습니다. 보고서 링크는 `docs/experiments.md#…` 앵커로 바꿨습니다(#1683, 문서 통합 1단계).

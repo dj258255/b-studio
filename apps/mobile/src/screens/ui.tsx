@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { color } from '../theme';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
+import { color, font } from '../theme';
 
 export function Header({ title, onBack, right }: { title: string; onBack?: () => void; right?: ReactNode }) {
   return (
@@ -29,7 +30,7 @@ export function Button({ label, onPress, tone = 'normal', disabled }: { label: s
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.border },
   back: { color: color.accent, fontSize: 30, lineHeight: 30 },
-  title: { flex: 1, color: color.text, fontSize: 18, fontWeight: '600' },
+  title: { flex: 1, color: color.text, fontSize: 18, ...font.semibold },
   button: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8, backgroundColor: color.card, borderWidth: 1, borderColor: color.border, alignItems: 'center' },
   primary: { backgroundColor: color.accent, borderColor: color.accent },
   danger: { borderColor: color.bad },
