@@ -212,7 +212,12 @@ async function confirmSubmitted(ctx: Ctx, id: string, before: Mark): Promise<boo
   }
 }
 
-export async function send(ctx: Ctx, ref: string, rawText: string): Promise<number> {
+/**
+ * echoScreen이 거짓이면(글을 표준 입력·파일로 받았으면) 못 받았을 때의 화면 끝 줄을 출력에 싣지 않는다:
+ * 입력줄에 남은 글이 그대로 보이기 때문이다. 인자로 준 글은 이미 명령줄에 있으므로 기존대로 싣는다
+ */
+export async function send(ctx: Ctx, ref: string, rawText: string, options: { echoScreen?: boolean } = {}): Promise<number> {
+  const echoScreen = options.echoScreen ?? true;
   const text = pasteText(rawText);
   if (!text.trim()) throw new CtlError('보낼 글이 비어 있습니다', EXIT.usage);
   const item = await findSession(ctx, ref);
@@ -241,7 +246,7 @@ export async function send(ctx: Ctx, ref: string, rawText: string): Promise<numb
     confirmed = await confirmSubmitted(ctx, item.id, before);
   }
   if (!confirmed) {
-    const screen = await readScreen(ctx.client, item.id, { settleMs: ctx.timing.readSettleMs }).catch(() => undefined);
+    const screen = echoScreen ? await readScreen(ctx.client, item.id, { settleMs: ctx.timing.readSettleMs }).catch(() => undefined) : undefined;
     const tail = screen ? pickLines(screen, { lines: 8 }) : [];
     const message = 'Enter를 두 번 보냈지만 CLI가 요청을 받았다는 흔적(작업 시작·활동 시각 갱신)이 없습니다. studio read로 입력줄을 확인하세요';
     if (ctx.json) emitJson(ctx, { ok: false, session: item.id, confirmed: false, retried: true, error: message, screen: tail });

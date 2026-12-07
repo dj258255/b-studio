@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StudioClient } from '../desk/client';
 import { connectStudio } from './connect';
@@ -18,7 +22,7 @@ afterEach(async () => {
 const TIMING = { enterGapMs: 10, confirmPollMs: 40, confirmMs: 500, settleMs: 120, keyGapMs: 5, readSettleMs: 60, watch: { pollMs: 50, retryMs: 20 } };
 
 /** 명령 하나를 돌려 종료 코드와 stdout·stderr 줄을 받는다 */
-async function run(args: string[], extra: { env?: Record<string, string>; connectOnly?: boolean; signal?: AbortSignal } = {}) {
+async function run(args: string[], extra: { env?: Record<string, string>; connectOnly?: boolean; signal?: AbortSignal; stdin?: Readable & { isTTY?: boolean } } = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const code = await ctlMain(args, {
@@ -27,6 +31,7 @@ async function run(args: string[], extra: { env?: Record<string, string>; connec
     err: (line) => err.push(line),
     timing: TIMING,
     ...(extra.signal ? { signal: extra.signal } : {}),
+    ...(extra.stdin ? { stdin: extra.stdin } : {}),
     connect: async () => new StudioClient({ origin: `http://127.0.0.1:${studio.port}`, token: FAKE_TOKEN }),
   });
   return { code, out, err };
@@ -165,6 +170,168 @@ describe('send: Enter 확인', () => {
     const session = studio.addSession();
     expect((await run(['send', session.item.id, '  '])).code).toBe(EXIT.usage);
     expect((await run(['send', 'zzz', '글'])).code).toBe(EXIT.notFound);
+  });
+});
+
+describe('send: --stdin·--from-file', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'send-input-'));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const piped = (text: string | Buffer) => Readable.from([Buffer.from(text)]) as Readable & { isTTY?: boolean };
+  const SECRET = '비밀-토큰-9f3a\n둘째 줄';
+
+  it('--stdin: 표준 입력을 끝까지 읽어 보낸다. 여러 줄도 그대로, 끝 줄바꿈 하나는 뗀다(Enter가 두 번 가지 않게)', async () => {
+    const session = studio.addSession();
+    const result = await run(['send', session.item.id, '--stdin', '--json'], { stdin: piped('첫 줄\n둘째 줄\n') });
+    expect(result.code).toBe(EXIT.ok);
+    expect(session.inputs).toEqual(['\x1b[200~첫 줄\n둘째 줄\x1b[201~', '\r']);
+    expect(session.requests).toEqual(['첫 줄\n둘째 줄']);
+  });
+
+  it('--stdin: \\r\\n 하나도 떼고, 줄바꿈 둘이면 하나는 남긴다', async () => {
+    const session = studio.addSession();
+    await run(['send', session.item.id, '--stdin'], { stdin: piped('가\r\n') });
+    expect(session.inputs[0]).toBe('\x1b[200~가\x1b[201~');
+    const other = studio.addSession();
+    await run(['send', other.item.id, '--stdin'], { stdin: piped('나\n\n') });
+    expect(other.inputs[0]).toBe('\x1b[200~나\n\x1b[201~');
+  });
+
+  it('--from-file: 파일을 읽어 보낸다', async () => {
+    const file = join(dir, 'msg.txt');
+    writeFileSync(file, '파일에서 온 글\n');
+    const session = studio.addSession();
+    const result = await run(['send', session.item.id, '--from-file', file]);
+    expect(result.code).toBe(EXIT.ok);
+    expect(session.requests).toEqual(['파일에서 온 글']);
+  });
+
+  it('보낸 글 원문은 --json 출력에도 stderr에도 남지 않는다(성공)', async () => {
+    const file = join(dir, 'm.txt');
+    writeFileSync(file, SECRET);
+    const a = studio.addSession();
+    const viaStdin = await run(['send', a.item.id, '--stdin', '--json'], { stdin: piped(SECRET) });
+    const b = studio.addSession();
+    const viaFile = await run(['send', b.item.id, '--from-file', file, '--json']);
+    for (const result of [viaStdin, viaFile]) {
+      expect(result.code).toBe(EXIT.ok);
+      const all = [...result.out, ...result.err].join('\n');
+      expect(all).not.toContain('비밀-토큰');
+      expect(all).not.toContain('둘째 줄');
+    }
+    expect(a.requests).toEqual([SECRET]);
+  });
+
+  it('CLI가 못 받아 9로 끝나도 화면 끝 줄(입력줄에 남은 글)을 싣지 않는다. 인자 글은 기존대로 싣는다', async () => {
+    studio.options.dropEnters = 2;
+    const session = studio.addSession();
+    const viaStdin = await run(['send', session.item.id, '--stdin', '--json'], { stdin: piped(SECRET) });
+    expect(viaStdin.code).toBe(EXIT.unconfirmed);
+    expect(viaStdin.out.join('\n')).not.toContain('비밀-토큰');
+    expect(viaStdin.err.join('\n')).not.toContain('비밀-토큰');
+    expect(JSON.parse(viaStdin.out[0]!)).toMatchObject({ ok: false, confirmed: false, retried: true });
+
+    studio.options.dropEnters = 2;
+    const text = await run(['send', session.item.id, '--stdin'], { stdin: piped(SECRET) });
+    expect(text.code).toBe(EXIT.unconfirmed);
+    expect(text.err.join('\n')).not.toContain('비밀-토큰');
+
+    studio.options.dropEnters = 2;
+    const viaArg = await run(['send', session.item.id, '인자글']);
+    expect(viaArg.err.join('\n')).toContain('[입력줄] 인자글');
+  });
+
+  it('인자 글·--stdin·--from-file은 하나만: 둘 이상이거나 하나도 없으면 2, 아무것도 보내지 않는다', async () => {
+    const file = join(dir, 'a.txt');
+    writeFileSync(file, '글');
+    const session = studio.addSession();
+    const id = session.item.id;
+    expect((await run(['send', id, '글', '--stdin'], { stdin: piped('x') })).code).toBe(EXIT.usage);
+    expect((await run(['send', id, '글', '--from-file', file])).code).toBe(EXIT.usage);
+    expect((await run(['send', id, '--stdin', '--from-file', file], { stdin: piped('x') })).code).toBe(EXIT.usage);
+    expect((await run(['send', id])).code).toBe(EXIT.usage);
+    expect((await run(['wait', id, '--stdin'])).code).toBe(EXIT.usage);
+    expect((await run(['read', id, '--from-file', file])).code).toBe(EXIT.usage);
+    expect(session.inputs).toEqual([]);
+    expect(studio.calls).toEqual([]);
+  });
+
+  it('빈 글(빈 입력·줄바꿈뿐·빈 파일)은 2이고 스튜디오에 붙지 않는다', async () => {
+    const empty = join(dir, 'empty.txt');
+    writeFileSync(empty, '');
+    expect((await run(['send', 's', '--stdin'], { stdin: piped('') })).code).toBe(EXIT.usage);
+    expect((await run(['send', 's', '--stdin'], { stdin: piped('\n') })).code).toBe(EXIT.usage);
+    expect((await run(['send', 's', '--from-file', empty])).code).toBe(EXIT.usage);
+    expect(studio.calls).toEqual([]);
+  });
+
+  it('표준 입력이 터미널이면 기다리지 않고 2로 끝난다', async () => {
+    const tty = new Readable({ read() {} }) as Readable & { isTTY?: boolean }; // 아무것도 안 주고 끝나지도 않는다
+    tty.isTTY = true;
+    const result = await Promise.race([run(['send', 's', '--stdin'], { stdin: tty }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('표준 입력을 기다렸다')), 2000))]);
+    expect(result.code).toBe(EXIT.usage);
+    expect(result.err.join('\n')).toContain('터미널');
+    tty.destroy();
+  });
+
+  it('상한을 넘으면 2. 파일은 읽기 전에 크기로, 표준 입력은 읽는 도중에 막는다', async () => {
+    const { SEND_MAX_BYTES } = await import('./send-input');
+    const session = studio.addSession();
+    const fits = join(dir, 'fits.txt');
+    writeFileSync(fits, 'a'.repeat(SEND_MAX_BYTES));
+    // 상한 딱 그만큼은 서버로 나간다(큰 화면을 그리는 가짜 CLI의 확인 시간은 따지지 않는다)
+    await run(['send', session.item.id, '--from-file', fits]);
+    // (클라이언트가 64KiB씩 나눠 보내므로 이어 붙여 센다)
+    expect(Buffer.byteLength(session.inputs.filter((entry) => entry !== '\r').join(''), 'utf8')).toBe(256 * 1024);
+    const big = join(dir, 'big.txt');
+    writeFileSync(big, 'a'.repeat(SEND_MAX_BYTES + 3));
+    const bigResult = await run(['send', session.item.id, '--from-file', big]);
+    expect(bigResult.code).toBe(EXIT.usage);
+    expect(bigResult.err.join('\n')).toContain('너무 깁니다');
+    // 상한을 넘은 파일은 서버로 가지 않았다(입력은 처음 보낸 것뿐)
+    expect(session.inputs.filter((entry) => entry !== '\r').join('')).toHaveLength(256 * 1024);
+    // 끝이 없는 표준 입력: 상한에서 끊는다(끝까지 읽으려 하면 시험이 멈춘다)
+    let produced = 0;
+    const endless = new Readable({
+      read() {
+        // 이벤트 루프를 막지 않게 한 덩이씩 비동기로 낸다(상한이 없는 변이에서도 시험이 멈추지 않고 실패한다)
+        setImmediate(() => {
+          produced += 65536;
+          this.push(produced > 8 * 1024 * 1024 ? null : Buffer.alloc(65536, 0x61));
+        });
+      },
+    }) as Readable & { isTTY?: boolean };
+    const piped2 = await run(['send', session.item.id, '--stdin'], { stdin: endless });
+    endless.destroy();
+    expect(piped2.code).toBe(EXIT.usage);
+    expect(produced).toBeLessThan(SEND_MAX_BYTES * 3);
+  });
+
+  it('정규 파일이 아니면(폴더·없는 경로·UTF-8 아님) 읽지 않고 2. 링크가 가리키는 정규 파일은 받는다', async () => {
+    const folder = join(dir, 'folder');
+    mkdirSync(folder);
+    const bad = join(dir, 'bad.bin');
+    writeFileSync(bad, Buffer.from([0xff, 0xfe, 0x41]));
+    const real = join(dir, 'real.txt');
+    writeFileSync(real, '링크 너머의 글');
+    const link = join(dir, 'link.txt');
+    symlinkSync(real, link);
+    expect((await run(['send', 's', '--from-file', folder])).code).toBe(EXIT.usage);
+    expect((await run(['send', 's', '--from-file', join(dir, 'none')])).code).toBe(EXIT.usage);
+    expect((await run(['send', 's', '--from-file', bad])).code).toBe(EXIT.usage);
+    expect(studio.calls).toEqual([]);
+    const session = studio.addSession();
+    expect((await run(['send', session.item.id, '--from-file', link])).code).toBe(EXIT.ok);
+  });
+
+  it('권한 창 등 보낼 수 없는 세션은 글을 읽은 뒤에도 보내지 않는다(기존 동작 그대로)', async () => {
+    const permission = studio.addSession({ state: 'working', terminal: { cli: 'up', waiting: 'permission' } });
+    expect((await run(['send', permission.item.id, '--stdin'], { stdin: piped('네') })).code).toBe(EXIT.permission);
+    expect(permission.inputs).toEqual([]);
   });
 });
 
