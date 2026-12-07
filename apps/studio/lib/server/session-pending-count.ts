@@ -16,17 +16,27 @@ export interface PendingCountDeps {
   ttlMs?: number;
   /** 동시에 읽는 수. 기본 2 */
   concurrency?: number;
+  /** refresh가 다시 읽기를 기다리는 상한. 넘으면 값은 모름인 채로 푼다(화면용 값이 체크포인트 쪽을 붙잡지 않게). 기본 2초 */
+  refreshTimeoutMs?: number;
 }
 
 export interface PendingCountCache {
   /** 기억한 값(없거나 모르면 undefined). 낡았으면 뒤에서 다시 읽게 예약한다 */
   get: (id: string) => number | undefined;
+  /**
+   * 이 세션의 기준(마지막 체크포인트)이 바뀌었다. 기억한 값은 틀린 값이므로 쓰지 않고(모름) 뒤에서 다시 읽게 예약한다.
+   * 이미 돌고 있던 읽기는 바뀌기 전 상태를 읽었을 수 있으므로 늦게 끝나도 그 값을 쓰지 않고 다시 읽는다. 기억이 없으면(목록이 이 세션을 본 적 없으면) 할 일이 없다
+   */
+  invalidate: (id: string) => void;
+  /** invalidate하고, 그 뒤에 시작한 읽기가 끝날 때까지(성공하든 실패하든) 기다린다. 기억이 없으면 바로 풀린다 */
+  refresh: (id: string) => Promise<void>;
   /** 기억한 세션 수(시험용) */
   size: () => number;
 }
 
 export const PENDING_COUNT_TTL_MS = 5_000;
 export const PENDING_COUNT_CONCURRENCY = 2;
+export const PENDING_COUNT_REFRESH_TIMEOUT_MS = 2_000;
 /** 이 배수만큼 오래 부르지 않은 세션의 기억은 지운다 */
 const FORGET_AFTER_TTLS = 60;
 
@@ -34,7 +44,17 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
   const now = deps.now ?? Date.now;
   const ttlMs = deps.ttlMs ?? PENDING_COUNT_TTL_MS;
   const concurrency = Math.max(1, deps.concurrency ?? PENDING_COUNT_CONCURRENCY);
-  const entries = new Map<string, { value: number | undefined; readAt: number | undefined; askedAt: number }>();
+  const refreshTimeoutMs = Math.max(0, deps.refreshTimeoutMs ?? PENDING_COUNT_REFRESH_TIMEOUT_MS);
+  interface Entry {
+    value: number | undefined;
+    readAt: number | undefined;
+    askedAt: number;
+    /** invalidate할 때마다 오른다. 읽기는 시작할 때의 세대를 들고 있다가, 끝났을 때 달라졌으면 값을 버린다 */
+    generation: number;
+    /** 세대가 맞는 읽기가 끝나면 푼다(refresh). 버려진 읽기는 풀지 않는다 */
+    waiters: Array<() => void>;
+  }
+  const entries = new Map<string, Entry>();
   const queue = new Set<string>();
   const running = new Set<string>();
 
@@ -45,6 +65,7 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
       const id = next.value;
       queue.delete(id);
       running.add(id);
+      const startedGeneration = entries.get(id)?.generation;
       void (async () => {
         let value: number | undefined;
         try {
@@ -55,7 +76,10 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
         }
         const entry = entries.get(id);
         running.delete(id);
-        if (entry) {
+        if (entry && entry.generation !== startedGeneration) {
+          // 읽는 사이 기준이 바뀌었다. 이 값은 바뀌기 전 상태일 수 있으므로 버리고 다시 읽는다
+          queue.add(id);
+        } else if (entry) {
           const before = entry.value;
           entry.value = value;
           entry.readAt = now();
@@ -66,21 +90,60 @@ export function createPendingCountCache(deps: PendingCountDeps): PendingCountCac
               // 알림이 깨져도 읽기 차례는 이어 간다
             }
           }
+          const waiting = entry.waiters;
+          entry.waiters = [];
+          for (const resolve of waiting) resolve();
         }
         drain();
       })();
     }
   };
 
+  const invalidate = (id: string): void => {
+    const entry = entries.get(id);
+    if (!entry) return;
+    entry.generation += 1;
+    entry.value = undefined;
+    entry.readAt = undefined;
+    entry.askedAt = now();
+    if (!queue.has(id) && !running.has(id)) {
+      queue.add(id);
+      drain();
+    }
+    // 돌고 있는 읽기는 끝나면서 세대가 달라진 것을 보고 스스로 다시 예약한다
+  };
+
   return {
+    invalidate,
+    refresh(id) {
+      const entry = entries.get(id);
+      if (!entry) return Promise.resolve();
+      invalidate(id);
+      // 읽기가 멈추거나(git), 다른 세션 차례에 밀리거나, 기준이 거듭 바뀌어 세대가 맞는 읽기가 끝나지 않아도 상한 뒤에는 푼다. 값은 그대로 모름이다
+      return new Promise<void>((resolve) => {
+        let done = false;
+        const finish = (): void => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(finish, refreshTimeoutMs);
+        timer.unref?.();
+        entry.waiters.push(finish);
+      });
+    },
     get(id) {
       const at = now();
       for (const [key, entry] of entries) {
-        if (at - entry.askedAt > ttlMs * FORGET_AFTER_TTLS && !running.has(key) && !queue.has(key)) entries.delete(key);
+        if (at - entry.askedAt > ttlMs * FORGET_AFTER_TTLS && !running.has(key) && !queue.has(key)) {
+          for (const resolve of entry.waiters) resolve();
+          entries.delete(key);
+        }
       }
       let entry = entries.get(id);
       if (!entry) {
-        entry = { value: undefined, readAt: undefined, askedAt: at };
+        entry = { value: undefined, readAt: undefined, askedAt: at, generation: 0, waiters: [] };
         entries.set(id, entry);
       }
       entry.askedAt = at;
