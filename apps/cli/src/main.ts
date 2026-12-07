@@ -11,6 +11,7 @@ import { sandboxPrune } from './commands/sandbox';
 import { studio } from './commands/start';
 import { stop } from './commands/stop';
 import { up } from './commands/up';
+import { update } from './commands/update';
 import { verify } from './commands/verify';
 import { workflow } from './commands/workflow';
 import { CTL_COMMANDS, CTL_USAGE, ctlMain } from './ctl/main';
@@ -22,6 +23,7 @@ const USAGE = `사용법:
   jangseung up <프로젝트 경로> [--keep]
   jangseung launch [--mode local|commandcode|codex] [--port <n>]
   jangseung stop [--json]
+  jangseung update [--check [--json]] [--yes]
   jangseung ls|new|send|keys|wait|read|status|events ... · jangseung stop --session <세션>  (스크립트로 세션 제어, 아래)
   jangseung desk [--port <n> | --url <주소>] [--no-notify] [--no-mouse]
   jangseung desk logout --url <주소>
@@ -74,6 +76,14 @@ desk:
   logout      jangseung desk logout --url <주소>: 서버의 세션을 끝내고 저장된 쿠키를 지운다
   --no-notify 벨과 OS 알림을 내지 않는다(사이드바 표시와 아래 줄 알림은 그대로)
   --no-mouse  마우스를 받지 않는다(터미널의 글 고르기를 그대로 쓴다)
+
+update:
+  설치본(brew install --cask)이면 새 판이 있는지 보고 brew upgrade --cask jangseung으로 올린다. 저장소에서 실행 중이면 아무것도 바꾸지 않고 안내만 한다
+  스튜디오가 떠 있으면 올리기 전에 멈춰야 한다고 알리고 묻는다(--yes면 묻지 않고 멈춘 뒤 올린다)
+  --check     올리지 않고 새 판이 있는지만 본다. 종료 코드 0 최신 · 10 새 판 있음 · 11 확인 못 함(--json이면 한 줄 JSON)
+  하루 한 번 새 판을 확인해 launch 끝과 desk 아래 줄에 한 줄로 알린다(받지는 않는다). 끄기: ~/.config/b-studio/desk.json의 "updateCheck": false,
+  또는 환경 변수 B_STUDIO_NO_UPDATE_CHECK=1(JANGSEUNG_NO_UPDATE_CHECK도 받음). 저장소 체크아웃에서는 기본으로 확인하지 않는다("updateCheck": true로 켬)
+  마지막 확인 기록은 ~/.cache/b-studio/update-check.json
 
 stop:
   launch가 띄운 스튜디오를 멈춘다. PID 파일의 프로세스 그룹에 SIGTERM을 보낸다(로그는 남는다)
@@ -142,6 +152,8 @@ async function main(argv: string[]): Promise<number> {
       url: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
       version: { type: 'boolean', default: false },
+      check: { type: 'boolean', default: false },
+      yes: { type: 'boolean', default: false },
       'no-notify': { type: 'boolean', default: false },
       'no-mouse': { type: 'boolean', default: false },
     },
@@ -222,6 +234,14 @@ async function main(argv: string[]): Promise<number> {
     });
     // 끝난 뒤에도 남은 연결(끊는 중인 통로)이 프로세스를 붙잡지 않게 바로 끝낸다
     process.exit(code);
+  }
+
+  if (command === 'update') {
+    if (dir !== undefined) {
+      console.error(USAGE);
+      return 2;
+    }
+    return update({ check: values.check, yes: values.yes, json: values.json });
   }
 
   if (command === 'stop') {

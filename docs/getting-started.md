@@ -102,6 +102,19 @@ pnpm studio stop
 - **포트를 이미 쓰는 중**: `launch`가 "다른 프로그램이 응답합니다"라고 하면 `--port 3100`처럼 다른 포트를 씁니다.
 - **Docker가 꺼져 있음**: colima가 설치돼 있으면 `launch`가 켤지 묻습니다. 터미널이 아닌 곳(스크립트·CI)에서는 묻지 않고 멈추므로 `colima start`를 먼저 하세요. colima가 없으면 Docker Desktop을 켜세요.
 
+### 새 판 확인과 업데이트
+
+설치본(`brew install --cask`)은 하루 한 번 새 판이 있는지 확인해 `jangseung` 실행 끝(launch 출력과 desk 아래 줄)에 한 줄로 알립니다. 알리기만 하고 받지 않습니다.
+
+```bash
+jangseung update --check    # 새 판이 있는지만 본다. 종료 코드 0 최신 · 10 새 판 있음 · 11 확인 못 함(--json이면 한 줄 JSON)
+jangseung update            # brew upgrade --cask jangseung을 돌린다(스튜디오가 떠 있으면 멈춰야 한다고 알리고 묻는다, --yes면 묻지 않는다)
+```
+
+- 끄기: `~/.config/b-studio/desk.json`에 `"updateCheck": false`, 또는 환경 변수 `B_STUDIO_NO_UPDATE_CHECK=1`(환경 변수가 앞섭니다).
+- 저장소를 받아 쓰는 경우(개발 모드)는 기본으로 확인하지 않습니다(`"updateCheck": true`로 켭니다). `jangseung update`는 아무것도 바꾸지 않고 `git pull` 뒤 `pnpm install` 안내만 합니다.
+- 확인에 실패하면(네트워크·이상한 응답) 알림을 내지 않고 다음 실행에 다시 확인합니다. 마지막 확인 기록은 `~/.cache/b-studio/update-check.json`입니다.
+
 ## 5. 첫 에이전트 요청
 
 요청은 세션 터미널로 보냅니다. 터미널 없이 한 번 돌리고 끝나던 `studio agent` 명령은 없어졌습니다(채팅식 경로 삭제 4단계).
