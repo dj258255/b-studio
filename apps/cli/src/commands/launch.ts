@@ -52,6 +52,12 @@ export interface InstalledApp {
   examplesDest: string;
 }
 
+/**
+ * 데이터 폴더의 서버 잠금 상태(ADR-308). 서버가 되는 앞단이 커널 잠금(flock)을 쥐고, 죽으면 커널이 푼다.
+ * `unknown`은 "없음"이 아니라 "모름"이다(파일 시스템 오류 등)
+ */
+export type LockState = { state: 'free' } | { state: 'held'; pid?: number } | { state: 'unknown'; reason: string };
+
 export interface ExecResult {
   code: number;
   stdout: string;
@@ -67,7 +73,7 @@ export interface LaunchDeps {
   /** 저장소 루트. 여기서 스튜디오 서버를 띄운다 */
   repoRoot: string;
   /** 로그·PID 파일 경로 */
-  paths: { log: string; pid: string; /** 앞단이 Node와 잇는 소켓을 두는 폴더(권한 0700은 앞단이 만들고 확인한다) */ run: string };
+  paths: { log: string; pid: string; /** 서버 잠금 파일(앞단이 쥔다. 지우지 않는다) */ lock: string; /** 앞단이 Node와 잇는 소켓을 두는 폴더(권한 0700은 앞단이 만들고 확인한다) */ run: string };
   /** http 확인 */
   probe: (url: string) => Promise<ProbeResult>;
   /** 준비 확인 사이의 지연 */
@@ -76,6 +82,8 @@ export interface LaunchDeps {
   exec: (command: string, args: readonly string[]) => Promise<ExecResult>;
   /** 분리된 자식 프로세스를 띄운다(부모가 끝나도 살아 있게). stdout·stderr는 logPath로 보낸다 */
   spawn: (command: string, args: readonly string[], options: { cwd: string; env: NodeJS.ProcessEnv; logPath: string }) => { pid: number | undefined };
+  /** 앞단 실행 파일로 잠금이 비었는지 본다(잠깐 잡았다 놓는다). 서버가 되는 것은 launch가 아니라 앞단이다 */
+  probeLock: (frontBinary: string, lockFile: string) => Promise<LockState>;
   /** pid가 살아 있는지(스테일한 서버를 죽이기 전에 확인한다) */
   isAlive: (pid: number) => boolean;
   /** 분리해 띄운 프로세스 그룹에 신호를 보낸다(`jangseung stop`과 같은 방식) */
@@ -157,8 +165,8 @@ export function installedServerCommand(repoRoot: string, nodeBinary: string): st
  * 공개 포트는 앞단이 열고, `--` 뒤의 명령(Next 없이 도는 API 서버 apps/studio/server, tsx로 바로 돈다)을 앞단이 유닉스 소켓의 자식으로 띄운다.
  * 화면이 없어 next dev 길은 두지 않는다(ADR-186, ADR-188, ADR-195)
  */
-export function launchArgs(port: number, runDir: string, serverCommand: readonly string[] = DEV_SERVER_COMMAND): string[] {
-  return ['--hostname', '127.0.0.1', '--port', String(port), '--run-dir', runDir, '--', ...serverCommand];
+export function launchArgs(port: number, runDir: string, lockFile: string, serverCommand: readonly string[] = DEV_SERVER_COMMAND): string[] {
+  return ['--hostname', '127.0.0.1', '--port', String(port), '--run-dir', runDir, '--lock-file', lockFile, '--', ...serverCommand];
 }
 
 /**
@@ -170,6 +178,10 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
   const origin = studioOrigin(options.port);
   const envMode = MODE_ENV[options.mode];
   const info = (text: string) => console.log(text);
+
+  const frontBinary = frontBinaryPath(deps.repoRoot);
+  // 서버를 죽인 뒤 다시 띄우는 길이면 true. 이때 잠금이 아직 쥐어져 있으면 옛 서버가 안 끝난 것이다
+  let restarting = false;
 
   // 1. 이미 떠 있나 — 새로 띄우지 않고 재사용한다. 단, 중첩 라우트 표가 스테일하면(아래) 재시작한다.
   // 헬스의 표지로 알아본다(화면이 없으니 첫 화면은 보지 않는다)
@@ -191,6 +203,7 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
       return 0;
     }
     info(`스튜디오가 떠 있지만 라우트 표가 오래된 것 같아 다시 켭니다 (포트 ${options.port}).`);
+    restarting = true;
     if (stored.pid !== null && deps.isAlive(stored.pid)) {
       try {
         deps.killGroup(stored.pid, 'SIGTERM');
@@ -201,6 +214,13 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
       await waitForExit(deps, stored.pid);
     }
     // 여기서 return하지 않고 2·3단계(Docker 확인 → 새로 띄우기)로 이어진다
+  }
+
+  // 1b. health가 답하지 않아도 서버가 기동 중일 수 있다 — 잠금이 쥐어져 있으면 두 번째 서버를 띄우지 않고 그 서버를 기다린다(ADR-308).
+  // 앞단 실행 파일이 아직 없으면(처음) 잠금을 볼 수 없다. 모름은 여기서 알리지 않고, 빌드 뒤 3c에서 다시 보고 알린다
+  if (await deps.fileExists(frontBinary)) {
+    const early = await deps.probeLock(frontBinary, deps.paths.lock);
+    if (early.state === 'held') return attachToRunning(options, deps, early.pid, restarting, info);
   }
 
   // 2. Docker — 이미 켜져 있으면 건드리지 않는다
@@ -258,7 +278,6 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
       return 1;
     }
   }
-  const frontBinary = frontBinaryPath(deps.repoRoot);
   if (!(await deps.fileExists(frontBinary))) {
     console.error(
       installed
@@ -266,6 +285,13 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
         : `앞단 실행 파일이 없습니다: ${frontBinary}. \`cargo build --release -p bstudio-server\`가 만드는 파일입니다. 서버를 띄우지 않고 멈춥니다.`,
     );
     return 1;
+  }
+
+  // 3c. 서버 잠금 — 쥔 쪽이 있으면 띄우지 않는다. 판정하지 못하면 health 판정(위에서 답이 없었다)으로 계속하되 알린다
+  const lock = await deps.probeLock(frontBinary, deps.paths.lock);
+  if (lock.state === 'held') return attachToRunning(options, deps, lock.pid, restarting, info);
+  if (lock.state === 'unknown') {
+    console.error(`서버 잠금을 판정하지 못해 health 판정만으로 띄웁니다(서버가 둘 뜰 수 있습니다): ${lock.reason}`);
   }
 
   // 4. 띄우기 — 부모가 끝나도 살아 있게 분리하고, 로그·PID를 남긴다
@@ -283,7 +309,7 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
     env.B_STUDIO_PROJECTS_DIR = installed.examplesDest;
   }
   const serverCommand = installed ? installedServerCommand(deps.repoRoot, installed.nodeBinary) : undefined;
-  const child = deps.spawn(frontBinary, launchArgs(options.port, deps.paths.run, serverCommand), { cwd: deps.repoRoot, env, logPath: deps.paths.log });
+  const child = deps.spawn(frontBinary, launchArgs(options.port, deps.paths.run, deps.paths.lock, serverCommand), { cwd: deps.repoRoot, env, logPath: deps.paths.log });
   await writeFile(deps.paths.pid, `${JSON.stringify({ pid: child.pid, port: options.port, mode: options.mode }, null, 2)}\n`, { mode: 0o600 });
   info(`스튜디오를 시작합니다 (모드 ${options.mode}, 포트 ${options.port}, 로그 ${deps.paths.log})`);
 
@@ -298,6 +324,16 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
     return 1;
   }
 
+  // 5b. 같은 때에 다른 launch도 띄웠으면 잠금을 얻은 쪽은 하나다(진 앞단은 Node를 띄우지 않고 끝난다).
+  // 이긴 쪽의 pid로 PID 파일을 바로잡는다(안 그러면 `jangseung stop`이 이미 끝난 pid를 찾는다)
+  if (lock.state === 'free') {
+    const holder = await deps.probeLock(frontBinary, deps.paths.lock);
+    if (holder.state === 'held' && holder.pid !== undefined && holder.pid !== child.pid) {
+      await writeFile(deps.paths.pid, `${JSON.stringify({ pid: holder.pid, port: options.port, mode: options.mode }, null, 2)}\n`, { mode: 0o600 });
+      info(`같은 때에 다른 launch가 서버(PID ${holder.pid})를 먼저 띄워 그 서버를 씁니다.`);
+    }
+  }
+
   // 6. 안내
   info(`스튜디오가 떴습니다: ${url}`);
   info(`종료: jangseung stop · 로그: ${deps.paths.log}`);
@@ -310,6 +346,31 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
 async function announceUpdate(deps: LaunchDeps, info: (text: string) => void): Promise<void> {
   const line = await deps.updateNotice?.().catch(() => undefined);
   if (line) info(line);
+}
+
+/**
+ * 잠금을 쥔 서버가 있다 → 두 번째 서버를 띄우지 않고 그 서버가 health에 답할 때까지 기다린다(기동 중일 수 있다).
+ * 다시 켜는 길(라우트 표가 스테일해 죽였다)에서 아직 쥐고 있으면 옛 서버가 안 끝난 것이라 멈춘다
+ */
+async function attachToRunning(options: LaunchOptions, deps: LaunchDeps, holderPid: number | undefined, restarting: boolean, info: (text: string) => void): Promise<number> {
+  const who = holderPid === undefined ? '' : ` (PID ${holderPid})`;
+  if (restarting) {
+    console.error(`옛 서버${who}가 아직 끝나지 않아(잠금을 쥐고 있습니다) 새로 띄우지 않고 멈춥니다. 잠시 뒤 다시 실행하세요.`);
+    return 1;
+  }
+  const origin = studioOrigin(options.port);
+  info(`이미 다른 launch가 띄운 서버${who}가 있습니다. 새로 띄우지 않고 준비를 기다립니다.`);
+  const timeoutMs = deps.readyTimeoutMs ?? READY_TIMEOUT_MS;
+  const intervalMs = deps.readyIntervalMs ?? READY_INTERVAL_MS;
+  const ready = await waitForReady(deps, `${origin}${HEALTH_PATH}`, timeoutMs, intervalMs, options.onWaiting);
+  if (!ready) {
+    console.error(`서버${who}가 ${Math.round(timeoutMs / 1_000)}초 안에 응답하지 않았습니다. 새로 띄우지 않았습니다. 로그: ${deps.paths.log}`);
+    return 1;
+  }
+  info(`이미 스튜디오가 ${studioUrl(options.port)}에서 실행 중입니다.`);
+  finish(info);
+  await announceUpdate(deps, info);
+  return 0;
 }
 
 /** 다음에 할 일을 알린다. 토큰은 찍지 않는다(터미널 기록에 남는다) */
@@ -361,6 +422,25 @@ async function waitForExit(deps: LaunchDeps, pid: number): Promise<void> {
 async function tailLog(file: string, lines: number): Promise<string[]> {
   const text = await readFile(file, 'utf8').catch(() => '');
   return text.split('\n').filter((line) => line.length > 0).slice(-lines);
+}
+
+/**
+ * 앞단 실행 파일의 `--probe-lock`으로 본다: 종료 코드 0=비었다, 10=쥔 쪽이 있다(`held <pid>`), 그 밖은 모름.
+ * 모름을 "비었다"로 바꾸지 않는다. 실행 자체가 안 되는 경우(옛 실행 파일이 이 인자를 모름 포함)도 모름이다
+ */
+async function realProbeLock(frontBinary: string, lockFile: string, cwd: string): Promise<LockState> {
+  try {
+    await mkdir(path.dirname(lockFile), { recursive: true });
+  } catch (error) {
+    return { state: 'unknown', reason: `잠금 파일 폴더를 만들지 못했습니다: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const result = await realExec(frontBinary, ['--probe-lock', '--lock-file', lockFile], cwd);
+  if (result.code === 0) return { state: 'free' };
+  if (result.code === 10) {
+    const pid = Number(/^held (\d+)$/m.exec(result.stdout)?.[1]);
+    return Number.isInteger(pid) && pid > 0 ? { state: 'held', pid } : { state: 'held' };
+  }
+  return { state: 'unknown', reason: result.stderr.trim() || `종료 코드 ${result.code}` };
 }
 
 async function realProbe(url: string): Promise<ProbeResult> {
@@ -444,8 +524,9 @@ export function createLaunchDeps(env: NodeJS.ProcessEnv = process.env, platform:
     platform,
     env,
     repoRoot,
-    paths: { log: path.join(launchDir, 'studio.log'), pid: path.join(launchDir, 'studio.pid'), run: path.join(launchDir, 'run') },
+    paths: { log: path.join(launchDir, 'studio.log'), pid: path.join(launchDir, 'studio.pid'), lock: path.join(launchDir, 'studio.lock'), run: path.join(launchDir, 'run') },
     probe: realProbe,
+    probeLock: (frontBinary, lockFile) => realProbeLock(frontBinary, lockFile, repoRoot),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     exec: (command, args) => realExec(command, args, repoRoot),
     spawn: realSpawn,
