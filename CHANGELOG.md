@@ -5,6 +5,7 @@
 ## 아직 릴리스하지 않음
 
 ### 바뀜
+- `jangseung ls`·`status`가 세션이 일하는 Git 브랜치(`branch`)를 냅니다(서버가 아는 때만, #1674).
 - 다른 에이전트가 `jangseung` 명령으로 일을 맡길 때 따를 지침 다섯 규칙(대화형·작업 복사본·git에서 읽기·Enter 확인·남의 세션은 읽기만)을 `docs/getting-started.md`의 "스크립트로 제어하기" 아래에 더했습니다(#1674). 그 절과 "스크립트로 제어하기"의 명령 이름을 `jangseung`으로 맞췄습니다. 문서의 명령·옵션·종료 코드가 CLI와 맞는지 시험이 확인합니다(`agent-guide-docs.test.ts`). 지금 명령으로 안 되는 것(브랜치·작업 복사본 경로를 명령이 내지 않음, 개인 PC에서 남의 세션 쓰기를 막지 못함)은 문서에 "아직 안 됨"으로 적었습니다.
 - `v*` 태그를 올리면 macOS arm64·x64 묶음을 만들어 확인한 뒤 GitHub Release에 올리는 워크플로(`.github/workflows/release.yml`)와 묶음 확인 스크립트(`node scripts/release/verify-bundle.mjs --archive … --version …`)를 더했습니다(#1702, 추적 #1689, ADR-306). 확인은 `.sha256`, 푼 묶음의 `jangseung --version`, 앞단 + 서버의 `/api/health` 200입니다. 릴리스 관련 파일이 바뀐 PR은 만들기·확인까지만 하고 올리지 않습니다. 쓰기 권한은 올리는 job에만 있고, 같은 태그의 릴리스가 이미 있으면 덮지 않고 멈춥니다. 묶음 버전은 태그 값이며 `apps/cli/package.json`과 달라도 경고만 냅니다. GitHub에서는 아직 돌려 보지 않았습니다.
 - macOS 설치본 묶음을 만드는 스크립트(`node scripts/build-release.mjs`)와 묶음에서 저장소·pnpm·cargo 없이 도는 설치본 모드를 더했습니다(#1697, 추적 #1689, ADR-305). 묶음(`jangseung-<버전>-darwin-<arm64|x64>.tar.gz`)은 Node 22, 운영 의존성, 네이티브 모듈, 앞단 실행 파일, 실행 스크립트를 담고, 앱 폴더의 표지 파일(`.jangseung-install.json`)이 있을 때만 설치본 모드입니다. 설치본 모드의 `jangseung`은 의존성 설치와 `cargo build`를 건너뛰고 서버를 묶음의 Node로 띄우며, 예제는 설치 폴더가 아니라 `~/.cache/b-studio/examples`로 복사해 씁니다(이미 있는 예제는 덮지 않음). `jangseung --version`(`version`)이 버전을 찍습니다. 저장소 체크아웃(표지 없음)의 동작은 그대로입니다. 서명·공증은 하지 않습니다. 루트 `tsx`는 `dependencies`로, `@anthropic-ai/claude-agent-sdk`(운영 코드가 쓰지 않음)는 `devDependencies`로 옮겼습니다.
