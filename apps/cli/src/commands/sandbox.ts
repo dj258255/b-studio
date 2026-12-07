@@ -53,7 +53,7 @@ function printSkipped(skipped: PruneResult['skipped']): void {
 }
 
 /**
- * b-studio가 만들었지만 쓰지 않는 Docker 자원을 찾아 지운다.
+ * jangseung이 만들었지만 쓰지 않는 Docker 자원을 찾아 지운다.
  * 먼저 지울 목록을 보여 주고, `--dry-run` 이면 목록만 보여 주고 아무것도 지우지 않는다.
  * 수집은 `pruneSandboxLeftovers` 안에서 한 번만 하므로, 보여 준 목록 밖의 자원을 지우지 않는다
  */

@@ -50,22 +50,25 @@ pnpm studio up examples/orders --keep
 화면은 터미널 작업대(`studio desk`) 하나입니다. 웹 화면과 데스크톱 앱은 없습니다(ADR-186). 스튜디오 서버는 화면 없이 뒤에서 돌고, desk가 그 API에 붙습니다.
 
 ```bash
-pnpm studio                 # 서버를 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 desk를 연다
-pnpm studio stop            # 뒤에서 도는 서버 끄기
+jangseung                   # 서버를 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 desk를 연다
+jangseung stop              # 뒤에서 도는 서버 끄기
 ```
 
-### 어느 폴더에서든 `b-studio`로 띄우기
+`jangseung` 명령은 아래에서 설치합니다. 설치하기 전에는 저장소 안에서 `pnpm studio`(`pnpm studio stop`)가 같은 명령입니다.
 
-저장소 밖에서도 한 단어로 띄우려면 `b-studio` 명령을 설치합니다. `~/.local/bin/b-studio`에 이 저장소의 `bin/b-studio.mjs`로 가는 링크를 만듭니다.
+### 어느 폴더에서든 `jangseung`으로 띄우기
+
+저장소 밖에서도 한 단어로 띄우려면 `jangseung` 명령을 설치합니다. `~/.local/bin/jangseung`에 이 저장소의 `bin/jangseung.mjs`로 가는 링크를 만듭니다.
 
 ```bash
-pnpm cli:install            # ~/.local/bin/b-studio를 만든다(--dir로 다른 폴더)
-b-studio                    # 어느 폴더에서든 pnpm studio와 같다. desk의 셸은 친 폴더에서 열린다
-b-studio stop               # 하위 명령도 그대로
+pnpm cli:install            # ~/.local/bin/jangseung을 만든다(--dir로 다른 폴더)
+jangseung                   # 어느 폴더에서든 pnpm studio와 같다. desk의 셸은 친 폴더에서 열린다
+jangseung stop              # 하위 명령도 그대로
 pnpm cli:uninstall          # 지우기
 ```
 
-- 같은 이름의 다른 파일이 있으면 덮어쓰지 않고 멈춥니다. 다른 체크아웃의 `b-studio` 링크만 지금 체크아웃으로 바꿉니다.
+- 같은 이름의 다른 파일이 있으면 덮어쓰지 않고 멈춥니다. 다른 체크아웃의 `jangseung` 링크(옛 `b-studio` 실행 파일로 가는 링크 포함)만 지금 체크아웃으로 바꿉니다.
+- 이미 만들어 둔 옛 `~/.local/bin/b-studio` 링크는 설치가 지우지 않습니다. 치면 같은 명령이 돌고 "jangseung으로 바뀌었습니다"는 안내가 stderr에 한 줄 나옵니다(`--json` 출력은 그대로입니다). 지우기(`pnpm cli:uninstall`)는 `jangseung`과 이 저장소가 만든 옛 `b-studio` 링크를 함께 지우고, 남의 `b-studio` 파일은 건드리지 않습니다.
 - 셸 설정(PATH)은 고치지 않습니다. `~/.local/bin`이 PATH에 없으면 더하는 방법을 알려 줍니다.
 - 저장소 폴더를 옮기면 다시 설치합니다. 설치·의존성 확인(`pnpm install`)·빌드는 친 폴더가 아니라 저장소에서 돕니다.
 

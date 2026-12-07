@@ -1,5 +1,5 @@
 /**
- * `studio desk`가 스튜디오 API에서 받는 값의 꼴. 스튜디오 코드(apps/studio)를 가져오지 않고 필요한 필드만 적는다 —
+ * `jangseung desk`가 스튜디오 API에서 받는 값의 꼴. 스튜디오 코드(apps/studio)를 가져오지 않고 필요한 필드만 적는다 —
  * desk는 스튜디오의 얇은 손님이고, 옛 서버가 주지 않는 필드(terminal·gate·costUsd)는 없을 수 있다
  */
 

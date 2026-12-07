@@ -1,5 +1,5 @@
 /**
- * `studio desk`: herdr처럼 터미널 하나에서 여러 AI CLI를 나란히 쓰는 작업대(#837, ADR-183).
+ * `jangseung desk`: herdr처럼 터미널 하나에서 여러 AI CLI를 나란히 쓰는 작업대(#837, ADR-183).
  *
  * 화면·키·스튜디오 손님은 따로 테스트한 순수 함수와 작은 객체이고, 여기서는 그것들을 잇는다:
  * 키 → handleInput → 할 일(입력 보내기, 칸 열기, 새 요청 …) → 스튜디오 API, 터미널 출력 → 칸 해석 → 화면 그리기.
@@ -430,7 +430,7 @@ function processIo(): DeskIo {
       process.once('exit', restore);
       const fatal = (error: unknown) => {
         restore();
-        console.error(`studio desk가 멈췄습니다: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+        console.error(`jangseung desk가 멈췄습니다: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
         process.exit(1);
       };
       process.on('uncaughtException', fatal);
@@ -442,7 +442,7 @@ function processIo(): DeskIo {
 
 export async function desk(options: DeskOptions, env: NodeJS.ProcessEnv = process.env): Promise<number> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    console.error('studio desk는 터미널에서 실행합니다(입력과 출력이 터미널이어야 합니다)');
+    console.error('jangseung desk는 터미널에서 실행합니다(입력과 출력이 터미널이어야 합니다)');
     return 2;
   }
   const dir = deskConfigDir(env);
@@ -472,7 +472,7 @@ export async function desk(options: DeskOptions, env: NodeJS.ProcessEnv = proces
       first = (await client.agents()).items;
     } catch (error) {
       console.error(`스튜디오(${found.origin})에 닿지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
-      console.error('`pnpm studio launch`로 띄운 뒤 다시 실행하세요. 다른 포트면 --port를 주세요');
+      console.error('`jangseung launch`로 띄운 뒤 다시 실행하세요. 다른 포트면 --port를 주세요');
       return 1;
     }
   }
@@ -2084,7 +2084,7 @@ export class DeskApp {
     const host = this.#settingsHost;
     if (!host) {
       this.#state = { ...this.#state, settings: undefined };
-      this.#say('이 desk는 설정 화면을 열 수 없습니다. pnpm studio로 다시 여세요');
+      this.#say('이 desk는 설정 화면을 열 수 없습니다. jangseung으로 다시 여세요');
       return;
     }
     let config: DeskConfig = {};

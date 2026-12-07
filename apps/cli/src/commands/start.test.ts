@@ -46,7 +46,7 @@ describe('pnpm studio(인자 없이): 서버는 화면 없이 뒤에서, 바로 
     // desk를 나간 뒤 서버가 뒤에 남는다는 것과 끄는 법을 알린다
     const text = log.mock.calls.flat().join('\n');
     expect(text).toContain('뒤에서');
-    expect(text).toContain('pnpm studio stop');
+    expect(text).toContain('jangseung stop');
   });
 
   it('세션 터미널을 켜고(실험 기능) Codex도 고를 수 있게 서버 환경을 채운다', async () => {
@@ -73,7 +73,7 @@ describe('pnpm studio(인자 없이): 서버는 화면 없이 뒤에서, 바로 
     expect(h.desks).toEqual([]);
     const text = error.mock.calls.flat().join('\n');
     expect(text).toContain('세션 터미널');
-    expect(text).toContain('pnpm studio stop');
+    expect(text).toContain('jangseung stop');
   });
 
   it('옛 서버(헬스에 terminal이 없음)면 막지 않고 desk를 연다', async () => {

@@ -202,7 +202,7 @@ export class PaneTerminal {
 
   /**
    * 지난 줄과 지금 화면의 글(서식 없음). 줄 끝 빈칸은 지우고, 칸 폭 때문에 이어진 줄은 한 줄로 잇는다.
-   * viewportStart는 그 가운데 지금 화면이 시작하는 줄이다. 스크립트용 읽기(studio read)가 쓴다
+   * viewportStart는 그 가운데 지금 화면이 시작하는 줄이다. 스크립트용 읽기(jangseung read)가 쓴다
    */
   plainText(): { lines: string[]; viewportStart: number } {
     const buffer = this.#term.buffer.active;

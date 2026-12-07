@@ -18,7 +18,7 @@ export function bootProbeJson(bootMs: number, network: BootNetwork): string {
 
 /**
  * 샌드박스를 띄워 준비될 때까지 기다린 뒤 기동 시간과 서비스별 수신·송신 바이트를 재고 곧바로 내린다.
- * 캐시 없음/있음 기동을 비교하는 `studio boot-probe`의 본문이다(keep 없음). 준비에 실패하면 종료 코드 1과 이유를 낸다.
+ * 캐시 없음/있음 기동을 비교하는 `jangseung boot-probe`의 본문이다(keep 없음). 준비에 실패하면 종료 코드 1과 이유를 낸다.
  */
 export function bootProbe(project: LoadedProject, { json }: { json: boolean }): Promise<number> {
   return runSandboxSession(project, { keep: false, followLogs: false, quiet: true }, async ({ bootMs, bootNetwork }) => {

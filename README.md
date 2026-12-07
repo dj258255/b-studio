@@ -123,22 +123,23 @@ pnpm studio up examples/orders
 
 준비가 끝나면 터미널에 웹 미리보기와 OpenAPI 주소가 표시됩니다. `Ctrl+C`를 누르면 컨테이너와 샌드박스 전용 볼륨을 정리합니다.
 
-터미널 작업대는 한 명령으로 엽니다. 스튜디오를 브라우저 없이 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 desk가 열립니다.
+터미널 작업대는 한 명령으로 엽니다. 스튜디오를 브라우저 없이 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 desk가 열립니다. 먼저 `pnpm cli:install`로 `jangseung` 명령을 설치하면(`~/.local/bin/jangseung`) 어느 폴더에서든 칠 수 있습니다. 저장소 안에서는 `pnpm studio`가 같은 명령입니다.
 
 ```bash
-pnpm studio         # Ctrl-b n 새 요청, Ctrl-b q 나가기
-pnpm studio stop    # 뒤에서 도는 스튜디오 끄기
+pnpm cli:install      # ~/.local/bin/jangseung을 만든다(한 번만)
+jangseung             # Ctrl-b n 새 요청, Ctrl-b q 나가기
+jangseung stop        # 뒤에서 도는 스튜디오 끄기
 ```
 
-스크립트에서는 같은 세션을 명령으로 다룹니다(`studio ls·new·send·keys·wait·read·status·events`, 세션 멈추기는 `studio stop --session <id>`). 모두 `--json`을 받고, `wait`는 상태를 종료 코드로 알립니다. 게이트·권한·소유자 검사는 서버가 그대로 하고 이 명령들은 서버 API를 부르기만 합니다. 예제와 종료 코드 표는 [시작하기의 "스크립트로 제어하기"](docs/getting-started.md#스크립트로-제어하기)에 있습니다.
+스크립트에서는 같은 세션을 명령으로 다룹니다(`jangseung ls·new·send·keys·wait·read·status·events`, 세션 멈추기는 `jangseung stop --session <id>`). 모두 `--json`을 받고, `wait`는 상태를 종료 코드로 알립니다. 게이트·권한·소유자 검사는 서버가 그대로 하고 이 명령들은 서버 API를 부르기만 합니다. 예제와 종료 코드 표는 [시작하기의 "스크립트로 제어하기"](docs/getting-started.md#스크립트로-제어하기)에 있습니다.
 
 ```bash
-id=$(pnpm studio new orders "주문 목록에 페이지네이션을 넣어 줘")   # 규칙으로 AI를 골라 터미널로 보낸다
-pnpm studio wait "$id" --for idle --timeout 900               # 0이면 쉬는 중이고 게이트 통과, 1이면 게이트 실패
-pnpm studio read "$id" --lines 40                             # 터미널 화면의 마지막 40줄
+id=$(jangseung new orders "주문 목록에 페이지네이션을 넣어 줘")   # 규칙으로 AI를 골라 터미널로 보낸다
+jangseung wait "$id" --for idle --timeout 900               # 0이면 쉬는 중이고 게이트 통과, 1이면 게이트 실패
+jangseung read "$id" --lines 40                             # 터미널 화면의 마지막 40줄
 ```
 
-스크립트에서 바로 요청하려면 위의 `pnpm studio new`·`wait`·`read`를 씁니다.
+스크립트에서 바로 요청하려면 위의 `jangseung new`·`wait`·`read`를 씁니다.
 
 휴대폰에서는 Expo 앱(`apps/mobile`)으로 같은 와이파이의 세션 카드·터미널을 보고 키를 보냅니다. 설치와 쓰는 법은 [휴대폰 앱](docs/phone-app.md)에 있습니다(실제 기기 확인 전).
 
@@ -187,17 +188,17 @@ flowchart LR
 
 | 명령 | 용도 |
 |---|---|
-| `pnpm studio up <path>` | 프로젝트를 샌드박스에서 실행 |
-| `pnpm studio` | 스튜디오를 뒤에서 띄우고 바로 터미널 작업대를 연다(실험) |
-| `pnpm studio launch` · `pnpm studio stop` | 스튜디오를 화면 없이 백그라운드로 켠다 · 끈다 |
-| `pnpm studio desk` | 띄워 둔 스튜디오의 세션 터미널을 터미널 하나에서 나란히 쓴다 |
-| `pnpm studio ls` · `new` · `send` · `keys` · `wait` · `read` · `status` · `events` | 스크립트에서 세션을 만들고 보내고 기다리고 읽는다(`--json`, 종료 코드) |
-| `pnpm studio stop --session <id>` | 세션 하나를 멈춘다(옵션 없는 `stop`은 스튜디오 끄기) |
-| `pnpm studio verify <path>` | 편집기로 바꾼 지금 변경을 같은 게이트로 확인(체크포인트는 만들지 않음) |
-| `pnpm studio workflow <path>` | `studio.yaml`이 강제하는 단계·테스트·화면 확인·보호 경로를 보여 준다 |
-| `pnpm studio boot-probe <path>` | 샌드박스를 띄워 기동 시간과 서비스별 전송량을 재고 내린다 |
-| `pnpm studio sandbox prune [--dry-run]` | jangseung이 만들었지만 쓰지 않는 Docker 자원을 찾아 지운다 |
-| `pnpm studio auth token <name>` | 스튜디오 token 모드용 토큰 생성 |
+| `jangseung up <path>` | 프로젝트를 샌드박스에서 실행 |
+| `jangseung` | 스튜디오를 뒤에서 띄우고 바로 터미널 작업대를 연다(실험) |
+| `jangseung launch` · `jangseung stop` | 스튜디오를 화면 없이 백그라운드로 켠다 · 끈다 |
+| `jangseung desk` | 띄워 둔 스튜디오의 세션 터미널을 터미널 하나에서 나란히 쓴다 |
+| `jangseung ls` · `new` · `send` · `keys` · `wait` · `read` · `status` · `events` | 스크립트에서 세션을 만들고 보내고 기다리고 읽는다(`--json`, 종료 코드) |
+| `jangseung stop --session <id>` | 세션 하나를 멈춘다(옵션 없는 `stop`은 스튜디오 끄기) |
+| `jangseung verify <path>` | 편집기로 바꾼 지금 변경을 같은 게이트로 확인(체크포인트는 만들지 않음) |
+| `jangseung workflow <path>` | `studio.yaml`이 강제하는 단계·테스트·화면 확인·보호 경로를 보여 준다 |
+| `jangseung boot-probe <path>` | 샌드박스를 띄워 기동 시간과 서비스별 전송량을 재고 내린다 |
+| `jangseung sandbox prune [--dry-run]` | jangseung이 만들었지만 쓰지 않는 Docker 자원을 찾아 지운다 |
+| `jangseung auth token <name>` | 스튜디오 token 모드용 토큰 생성 |
 | `pnpm test` | 단위 테스트 실행 |
 | `pnpm typecheck` | 전체 워크스페이스 타입 검사 |
 

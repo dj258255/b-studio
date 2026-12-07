@@ -269,7 +269,7 @@ const SCREEN_ROWS: readonly OptionRow[] = [
   {
     key: 'mouse',
     label: '마우스',
-    help: '칸·카드 누르기와 휠 스크롤입니다. studio desk --no-mouse가 이 값보다 앞섭니다',
+    help: '칸·카드 누르기와 휠 스크롤입니다. jangseung desk --no-mouse가 이 값보다 앞섭니다',
     live: false,
     options: [
       { value: true, label: '켬' },
@@ -291,7 +291,7 @@ const KEY_ROWS: readonly OptionRow[] = [
   {
     key: 'notify',
     label: '알림',
-    help: '세션이 손댈 상태가 되거나 검증·작업이 끝나면 벨과 OS 알림을 냅니다(보고 있는 칸은 빼고). 끄면 아래 두 줄도 꺼집니다. studio desk --no-notify가 이 값보다 앞섭니다',
+    help: '세션이 손댈 상태가 되거나 검증·작업이 끝나면 벨과 OS 알림을 냅니다(보고 있는 칸은 빼고). 끄면 아래 두 줄도 꺼집니다. jangseung desk --no-notify가 이 값보다 앞섭니다',
     live: false,
     options: [
       { value: true, label: '벨과 OS 알림' },

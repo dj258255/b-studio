@@ -485,7 +485,7 @@ export function usageScreen(state: DeskState, rect: Rect, now = Date.now()): Usa
   lines.push(blank);
   if (accounts.length === 0) {
     const empty = usage?.unsupported
-      ? '사용량을 알려 주지 않는 스튜디오입니다. 스튜디오를 새 판으로 다시 띄우세요(pnpm studio stop 뒤 pnpm studio)'
+      ? '사용량을 알려 주지 않는 스튜디오입니다. 스튜디오를 새 판으로 다시 띄우세요(jangseung stop 뒤 jangseung)'
       : !usage
         ? '사용량을 읽는 중…'
         : usage.error

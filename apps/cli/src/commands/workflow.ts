@@ -3,7 +3,7 @@ import type { LoadedProject } from '@b-studio/spec';
 
 /**
  * studio.yaml에서 실제로 강제할 워크플로를 보여 준다.
- * --pi-env는 Pi 확장이 읽는 환경 변수를 셸에 넣을 수 있게 출력한다: eval "$(studio workflow . --pi-env)"
+ * --pi-env는 Pi 확장이 읽는 환경 변수를 셸에 넣을 수 있게 출력한다: eval "$(jangseung workflow . --pi-env)"
  */
 export function workflow(project: LoadedProject, options: { piEnv: boolean }): number {
   if (options.piEnv) {
