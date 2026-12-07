@@ -283,7 +283,19 @@ export interface WaitResult {
   waitedMs: number;
 }
 
-export async function waitFor(ctx: Ctx, ref: string, target: WaitTarget, timeoutMs: number | undefined): Promise<WaitResult> {
+/**
+ * --changed가 비교하는 상태. 읽지 못하면(state가 문자열이 아님) undefined다: 모르는 상태는 "바뀌었다"의 근거가 되지 못한다
+ */
+export function waitStateKey(item: DeskItem): string | undefined {
+  if (typeof item.state !== 'string') return undefined;
+  return `${phaseOf(item)}:${gateOf(item)}`;
+}
+
+/**
+ * changed가 참이면 기다리기 시작한 순간의 상태는 무시한다: 그 상태와 다른 상태가 한 번 관측된 뒤에야 조건을 본다(그 전의 판정은 권한·오류 같은 즉시 알림도 미룬다).
+ * 시작 상태를 읽지 못했으면 바뀐 것으로 칠 근거가 없어 시간 초과(또는 세션이 사라짐)로만 끝난다
+ */
+export async function waitFor(ctx: Ctx, ref: string, target: WaitTarget, timeoutMs: number | undefined, changed = false): Promise<WaitResult> {
   const first = await findSession(ctx, ref);
   const id = first.id;
   const started = Date.now();
@@ -291,6 +303,8 @@ export async function waitFor(ctx: Ctx, ref: string, target: WaitTarget, timeout
   let last: DeskItem | undefined = first;
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
   let settleKey = '';
+  const initialKey = waitStateKey(first);
+  let seenChange = !changed;
 
   return new Promise<WaitResult>((resolve, reject) => {
     let finished = false;
@@ -308,7 +322,11 @@ export async function waitFor(ctx: Ctx, ref: string, target: WaitTarget, timeout
       const item = items.find((entry) => entry.id === id);
       if (!item) return finish({ code: EXIT.notFound, reason: '세션이 목록에서 사라졌습니다(지워졌을 수 있습니다)' });
       last = item;
-      const verdict = judgeWait(item, target);
+      if (!seenChange) {
+        const key = waitStateKey(item);
+        if (initialKey !== undefined && key !== undefined && key !== initialKey) seenChange = true;
+      }
+      const verdict = seenChange ? judgeWait(item, target) : undefined;
       if (!verdict) {
         clearTimeout(settleTimer);
         settleKey = '';
@@ -334,8 +352,8 @@ export async function waitFor(ctx: Ctx, ref: string, target: WaitTarget, timeout
   });
 }
 
-export async function wait(ctx: Ctx, ref: string, target: WaitTarget, timeoutSeconds: number): Promise<number> {
-  const result = await waitFor(ctx, ref, target, timeoutSeconds > 0 ? timeoutSeconds * 1000 : undefined);
+export async function wait(ctx: Ctx, ref: string, target: WaitTarget, timeoutSeconds: number, changed = false): Promise<number> {
+  const result = await waitFor(ctx, ref, target, timeoutSeconds > 0 ? timeoutSeconds * 1000 : undefined, changed);
   const item = result.item;
   const phase = item ? phaseOf(item) : undefined;
   const gate = item ? gateOf(item) : undefined;

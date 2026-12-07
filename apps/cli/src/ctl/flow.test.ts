@@ -278,6 +278,66 @@ describe('wait', () => {
   });
 });
 
+describe('wait --changed', () => {
+  it('기본: 이미 쉬는 세션이면 곧장 끝난다(--changed 없이는 지금까지와 같다)', async () => {
+    const session = studio.addSession({ gate: { state: 'passed', checkpoints: 1 } });
+    const started = Date.now();
+    const result = await run(['wait', session.item.id, '--for', 'idle', '--timeout', '10', '--json']);
+    expect(result.code).toBe(EXIT.ok);
+    expect(JSON.parse(result.out[0]!)).toMatchObject({ phase: 'idle', gate: 'passed' });
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it('이미 쉬는 세션이라도 상태가 바뀌기 전에는 끝나지 않고, 바뀐 뒤 쉬면 끝난다', async () => {
+    const session = studio.addSession({ gate: { state: 'passed', checkpoints: 1 } });
+    const started = Date.now();
+    setTimeout(() => studio.touch(session.item.id, { state: 'working', workingSince: new Date().toISOString() }), 300);
+    setTimeout(() => studio.touch(session.item.id, { state: 'idle' }), 600);
+    const result = await run(['wait', session.item.id, '--for', 'idle', '--changed', '--timeout', '10', '--json']);
+    expect(result.code).toBe(EXIT.ok);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(600);
+  });
+
+  it('보낸 직후 기다려도 요청을 처리하고 게이트가 끝난 뒤에야 끝난다', async () => {
+    studio.options.workMs = 200;
+    studio.options.gateMs = 200;
+    const session = studio.addSession({ gate: { state: 'passed', checkpoints: 1 } });
+    const started = Date.now();
+    const waiting = run(['wait', session.item.id, '--for', 'idle', '--changed', '--timeout', '10', '--json']);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect((await run(['send', session.item.id, '다시 해 줘'])).code).toBe(EXIT.ok);
+    const result = await waiting;
+    expect(result.code).toBe(EXIT.ok);
+    expect(session.requests).toEqual(['다시 해 줘']);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(400);
+  });
+
+  it('상태가 바뀌지 않으면 시간 초과(3)', async () => {
+    const session = studio.addSession({ gate: { state: 'passed', checkpoints: 1 } });
+    const result = await run(['wait', session.item.id, '--for', 'idle', '--changed', '--timeout', '1', '--json']);
+    expect(result.code).toBe(EXIT.timeout);
+  });
+
+  it('처음 상태가 권한 대기여도 바뀌기 전에는 4로 끝나지 않는다', async () => {
+    const session = studio.addSession({ state: 'working', terminal: { cli: 'up', waiting: 'permission' } });
+    const result = await run(['wait', session.item.id, '--changed', '--timeout', '1']);
+    expect(result.code).toBe(EXIT.timeout);
+  });
+
+  it('처음 상태를 읽지 못하면 바뀐 것으로 치지 않는다(모르는 것은 통과가 아니다)', async () => {
+    const session = studio.addSession({ state: undefined as never, gate: { state: 'passed', checkpoints: 1 } });
+    setTimeout(() => studio.touch(session.item.id, { state: 'working', workingSince: new Date().toISOString() }), 100);
+    setTimeout(() => studio.touch(session.item.id, { state: 'idle' }), 250);
+    const result = await run(['wait', session.item.id, '--for', 'idle', '--changed', '--timeout', '1']);
+    expect(result.code).toBe(EXIT.timeout);
+  });
+
+  it('wait가 아닌 명령에 --changed를 주면 2', async () => {
+    const session = studio.addSession();
+    expect((await run(['status', session.item.id, '--changed'])).code).toBe(EXIT.usage);
+  });
+});
+
 describe('events', () => {
   it('처음에 지금 세션을 알리고, 그 뒤 상태 변화를 한 줄 JSON으로 낸다', async () => {
     const session = studio.addSession();

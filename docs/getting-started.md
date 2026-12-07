@@ -343,7 +343,7 @@ desk에서 하던 일을 셸 스크립트에서 합니다. 띄워 둔 스튜디�
 | `studio new <프로젝트> "<요청>" [--backend b] [--account a] [--model m]` | desk의 `n`과 같은 길로 세션을 만들고 첫 요청을 터미널로 보낸다. `--backend`가 없으면 라우팅 규칙이 고른다. 성공하면 세션 id 한 줄만 stdout에 쓴다 |
 | `studio send <세션> "<글>"` | 그 세션 터미널에 글을 붙여 넣고 Enter. CLI가 받았는지 확인하고, 아니면 Enter를 한 번 더 보낸다 |
 | `studio keys <세션> <키...>` | `Enter Esc Tab S-Tab Space BSpace Delete Up Down Left Right Home End PgUp PgDn C-<글자> M-<글자>`나 글자 하나(`1`·`y`). 권한 창에 답할 때 쓴다 |
-| `studio wait <세션> [--for idle\|input\|permission\|done\|gate\|any] [--timeout 초]` | 조건이 될 때까지 기다린다(스튜디오의 목록 이벤트 통로, 없는 옛 스튜디오면 1초 간격으로 읽는다). 기본 `any`, 기본 시간 1800초(0이면 끝없이) |
+| `studio wait <세션> [--for idle\|input\|permission\|done\|gate\|any] [--timeout 초] [--changed]` | 조건이 될 때까지 기다린다(스튜디오의 목록 이벤트 통로, 없는 옛 스튜디오면 1초 간격으로 읽는다). 기본 `any`, 기본 시간 1800초(0이면 끝없이). 기다리기 시작한 순간에 세션이 이미 그 상태면 곧장 끝난다. `--changed`를 주면 그 첫 상태는 무시하고, 상태(작업 상태와 게이트)가 한 번 바뀐 뒤에 조건이 맞을 때만 끝낸다(권한·질문 알림도 바뀐 뒤부터). `studio send` 직후 CLI가 받기 전의 쉬는 상태를 보고 끝나는 것을 막는다. 시작 상태를 읽지 못하면 바뀐 것으로 치지 않아 시간 초과(3)로 끝난다 |
 | `studio read <세션> [--lines N] [--raw]` | 터미널 화면의 글. 기본은 지금 화면, `--lines N`은 지난 줄까지 합친 마지막 N줄, `--raw`는 색 같은 서식 제어 문자를 남긴 지금 화면 |
 | `studio status <세션> [--json]` | 게이트 결과, 체크포인트, 바뀐 파일, 토큰, 확인 필요 항목 |
 | `studio stop --session <세션>` | 세션을 멈춘다(기록과 작업 복사본은 남는다) |
