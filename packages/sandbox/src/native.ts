@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import type { ExecResult } from './types';
+import { nativeLoadMessage } from '@b-studio/spec';
 
 export interface BytesResult {
   exitCode?: number | null;
@@ -1776,7 +1777,7 @@ function load(): NativeGuard {
   try {
     return createRequire(import.meta.url)('../native/bstudio_node.node') as NativeGuard;
   } catch (error) {
-    throw new Error(`b-studio 네이티브 모듈을 불러오지 못했습니다. 저장소 루트에서 pnpm build:native 를 실행하세요: ${(error as Error).message}`);
+    throw new Error(nativeLoadMessage((error as Error).message));
   }
 }
 
