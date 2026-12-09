@@ -6019,7 +6019,7 @@ async function recordFolderTrust(session: Session, seeded: boolean, folders: rea
     // 세션 폴더의 내용은 원본에서 왔다. 짝마다 그 원본(모노레포면 저장소 루트와 하위 폴더 각각)을 사람이 믿었어야 한다. 하나라도 아니면 아무것도 적지 않는다
     // (믿은 기록이 없거나 파일이 없는 것은 흔한 경우라 알림 없이 터미널 레인 안내로 두고, 파일을 읽지 못했으면 알린다)
     for (const [, original] of pairs) {
-      const source = await sourceFolderTrusted(original, configDir ? { configDir } : {});
+      const source = await sourceFolderTrusted(original, { sessionsRoot: sessionsRoot(), ...(configDir ? { configDir } : {}) });
       if (source.trusted) continue;
       session.folderTrust = { recorded: false, reason: source.reason };
       if (!source.missing && !source.notTrusted) {

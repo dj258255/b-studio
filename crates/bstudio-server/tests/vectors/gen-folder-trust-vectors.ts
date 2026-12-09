@@ -51,7 +51,7 @@ function functionText(name: string, async_: boolean): string {
   return sessionsSource.slice(start, end + 3);
 }
 const PINNED: Record<string, { async: boolean; sha256: string }> = {
-  recordFolderTrust: { async: true, sha256: 'a6a2ab8d9da33bab9582c3280838f3d3fc3ebe51c223876ebb432a42b0557187' },
+  recordFolderTrust: { async: true, sha256: '22863daabd557e0f505118df4791731ba2d79c6c91ffdd26ba1415b319a6b123' },
   forgetFolderTrust: { async: true, sha256: '7ecca252622bc36ff370e971118b9aca6d7931cdf03e60f3ddf2d08b94a1041b' },
   terminalCliKind: { async: false, sha256: '88ee29d93b2b995be5e47288373a48bd98c868399cbaff4437c8f76a8821cf82' },
   selfAgentTerminal: { async: false, sha256: 'b3160867d62bf0da45fab276fa57900ce3ae1b485ea0baf1d80084df61b3ea72' },
@@ -242,6 +242,8 @@ add('record-exec-surface-same-ok', trustedSrc, [{ op: 'record', pairs: [['sessio
 add('record-exec-surface-only-in-source-ok', trustedSrc, [{ op: 'record', pairs: [['sessions/a-1', 'src']] }], { ...srcGit, files: { 'src/.claude/settings.local.json': '{}' } });
 add('record-exec-surface-only-in-work-differs', trustedSrc, [{ op: 'record', pairs: [['sessions/a-1', 'src']] }], { ...srcGit, files: { 'sessions/a-1/.mcp.json': '{}' } });
 add('record-exec-surface-symlink-differs', trustedSrc, [{ op: 'record', pairs: [['sessions/a-1', 'src']] }], { ...srcGit, files: { 'src/target.json': '{}' }, links: { 'sessions/a-1/.mcp.json': '<BASE>/src/target.json' } });
+add('record-exec-surface-dir-is-symlink-differs', trustedSrc, [{ op: 'record', pairs: [['sessions/a-1', 'src']] }], { ...srcGit, files: { 'src/.claude/settings.json': '{}' }, links: { 'sessions/a-1/.claude': '<BASE>/src/.claude' } });
+add('record-exec-surface-source-is-directory-differs', trustedSrc, [{ op: 'record', pairs: [['sessions/a-1', 'src']] }], { ...srcGit, dirs: [...(srcGit.dirs ?? []), 'src/.mcp.json'], files: { 'sessions/a-1/.mcp.json': '{}' } });
 add('record-folder-outside-root-fails-with-notice', trustedSrc, [{ op: 'record', pairs: [['src', 'src']] }], srcGit);
 add('record-first-pair-written-second-fails', fmt({ projects: { '<BASE>/src': { hasTrustDialogAccepted: true }, '<BASE>/elsewhere': { hasTrustDialogAccepted: true } } }, 2, { trailing: true }), [{ op: 'record', pairs: [['sessions/a-1', 'src'], ['elsewhere', 'elsewhere']] }], { ...srcGit, dirs: [...(srcGit.dirs ?? []), 'elsewhere'] });
 add('record-already-trusted-session-folder', fmt({ projects: { '<BASE>/src': { hasTrustDialogAccepted: true }, '<BASE>/sessions/a-1': { hasTrustDialogAccepted: true } } }, 2, { trailing: true }), [{ op: 'record', pairs: [['sessions/a-1', 'src']] }], srcGit);
@@ -267,7 +269,7 @@ async function nodeRecord(root: string, configDir: string, seeded: boolean, fold
     }
     const pairs = [...new Map(folders.map(([work, original]) => [work, original] as const))];
     for (const [, original] of pairs) {
-      const source = await sourceFolderTrusted(original, { configDir });
+      const source = await sourceFolderTrusted(original, { configDir, sessionsRoot: sessionsRoot() });
       if (source.trusted) continue;
       session.folderTrust = { recorded: false, reason: source.reason };
       if (!source.missing && !source.notTrusted) {
@@ -357,7 +359,7 @@ for (const testCase of cases) {
       const r = await untrustSessionFolders(abs(step.folder), { sessionsRoot: sessions, configDir });
       steps.push({ op: 'untrust', ...(r.ok ? { ok: true, changed: r.changed } : { ok: false, reason: head(unsub(r.reason)), missing: r.missing === true }), ...snapshot() });
     } else if (step.op === 'source') {
-      const r = await sourceFolderTrusted(abs(step.path), { configDir });
+      const r = await sourceFolderTrusted(abs(step.path), { configDir, sessionsRoot: sessions });
       steps.push({ op: 'source', ...(r.trusted ? { trusted: true } : { trusted: false, reason: head(unsub(r.reason)), missing: r.missing === true, notTrusted: r.notTrusted === true }), ...snapshot() });
     } else {
       const r = await nodeRecord(sessions, configDir, step.seeded === true, step.pairs.map(([w, s]) => [abs(w), abs(s)] as const));
@@ -368,15 +370,15 @@ for (const testCase of cases) {
   results.push({ name: testCase.name, config: configText, layout, steps: testCase.steps, expected: steps });
 }
 
-// ── Node 쪽에서 찾은 틈(비교하지 않고 적어 둔다) ────────────────────
-// 1) 설정 파일에 UTF-8이 아닌 바이트가 있어도 Node는 U+FFFD로 바꿔 읽고 그대로 다시 써서 원래 바이트를 잃는다
+// ── Node 쪽에서 찾았다가 좁힌 틈(#1539) ──────────────────────────────
+// 설정 파일에 UTF-8이 아닌 바이트가 있으면 Node도 쓰지 않고 바이트를 그대로 둔다(예전에는 U+FFFD로 바꿔 읽고 그대로 다시 써서 원래 바이트를 잃었다)
 const gapBase = path.join(world, 'gap-invalid-utf8');
 build(gapBase, withSession, null);
 const gapFile = path.join(gapBase, 'home', '.claude.json');
 writeFileSync(gapFile, Buffer.concat([Buffer.from('{"projects":{},"note":"'), Buffer.from([0xff, 0xfe]), Buffer.from('"}')]));
 const gapResult = await trustSessionFolder(path.join(gapBase, 'sessions/a-1'), { sessionsRoot: path.join(gapBase, 'sessions'), configDir: path.join(gapBase, 'home') });
 const gapAfter = readFileSync(gapFile);
-const gaps = { invalidUtf8Rewritten: { ok: gapResult.ok, bytesBefore: [0xff, 0xfe], containsOriginalBytes: gapAfter.includes(Buffer.from([0xff, 0xfe])), containsReplacementChar: gapAfter.toString('utf8').includes('�') } };
+const gaps = { invalidUtf8Refused: { ok: gapResult.ok, bytesBefore: [0xff, 0xfe], containsOriginalBytes: gapAfter.includes(Buffer.from([0xff, 0xfe])), containsReplacementChar: gapAfter.includes(Buffer.from([0xef, 0xbf, 0xbd])) } };
 
 rmSync(world, { recursive: true, force: true });
 writeFileSync(OUT, `${JSON.stringify({ cases: results, gaps }, null, 1)}\n`);

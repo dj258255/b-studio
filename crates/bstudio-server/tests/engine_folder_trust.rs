@@ -224,13 +224,14 @@ fn 벡터는_진짜_ts와_같은_파일_글자와_결과를_낸다() {
 }
 
 #[test]
-fn 벡터에_적은_node의_틈은_그대로다() {
-    // Node는 UTF-8이 아닌 바이트가 든 설정 파일을 U+FFFD로 바꿔 읽고 그대로 다시 써서 원래 바이트를 잃는다(Rust는 모른다고 답하고 쓰지 않는다: `utf8이_아닌_설정_파일은_모른다`)
+fn utf8이_아닌_설정_파일은_node도_쓰지_않고_바이트를_그대로_둔다() {
+    // Node도 UTF-8이 아닌 바이트가 든 설정 파일을 쓰지 않는다(#1539). 예전에는 U+FFFD로 바꿔 읽고 그대로 다시 써서 원래 바이트를 잃었다.
+    // Rust는 모른다고 답하고 쓰지 않는다: `utf8이_아닌_설정_파일은_모른다고_답하고_바이트를_그대로_둔다`
     let vectors: Value = serde_json::from_str(VECTORS).unwrap();
-    let gap = &vectors["gaps"]["invalidUtf8Rewritten"];
-    assert_eq!(gap["ok"], true);
-    assert_eq!(gap["containsOriginalBytes"], false);
-    assert_eq!(gap["containsReplacementChar"], true);
+    let gap = &vectors["gaps"]["invalidUtf8Refused"];
+    assert_eq!(gap["ok"], false);
+    assert_eq!(gap["containsOriginalBytes"], true);
+    assert_eq!(gap["containsReplacementChar"], false);
 }
 
 // ── 설정 위치 ───────────────────────────────────────────────────────
