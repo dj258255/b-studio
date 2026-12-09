@@ -267,6 +267,31 @@ async fn http_주소가_아니거나_호스트가_없거나_사용자_정보가_
     }
 }
 
+/// 한 `check()`가 기억하는 발급·승인 주소에는 상한이 있다(넘으면 값이 아니라 fatal). 같은 주소를 다시 받는 것은 세지 않는다
+#[tokio::test]
+async fn 발급과_승인_주소는_상한을_넘으면_fatal이다() {
+    let w = world(&format!("[{BUY}]")).await;
+    let run = w.host.hook_run();
+    for port in 1..=1024 {
+        *lock(&w.fx.endpoint) = Ok(format!("http://127.0.0.1:{port}"));
+        assert!(is_ok(&ask(&run, r#"{"op":"declaredEndpoint","service":"api"}"#).await), "{port}");
+    }
+    // 이미 발급한 주소는 다시 받아도 세지 않는다
+    *lock(&w.fx.endpoint) = Ok("http://127.0.0.1:1".to_owned());
+    assert!(is_ok(&ask(&run, r#"{"op":"declaredEndpoint","service":"api"}"#).await));
+    *lock(&w.fx.endpoint) = Ok("http://127.0.0.1:1025".to_owned());
+    assert!(is_fatal(&ask(&run, r#"{"op":"declaredEndpoint","service":"api"}"#).await));
+
+    let run = w.host.hook_run();
+    *lock(&w.fx.endpoint) = Ok("http://127.0.0.1:1".to_owned());
+    assert!(is_ok(&ask(&run, r#"{"op":"declaredEndpoint","service":"api"}"#).await));
+    for n in 0..1024 {
+        assert!(is_ok(&ask(&run, &format!(r#"{{"op":"declaredResolveUrl","base":"http://127.0.0.1:1","path":"/p{n}"}}"#)).await), "{n}");
+    }
+    assert!(is_ok(&ask(&run, r#"{"op":"declaredResolveUrl","base":"http://127.0.0.1:1","path":"/p0"}"#).await));
+    assert!(is_fatal(&ask(&run, r#"{"op":"declaredResolveUrl","base":"http://127.0.0.1:1","path":"/p1024"}"#).await));
+}
+
 #[tokio::test]
 async fn 주소_풀기도_세_신호가_먹힌다() {
     let cancels: [fn(&GateSignals); 3] = [|s| s.session_stop.cancel(), |s| s.run_cancel.cancel(), |s| s.turn_deadline.cancel()];
