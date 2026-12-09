@@ -283,6 +283,8 @@ export interface DeskLimits {
   weekly?: DeskLimitWindow;
   /** 같은 계정으로 지금 동시에 도는 세션 수. 5시간 창이 문턱을 넘었고 둘 이상일 때만 있다(알림만, #1579) */
   concurrent?: number;
+  /** concurrent가 있을 때 알리는 창(가장 찬 창). 없으면 5시간 */
+  concurrentWindow?: 'five_hour' | 'weekly';
 }
 
 /** 계정의 한도 상태: ok 여유, warn 주의, exhausted 다 씀, idle 쉬는 중, unknown 모름(읽지 못함·꺼 둠), unsupported 해당 없음 */

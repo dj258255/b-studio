@@ -432,7 +432,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
       gateDetail: { state: gateOf(item), checkpoints: item.gate?.checkpoints ?? 0 },
       ...(item.gateRepeat ? { gateRepeat: { count: item.gateRepeat.count, checks: clean(item.gateRepeat.checks) } } : {}),
       ...(item.changeSize ? { changeSize: { files: item.changeSize.files, lines: item.changeSize.lines, ...(item.changeSize.top ? { top: clean(item.changeSize.top) } : {}) } } : {}),
-      ...(concurrent ? { concurrentUsage: { account: concurrent.accountId, running: concurrent.running.length, usedPercent: concurrent.usedPercent, ...(concurrent.resetsAt ? { resetsAt: concurrent.resetsAt } : {}) } } : {}),
+      ...(concurrent ? { concurrentUsage: { account: concurrent.accountId, running: concurrent.running.length, usedPercent: concurrent.usedPercent, ...(concurrent.resetsAt ? { resetsAt: concurrent.resetsAt } : {}), ...(concurrent.window === 'weekly' ? { window: concurrent.window } : {}) } } : {}),
       checkpoints: checkpoints === undefined ? { unknown: 'error' in detail ? detail.error : true } : checkpoints.map((entry) => ({ sha: entry.sha, shortSha: entry.shortSha, message: clean(entry.message), createdAt: entry.createdAt, files: entry.files, ...(entry.verify ? { verify: entry.verify } : {}), ...(entry.incomplete ? { incomplete: clean(entry.incomplete) } : {}) })),
       changedFiles: changed === undefined ? { unknown: 'error' in live ? live.error : true } : changed.map((entry) => ({ file: entry.file, change: entry.change, added: entry.added, removed: entry.removed })),
       ...(item.tokens ? { tokens: item.tokens } : {}),
@@ -457,7 +457,7 @@ export async function status(ctx: Ctx, ref: string): Promise<number> {
     if (changed.length > 30) ctx.out(`  … 외 ${changed.length - 30}개`);
   }
   if (item.tokens) ctx.out(`토큰   입력 ${item.tokens.inputTokens} · 출력 ${item.tokens.outputTokens} · 캐시 읽기 ${item.tokens.cacheReadTokens}${item.costUsd === undefined ? '' : ` · $${item.costUsd.toFixed(2)}`}`);
-  if (concurrent) ctx.out(`사용량 알림: ${concurrentUsageText({ running: concurrent.running.length, usedPercent: concurrent.usedPercent })}`);
+  if (concurrent) ctx.out(`사용량 알림: ${concurrentUsageText({ running: concurrent.running.length, usedPercent: concurrent.usedPercent, window: concurrent.window })}`);
   ctx.out(needs.length === 0 ? '확인 필요 없음' : `확인 필요 ${needs.length}건`);
   for (const line of needs) ctx.out(`  - ${line}`);
   for (const unknown of item.mergePreview?.unknown ?? []) ctx.out(`병합 확인 못 함: 세션 ${clean(unknown.peerLabel) || unknown.peer}(${clean(unknown.reason)}) — 충돌 없음이 아닙니다`);
@@ -510,7 +510,7 @@ export interface SessionEventLine {
   changeSize?: { files: number; lines: number; top?: string };
   /** concurrent_usage 이벤트의 계정(세션 하나의 일이 아니라 session은 '-'이다)과 그 내용(#1579). 문턱을 넘을 때 한 줄이다 */
   account?: string;
-  concurrent?: { running: number; usedPercent: number; resetsAt?: string };
+  concurrent?: { running: number; usedPercent: number; resetsAt?: string; window?: 'five_hour' | 'weekly' };
   /** merge 이벤트: 지금 합치면 충돌하는 상대 세션과, 확인하지 못한 상대 세션. 둘 다 비면 풀렸다 */
   conflicts?: string[];
   unknown?: string[];
@@ -562,7 +562,7 @@ export function concurrentEvents(previous: ReadonlySet<string>, notices: Readonl
     if (wanted !== undefined && notice.accountId !== wanted) continue;
     next.add(notice.accountId);
     if (previous.has(notice.accountId)) continue;
-    events.push({ at: now, type: 'concurrent_usage', session: '-', account: notice.accountId, concurrent: { running: notice.running.length, usedPercent: notice.usedPercent, ...(notice.resetsAt ? { resetsAt: notice.resetsAt } : {}) } });
+    events.push({ at: now, type: 'concurrent_usage', session: '-', account: notice.accountId, concurrent: { running: notice.running.length, usedPercent: notice.usedPercent, ...(notice.resetsAt ? { resetsAt: notice.resetsAt } : {}), ...(notice.window === 'weekly' ? { window: notice.window } : {}) } });
   }
   return { events, next };
 }
