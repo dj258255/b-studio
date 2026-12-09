@@ -283,7 +283,7 @@ export function canCreatePullRequest(remote: RemoteLocation, env: Env = process.
   return native.repoCanCreatePullRequest(remote.kind, token, envToken);
 }
 
-const MANAGED_BODY_NO_ROOM = 'PR 본문이 길이 한도에 가까워 b-studio 영역을 넣지 못했습니다. PR 설명에서 직접 쓴 글을 줄인 뒤 다시 올리세요';
+const MANAGED_BODY_NO_ROOM = 'PR 본문이 길이 한도에 가까워 jangseung 영역을 넣지 못했습니다. PR 설명에서 직접 쓴 글을 줄인 뒤 다시 올리세요';
 
 /** 이미 같은 브랜치로 열린 PR이 있으면 새로 만들지 않고 그 주소를 돌려준다 */
 export async function createPullRequest(

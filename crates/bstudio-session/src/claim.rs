@@ -194,9 +194,9 @@ fn fail(message: &str) -> Fail {
     Fail { status: 409, message: message.to_owned() }
 }
 
-const TERMINAL_EXPORTING: &str = "[b-studio] 원격 저장소에 올리는 중입니다. 끝난 뒤 다시 보내세요.";
-const TERMINAL_BUSY: &str = "[b-studio] 앞선 요청을 처리하는 중입니다(대화 창에서 보낸 요청이거나 검증 결과를 저장하는 중). 끝난 뒤 다시 보내세요.";
-const TERMINAL_STOPPED: &str = "[b-studio] 중지하는 중이거나 중지된 세션이라 요청을 받지 않습니다.";
+const TERMINAL_EXPORTING: &str = "[jangseung] 원격 저장소에 올리는 중입니다. 끝난 뒤 다시 보내세요.";
+const TERMINAL_BUSY: &str = "[jangseung] 앞선 요청을 처리하는 중입니다(대화 창에서 보낸 요청이거나 검증 결과를 저장하는 중). 끝난 뒤 다시 보내세요.";
+const TERMINAL_STOPPED: &str = "[jangseung] 중지하는 중이거나 중지된 세션이라 요청을 받지 않습니다.";
 const DELETE_BUSY: &str = "실행 중인 세션은 지울 수 없습니다. 먼저 샌드박스를 중지한 뒤 지우세요";
 
 impl SessionState {

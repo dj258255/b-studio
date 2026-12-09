@@ -23,19 +23,19 @@ const LABELS: Record<ModClockCli, { timeoutEnv: string; subject: string; loaded:
   commandcode: {
     timeoutEnv: 'B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS',
     subject: 'Command Code가',
-    loaded: 'b-studio의 mod가 불러와졌다는',
+    loaded: 'jangseung의 mod가 불러와졌다는',
     failure: '설정이 mod를 껐거나 mod를 읽지 못해',
   },
   opencode: {
     timeoutEnv: 'B_STUDIO_OPENCODE_MOD_TIMEOUT_MS',
     subject: 'OpenCode가',
-    loaded: 'b-studio의 플러그인이 불러와졌다는',
+    loaded: 'jangseung의 플러그인이 불러와졌다는',
     failure: '설정이 플러그인을 껐거나 플러그인을 읽지 못하거나 다른 플러그인이 있어',
   },
   gemini: {
     timeoutEnv: 'B_STUDIO_GEMINI_MOD_TIMEOUT_MS',
     subject: 'Gemini가',
-    loaded: 'b-studio의 훅이 불러와졌다는',
+    loaded: 'jangseung의 훅이 불러와졌다는',
     failure: '믿지 않는 폴더라서 설정의 훅이 하나도 등록되지 않았거나 설정이 훅을 껐거나 훅 명령이 실행되지 못해',
   },
 };

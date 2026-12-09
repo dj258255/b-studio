@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GATE_REPEAT_THRESHOLD, gateRepeatNotice, gateRepeatView, stepGateRepeat, type GateRepeatState } from './session-gate-repeat';
 
-const HEAD = '[b-studio 검증 게이트] 변경 사항이 검증을 통과하지 못했습니다. 아래 결과를 보고 고친 뒤 턴을 끝내세요.';
+const HEAD = '[jangseung 검증 게이트] 변경 사항이 검증을 통과하지 못했습니다. 아래 결과를 보고 고친 뒤 턴을 끝내세요.';
 const failure = (detail: string, name = 'unit', attempts = 1): string => `${HEAD}\n\n워크플로 검사 실패:\n- [test] ${name} (시도 ${attempts}회)\n${detail}`;
 
 /** 여러 번 이어서 넣어 마지막 상태와 알림 횟수를 본다 */
@@ -46,7 +46,7 @@ describe('게이트 실패의 되풀이 판정', () => {
 
   it('지문을 만들 수 없는 글은 세지도 지우지도 않는다', () => {
     const a = failure('Error: one');
-    const other = '[b-studio 검증 게이트] 검증하는 동안 바뀐 파일이 있어 통과로 인정하지 않았습니다.\n- a.ts';
+    const other = '[jangseung 검증 게이트] 검증하는 동안 바뀐 파일이 있어 통과로 인정하지 않았습니다.\n- a.ts';
     expect(run([other, other, other]).notices).toBe(0);
     expect(run([other, other, other]).state).toBeUndefined();
     // 사이에 낀 지문 없는 글은 연속을 끊지 않는다

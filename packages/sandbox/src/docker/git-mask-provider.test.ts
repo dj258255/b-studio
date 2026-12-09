@@ -176,7 +176,7 @@ describe('서비스 컨테이너의 .git 보호', () => {
     await sandbox.setServiceRunning!('api', true);
     const override = await overrideAtUp();
     expect(override).toContain('target: /workspace/.git');
-    expect(override).not.toContain('b-studio\n');
+    expect(override).not.toContain('jangseung\n');
     expect(override).not.toContain('b-studio-empty');
     await expect(stat(path.join(root, '.git', 'b-studio'))).rejects.toThrow();
   });

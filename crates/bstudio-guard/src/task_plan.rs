@@ -34,7 +34,7 @@ pub fn read_plan_limit(raw: Option<&str>, name: &str, fallback: u32, cap: u32) -
     }
     let parsed = js::to_number(value);
     if !(parsed.is_finite() && parsed.fract() == 0.0 && parsed >= 1.0 && parsed <= f64::from(cap)) {
-        let warning = format!("[b-studio] {name}={value}을(를) 쓸 수 없습니다. 1~{cap} 사이 정수여야 합니다. 기본값 {fallback}으로 진행합니다");
+        let warning = format!("[jangseung] {name}={value}을(를) 쓸 수 없습니다. 1~{cap} 사이 정수여야 합니다. 기본값 {fallback}으로 진행합니다");
         return (fallback, Some(warning));
     }
     (parsed as u32, None)
@@ -233,7 +233,7 @@ mod tests {
         for bad in ["9", "0", "-1", "2.5", "abc", "NaN", "Infinity", "1_0", "５"] {
             let (value, warning) = read_plan_limit(Some(bad), "N", 3, 8);
             assert_eq!(value, 3, "{bad}");
-            assert_eq!(warning.unwrap(), format!("[b-studio] N={bad}을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다"));
+            assert_eq!(warning.unwrap(), format!("[jangseung] N={bad}을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다"));
         }
     }
 

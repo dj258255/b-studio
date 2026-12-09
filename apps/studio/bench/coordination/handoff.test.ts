@@ -353,7 +353,7 @@ describe('세션 기록에서 세기', () => {
 });
 
 describe('기록으로 셀 수 있는 백엔드', () => {
-  it('b-studio 도구만 쓰는 api·claude-code 레인만 믿는다', () => {
+  it('jangseung 도구만 쓰는 api·claude-code 레인만 믿는다', () => {
     expect(handoffEventsTrusted(['claude-code'])).toBe(true);
     expect(handoffEventsTrusted(['api', 'claude-code'])).toBe(true);
     expect(handoffEventsTrusted(['claude-code', 'commandcode'])).toBe(false);

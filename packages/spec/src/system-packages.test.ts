@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { applySystemPackages, detectPackageFamily, SystemPackageError } from './system-packages';
 import { ManagedServiceSchema } from './schema';
 
-const NODE_DOCKERFILE = ['# b-studio가 만든 개발용 이미지', 'FROM node:22-bookworm-slim', '', 'WORKDIR /workspace', '', 'EXPOSE 3000', 'CMD ["sh", "-c", "pnpm install && exec pnpm dev"]', ''].join('\n');
+const NODE_DOCKERFILE = ['# jangseung이 만든 개발용 이미지', 'FROM node:22-bookworm-slim', '', 'WORKDIR /workspace', '', 'EXPOSE 3000', 'CMD ["sh", "-c", "pnpm install && exec pnpm dev"]', ''].join('\n');
 
-const SPRING_DOCKERFILE = ['# b-studio가 만든 개발용 이미지', 'FROM eclipse-temurin:21-jdk', '', 'WORKDIR /workspace', 'ENV GRADLE_USER_HOME=/gradle-home', '', 'EXPOSE 8080', 'CMD ["./gradlew", "bootRun", "--no-daemon", "--console=plain"]', ''].join('\n');
+const SPRING_DOCKERFILE = ['# jangseung이 만든 개발용 이미지', 'FROM eclipse-temurin:21-jdk', '', 'WORKDIR /workspace', 'ENV GRADLE_USER_HOME=/gradle-home', '', 'EXPOSE 8080', 'CMD ["./gradlew", "bootRun", "--no-daemon", "--console=plain"]', ''].join('\n');
 
 describe('detectPackageFamily', () => {
   it('Debian·Ubuntu 계열로 보는 이미지는 apt다', () => {

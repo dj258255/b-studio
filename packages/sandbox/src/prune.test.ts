@@ -95,7 +95,7 @@ function leftoversFixture() {
 }
 
 describe('남은 샌드박스 자원 정리', () => {
-  it('b-studio가 만든 idle 샌드박스의 컨테이너·이미지·볼륨·네트워크를 찾아 지운다', async () => {
+  it('jangseung이 만든 idle 샌드박스의 컨테이너·이미지·볼륨·네트워크를 찾아 지운다', async () => {
     const { bin, calls } = await fakeDocker(leftoversFixture());
     const result = await pruneSandboxLeftovers({ dockerBin: bin });
 

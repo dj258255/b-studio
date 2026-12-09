@@ -16,7 +16,7 @@
       "bundleIdentifier": "dev.bstudio.phone",
       "infoPlist": {
         "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": true },
-        "NSLocalNetworkUsageDescription": "같은 와이파이의 내 컴퓨터(b-studio)에 연결합니다."
+        "NSLocalNetworkUsageDescription": "같은 와이파이의 내 컴퓨터(jangseung)에 연결합니다."
       }
     },
     "android": {

@@ -100,8 +100,8 @@ fn 안내_글의_도구_이름은_모든_모양에서_목록의_이름과_순서
         let names = engine_tool_names(&project).unwrap();
         for host in [false, true] {
             let note = terminal_gateway_note(&project, host).unwrap();
-            let line = note.lines().find(|line| line.contains("쓸 수 있는 b-studio 도구: ")).unwrap();
-            let listed = line.split("쓸 수 있는 b-studio 도구: ").nth(1).unwrap().trim_end_matches('.');
+            let line = note.lines().find(|line| line.contains("쓸 수 있는 jangseung 도구: ")).unwrap();
+            let listed = line.split("쓸 수 있는 jangseung 도구: ").nth(1).unwrap().trim_end_matches('.');
             let expected = names.iter().map(|name| format!("mcp__b-studio__{name}")).collect::<Vec<_>>().join(", ");
             assert_eq!(listed, expected, "{} host={host}", vector["name"]);
             // 목록에 없는 도구를 안내하지 않는다
@@ -172,21 +172,21 @@ fn 도구_호출은_어떤_이름이든_거절이고_거절_갈래마다_글이_
     let project = plain();
     // 목록에 있는 도구도 아직 실행하지 않는다
     for name in ["run_in_service", "restart_service", "service_logs", "service_stats", "http_request"] {
-        assert_eq!(refusal_for(&project, name), format!("[b-studio] {name}: {NOT_RUNNING_YET}"));
+        assert_eq!(refusal_for(&project, name), format!("[jangseung] {name}: {NOT_RUNNING_YET}"));
     }
     // 목록에 없는 이름(TS가 내주는 외부 API·계약 도구, 내장 도구, 빈 이름, 이상한 글자)
     for name in ["call_external_api", "get_contract", "Write", "write_file", "", "run_in_service ", "RUN_IN_SERVICE", "mcp__b-studio__run_in_service"] {
-        assert_eq!(refusal_for(&project, name), format!("[b-studio] {name}: {NOT_LISTED}"), "{name:?}");
+        assert_eq!(refusal_for(&project, name), format!("[jangseung] {name}: {NOT_LISTED}"), "{name:?}");
     }
     // 시크릿 세션은 목록에 있는 이름이면 시크릿 글이고, 목록에 없는 이름은 목록 글이다(목록 확인이 먼저: Node의 순서)
     let secret = js_json::parse(r#"{"managed":[["app",{"port":3000}]],"composeServices":["app"],"secrets":[{"name":"K"}]}"#).unwrap();
     for name in ["run_in_service", "http_request"] {
-        assert_eq!(refusal_for(&secret, name), format!("[b-studio] {name}: {SECRET_SESSION}"));
+        assert_eq!(refusal_for(&secret, name), format!("[jangseung] {name}: {SECRET_SESSION}"));
     }
-    assert_eq!(refusal_for(&secret, "nope"), format!("[b-studio] nope: {NOT_LISTED}"));
+    assert_eq!(refusal_for(&secret, "nope"), format!("[jangseung] nope: {NOT_LISTED}"));
     // 모양을 모르면 목록을 모르는 것이다
     let unknown = js_json::parse(r#"{"managed":5,"secrets":[]}"#).unwrap();
-    assert_eq!(refusal_for(&unknown, "run_in_service"), format!("[b-studio] run_in_service: {LIST_UNKNOWN}"));
+    assert_eq!(refusal_for(&unknown, "run_in_service"), format!("[jangseung] run_in_service: {LIST_UNKNOWN}"));
 }
 
 // ───────────────────────── 관문 ─────────────────────────
@@ -330,7 +330,7 @@ async fn 서버가_목록으로_거른_뒤_목록에서_빠진_이름은_관문�
     let gateway = start_terminal_gateway(handlers.clone(), HOST_GATEWAY_HOST).await.unwrap();
     let refused = rpc(&mcp(&gateway.address, &call_request("a")).await.1);
     assert!(is_error(&refused), "{refused}");
-    assert_eq!(content_of(&refused), format!("[b-studio] a: {TOOL_UNLISTED}"));
+    assert_eq!(content_of(&refused), format!("[jangseung] a: {TOOL_UNLISTED}"));
     assert!(handlers.ran.lock().unwrap().is_empty(), "목록에서 빠진 이름이 처리기에 닿았다");
     gateway.close().await;
 }
@@ -344,7 +344,7 @@ async fn 호출_직전의_목록_확인이_실패하면_처리기에_닿지_않�
     let gateway = start_terminal_gateway(handlers.clone(), HOST_GATEWAY_HOST).await.unwrap();
     let refused = rpc(&mcp(&gateway.address, &call_request("a")).await.1);
     assert!(is_error(&refused), "{refused}");
-    assert_eq!(content_of(&refused), format!("[b-studio] a: {TOOL_FAILED}"));
+    assert_eq!(content_of(&refused), format!("[jangseung] a: {TOOL_FAILED}"));
     assert!(handlers.ran.lock().unwrap().is_empty(), "목록 확인이 실패했는데 처리기가 불렸다");
     gateway.close().await;
 }
@@ -373,7 +373,7 @@ async fn 처리가_실패하거나_패닉하면_ok_false이고_까닭의_원문�
     let gateway = start_terminal_gateway(failing, HOST_GATEWAY_HOST).await.unwrap();
     let failed = rpc(&mcp(&gateway.address, &call_request("a")).await.1);
     assert!(is_error(&failed), "{failed}");
-    assert_eq!(content_of(&failed), format!("[b-studio] a: {TOOL_FAILED}"));
+    assert_eq!(content_of(&failed), format!("[jangseung] a: {TOOL_FAILED}"));
     gateway.close().await;
     // 패닉
     let mut panicking = ToolHandlers::new(&["a"], allow);
@@ -381,7 +381,7 @@ async fn 처리가_실패하거나_패닉하면_ok_false이고_까닭의_원문�
     let gateway = start_terminal_gateway(Arc::new(panicking), HOST_GATEWAY_HOST).await.unwrap();
     let panicked = rpc(&mcp(&gateway.address, &call_request("a")).await.1);
     assert!(is_error(&panicked) && !content_of(&panicked).contains("패닉"), "{panicked}");
-    assert_eq!(content_of(&panicked), format!("[b-studio] a: {TOOL_FAILED}"));
+    assert_eq!(content_of(&panicked), format!("[jangseung] a: {TOOL_FAILED}"));
     // 처리기가 `ok: false`로 답하면 그대로 간다
     gateway.close().await;
     let refusing = Arc::new(ToolHandlers::new(&["a"], |_| Ok(ToolOutcome { ok: false, content: "거절".to_owned() })));

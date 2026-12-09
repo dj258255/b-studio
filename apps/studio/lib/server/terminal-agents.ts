@@ -388,7 +388,7 @@ export function capabilitiesOf(input: {
     : input.workspace === 'local'
       ? '프로젝트 폴더 전체'
       : '세션 작업 복사본 전체';
-  const permission = input.terminal ? 'CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트' : 'b-studio 실행 정책 + 게이트';
+  const permission = input.terminal ? 'CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트' : 'jangseung 실행 정책 + 게이트';
   return {
     backend: input.backend,
     ...(input.model ? { model: input.model } : {}),

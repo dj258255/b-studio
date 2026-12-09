@@ -305,10 +305,10 @@ fn delete_is_refused_while_anything_holds_the_session_even_when_idle() {
 fn terminal_runs_share_the_slot_and_keep_the_old_texts() {
     let state = idle();
     let export = state.begin_export().unwrap();
-    assert_eq!(state.terminal_busy().as_deref(), Some("[b-studio] 원격 저장소에 올리는 중입니다. 끝난 뒤 다시 보내세요."));
+    assert_eq!(state.terminal_busy().as_deref(), Some("[jangseung] 원격 저장소에 올리는 중입니다. 끝난 뒤 다시 보내세요."));
     state.release_export(export);
     let terminal = state.begin_terminal_run("t").unwrap();
-    assert_eq!(state.terminal_busy().as_deref(), Some("[b-studio] 앞선 요청을 처리하는 중입니다(대화 창에서 보낸 요청이거나 검증 결과를 저장하는 중). 끝난 뒤 다시 보내세요."));
+    assert_eq!(state.terminal_busy().as_deref(), Some("[jangseung] 앞선 요청을 처리하는 중입니다(대화 창에서 보낸 요청이거나 검증 결과를 저장하는 중). 끝난 뒤 다시 보내세요."));
     // 실행끼리 서로 막는다
     assert!(state.begin_terminal_run("t2").is_err());
     // 취소·진행 중 지시도 같은 자리를 본다

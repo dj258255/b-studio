@@ -31,7 +31,7 @@ export function PairScreen({ onPaired }: { onPaired: () => void }) {
   return (
     <View style={styles.root}>
       <Text style={styles.title}>내 컴퓨터와 연결</Text>
-      <Text style={styles.help}>컴퓨터의 b-studio에서 휴대폰 연결을 켜고 QR을 띄운 뒤, 같은 와이파이(또는 사설망)에서 읽으세요.</Text>
+      <Text style={styles.help}>컴퓨터의 jangseung에서 휴대폰 연결을 켜고 QR을 띄운 뒤, 같은 와이파이(또는 사설망)에서 읽으세요.</Text>
       {manual ? (
         <>
           <TextInput style={styles.input} value={text} onChangeText={setText} placeholder="QR의 글을 붙여 넣으세요" placeholderTextColor={color.dim} multiline autoCapitalize="none" autoCorrect={false} />

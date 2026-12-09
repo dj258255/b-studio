@@ -168,6 +168,6 @@ describe('목록 통로(#923)', () => {
     expect(ctx.app.state.unseenDone).toEqual(['b']);
     expect(ctx.app.state.flagged).toEqual(['b']);
     expect(ctx.app.state.items.map((entry) => entry.id)).toEqual(['b', 'a']);
-    expect(ctx.io.out.join('')).toContain('\x1b]9;b-studio: Claude · 요청 b · 끝남');
+    expect(ctx.io.out.join('')).toContain('\x1b]9;jangseung: Claude · 요청 b · 끝남');
   });
 });

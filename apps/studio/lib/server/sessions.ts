@@ -1775,14 +1775,14 @@ async function boot(session: Session, generation: number, resumed?: BootResume):
       services: [...session.serviceSelection],
       // 스냅샷 사용 여부는 로그 탭에서 서비스 로그와 함께 보여 준다
       onSnapshot: (event) =>
-        emit(session, { type: 'log', service: event.service, text: `[b-studio] ${describeSnapshotEvent(event)}`, at: new Date().toISOString() }),
+        emit(session, { type: 'log', service: event.service, text: `[jangseung] ${describeSnapshotEvent(event)}`, at: new Date().toISOString() }),
       // 트러블슈팅 #90: 알려진 일시 오류(ETXTBSY 등)로 죽어 한 번 다시 띄운 사실도 로그 탭에 남긴다 —
       // 성공·실패와 무관하게 재시도했다는 사실 자체를 조용히 넘기지 않는다
       onTransientRetry: (event) =>
         emit(session, {
           type: 'log',
           service: event.service,
-          text: `[b-studio] ${event.service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: ${event.reason}`,
+          text: `[jangseung] ${event.service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: ${event.reason}`,
           at: new Date().toISOString(),
         }),
       // 서비스가 준비된 직후 읽은 기동 중 수신/송신 바이트를 세션 기록에 남긴다(작업 분해 지표도 이 스냅샷에서 읽는다)
@@ -2084,9 +2084,9 @@ async function realignGit(session: Session, remembered: RememberedGit, { allowUn
     const count = await session.checkpoints.uncommitTo(remembered.lastCheckpoint).finally(() => pendingFilesCache.invalidate(session.snapshot.id));
     if (alignedAfterAction(remembered, await reread())) {
       if (count > 0) {
-        const text = `[b-studio] 작업 복사본에 b-studio가 만들지 않은 커밋 ${count}개가 있어 풀었습니다. b-studio가 검증한 뒤 직접 커밋합니다.`;
+        const text = `[jangseung] 작업 복사본에 jangseung이 만들지 않은 커밋 ${count}개가 있어 풀었습니다. jangseung이 검증한 뒤 직접 커밋합니다.`;
         emit(session, { type: 'notice', text, at: new Date().toISOString() });
-        (session.terminalNotes ??= []).push(`${text} 터미널에서 git commit 하지 마세요 — b-studio가 커밋합니다.`);
+        (session.terminalNotes ??= []).push(`${text} 터미널에서 git commit 하지 마세요 — jangseung이 커밋합니다.`);
       }
       return { kind: 'unwound', count };
     }
@@ -2099,7 +2099,7 @@ async function realignGit(session: Session, remembered: RememberedGit, { allowUn
   try {
     const reverted = await session.checkpoints.restoreRememberedHead(remembered).finally(() => pendingFilesCache.invalidate(session.snapshot.id));
     if (!alignedAfterAction(remembered, await reread())) {
-      return { kind: 'unrestorable', which, error: new Error('되돌린 뒤에도 HEAD·브랜치가 b-studio가 기억한 것과 다릅니다') };
+      return { kind: 'unrestorable', which, error: new Error('되돌린 뒤에도 HEAD·브랜치가 jangseung이 기억한 것과 다릅니다') };
     }
     return { kind: 'restored', which, ...reverted };
   } catch (error) {
@@ -2131,7 +2131,7 @@ async function realignGitBeforeRun(session: Session): Promise<void> {
  */
 function requireGitMemory(session: Session): RememberedGit {
   if (!session.git) {
-    throw new CheckpointError('[b-studio] 작업 복사본의 Git 상태를 기억하지 못해 확인하지 못했습니다. 작업 복사본의 git 저장소를 확인한 뒤 다시 시도하세요');
+    throw new CheckpointError('[jangseung] 작업 복사본의 Git 상태를 기억하지 못해 확인하지 못했습니다. 작업 복사본의 git 저장소를 확인한 뒤 다시 시도하세요');
   }
   return session.git;
 }
@@ -2647,7 +2647,7 @@ async function saveDatabases(session: Session, sha: string): Promise<DatabaseSta
     emit(session, {
       type: 'log',
       service: state.service,
-      text: `[b-studio] ${describeDatabaseState(state)} (체크포인트 ${sha.slice(0, 7)})`,
+      text: `[jangseung] ${describeDatabaseState(state)} (체크포인트 ${sha.slice(0, 7)})`,
       at: new Date().toISOString(),
     });
   }
@@ -3663,7 +3663,7 @@ async function runReverify(session: Session, before: { head: string; pending: st
     if (!service.ready) failed.push({ name: service.service, ...(service.error ? { detail: service.error.split('\n')[0] } : {}) });
   }
   const passedStages = [...gate.passedStages];
-  if (gate.platformFailure) return { ok: false, summary: `b-studio 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다: ${gate.platformFailure}`, passedStages, failed, platformFailure: gate.platformFailure };
+  if (gate.platformFailure) return { ok: false, summary: `jangseung 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다: ${gate.platformFailure}`, passedStages, failed, platformFailure: gate.platformFailure };
 
   // 검사가 디스크에서 본 내용이 기록할 체크포인트와 같았는지 끝에서 다시 본다. 다르면 무엇을 확인했는지 말할 수 없다
   const after = await reverifyState(session).catch(() => undefined);
@@ -5317,7 +5317,7 @@ export function gateReportNotFoundEntry(previous: StoredTestRun | undefined, run
     runner,
     run: { cases: [] },
     sha,
-    error: `게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(${runnerLabel(runner)}가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 b-studio가 찾는 자리에 남지 않습니다)`,
+    error: `게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(${runnerLabel(runner)}가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)`,
   };
 }
 
@@ -5465,7 +5465,7 @@ function relayChanges(session: Session, renamed: string[]): void {
       const relayed = await sandbox.relayChanges!(changes, { signal: session.stop.signal });
       const at = new Date().toISOString();
       for (const [service, paths] of Map.groupBy(relayed, (entry) => entry.service)) {
-        emit(session, { type: 'log', service, text: `[b-studio] 폴더에서 만들거나 지운 경로를 개발 서버에 알렸습니다: ${paths.map((entry) => entry.file).join(', ')}`, at });
+        emit(session, { type: 'log', service, text: `[jangseung] 폴더에서 만들거나 지운 경로를 개발 서버에 알렸습니다: ${paths.map((entry) => entry.file).join(', ')}`, at });
       }
     })
     .catch((error: unknown) => {
@@ -6725,10 +6725,10 @@ function terminalBudgetMessage(session: Session): string | undefined {
 /** 한도에 닿은 실행의 쓰기 도구를 거절할 사유(#B5). 한도에 닿지 않았으면 undefined */
 function terminalRunLimitDeny(session: Session, run: ActiveRun & { terminal: TerminalRunState }): string | undefined {
   if (run.terminal.limitReason === 'max_turns') {
-    return `[b-studio] 턴 상한(${maxTurnsFor(session.project) ?? 0})에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요`;
+    return `[jangseung] 턴 상한(${maxTurnsFor(session.project) ?? 0})에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요`;
   }
   if (run.terminal.limitReason === 'budget') {
-    return `[b-studio] ${limitReason(run, session.snapshot.tokenLimit)} 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요`;
+    return `[jangseung] ${limitReason(run, session.snapshot.tokenLimit)} 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요`;
   }
   return undefined;
 }
@@ -6960,7 +6960,7 @@ function terminalViolation(id: string, reason: string): void {
   // 취소나 CLI 종료로 닫히는 실행은 판정을 내지 않으므로 가져가지 않고 그다음 실행으로 넘어간다
   const route = violationRoute(session.life, terminalTicketOf(session), terminalSessionAlive(session));
   if (route === 'ignore') return;
-  const message = `[b-studio] 검증을 우회할 수 있는 일이 감지되었습니다: ${reason}`;
+  const message = `[jangseung] 검증을 우회할 수 있는 일이 감지되었습니다: ${reason}`;
   const run = route === 'close_open_run' ? openTerminalRun(session) : undefined;
   // 통과한 턴 끝이 체크포인트를 남기는 중이면(실행이 세션에서 떼어져 열린 실행이 아니다) 그 실행의 위반으로 적는다. 담아 두면 통과한 실행이 done으로 닫히고
   // 다음 실행이 엉뚱하게 실패한다. 저장이 끝난 직후 그 실행이 이 위반을 보고 실패로 닫는다(ADR-212, S1)
@@ -6976,7 +6976,7 @@ function terminalViolation(id: string, reason: string): void {
     run.terminal.violation = reason;
     // 되돌리는 동안에도 실행은 세션에 걸려 있어 다른 요청이 끼어들지 못한다. 이미 닫혔으면 abandonTerminalRun이 아무 일도 하지 않는다
     void run.terminal
-      .serial(() => abandonTerminalRun(session, run, { status: 'failed', reason: `[b-studio] 검증을 우회할 수 있는 일이 감지되어 이 요청을 실패로 닫습니다: ${reason}` }))
+      .serial(() => abandonTerminalRun(session, run, { status: 'failed', reason: `[jangseung] 검증을 우회할 수 있는 일이 감지되어 이 요청을 실패로 닫습니다: ${reason}` }))
       .catch((error: unknown) => console.error('[b-studio] 감지된 위반으로 터미널 실행을 닫지 못했습니다', error));
     return;
   }
@@ -6994,7 +6994,7 @@ function savingTerminalRun(session: Session): (ActiveRun & { terminal: TerminalR
 
 /** 위반 사유로 실행을 실패로 닫고 이번 실행의 변경을 되돌린다. 에이전트에게는 되돌린 결과를 알린다(피드백이 아니다). `kept`는 이미 남긴 체크포인트를 말하는 글(그대로 두었다) */
 async function failTerminalRunForViolation(session: Session, run: ActiveRun & { terminal: TerminalRunState }, reason: string, kept?: string): Promise<{ message: string }> {
-  const summary = await abandonTerminalRun(session, run, { status: 'failed', reason: `[b-studio] 검증을 우회할 수 있는 일이 감지되어 이 요청을 실패로 닫습니다: ${reason}${kept ? `\n\n${kept}` : ''}` });
+  const summary = await abandonTerminalRun(session, run, { status: 'failed', reason: `[jangseung] 검증을 우회할 수 있는 일이 감지되어 이 요청을 실패로 닫습니다: ${reason}${kept ? `\n\n${kept}` : ''}` });
   return { message: hookMessage(summary) };
 }
 
@@ -7032,7 +7032,7 @@ async function beginTerminalRun(
     } catch (error) {
       // 준비하지 못했다. 이 표로 점유를 풀고(그 사이 멈추기가 비웠거나 다른 점유가 잡혔으면 표가 달라 아무것도 풀지 않는다) 지금과 같은 글로 거절한다
       releaseTicket(session, ticket);
-      return { busy: `[b-studio] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: ${describe(error)}` };
+      return { busy: `[jangseung] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: ${describe(error)}` };
     }
     // 정체 감시 주기를 실행을 열기 전에 읽는다(#B5). 값이 잘못됐으면(오타) 실행을 반쯤 열기 전에 던진다
     const stallMs = terminalStallMs();
@@ -7069,7 +7069,7 @@ async function beginTerminalRun(
     // 기다림(한 번 더 검사)은 점유를 다시 확인하기 앞에 둔다. 아래에서 열린 실행에 붙이기까지는 기다림이 없다
     const live = await liveWatchViolation(session.snapshot.id);
     // 지문을 기다리는 사이 세션이 멈췄으면(멈추기가 점유를 비웠다) 열지 않는다
-    if (!session.life.claims.holds(ticket)) return { busy: '[b-studio] 세션이 중지되어 요청을 시작하지 않았습니다.' };
+    if (!session.life.claims.holds(ticket)) return { busy: '[jangseung] 세션이 중지되어 요청을 시작하지 않았습니다.' };
     const run: ActiveRun & { terminal: TerminalRunState } = {
       id,
       ticket,
@@ -7084,7 +7084,7 @@ async function beginTerminalRun(
     if (live !== undefined) {
       // 닫는 것은 턴 끝이다(`fail_violation`): 도구를 쓰기 전에 닫으면 이어지는 도구 호출이 실행을 또 열어 같은 일을 되풀이한다
       terminal.violation = live;
-      emit(session, { type: 'agent', runId: run.id, event: { type: 'warning', message: `[b-studio] 검증을 우회할 수 있는 일이 계속되고 있습니다: ${live}` } });
+      emit(session, { type: 'agent', runId: run.id, event: { type: 'warning', message: `[jangseung] 검증을 우회할 수 있는 일이 계속되고 있습니다: ${live}` } });
     }
     // 실행이 열렸다. 켜 둔 허용은 이 실행이 가져갔다(다음 요청 하나)
     if (allowCheckChanges) session.snapshot.allowCheckChangesNext = undefined;
@@ -7296,12 +7296,12 @@ export function runFinishedEvent(
 
 /** 되돌린 실행의 변경을 다음 요청의 에이전트에게 알리는 글(`terminalNotes`에 쌓는다) */
 export function revertedTerminalNote(request: string, reverted: readonly string[]): string {
-  return `[b-studio] 앞 요청("${clipText(request, 200)}")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 ${reverted.length}개: ${reverted.slice(0, 20).join(', ')}${reverted.length > 20 ? ' 외' : ''}. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다.`;
+  return `[jangseung] 앞 요청("${clipText(request, 200)}")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 ${reverted.length}개: ${reverted.slice(0, 20).join(', ')}${reverted.length > 20 ? ' 외' : ''}. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다.`;
 }
 
 /** 샌드박스·도커 쪽 문제로 검증하지 못했을 때 알리는 글 */
 export function platformNoticeText(platformFailure: string | undefined): string {
-  return `b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: ${platformFailure}`;
+  return `jangseung 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: ${platformFailure}`;
 }
 
 /**
@@ -7573,15 +7573,15 @@ async function terminalToolStarting(id: string, input: HookInput): Promise<{ den
 async function terminalCommandCodeDeny(session: Session, tool: string, toolInput: unknown): Promise<string | undefined> {
   if (terminalCliKind(session) !== 'commandcode') return undefined;
   if (tool.trim().toLowerCase() === 'run_command') {
-    return '[b-studio] run_command(슬래시 명령 실행)는 이 세션에서 쓰지 않습니다. /reload 같은 명령이 b-studio의 훅을 다시 불러오다 빼먹게 할 수 있어 막았습니다. 필요한 명령은 사용자가 터미널에 직접 입력합니다.';
+    return '[jangseung] run_command(슬래시 명령 실행)는 이 세션에서 쓰지 않습니다. /reload 같은 명령이 jangseung의 훅을 다시 불러오다 빼먹게 할 수 있어 막았습니다. 필요한 명령은 사용자가 터미널에 직접 입력합니다.';
   }
   const files = terminalToolFilePaths('commandcode', tool, toolInput);
   if (files === null) {
-    return tool === 'write_file' || tool === 'edit_file' ? `[b-studio] ${tool}이(가) 바꾸는 파일을 알 수 없어 Command Code의 설정(.commandcode)을 건드리지 않는다고 확인하지 못했습니다. 쓰지 않았습니다.` : undefined;
+    return tool === 'write_file' || tool === 'edit_file' ? `[jangseung] ${tool}이(가) 바꾸는 파일을 알 수 없어 Command Code의 설정(.commandcode)을 건드리지 않는다고 확인하지 못했습니다. 쓰지 않았습니다.` : undefined;
   }
   for (const file of files) {
     if (await commandCodeConfigPathBlocked({ cwd: session.snapshot.workDir, home: process.env.HOME ?? process.env.USERPROFILE, file })) {
-      return `[b-studio] ${file}은(는) Command Code의 설정·mod 자리(.commandcode)라 쓰지 않았습니다. 설정이 b-studio의 훅을 끌 수 있어 에이전트는 이 자리를 바꾸지 않습니다.`;
+      return `[jangseung] ${file}은(는) Command Code의 설정·mod 자리(.commandcode)라 쓰지 않았습니다. 설정이 jangseung의 훅을 끌 수 있어 에이전트는 이 자리를 바꾸지 않습니다.`;
     }
   }
   return undefined;
@@ -7601,11 +7601,11 @@ async function terminalOpenCodeDeny(session: Session, tool: string, toolInput: u
   if (terminalCliKind(session) !== 'opencode') return undefined;
   const files = terminalToolFilePaths('opencode', tool, toolInput);
   if (files === null) {
-    return OPENCODE_CONFIG_GUARDED_TOOLS.has(tool) ? `[b-studio] ${tool}이(가) 바꾸는 파일을 알 수 없어 OpenCode의 설정(.opencode·opencode.json)을 건드리지 않는다고 확인하지 못했습니다. 쓰지 않았습니다.` : undefined;
+    return OPENCODE_CONFIG_GUARDED_TOOLS.has(tool) ? `[jangseung] ${tool}이(가) 바꾸는 파일을 알 수 없어 OpenCode의 설정(.opencode·opencode.json)을 건드리지 않는다고 확인하지 못했습니다. 쓰지 않았습니다.` : undefined;
   }
   for (const file of files) {
     if (await openCodeConfigPathBlocked({ cwd: session.snapshot.workDir, home: process.env.HOME ?? process.env.USERPROFILE, xdgConfigHome: process.env.XDG_CONFIG_HOME, file })) {
-      return `[b-studio] ${file}은(는) OpenCode의 설정·플러그인 자리라 쓰지 않았습니다. 설정이 다른 플러그인을 붙여 b-studio의 훅을 비켜 갈 수 있어 에이전트는 이 자리를 바꾸지 않습니다.`;
+      return `[jangseung] ${file}은(는) OpenCode의 설정·플러그인 자리라 쓰지 않았습니다. 설정이 다른 플러그인을 붙여 jangseung의 훅을 비켜 갈 수 있어 에이전트는 이 자리를 바꾸지 않습니다.`;
     }
   }
   return undefined;
@@ -7623,11 +7623,11 @@ async function terminalGeminiDeny(session: Session, tool: string, toolInput: unk
   if (terminalCliKind(session) !== 'gemini') return undefined;
   const files = terminalToolFilePaths('gemini', tool, toolInput);
   if (files === null) {
-    return tool === 'write_file' || tool === 'replace' ? `[b-studio] ${tool}이(가) 바꾸는 파일을 알 수 없어 Gemini의 설정(.gemini)을 건드리지 않는다고 확인하지 못했습니다. 쓰지 않았습니다. file_path만 쓰고 앞에 @를 붙이지 마세요.` : undefined;
+    return tool === 'write_file' || tool === 'replace' ? `[jangseung] ${tool}이(가) 바꾸는 파일을 알 수 없어 Gemini의 설정(.gemini)을 건드리지 않는다고 확인하지 못했습니다. 쓰지 않았습니다. file_path만 쓰고 앞에 @를 붙이지 마세요.` : undefined;
   }
   for (const file of files) {
     if (await geminiConfigPathBlocked({ cwd: session.snapshot.workDir, home: process.env.HOME ?? process.env.USERPROFILE, file })) {
-      return `[b-studio] ${file}은(는) Gemini의 설정 자리(.gemini)라 쓰지 않았습니다. 설정이 b-studio의 훅을 끄거나 다른 훅을 더할 수 있어 에이전트는 이 자리를 바꾸지 않습니다.`;
+      return `[jangseung] ${file}은(는) Gemini의 설정 자리(.gemini)라 쓰지 않았습니다. 설정이 jangseung의 훅을 끄거나 다른 훅을 더할 수 있어 에이전트는 이 자리를 바꾸지 않습니다.`;
     }
   }
   if (tool === 'replace' && files.length === 1) {
@@ -7638,7 +7638,7 @@ async function terminalGeminiDeny(session: Session, tool: string, toolInput: unk
         () => true,
         () => false,
       );
-      if (!exists) return `[b-studio] ${file}은(는) 작업 폴더에 그 이름의 파일이 없습니다. Gemini가 같은 이름으로 끝나는 다른 파일을 대신 고칠 수 있어 쓰지 않았습니다. 파일의 정확한 경로를 쓰세요.`;
+      if (!exists) return `[jangseung] ${file}은(는) 작업 폴더에 그 이름의 파일이 없습니다. Gemini가 같은 이름으로 끝나는 다른 파일을 대신 고칠 수 있어 쓰지 않았습니다. 파일의 정확한 경로를 쓰세요.`;
     }
   }
   return undefined;
@@ -7651,7 +7651,7 @@ async function terminalGeminiDeny(session: Session, tool: string, toolInput: unk
  */
 async function terminalGeminiCwdDeny(session: Session, cwd: unknown): Promise<string | undefined> {
   if (terminalCliKind(session) !== 'gemini') return undefined;
-  const refusal = '[b-studio] Gemini가 세션의 작업 복사본이 아닌 폴더에서 일하고 있어 쓰지 않았습니다. 터미널을 연 폴더에서 `gemini`를 다시 띄우세요.';
+  const refusal = '[jangseung] Gemini가 세션의 작업 복사본이 아닌 폴더에서 일하고 있어 쓰지 않았습니다. 터미널을 연 폴더에서 `gemini`를 다시 띄우세요.';
   if (typeof cwd !== 'string' || cwd.trim() === '') return refusal;
   try {
     const [given, expected] = await Promise.all([realpath(cwd), realpath(session.project.root)]);
@@ -7668,7 +7668,7 @@ async function terminalGeminiCwdDeny(session: Session, cwd: unknown): Promise<st
  */
 async function terminalOpenCodeCwdDeny(session: Session, cwd: unknown): Promise<string | undefined> {
   if (terminalCliKind(session) !== 'opencode') return undefined;
-  const refusal = '[b-studio] OpenCode가 세션의 작업 복사본이 아닌 폴더에서 일하고 있어 쓰지 않았습니다. 터미널을 연 폴더에서 `opencode`를 인자 없이(프로젝트 경로·--dir 없이) 다시 띄우세요.';
+  const refusal = '[jangseung] OpenCode가 세션의 작업 복사본이 아닌 폴더에서 일하고 있어 쓰지 않았습니다. 터미널을 연 폴더에서 `opencode`를 인자 없이(프로젝트 경로·--dir 없이) 다시 띄우세요.';
   if (typeof cwd !== 'string' || cwd.trim() === '') return refusal;
   try {
     const [given, expected] = await Promise.all([realpath(cwd), realpath(session.project.root)]);
@@ -7691,13 +7691,13 @@ async function terminalScopeDeny(session: Session, tool: string, toolInput: unkn
   if (!card) return undefined;
   // 패치 하나가 여러 파일을 바꿀 수 있다. 하나라도 범위 밖이면 도구 전체를 막는다. 경로를 알 수 없으면(null) 범위 밖이다(허용 목록이라 모르는 값은 막는다)
   const files = terminalToolFilePaths(terminalCliKind(session), tool, toolInput);
-  if (files === null) return `[b-studio] 이 카드가 쓸 수 있는 경로는 ${card.writableScope.join(', ')}입니다. ${tool}이(가) 바꾸는 파일을 알 수 없어 쓰지 않았습니다.`;
+  if (files === null) return `[jangseung] 이 카드가 쓸 수 있는 경로는 ${card.writableScope.join(', ')}입니다. ${tool}이(가) 바꾸는 파일을 알 수 없어 쓰지 않았습니다.`;
   for (const path0 of files) {
     const relative = terminalRelativePath(path0, session);
     // 범위 안이어도 작업 복사본 밖을 가리키는 링크를 지나면 막는다(링크는 글자로는 안이지만 실제 파일은 밖이다)
     const confined = relative !== undefined && (await terminalPathConfined(session.snapshot.workDir, relative));
     if (relative === undefined || !isInScope(relative, card.writableScope) || !confined) {
-      return `[b-studio] 이 카드가 쓸 수 있는 경로는 ${card.writableScope.join(', ')}입니다. ${relative ?? path0}은 범위 밖이라 쓰지 않았습니다.`;
+      return `[jangseung] 이 카드가 쓸 수 있는 경로는 ${card.writableScope.join(', ')}입니다. ${relative ?? path0}은 범위 밖이라 쓰지 않았습니다.`;
     }
   }
   return undefined;
@@ -7714,7 +7714,7 @@ function terminalPreToolFacts(
 ): { facts: PreToolFacts; texts: Partial<Record<PreToolDeny, string>> } {
   const budget = terminalBudgetMessage(session);
   const texts: Partial<Record<PreToolDeny, string>> = {};
-  if (budget !== undefined) texts.budget = `[b-studio] ${budget}`;
+  if (budget !== undefined) texts.budget = `[jangseung] ${budget}`;
   if ('busy' in run) {
     texts.busy = run.busy;
     return { facts: { readTool: options.readTool, budget: budget !== undefined, gotRun: false, readOnly: false, limit: 'none', outOfScope: options.scope !== undefined, closed: false }, texts };
@@ -7803,7 +7803,7 @@ async function terminalToolDecision(id: string, input: HookInput): Promise<{ den
   // 이 판정은 실행을 열기 전이라 한도 말고는 모르는 사실이 없다(나머지는 허용 쪽 값). 거절만 최종이고 허용은 아래에서 다시 판정한다
   const budgetText = terminalBudgetMessage(session);
   const early = decidePreTool({ readTool, budget: budgetText !== undefined, gotRun: true, readOnly: false, limit: 'none', outOfScope: false, closed: false });
-  if (!early.allow) return { deny: pretoolDenyText(early.deny, budgetText !== undefined ? { budget: `[b-studio] ${budgetText}` } : {}) };
+  if (!early.allow) return { deny: pretoolDenyText(early.deny, budgetText !== undefined ? { budget: `[jangseung] ${budgetText}` } : {}) };
   const run = await terminalRunForWork(session);
   // 쓰기 훅을 센다(ADR-213, U2). 사용량 소식 없이 이어지는지 보는 값이다
   if (!('busy' in run)) run.terminal.writeHooks += 1;
@@ -7839,7 +7839,7 @@ async function terminalToolDecision(id: string, input: HookInput): Promise<{ den
     if (signal.aborted) return { deny: TERMINAL_RUN_CLOSED_DENY };
     // 변경 전 기준을 잡지 못했으면 바꾸게 두지 않는다. 두면 그 변경은 기준 없이 바뀐 것이 되어, 나중에 잡는 기준에 섞여 들어간다
     // (계약을 깨는 변경이 "원래 그랬던 것"이 된다). 켜지지 않는 원인이 프로젝트의 파일이면 사람이 터미널의 셸에서 직접 고친다
-    const deny = `[b-studio] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: ${describe(error)}\n원인을 고친 뒤 다시 시도하세요. 터미널의 셸에서 사람이 직접 고칠 수 있습니다.`;
+    const deny = `[jangseung] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: ${describe(error)}\n원인을 고친 뒤 다시 시도하세요. 터미널의 셸에서 사람이 직접 고칠 수 있습니다.`;
     emit(session, { type: 'agent', runId: run.id, event: { type: 'warning', message: deny } });
     return { deny };
   }
@@ -7856,18 +7856,18 @@ async function runTerminalTool(id: string, name: string, args: unknown): Promise
   // 계획이 붙인 게시판 도구는 샌드박스 경로(목록 검사·실행 열기·검증)로 가지 않는다. 게시판은 파일을 바꾸지 않고, 신원은 세션에 묶인 access가 정한다
   const board = session.terminalBoard;
   if (board?.specs.some((spec) => spec.name === name)) {
-    if (typeof args !== 'object' || args === null || Array.isArray(args)) return { ok: false, content: `[b-studio] ${name}: 입력이 객체가 아닙니다` };
+    if (typeof args !== 'object' || args === null || Array.isArray(args)) return { ok: false, content: `[jangseung] ${name}: 입력이 객체가 아닙니다` };
     const access = board.access();
-    if (!access) return { ok: false, content: '[b-studio] 지금 이 레인에서 도는 작업이 없어 게시판을 쓸 수 없습니다' };
+    if (!access) return { ok: false, content: '[jangseung] 지금 이 레인에서 도는 작업이 없어 게시판을 쓸 수 없습니다' };
     return runBoardMcpTool(name, args as Record<string, unknown>, access);
   }
   // 내주는 도구는 샌드박스가 있어야 도는 것뿐이다. 도구 서버가 이미 목록 밖의 이름을 받지 않지만 여기서도 본다
   // (파일 도구가 이 길로 불리면 변경 추적과 쓰기 직전의 훅을 건너뛴다)
-  if (!gatewayToolSpecs(session.project).some((spec) => spec.name === name)) return { ok: false, content: `[b-studio] ${name}: 터미널에 내주지 않는 도구입니다` };
+  if (!gatewayToolSpecs(session.project).some((spec) => spec.name === name)) return { ok: false, content: `[jangseung] ${name}: 터미널에 내주지 않는 도구입니다` };
   // 토큰 한도를 이미 넘었으면 새 실행을 열지 않고 막는다(#B5). 실행을 열기 전이라 한도 말고는 모르는 사실이 없다(나머지는 허용 쪽 값). 허용은 아래에서 다시 판정한다
   const budgetText = terminalBudgetMessage(session);
   const early = decidePreTool({ readTool: false, budget: budgetText !== undefined, gotRun: true, readOnly: false, limit: 'none', outOfScope: false, closed: false });
-  if (!early.allow) return { ok: false, content: pretoolDenyText(early.deny, budgetText !== undefined ? { budget: `[b-studio] ${budgetText}` } : {}) };
+  if (!early.allow) return { ok: false, content: pretoolDenyText(early.deny, budgetText !== undefined ? { budget: `[jangseung] ${budgetText}` } : {}) };
   const run = await terminalRunForWork(session);
   if (!('busy' in run)) {
     noteTerminalActivity(session, run);
@@ -7884,7 +7884,7 @@ async function runTerminalTool(id: string, name: string, args: unknown): Promise
     verification = await untilAborted(toolSignal, terminalVerification(session, run));
   } catch (error) {
     if (toolSignal.aborted) return { ok: false, content: TERMINAL_RUN_CLOSED_DENY };
-    return { ok: false, content: `[b-studio] 샌드박스를 쓸 수 없습니다: ${describe(error)}` };
+    return { ok: false, content: `[jangseung] 샌드박스를 쓸 수 없습니다: ${describe(error)}` };
   }
   return run.terminal.serial(async () => {
     // 줄을 서는 사이까지 기다린 뒤의 판정이 최종이다: 그 순간의 사실로 다시 읽는다. 이 실행이 닫혔거나(앞선 턴 끝이 통과·실패로 닫았다)
@@ -7995,7 +7995,7 @@ export async function applyServerChanges(
     stopTerminalStallWatch(session);
     head = session.snapshot.checkpoints[0]?.sha;
     const fail = async (reason: string): Promise<void> => {
-      await opening.terminal.serial(() => abandonTerminalRun(session, opening, { status: 'failed', reason: `[b-studio] ${reason}` }));
+      await opening.terminal.serial(() => abandonTerminalRun(session, opening, { status: 'failed', reason: `[jangseung] ${reason}` }));
     };
     try {
       // 쓰기 범위(허용 목록)를 건다. 턴 끝의 카드 범위 검사(`need_card_scope`)가 도구 밖 변경도 이 범위로 본다. 끝나면 아래 finally가 푼다
@@ -8003,13 +8003,13 @@ export async function applyServerChanges(
       await opening.terminal.serial(async () => {
         const problem = await writeServerChanges(session, opening, input);
         if (problem !== undefined) {
-          await abandonTerminalRun(session, opening, { status: 'failed', reason: `[b-studio] ${problem}` });
+          await abandonTerminalRun(session, opening, { status: 'failed', reason: `[jangseung] ${problem}` });
           return;
         }
         // 턴 끝 판정. Stop 훅과 같은 함수를 같은 줄(serial) 안에서 부른다
         const verdict = await finishTerminalTurn(session, opening, `서버가 파일 ${input.writes.length}개를 쓰고 ${input.deletes.length}개를 지웠습니다.`, Date.now());
         // 재시도를 요청했다: 되돌릴 CLI가 없다. 기다리지 않고 그 글을 사유로 실패로 닫는다
-        if (verdict.feedback !== undefined) await abandonTerminalRun(session, opening, { status: 'failed', reason: `[b-studio] 서버가 쓴 변경이 검증을 통과하지 못했습니다. 되돌려 고칠 에이전트가 없어 다시 시도하지 않고 실패로 닫습니다:\n${clipText(verdict.feedback, 4000)}` });
+        if (verdict.feedback !== undefined) await abandonTerminalRun(session, opening, { status: 'failed', reason: `[jangseung] 서버가 쓴 변경이 검증을 통과하지 못했습니다. 되돌려 고칠 에이전트가 없어 다시 시도하지 않고 실패로 닫습니다:\n${clipText(verdict.feedback, 4000)}` });
       });
     } catch (error) {
       // 판정이 던졌다. 열린 채 두지 않는다
@@ -8287,7 +8287,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
       case 'read_only_fail': {
         // 달라졌거나(훅이 우회되어 바뀐 채 끝났다) 재지 못했다(확신할 수 없다). 통과로 남기지 않고 실패로 닫고 되돌린다
         const changed = [...new Set([...(await session.checkpoints.pendingFiles()), ...(await session.checkpoints.pendingExcludedFiles())])];
-        const reason = step.unverified ? '[b-studio] 읽기만 요청인데 파일이 바뀌었는지 확인하지 못했습니다' : `[b-studio] 읽기만 요청인데 파일이 바뀌었습니다: ${changed.slice(0, 5).join(', ')}`;
+        const reason = step.unverified ? '[jangseung] 읽기만 요청인데 파일이 바뀌었는지 확인하지 못했습니다' : `[jangseung] 읽기만 요청인데 파일이 바뀌었습니다: ${changed.slice(0, 5).join(', ')}`;
         const summary = await abandonTerminalRun(session, run, { status: 'failed', reason });
         return { message: hookMessage(summary) };
       }
@@ -8296,7 +8296,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         await settleTerminalRun(session, run, { status: 'done', summary: text || '바꾼 파일 없이 끝났습니다.' });
         return {};
       case 'unknown':
-        return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[b-studio] 턴 끝의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
+        return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[jangseung] 턴 끝의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
       default:
         break;
     }
@@ -8392,12 +8392,12 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
           return await retryOrClose(
             session,
             run,
-            `[b-studio] 이 카드의 쓰기 범위(${scope.join(', ')}) 밖 파일을 바꿨습니다: ${reads.outside.slice(0, 20).join(', ')}. 되돌린 뒤 턴을 끝내세요.`,
+            `[jangseung] 이 카드의 쓰기 범위(${scope.join(', ')}) 밖 파일을 바꿨습니다: ${reads.outside.slice(0, 20).join(', ')}. 되돌린 뒤 턴을 끝내세요.`,
           );
         }
         default:
           // 1단계에서 끝났어야 하는 결정이거나 알아보지 못한 결정이다. 통과시키지 않고 닫는다
-          return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[b-studio] 턴 끝의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
+          return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[jangseung] 턴 끝의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
       }
     }
     const stage: GateStageFacts = { deadlineExceeded: false, pauseFailed: false, rejected: 'unread', gate: 'unread', moved: 'unread', doneTests: 'unread' };
@@ -8406,7 +8406,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
       // 샌드박스를 켜거나 변경 전 기준을 잡다가 상한을 넘겼다. 판정은 코어가 한다(시간 상한은 어느 칸보다 먼저 본다)
       stage.deadlineExceeded = true;
       if (decideGateStage(stage).kind === 'deadline') return closeOnDeadline();
-      return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[b-studio] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
+      return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[jangseung] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
     }
     const verification = prepared.value;
     const { tracker, gate } = verification;
@@ -8423,7 +8423,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
     const moved = (files: readonly string[]): GateOutcome =>
       unsettled(
         `검증하는 동안 파일이 계속 바뀌어 통과시키지 않았습니다: ${files.slice(0, 5).join(', ')}`,
-        ['[b-studio 검증 게이트] 검증하는 동안 바뀐 파일이 있어 통과로 인정하지 않았습니다.', ...files.slice(0, 20).map((file) => `- ${file}`), '뒤에서 파일을 바꾸는 명령이 돌고 있으면 끝낸 뒤 턴을 끝내세요.'].join('\n'),
+        ['[jangseung 검증 게이트] 검증하는 동안 바뀐 파일이 있어 통과로 인정하지 않았습니다.', ...files.slice(0, 20).map((file) => `- ${file}`), '뒤에서 파일을 바꾸는 명령이 돌고 있으면 끝낸 뒤 턴을 끝내세요.'].join('\n'),
       );
     // 게이트 단계에서 읽은 값. 판정(코어)이 돌려준 칸에 닿았을 때 읽어 `stage`에 채운다
     let checked: GateOutcome | undefined;
@@ -8508,7 +8508,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
       case 'gate':
         // 통과는 모든 확인이 끝난 뒤의 한 칸뿐이다. 게이트가 돌려보냈거나 소진했거나 알아보지 못한 결과를 냈으면 그 결과 그대로다
         if (ended.kind === 'gate' && ended.result === 'unknown') {
-          return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[b-studio] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
+          return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[jangseung] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
         }
         outcome = checked!;
         break;
@@ -8517,7 +8517,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
           case 'pause_failed':
             outcome = unsettled(
               `검증 동안 에이전트 컨테이너를 멈추지 못해 통과시키지 않았습니다: ${pauseReason}`,
-              `[b-studio 검증 게이트] 검증 동안 에이전트 컨테이너를 멈추지 못해 통과로 인정하지 않았습니다(${pauseReason}). 턴을 다시 끝내 주세요.`,
+              `[jangseung 검증 게이트] 검증 동안 에이전트 컨테이너를 멈추지 못해 통과로 인정하지 않았습니다(${pauseReason}). 턴을 다시 끝내 주세요.`,
             );
             break;
           case 'rejected':
@@ -8532,7 +8532,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         break;
       default:
         // 읽으라는 칸이 남았거나 알아보지 못한 결정이다. 통과시키지 않고 닫는다
-        return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[b-studio] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
+        return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[jangseung] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
     }
     // 게이트 뒤 판정: 취소 → 턴 상한 → 통과면 위반 → 재시도·소진. 사실은 이 줄에서 한꺼번에 읽고, 통과면 다음 줄에서 곧바로 실행을 떼어 그 사이에 기다림이 없다
     const gated = decideGateOutcome({
@@ -8553,7 +8553,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         return failTerminalRunForViolation(session, run, state.violation ?? '감지된 위반');
       case 'retry':
         if (outcome.kind === 'retry') noteGateRepeat(session, run, outcome.feedback);
-        return await retryOrClose(session, run, outcome.kind === 'retry' ? outcome.feedback : '[b-studio 검증 게이트] 검증을 통과하지 못했습니다.');
+        return await retryOrClose(session, run, outcome.kind === 'retry' ? outcome.feedback : '[jangseung 검증 게이트] 검증을 통과하지 못했습니다.');
       case 'exhaust': {
         // 턴 상한에 닿은 실행은 재시도하지 않는다(#B5, ADR-131). 게이트를 통과하지 못하면 대화 실행처럼 실패로 닫고 되돌린다
         // 게이트가 이번 턴에 직접 상한으로 닫은 결과(outcome.kind === 'exhausted')일 때만 마지막 실패 검사와 이유를 덧붙인다. 앞 시도·게이트 밖 사유의 결과를 싣지 않는다
@@ -8579,7 +8579,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         break;
       default:
         // 알아보지 못한 결과다. 열린 채 두지 않고 실패로 닫는다
-        return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[b-studio] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
+        return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[jangseung] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
     }
     // 통과: 여기부터는 취소를 받지 않는다(대화 창의 요청과 같다)
     state.gateRepeat = undefined;
@@ -8641,7 +8641,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         // 이 컴퓨터 방식은 검사 동안 멈출 컨테이너가 없었다(#850). 바꾼 파일이 없어 검사를 돌지 않은 실행에는 붙이지 않는다
         ...(pause === undefined && gate.verified ? { unguardedWrites: true as const } : {}),
       });
-      return { message: checkpointed ? `[b-studio] 검증 통과 — 체크포인트 ${saved.shortSha}` : '[b-studio] 검증 통과 — 남길 변경이 없어 체크포인트는 만들지 않았습니다' };
+      return { message: checkpointed ? `[jangseung] 검증 통과 — 체크포인트 ${saved.shortSha}` : '[jangseung] 검증 통과 — 남길 변경이 없어 체크포인트는 만들지 않았습니다' };
     }
     // 통과시킨 뒤 내용이 바뀌어(StagedMismatch) 다시 돌려보낸다. 게이트 밖 사유 한 번을 세었으니 상한은 합쳐서 본다
     const again = decideGateOutcome({
@@ -8655,7 +8655,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
       gateAttempts: gate.attempts,
       maxAttempts: TERMINAL_MAX_VERIFY_ATTEMPTS,
     });
-    if (again.kind === 'retry') return await retryOrClose(session, run, outcome.kind === 'retry' ? outcome.feedback : '[b-studio 검증 게이트] 검증을 통과하지 못했습니다.');
+    if (again.kind === 'retry') return await retryOrClose(session, run, outcome.kind === 'retry' ? outcome.feedback : '[jangseung 검증 게이트] 검증을 통과하지 못했습니다.');
     if (again.kind === 'exhaust') {
       const summary =
         unsettledSummaries.get(outcome) ??
@@ -8664,7 +8664,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
       onEvent({ type: 'failed', result });
       return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: summary, platformFailure: gate.platformFailure }));
     }
-    return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[b-studio] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
+    return closeMessage(await abandonTerminalRun(session, run, { status: 'failed', reason: '[jangseung] 검증 결과의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다' }));
   } catch (error) {
     // 예외 경로의 분류는 코어가 한다(ADR-217): 멈춤 → 남은 체크포인트 → 취소 → 시간 상한 → 플랫폼 실패 → 오류. 여기서는 사실을 읽고 돌려받은 칸을 한다.
     // 남은 체크포인트는 멈추지 않았을 때만 읽는다(멈춤이 먼저라 읽어도 쓰이지 않고, 읽기가 화면의 목록을 고친다)
@@ -8689,7 +8689,7 @@ async function finishTerminalTurn(session: Session, run: ActiveRun & { terminal:
         // 알리고 실행만 닫는다(S14). 남았는지는 Git으로 본다 — 저장이 커밋한 뒤 던지면 화면의 체크포인트 목록이 아직 낡았다
         console.error('[b-studio] 체크포인트를 남긴 뒤 단계가 실패했습니다', error);
         const summary = `검증을 통과해 체크포인트 ${landed.checkpoint!.shortSha}를 남겼지만 그 뒤 단계에서 오류가 나 실행을 실패로 닫습니다. 체크포인트와 작업 복사본은 되돌리지 않았습니다: ${describe(error)}`;
-        emit(session, { type: 'notice', text: `[b-studio] ${summary}`, at: new Date().toISOString() });
+        emit(session, { type: 'notice', text: `[jangseung] ${summary}`, at: new Date().toISOString() });
         await settleTerminalRun(session, run, { status: 'failed', summary });
         return closeMessage(summary);
       }
@@ -8748,7 +8748,7 @@ export function sessionGateRepeat(id: string): GateRepeatView | undefined {
  */
 function collectGateTestReportsInBackground(session: Session, verifiedSha: string | undefined, checks: readonly WorkflowCheck[], gateTests: readonly DeclaredGateTest[]): void {
   void collectGateTestReports(session, verifiedSha, checks, gateTests).catch((error: unknown) => {
-    emit(session, { type: 'notice', text: `[b-studio] 게이트가 남긴 시험 보고를 모으지 못해 이 체크포인트의 시험 근거가 비어 있습니다. 요구사항과 올리기 전 점검에서 재확인이 필요하다고 보일 수 있습니다: ${describe(error)}`, at: new Date().toISOString() });
+    emit(session, { type: 'notice', text: `[jangseung] 게이트가 남긴 시험 보고를 모으지 못해 이 체크포인트의 시험 근거가 비어 있습니다. 요구사항과 올리기 전 점검에서 재확인이 필요하다고 보일 수 있습니다: ${describe(error)}`, at: new Date().toISOString() });
   });
 }
 

@@ -439,7 +439,7 @@ describe('플랫폼 실패', () => {
     expect((out.traces[1]!.state as { platformFailure?: string }).platformFailure).toBeUndefined();
   });
 
-  it('부하 확인을 b-studio 쪽 문제로 재지 못하면 gate_done(false) 뒤 exhausted다', async () => {
+  it('부하 확인을 jangseung 쪽 문제로 재지 못하면 gate_done(false) 뒤 exhausted다', async () => {
     const load: WorkflowLoadCheck = { name: 'orders-p95', service: 'api', method: 'POST', path: '/api/orders', concurrent: 10, warmup: 0, expect: { p95Ms: 200 } } as WorkflowLoadCheck;
     const out = await compare(
       () => ({

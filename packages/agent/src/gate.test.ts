@@ -145,7 +145,7 @@ describe('샌드박스·도커 쪽 실패는 에이전트의 게이트 실패로
     const { gate, sandbox } = await gateWith(['platform', 'platform', 'platform']);
     const outcome = await gate.check();
     expect(outcome.kind).toBe('exhausted');
-    expect(outcome.kind === 'exhausted' ? outcome.summary : '').toContain('b-studio 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다');
+    expect(outcome.kind === 'exhausted' ? outcome.summary : '').toContain('jangseung 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다');
     expect(outcome.kind === 'exhausted' ? outcome.summary : '').toContain('가릴 빈 폴더를 준비하지 못했습니다');
     // 재시도 횟수는 그대로다(전에는 이 실패가 세 번 쌓여 "검증 게이트를 3번 통과하지 못했습니다"가 됐다)
     expect(gate.attempts).toBe(0);
@@ -3184,7 +3184,7 @@ describe('VerificationGate 부하 확인 (ADR-163)', () => {
     expect(sequence).toEqual(['test done', 'load']);
   });
 
-  it('러너를 띄우지 못한 것은 b-studio 쪽 문제로 알리고 재시도 횟수로 세지 않는다', async () => {
+  it('러너를 띄우지 못한 것은 jangseung 쪽 문제로 알리고 재시도 횟수로 세지 않는다', async () => {
     const { gate } = await loadGate(withWorkflow({ loadChecks: [load()] }), async () => {
       throw new SandboxError('부하 러너를 실행하지 못했습니다 (종료 코드 125)', 'network studio-x_b-studio-sandbox not found', { platform: true });
     });

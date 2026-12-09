@@ -138,7 +138,7 @@ const statusCases: StatusCase[] = [
   { name: 'statusLine이 객체가 아니면 건너뛴다', files: { 'project/.claude/settings.local.json': JSON.stringify({ statusLine: 'plain' }), 'account/settings.json': settings('line-account') }, account: true },
   { name: '최상위가 배열이면 건너뛴다', files: { 'project/.claude/settings.local.json': '[1,2]', 'account/settings.json': settings('line-account') }, account: true },
   { name: 'null이면 건너뛴다', files: { 'project/.claude/settings.local.json': 'null', 'account/settings.json': settings('line-account') }, account: true },
-  { name: 'b-studio 훅 스크립트를 부르는 명령은 건너뛴다', files: { 'project/.claude/settings.local.json': settings("'/usr/bin/env' -i node '/gw/b-studio-hook.mjs' statusline"), 'account/settings.json': settings('line-account') }, account: true },
+  { name: 'jangseung 훅 스크립트를 부르는 명령은 건너뛴다', files: { 'project/.claude/settings.local.json': settings("'/usr/bin/env' -i node '/gw/b-studio-hook.mjs' statusline"), 'account/settings.json': settings('line-account') }, account: true },
   { name: '명령은 앞뒤 공백을 지우지 않고 돌려준다', files: { 'account/settings.json': settings('  spaced  ') }, account: true },
   { name: '한글·줄바꿈이 든 명령', files: { 'account/settings.json': settings('echo 한글\nsecond') }, account: true },
   { name: '같은 키가 두 번이면 뒤의 것', files: { 'account/settings.json': '{"statusLine":{"command":"first"},"statusLine":{"command":"second"}}' }, account: true },

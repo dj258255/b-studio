@@ -52,8 +52,8 @@ describe('destroySandbox의 오류 우선순위(옛 try/finally)', () => {
   });
 
   it('id 꼴이 틀리면 옛 assertSandboxId와 같은 글로 던진다', async () => {
-    expect((await failureOf({ ...done({}), kind: 'invalid-id' }))?.message).toBe('b-studio가 만든 샌드박스 id가 아닙니다: studio-shop-a1b2c3');
-    expect((await failureOf(done({ images: { ...ok, kind: 'invalid-id' } })))?.message).toBe('b-studio가 만든 샌드박스 id가 아닙니다: studio-shop-a1b2c3');
+    expect((await failureOf({ ...done({}), kind: 'invalid-id' }))?.message).toBe('jangseung이 만든 샌드박스 id가 아닙니다: studio-shop-a1b2c3');
+    expect((await failureOf(done({ images: { ...ok, kind: 'invalid-id' } })))?.message).toBe('jangseung이 만든 샌드박스 id가 아닙니다: studio-shop-a1b2c3');
   });
 
   it('출력 상한을 넘은 이미지 오류는 옛 execChecked의 코드를 쓴다', async () => {

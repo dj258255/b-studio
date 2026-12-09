@@ -75,7 +75,7 @@ async function run(dir: string, event: string, input: unknown, env: Record<strin
   return { code, out: stdout ? (JSON.parse(stdout) as Record<string, unknown>) : {}, raw: stdout };
 }
 
-const DENY_MARK = '[b-studio]';
+const DENY_MARK = '[jangseung]';
 const preTool = { hook_event_name: 'BeforeTool', tool_name: 'write_file', tool_input: { file_path: 'a.txt', content: 'x' }, cwd: '/work', session_id: 'abc' };
 const isDeny = (ran: Ran): boolean => ran.out.decision === 'deny' && typeof ran.out.reason === 'string' && ran.out.reason.includes(DENY_MARK);
 
@@ -91,9 +91,9 @@ describe('Gemini 훅 명령: 쓰기 직전(BeforeTool)은 모든 실패를 막�
   });
 
   it('관문이 거절하면 Gemini의 꼴(decision: deny, reason)로 옮겨 종료 코드 0으로 낸다', async () => {
-    const gw = await gateway({ 'pre-tool': { body: { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: '[b-studio] 범위 밖입니다' } } } });
+    const gw = await gateway({ 'pre-tool': { body: { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: '[jangseung] 범위 밖입니다' } } } });
     const ran = await run(await hookDir(gw), 'pre-tool', preTool);
-    expect(ran).toMatchObject({ code: 0, out: { decision: 'deny', reason: '[b-studio] 범위 밖입니다' } });
+    expect(ran).toMatchObject({ code: 0, out: { decision: 'deny', reason: '[jangseung] 범위 밖입니다' } });
   });
 
   it('사용자에게만 보이는 알림은 systemMessage로 간다(막지 않는다)', async () => {
@@ -185,8 +185,8 @@ describe('Gemini 훅 명령: 요청 받기(BeforeAgent)', () => {
   });
 
   it('요청 막기는 decision: deny와 사유로 옮긴다', async () => {
-    const gw = await gateway({ prompt: { body: { decision: 'block', reason: '[b-studio] 막음' } } });
-    expect((await run(await hookDir(gw), 'prompt', input)).out).toEqual({ decision: 'deny', reason: '[b-studio] 막음' });
+    const gw = await gateway({ prompt: { body: { decision: 'block', reason: '[jangseung] 막음' } } });
+    expect((await run(await hookDir(gw), 'prompt', input)).out).toEqual({ decision: 'deny', reason: '[jangseung] 막음' });
   });
 
   it('닿지 못하거나 이상한 응답이거나 본문이 이상하면 요청을 보내지 않는다', async () => {
@@ -210,8 +210,8 @@ describe('Gemini 훅 명령: 턴 끝(AfterAgent)', () => {
   });
 
   it('게이트가 돌려보내면 decision: deny와 사유로 이어가게 한다', async () => {
-    const gw = await gateway({ stop: { body: { decision: 'block', reason: '[b-studio 검증 게이트] 실패' } } });
-    expect((await run(await hookDir(gw), 'stop', input)).out).toEqual({ decision: 'deny', reason: '[b-studio 검증 게이트] 실패' });
+    const gw = await gateway({ stop: { body: { decision: 'block', reason: '[jangseung 검증 게이트] 실패' } } });
+    expect((await run(await hookDir(gw), 'stop', input)).out).toEqual({ decision: 'deny', reason: '[jangseung 검증 게이트] 실패' });
   });
 
   it('관문에 닿지 못하면 한 번은 에이전트에게 알려 이어가게 하고, 이미 이어간 턴(stop_hook_active)이면 사용자에게 알리고 끝낸다', async () => {
@@ -297,7 +297,7 @@ describe('Gemini 설정 파일의 훅 명령(bash가 실행한다)', () => {
     const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
     expect(code).toBe(2);
     // Gemini는 표준 오류의 글이 있어야 거절로 읽는다(글이 비면 출력이 없는 것으로 읽혀 허용)
-    expect(stderr).toContain('[b-studio]');
+    expect(stderr).toContain('[jangseung]');
   });
 });
 

@@ -143,7 +143,7 @@ pub fn all_tool_specs(project: &JsValue) -> Result<Vec<ToolSpec>, String> {
         tool(
             "restart_service",
             true,
-            "Rebuild and restart a service, then wait until it is ready. Also works for this project's supporting (addon) services declared in its own compose file (for example a media server) — there is no readiness wait for those, since b-studio does not know their health-check contract. An addon database or a service the user turned off is refused; ask the user instead.",
+            "Rebuild and restart a service, then wait until it is ready. Also works for this project's supporting (addon) services declared in its own compose file (for example a media server) — there is no readiness wait for those, since jangseung does not know their health-check contract. An addon database or a service the user turned off is refused; ask the user instead.",
             vec![("service", service_field(SERVICE_OR_ADDON_DESCRIPTION, services))],
         ),
         tool(
@@ -177,7 +177,7 @@ pub fn all_tool_specs(project: &JsValue) -> Result<Vec<ToolSpec>, String> {
         specs.push(tool(
             "call_external_api",
             false,
-            "Call a registered internal API through the b-studio policy proxy. The same access rules, authentication, and response masking apply as when service code calls http://<api>/.",
+            "Call a registered internal API through the jangseung policy proxy. The same access rules, authentication, and response masking apply as when service code calls http://<api>/.",
             vec![
                 ("api", fields(vec![("type", text("string")), ("enum", texts(&declared.external_apis)), ("description", text("Registered API name"))])),
                 ("method", fields(vec![("type", text("string")), ("enum", literals(&["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]))])),
@@ -243,10 +243,10 @@ pub fn gate_refusal(project: &JsValue, name: &str) -> Option<String> {
         Ok(_) if holds_secrets(project) => SECRET_SESSION,
         Ok(_) => return None,
     };
-    Some(format!("[b-studio] {name}: {reason}"))
+    Some(format!("[jangseung] {name}: {reason}"))
 }
 
 /// 도구를 실행하지 않는 처리기의 거절 글: `gate_refusal`을 지나도 아직 실행하지 않는다(통과시키는 갈래가 없다)
 pub fn refusal_for(project: &JsValue, name: &str) -> String {
-    gate_refusal(project, name).unwrap_or_else(|| format!("[b-studio] {name}: {NOT_RUNNING_YET}"))
+    gate_refusal(project, name).unwrap_or_else(|| format!("[jangseung] {name}: {NOT_RUNNING_YET}"))
 }

@@ -57,9 +57,9 @@ pub const TERMINAL_STALL_NUDGE_DEFAULT_MAX: u32 = 1;
 pub const TERMINAL_STALL_NUDGE_LIMIT: u32 = 5;
 
 /// 준비(Git 맞추기)가 실패했을 때 요청을 거절하는 글의 머리(뒤에 오류 글이 붙는다)
-const PREPARE_FAILED: &str = "[b-studio] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: ";
+const PREPARE_FAILED: &str = "[jangseung] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: ";
 /// 기다리는 사이 점유를 잃었다(멈추기가 비웠다)
-pub const STOPPED_BEFORE_OPEN: &str = "[b-studio] 세션이 중지되어 요청을 시작하지 않았습니다.";
+pub const STOPPED_BEFORE_OPEN: &str = "[jangseung] 세션이 중지되어 요청을 시작하지 않았습니다.";
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -572,7 +572,7 @@ pub async fn begin_terminal_run(host: &dyn RunHost, effects: &dyn RunEffects, re
         // 8) 위반이 있으면 적고 경고 이벤트(닫는 것은 턴 끝이다)
         if let Some(message) = live {
             run.terminal().violation = Some(message.clone());
-            host.emit(&agent_warning(&run.id, &format!("[b-studio] 검증을 우회할 수 있는 일이 계속되고 있습니다: {message}")));
+            host.emit(&agent_warning(&run.id, &format!("[jangseung] 검증을 우회할 수 있는 일이 계속되고 있습니다: {message}")));
         }
         // 9) 켜 둔 허용은 이 실행이 가져갔다. 열기 횟수, 점유 거울
         if allow_check_changes {

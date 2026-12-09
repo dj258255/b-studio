@@ -377,7 +377,7 @@ describe('터미널에서 온 요청은 게이트를 지나야 체크포인트�
     // 선언한 테스트가 서비스 컨테이너에서 실제로 돌았다
     expect(fake.execCalls).toEqual([['./gradlew', 'test']]);
     // 터미널의 사용자에게는 한 줄로 알린다. 에이전트에게 돌려주는 글(feedback)은 없다
-    expect(answer).toEqual({ message: `[b-studio] 검증 통과 — 체크포인트 ${checkpoint.shortSha}` });
+    expect(answer).toEqual({ message: `[jangseung] 검증 통과 — 체크포인트 ${checkpoint.shortSha}` });
     expect(snapshot.running).toBe(false);
     const finished = session.ofType('run_finished');
     expect(finished).toHaveLength(1);
@@ -395,7 +395,7 @@ describe('터미널에서 온 요청은 게이트를 지나야 체크포인트�
 
     fake.failCommands = ['test'];
     const failed = await session.gateway.stop({ last_assistant_message: '추가했습니다.' });
-    expect(failed.feedback).toContain('[b-studio 검증 게이트]');
+    expect(failed.feedback).toContain('[jangseung 검증 게이트]');
     expect(failed.feedback).toContain('unit');
     expect(failed.message).toBeUndefined();
     // 실행은 열려 있고 체크포인트는 없다
@@ -465,7 +465,7 @@ describe('터미널에서 온 요청은 게이트를 지나야 체크포인트�
     fake.restartFails = 'platform';
     const answer = await session.gateway.stop({ last_assistant_message: '추가했습니다.' });
     expect(answer.feedback).toBeUndefined();
-    expect(answer.message).toContain('b-studio 쪽(샌드박스·도커) 문제');
+    expect(answer.message).toContain('jangseung 쪽(샌드박스·도커) 문제');
     expect(await fileOf(session)).toBe('class Order { String memo; }\n');
     expect(session.ofType('reverted')).toEqual([]);
     expect(getSnapshot(session.id)!.checkpoints).toHaveLength(before);
@@ -492,7 +492,7 @@ describe('터미널에서 온 요청은 게이트를 지나야 체크포인트�
     await edit(session, 'api/src/Order.java', 'class Order { String memo; }\n');
     fake.failCommands = ['test'];
     const answer = await session.gateway.stop({ last_assistant_message: '추가했습니다.' });
-    expect(answer.feedback).toContain('[b-studio 검증 게이트]');
+    expect(answer.feedback).toContain('[jangseung 검증 게이트]');
     expect(fake.execCalls).toEqual([['./gradlew', 'test']]);
     await stopSession(session.id);
   }, 30_000);
@@ -948,7 +948,7 @@ describe('요청의 경계', () => {
     await write(session, 'api/src/Order.java', 'class Order { String memo; }\n');
     expect(session.ofType('run_started')).toMatchObject([{ request: '터미널에서 이어진 작업', via: 'terminal' }]);
     fake.failCommands = ['test'];
-    expect((await session.gateway.stop({})).feedback).toContain('[b-studio 검증 게이트]');
+    expect((await session.gateway.stop({})).feedback).toContain('[jangseung 검증 게이트]');
     expect(getSnapshot(session.id)!.checkpoints).toHaveLength(before);
     await stopSession(session.id);
   }, 30_000);
@@ -1081,7 +1081,7 @@ describe('읽기만 요청은 훅으로 막는다 (이슈 #689)', () => {
   }, 30_000);
 });
 
-describe('b-studio 도구와 세션의 수명', () => {
+describe('jangseung 도구와 세션의 수명', () => {
   it('도구 호출은 서비스 컨테이너에서 돌고 대화 기록에 남는다. 실행이 없으면 실행을 연다', async () => {
     const session = await open();
     const outcome = await session.gateway.runTool('run_in_service', { service: 'api', command: ['./gradlew', 'build'] });
@@ -1098,7 +1098,7 @@ describe('b-studio 도구와 세션의 수명', () => {
     expect(await session.gateway.note()).toContain('mcp__b-studio__run_in_service');
     // 내주지 않은 도구는 이 길로 불러도 돌지 않는다(파일 도구가 불리면 변경 추적과 쓰기 직전의 훅을 건너뛴다)
     const refused = await session.gateway.runTool('write_file', { path: 'api/src/Order.java', content: 'class Hacked {}\n' });
-    expect(refused).toEqual({ ok: false, content: '[b-studio] write_file: 터미널에 내주지 않는 도구입니다' });
+    expect(refused).toEqual({ ok: false, content: '[jangseung] write_file: 터미널에 내주지 않는 도구입니다' });
     expect(await readFile(path.join(session.work, 'api/src/Order.java'), 'utf8')).toBe('class Order {}\n');
     await stopSession(session.id);
   }, 30_000);
@@ -1283,7 +1283,7 @@ describe('읽기만 실행의 우회 변경은 샌드박스를 켜지 않은 세
     expect(answer.message).toContain('읽기만 요청인데 파일이 바뀌었습니다: api/src/Order.java');
     expect(answer.message).toContain('되돌렸습니다');
     expect(answer.message).not.toContain('되돌리지 못했습니다');
-    expect(answer.message).not.toContain('[b-studio] [b-studio]');
+    expect(answer.message).not.toContain('[jangseung] [jangseung]');
     expect(await fileOf(session)).toBe(ORIGINAL);
     // 되돌리려고 샌드박스를 켜지 않는다. 띄울 서비스도 복원할 DB도 없다
     expect(fake.starts).toBe(0);
@@ -2263,7 +2263,7 @@ describe('카드의 쓰기 범위와 완료 검사가 터미널 실행에 걸린
     // 완료 검사가 통과하지 못하면 그 회차로 돌려준다(선언한 unit과 함께 게이트의 test 단계에서 돌았다)
     fake.failCommands = ['echo done'];
     const failed = await session.gateway.stop({ last_assistant_message: '추가했습니다.' });
-    expect(failed.feedback).toContain('[b-studio 검증 게이트]');
+    expect(failed.feedback).toContain('[jangseung 검증 게이트]');
     expect(failed.feedback).toContain('done-card-1');
     // 실제 체크포인트 저장소에서 기준을 모아 변경 전(통과)으로 답한 라벨이 붙는다. 판정은 그대로 실패다
     expect(failed.feedback).toContain('변경 전 기준: 이번 변경으로 실패');
@@ -2552,7 +2552,7 @@ describe('검사 동안 에이전트 컨테이너를 멈춘다 (이슈 #765)', (
 
     fake.failCommands = ['test'];
     const failed = await session.gateway.stop({ last_assistant_message: '추가했습니다.' });
-    expect(failed.feedback).toContain('[b-studio 검증 게이트]');
+    expect(failed.feedback).toContain('[jangseung 검증 게이트]');
     expect(fake.pauses).toEqual([containerId]);
     expect(fake.unpauses).toEqual([containerId]);
     await stopSession(session.id);
@@ -3019,7 +3019,7 @@ describe('작업 분해가 터미널 세션에 붙이는 조율 게시판 (이�
     const state = attach(session, board);
     const access = state.current;
     state.current = undefined;
-    expect(await session.gateway.runTool('post_note', { kind: 'fact', body: 'x', refs: [] })).toEqual({ ok: false, content: '[b-studio] 지금 이 레인에서 도는 작업이 없어 게시판을 쓸 수 없습니다' });
+    expect(await session.gateway.runTool('post_note', { kind: 'fact', body: 'x', refs: [] })).toEqual({ ok: false, content: '[jangseung] 지금 이 레인에서 도는 작업이 없어 게시판을 쓸 수 없습니다' });
     expect(await session.gateway.runTool('read_notes', { kinds: [] })).toMatchObject({ ok: false });
     expect(board.read({ lane: 'lane-a' }, {}).notes).toEqual([]);
     state.current = access;
@@ -3031,7 +3031,7 @@ describe('작업 분해가 터미널 세션에 붙이는 조율 게시판 (이�
 
   it('붙이지 않은 세션에서 post_note는 내주지 않는 도구이고, 떼면 목록에서 사라진다', async () => {
     const session = await open();
-    expect(await session.gateway.runTool('post_note', { kind: 'fact', body: 'x', refs: [] })).toEqual({ ok: false, content: '[b-studio] post_note: 터미널에 내주지 않는 도구입니다' });
+    expect(await session.gateway.runTool('post_note', { kind: 'fact', body: 'x', refs: [] })).toEqual({ ok: false, content: '[jangseung] post_note: 터미널에 내주지 않는 도구입니다' });
     attach(session, new Board({ topology: 'mesh' }));
     setTerminalBoard(session.id, undefined);
     expect(names(session)).not.toContain('read_notes');
@@ -3079,7 +3079,7 @@ describe('작업 분해가 터미널 세션에 붙이는 조율 게시판 (이�
     await write(session, 'api/src/Order.java', 'class Order { String memo }\n');
     fake.failCommands = ['test'];
     const failed = await session.gateway.stop({ last_assistant_message: '추가했습니다.' });
-    expect(failed.feedback).toContain('[b-studio 검증 게이트]');
+    expect(failed.feedback).toContain('[jangseung 검증 게이트]');
     // task-plans의 readSessionEvents와 같이 subscribe가 다시 보내 주는 기록을 읽는다
     const replay: StudioEvent[] = [];
     subscribe(session.id, (event) => replay.push(event))();
@@ -3115,7 +3115,7 @@ describe('터미널 실행도 끝날 때 모델 관측을 남긴다 (이슈 #135
   });
   const recorded = async () => (await import('./model-observations')).observations();
 
-  it('게이트를 통과하면 b-studio가 세션에 정한 모델로 passed: true를 남긴다. 텔레메트리의 모델 이름과 비용은 쓰지 않는다(CLI가 꾸밀 수 있다)', async () => {
+  it('게이트를 통과하면 jangseung이 세션에 정한 모델로 passed: true를 남긴다. 텔레메트리의 모델 이름과 비용은 쓰지 않는다(CLI가 꾸밀 수 있다)', async () => {
     const session = await open({ modelId: 'sonnet' });
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     // CLI가 다른 모델 이름과 터무니없는 비용을 알려 와도 관측에 들어가지 않는다
@@ -3130,7 +3130,7 @@ describe('터미널 실행도 끝날 때 모델 관측을 남긴다 (이슈 #135
     await stopSession(session.id);
   }, 30_000);
 
-  it('b-studio가 모델을 정하지 않은 세션(CLI 기본 모델)은 텔레메트리가 와도 남기지 않는다', async () => {
+  it('jangseung이 모델을 정하지 않은 세션(CLI 기본 모델)은 텔레메트리가 와도 남기지 않는다', async () => {
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry(otlp([req('claude-sonnet-5', 50, 'r1', 0.02)]));
@@ -3197,13 +3197,13 @@ describe('같은 게이트 실패가 이어지면 시도 상한 전에 알린다
     fake.failCommands = ['test'];
 
     const first = await session.gateway.stop({});
-    expect(first.feedback).toContain('[b-studio 검증 게이트]');
+    expect(first.feedback).toContain('[jangseung 검증 게이트]');
     expect(repeatNotices(session)).toHaveLength(0);
     expect(sessionGateRepeat(session.id)).toBeUndefined();
 
     const second = await session.gateway.stop({});
     // 돌려보내는 글은 알림이 없을 때와 같다: 에이전트에게는 아무것도 더해지지 않는다
-    expect(second.feedback).toContain('[b-studio 검증 게이트]');
+    expect(second.feedback).toContain('[jangseung 검증 게이트]');
     expect(second.feedback).not.toContain('같은 게이트 실패');
     expect(repeatNotices(session)).toHaveLength(1);
     expect(repeatNotices(session)[0]!.text).toContain('test/unit');
@@ -3287,7 +3287,7 @@ describe('같은 게이트 실패가 이어지면 시도 상한 전에 알린다
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await write(session, 'api/src/Order.java', 'class Order { String memo }\n');
     fake.failCommands = ['test'];
-    expect((await session.gateway.stop({})).feedback).toContain('[b-studio 검증 게이트]');
+    expect((await session.gateway.stop({})).feedback).toContain('[jangseung 검증 게이트]');
     await edit(session, '.env', 'API_KEY=secret\n');
     expect((await session.gateway.stop({})).feedback).toContain('게이트가 검증할 수 없는 경로');
     // 게이트 실패는 한 번뿐이다: 알림도 표시도 없다

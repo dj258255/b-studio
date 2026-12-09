@@ -17,7 +17,7 @@ import {
 } from './agent-terminal';
 
 /**
- * 컨테이너 방식 터미널의 codex(ADR-245). 이 컴퓨터 방식의 codex(호스트 감싸개, `hostCodexWrapper`)와 같은 방식으로 훅·b-studio 도구·텔레메트리를
+ * 컨테이너 방식 터미널의 codex(ADR-245). 이 컴퓨터 방식의 codex(호스트 감싸개, `hostCodexWrapper`)와 같은 방식으로 훅·jangseung 도구·텔레메트리를
  * `-c` 덮어쓰기로 붙인다. 달라지는 것은 자리뿐이다:
  * - 훅 스크립트는 세션의 관문 폴더(컨테이너의 `/etc/claude-code`, 읽기 전용 마운트)에 있다. 이 컴퓨터 방식은 관문 루트의 공용 스크립트를 쓰지만(훅 명령 글이 세션마다 같아야 신뢰를 다시 묻지 않는다),
  *   컨테이너는 세션마다 같은 자리라서 명령 글이 늘 같다. 스크립트는 claude의 훅과 같은 것(자기 옆의 주소 파일을 읽는다)이다.
@@ -27,7 +27,7 @@ import {
  * 요구사항은 codex가 늘 읽는 관리자 설정이고(소스: codex-rs/config/src/loader/mod.rs의 `system_requirements_toml_file` = `/etc/codex/requirements.toml`),
  * 사용자 설정·`-c`보다 앞선 제약이며, 그 안의 `[hooks]`는 켜져 있고 신뢰 확인 없이 돌며 끌 수 없다(codex-rs/hooks/src/engine/discovery.rs의 `hook_enabled`·`hook_trust_status`, 불러오지 못하면 시작하지 않는 `HookRequirement::Required`).
  * `[features] hooks = true`로 훅 기능을 못 끄게 고정하고, `allow_managed_hooks_only = true`로 사용자·프로젝트 훅은 돌지 않게 한다.
- * 감싸개의 `-c`는 훅이 아닌 것(b-studio 도구 서버, 텔레메트리, 업데이트 확인 끄기)만 붙인다 — 이것들은 빠져도 검증이 약해지지 않는다(도구·사용량만 빠진다)
+ * 감싸개의 `-c`는 훅이 아닌 것(jangseung 도구 서버, 텔레메트리, 업데이트 확인 끄기)만 붙인다 — 이것들은 빠져도 검증이 약해지지 않는다(도구·사용량만 빠진다)
  */
 
 /** 컨테이너 안에서 감싸개가 있는 자리 */
@@ -74,7 +74,7 @@ const REQUIRED_HOOKS: ReadonlyArray<readonly [string, AgentHookEvent, number]> =
  */
 export function agentCodexRequirements(): string {
   const lines = [
-    '# b-studio가 만든 파일입니다. 읽기 전용 마운트라 컨테이너 안에서 바꿀 수 없습니다.',
+    '# jangseung이 만든 파일입니다. 읽기 전용 마운트라 컨테이너 안에서 바꿀 수 없습니다.',
     'allow_managed_hooks_only = true',
     '',
     '[features]',
@@ -110,7 +110,7 @@ export function agentCodexWrapper(address: Pick<AgentGatewayAddress, 'hookUrl' |
   const codex = shellQuote(AGENT_CODEX_BIN);
   return [
     '#!/bin/sh',
-    '# b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
+    '# jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
     `. ${shellQuote(`${AGENT_GATEWAY_TARGET}/${CODEX_CONTAINER_ENV_FILE}`)}`,
     'interactive=',
     'case "${1-}" in',
@@ -142,6 +142,6 @@ export const AGENT_CODEX_TERMINAL_COMMAND = [
   CODEX_FUNCTION,
   `if [ -n "\${${AGENT_FIRST_PROMPT_VAR}+x}" ]; then codex "\$${AGENT_FIRST_PROMPT_VAR}"; else codex; fi`,
   `unset ${AGENT_FIRST_PROMPT_VAR}`,
-  'printf "%s\n" "[b-studio] codex에서 나왔습니다. 다시 띄우려면 codex 를 입력하세요."',
+  'printf "%s\n" "[jangseung] codex에서 나왔습니다. 다시 띄우려면 codex 를 입력하세요."',
   `exec bash --rcfile ${shellQuote(RC_PATH)}`,
 ].join('\n');

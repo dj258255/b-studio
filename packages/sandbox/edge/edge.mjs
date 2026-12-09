@@ -426,11 +426,11 @@ export function startEdge({ forwards, rules, proxyPort = PROXY_PORT, lookup }) {
       if (resolved.upstream) {
         response
           .writeHead(502, { 'content-type': 'text/plain; charset=utf-8', [DNS_FAILURE_HEADER]: DNS_FAILURE_VALUE })
-          .end(`b-studio: ${url.hostname}:${port} 접속을 지금 할 수 없습니다 (${resolved.denied})\n`);
+          .end(`jangseung: ${url.hostname}:${port} 접속을 지금 할 수 없습니다 (${resolved.denied})\n`);
       } else {
         response
           .writeHead(403, { 'content-type': 'text/plain; charset=utf-8' })
-          .end(`b-studio: ${url.hostname}:${port} 접속이 허용되지 않았습니다 (${resolved.denied})\n${systemPackageHint(url.hostname)}`);
+          .end(`jangseung: ${url.hostname}:${port} 접속이 허용되지 않았습니다 (${resolved.denied})\n${systemPackageHint(url.hostname)}`);
       }
       return;
     }
@@ -458,7 +458,7 @@ export function startEdge({ forwards, rules, proxyPort = PROXY_PORT, lookup }) {
       } else {
         // CONNECT는 터널이라 상태 줄만으로도 충분하지만, 패키지 저장소 호스트면 본문에 안내를 붙여 둔다(클라이언트가 안 읽어도 해롭지 않다)
         const hint = target ? systemPackageHint(target.host) : '';
-        const body = hint ? `b-studio: 접속이 허용되지 않았습니다\n${hint}` : '';
+        const body = hint ? `jangseung: 접속이 허용되지 않았습니다\n${hint}` : '';
         socket.end(`HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
       }
       return;
@@ -493,7 +493,7 @@ export function startApiProxy({ externals, secrets = {}, resolveCaller, port = A
     const entry = { caller: caller ?? String(request.socket.remoteAddress), via: 'sandbox', target: external?.name ?? name, method, path: target.pathname };
     const deny = (status, reason) => {
       log({ ...entry, decision: 'deny', status, reason });
-      response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: `b-studio: ${reason}` }));
+      response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: `jangseung: ${reason}` }));
     };
 
     if (!external) return deny(404, '등록하지 않은 API입니다');

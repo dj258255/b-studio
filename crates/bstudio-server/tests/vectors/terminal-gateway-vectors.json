@@ -2,10 +2,10 @@
  "generatedBy": "gen-terminal-gateway-vectors.ts",
  "missingMessage": "관문의 처리기가 없습니다",
  "constants": {
-  "FAILED_PRE_TOOL_DENY": "[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.",
-  "FAILED_PROMPT_BLOCK": "[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.",
-  "UNREADABLE_PRE_TOOL_DENY": "[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.",
-  "UNREADABLE_PROMPT_BLOCK": "[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요."
+  "FAILED_PRE_TOOL_DENY": "[jangseung] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.",
+  "FAILED_PROMPT_BLOCK": "[jangseung] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.",
+  "UNREADABLE_PRE_TOOL_DENY": "[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.",
+  "UNREADABLE_PROMPT_BLOCK": "[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요."
  },
  "routeNames": [
   "/v1/logs",
@@ -384,7 +384,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.\"}"
    }
   },
   {
@@ -394,7 +394,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -404,7 +404,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -414,7 +414,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -424,7 +424,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -434,7 +434,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -444,7 +444,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -454,7 +454,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -874,7 +874,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -884,7 +884,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -894,7 +894,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -914,7 +914,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -924,7 +924,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -934,7 +934,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -1354,7 +1354,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -1364,7 +1364,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -1374,7 +1374,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -1394,7 +1394,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -1404,7 +1404,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -1414,7 +1414,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -1834,7 +1834,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -1844,7 +1844,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -1854,7 +1854,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -1874,7 +1874,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -1884,7 +1884,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -1894,7 +1894,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -2314,7 +2314,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -2324,7 +2324,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -2334,7 +2334,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -2354,7 +2354,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -2364,7 +2364,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -2374,7 +2374,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -2794,7 +2794,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -2804,7 +2804,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -2814,7 +2814,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -2834,7 +2834,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -2844,7 +2844,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -2854,7 +2854,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -3264,7 +3264,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.\"}"
    }
   },
   {
@@ -3274,7 +3274,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -3284,7 +3284,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -3294,7 +3294,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"decision\":\"block\",\"reason\":\"[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
+    "text": "{\"decision\":\"block\",\"reason\":\"[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.\"}"
    }
   },
   {
@@ -3304,7 +3304,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -3314,7 +3314,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -3324,7 +3324,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {
@@ -3334,7 +3334,7 @@
    "withSession": false,
    "expect": {
     "status": 200,
-    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
+    "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.\"}}"
    }
   },
   {

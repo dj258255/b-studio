@@ -258,7 +258,7 @@ function closedCases(): unknown[] {
   const out: unknown[] = [];
   const runs: StopInput[] = [{ env: {} }, { stopReason: 'budget', limitKind: 'session', env: {}, tokenLimit: 500_000 }, { stopReason: 'budget', limitKind: 'user', by: 'kim', env: { limit: '3000000' } }];
   for (const text of ['stopped', 'platform_kept', 'kept', 'reverted', 'cancelled_report', 'settled']) {
-    for (const summary of ['', '[b-studio] 사유', '  앞뒤 공백 \n']) {
+    for (const summary of ['', '[jangseung] 사유', '  앞뒤 공백 \n']) {
       for (const outcomeKnown of [false, true]) {
         for (const outcome of OUTCOMES) {
           for (const run of runs) {

@@ -579,7 +579,7 @@ impl Run {
         match event {
             BootEvent::Status { service, phase } => self.on_service_status(&service, phase),
             BootEvent::TransientRetry { service, reason } => {
-                let text = format!("[b-studio] {service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: {reason}");
+                let text = format!("[jangseung] {service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: {reason}");
                 self.emit_now(vec![("type", Some(JsValue::str("log"))), ("service", Some(JsValue::str(service))), ("text", Some(JsValue::Str(text))), ("at", Some(JsValue::Str(iso_now())))]);
             }
             BootEvent::BootNetwork { json } => {

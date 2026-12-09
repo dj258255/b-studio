@@ -47,7 +47,7 @@ describe('GET /api/projects/[id]/token-report', () => {
     expect(response.headers.get('content-type')).toContain('text/markdown');
     expect(response.headers.get('content-disposition')).toBe('inline; filename="b-studio-token-report-orders-2026-09-03.md"');
     const body = await response.text();
-    expect(body).toContain('# b-studio 토큰 사용 보고서 — orders');
+    expect(body).toContain('# jangseung 토큰 사용 보고서 — orders');
     expect(body).toContain('비용은 공식 단가로 환산한 추정치이며 구독 요금과 다릅니다');
   });
 

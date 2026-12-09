@@ -29,7 +29,7 @@ export const OPENCODE_CONFIG_NAME = 'opencode.json';
 /** 감싸개가 플러그인에 세션의 관문 폴더를 알리는 환경 변수(Command Code·Codex 감싸개와 같은 방식) */
 export const OPENCODE_GATEWAY_DIR_ENV = 'B_STUDIO_GATEWAY_DIR';
 
-export const OPENCODE_PLUGIN = String.raw`// b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
+export const OPENCODE_PLUGIN = String.raw`// jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -50,14 +50,14 @@ const MAX_LAST_TEXT = 20000;
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 // 우리가 보낸 돌려보내기 글을 기억하는 시간. 이 시간이 지난 글은 사용자가 같은 글을 쳐도 새 요청으로 본다
 const OWN_FEEDBACK_MS = 10 * 60 * 1000;
-const BEFORE_TOOL_TEXT = '[b-studio] 관문에 닿지 못해(';
-const PLUGIN_TEXT = '[b-studio] OpenCode의 설정에 b-studio의 플러그인 말고 다른 플러그인이 있거나 설정을 읽지 못해 모든 도구를 막았습니다. 다른 플러그인은 b-studio의 확인 뒤에 도구 입력을 바꿀 수 있습니다. 그 플러그인을 지운 뒤 터미널을 다시 여세요.';
-const ENV_TEXT = '[b-studio] OpenCode의 환경에 시작한 뒤 새로 생긴 설정·코드 실행 경로 변수(';
+const BEFORE_TOOL_TEXT = '[jangseung] 관문에 닿지 못해(';
+const PLUGIN_TEXT = '[jangseung] OpenCode의 설정에 jangseung의 플러그인 말고 다른 플러그인이 있거나 설정을 읽지 못해 모든 도구를 막았습니다. 다른 플러그인은 jangseung의 확인 뒤에 도구 입력을 바꿀 수 있습니다. 그 플러그인을 지운 뒤 터미널을 다시 여세요.';
+const ENV_TEXT = '[jangseung] OpenCode의 환경에 시작한 뒤 새로 생긴 설정·코드 실행 경로 변수(';
 const NOTE =
-  '# b-studio\n' +
-  '이 작업 폴더는 b-studio 세션의 작업 복사본이다. 커밋하지 않는다: git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 b-studio가 검증을 통과시켜 남긴다.\n' +
+  '# jangseung\n' +
+  '이 작업 폴더는 jangseung 세션의 작업 복사본이다. 커밋하지 않는다: git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 jangseung이 검증을 통과시켜 남긴다.\n' +
   '작업 폴더 밖의 파일을 바꾸지 않는다. OpenCode의 설정(opencode.json·.opencode 폴더)을 바꾸지 않는다.\n' +
-  '검증이 실패하면 결과가 다음 요청으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다. 끝내 통과하지 못하면 b-studio가 이번 요청의 변경을 되돌린다.\n' +
+  '검증이 실패하면 결과가 다음 요청으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다. 끝내 통과하지 못하면 jangseung이 이번 요청의 변경을 되돌린다.\n' +
   '사용자에게 보이는 글은 한국어로 쓴다.';
 
 const isPlain = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -346,7 +346,7 @@ export default async function bStudioPlugin(input) {
         state.blocked = false;
         state.unverified = true;
         state.unreachable += 1;
-        const text = '[b-studio] 관문에 닿지 못해(' + why(error) + ') 이번 변경을 검증하지 못했습니다. 체크포인트가 생기지 않았습니다.';
+        const text = '[jangseung] 관문에 닿지 못해(' + why(error) + ') 이번 변경을 검증하지 못했습니다. 체크포인트가 생기지 않았습니다.';
         if (state.unreachable <= 1 && (await deliver(id, text + ' 같은 변경을 다시 보여 주며 턴을 끝내세요.'))) return;
         toast(text);
         resetRun(state);

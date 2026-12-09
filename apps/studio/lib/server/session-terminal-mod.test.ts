@@ -122,13 +122,13 @@ describe('OpenCode의 플러그인 시계(ADR-241)', () => {
     armModClock('s1', (reason) => calls.push(reason), 1000, 'opencode');
     vi.advanceTimersByTime(1000);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain('OpenCode가 뜬 뒤 1초 안에 b-studio의 플러그인이 불러와졌다는 신호(session-start)가 오지 않았습니다');
+    expect(calls[0]).toContain('OpenCode가 뜬 뒤 1초 안에 jangseung의 플러그인이 불러와졌다는 신호(session-start)가 오지 않았습니다');
     expect(calls[0]).toContain('다른 플러그인이 있어');
     expect(calls[0]).not.toMatch(/ADR|mod/);
     const cc: string[] = [];
     armModClock('s1', (reason) => cc.push(reason), 1000);
     vi.advanceTimersByTime(1000);
-    expect(cc[0]).toContain('Command Code가 뜬 뒤 1초 안에 b-studio의 mod가 불러와졌다는 신호');
+    expect(cc[0]).toContain('Command Code가 뜬 뒤 1초 안에 jangseung의 mod가 불러와졌다는 신호');
   });
 
   it('신호가 오면 선다(대조)', () => {

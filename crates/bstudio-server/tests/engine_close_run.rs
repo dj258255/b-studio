@@ -346,7 +346,7 @@ async fn 되돌린_실행의_단계는_되돌리기_알림_떼기_끝알림_저�
     let log = fake.log();
     assert_eq!(log.len(), 8, "{log:?}");
     assert_eq!(log[0], "revert:host_only=false,cancelled=false,read_only=false");
-    assert!(log[1].starts_with("note:[b-studio] 앞 요청(\"고쳐 주세요\")의 변경은") && log[1].contains("되돌린 파일 2개: a.txt, b.txt."), "{}", log[1]);
+    assert!(log[1].starts_with("note:[jangseung] 앞 요청(\"고쳐 주세요\")의 변경은") && log[1].contains("되돌린 파일 2개: a.txt, b.txt."), "{}", log[1]);
     assert_eq!(&log[2..], ["mirror:busy=false,slot_empty=true", "attention", "closed_run:run1:5000:5000", "observe:gate=false,status=failed,platform=None,model=Some(\"claude-sonnet\")", "emit:run_finished", "persist"]);
     assert_eq!(summary, "검증을 통과하지 못했습니다\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다).");
     // 끝 알림의 글은 돌려주는 글과 같다
@@ -502,7 +502,7 @@ async fn 플랫폼_쪽_문제는_되돌리지_않고_알림을_낸_뒤_저장한
     let summary = close(&fake, &run, Abandon { status: EndStatus::Failed, reason: Some("검증 못함"), platform_failure: Some("도커가 응답하지 않습니다"), outcome_known: false }).await;
     let log = fake.log();
     assert!(!log.iter().any(|line| line.starts_with("revert:")), "{log:?}");
-    assert_eq!(log[0], "notice:b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: 도커가 응답하지 않습니다");
+    assert_eq!(log[0], "notice:jangseung 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: 도커가 응답하지 않습니다");
     assert_eq!(log[1], "persist", "알림도 저장을 예약한다(Node의 emit)");
     assert_eq!(summary, "검증 못함\n\n변경은 되돌리지 않았습니다.");
     let finished = &fake.events()[0];

@@ -96,7 +96,7 @@ export function resolveSelfCheck(value: string | undefined): SelfCheckMode {
  */
 export function verifyNotice(verify: BenchVerify, strategies: readonly Strategy[]): string | undefined {
   if (verify === 'light' && strategies.includes('P0')) {
-    return '경고: P0는 b-studio 검증 게이트를 쓰지 않아 --verify light가 적용되지 않습니다(P0 행은 전체 검증과 같습니다).';
+    return '경고: P0는 jangseung 검증 게이트를 쓰지 않아 --verify light가 적용되지 않습니다(P0 행은 전체 검증과 같습니다).';
   }
   return undefined;
 }

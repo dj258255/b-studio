@@ -48,7 +48,7 @@
     },
     {
       "body": {
-        "error": "작업 복사본의 Git 설정이 b-studio가 커밋하거나 내보내는 내용을 바꿀 수 있어 멈췄습니다:\n- 저장소 설정에 core.sshcommand이(가) 있습니다\n사람이 직접 고친 것이면 되돌린 뒤 다시 시도하세요."
+        "error": "작업 복사본의 Git 설정이 jangseung이 커밋하거나 내보내는 내용을 바꿀 수 있어 멈췄습니다:\n- 저장소 설정에 core.sshcommand이(가) 있습니다\n사람이 직접 고친 것이면 되돌린 뒤 다시 시도하세요."
       },
       "contentType": "application/json",
       "method": "POST",

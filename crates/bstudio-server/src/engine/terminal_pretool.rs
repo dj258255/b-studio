@@ -210,7 +210,7 @@ pub(super) fn read_facts(host: &dyn PreToolHost, usage: &dyn UsageSource, access
     let budget = budget_message(host, usage)?;
     let mut texts: Vec<(&'static str, String)> = Vec::new();
     if let Some(text) = &budget {
-        texts.push(("budget", format!("[b-studio] {text}")));
+        texts.push(("budget", format!("[jangseung] {text}")));
     }
     let run_host: &dyn RunHost = host;
     let run = match access {
@@ -229,7 +229,7 @@ pub(super) fn read_facts(host: &dyn PreToolHost, usage: &dyn UsageSource, access
         (state.read_only, state.limit_reason, state.limit_kind, state.usage_incomplete, run.by.clone())
     };
     if limit_reason == Some("max_turns") {
-        texts.push(("max_turns", format!("[b-studio] 턴 상한({})에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요", host.max_turns_text())));
+        texts.push(("max_turns", format!("[jangseung] 턴 상한({})에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요", host.max_turns_text())));
     }
     // 토큰 한도로 멈춘 실행의 쓰기 도구를 거절하는 글(`terminalRunLimitDeny`의 budget 갈래). 한도 종류(`limit_kind`)는 텔레메트리 처리기가 세운다(H7, ADR-290).
     // 종류가 없으면 글을 지어 내지 않는다: 코어가 `pretool_deny_text`의 "판정하지 못해 막았습니다"로 막는다
@@ -238,7 +238,7 @@ pub(super) fn read_facts(host: &dyn PreToolHost, usage: &dyn UsageSource, access
             let session_limit = host.session_token_limit()?;
             let get = |name: &str| run_host.env_var(name);
             let why = limit_reason_text(kind, &get, by.as_deref(), session_limit)?;
-            texts.push(("run_budget", format!("[b-studio] {why} 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요")));
+            texts.push(("run_budget", format!("[jangseung] {why} 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요")));
         }
     }
     let mut limit = limit_reason.map_or(Limit::None, Limit::parse);
@@ -332,7 +332,7 @@ pub async fn pre_tool_decision(host: Arc<dyn PreToolHost>, effects: Arc<dyn PreT
     let budget = budget_message(&*host, &*usage)?;
     let mut early_texts: Vec<(&'static str, String)> = Vec::new();
     if let Some(text) = &budget {
-        early_texts.push(("budget", format!("[b-studio] {text}")));
+        early_texts.push(("budget", format!("[jangseung] {text}")));
     }
     let early = PreToolFacts { read_tool, budget: budget.is_some(), access: RunAccess::Got, read_only: false, limit: Limit::None, out_of_scope: false, closed: false };
     if let PreToolDecision::Deny(kind) = decide_pre_tool(&early) {
@@ -374,7 +374,7 @@ pub async fn pre_tool_decision(host: Arc<dyn PreToolHost>, effects: Arc<dyn PreT
             }
             // 변경 전 기준을 잡지 못했으면 바꾸게 두지 않는다. 두면 그 변경은 기준 없이 바뀐 것이 되어, 나중에 잡는 기준에 섞여 들어간다(계약을 깨는 변경이 "원래 그랬던 것"이 된다).
             // 켜지지 않는 원인이 프로젝트의 파일이면 사람이 터미널의 셸에서 직접 고친다
-            let deny = format!("[b-studio] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: {}\n원인을 고친 뒤 다시 시도하세요. 터미널의 셸에서 사람이 직접 고칠 수 있습니다.", error.message);
+            let deny = format!("[jangseung] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: {}\n원인을 고친 뒤 다시 시도하세요. 터미널의 셸에서 사람이 직접 고칠 수 있습니다.", error.message);
             run_host.emit(&agent_warning(&run.id, &deny));
             return denied(deny);
         }

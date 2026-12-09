@@ -393,7 +393,7 @@ async fn 터미널이_열려_있지_않으면_안내만_주고_cli를_떴다고_
     let id = make_session(&world, &engine).await;
     let handlers = hooks(&engine, &id).await;
     let note = handlers.note().await.unwrap().expect("안내 글");
-    assert!(note.starts_with("# b-studio\n"), "{note}");
+    assert!(note.starts_with("# jangseung\n"), "{note}");
     // 닫힌 터미널에 "떠 있음"이 남으면 다음에 연 터미널(셸)에 글이 붙는다: 칸을 만들지도 않는다
     assert!(engine.app.terminals().presence(&id).is_none());
 }
@@ -464,7 +464,7 @@ async fn 훅_서버를_거친_대화_id도_같다_처리기가_패닉해도_훅�
     let handlers = dynamic(&concrete);
     let (status, answer) = call(&handlers, "/session-start", &json!({ "hook_event_name": "SessionStart", "session_id": "conv-9" })).await;
     assert_eq!(status, 200);
-    assert!(answer["hookSpecificOutput"]["additionalContext"].as_str().unwrap().starts_with("# b-studio\n"));
+    assert!(answer["hookSpecificOutput"]["additionalContext"].as_str().unwrap().starts_with("# jangseung\n"));
     concrete.settle().await;
     assert_eq!(serde_json::from_str::<Value>(&world.stored_text(&id)).unwrap()["terminalConversation"]["id"], "conv-9");
     // 대화 id가 객체가 아닌 값이거나 틀린 꼴이면 기억하지 않는다
@@ -597,7 +597,7 @@ async fn 관문_서버에_꽂으면_훅_요청이_처리기에_닿고_멈추면_
     };
     let started = post("/session-start", json!({ "hook_event_name": "SessionStart", "session_id": "conv-7" }).to_string()).await;
     assert_eq!(started.status(), 200, "{}", String::from_utf8_lossy(&started.body));
-    assert!(json_of(&started)["hookSpecificOutput"]["additionalContext"].as_str().unwrap().starts_with("# b-studio\n"));
+    assert!(json_of(&started)["hookSpecificOutput"]["additionalContext"].as_str().unwrap().starts_with("# jangseung\n"));
     assert!(cli_alive(&engine, &id));
     concrete.settle().await;
     assert_eq!(serde_json::from_str::<Value>(&world.stored_text(&id)).unwrap()["terminalConversation"]["id"], "conv-7");

@@ -64,7 +64,7 @@ impl Front {
     }
 
     fn port(&mut self) -> u16 {
-        let line = self.wait_line(Duration::from_secs(20), |l| l.starts_with("b-studio 서버가 떴습니다: http://")).unwrap_or_else(|| panic!("준비 줄이 없다: {:?}", self.seen));
+        let line = self.wait_line(Duration::from_secs(20), |l| l.starts_with("jangseung 서버가 떴습니다: http://")).unwrap_or_else(|| panic!("준비 줄이 없다: {:?}", self.seen));
         line.rsplit(':').next().unwrap().trim().parse().unwrap()
     }
 
@@ -211,7 +211,7 @@ fn 기본_엔진에서는_앞단이_로컬_토큰_파일을_만들지_않는다(
         .spawn()
         .unwrap();
     let lines = BufReader::new(child.stdout.take().unwrap()).lines();
-    let ready = lines.map_while(Result::ok).find(|line| line.starts_with("b-studio 서버가 떴습니다"));
+    let ready = lines.map_while(Result::ok).find(|line| line.starts_with("jangseung 서버가 떴습니다"));
     assert!(ready.is_some(), "준비 줄이 없다");
     let existed = token_file.exists() || token_file.parent().unwrap().exists();
     unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };

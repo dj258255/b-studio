@@ -22,7 +22,7 @@ describe('화면 그리기', () => {
 
   it('머리 줄에 이름과 칸 수, 아래 줄에 키 안내가 있고, 앞글쇠를 누르면 표시가 바뀐다', () => {
     const plain = renderScreen(state(), size, []).lines.map(stripAnsi);
-    expect(plain[0]).toContain('b-studio desk');
+    expect(plain[0]).toContain('jangseung desk');
     expect(plain[0]).toContain('칸 1');
     expect(plain[size.rows - 1]).toContain('Ctrl-b');
     const prefixed = renderScreen(state({ prefix: true }), size, []).lines.map(stripAnsi);

@@ -23,7 +23,7 @@ import {
  */
 const RULE = '─'.repeat(156);
 const REAL_STATUS = ['  [Fable 5.2 | Max] │ vf3-046c7e8c git:(b-studio/vf3-046c7e8c*)', '  Context █░░░░░░░░░ 7% │ Usage █░░░░░░░░░ 7% (resets in 4h 39m)', '  ⏵⏵ auto mode on (shift+tab to cycle)'];
-const REAL_ANSWER = ['  ⎿  Stop says: [b-studio] 검증 통과 — 체크포인트 39087c4', '', '✻ Crunched for 41s · done 6:11 PM', ''];
+const REAL_ANSWER = ['  ⎿  Stop says: [jangseung] 검증 통과 — 체크포인트 39087c4', '', '✻ Crunched for 41s · done 6:11 PM', ''];
 const sealFor = (file: string): DraftSeal => ({ key: Buffer.alloc(32, 7), context: file });
 const DRAFT = 'README.md의 첫 줄만 읽어서 알려 줘. 아무것도 고치지 마.';
 

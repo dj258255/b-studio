@@ -269,7 +269,7 @@ export class HeadMovedError extends CheckpointError {
   readonly expected: string;
   readonly actual: string;
   constructor(expected: string, actual: string) {
-    super(`HEAD(${actual.slice(0, 7)})가 b-studio가 마지막으로 남긴 체크포인트(${expected.slice(0, 7)})와 달라 체크포인트를 남기지 않았습니다`);
+    super(`HEAD(${actual.slice(0, 7)})가 jangseung이 마지막으로 남긴 체크포인트(${expected.slice(0, 7)})와 달라 체크포인트를 남기지 않았습니다`);
     this.name = 'HeadMovedError';
     this.expected = expected;
     this.actual = actual;

@@ -7,5 +7,5 @@ import { SandboxError } from './errors';
 export const SANDBOX_ID = /^studio-[a-z][a-z0-9-]*-[0-9a-f]{6}$/;
 
 export function assertSandboxId(id: string): void {
-  if (!SANDBOX_ID.test(id)) throw new SandboxError(`b-studio가 만든 샌드박스 id가 아닙니다: ${id}`);
+  if (!SANDBOX_ID.test(id)) throw new SandboxError(`jangseung이 만든 샌드박스 id가 아닙니다: ${id}`);
 }

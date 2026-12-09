@@ -93,7 +93,7 @@ fn format_inner(report_json: &str, allow_breaking: bool, spec_file: &str) -> Res
     let mut lines: Vec<String> = vec![if matches!(get("ok"), Some(JsValue::Bool(true))) { "검증 통과" } else { "검증 실패" }.to_owned()];
     if truthy(get("platformFailure")) {
         lines.push(format!(
-            "- b-studio 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아니므로 코드를 고쳐서 풀려고 하지 마세요: {}",
+            "- jangseung 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아니므로 코드를 고쳐서 풀려고 하지 마세요: {}",
             review_input::template(get("platformFailure"))
         ));
     }

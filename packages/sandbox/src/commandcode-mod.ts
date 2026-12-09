@@ -19,7 +19,7 @@ export const COMMAND_CODE_MOD_NAME = 'b-studio-mod.ts';
 /** 감싸개가 mod에 세션의 관문 폴더를 알리는 환경 변수(Codex 감싸개의 B_STUDIO_GATEWAY_DIR와 같은 방식) */
 export const COMMAND_CODE_GATEWAY_DIR_ENV = 'B_STUDIO_GATEWAY_DIR';
 
-export const COMMAND_CODE_MOD = String.raw`// b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
+export const COMMAND_CODE_MOD = String.raw`// jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,12 +29,12 @@ const ADDRESS_FILE = __B_STUDIO_ADDRESS_FILE__;
 const GATEWAY_DIR_ENV = __B_STUDIO_GATEWAY_DIR_ENV__;
 // 시간 상한은 낮추기만 할 수 있다(시험이 쓴다). 낮추면 더 막을 뿐이다
 const TIMEOUT_CAP_MS = Number(process.env.B_STUDIO_MOD_TIMEOUT_MS);
-const BEFORE_TOOL_TEXT = '[b-studio] 관문에 닿지 못해(';
+const BEFORE_TOOL_TEXT = '[jangseung] 관문에 닿지 못해(';
 const NOTE =
-  '# b-studio\n' +
-  '이 작업 폴더는 b-studio 세션의 작업 복사본이다. 커밋하지 않는다: git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 b-studio가 검증을 통과시켜 남긴다.\n' +
+  '# jangseung\n' +
+  '이 작업 폴더는 jangseung 세션의 작업 복사본이다. 커밋하지 않는다: git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 jangseung이 검증을 통과시켜 남긴다.\n' +
   '작업 폴더 밖의 파일을 바꾸지 않는다.\n' +
-  '검증이 실패하면 결과가 이어서 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다. 끝내 통과하지 못하면 b-studio가 이번 요청의 변경을 되돌린다.\n' +
+  '검증이 실패하면 결과가 이어서 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다. 끝내 통과하지 못하면 jangseung이 이번 요청의 변경을 되돌린다.\n' +
   '사용자에게 보이는 글은 한국어로 쓴다.';
 
 const isPlain = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -235,7 +235,7 @@ export default function (cmd) {
         stopBlocked = false;
         stopUnverified = true;
         stopUnreachable += 1;
-        const text = '[b-studio] 관문에 닿지 못해(' + why(error) + ') 이번 변경을 검증하지 못했습니다. 체크포인트가 생기지 않았습니다.';
+        const text = '[jangseung] 관문에 닿지 못해(' + why(error) + ') 이번 변경을 검증하지 못했습니다. 체크포인트가 생기지 않았습니다.';
         if (stopUnreachable <= 1) return { continue: true, reason: text + ' 같은 변경을 다시 보여 주며 턴을 끝내세요.' };
         notify(cmd, text);
         return { continue: false };

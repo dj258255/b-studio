@@ -90,11 +90,11 @@ function trustFailureNote(reason: string): string {
  * 비정상 종료 뒤 맥락을 남길 때 오류 글에 덧붙이는 안내(#B6a 수정 5). 남아 있다는 사실과 푸는 방법(세션을 멈추기)을 적는다.
  * 우리 실행이 아직 시작되지 않았으면 붙여 넣은 글이 나중에 들어갈 수 있다는 것을, 시작됐으면 실행이 남아 있다는 것을 적는다
  */
-const LEFTOVER_QUEUED_NOTE = '[b-studio] 붙여 넣은 요청이 나중에 들어갈 수 있어 카드의 쓰기 범위를 그 세션에 남겨 둡니다. 풀려면 세션을 멈추세요.';
-const LEFTOVER_RUN_NOTE = '[b-studio] 카드의 쓰기 범위가 그 세션에 남아 있습니다 — 실행을 닫지 못했습니다. 풀려면 세션을 멈추세요.';
+const LEFTOVER_QUEUED_NOTE = '[jangseung] 붙여 넣은 요청이 나중에 들어갈 수 있어 카드의 쓰기 범위를 그 세션에 남겨 둡니다. 풀려면 세션을 멈추세요.';
+const LEFTOVER_RUN_NOTE = '[jangseung] 카드의 쓰기 범위가 그 세션에 남아 있습니다 — 실행을 닫지 못했습니다. 풀려면 세션을 멈추세요.';
 
 /** 쓰기 범위를 걸지 않은 실행(Fleet)이 비정상 종료한 뒤 덧붙이는 안내. 남길 맥락이 없어 요청이 남아 있을 수 있다는 사실만 적는다 */
-const LEFTOVER_UNSCOPED_NOTE = '[b-studio] 붙여 넣은 요청이 터미널에 남아 나중에 들어갈 수 있습니다. 세션을 열어 확인하세요.';
+const LEFTOVER_UNSCOPED_NOTE = '[jangseung] 붙여 넣은 요청이 터미널에 남아 나중에 들어갈 수 있습니다. 세션을 열어 확인하세요.';
 
 const defaultDeps: TerminalTaskDeps = {
   driver: terminalLaneDriver,

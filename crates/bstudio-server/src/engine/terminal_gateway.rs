@@ -56,13 +56,13 @@ pub const NO_HANDLER: &str = "관문의 처리기가 없습니다";
 pub const NO_STARTUP_CHECK: &str = "시작 파일을 검사할 수 없어 띄우지 않았습니다";
 
 /// 본문을 읽지 못한 쓰기 직전 훅에 주는 거절 글. 도구 이름 없이 판정하면 허용이 될 수 있어 막는다(Node `UNREADABLE_PRE_TOOL_DENY`)
-pub const UNREADABLE_PRE_TOOL_DENY: &str = "[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.";
+pub const UNREADABLE_PRE_TOOL_DENY: &str = "[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.";
 /// 본문을 읽지 못한 요청 시작 훅에 주는 거절 글(Node `UNREADABLE_PROMPT_BLOCK`)
-pub const UNREADABLE_PROMPT_BLOCK: &str = "[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.";
+pub const UNREADABLE_PROMPT_BLOCK: &str = "[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.";
 /// 요청 시작 처리가 실패했을 때 주는 거절 글(Node `FAILED_PROMPT_BLOCK`). 까닭의 원문(경로가 들어 있을 수 있다)은 싣지 않고 서버 로그에만 남긴다
-pub const FAILED_PROMPT_BLOCK: &str = "[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.";
+pub const FAILED_PROMPT_BLOCK: &str = "[jangseung] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.";
 /// 쓰기 직전 처리가 실패했을 때 주는 거절 글(Node `FAILED_PRE_TOOL_DENY`)
-pub const FAILED_PRE_TOOL_DENY: &str = "[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.";
+pub const FAILED_PRE_TOOL_DENY: &str = "[jangseung] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.";
 
 /// 처리가 중간에 멈췄을 때(패닉) 5xx에 싣는 글. 패닉의 원문은 싣지 않는다
 const HANDLER_STOPPED: &str = "처리기가 중간에 멈췄습니다";
@@ -154,7 +154,7 @@ pub trait GatewayHandlers: Send + Sync {
     }
     /// 도구 호출. 이름은 목록에 있는 것으로 확인된 뒤에 온다. **기본은 거절**이다(처리기가 없으면 허용이 되는 길이 없다). `Err`·패닉은 관문이 거절(`ok: false`)로 바꾼다
     fn run_tool<'a>(&'a self, name: &'a str, _args: &'a str) -> BoxFut<'a, Result<ToolOutcome, String>> {
-        Box::pin(async move { Ok(ToolOutcome { ok: false, content: format!("[b-studio] {name}: {TOOL_REFUSED}") }) })
+        Box::pin(async move { Ok(ToolOutcome { ok: false, content: format!("[jangseung] {name}: {TOOL_REFUSED}") }) })
     }
     /// 훅 입력에 실린 CLI 대화 id. 판정에 쓰지 않는다. 패닉해도 훅의 답은 그대로 간다
     fn conversation(&self, _id: &str) {}
@@ -379,7 +379,7 @@ fn listed(text: &str, name: &str) -> bool {
 /// 도구 호출 하나: 이름이 **방금 만든 목록**에 있을 때만 처리기에 넘긴다(서버도 목록으로 걸러 주지만 이 관문이 한 번 더 본다).
 /// 목록에 없거나, 목록을 못 만들거나, 처리가 실패·패닉하면 모두 `ok: false`다
 async fn call_tool(handlers: &Arc<dyn GatewayHandlers>, name: String, args: String) -> ToolReply {
-    let refuse = |tail: &str| ToolReply { ok: false, content: format!("[b-studio] {name}: {tail}"), images: Vec::new() };
+    let refuse = |tail: &str| ToolReply { ok: false, content: format!("[jangseung] {name}: {tail}"), images: Vec::new() };
     match tools_listing(handlers).await {
         Ok(text) if listed(&text, &name) => {}
         Ok(_) => return refuse(TOOL_UNLISTED),

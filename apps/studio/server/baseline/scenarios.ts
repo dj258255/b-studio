@@ -202,7 +202,7 @@ export const terminalScenarios: Scenario[] = [
       const text = JSON.stringify([snapshot.http, snapshot.events]);
       // 한 글이 되돌렸다는 말과 되돌리지 못했다는 말을 함께 하지 않는다
       if (text.includes('되돌렸습니다') && text.includes('되돌리지 못했습니다')) problems.push('글이 되돌렸다는 말과 되돌리지 못했다는 말을 함께 한다');
-      if (text.includes('[b-studio] [b-studio]')) problems.push('알림 글의 앞머리가 두 번 붙었다');
+      if (text.includes('[jangseung] [jangseung]')) problems.push('알림 글의 앞머리가 두 번 붙었다');
       return problems;
     },
   },

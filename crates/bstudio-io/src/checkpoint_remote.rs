@@ -456,7 +456,7 @@ impl Repo {
         }
         if head != remembered.last_checkpoint {
             mismatches.push(format!(
-                "지금 HEAD({})가 b-studio가 마지막으로 남긴 체크포인트({})와 다릅니다",
+                "지금 HEAD({})가 jangseung이 마지막으로 남긴 체크포인트({})와 다릅니다",
                 units_prefix(&head, 7),
                 units_prefix(&remembered.last_checkpoint, 7)
             ));
@@ -469,7 +469,7 @@ impl Repo {
         }
         mismatches.extend(self.dangerous_local_config().await?);
         if !mismatches.is_empty() {
-            return fail(format!("작업 복사본의 Git 설정이 b-studio가 기억한 것과 달라 멈췄습니다:\n- {}\n사람이 직접 고친 것이면 되돌린 뒤 다시 시도하세요.", mismatches.join("\n- ")));
+            return fail(format!("작업 복사본의 Git 설정이 jangseung이 기억한 것과 달라 멈췄습니다:\n- {}\n사람이 직접 고친 것이면 되돌린 뒤 다시 시도하세요.", mismatches.join("\n- ")));
         }
         Ok(())
     }
@@ -501,7 +501,7 @@ impl Repo {
         let mut found = self.dangerous_local_config().await?;
         found.extend(self.info_attributes().await?);
         if !found.is_empty() {
-            return fail(format!("작업 복사본의 Git 설정이 b-studio가 커밋하거나 내보내는 내용을 바꿀 수 있어 멈췄습니다:\n- {}\n사람이 직접 고친 것이면 되돌린 뒤 다시 시도하세요.", found.join("\n- ")));
+            return fail(format!("작업 복사본의 Git 설정이 jangseung이 커밋하거나 내보내는 내용을 바꿀 수 있어 멈췄습니다:\n- {}\n사람이 직접 고친 것이면 되돌린 뒤 다시 시도하세요.", found.join("\n- ")));
         }
         Ok(())
     }

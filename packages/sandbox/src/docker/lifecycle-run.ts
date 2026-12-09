@@ -61,7 +61,7 @@ export interface LoadContext extends LifecycleContext {
 export const LOAD_RUN_GRACE_MS = 30_000;
 export const LOAD_LIMIT_MS = LOAD_DEADLINE_MS + LOAD_REQUEST_TIMEOUT_MS + LOAD_RUN_GRACE_MS;
 
-const notSandboxId = (id: string) => new SandboxError(`b-studio가 만든 샌드박스 id가 아닙니다: ${id}`);
+const notSandboxId = (id: string) => new SandboxError(`jangseung이 만든 샌드박스 id가 아닙니다: ${id}`);
 
 /** Rust가 돌려준 `execChecked` 실패를 옛 오류 그대로 만든다 */
 function checkedError(result: NativeCheckedResult): ExecCheckedError {

@@ -149,7 +149,7 @@ pub async fn clean_sandbox(config: &CleanupConfig, cleanup: &Cleanup) -> Sandbox
             return Err(format!("지금 설정한 샌드박스 제공자({PROVIDER_NAME})가 이 세션을 만든 제공자({})와 다릅니다", cleanup.provider_text));
         }
         match cleanup_sandbox(&config.docker_bin, id, &config.asset_root, Some(&config.tmp_dir)).await {
-            CleanupOutcome::InvalidId => Err(format!("b-studio가 만든 샌드박스 id가 아닙니다: {id}")),
+            CleanupOutcome::InvalidId => Err(format!("jangseung이 만든 샌드박스 id가 아닙니다: {id}")),
             // `new SandboxError(message, detail)`: detail이 비어 있지 않으면 `${message}\n${detail.trim()}`
             CleanupOutcome::Done { failure: Some(detail) } if !detail.is_empty() => Err(format!("샌드박스 {id}를 정리하지 못했습니다\n{}", js::trim(&detail))),
             CleanupOutcome::Done { failure: Some(_) } => Err(format!("샌드박스 {id}를 정리하지 못했습니다")),

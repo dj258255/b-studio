@@ -92,7 +92,7 @@ export function detailLines(item: DeskItem): DetailLine[] {
 /** 서버가 주는 범위 문구를 사람이 읽는 말로(#956). 모르는 문구는 그대로 둔다 */
 const PERMISSION_WORDS: Record<string, string> = {
   'CLI 권한 확인 + 쓰기 직전 관문 + 턴 끝 게이트': '쓰기 전 검사 · 끝나면 검증',
-  'b-studio 실행 정책 + 게이트': '실행 정책 · 끝나면 검증',
+  'jangseung 실행 정책 + 게이트': '실행 정책 · 끝나면 검증',
 };
 
 /** 서브에이전트를 부르는 말: 종류와 맡긴 일(#921). 옛 서버는 이름만 준다 */

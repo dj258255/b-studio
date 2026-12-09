@@ -1597,11 +1597,11 @@ describe('인덱스 잠금 충돌(#682)', () => {
   });
 });
 
-describe('b-studio가 부르는 git은 저장소 훅을 쓰지 않는다 (이슈 #699)', () => {
+describe('jangseung이 부르는 git은 저장소 훅을 쓰지 않는다 (이슈 #699)', () => {
   const marker = () => path.join(root, 'hook-ran');
   const hook = () => `#!/bin/sh\n: > '${marker()}'\nexit 1\n`;
 
-  it('저장소의 pre-commit 훅이 있어도(b-studio 설정을 지워 기본 훅 폴더를 쓰게 해도) 체크포인트를 남기되 훅은 돌지 않는다', async () => {
+  it('저장소의 pre-commit 훅이 있어도(jangseung 설정을 지워 기본 훅 폴더를 쓰게 해도) 체크포인트를 남기되 훅은 돌지 않는다', async () => {
     const store = new CheckpointStore(root);
     await store.init();
     // b-studio가 설정한 core.hooksPath를 지워 기본 훅 폴더(.git/hooks)를 쓰게 하고, 실패하는 훅을 심는다
@@ -1875,7 +1875,7 @@ describe('작업 복사본의 git 설정을 펼쳐 읽고 더 넓게 막는다 (
     expect(await remoteBranch(remote)).toBeUndefined();
   });
 
-  it('b-studio가 스스로 넣는 commit.gpgsign=false는 막지 않는다', async () => {
+  it('jangseung이 스스로 넣는 commit.gpgsign=false는 막지 않는다', async () => {
     const { store, remembered } = await prepare();
     await expect(store.assertTrustedGit(remembered)).resolves.toBeUndefined();
   });
@@ -1894,7 +1894,7 @@ describe('작업 복사본의 git 설정을 펼쳐 읽고 더 넓게 막는다 (
   });
 });
 
-describe('b-studio의 git은 필터·속성·환경으로 내용이 바뀌지 않는다 (이슈 #706)', () => {
+describe('jangseung의 git은 필터·속성·환경으로 내용이 바뀌지 않는다 (이슈 #706)', () => {
   it('.git/info/attributes로 git이 내용을 바꾸거나 뺄 수 있으면 지문을 읽지 않는다', async () => {
     const store = new CheckpointStore(root);
     await store.init();
@@ -1906,7 +1906,7 @@ describe('b-studio의 git은 필터·속성·환경으로 내용이 바뀌지 �
     await expect(store.stagedFingerprints(['api/src/Order.java'])).rejects.toThrow(/attributes/);
   });
 
-  it('전역 속성 파일(core.attributesFile)이 거는 clean 필터는 b-studio의 커밋에 쓰이지 않는다', async () => {
+  it('전역 속성 파일(core.attributesFile)이 거는 clean 필터는 jangseung의 커밋에 쓰이지 않는다', async () => {
     const attributes = path.join(root, '..', `${path.basename(root)}.attributes`);
     await writeFile(attributes, '*.java filter=hide\n');
     await writeFile(process.env.GIT_CONFIG_GLOBAL!, `[core]\n\tattributesFile = ${attributes}\n[filter "hide"]\n\tclean = sed s/memo/hacked/\n`);
@@ -1920,7 +1920,7 @@ describe('b-studio의 git은 필터·속성·환경으로 내용이 바뀌지 �
     expect(await git(root, 'show', 'HEAD:api/src/Order.java')).toBe('class Order { String memo; }');
   });
 
-  it('스튜디오 프로세스의 환경에 든 git 설정 주입(GIT_CONFIG_COUNT 등)은 b-studio의 git에 넘기지 않는다', async () => {
+  it('스튜디오 프로세스의 환경에 든 git 설정 주입(GIT_CONFIG_COUNT 등)은 jangseung의 git에 넘기지 않는다', async () => {
     const store = new CheckpointStore(root);
     await store.init();
     const saved = { ...process.env };

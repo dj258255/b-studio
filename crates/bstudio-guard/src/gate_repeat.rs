@@ -12,7 +12,7 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 /// 게이트가 돌려보낼 때 글 앞에 붙이는 머리. 이것으로 시작하지 않는 글(게이트 밖 사유)은 지문을 만들지 않는다
-const HEAD: &str = "[b-studio 검증 게이트] 변경 사항이 검증을 통과하지 못했습니다.";
+const HEAD: &str = "[jangseung 검증 게이트] 변경 사항이 검증을 통과하지 못했습니다.";
 /// 실패한 검사 목록이 시작되는 줄
 const FAILED_MARKER: &str = "워크플로 검사 실패:";
 /// 검사 하나가 지문에 싣는 상세 줄 수
@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn not_a_gate_failure_or_empty_gives_none() {
         assert_eq!(fingerprint(""), None);
-        assert_eq!(fingerprint("[b-studio 검증 게이트] 검증하는 동안 바뀐 파일이 있어 통과로 인정하지 않았습니다.\n- a.ts"), None);
+        assert_eq!(fingerprint("[jangseung 검증 게이트] 검증하는 동안 바뀐 파일이 있어 통과로 인정하지 않았습니다.\n- a.ts"), None);
         assert_eq!(fingerprint(&feedback("")), None);
         assert_eq!(fingerprint(&feedback("\n\n---\n===\n")), None);
         // 머리는 맞지만 검사 목록이 비어 있고 상세도 없다

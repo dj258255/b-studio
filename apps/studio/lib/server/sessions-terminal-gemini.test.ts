@@ -410,7 +410,7 @@ describe('Gemini 터미널: 진짜 훅 명령 → 진짜 훅 서버 → 진짜 �
 
     fake.failCommands = ['test'];
     const first = await endTurn(cli, '추가했습니다.');
-    expect(first.continueWith).toContain('[b-studio 검증 게이트]');
+    expect(first.continueWith).toContain('[jangseung 검증 게이트]');
     expect(first.continueWith).toContain('unit');
     expect(getSnapshot(session.id)!.checkpoints).toHaveLength(before);
     expect(getSnapshot(session.id)!.running).toBe(true);
@@ -436,9 +436,9 @@ describe('Gemini 터미널: 진짜 훅 명령 → 진짜 훅 서버 → 진짜 �
 
     await cli.gateway.close();
     const denied = await writeTool(session, cli, 'api/src/Second.java', 'class Second {}\n');
-    expect(denied.blocked).toContain('[b-studio] 관문에 닿지 못해');
+    expect(denied.blocked).toContain('[jangseung] 관문에 닿지 못해');
     await expect(fileOf(session, 'api/src/Second.java')).rejects.toThrow();
-    expect((await toolCall(cli, 'read_file', { file_path: 'a' })).blocked).toContain('[b-studio] 관문에 닿지 못해');
+    expect((await toolCall(cli, 'read_file', { file_path: 'a' })).blocked).toContain('[jangseung] 관문에 닿지 못해');
     expect((await userPrompt(cli, '다음')).error).toContain('요청을 보내지 않았습니다');
     const stopped = await endTurn(cli, '');
     expect(stopped.continueWith).toContain('검증하지 못했습니다');
@@ -454,7 +454,7 @@ describe('Gemini 터미널: 진짜 훅 명령 → 진짜 훅 서버 → 진짜 �
     expect((await writeTool(session, wrongToken, 'api/src/A.java', 'class A {}\n')).blocked).toContain('HTTP');
     await expect(fileOf(session, 'api/src/A.java')).rejects.toThrow();
     const dead = await launchCli(session, () => ({ url: 'http://127.0.0.1:1', token: 'x' }));
-    expect((await writeTool(session, dead, 'api/src/B.java', 'class B {}\n')).blocked).toContain('[b-studio] 관문에 닿지 못해');
+    expect((await writeTool(session, dead, 'api/src/B.java', 'class B {}\n')).blocked).toContain('[jangseung] 관문에 닿지 못해');
     await stopSession(session.id);
   }, 30_000);
 

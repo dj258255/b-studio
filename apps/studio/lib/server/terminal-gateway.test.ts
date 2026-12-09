@@ -142,7 +142,7 @@ describe('관문의 훅 답 (CLI의 규약으로 옮긴다, 이슈 #673)', () =>
   });
 
   it('대화의 시작: 안내 글이 있으면 맥락에 덧붙인다', async () => {
-    expect(await terminalHookRoutes(handlers({ note: async () => '# b-studio\n안내' }))['/session-start']({})).toEqual({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: '# b-studio\n안내' } });
+    expect(await terminalHookRoutes(handlers({ note: async () => '# jangseung\n안내' }))['/session-start']({})).toEqual({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: '# jangseung\n안내' } });
     expect(await terminalHookRoutes(handlers())['/session-start']({})).toEqual({});
   });
 });
@@ -208,7 +208,7 @@ describe('관문 서버', () => {
     expect((await post(url, gateway.address.hookToken!, {}, `host.docker.internal:${port}`)).status).toBe(403);
   });
 
-  it('b-studio 도구를 MCP로 내주고 호출을 처리에 넘긴다', async () => {
+  it('jangseung 도구를 MCP로 내주고 호출을 처리에 넘긴다', async () => {
     const gateway = await startTerminalGateway(handlers());
     opened.push(gateway);
     // MCP의 요청 하나(JSON-RPC)를 컨테이너가 부르는 이름으로 보낸다. 답은 JSON이거나 이벤트 한 줄이다

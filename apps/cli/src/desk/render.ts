@@ -260,7 +260,7 @@ export function renderScreen(state: DeskState, size: { cols: number; rows: numbe
   const where = sessions[state.selected]?.projectName;
   lines.push(
     onBackground(
-      ` ${BOLD}${fg(theme, 'accent')}b-studio desk${RESET} ${fg(theme, 'muted')}·${RESET} ${fg(theme, 'text')}${where ? `${where} · ` : ''}${view} · 세션 ${sessions.length}${shellNote}${RESET}`,
+      ` ${BOLD}${fg(theme, 'accent')}jangseung desk${RESET} ${fg(theme, 'muted')}·${RESET} ${fg(theme, 'text')}${where ? `${where} · ` : ''}${view} · 세션 ${sessions.length}${shellNote}${RESET}`,
       chrome,
       cols,
     ),

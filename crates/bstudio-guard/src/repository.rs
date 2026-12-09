@@ -24,7 +24,7 @@ const MAX_PULL_REQUEST_BODY: i64 = 60_000;
 const MIN_MANAGED_BODY_CHARS: i64 = 2_000;
 const MAX_FILE_PATCH_CHARS: f64 = 20_000.0;
 const MAX_TOTAL_PATCH_CHARS: f64 = 200_000.0;
-const PR_TITLE_PREFIX: &str = "[b-studio] ";
+const PR_TITLE_PREFIX: &str = "[jangseung] ";
 const PR_TITLE_MAX: f64 = 72.0;
 
 fn len16(s: &str) -> i64 {
@@ -925,7 +925,7 @@ fn build_pull_request_draft(input: &PullRequestInput) -> JsValue {
             lines.push("(`Closes #n`은 이 PR이 기본 브랜치로 열릴 때만 이슈를 자동으로 닫습니다.)".to_owned());
             lines.push(String::new());
         }
-        lines.push(format!("`{}` 프로젝트의 b-studio 세션에서 처리한 요청 {}건입니다.", input.project_name, commits.len()));
+        lines.push(format!("`{}` 프로젝트의 jangseung 세션에서 처리한 요청 {}건입니다.", input.project_name, commits.len()));
         lines.push("요청마다 스튜디오가 바뀐 서비스를 재시작하고 준비 상태와 API 계약을 확인했고, **검증 게이트를 통과한 변경만** 커밋했습니다.".to_owned());
         lines.push(String::new());
         lines.push(format!("- 기준 브랜치: `{}`", input.base));

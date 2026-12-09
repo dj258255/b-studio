@@ -20,23 +20,23 @@ export function terminalGatewayNote(project: LoadedProject, mode: 'container' | 
   const tools = gatewayToolSpecs(project).map((spec) => `mcp__${SERVER}__${spec.name}`);
   if (mode === 'host') {
     return [
-      '# b-studio',
-      `이 작업 폴더는 b-studio 세션의 작업 복사본이고, 이 CLI는 이 컴퓨터에서 돈다. 프로젝트의 서비스(${services.join(', ') || '없음'})는 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다.`,
-      `빌드·테스트·서버 명령은 mcp__${SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다(검증 게이트가 보는 환경이 그쪽이다). 쓸 수 있는 b-studio 도구: ${tools.join(', ')}.`,
-      '커밋하지 않는다. git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 b-studio가 검증을 통과시켜 남긴다.',
+      '# jangseung',
+      `이 작업 폴더는 jangseung 세션의 작업 복사본이고, 이 CLI는 이 컴퓨터에서 돈다. 프로젝트의 서비스(${services.join(', ') || '없음'})는 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다.`,
+      `빌드·테스트·서버 명령은 mcp__${SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다(검증 게이트가 보는 환경이 그쪽이다). 쓸 수 있는 jangseung 도구: ${tools.join(', ')}.`,
+      '커밋하지 않는다. git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 jangseung이 검증을 통과시켜 남긴다.',
       '작업 폴더 밖의 파일을 바꾸지 않는다.',
       '검증이 실패하면 결과가 "Stop hook feedback"으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다.',
-      '끝내 통과하지 못하면 b-studio가 이번 요청의 변경을 되돌린다(기록에서 되살릴 수 있다).',
+      '끝내 통과하지 못하면 jangseung이 이번 요청의 변경을 되돌린다(기록에서 되살릴 수 있다).',
       '사용자에게 보이는 글은 한국어로 쓴다.',
     ].join('\n');
   }
   return [
-    '# b-studio',
-    `이 작업 폴더는 b-studio 세션의 작업 복사본이다. 프로젝트의 서비스(${services.join(', ') || '없음'})는 이 컨테이너가 아니라 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다.`,
-    `이 컨테이너에는 프로젝트의 런타임과 의존성이 없다. 빌드·테스트·서버 명령은 여기의 셸이 아니라 mcp__${SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다. 쓸 수 있는 b-studio 도구: ${tools.join(', ')}.`,
-    '.git은 읽기 전용이다. 커밋하지 않는다. 턴을 끝내면 b-studio가 검증 게이트(서비스 재시작, API 계약, 선언한 확인)를 돌리고, 통과하면 체크포인트(커밋)를 남긴다.',
+    '# jangseung',
+    `이 작업 폴더는 jangseung 세션의 작업 복사본이다. 프로젝트의 서비스(${services.join(', ') || '없음'})는 이 컨테이너가 아니라 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다.`,
+    `이 컨테이너에는 프로젝트의 런타임과 의존성이 없다. 빌드·테스트·서버 명령은 여기의 셸이 아니라 mcp__${SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다. 쓸 수 있는 jangseung 도구: ${tools.join(', ')}.`,
+    '.git은 읽기 전용이다. 커밋하지 않는다. 턴을 끝내면 jangseung이 검증 게이트(서비스 재시작, API 계약, 선언한 확인)를 돌리고, 통과하면 체크포인트(커밋)를 남긴다.',
     '검증이 실패하면 결과가 "Stop hook feedback"으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다.',
-    '끝내 통과하지 못하면 b-studio가 이번 요청의 변경을 되돌린다(보관본은 남는다). 되돌렸다는 알림을 받으면 파일을 다시 읽는다.',
+    '끝내 통과하지 못하면 jangseung이 이번 요청의 변경을 되돌린다(보관본은 남는다). 되돌렸다는 알림을 받으면 파일을 다시 읽는다.',
     '사용자에게 보이는 글은 한국어로 쓴다.',
   ].join('\n');
 }

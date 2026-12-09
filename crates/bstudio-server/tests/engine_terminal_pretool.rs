@@ -477,7 +477,7 @@ async fn 다른_cli는_읽기_도구도_허용하지_않고_거절한다() {
 async fn 토큰_한도를_넘었으면_실행을_열기_전에_거절한다() {
     let r = rig();
     r.set_session_limit(1.0, 5.0);
-    let text = "[b-studio] 이 세션은 토큰 한도(1)에 도달해 새 요청을 받지 않습니다. 새 세션을 시작해 이어서 작업하세요";
+    let text = "[jangseung] 이 세션은 토큰 한도(1)에 도달해 새 요청을 받지 않습니다. 새 세션을 시작해 이어서 작업하세요";
     assert_eq!(r.write().await, denied(text));
     r.assert_nothing_started();
     // 사람 한도: 설정은 있고 사용량 파일 합계가 한도 이상이다
@@ -485,7 +485,7 @@ async fn 토큰_한도를_넘었으면_실행을_열기_전에_거절한다() {
     r.host.env.lock().unwrap().extend([("B_STUDIO_USER_TOKEN_LIMIT".to_owned(), "100".to_owned())]);
     *guard(&r.usage.result) = Ok(100.0);
     let outcome = r.write().await.unwrap();
-    assert!(outcome.deny.as_deref().is_some_and(|text| text.starts_with("[b-studio] 오늘 쓸 수 있는 토큰 한도(100)에 도달해")), "{outcome:?}");
+    assert!(outcome.deny.as_deref().is_some_and(|text| text.starts_with("[jangseung] 오늘 쓸 수 있는 토큰 한도(100)에 도달해")), "{outcome:?}");
     r.assert_nothing_started();
 }
 
@@ -532,7 +532,7 @@ async fn 거절_갈래마다_글이_맞고_기준을_만들기_전에_거절한�
 
     // 턴 상한·한도로 멈춤·모르는 한도 종류·사용량 끊김·읽지 못한 호출
     for (reason, expected) in [
-        (Some("max_turns"), "[b-studio] 턴 상한(3)에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요".to_owned()),
+        (Some("max_turns"), "[jangseung] 턴 상한(3)에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요".to_owned()),
         // 한도 종류(`limitKind`)는 텔레메트리(H7)가 세운다. 글이 없으면 판정하지 못해 막는 글이다
         (Some("budget"), TERMINAL_UNDECIDED_TOOL_DENY.to_owned()),
         // 알아보지 못한 사유 글도 막는다(한도로 읽는다: `Limit::Unknown`이 아니라 모르는 글이라 생기는 거절)
@@ -614,7 +614,7 @@ async fn 요청_없이_도구가_실행을_열면_맞추기_확인을_거치고_
     let r = rig();
     *guard(&r.effects.realign) = Err("HEAD가 다르다".to_owned());
     let outcome = r.write().await.unwrap();
-    assert_eq!(outcome.deny.as_deref(), Some("[b-studio] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: HEAD가 다르다"));
+    assert_eq!(outcome.deny.as_deref(), Some("[jangseung] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: HEAD가 다르다"));
     r.assert_nothing_started_except_realign();
 }
 
@@ -705,7 +705,7 @@ async fn 마지막_기다림_사이에_닫기_취소_세션_중지_읽기만_한
         ("세션 중지", Box::new(|r, _| r.host.stop.cancel()), TERMINAL_RUN_CLOSED_DENY.to_owned()),
         ("세션이 바뀜", Box::new(|r, _| r.host.current.store(false, Ordering::SeqCst)), TERMINAL_RUN_CLOSED_DENY.to_owned()),
         ("읽기만 이어 붙음", Box::new(|_, run| run.terminal().read_only = true), terminal_read_only_deny("[읽기만]")),
-        ("턴 상한", Box::new(|_, run| run.terminal().limit_reason = Some("max_turns")), "[b-studio] 턴 상한(3)에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요".to_owned()),
+        ("턴 상한", Box::new(|_, run| run.terminal().limit_reason = Some("max_turns")), "[jangseung] 턴 상한(3)에 닿았습니다. 지금까지 한 것을 정리하고 턴을 끝내세요".to_owned()),
     ];
     for (name, trigger, expected) in cases {
         let r = Arc::new(rig());
@@ -726,7 +726,7 @@ async fn 기준을_못_만들면_거절하고_경고를_남기며_고친_뒤에�
     let r = rig();
     r.open("고쳐 주세요").await;
     *guard(&r.effects.build_result) = Err(VerificationError { message: "샌드박스를 켜지 못했습니다: 도커".to_owned(), boot: Some(BootFailure { platform: true, reason: "도커".to_owned() }), aborted: false });
-    let expected = "[b-studio] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: 샌드박스를 켜지 못했습니다: 도커\n원인을 고친 뒤 다시 시도하세요. 터미널의 셸에서 사람이 직접 고칠 수 있습니다.";
+    let expected = "[jangseung] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: 샌드박스를 켜지 못했습니다: 도커\n원인을 고친 뒤 다시 시도하세요. 터미널의 셸에서 사람이 직접 고칠 수 있습니다.";
     assert_eq!(r.write().await, denied(expected));
     let warning = r.host.events().into_iter().find(|event| event["event"]["type"] == "warning").expect("경고 이벤트");
     assert_eq!(warning["event"]["message"], expected);
@@ -748,7 +748,7 @@ async fn 기준_만들기가_패닉하거나_취소로_끝나도_거절한다() 
     r.open("고쳐 주세요").await;
     r.effects.panic_build.store(true, Ordering::SeqCst);
     let outcome = r.write().await.unwrap();
-    assert!(outcome.deny.as_deref().is_some_and(|text| text.contains("변경 전 기준을 만들다 비정상으로 끝났습니다") && text.starts_with("[b-studio] 샌드박스를 준비하지 못해")), "{outcome:?}");
+    assert!(outcome.deny.as_deref().is_some_and(|text| text.contains("변경 전 기준을 만들다 비정상으로 끝났습니다") && text.starts_with("[jangseung] 샌드박스를 준비하지 못해")), "{outcome:?}");
     assert!(r.effects.pins().is_empty());
     assert!(!open_terminal_run(&*r.host).unwrap().verification_ready());
     // 취소(세션 중지·실행 취소·시간 상한)로 끝난 기준은 닫힘 글이다
@@ -1178,7 +1178,7 @@ async fn 진짜_세션에서_켜기가_실패하면_node_사진의_거절_글과
     let reason = got["hookSpecificOutput"]["permissionDecisionReason"].as_str().unwrap_or_else(|| panic!("거절이어야 한다: {got}"));
     let expected = output["hookSpecificOutput"]["permissionDecisionReason"].as_str().unwrap();
     // 앞머리와 꼬리(Node와 같은 글)는 글자까지 같아야 하고, 켜기 실패의 사유 글은 Rust 켜기(ADR-265)가 만든 글이다
-    let (head, tail) = ("[b-studio] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: ", "\n원인을 고친 뒤 다시 시도하세요. 터미널의 셸에서 사람이 직접 고칠 수 있습니다.");
+    let (head, tail) = ("[jangseung] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: ", "\n원인을 고친 뒤 다시 시도하세요. 터미널의 셸에서 사람이 직접 고칠 수 있습니다.");
     assert!(reason.starts_with(head) && reason.ends_with(tail) && expected.starts_with(head) && expected.ends_with(tail));
     if reason != expected {
         eprintln!("[견줌 차이] Node 사진: {expected:?}\n[견줌 차이] Rust: {reason:?}");
@@ -1258,7 +1258,7 @@ async fn 진짜_세션에서_에이전트가_커밋으로_head를_옮겼으면_�
     // 요청 시작 훅 없이 곧바로 쓰기 도구가 온다(이어진 턴)
     let got = hook(&handlers, "/pre-tool", &json!({"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": work.join("app/a.txt").to_string_lossy(), "content": "x"}, "session_id": "c"})).await;
     let reason = got["hookSpecificOutput"]["permissionDecisionReason"].as_str().unwrap_or_else(|| panic!("거절이어야 한다: {got}"));
-    assert!(reason.starts_with("[b-studio] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: "), "{reason}");
+    assert!(reason.starts_with("[jangseung] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: "), "{reason}");
     let host = host_of(&engine, &session.id).await;
     assert!(open_terminal_run(&host).is_none() && !host.state().busy(), "실행이 열렸거나 점유가 남았다");
     assert_eq!(world.count("build"), 0);

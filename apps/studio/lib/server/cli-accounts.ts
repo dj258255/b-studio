@@ -77,7 +77,7 @@ const LOGIN_COMMANDS: Record<CliAccountBackend, LoginCommandSpec> = {
     command: 'opencode',
     args: ['auth', 'login'],
     spawnable: false,
-    note: 'opencode는 제공자·인증 방식을 고르는 대화형 CLI라 b-studio가 대신 실행할 수 없습니다. 터미널에서 실행한 뒤 다시 확인해 주세요.',
+    note: 'opencode는 제공자·인증 방식을 고르는 대화형 CLI라 jangseung이 대신 실행할 수 없습니다. 터미널에서 실행한 뒤 다시 확인해 주세요.',
   },
   /**
    * 0단계 조사(지운 헤드리스 러너 gemini-cli-runner.ts의 머리말에 적혀 있었다): Gemini CLI는 codex·cmd처럼 메뉴를 건너뛰는 헤드리스 로그인 플래그를
@@ -88,7 +88,7 @@ const LOGIN_COMMANDS: Record<CliAccountBackend, LoginCommandSpec> = {
     command: 'gemini',
     args: [],
     spawnable: false,
-    note: 'Gemini CLI는 인증 방식을 고르는 화면으로 시작해 b-studio가 대신 실행할 수 없습니다. 터미널에서 실행한 뒤 다시 확인해 주세요. (2026-06-18부터 개인 무료 Google 계정은 레거시 CLI를 못 쓸 수 있습니다 — 조직의 Gemini Code Assist 라이선스가 있는지 먼저 확인하세요.)',
+    note: 'Gemini CLI는 인증 방식을 고르는 화면으로 시작해 jangseung이 대신 실행할 수 없습니다. 터미널에서 실행한 뒤 다시 확인해 주세요. (2026-06-18부터 개인 무료 Google 계정은 레거시 CLI를 못 쓸 수 있습니다 — 조직의 Gemini Code Assist 라이선스가 있는지 먼저 확인하세요.)',
   },
 };
 

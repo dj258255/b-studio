@@ -14,7 +14,7 @@
             "shortSha": "<sha:1>"
           }
         ],
-        "error": "이전 샌드박스 evil-agent를 정리하지 못했습니다: b-studio가 만든 샌드박스 id가 아닙니다: evil-agent",
+        "error": "이전 샌드박스 evil-agent를 정리하지 못했습니다: jangseung이 만든 샌드박스 id가 아닙니다: evil-agent",
         "externals": [],
         "id": "alpha",
         "mode": "claude-code",

@@ -123,7 +123,7 @@ describe('agent-tty 진입점 프로세스', () => {
   it('--version은 버전 줄을 찍고 0으로 끝난다', async () => {
     const result = await run(['--version']);
     expect(result.code).toBe(0);
-    expect(result.stdout).toMatch(/^\d+\.\d+\.\d+ \(b-studio agent\)\n$/);
+    expect(result.stdout).toMatch(/^\d+\.\d+\.\d+ \(jangseung agent\)\n$/);
   }, 60_000);
 
   it('모델 파일의 모델로 훅·도구·텔레메트리가 맞물려 돈다', async () => {

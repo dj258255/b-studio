@@ -63,7 +63,7 @@ describe('syncSystemPackages(도그푸딩 마찰 113, ADR-137)', () => {
     expect(untouched).toBe(SPRING_DOCKERFILE);
   });
 
-  it('b-studio가 만든 Dockerfile이 없는 서비스(직접 쓴 Dockerfile)는 건드리지 않는다', async () => {
+  it('jangseung이 만든 Dockerfile이 없는 서비스(직접 쓴 Dockerfile)는 건드리지 않는다', async () => {
     const root = await tempProjectRoot();
     await mkdir(path.join(root, 'commerce'), { recursive: true });
     // Dockerfile.b-studio가 아예 없음 — 사용자가 직접 다른 이름의 Dockerfile을 쓰는 경우

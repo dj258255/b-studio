@@ -170,7 +170,7 @@ pub(super) fn apply_boot_event(boot: &LiveBoot, shared: &Shared, id: &str, gener
             }
         }
         BootEvent::TransientRetry { service, reason } => {
-            let text = format!("[b-studio] {service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: {reason}");
+            let text = format!("[jangseung] {service} 서비스가 일시 오류로 죽어 한 번 더 띄웁니다: {reason}");
             let event = object(vec![("type", Some(JsValue::str("log"))), ("service", Some(JsValue::str(service))), ("text", Some(JsValue::Str(text))), ("at", Some(JsValue::Str(iso_now())))]);
             let mut table = locked(shared);
             if silent() {
@@ -350,7 +350,7 @@ impl RestartTool {
         }
         match error.kind {
             // docker를 한 번도 부르지 않았다(거름·시크릿·끊긴 표시): 읽을 로그가 없다
-            BootErrorKind::Unsupported => failed(format!("[b-studio] restart_service: {}", error.message)),
+            BootErrorKind::Unsupported => failed(format!("[jangseung] restart_service: {}", error.message)),
             BootErrorKind::Failed | BootErrorKind::Cancelled => self.with_recent_logs(error.message, target, ctx).await,
         }
     }

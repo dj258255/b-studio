@@ -5,7 +5,7 @@
  */
 export function nativeLoadMessage(detail: string): string {
   return [
-    'b-studio 네이티브 모듈을 불러오지 못했습니다.',
+    'jangseung 네이티브 모듈을 불러오지 못했습니다.',
     '저장소에서 실행 중이면 저장소 루트에서 pnpm build:native 를 실행하세요.',
     'Homebrew로 설치했다면 brew reinstall --cask jangseung 으로 다시 설치하세요(macOS 격리 표시가 남았을 수 있습니다).',
     `원인: ${detail}`,
