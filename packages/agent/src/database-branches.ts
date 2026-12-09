@@ -164,7 +164,7 @@ export class DatabaseBranches {
 
 /**
  * 최신 pg_dump는 덤프마다 무작위 키로 `\restrict`, `\unrestrict` 줄을 넣는다. 내용이 같은지 비교할 때는 이 줄을 뺀다.
- * 줄을 나누고 어느 줄을 뺄지 정하는 판정은 Rust(crates/bstudio-guard/src/database_branches.rs, ADR-191 3단계 3af)가 한다.
+ * 줄을 나누고 어느 줄을 뺄지 정하는 판정은 Rust(crates/jangseung-guard/src/database_branches.rs, ADR-191 3단계 3af)가 한다.
  * 덤프는 크기가 커서 문자열로 올리지 않고, 읽기 스트림의 조각을 정규화기에 먹여 나온 바이트를 해시에 넣는다
  * (줄 하나도 통째로 쥐지 않는다). 줄 끝 글자(`\r\n`·`\r`·`\n`)와 잘못된 바이트도 해시에 들어가므로, 그것만 다른 덤프는 다른 해시가 된다
  */

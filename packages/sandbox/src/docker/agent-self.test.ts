@@ -97,8 +97,8 @@ describe('에이전트 이미지 정의(자체 CLI)', () => {
   it('Dockerfile: 번들은 이미지의 root 소유·쓰기 불가 자리에 들어가고, 네이티브 모듈은 번들 옆에 두 곳으로 들어가며, 판은 고정한다', async () => {
     const text = await readFile(path.join(root, 'packages/sandbox/agent-image/Dockerfile'), 'utf8');
     expect(text).toContain('COPY packages/sandbox/agent-image/bundle/agent-tty.mjs /opt/b-studio/agent/dist/agent-tty.mjs');
-    expect(text).toContain('COPY --from=native /bstudio_node.node /opt/b-studio/agent/native/bstudio_node.node');
-    expect(text).toContain('COPY --from=native /bstudio_node.node /opt/b-studio/sandbox/native/bstudio_node.node');
+    expect(text).toContain('COPY --from=native /jangseung_node.node /opt/b-studio/agent/native/jangseung_node.node');
+    expect(text).toContain('COPY --from=native /jangseung_node.node /opt/b-studio/sandbox/native/jangseung_node.node');
     // COPY가 chown·chmod보다 앞서야 번들도 root 소유·쓰기 불가가 된다
     expect(text.indexOf('COPY packages/sandbox/agent-image/bundle/agent-tty.mjs')).toBeLessThan(text.indexOf('chown -R root:root /opt/b-studio'));
     expect(AGENT_SELF_BUNDLE).toBe('/opt/b-studio/agent/dist/agent-tty.mjs');
@@ -106,7 +106,7 @@ describe('에이전트 이미지 정의(자체 CLI)', () => {
     const channel = /channel = "([\d.]+)"/.exec(await readFile(path.join(root, 'rust-toolchain.toml'), 'utf8'))?.[1];
     expect(channel).toBeTruthy();
     expect(text).toContain(`FROM rust:${channel}-bookworm AS native`);
-    expect(text).toContain('cargo build --release --locked -p bstudio-node');
+    expect(text).toContain('cargo build --release --locked -p jangseung-node');
     // 받아서 바로 실행하는 설치와 최신 판은 쓰지 않는다. 번들·네이티브 모듈은 이 저장소에서 만든 것이다
     const instructions = text.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#')).join('\n');
     expect(instructions).not.toMatch(/curl|wget|\| *(ba)?sh|@latest|:latest/);

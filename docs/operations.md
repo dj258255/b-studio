@@ -13,7 +13,7 @@
 | `opencode` | 개인 PC에 설치된 OpenCode CLI 사용(모델 선택, 기본 무료 모델) | 공유 서버에서 사용하지 않음 |
 | API 모드 | 모델 레지스트리와 API 자격 증명 사용 | 공유 환경 권장 |
 
-모드는 `pnpm studio launch --mode local|commandcode|codex`(또는 명령 없는 `pnpm studio --mode …`)로 고르는 것이 기본 길입니다. 이 길은 Rust 앞단(`crates/bstudio-server`)이 공개 포트를 열고 Node 서버를 그 자식으로 띄웁니다(ADR-195). 아래의 `pnpm studio:codex`·`studio:commandcode`·`studio:opencode`·`studio:local`은 앞단과 desk 없이 Node 서버만 `JANGSEUNG_MODE`를 줘서 직접 띄우는 개발용 길입니다. `launch.ts`의 설명대로 앞단 없이 뜬 서버는 인증 판단을 하는 앞단이 없는 다른 서버이므로 공유 환경에는 쓰지 않습니다(두 길의 인증 동작 차이를 이 문서를 쓰며 따로 재지는 않았습니다). `opencode`는 `launch --mode`에 없어서 `pnpm studio:opencode`가 유일한 길입니다.
+모드는 `pnpm studio launch --mode local|commandcode|codex`(또는 명령 없는 `pnpm studio --mode …`)로 고르는 것이 기본 길입니다. 이 길은 Rust 앞단(`crates/jangseung-server`)이 공개 포트를 열고 Node 서버를 그 자식으로 띄웁니다(ADR-195). 아래의 `pnpm studio:codex`·`studio:commandcode`·`studio:opencode`·`studio:local`은 앞단과 desk 없이 Node 서버만 `JANGSEUNG_MODE`를 줘서 직접 띄우는 개발용 길입니다. `launch.ts`의 설명대로 앞단 없이 뜬 서버는 인증 판단을 하는 앞단이 없는 다른 서버이므로 공유 환경에는 쓰지 않습니다(두 길의 인증 동작 차이를 이 문서를 쓰며 따로 재지는 않았습니다). `opencode`는 `launch --mode`에 없어서 `pnpm studio:opencode`가 유일한 길입니다.
 
 프로젝트, 세션, Fleet 데이터는 각각 `JANGSEUNG_PROJECTS_DIR`, `JANGSEUNG_SESSIONS_DIR`, `JANGSEUNG_FLEETS_DIR`로 위치를 분리할 수 있습니다. 운영에서는 영속 볼륨에 두고 접근 권한을 제한하세요.
 

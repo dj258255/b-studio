@@ -86,7 +86,7 @@ export const DOCKER_OUT_OF_SPACE = native.dockerOutOfSpace();
 /** compose up 실패가 호스트↔VM 포트 가시성 차이로 인한 바인드 충돌인지 본다(findFreeHostPort가 미리 고른 포트를
  *  VM 안의 다른 컨테이너가 이미 쓰고 있는 경우) — 다른 실패(디스크 부족, 이미지 빌드 실패 등)는 재시도하지 않는다 */
 export function isPortBindConflict(stderr: string): boolean {
-  // compose up이 남기는 stderr 패턴은 Rust(crates/bstudio-guard/src/compose_helpers.rs)가 정한다
+  // compose up이 남기는 stderr 패턴은 Rust(crates/jangseung-guard/src/compose_helpers.rs)가 정한다
   return native.isPortBindConflict(stderr);
 }
 
@@ -102,7 +102,7 @@ export function describeDockerFailure(error: unknown): string {
 }
 
 /**
- * 아래 인자 조립·오류 글은 Rust(crates/bstudio-guard/src/compose_args.rs, ADR-195 4f A4c-4)가 만든다.
+ * 아래 인자 조립·오류 글은 Rust(crates/jangseung-guard/src/compose_args.rs, ADR-195 4f A4c-4)가 만든다.
  * 실행 순서와 클래스 상태(`#upQueue`·`#processBaseline`·`#composeConfig`)는 이 파일에 남는다.
  * `tail`·`edgePort`처럼 옛 코드가 `String(...)`으로 만든 값은 여기서 만든 글자를 그대로 넘긴다(JS 수 표기를 Rust가 다시 만들지 않는다).
  */
@@ -234,7 +234,7 @@ export class LocalDockerProvider implements SandboxProvider {
   }
 
   /**
-   * `down` → 이 샌드박스가 빌드한 이미지 → 평가 자산 복사본 폴더. 순서와 지우는 대상은 Rust가 정한다(crates/bstudio-io/src/lifecycle_io.rs, ADR-195 4f A4c-3c).
+   * `down` → 이 샌드박스가 빌드한 이미지 → 평가 자산 복사본 폴더. 순서와 지우는 대상은 Rust가 정한다(crates/jangseung-io/src/lifecycle_io.rs, ADR-195 4f A4c-3c).
    * 작업 디렉터리의 compose 파일을 읽지 않도록 임시 디렉터리에서 실행하고, 실패는 모아 던진다. 자세한 것은 `lifecycle-run.ts`
    */
   async cleanup(sandboxId: string): Promise<void> {
@@ -468,7 +468,7 @@ class LocalDockerSandbox implements Sandbox {
 
   /**
    * 서비스마다 running인지 보고, running이면 서비스 안에서 PID 1과 세션이 다른 프로세스를 찾아 기준선에 없던 것만 알린다(#765).
-   * "running 확인 → 찾기(exec) → 기준선과 비교"는 Rust 함수 하나가 한다(crates/bstudio-io/src/readiness_io.rs, ADR-195 4f A4c-3a).
+   * "running 확인 → 찾기(exec) → 기준선과 비교"는 Rust 함수 하나가 한다(crates/jangseung-io/src/readiness_io.rs, ADR-195 4f A4c-3a).
    * 기준선 저장소(`#processBaseline`)는 상태라 여기에 남는다. 멈춘 서비스는 건너뛴다(게이트가 켜 버리지 않게)
    */
   async strayProcesses({ signal }: { signal?: AbortSignal } = {}): Promise<StrayProcessReport[]> {
@@ -486,7 +486,7 @@ class LocalDockerSandbox implements Sandbox {
 
   /**
    * 바뀐 파일(과 함께 사라진 폴더)의 호스트 sha256을 구하고, 컨테이너가 보는 해시가 모두 같아질 때까지 250ms마다 다시 확인한다.
-   * 호스트 해시·docker 호출·반복·판정은 Rust 함수 하나가 한다(crates/bstudio-io/src/sync_relay.rs, ADR-195 4f A4c-2). 검증 게이트가 "파일이
+   * 호스트 해시·docker 호출·반복·판정은 Rust 함수 하나가 한다(crates/jangseung-io/src/sync_relay.rs, ADR-195 4f A4c-2). 검증 게이트가 "파일이
    * 컨테이너에 반영됐다"를 믿는 근거라서, 줄이 없거나 같은 파일의 줄이 둘이거나 모양을 모르면 통과가 아니다
    */
   async sync(files: string[], { signal, timeoutMs = 60_000 }: SyncOptions = {}): Promise<SyncResult> {
@@ -507,7 +507,7 @@ class LocalDockerSandbox implements Sandbox {
 
   /**
    * `compose ps` → `inspect` → 실행 중인 것만 `stats --no-stream`을 상한 시간 안에 읽는다(트러블슈팅 123). 순서·상한·해석·합치기는 Rust 함수 하나가 한다
-   * (crates/bstudio-io/src/snapshot_io.rs, ADR-195 4f A4c-3b). 목록·inspect를 읽지 못하면 "컨테이너 없음"이 아니라 오류다
+   * (crates/jangseung-io/src/snapshot_io.rs, ADR-195 4f A4c-3b). 목록·inspect를 읽지 못하면 "컨테이너 없음"이 아니라 오류다
    */
   async stats(): Promise<ServiceUsage[]> {
     return readStats({ ...this.#snapshotContext(), overridePath: this.#overridePath }, { statsTimeoutMs: this.#statsTimeoutMs, redact: (text) => this.redact(text) });
@@ -578,7 +578,7 @@ class LocalDockerSandbox implements Sandbox {
 
   /**
    * 등록한 사내 API인지, 경로가 `/`로 시작하는지 확인한 뒤(docker를 부르기 전) edge 컨테이너 안에서 호출하고 결과 본문을 가린다.
-   * 순서는 Rust 함수 하나가 한다(crates/bstudio-io/src/lifecycle_io.rs, ADR-195 4f A4c-3c). 자세한 것은 `lifecycle-run.ts`
+   * 순서는 Rust 함수 하나가 한다(crates/jangseung-io/src/lifecycle_io.rs, ADR-195 4f A4c-3c). 자세한 것은 `lifecycle-run.ts`
    */
   async callExternal(name: string, request: ExternalCallRequest, { via, signal }: { via: string; signal?: AbortSignal }): Promise<ExternalCallResult> {
     return callExternalApi(
@@ -591,7 +591,7 @@ class LocalDockerSandbox implements Sandbox {
 
   /**
    * 서비스 상태 확인 → 도커 CPU 수 → `docker run` 부하 러너(상한 시간) → 취소·시간 초과면 이 실행이 만든 이름으로만 `rm --force` → 결과 읽기.
-   * 순서는 Rust 함수 하나가 한다(crates/bstudio-io/src/lifecycle_io.rs, ADR-195 4f A4c-3c). 러너 스크립트와 CPU 수 캐시는 상태라 여기 남는다
+   * 순서는 Rust 함수 하나가 한다(crates/jangseung-io/src/lifecycle_io.rs, ADR-195 4f A4c-3c). 러너 스크립트와 CPU 수 캐시는 상태라 여기 남는다
    */
   async runLoad(request: LoadRequest, { signal }: { signal?: AbortSignal } = {}): Promise<LoadResult> {
     return runLoadTest(
@@ -609,7 +609,7 @@ class LocalDockerSandbox implements Sandbox {
   }
 
   /**
-   * `down` → 이 샌드박스가 빌드한 이미지 → 작업 폴더 → 평가 자산 복사본. 순서와 지우는 대상은 Rust가 정한다(crates/bstudio-io/src/lifecycle_io.rs, ADR-195 4f A4c-3c).
+   * `down` → 이 샌드박스가 빌드한 이미지 → 작업 폴더 → 평가 자산 복사본. 순서와 지우는 대상은 Rust가 정한다(crates/jangseung-io/src/lifecycle_io.rs, ADR-195 4f A4c-3c).
    * `down`은 `#upQueue`를 타지 않는다(옛 `#composeOrThrow`도 `up`만 줄을 세웠다). 자세한 것은 `lifecycle-run.ts`
    */
   async destroy(): Promise<void> {
@@ -629,7 +629,7 @@ class LocalDockerSandbox implements Sandbox {
   }
 
   /**
-   * 준비 확인 한 시도(엔드포인트 읽기 → 확인 반복 → 실패면 이유 만들기)는 Rust 함수 하나가 한다(crates/bstudio-io/src/readiness_io.rs, ADR-195 4f A4c-3a).
+   * 준비 확인 한 시도(엔드포인트 읽기 → 확인 반복 → 실패면 이유 만들기)는 Rust 함수 하나가 한다(crates/jangseung-io/src/readiness_io.rs, ADR-195 4f A4c-3a).
    * 일시 오류로 죽어 다시 만들 때의 `up`은 이 클래스의 `#composeOrThrow`를 지난다(`#upQueue`·`#gitMask`). 자세한 것은 `ready.ts`
    */
   async #awaitReady(name: string, { signal, onStatus, onTransientRetry }: StartOptions): Promise<ServiceEndpoint> {
@@ -706,7 +706,7 @@ class LocalDockerSandbox implements Sandbox {
 
   /**
    * 시도 반복 전체(마운트 읽기 → override 쓰기 → 만들기 → 다시 읽기 → 확인 → 시작 → 시작 뒤 확인 → 포기 시 내리기)는 Rust 함수 하나가 한다
-   * (crates/bstudio-io/src/up_loop.rs, ADR-195 4f A4c-1). 확인한 마스크는 override에 쓴 그 값이다. Rust가 마지막에 쓴 마스크를 돌려주면
+   * (crates/jangseung-io/src/up_loop.rs, ADR-195 4f A4c-1). 확인한 마스크는 override에 쓴 그 값이다. Rust가 마지막에 쓴 마스크를 돌려주면
    * `#gitMask`를 그 값으로 맞춘다(실패해도). 한 샌드박스의 up은 `#upQueue`가 한 번에 하나만 돌린다
    */
   async #upOnce(args: string[], signal?: AbortSignal): Promise<ExecResult> {
@@ -739,7 +739,7 @@ class LocalDockerSandbox implements Sandbox {
     return overrideInputJson(this.project, this.id, { edgeScript: this.#edgeScript, hostPorts: this.#hostPorts });
   }
 
-  // docker/docker compose를 한 번 돌려 stdout·stderr를 모은다. 실행·취소는 Rust(crates/bstudio-io)가 한다(2c-2, #1043).
+  // docker/docker compose를 한 번 돌려 stdout·stderr를 모은다. 실행·취소는 Rust(crates/jangseung-io)가 한다(2c-2, #1043).
   // 던지지 않는다 — 비0 종료·취소·spawn 실패·maxBuffer 초과 모두 결과로 돌려준다(옛 execFileAsync + isExecFailure와 같다).
   // 취소하면 거절하지 않고 부분 출력과 exitCode 1을 돌려줘, stats가 signal.aborted로 timeout-cutoff를 판단하는 길을 보존한다.
   async #docker(args: string[], signal?: AbortSignal, input?: string): Promise<ExecResult> {
@@ -777,7 +777,7 @@ class LocalDockerSandbox implements Sandbox {
 
   /**
    * 반복 전체(시도 → 충돌이면 포트 전부 다시 뽑기 → override 다시 쓰기 → 일부만 뜬 컨테이너 지우기 → 다시)는 Rust 함수 하나가 한다
-   * (crates/bstudio-io/src/port_retry.rs, ADR-195 4f A4c-2). 시도마다 `up_with_git_mask`를 직접 부르고, override를 다시 쓸 때 쓰는 마스크는
+   * (crates/jangseung-io/src/port_retry.rs, ADR-195 4f A4c-2). 시도마다 `up_with_git_mask`를 직접 부르고, override를 다시 쓸 때 쓰는 마스크는
    * 직전 시도가 쓴 값이다. Rust가 마지막 마스크와 배정한 포트를 돌려주면 `#gitMask`·`#hostPorts`를 그 값으로 맞춘다(실패해도)
    */
   async #portRetryOnce(upArgs: string[], signal?: AbortSignal): Promise<void> {

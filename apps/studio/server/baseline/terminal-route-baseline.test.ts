@@ -6,7 +6,7 @@ import { runTerminalRouteScenario, terminalRouteScenarios } from './terminal-rou
 /**
  * 세션 터미널 라우트가 터미널을 열지 않는 요청에 내는 답의 기준 사진(ADR-278, #1601). 사진(`__baselines__/terminal-route-*.json`)은 Node 서버(앞단 + Node)가 낸 값으로 고정하고,
  * 같은 시나리오를 Rust 엔진(`--engine rust`, Node 없음)에 돌려 **같은 사진 파일과 글자까지 같아야** 통과한다. Rust 엔진은 건너뛰는 길이 없다.
- * 열기(`action:'open'`)의 성공 길은 사진에 없다(Node는 진짜 PTY를 띄우고 Rust 엔진은 501이다): `crates/bstudio-server/tests/engine_terminal_route.rs`가 본다.
+ * 열기(`action:'open'`)의 성공 길은 사진에 없다(Node는 진짜 PTY를 띄우고 Rust 엔진은 501이다): `crates/jangseung-server/tests/engine_terminal_route.rs`가 본다.
  * Node 쪽 사진을 새로 만들거나 갱신하는 것은 `pnpm test:baseline:update`다. 그때도 Rust 엔진은 방금 쓴 사진과 견준다.
  */
 const startNode: (world: World) => Promise<Target> = process.env.STUDIO_BASELINE_TARGET === 'node' ? startNodeTarget : startFrontTarget;

@@ -16,7 +16,7 @@ import { AUTO_PAGE_DEFAULT, AUTO_PAGE_MAX } from '@jangseung/spec';
  *  - app 라우터(`app/**`·`src/app/**`)만 본다. pages 라우터는 다루지 않는다.
  *  - 파일이 있다는 것만 본다(빌드·타입 검사는 게이트의 다른 단계가 맡는다).
  *
- * 경로 고르기는 Rust(`crates/bstudio-guard/src/next_routes.rs`, ADR-191 3단계 3h)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을
+ * 경로 고르기는 Rust(`crates/jangseung-guard/src/next_routes.rs`, ADR-191 3단계 3h)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을
  * 부르는 얇은 껍데기만 남았다. `maxPages`의 기본값(`AUTO_PAGE_DEFAULT`)과 상한(`AUTO_PAGE_MAX`)은 spec이 정하고, 상한은 호출 때 인자로 넘긴다.
  */
 

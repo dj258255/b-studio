@@ -2,7 +2,7 @@ import { native, type NativePersister, type NativePersistState } from '@jangseun
 import type { SessionRecord } from './session-record';
 
 /**
- * 세션 하나의 저장(ADR-203, 4f B1b): 500ms 모으기와 쓰기를 차례로 잇는 줄. Rust(`crates/bstudio-session`의 `Persister`)가 쥐고 이 클래스는 콜백만 맡는다.
+ * 세션 하나의 저장(ADR-203, 4f B1b): 500ms 모으기와 쓰기를 차례로 잇는 줄. Rust(`crates/jangseung-session`의 `Persister`)가 쥐고 이 클래스는 콜백만 맡는다.
  * 옛 `sessions.ts`의 `persist: { timer, chain }`과 `schedulePersist`·`flushPersist`를 대신한다.
  *
  * - `state`는 **쓰기를 시작할 때** 메인 스레드에서 불린다(앞의 쓰기가 끝난 뒤). `{ file, head, tail }`을 돌려주면 Rust가 같은 순간에 기록의 저장용 history를 `head`와 `tail` 사이에 끼워

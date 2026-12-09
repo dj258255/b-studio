@@ -6,7 +6,7 @@ FROM rust:1.90-bookworm AS native
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-RUN cargo build --release --locked -p bstudio-node && cp target/release/libbstudio_node.so /bstudio_node.node
+RUN cargo build --release --locked -p jangseung-node && cp target/release/libjangseung_node.so /jangseung_node.node
 
 FROM node:22-bookworm-slim AS build
 
@@ -29,7 +29,7 @@ COPY packages/spec/package.json packages/spec/
 # --filter로 스튜디오에 필요한 것만 설치한다(터미널 작업대 CLI는 이미지에 들어가지 않는다)
 RUN --mount=type=cache,id=b-studio-pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter "@jangseung/studio..."
 COPY packages ./packages
-COPY --from=native /bstudio_node.node packages/sandbox/native/bstudio_node.node
+COPY --from=native /jangseung_node.node packages/sandbox/native/jangseung_node.node
 COPY apps/studio ./apps/studio
 # 서버는 빌드 결과물 없이 tsx로 TypeScript를 바로 돌린다(ADR-188). build는 라우트 표가 app 폴더와 같은지만 본다
 RUN pnpm --filter @jangseung/studio build

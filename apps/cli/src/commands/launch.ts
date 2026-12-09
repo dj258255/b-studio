@@ -143,14 +143,14 @@ export function isBStudioHealth(body: string): boolean {
   }
 }
 
-/** 앞단(Rust, crates/bstudio-server)의 릴리스 실행 파일. `cargo build --release -p bstudio-server`가 만든다 */
+/** 앞단(Rust, crates/jangseung-server)의 릴리스 실행 파일. `cargo build --release -p jangseung-server`가 만든다 */
 export function frontBinaryPath(repoRoot: string): string {
-  return path.join(repoRoot, 'target', 'release', 'bstudio-server');
+  return path.join(repoRoot, 'target', 'release', 'jangseung-server');
 }
 
 /** 앞단을 빌드하는 cargo 인자. 작업 폴더에 기대지 않도록 Cargo.toml 경로를 준다. 바뀐 것이 없으면 cargo가 바로 끝난다 */
 export function frontBuildArgs(repoRoot: string): string[] {
-  return ['build', '--release', '--locked', '--manifest-path', path.join(repoRoot, 'Cargo.toml'), '-p', 'bstudio-server'];
+  return ['build', '--release', '--locked', '--manifest-path', path.join(repoRoot, 'Cargo.toml'), '-p', 'jangseung-server'];
 }
 
 /** 개발 모드(저장소 체크아웃)의 서버 명령. 저장소 루트에서 부르고 `pnpm exec`가 node_modules/.bin을 PATH에 넣는다는 전제다 */
@@ -270,7 +270,7 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
 
     // 3b. 앞단(Rust) — 공개 포트를 여는 실행 파일이다(ADR-195). 바뀐 것이 없으면 cargo가 바로 끝난다.
     // 빌드하지 못하면 옛 방식(Node가 공개 포트를 직접 여는 것)으로 돌아가지 않고 멈춘다 — 앞단 없이 뜬 서버는 인증 판단의 앞단이 없는 다른 서버다
-    info('앞단(Rust 서버)을 확인합니다… (cargo build --release -p bstudio-server)');
+    info('앞단(Rust 서버)을 확인합니다… (cargo build --release -p jangseung-server)');
     const build = await deps.exec('cargo', frontBuildArgs(deps.repoRoot));
     if (build.code !== 0) {
       if (build.stdout.trim()) info(build.stdout.trimEnd());
@@ -283,7 +283,7 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
     console.error(
       installed
         ? `앞단 실행 파일이 없습니다: ${frontBinary}. 설치한 묶음이 깨진 것 같습니다. 다시 설치하세요. 서버를 띄우지 않고 멈춥니다.`
-        : `앞단 실행 파일이 없습니다: ${frontBinary}. \`cargo build --release -p bstudio-server\`가 만드는 파일입니다. 서버를 띄우지 않고 멈춥니다.`,
+        : `앞단 실행 파일이 없습니다: ${frontBinary}. \`cargo build --release -p jangseung-server\`가 만드는 파일입니다. 서버를 띄우지 않고 멈춥니다.`,
     );
     return 1;
   }

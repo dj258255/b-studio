@@ -48,7 +48,7 @@ describe('isBundled', () => {
   });
 
   it('목록에 없는 것(문서·crates·scripts·모바일 앱·CI 설정)은 넣지 않는다', () => {
-    for (const file of ['README.md', 'docs/decisions.md', 'crates/bstudio-server/src/main.rs', 'Cargo.toml', 'scripts/build-native.mjs', 'apps/mobile/package.json', '.github/workflows/ci.yml', 'wiki/Home.md']) {
+    for (const file of ['README.md', 'docs/decisions.md', 'crates/jangseung-server/src/main.rs', 'Cargo.toml', 'scripts/build-native.mjs', 'apps/mobile/package.json', '.github/workflows/ci.yml', 'wiki/Home.md']) {
       expect(isBundled(file), file).toBe(false);
     }
   });

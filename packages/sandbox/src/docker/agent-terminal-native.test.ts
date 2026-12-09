@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openExecSession } from '../stream-exec';
 import { openAgentTerminal, spawnNativeTerminal } from './agent-terminal';
 
-// TS → napi(ExecSession, ThreadsafeFunction 밀어내기 + 동기 write/terminate) → Rust(bstudio-io exec_stream) 전체를 호스트 sh로 확인한다
+// TS → napi(ExecSession, ThreadsafeFunction 밀어내기 + 동기 write/terminate) → Rust(jangseung-io exec_stream) 전체를 호스트 sh로 확인한다
 // (ADR-193, 2c-4b). 진짜 docker는 쓰지 않는다: docker exec -i 자리에 sh를 끼워 양방향 파이프를 흉내 낸다.
 // 바이트 역류·종료 순서·SIGTERM의 세부는 cargo 단위 테스트가 본다. 여기서는 napi 경계와 openAgentTerminal 계약을 본다.
 

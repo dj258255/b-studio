@@ -128,7 +128,7 @@ export class Board {
       .filter((note) => !options.kinds || options.kinds.includes(note.kind))
       .filter((note) => options.since === undefined || note.at > options.since);
 
-    // 정렬(우선순위 → 최신순 → id)·개수 상한·바이트 예산은 Rust가 정한다(crates/bstudio-guard/src/coordination.rs)
+    // 정렬(우선순위 → 최신순 → id)·개수 상한·바이트 예산은 Rust가 정한다(crates/jangseung-guard/src/coordination.rs)
     const picked = decodeNative<{ selected: number[]; truncated: boolean; bytes: number }>(
       native.coordBoardPickNotes(
         encodeNative(visible.map((note) => ({ priority: note.priority, at: note.at, id: note.id, bytes: noteBytes(note.body) }))),

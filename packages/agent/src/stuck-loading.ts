@@ -12,7 +12,7 @@
  *     예외 중 하나라도 있을 때만("증거") 멈춘 화면으로 본다. 증거 없이 빈 화면만으로는 판정하지 않는다 — 의도적으로
  *     빈 화면을 보여주는 페이지(스플래시 등)를 오탐하지 않기 위해서다.
  *
- * 판정은 Rust(`crates/bstudio-guard/src/stuck_loading.rs`, ADR-191 3단계 3h)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
+ * 판정은 Rust(`crates/jangseung-guard/src/stuck_loading.rs`, ADR-191 3단계 3h)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
  */
 import { encodeNative, native } from '@jangseung/sandbox';
 

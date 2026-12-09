@@ -111,7 +111,7 @@ function harness(
 }
 
 /** 앞단 빌드 명령(cargo는 바뀐 것이 없으면 바로 끝난다) */
-const CARGO_BUILD = 'cargo build --release --locked --manifest-path /repo/Cargo.toml -p bstudio-server';
+const CARGO_BUILD = 'cargo build --release --locked --manifest-path /repo/Cargo.toml -p jangseung-server';
 const OK: ExecResult = { code: 0, stdout: '', stderr: '' };
 const FAIL: ExecResult = { code: 1, stdout: '', stderr: 'fail' };
 const up: ProbeResult = { reachable: true, status: 200, body: '<title>b-studio</title>' };
@@ -180,8 +180,8 @@ describe('launch 유틸', () => {
     expect(studioOrigin(3123)).toBe('http://127.0.0.1:3123');
     // 공개 포트는 Rust 앞단이 열고, Node 서버(tsx, Next 없음)는 앞단이 소켓의 자식으로 띄운다(ADR-195)
     expect(launchArgs(3000, '/run', '/run/../studio.lock')).toEqual(['--hostname', '127.0.0.1', '--port', '3000', '--run-dir', '/run', '--lock-file', '/run/../studio.lock', '--', 'pnpm', 'exec', 'tsx', '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts']);
-    expect(frontBinaryPath('/repo')).toBe('/repo/target/release/bstudio-server');
-    expect(frontBuildArgs('/repo')).toEqual(['build', '--release', '--locked', '--manifest-path', '/repo/Cargo.toml', '-p', 'bstudio-server']);
+    expect(frontBinaryPath('/repo')).toBe('/repo/target/release/jangseung-server');
+    expect(frontBuildArgs('/repo')).toEqual(['build', '--release', '--locked', '--manifest-path', '/repo/Cargo.toml', '-p', 'jangseung-server']);
     expect(HEALTH_PATH).toBe('/api/health');
     expect(isBStudioHealth('{"status":"ok","app":"b-studio"}')).toBe(true);
     expect(isBStudioHealth('{"status":"ok"}')).toBe(false);
@@ -258,7 +258,7 @@ describe('runLaunch', () => {
     expect(h.execs.map((entry) => `${entry.command} ${entry.args.join(' ')}`)).toEqual(['docker info', 'colima version', 'colima start', CARGO_BUILD]);
     expect(h.spawns).toHaveLength(1);
     const spawn = h.spawns[0]!;
-    expect(spawn.command).toBe('/repo/target/release/bstudio-server');
+    expect(spawn.command).toBe('/repo/target/release/jangseung-server');
     expect(spawn.args).toEqual(launchArgs(3123, path.join(dir, 'run'), path.join(dir, 'studio.lock')));
     expect(spawn.cwd).toBe('/repo');
     expect(spawn.logPath).toBe(path.join(dir, 'studio.log'));
@@ -449,7 +449,7 @@ describe('runLaunch: 앞단(Rust) 빌드와 실행 파일(ADR-195 4a)', () => {
 
     expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
     expect(h.execs.map((entry) => `${entry.command} ${entry.args.join(' ')}`)).toEqual(['docker info', 'pnpm install --frozen-lockfile --prefer-offline', CARGO_BUILD]);
-    expect(h.spawns.map((spawn) => spawn.command)).toEqual(['/repo/target/release/bstudio-server']);
+    expect(h.spawns.map((spawn) => spawn.command)).toEqual(['/repo/target/release/jangseung-server']);
     // pnpm이 아니라 앞단을 직접 띄운다. Node 서버는 앞단이 `--` 뒤의 명령으로 띄운다
     expect(h.spawns[0]!.args).toContain('--');
   });
@@ -474,7 +474,7 @@ describe('runLaunch: 앞단(Rust) 빌드와 실행 파일(ADR-195 4a)', () => {
 
     expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(1);
     expect(h.spawns).toEqual([]);
-    expect(error.mock.calls.flat().join('\n')).toContain('/repo/target/release/bstudio-server');
+    expect(error.mock.calls.flat().join('\n')).toContain('/repo/target/release/jangseung-server');
   });
 
   it('이미 떠 있으면 앞단을 빌드하지 않는다', async () => {
@@ -497,7 +497,7 @@ describe('runLaunch 설치본 모드(묶음에서 실행)', () => {
     expect(h.markerWrites).toEqual([]);
     expect(h.spawns).toHaveLength(1);
     const spawn = h.spawns[0]!;
-    expect(spawn.command).toBe('/repo/target/release/bstudio-server');
+    expect(spawn.command).toBe('/repo/target/release/jangseung-server');
     expect(spawn.args).toEqual(launchArgs(3123, path.join(dir, 'run'), h.deps.paths.lock, installedServerCommand('/repo', '/app/node/bin/node')));
     expect(spawn.args.slice(spawn.args.indexOf('--') + 1)).toEqual([
       '/app/node/bin/node',

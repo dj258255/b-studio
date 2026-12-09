@@ -14,7 +14,7 @@ import { normalizer } from './normalize';
  * - `disk`: 만든 세션마다 세션 저장 파일(`.git/b-studio/session.json`)·체크포인트 저장소의 모양·샌드박스 작업 폴더의 파일, 홈의 claude 설정 파일(`.claude.json`)의 글자, 세션 저장소와 임시 폴더에 남은 것.
  * - `docker`: 만들 때 부른 호출과 서버가 끝나며 띄운 정리 호출(`atShutdown`).
  *
- * 견주지 않는 것: 살아 있는 세션의 이름 바꾸기·멈추기·지우기(Node는 200, Rust 엔진은 501이다. `crates/bstudio-server/tests/engine_create_run.rs`가 본다),
+ * 견주지 않는 것: 살아 있는 세션의 이름 바꾸기·멈추기·지우기(Node는 200, Rust 엔진은 501이다. `crates/jangseung-server/tests/engine_create_run.rs`가 본다),
  * 좁은 대상이 아닌 요청(Node는 만들고 Rust 엔진은 501이다. `create-success-baseline.test.ts`의 Rust 전용 시험이 본다).
  */
 export interface CreateSuccessScenario {

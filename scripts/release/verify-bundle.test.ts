@@ -65,7 +65,7 @@ describe('checkVersionOutput', () => {
 describe('serverCommand', () => {
   it('앞단과 묶음의 node·tsx·서버 진입점을 절대 경로 인자 배열로 만든다', () => {
     const cmd = serverCommand({ bundle: '/b/jangseung', port: 4567, runDir: '/r' });
-    expect(cmd.command).toBe('/b/jangseung/app/target/release/bstudio-server');
+    expect(cmd.command).toBe('/b/jangseung/app/target/release/jangseung-server');
     expect(cmd.args).toEqual([
       '--hostname', '127.0.0.1', '--port', '4567', '--run-dir', '/r', '--',
       '/b/jangseung/node/bin/node',

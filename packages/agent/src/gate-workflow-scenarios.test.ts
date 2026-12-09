@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as current from './gate-workflow';
 
 /**
- * 게이트가 끝에 다시 읽는 요구사항 문서 자리(링크·폴더·큰 파일)를 읽지 못하면 통과가 아니라 실패인지 본다(Rust `bstudio-io::gate_workflow`).
+ * 게이트가 끝에 다시 읽는 요구사항 문서 자리(링크·폴더·큰 파일)를 읽지 못하면 통과가 아니라 실패인지 본다(Rust `jangseung-io::gate_workflow`).
  * 옛 TS 사본과 견주던 시험(`gate-workflow-differential.test.ts`)에서 사본과 무관한 확인만 남겼다(#1347).
  */
 

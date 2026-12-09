@@ -5,7 +5,7 @@
  * 여기서는 서비스 폴더의 소스를 읽어 "파일 → 그 파일을 import하는 파일" 그래프를 만들고, 바뀐 파일에서 page까지 거슬러 올라간다.
  *
  * 타입스크립트 컴파일러나 번들러를 쓰지 않는 **가벼운 근사**다(새 의존성 없음). 판정(토큰 분해·별칭 풀기·그래프·추적)은 Rust
- * (`crates/bstudio-guard/src/import_graph.rs`, ADR-191 3단계 3b)에 있고, 여기에는 같은 이름의 껍데기와 파일 읽는 순서(`collectImportGraph`)만 남았다. 한계:
+ * (`crates/jangseung-guard/src/import_graph.rs`, ADR-191 3단계 3b)에 있고, 여기에는 같은 이름의 껍데기와 파일 읽는 순서(`collectImportGraph`)만 남았다. 한계:
  *  - import 문은 토큰 단위로 읽는다. 주석·문자열·템플릿 리터럴 안의 `import …`는 무시하지만, 정규식 리터럴과 JSX 글자 속 따옴표는
  *    경험칙으로만 구분한다(따옴표 문자열은 한 줄을 넘지 않는다고 보고, 닫히지 않으면 그 한 줄만 버린다).
  *  - 경로 별칭은 서비스의 tsconfig.json·jsconfig.json(`extends`는 서비스 안의 상대 경로 한 단계만)의 `paths`·`baseUrl`만 푼다.

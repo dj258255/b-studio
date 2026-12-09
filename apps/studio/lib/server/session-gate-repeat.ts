@@ -2,7 +2,7 @@ import { native } from '@jangseung/sandbox';
 import { cleanDraftText } from './session-terminal-draft';
 
 /**
- * 같은 게이트 실패가 이어지는지 세어 사람에게 알린다(#1568). 지문은 Rust `bstudio-guard`의 `gate_repeat`가 만든다.
+ * 같은 게이트 실패가 이어지는지 세어 사람에게 알린다(#1568). 지문은 Rust `jangseung-guard`의 `gate_repeat`가 만든다.
  * 여기는 그 지문을 이어 받아 "연속 횟수"를 세는 순수 함수와 보일 글을 거르는 함수뿐이다. 기억(한 실행당 하나)·알림 내기는 `sessions.ts`가 한다.
  *
  * **알림만 한다.** 이 모듈은 게이트 판정·돌려보내기·시도 상한을 읽지도 바꾸지도 않는다(결과로 돌려주는 것은 알릴지 말지뿐이다).

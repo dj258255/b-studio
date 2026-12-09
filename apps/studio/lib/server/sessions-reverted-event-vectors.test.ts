@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
  * `reverted` 이벤트의 모양과 키 순서가 진짜 TS(`revertRunDetailed`가 `emit`한 것)와 같은지 보는 벡터(Rust `engine/revert_restart.rs`의 `reverted_event`, H6a-3, ADR-299).
  * 기대값은 진짜 세션 흐름이 내보낸 이벤트의 JSON 글자다. 손으로 쓰지 않는다. 세 갈래를 만든다: 일반(서비스를 다시 띄움), 사용자가 취소한 일반(`cancelled: true`), 켜지 않은 세션(host_only).
  *
- * 평소 실행: 이 시험은 지금 TS가 내는 이벤트가 `crates/bstudio-server/tests/vectors/reverted-event-vectors.json`과 같은지 본다(Rust 시험이 같은 파일을 읽는다).
+ * 평소 실행: 이 시험은 지금 TS가 내는 이벤트가 `crates/jangseung-server/tests/vectors/reverted-event-vectors.json`과 같은지 본다(Rust 시험이 같은 파일을 읽는다).
  * 벡터를 다시 만들 때: `VECTOR_OUT=<경로> pnpm exec vitest run apps/studio/lib/server/sessions-reverted-event-vectors.test.ts` (그 경로에 쓰고 견주지 않는다).
  * 기계에 달린 값을 넣지 않는다: 보관본의 id·폴더 경로·만든 시각은 고정한 글자로 바꾼다(키 순서·구조는 그대로). 패치 글은 내용이 정해진 짧은 파일의 것이라 그대로 둔다.
  * 진짜로 하는 것: 파일 시스템의 git 저장소, 체크포인트, discard()의 백업, 되돌리기 순서. 가짜로 바꾸는 것: 샌드박스(Docker). 임시 폴더만 쓴다.
@@ -68,7 +68,7 @@ vi.mock('./session-terminal', async () => (await import('./test-support/session-
 import { cancelRun, createSession, getSnapshot, stopSession, subscribe } from './sessions';
 import { failTerminalTurn, openTerminalRunWithFiles, terminalRunOf } from './test-support/terminal-run';
 
-const VECTOR_FILE = new URL('../../../../crates/bstudio-server/tests/vectors/reverted-event-vectors.json', import.meta.url);
+const VECTOR_FILE = new URL('../../../../crates/jangseung-server/tests/vectors/reverted-event-vectors.json', import.meta.url);
 
 let root: string;
 const saved = { mode: process.env.JANGSEUNG_MODE, sessions: process.env.JANGSEUNG_SESSIONS_DIR };

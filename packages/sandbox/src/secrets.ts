@@ -61,7 +61,7 @@ export async function resolveSecrets(
   return values;
 }
 
-/** `KEY=VALUE` 줄을 읽는다. 빈 줄과 `#` 주석은 건너뛰고, 값을 감싼 따옴표 한 쌍은 벗긴다(판정은 Rust: crates/bstudio-guard/src/secrets.rs) */
+/** `KEY=VALUE` 줄을 읽는다. 빈 줄과 `#` 주석은 건너뛰고, 값을 감싼 따옴표 한 쌍은 벗긴다(판정은 Rust: crates/jangseung-guard/src/secrets.rs) */
 export function parseDotenv(text: string): Record<string, string> {
   return Object.fromEntries(native.parseDotenv(text));
 }

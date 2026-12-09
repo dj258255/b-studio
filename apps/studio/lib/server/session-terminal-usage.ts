@@ -1,7 +1,7 @@
 import { native } from '@jangseung/sandbox';
 
 /**
- * 세션 터미널의 사용량 귀속·정체 판정(ADR-213, 4f B4d). 판정은 Rust `crates/bstudio-session`의 `terminal::usage`가 한다(순수 함수).
+ * 세션 터미널의 사용량 귀속·정체 판정(ADR-213, 4f B4d). 판정은 Rust `crates/jangseung-session`의 `terminal::usage`가 한다(순수 함수).
  * 여기는 사실을 코어에 넘기고 결정을 TS 값으로 돌려주는 껍데기다. 기억(Set)·저장·알림·글 조립은 `sessions.ts`가 한다.
  * 옛 판정은 지웠다(#1347).
  *

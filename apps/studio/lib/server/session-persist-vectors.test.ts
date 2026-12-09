@@ -290,7 +290,7 @@ describe('저장 예약', () => {
   });
 
   it('타이머와 콜백이 Node 프로세스를 붙잡지 않는다', async () => {
-    const nativePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../../packages/sandbox/native/bstudio_node.node');
+    const nativePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../../packages/sandbox/native/jangseung_node.node');
     const script = `
       const n = require(${JSON.stringify(nativePath)});
       const record = new n.SessionRecord(true);

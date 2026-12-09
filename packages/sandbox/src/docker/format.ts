@@ -13,7 +13,7 @@ export interface ComposeOverride {
 }
 
 /**
- * 사용자의 compose 파일은 건드리지 않고 덧씌울 설정. 격리를 정하는 판정이라 Rust(crates/bstudio-guard/src/compose_override.rs)가 만든다(ADR-191).
+ * 사용자의 compose 파일은 건드리지 않고 덧씌울 설정. 격리를 정하는 판정이라 Rust(crates/jangseung-guard/src/compose_override.rs)가 만든다(ADR-191).
  *  - 모든 서비스를 외부로 나갈 수 없는 internal 네트워크에만 붙인다 (운영 DB, 사내망, 인터넷 차단)
  *  - internal 네트워크의 컨테이너는 포트를 공개할 수 없으므로 edge가 루프백의 빈 포트로 대신 공개해 넘긴다
  *  - HTTP(S) 도구는 edge 프록시를 거쳐 허용한 호스트로만 나간다
@@ -49,7 +49,7 @@ export function composeUpArgs(explicit: readonly string[] | undefined, edgeServi
 
 /** edge 감사 로그 한 줄: `{"edge":"egress","decision":"deny","host":"example.com","port":443,"reason":"...","at":"..."}` */
 export function parseEgressDenial(text: string): EgressDenial | undefined {
-  // 줄을 읽는 규칙은 Rust(crates/bstudio-guard/src/docker_format.rs)가 정하고, 날짜는 JS가 읽도록 문자열로 받는다
+  // 줄을 읽는 규칙은 Rust(crates/jangseung-guard/src/docker_format.rs)가 정하고, 날짜는 JS가 읽도록 문자열로 받는다
   const found = native.parseEgressDenial(text);
   if (!found) return undefined;
   const entry = decodeNative<Omit<EgressDenial, 'at'> & { at: string }>(found);

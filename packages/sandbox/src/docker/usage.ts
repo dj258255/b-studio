@@ -4,7 +4,7 @@ import type { BootNetwork, ContainerHealth, ContainerState, ServiceUsage } from 
 
 /** `docker stats`의 크기 표기(43.12MiB, 1.2kB, 0B)를 바이트로 바꾼다 */
 export function parseDockerBytes(text: string): number | undefined {
-  // 해석은 Rust(crates/bstudio-guard/src/usage.rs)가 한다
+  // 해석은 Rust(crates/jangseung-guard/src/usage.rs)가 한다
   return native.parseDockerBytes(text) ?? undefined;
 }
 

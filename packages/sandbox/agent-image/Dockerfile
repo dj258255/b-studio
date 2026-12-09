@@ -14,7 +14,7 @@ FROM rust:1.100.0-bookworm AS native
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-RUN cargo build --release --locked -p bstudio-node && cp target/release/libbstudio_node.so /bstudio_node.node
+RUN cargo build --release --locked -p jangseung-node && cp target/release/libjangseung_node.so /jangseung_node.node
 
 FROM node:22-bookworm-slim
 
@@ -25,13 +25,13 @@ USER root
 # 자체 CLI 번들(esbuild로 묶은 파일 하나)과 그 옆의 네이티브 모듈. 번들이 ../native와 ../../sandbox/native에서 불러온다
 COPY packages/sandbox/agent-image/bundle/agent-tty.mjs /opt/b-studio/agent/dist/agent-tty.mjs
 COPY packages/sandbox/agent-image/bundle/package.json /opt/b-studio/agent/package.json
-COPY --from=native /bstudio_node.node /opt/b-studio/agent/native/bstudio_node.node
-COPY --from=native /bstudio_node.node /opt/b-studio/sandbox/native/bstudio_node.node
+COPY --from=native /jangseung_node.node /opt/b-studio/agent/native/jangseung_node.node
+COPY --from=native /jangseung_node.node /opt/b-studio/sandbox/native/jangseung_node.node
 RUN npm install --global --prefix /opt/b-studio/codex --no-fund --no-audit "@openai/codex@${CODEX_VERSION}" \
  && chown -R root:root /opt/b-studio \
  && chmod -R go-w,a-s /opt/b-studio \
  && test -x /opt/b-studio/codex/bin/codex \
  && test -f /opt/b-studio/agent/dist/agent-tty.mjs \
- && test -f /opt/b-studio/agent/native/bstudio_node.node \
- && test -f /opt/b-studio/sandbox/native/bstudio_node.node
+ && test -f /opt/b-studio/agent/native/jangseung_node.node \
+ && test -f /opt/b-studio/sandbox/native/jangseung_node.node
 USER node

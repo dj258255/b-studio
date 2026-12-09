@@ -2,7 +2,7 @@ import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 import type { WorkflowSpec } from '@jangseung/spec';
 
 /**
- * 확인 선언이 바뀌었는지 보는 판정은 Rust(crates/bstudio-guard/src/declared_checks.rs, ADR-191 3단계 3e)가 한다.
+ * 확인 선언이 바뀌었는지 보는 판정은 Rust(crates/jangseung-guard/src/declared_checks.rs, ADR-191 3단계 3e)가 한다.
  * 여기는 값을 JSON으로 건네고 받는 껍데기다. 불러오지 못하거나 모양이 어긋난 선언이면 던진다 — TS로 대신 판정하는 길은 없다
  */
 

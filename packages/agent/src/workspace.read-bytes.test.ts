@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRegularFileBytesSync } from './workspace';
 
 // 읽는 도중 파일이 줄거나 늘어 complete=false가 되는 경우(짧게 읽힘, 두 번째 fstat의 크기·수정 시각 변화)는 읽기를 Rust로 옮기면서
-// node:fs를 가로채는 방식으로는 시험할 수 없게 되어, crates/bstudio-io/src/workspace_io.rs의 `읽는_동안_줄거나_늘면_완전한_읽기가_아니다`가 본다
+// node:fs를 가로채는 방식으로는 시험할 수 없게 되어, crates/jangseung-io/src/workspace_io.rs의 `읽는_동안_줄거나_늘면_완전한_읽기가_아니다`가 본다
 
 let root: string;
 

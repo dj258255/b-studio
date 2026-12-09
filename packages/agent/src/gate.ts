@@ -384,7 +384,7 @@ export class VerificationGate {
   }
 
   /**
-   * check의 순서·분기·결과 조립은 Rust(`crates/bstudio-io/src/gate_check.rs`, ADR-195 4f A5b-1)가 한다: 기록 검사 모으기 → 바뀐 파일 0개 분기 → `run` 단계 → 남은 프로세스(#765) → 서비스 확인(플랫폼
+   * check의 순서·분기·결과 조립은 Rust(`crates/jangseung-io/src/gate_check.rs`, ADR-195 4f A5b-1)가 한다: 기록 검사 모으기 → 바뀐 파일 0개 분기 → `run` 단계 → 남은 프로세스(#765) → 서비스 확인(플랫폼
    * 실패면 한 번 더) → `contract_check` 단계 → `verify_result` → 새 부가 서비스 경고 → 플랫폼 실패 `exhausted` → `light` 분기 또는 선언 검사 → 다시 견줌(TOCTOU) → 부하 플랫폼 실패 → 리뷰 → 단계별 통과 집계 →
    * 최종 판정과 `gate_done`(#1155) → 실패 안내(`#failure`) 글. 서비스 안 남은 프로세스 조회의 글 모양과 "확인하지 못하면 managed 전부 다시 띄우기"(#strayServices)도 Rust다.
    * 선언한 검사 실행(이름 짓기·작업 그래프·테스트·동시 요청·부하·결과 조립)도 Rust(`gate_declared.rs`, ADR-195 4f A5b-2)다. 화면 확인의 판정·순서·글 조립도 Rust(`gate_page.rs`, ADR-195 4f A5c-1)다. 자동으로 열 페이지를 고르는 일(실행 중 sample 값 받기·고정 경로 가림 확인·밀려난 화면 되살리기·import 따라가기·동적 기본값·선언과 겹침·이름·건너뜀 check)도 Rust(`gate_auto.rs`, ADR-195 4f A5c-2)다. 작업 공간의 바뀐 파일 목록·studio.yaml 다시 읽기·폴더 읽기·import 그래프 읽기와 브라우저 러너·페이지 요청·스크린샷 저장·디자인 비교·sandbox·HTTP 요청만 `GateHost.declared`로 부른다(`gate-auto.ts`, `gate-check.ts`).
@@ -712,14 +712,14 @@ export class VerificationGate {
   }
 }
 
-/** 평가 자산 지문: 정상이면 경로→sha256, 읽을 수 없었으면 그 사유(Rust `bstudio_guard::gate_assets`와 같은 꼴) */
+/** 평가 자산 지문: 정상이면 경로→sha256, 읽을 수 없었으면 그 사유(Rust `jangseung_guard::gate_assets`와 같은 꼴) */
 type EvaluationAssetBaseline = { kind: 'ok'; digests: Array<[string, string]> } | { kind: 'error'; detail: string };
 
 /**
  * 선언한 평가 자산의 지문을 뜬다(ADR-175). 경로별 sha256이고, 폴더면 그 아래 일반 파일을 모두 담는다.
  * 링크·특수 파일이거나 읽을 수 없으면 실패로 알린다(닫힌 쪽 — 견줄 수 없으면 통과시키지 않는다).
  * 없는 경로는 지문에 넣지 않는다(선언했지만 아직 없는 자산이 새로 생기면 그때 "바뀜"으로 잡힌다).
- * 훑기는 Rust(`crates/bstudio-io/src/gate_assets.rs`)가 하고, 비교·글은 `bstudio_guard::gate_assets`가 한다.
+ * 훑기는 Rust(`crates/jangseung-io/src/gate_assets.rs`)가 하고, 비교·글은 `jangseung_guard::gate_assets`가 한다.
  */
 async function fingerprintEvaluationAssets(root: string, assets: readonly string[]): Promise<EvaluationAssetBaseline> {
   return decodeNative<EvaluationAssetBaseline>(await native.gateFingerprintEvaluationAssets(root, [...assets]));

@@ -9,7 +9,7 @@ const frozen = frozenModule(TABLE);
 const GRID = TABLE['checkpointBody:grid'] as string[];
 
 /**
- * 세션 조율 함수가 만드는 글(ADR-195 4f C1-6a/6b)의 벡터 시험. 같은 입력을 새 껍데기(Rust, `crates/bstudio-session/src/terminal_text.rs`)에 넣어
+ * 세션 조율 함수가 만드는 글(ADR-195 4f C1-6a/6b)의 벡터 시험. 같은 입력을 새 껍데기(Rust, `crates/jangseung-session/src/terminal_text.rs`)에 넣어
  * 글자와 객체를 옛 TS가 낸 값(`session-text-vectors.json`, 입력별로 고정)과 견준다.
  * 트레일러는 게이트 통과의 근거라 `Workflow-Passed`·`Workflow-Verify`·`Workflow-Incomplete`의 경계를 함께 본다.
  */

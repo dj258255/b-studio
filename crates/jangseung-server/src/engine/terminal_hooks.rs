@@ -1,0 +1,430 @@
+//! 세션 관문의 훅 처리기 중 **판정과 무관한 것**(ADR-279, #1606, T6): 대화가 시작될 때 주는 안내 글과 "CLI가 떴다" 표시(`note`), CLI 대화 id 기억(`conversation`), CLI가 끝났다(`session_end`).
+//! `apps/studio/lib/server/sessions.ts`의 `terminalGatewayHandlers`(`note`·`conversation`·`sessionEnd`), `terminalGatewayNote`(`packages/agent/src/gateway-tools.ts`), `noteTerminalConversation`, `terminalCliEnded`를 옮겼다.
+//! 요청 시작(`prompt`, H3, ADR-282)과 쓰기 직전(`pre_tool`, H5, ADR-288)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`·`terminal_pretool.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 텔레메트리(`telemetry`, H7a, ADR-290)는 `terminal_telemetry.rs`에 있다. 턴 끝(`stop`)은 아직 기본 구현(실패)이다.
+//! **어디에도 잇지 않았다**: 관문을 띄우는 것은 터미널 열기의 성공 길이고 그 길은 아직 501이다(ADR-278). 열기를 켜는 조각이 `EngineApp::terminal_handlers(id)`로 처리기를 만들어
+//! `start_with_handlers(|| handlers, host)`에 넘긴다. 시험만 이 처리기를 부른다.
+//!
+//! 이 모듈은 **막는 쪽**이다. 처리기가 틀리게 "됐다"고 하면 열린 실행이 닫히지 않은 채 CLI가 끝난 것이 통과가 된다. 그래서
+//! - 이 엔진이 닫을 수 없는 일(열린 터미널 실행을 닫기, 실험 CLI의 reload·dispose 갈래)은 통과로 처리하지 않고 `Err`다(훅 서버가 5xx로 답한다. 훅은 판정이 아니라 통지라 CLI는 막히지 않는다).
+//! - 세션을 모르거나 멈췄거나 이 서버에서 터미널을 쓸 수 없으면 `Err`다(Node의 `terminalSession`이 던지는 자리).
+//! - 모르는 입력(프로젝트 값의 모양)은 안내 글을 지어 내지 않고 `Err`다.
+//!
+//! 이 모듈의 판정마다 막는 쪽/여는 쪽: 모두 **막는 쪽**이다(세션·허용 검사는 거부, 열린 실행 검사는 거부, 대화 id 모양 검사는 거부 목록). 여는 쪽(허용 목록)은 없다.
+//!
+//! 갈래별 Node 대응(`session_end`): 아래 `SESSION_END_BRANCHES`가 이 표를 시험이 읽을 수 있는 값으로 둔다.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use jangseung_guard::js_json::{object, JsValue};
+use jangseung_session::terminal::gateway::is_resumable_conversation;
+
+use super::boot_run::LiveBoot;
+use super::cleanup::iso_now;
+use super::create::{self, TerminalMode};
+use super::mutate::STOPPED;
+use super::serve::{experimental_enabled, locked, EngineApp, Shared, State, NOT_FOUND};
+use super::terminal_core::{BoxFut, TerminalCore};
+use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, PromptOutcome, ToolOutcome};
+use super::terminal_pretool::{pre_tool_decision, EnginePreToolEffects, PreToolEffects, PreToolHost, PreToolInput};
+use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
+use super::terminal_run::EngineRunHost;
+use super::terminal_restart_tool::RestartTool;
+use super::terminal_service_tool::{self_check_of, ExecLimits, ExecTarget, ServiceTools};
+use super::terminal_tool::{run_terminal_tool, NotRunningYet, ToolBody, ToolDeps};
+use super::terminal_tools::{self, SERVER};
+use super::terminal_telemetry::{terminal_telemetry, EngineTelemetryEffects, TelemetryEffects, TelemetryHost};
+use super::terminal_watch::WatchRegistry;
+use crate::auth::Env;
+
+
+/// 멈춘 세션(`terminalSession`의 409)
+const STOPPED_SESSION: &str = "멈춘 세션입니다";
+
+/// `session_end`의 갈래와 Node가 하는 일(시험이 이 목록을 읽어 갈래마다 한 번씩 부른다)
+pub const SESSION_END_BRANCHES: [(&str, &str); 5] = [
+    ("reload + commandcode(실험)", "Node: mod 다시 불러오기 시계만 켜고 CLI 표시는 그대로(`noteModReloading`). 이 엔진: 시계가 없어 같은 일을 못 하므로 Err"),
+    ("dispose + opencode(실험)", "Node: CLI 표시만 내리고 열린 실행은 닫지 않음. 이 엔진: 같은 일을 확인하지 않아 Err(표시도 내리지 않는다)"),
+    ("열린 터미널 실행이 있음", "Node: 검사 중이면 미루고 아니면 실패·취소로 닫아 되돌림(`abandonTerminalRun`). 이 엔진: 닫는 길이 없어 CLI 표시만 내리고 Err"),
+    ("열린 실행이 없음", "Node: CLI 표시를 내리고 사람 기다림 표시를 지움(`noteSessionTerminalCli(false)` + `clearTerminalAttention`), 할 일 없음. 이 엔진: 같다"),
+    ("세션이 멈췄거나 없음", "Node: CLI 표시를 내린 뒤 `terminalSession`이 던진다. 이 엔진: CLI 표시를 내린 뒤 Err"),
+];
+
+// ───────────────────────── 안내 글 ─────────────────────────
+
+/// `terminalGatewayNote(project, mode)`(`packages/agent/src/gateway-tools.ts`). 훅의 덧붙임으로 들어가는 안내 글이다.
+/// 서비스 이름은 `project.managed`의 이름들이고, 도구 이름은 이 엔진이 내주는 도구 목록(`terminal_tools::engine_tool_names`)의 순서 그대로다.
+/// Node는 기본 다섯 개 뒤에 외부 API가 있으면 `call_external_api`, 계약을 내는 서비스가 있으면 `get_contract`도 적지만, 이 엔진은 두 도구를 내주지 않으므로(켜기가 그 선언을 거절한다, ADR-291) 적지 않는다.
+/// 프로젝트 값의 모양이 Node가 읽는 모양이 아니면(Node는 거기서 던진다) 글을 지어 내지 않고 `Err`다
+pub fn terminal_gateway_note(project: &JsValue, host: bool) -> Result<String, String> {
+    // 도구 이름은 도구 서버가 내주는 목록과 같은 함수의 결과다(목록에 없는 도구를 안내하지 않는다, H7b-1)
+    let services = terminal_tools::service_names(project)?;
+    let names = terminal_tools::engine_tool_names(project)?;
+    let tools = names.iter().map(|name| format!("mcp__{SERVER}__{name}")).collect::<Vec<_>>().join(", ");
+    let joined = services.join(", ");
+    let listed = if joined.is_empty() { "없음" } else { joined.as_str() };
+    let lines: Vec<String> = if host {
+        vec![
+            "# jangseung".to_owned(),
+            format!("이 작업 폴더는 jangseung 세션의 작업 복사본이고, 이 CLI는 이 컴퓨터에서 돈다. 프로젝트의 서비스({listed})는 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다."),
+            format!("빌드·테스트·서버 명령은 mcp__{SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다(검증 게이트가 보는 환경이 그쪽이다). 쓸 수 있는 jangseung 도구: {tools}."),
+            "커밋하지 않는다. git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 jangseung이 검증을 통과시켜 남긴다.".to_owned(),
+            "작업 폴더 밖의 파일을 바꾸지 않는다.".to_owned(),
+            "검증이 실패하면 결과가 \"Stop hook feedback\"으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다.".to_owned(),
+            "끝내 통과하지 못하면 jangseung이 이번 요청의 변경을 되돌린다(기록에서 되살릴 수 있다).".to_owned(),
+            "사용자에게 보이는 글은 한국어로 쓴다.".to_owned(),
+        ]
+    } else {
+        vec![
+            "# jangseung".to_owned(),
+            format!("이 작업 폴더는 jangseung 세션의 작업 복사본이다. 프로젝트의 서비스({listed})는 이 컨테이너가 아니라 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다."),
+            format!("이 컨테이너에는 프로젝트의 런타임과 의존성이 없다. 빌드·테스트·서버 명령은 여기의 셸이 아니라 mcp__{SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다. 쓸 수 있는 jangseung 도구: {tools}."),
+            ".git은 읽기 전용이다. 커밋하지 않는다. 턴을 끝내면 jangseung이 검증 게이트(서비스 재시작, API 계약, 선언한 확인)를 돌리고, 통과하면 체크포인트(커밋)를 남긴다.".to_owned(),
+            "검증이 실패하면 결과가 \"Stop hook feedback\"으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다.".to_owned(),
+            "끝내 통과하지 못하면 jangseung이 이번 요청의 변경을 되돌린다(보관본은 남는다). 되돌렸다는 알림을 받으면 파일을 다시 읽는다.".to_owned(),
+            "사용자에게 보이는 글은 한국어로 쓴다.".to_owned(),
+        ]
+    };
+    Ok(lines.join("\n"))
+}
+
+/// `terminalCliKind(session)`: 세션 터미널에서 띄울 CLI 이름. 컨테이너 방식은 claude와 codex뿐이고, 이 컴퓨터 방식의 실험 CLI는 실험 스위치가 켜졌을 때만이다(아니면 claude다)
+pub(super) fn terminal_cli_kind(env: &Env, mode: TerminalMode, backend: &str) -> &'static str {
+    if mode != TerminalMode::Host {
+        return if backend == "codex" { "codex" } else { "claude" };
+    }
+    match backend {
+        "codex" => "codex",
+        "commandcode" if experimental_enabled(env) => "commandcode",
+        "opencode" if experimental_enabled(env) => "opencode",
+        "gemini" if experimental_enabled(env) => "gemini",
+        _ => "claude",
+    }
+}
+
+/// Node가 CLI 표시나 시계만 만지고 열린 실행을 닫지 않는 실험 CLI의 끝 갈래인가(commandcode의 reload, opencode의 dispose)
+fn experimental_end(reason: Option<&str>, kind: &str) -> bool {
+    (reason == Some("reload") && kind == "commandcode") || (reason == Some("dispose") && kind == "opencode")
+}
+
+// ───────────────────────── 처리기 ─────────────────────────
+
+/// 처리기가 읽는 세션 한 장면(`terminalSession(id)`을 지난 것)
+struct Live {
+    boot: Arc<LiveBoot>,
+    mode: TerminalMode,
+    backend: String,
+}
+
+/// 세션 하나의 훅 처리기. 세션은 부를 때마다 id로 찾는다(Node가 `terminalSession(id)`로 매번 찾는 것과 같다)
+pub struct TerminalHooks {
+    id: String,
+    /// 변경 전 기준 만들기(`EngineApp::terminal_verification`)가 `Arc<EngineApp>`를 받는다(쓰기 직전, ADR-288)
+    app: Arc<EngineApp>,
+    shared: Shared,
+    terminals: TerminalCore,
+    env: Env,
+    /// 열린 터미널의 감시 등록부(요청 시작이 새 실행을 열 때 살아 있는 위반을 읽는다, ADR-282). 이어지지 않았으면 `None`이고, 그때는 "읽을 수 없음"을 위반으로 적는다
+    watches: Option<Arc<WatchRegistry>>,
+    /// 도구 본체를 통째로 바꾸는 값(시험이 끼운다). 없으면 호출마다 세션의 켜기 값으로 `ServiceTools`를 만든다(H7b-3·4·6: `run_in_service`·`service_logs`·`service_stats`·`restart_service`만 돌고 나머지는 거절)
+    tool_body: Option<Arc<dyn ToolBody>>,
+    /// `run_in_service`의 시간·상한(시험이 줄인다)
+    exec_limits: ExecLimits,
+    /// 대화 id를 저장하려고 띄운 쓰기들(시험이 끝을 기다린다)
+    persists: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+}
+
+impl TerminalHooks {
+    pub(super) fn new(app: Arc<EngineApp>, shared: Shared, terminals: TerminalCore, env: Env, id: &str) -> Self {
+        TerminalHooks { id: id.to_owned(), app, shared, terminals, env, watches: None, tool_body: None, exec_limits: ExecLimits::default(), persists: Mutex::new(Vec::new()) }
+    }
+
+    /// 열린 터미널의 감시 등록부를 잇는다. 열기를 켜는 조각이 감시를 만드는 쪽의 등록부를 넘긴다
+    #[must_use]
+    pub fn with_watches(mut self, watches: Arc<WatchRegistry>) -> Self {
+        self.watches = Some(watches);
+        self
+    }
+
+    /// 도구 본체를 바꾼다(본체를 옮기는 조각과 시험이 쓴다)
+    #[must_use]
+    pub fn with_tool_body(mut self, body: Arc<dyn ToolBody>) -> Self {
+        self.tool_body = Some(body);
+        self
+    }
+
+    /// `run_in_service`의 시간 상한과 스트림 상한을 바꾼다(시험이 180초·16MiB를 기다리지 않으려고 쓴다)
+    #[must_use]
+    pub fn with_exec_limits(mut self, limits: ExecLimits) -> Self {
+        self.exec_limits = limits;
+        self
+    }
+
+    /// 세션의 켜기 값으로 만든 도구 본체: docker를 부를 대상은 켜기·감시·정리가 쓰는 `compose_ref`와 같은 값이다. 읽지 못한 값은 `run_in_service`가 실패 결과로 거절한다
+    fn service_body(&self, boot: &Arc<LiveBoot>) -> Arc<dyn ToolBody> {
+        if let Some(body) = &self.tool_body {
+            return body.clone();
+        }
+        let target = self.app.sandbox_config().map(|config| {
+            let base = boot.base();
+            ExecTarget { compose: base.compose_ref(config.docker_bin()), override_path: base.override_path.clone(), sandbox_id: base.id.clone() }
+        });
+        let tools = ServiceTools::new(target.map_err(|reason| format!("샌드박스 설정을 읽지 못했습니다: {reason}")), self_check_of(&self.env), self.exec_limits, Arc::new(NotRunningYet));
+        // managed 이름을 읽지 못하면 정하지 않은 채 둔다: `service_logs`·`service_stats`가 거절한다(빈 목록으로 읽지 않는다)
+        let tools: Arc<dyn ToolBody> = Arc::new(match terminal_tools::service_names(&boot.project()) {
+            Ok(managed) => tools.with_managed(managed),
+            Err(_) => tools,
+        });
+        // `restart_service`(H7b-6): 나머지 도구는 위 본체가 맡는다
+        let config = self.app.sandbox_config().map_err(|reason| format!("샌드박스 설정을 읽지 못했습니다: {reason}"));
+        Arc::new(RestartTool::new(boot.clone(), config, self.app.boot_options().clone(), self.shared.clone(), &self.id, tools))
+    }
+
+    /// `terminalSession(id)`: 이 서버에서 터미널을 쓸 수 있고(403), 세션이 있고(404·보관 409), 멈추지 않았다(409). 세션의 켜기 값이 없으면(만드는 중) 모른다
+    fn session(&self) -> Result<Live, String> {
+        let terminal = create::resolve_terminal(&self.env);
+        if !terminal.allowed {
+            return Err(create::terminal_closed_message(&self.env));
+        }
+        let mode = terminal.mode.unwrap_or(TerminalMode::Host);
+        let table = locked(&self.shared);
+        let Some(entry) = table.get(&self.id) else { return Err(NOT_FOUND.to_owned()) };
+        if !entry.is_created_here() {
+            return Err(STOPPED.to_owned());
+        }
+        let Some(boot) = entry.live_boot() else { return Err("이 프로세스가 만드는 중인 세션이라 훅을 처리할 수 없습니다".to_owned()) };
+        let Some(view) = entry.view() else { return Err("세션 스냅샷을 읽지 못했습니다".to_owned()) };
+        if boot.is_cancelled() || view.status_text() == "stopped" {
+            return Err(STOPPED_SESSION.to_owned());
+        }
+        let backend = view.backend().and_then(JsValue::as_str).unwrap_or("").to_owned();
+        Ok(Live { boot, mode, backend })
+    }
+
+    /// `clearTerminalAttention(session)`: 사람을 기다린다는 표시가 있으면 지우고 알린다(CLI가 끝났으면 기다릴 일도 없다)
+    fn clear_attention(&self) {
+        clear_terminal_attention(&self.shared, &self.id);
+    }
+
+    /// 저장 쓰기가 모두 끝나기를 기다린다(시험이 쓴다)
+    pub async fn settle(&self) {
+        let handles: Vec<_> = self.persists.lock().unwrap_or_else(PoisonError::into_inner).drain(..).collect();
+        for handle in handles {
+            let _ = handle.await;
+        }
+    }
+
+    fn persist_later(&self, boot: Arc<LiveBoot>) {
+        // Node는 저장을 예약하고(500ms 모음) 실패해도 세션을 계속한다. 이 엔진은 바로 쓴다. 실패는 서버 로그에 남긴다
+        let handle = super::session_effects::schedule_persist(&boot, &self.shared, &self.id);
+        let mut pending = self.persists.lock().unwrap_or_else(PoisonError::into_inner);
+        pending.retain(|handle| !handle.is_finished());
+        pending.extend(handle);
+    }
+}
+
+impl GatewayHandlers for TerminalHooks {
+    /// SessionStart: 안내 글을 주고 CLI가 떴다고 표시한다(화면은 그때부터 다른 패널의 글을 터미널에 붙여 넣는다).
+    /// `noteModStarted`(Command Code mod가 불러와졌다는 신호로 시계를 세운다)는 옮기지 않았다: 시계를 거는 것은 실험 CLI를 여는 길이고 이 엔진은 그 길을 열지 않는다
+    fn note(&self) -> BoxFut<'_, Result<Option<String>, String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            let note = terminal_gateway_note(&live.boot.project(), live.mode == TerminalMode::Host)?;
+            self.terminals.note_cli(&self.id, true);
+            Ok(Some(note))
+        })
+    }
+
+    /// UserPromptSubmit(ADR-282, H3). `terminalGatewayHandlers`의 `prompt` 갈래: 입력창 신호·사람 답 기다림 표시를 거두고, CLI가 떠 있다고 표시하고, `terminalPromptSubmitted`를 돈다.
+    /// 처리 전체를 `tokio::spawn`으로 돌린다: 훅 연결이 끊겨 이 Future가 버려져도 끝까지 돈다(Node와 같다, ADR-282). 실패(`Err`)는 관문이 막는 답으로 바꾼다.
+    /// 화면용인 "쓰다 만 글"·"지금 하는 일"은 옮기지 않았다(E6)
+    fn prompt<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<PromptOutcome, String>> {
+        Box::pin(async move {
+            // `terminalSession`: 이 서버에서 터미널을 쓸 수 있고, 세션이 있고, 멈추지 않았다. 아니면 막는다
+            let live = self.session()?;
+            let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            note_prompt_arrived(&*host);
+            self.terminals.note_cli(&self.id, true);
+            let effects: Arc<dyn PromptEffects> = Arc::new(EnginePromptEffects::new(live.boot.clone(), &self.id, self.watches.clone()));
+            let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
+            let prompt = input.prop("prompt").and_then(JsValue::as_str).map(str::to_owned);
+            let host: Arc<dyn PromptHost> = host;
+            match tokio::spawn(prompt_submitted(host, effects, usage, prompt)).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err("요청 시작 처리가 비정상으로 끝났습니다".to_owned()),
+            }
+        })
+    }
+
+    /// PreToolUse(ADR-288, H5). `terminalGatewayHandlers`의 `preTool` 갈래: 입력창 신호를 거두고 `terminalToolStarting`을 돈다.
+    /// 처리 전체를 `tokio::spawn`으로 돌린다(위 `prompt`와 같은 이유): 연결이 끊겨 이 Future가 버려져도 변경 전 기준 만들기와 보호 경로 고정이 끝까지 돈다. 실패(`Err`)·패닉은 관문이 막는 답으로 바꾼다.
+    /// 이 컴퓨터 방식이 아니면 거절한다(컨테이너 방식은 `/workspace` 경로 규칙을 옮기지 않았다)
+    fn pre_tool<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<PreToolOutcome, String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            if live.mode != TerminalMode::Host {
+                return Err("컨테이너 방식 터미널의 쓰기 직전 판정은 이 엔진이 옮기지 않았습니다".to_owned());
+            }
+            let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));
+            let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
+            let host: Arc<dyn PreToolHost> = host;
+            match tokio::spawn(pre_tool_decision(host, effects, usage, PreToolInput::from_hook(input))).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err("쓰기 직전 처리가 비정상으로 끝났습니다".to_owned()),
+            }
+        })
+    }
+
+    /// 텔레메트리(`/v1/logs`, ADR-290, H7a). `terminalTelemetry`: 모델 요청을 꺼내 세션 합계·사람 몫·열린 실행에 더하고, 사용량 끊김 표시를 풀고, 한도를 넘으면 그 실행을 멈추라고 알린다.
+    /// 처리 전체를 `tokio::spawn`으로 돌린다(위 `prompt`와 같은 이유): 훅 연결이 끊겨 이 Future가 버려져도 더하기와 한도 판정이 끝까지 돈다(덜 세는 쪽이 여는 쪽이다).
+    /// CLI 종류·터미널 방식으로 거절하지 않는다: 실행을 열 수 없는 세션이어도 받은 사용량은 센다(거절하면 덜 센다). 실패(`Err`)·패닉은 훅 서버가 5xx로 답한다
+    fn telemetry<'a>(&'a self, body: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            let host: Arc<dyn TelemetryHost> = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            let effects: Arc<dyn TelemetryEffects> = Arc::new(EngineTelemetryEffects::new(self.terminals.clone(), &self.id, self.env.clone()));
+            let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
+            match tokio::spawn(terminal_telemetry(host, effects, usage, body.clone())).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err("텔레메트리 처리가 비정상으로 끝났습니다".to_owned()),
+            }
+        })
+    }
+
+    /// 도구 서버의 도구 목록(ADR-291, H7b-1). 요청마다 세션의 프로젝트 값에서 새로 만든다. 세션을 읽지 못하거나 값의 모양을 모르면 `Err`다(목록을 지어 내지 않는다)
+    fn tool_specs(&self) -> BoxFut<'_, Result<String, String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            terminal_tools::engine_tools_json(&live.boot.project())
+        })
+    }
+
+    /// 도구 호출(ADR-292, H7b-2). `runTerminalTool`의 순서(`terminal_tool.rs`)로 판정하고 본체를 부른다. 본체는 `run_in_service`만 돌고(H7b-3) 나머지 도구는 거절한다.
+    /// 세션을 읽지 못하면 Node처럼 그 글로 거절한다. 컨테이너 방식은 거절한다. 처리 전체를 `tokio::spawn`으로 돌린다(연결이 끊겨도 줄·기록이 끝까지 돈다). 실패·패닉은 관문이 거절 글로 바꾼다
+    fn run_tool<'a>(&'a self, name: &'a str, args: &'a str) -> BoxFut<'a, Result<ToolOutcome, String>> {
+        Box::pin(async move {
+            let live = match self.session() {
+                Ok(live) => live,
+                Err(message) => return Ok(ToolOutcome { ok: false, content: message }),
+            };
+            if live.mode != TerminalMode::Host {
+                return Ok(ToolOutcome { ok: false, content: format!("[jangseung] {name}: 컨테이너 방식 터미널의 도구는 이 엔진이 옮기지 않았습니다") });
+            }
+            let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));
+            let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
+            let host: Arc<dyn PreToolHost> = host;
+            let deps = ToolDeps { host, effects, usage, body: self.service_body(&live.boot), project: (*live.boot.project()).clone() };
+            match tokio::spawn(run_terminal_tool(deps, name.to_owned(), args.to_owned())).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err("도구 처리가 비정상으로 끝났습니다".to_owned()),
+            }
+        })
+    }
+
+    /// SessionEnd. 갈래는 `SESSION_END_BRANCHES`
+    fn session_end<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(async move {
+            let reason = input.prop("reason").and_then(JsValue::as_str);
+            // 실험 CLI의 갈래: Node는 CLI 표시나 시계만 만지고 열린 실행을 닫지 않는다. 이 엔진은 그 일을 옮기지 않았으므로 통과로 처리하지 않는다.
+            // (Node는 이 판정에서 `terminalSession`을 부르므로 세션 오류가 먼저다)
+            if matches!(reason, Some("reload" | "dispose")) {
+                let live = self.session()?;
+                let kind = terminal_cli_kind(&self.env, live.mode, &live.backend);
+                if experimental_end(reason, kind) {
+                    return Err(format!("{kind} CLI의 {} 갈래는 이 엔진이 옮기지 않았습니다", reason.unwrap_or("")));
+                }
+            }
+            // CLI는 끝났다. 뒤에서 무엇이 실패하든 표시는 내린다(Node도 `terminalCliEnded` 앞에서 내린다)
+            self.terminals.note_cli(&self.id, false);
+            let live = self.session()?;
+            self.clear_attention();
+            // 열린 실행이 있으면 닫아야 한다(검사 중이면 미루고, 아니면 되돌린다). 이 엔진에는 터미널 실행을 닫는 길이 없다: 통과로 처리하지 않는다.
+            // 점유가 실행이면(어느 단계든) 열렸다고 본다. 모르는 쪽(열렸다)으로 기운다
+            if live.boot.state().claim_view().kind.as_deref() == Some("run") {
+                return Err("열린 터미널 실행이 있어 CLI 종료로 닫아야 하지만 이 엔진은 그 실행을 닫는 길을 옮기지 않았습니다".to_owned());
+            }
+            Ok(())
+        })
+    }
+
+    /// 훅 입력에 실린 CLI 대화 id를 기억한다. 꼴이 맞는 것만 받고(옵션처럼 보이는 값·셸 글자는 버린다), 바뀌었을 때만 저장한다. 판정에는 쓰지 않는다
+    fn conversation(&self, id: &str) {
+        if !is_resumable_conversation(id) {
+            return;
+        }
+        // 세션이 없거나 멈췄으면 기억하지 않는다(Node는 `terminalSession`이 던진다)
+        let Ok(live) = self.session() else { return };
+        // 자체 CLI(api 백엔드의 이 컴퓨터 방식)의 대화는 이어 붙이지 않으므로 기억하지 않는다. 컨테이너 방식의 api는 터미널을 열지 못하는 조합이다(모델 프록시 설정을 이 엔진은 모른다): 기억하지 않는다
+        if live.backend == "api" {
+            return;
+        }
+        let cli = terminal_cli_kind(&self.env, live.mode, &live.backend);
+        if live.boot.note_terminal_conversation(cli, id) {
+            self.persist_later(live.boot);
+        }
+    }
+}
+
+impl EngineApp {
+    /// 세션 하나의 관문 처리기. 터미널 열기를 켜는 조각이 `start_with_handlers(|| handlers, host)`에 넘긴다(ADR-279). 세션 표를 읽지 못하는 서버는 처리기를 만들지 않는다
+    pub async fn terminal_handlers(self: &Arc<Self>, id: &str) -> Result<Arc<TerminalHooks>, String> {
+        let shared = match &*self.state().await {
+            State::Ready(shared) => shared.clone(),
+            State::Refused(reason) => return Err(reason.clone()),
+        };
+        Ok(Arc::new(TerminalHooks::new(self.clone(), shared, self.terminals().clone(), self.env().clone(), id)))
+    }
+}
+
+/// `clearTerminalAttention(session)`: 사람을 기다린다는 표시(`terminalAttention`)가 있으면 지우고 `terminal_attention` 이벤트를 낸다. 표시가 없거나 세션이 표에 없으면 아무것도 하지 않는다.
+/// 엔진 어디서든 부를 수 있게 처리기 밖으로 꺼냈다(실행 닫기 조립이 부른다, H6a-4b). 동작은 그대로다. **지우는 쪽**이다(표시를 거둘 뿐 새로 세우지 않는다)
+pub fn clear_terminal_attention(shared: &Shared, id: &str) {
+    let mut table = locked(shared);
+    let Some(entry) = table.entry_mut(id) else { return };
+    if !entry.snapshot().prop("terminalAttention").is_some_and(JsValue::truthy) {
+        return;
+    }
+    if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
+        snapshot.remove("terminalAttention");
+    }
+    let at = iso_now();
+    let event = object(vec![("type", Some(JsValue::str("terminal_attention"))), ("at", Some(JsValue::str(&at)))]);
+    if let Err(reason) = entry.emit_event(&event, at) {
+        eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {id}: {reason}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 실험_cli의_끝_갈래는_정확히_둘이다() {
+        assert!(experimental_end(Some("reload"), "commandcode"));
+        assert!(experimental_end(Some("dispose"), "opencode"));
+        for (reason, kind) in [(Some("reload"), "claude"), (Some("reload"), "opencode"), (Some("dispose"), "commandcode"), (Some("dispose"), "claude"), (Some("other"), "commandcode"), (None, "opencode")] {
+            assert!(!experimental_end(reason, kind), "{reason:?} {kind}");
+        }
+    }
+
+    #[test]
+    fn cli_종류는_node의_terminal_cli_kind와_같다() {
+        let on = Env::from_pairs([("JANGSEUNG_EXPERIMENTAL", "1")]);
+        let off = Env::default();
+        let table = [
+            (&off, TerminalMode::Host, "claude-code", "claude"),
+            (&off, TerminalMode::Host, "codex", "codex"),
+            (&off, TerminalMode::Host, "commandcode", "claude"),
+            (&on, TerminalMode::Host, "commandcode", "commandcode"),
+            (&on, TerminalMode::Host, "opencode", "opencode"),
+            (&on, TerminalMode::Host, "gemini", "gemini"),
+            (&on, TerminalMode::Container, "commandcode", "claude"),
+            (&on, TerminalMode::Container, "codex", "codex"),
+            (&on, TerminalMode::Host, "api", "claude"),
+        ];
+        for (env, mode, backend, expected) in table {
+            assert_eq!(terminal_cli_kind(env, mode, backend), expected, "{backend}");
+        }
+    }
+}

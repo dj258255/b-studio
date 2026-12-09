@@ -7,7 +7,7 @@
  * 남기고(직렬화·역직렬화), 체크포인트·테스트·게이트 결과에서 "이 요구사항이 됐다는 증거"를 모아 상태를 매긴다(추적).
  *
  * 순수 판정(언급 id 찾기, 내용 해시·개정, 상태·검증 출처, 린트 등)은 Rust
- * (`crates/bstudio-guard/src/requirements.rs`, ADR-191 3단계 3j)가 한다. 마크다운 읽기·쓰기 규칙은 `requirements_markdown.rs`(3ab)가 한다.
+ * (`crates/jangseung-guard/src/requirements.rs`, ADR-191 3단계 3j)가 한다. 마크다운 읽기·쓰기 규칙은 `requirements_markdown.rs`(3ab)가 한다.
  * 여기에는 zod 스키마·타입, 마크다운 읽기의 zod 검증과 갈래(몸통 → JSON 블록), 테스트 파일 스캔(발견기 캐시), 근거 판정과,
  * 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다. 요구사항 추출(모델 호출)·추천·재추출 병합·추적표 조립은
  * 웹 화면과 함께 쓸 곳이 없어 지웠다(#1560).
@@ -193,7 +193,7 @@ export type RequirementStatus = '미착수' | '작업 중' | '검증됨' | '재�
 
 /**
  * 요구사항 문서의 읽기·쓰기 규칙(줄 읽기, 절 읽기, JSON 블록 찾기, 몸통과 블록 값 합치기, 쓰기)은 Rust
- * (`crates/bstudio-guard/src/requirements_markdown.rs`, ADR-191 3단계 3ab)가 한다. 여기에는 zod 검증과 그 결과로 가르는 갈래만 남았다.
+ * (`crates/jangseung-guard/src/requirements_markdown.rs`, ADR-191 3단계 3ab)가 한다. 여기에는 zod 검증과 그 결과로 가르는 갈래만 남았다.
  * 글자는 `encodeLoneSurrogates`해서 보내고 결과는 `decodeLoneSurrogates`로 푼다(짝 없는 서로게이트가 경계에서 U+FFFD로 합쳐지지 않게).
  * 사람 확인 기록을 막는 쪽에서 읽는 3x(`requirement-integrity.ts`)는 같은 Rust 모듈의 정규식·줄 나누기·JSON 블록 찾기를 쓴다.
  */
@@ -383,7 +383,7 @@ export interface UnexecutedTestInfo {
  * "R1~R32"·"R1-R32"·"R1–R32"(en dash) 같은 범위 표기 안의 양 끝 id는 개별 언급으로 보지 않고 뺀다 — `requirementRangeLabel`(studio의
  * sessions.ts)이 "여러 요구사항을 한 번에 저장했다"는 커밋 메시지 범위 라벨로 이 모양을 쓰고, 양 끝 id는 "그 id를 직접 작업했다"는
  * 언급이 아니라 집계일 뿐이다(다그푸딩 마찰 136). "R1 그리고 R32 확인"처럼 범위 구두점 없이 따로 나오는 언급은 그대로 각각 센다.
- * 규칙은 Rust(`crates/bstudio-guard/src/requirements.rs`, ADR-191 3단계 3j)에 있다
+ * 규칙은 Rust(`crates/jangseung-guard/src/requirements.rs`, ADR-191 3단계 3j)에 있다
  */
 export function findMentionedIds(text: string): string[] {
   return native.reqCoreFindMentionedIds(text);
@@ -469,7 +469,7 @@ function matchesFromFound(files: readonly ScannedFile[], json: string): TestMatc
 /**
  * 작업 복사본의 테스트 파일에서 id를 언급하는 테스트 이름을 찾는다.
  * Jest/Vitest/Playwright의 it('R3 …')·test('R3 …')와 JUnit의 @DisplayName("R3 …")·메서드 이름(testR3Login 등)을 본다.
- * 규칙은 Rust(`crates/bstudio-guard/src/requirements_trace.rs`, ADR-191 3단계 3z)에 있다
+ * 규칙은 Rust(`crates/jangseung-guard/src/requirements_trace.rs`, ADR-191 3단계 3z)에 있다
  */
 export function scanTestFilesForRequirementId(files: readonly ScannedFile[], id: string): TestMatch[] {
   return matchesFromFound(files, native.reqTraceScanRequirement(indexesJson(files), encodeLoneSurrogates(id)));

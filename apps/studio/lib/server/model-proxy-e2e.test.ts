@@ -47,10 +47,10 @@ beforeAll(async () => {
   for (const dir of [managed, work, bundleDir]) mkdirSync(dir, { recursive: true });
   // 번들은 관리 폴더를 임시 폴더로 박아 만든다(실제 이미지는 /etc/claude-code). 네이티브 모듈은 이미지처럼 번들 옆(../native, ../../sandbox/native)에 둔다
   await buildAgentBundle({ outDir: bundleDir, managedDir: managed });
-  const native = path.join(repoRoot, 'packages/sandbox/native/bstudio_node.node');
+  const native = path.join(repoRoot, 'packages/sandbox/native/jangseung_node.node');
   for (const place of [path.join(tmp, 'opt-agent', 'native'), path.join(tmp, 'sandbox', 'native')]) {
     mkdirSync(place, { recursive: true });
-    cpSync(native, path.join(place, 'bstudio_node.node'));
+    cpSync(native, path.join(place, 'jangseung_node.node'));
   }
   writeFileSync(path.join(tmp, 'opt-agent', 'package.json'), '{"version":"0.0.0"}');
 });

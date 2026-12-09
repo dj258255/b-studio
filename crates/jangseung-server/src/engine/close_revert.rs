@@ -1,0 +1,502 @@
+//! 실행 닫기의 되돌리기 순서 중 Git 쪽(H6a-2, ADR-298, #1659). `apps/studio/lib/server/sessions.ts`의 `revertRunDetailed`(2240)에서 DB 복원·서비스 다시 띄우기·`reverted` 이벤트를 뺀 나머지를 옮겼다:
+//! 맞추기(`realignGit`, `allowUnwind:false`) → `plan_revert` → 문서 지키기 → 버리기 → 무시된 파일 알림 → `docs_checkpoint` → `remember_after_revert` → 둘째 맞추기 → 파일·패치·보관본 합치기 → 되돌린 파일에 studio.yaml이 있으면 갈아 끼우기.
+//! 판정(`decide_realign`·`plan_revert`·`remember_after_revert`·`revert_tail`)은 `jangseung_session::git_realign`이 한다. 이 모듈은 **순서와 접착**이다. 효과는 `RevertEffects`(trait)이다:
+//! 시험은 순서를 기록하는 효과를 끼우고, 엔진판(`EngineRevertEffects`)은 진짜 git(`checkpoint_remote::run`·`restore_remembered_head_with_sidecar`)과 a1의 훅 세트·가변 기억을 쓴다.
+//! **어디에도 잇지 않았다.** 열기는 그대로 501이고 시험이 이 함수를 직접 부른다. 돌려주는 값(`Reverted`)은 a3(서비스 다시 띄우기·`reverted` 이벤트)와 a4(닫기 조립)가 이어 쓴다.
+//!
+//! # 함수를 부르는 자리마다 막는 쪽인가 여는 쪽인가
+//! - 첫 `decide_realign`·`plan_revert`: **막는 쪽**. 맞추지 못했거나 알아보지 못하면 되돌리지 못한 것이다(`Err`). `NeedAncestor`(같은 브랜치에서 HEAD만 다름)는 풀기를 쓰지 않으므로(`allow_unwind:false`)
+//!   조상이든 아니든 `Restore`다. 그래서 조상을 읽지 않는다(어떤 `Reason`인지는 되돌리기가 쓰지 않는다). 모르는 결정(`Unwind`)도 되돌리지 못한 것이다.
+//! - 되돌린 뒤 `after_action`: **막는 쪽**. 끝 상태를 다시 읽지 못했거나 기억과 다르면 되돌리지 못한 것이다.
+//! - 문서 지키기(`commit_docs`): **여는 쪽**(게이트 없이 커밋). 그래서 ① 읽기만 요청의 위반(`protect_docs=false`)에서는 열지 않고 ② 기억한 체크포인트(`expectedHead`)가 있고 HEAD가 그곳일 때만 연다
+//!    (기억이 없으면 HEAD가 어디인지 모르니 열지 않는다) ③ 문서 경로는 `is_doc_checkpoint_path`(정확히 같은 모양만)로 고른다.
+//! - 요구사항 문서 빼기: **막는 쪽**. 바뀐 `docs/requirements.md`는 게이트 없이 체크포인트로 남기지 않는다. 이름은 **넓게** 맞춘다(대소문자·유니코드 정규화·보이지 않는 문자·끝의 점·`..`·역슬래시, 알아볼 수 없는 이름 포함):
+//!   넓게 맞출수록 문서 체크포인트로 가지 않고 보관본으로만 남는 파일이 늘 뿐이다. 보관본에는 모든 변경이 들어간다.
+//! - `remember_after_revert`: **여는 쪽**. 이 컴퓨터 방식(엔진의 유일한 방식)에서는 만든 문서 체크포인트만 기억하고 지금 HEAD를 다시 읽어 기억하지 않는다(끼어든 커밋이 들어가지 않게).
+//! - 둘째 맞추기: **막는 쪽**. `unrestorable`이면 되돌리기 실패다(끝까지 확인하지 못했으면 통과가 아니라 "모른다").
+//! - 무시된 파일 알림(`ignored_changed_since`): 알림일 뿐이다. 읽지 못하면 알림만 생략한다(Node도 `.catch(() => [])`).
+//!
+//! # Node와 다르게 한 점
+//! 1. **`docs/requirements.md`가 바뀐 채면 문서 지키기에서 그 파일만 뺀다**(사용자 결정 2026-12-05). Node는 `restoreForgedVerificationRecords`(ADR-157)로 위조된 검증 기록만 마지막 체크포인트 값으로 되돌려 쓰고 문서를 커밋한다.
+//!    이 엔진에는 요구사항 id를 읽는 파서(zod 검증 포함)가 없어 위조를 가를 수 없으므로, 그 파일은 체크포인트로 남기지 않고 보관본으로만 남긴다(`discard`가 버린다). 알림 한 줄을 낸다.
+//! 2. **기억한 Git이 없으면 문서를 지키지 않는다.** Node는 `expectedHead` 없이 문서를 커밋한다. HEAD가 어디인지 모르는 채로 게이트 없이 커밋하지 않는다. 보관본에는 남고 알림 한 줄을 낸다.
+//! 3. 닫기에 쓰이지 않는 갈래를 옮기지 않았다: 풀기(`unwound`, H6e), 컨테이너 방식의 다시 읽어 기억하기(`Reread`는 이 엔진에서 닿지 않으나 판정이 돌려주면 처리한다),
+//!    `keptAgentChanges`(내 폴더 방식은 거절된다), DB 복원(켜기 거름이 `databases` 선언을 거절한다).
+//!
+//! # 끊기면 무엇이 남나
+//! 단계마다 앞 단계의 결과를 되돌리지 않는다(Node와 같다). Future가 버려지거나 패닉하면 그 시점의 상태가 남는다: ① 문서 체크포인트를 만든 뒤·기억하기 전이면 HEAD가 기억과 달라 다음 실행 열기 앞의 맞추기가
+//! 잡아 보관본을 남기고 기억한 체크포인트로 되돌린다(문서 체크포인트는 보관본에 남는다) ② 버리기가 끝난 뒤·기억하기 전이면 같은 이유로 맞추기가 잡는다. 어느 쪽도 파일을 조용히 잃지 않는다(보관본이 먼저다).
+
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use jangseung_guard::js::cmp_utf16;
+use jangseung_guard::js_json::{object, JsValue};
+use jangseung_session::json_text::parse_encoded;
+use jangseung_guard::path_policy::canonical_project_path;
+use jangseung_guard::requirements::REQUIREMENTS_FILE;
+use jangseung_guard::workflow::{format_verify_trailer, is_doc_checkpoint_path};
+use jangseung_io::checkpoint_local::restore_remembered_head_with_sidecar;
+use jangseung_io::checkpoint_pending::pending_files;
+use jangseung_io::checkpoint_remote::{run, Remembered, Repo};
+use jangseung_session::git_realign::{
+    after_action, db_restore_base, decide_realign, plan_revert, remember_after_revert, revert_needs_realign, revert_tail, Aligned, Realign, RealignFacts, RealignStep, RememberAfter, RevertFacts, RevertPlan,
+    RevertTail,
+};
+use serde_json::{json, Value};
+
+use super::boot_run::LiveBoot;
+use super::cleanup::iso_now;
+use super::create_reads::GitMemory;
+use super::serve::{locked, Shared};
+use super::session_effects::{emit_notice, schedule_persist};
+use super::terminal_core::BoxFut;
+use super::terminal_prompt::fail_text;
+use super::terminal_verification::{last_checkpoint_sha, session_repo};
+use super::workdir_files::SPEC_FILE;
+
+/// 되돌릴 때 요구사항 문서를 체크포인트로 남기지 않고 보관본으로만 남겼다는 알림(사용자 결정 2026-12-05)
+pub const REQUIREMENTS_KEPT_NOTICE: &str = "요구사항 문서는 검증 기록을 확인하지 못해 체크포인트로 남기지 않고 보관본으로만 남겼습니다.";
+/// 기억한 Git이 없어 문서를 체크포인트로 지키지 못했다는 알림
+pub const DOCS_KEPT_NO_MEMORY_NOTICE: &str = "기억한 Git 상태가 없어 바뀐 문서를 체크포인트로 남기지 않고 보관본으로만 남겼습니다.";
+
+/// 무시된(.gitignore) 파일 알림의 글(`noticeIgnoredChanges`에 넘기는 글)
+const IGNORED_NOTICE: &str = "되돌렸지만 무시된(.gitignore) 파일은 지우지 않아 남아 있습니다. 다음 검사에 영향을 줄 수 있으니 필요 없으면 지우세요";
+
+/// `revertRunDetailed`의 옵션 중 이 조각이 쓰는 것. `cancelled`·`alsoRestart`의 내용은 서비스를 다시 띄우는 a3가 쓴다(여기서는 비었는지만 본다)
+#[derive(Clone, Debug, Default)]
+pub struct RevertOptions {
+    /// 샌드박스를 한 번도 켜지 않은 세션
+    pub host_only: bool,
+    /// 읽기만 요청이 위반으로 닫히는 되돌리기(N13). 바뀐 문서도 위반이라 문서 체크포인트로 지키지 않는다
+    pub read_only: bool,
+    /// 미결 서비스처럼 파일이 없어도 다시 띄울 서비스(`alsoRestart`)
+    pub also_restart: Vec<String>,
+}
+
+/// 되돌린 결과. a3·a4가 이어 쓴다
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reverted {
+    /// 되돌린 파일(첫 맞추기·버리기의 것에 둘째 맞추기의 것을 합쳐 UTF-16 순으로 정렬)
+    pub files: Vec<String>,
+    /// 되돌린 변경의 패치(첫 것에 둘째 맞추기의 것을 이은 글)
+    pub patch: String,
+    /// 보관본(`{id, createdAt, ...}`). 둘째 맞추기의 것이 있으면 그것이다
+    pub backup: Option<Value>,
+    /// 되돌리지 않고 문서 체크포인트로 남긴 파일(`keptDocs`)
+    pub kept_docs: Vec<String>,
+    /// DB를 건드렸는가. 이 엔진은 DB 복원을 하지 않으므로 늘 `false`다
+    pub database_touched: bool,
+    /// 다음에 할 일(`revertTail`). `Nothing`이면 이벤트도 서비스도 없다
+    pub next: RevertTail,
+}
+
+/// HEAD와 브랜치(`headState`). 분리된 HEAD면 브랜치가 없다
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeadState {
+    pub head: String,
+    pub branch: Option<String>,
+}
+
+/// 되돌리기·버리기가 낸 결과(`{files, patch, backup?}`)
+#[derive(Clone, Debug, PartialEq)]
+pub struct RestoreOutcome {
+    pub files: Vec<String>,
+    pub patch: String,
+    pub backup: Option<Value>,
+}
+
+/// 되돌리기가 부르는 효과. 실패는 글로 돌려준다(Node가 던지는 자리)
+pub trait RevertEffects: Send + Sync {
+    /// 지금 기억한 Git(`session.git`). 호출마다 새로 읽는다(기억하기 뒤의 값을 둘째 맞추기가 본다)
+    fn git_memory(&self) -> Option<GitMemory>;
+    /// `session.snapshot.checkpoints[0].sha`. DB 복원 기준점이자 무시된 파일 알림의 기준이다
+    fn last_checkpoint_sha(&self) -> Result<String, String>;
+    /// `checkpoints.headState()`
+    fn head_state(&self) -> BoxFut<'_, Result<HeadState, String>>;
+    /// `checkpoints.restoreRememberedHead(remembered)`: 보관본을 남기고 기억한 체크포인트로 되돌린다
+    fn restore_remembered_head(&self, remembered: &GitMemory) -> BoxFut<'_, Result<RestoreOutcome, String>>;
+    /// `checkpoints.pendingFiles()`
+    fn pending_files(&self) -> BoxFut<'_, Result<Vec<String>, String>>;
+    /// `checkpoints.commitPaths(paths, '지키기: …', undefined, { trailers: [docs], expectedHead })`. 바뀐 파일이 없으면 `None`
+    fn commit_docs(&self, paths: &[String], expected_head: &str) -> BoxFut<'_, Result<Option<Value>, String>>;
+    /// `checkpoints.discard()`
+    fn discard(&self) -> BoxFut<'_, Result<RestoreOutcome, String>>;
+    /// `checkpoints.ignoredChangedSince(sha)`
+    fn ignored_changed_since(&self, sha: &str) -> BoxFut<'_, Result<Vec<String>, String>>;
+    /// `emit(session, { type: 'notice', text, at })`
+    fn notice(&self, text: &str);
+    /// `session.snapshot.checkpoints = [docs, ...]` + `emit(session, { type: 'docs_checkpoint', checkpoint })`
+    fn record_docs_checkpoint(&self, checkpoint: &Value) -> Result<(), String>;
+    /// `rememberGit(session, created)`의 기억 갱신(저장 예약 포함). 인자는 `LiveBoot::remember_git`과 같다
+    fn remember_git<'a>(&'a self, head: Option<&'a str>, branch: Option<&'a str>, created: Option<&'a str>) -> BoxFut<'a, ()>;
+    /// `reloadSessionProject`. 못 읽으면 옛 값을 두고 알림을 낸다(`false`)
+    fn reload_project(&self) -> BoxFut<'_, bool>;
+}
+
+/// 맞춘 결과(`GitRealignment`). 풀기는 쓰지 않는다
+enum Realignment {
+    Same,
+    Restored(RestoreOutcome),
+    Unrestorable(String),
+}
+
+impl Realignment {
+    fn aligned(&self) -> Aligned {
+        match self {
+            Realignment::Same => Aligned::Same,
+            Realignment::Restored(_) => Aligned::Restored,
+            Realignment::Unrestorable(_) => Aligned::Unrestorable,
+        }
+    }
+}
+
+/// 요구사항 문서의 이름을 넓게 맞춘다(**막는 쪽**). 알아볼 수 없는 이름·프로젝트 루트로 읽히는 이름도 맞는 것으로 본다(보관본으로만 남는 파일이 늘 뿐이다)
+fn may_be_requirements_file(file: &str) -> bool {
+    let Some(target) = canonical_project_path(REQUIREMENTS_FILE, true, true) else { return true };
+    match canonical_project_path(file, true, true) {
+        None => true,
+        Some(key) => key.is_empty() || key == target,
+    }
+}
+
+/// `realignGit(session, remembered, { allowUnwind: false })`
+async fn realign_git(fx: &dyn RevertEffects, remembered: &GitMemory) -> Result<Realignment, String> {
+    let state = fx.head_state().await?;
+    let facts = RealignFacts {
+        remembered_head: &remembered.last_checkpoint,
+        remembered_branch: &remembered.branch,
+        head: &state.head,
+        branch: state.branch.as_deref(),
+        ancestor: None,
+        allow_unwind: false,
+    };
+    let realign = match decide_realign(&facts) {
+        RealignStep::Done(realign) => realign,
+        // 같은 브랜치에서 HEAD만 다르다. 풀지 않으므로 조상이든 아니든 되돌린다(어떤 까닭인지는 되돌리기가 쓰지 않는다)
+        RealignStep::NeedAncestor => Realign::Restore(jangseung_session::git_realign::Reason::Rewound),
+    };
+    match realign {
+        Realign::Same => Ok(Realignment::Same),
+        Realign::Restore(_) => {
+            let restored = match fx.restore_remembered_head(remembered).await {
+                Ok(restored) => restored,
+                Err(error) => return Ok(Realignment::Unrestorable(error)),
+            };
+            // 끝 상태를 다시 읽어 기억과 같을 때만 받아들인다(N14). 읽지 못해도 같지 않은 것이다
+            let read = fx.head_state().await.ok();
+            let after = after_action(&remembered.last_checkpoint, &remembered.branch, read.as_ref().map(|state| (state.head.as_str(), state.branch.as_deref())));
+            if after == jangseung_session::git_realign::After::Aligned {
+                Ok(Realignment::Restored(restored))
+            } else {
+                Ok(Realignment::Unrestorable("되돌린 뒤에도 HEAD·브랜치가 jangseung이 기억한 것과 다릅니다".to_owned()))
+            }
+        }
+        // 풀기는 `allow_unwind:false`에서 나오지 않는다. 알아보지 못한 결정은 되돌리지 못한 것이다
+        Realign::Unwind => Ok(Realignment::Unrestorable("맞추기의 결정을 알아보지 못해 되돌리지 못했습니다".to_owned())),
+    }
+}
+
+/// `discardWorkingCopy`: 문서를 먼저 지키고(조건부) 남은 변경은 `discard`가 보관본을 남기고 버린다. 문서 체크포인트와 알림(버린 뒤에 낼 것)을 함께 돌려준다
+async fn discard_working_copy(fx: &dyn RevertEffects, memory: Option<&GitMemory>, protect_docs: bool) -> Result<(Option<Value>, RestoreOutcome, Vec<&'static str>), String> {
+    let mut notices: Vec<&'static str> = Vec::new();
+    let mut docs_checkpoint: Option<Value> = None;
+    if protect_docs {
+        let mut docs: Vec<String> = fx.pending_files().await?.into_iter().filter(|file| is_doc_checkpoint_path(file)).collect();
+        let before = docs.len();
+        docs.retain(|file| !may_be_requirements_file(file));
+        if docs.len() != before {
+            notices.push(REQUIREMENTS_KEPT_NOTICE);
+        }
+        if !docs.is_empty() {
+            match memory {
+                Some(memory) => docs_checkpoint = fx.commit_docs(&docs, &memory.last_checkpoint).await?,
+                None => notices.push(DOCS_KEPT_NO_MEMORY_NOTICE),
+            }
+        }
+    }
+    let discarded = fx.discard().await?;
+    Ok((docs_checkpoint, discarded, notices))
+}
+
+/// `revertRunDetailed`의 Git 쪽(순서는 모듈 머리 주석)
+pub async fn revert_run(fx: &dyn RevertEffects, options: &RevertOptions) -> Result<Reverted, String> {
+    // 이 엔진은 이 컴퓨터 방식만 연다(`check_eligibility`가 컨테이너 방식을 거절한다): Git은 믿을 수 없는 쪽이다(`untrustedGit()`)
+    const UNTRUSTED_GIT: bool = true;
+    // 무시된 파일 알림의 기준이자 DB 복원 기준점: 문서를 지키기 전의 마지막 체크포인트(코어, ADR-018·ADR-131)
+    let first_checkpoint = fx.last_checkpoint_sha()?;
+    let restore_point = db_restore_base(&first_checkpoint, None).to_owned();
+
+    let memory = fx.git_memory();
+    let realigned = match (&memory, revert_needs_realign(UNTRUSTED_GIT, memory.is_some())) {
+        (Some(memory), true) => realign_git(fx, memory).await?,
+        _ => Realignment::Same,
+    };
+    let plan = plan_revert(&RevertFacts { aligned: realigned.aligned(), read_only: options.read_only });
+    let (docs_checkpoint, restored, notices) = match (plan, realigned) {
+        (RevertPlan::Fail, Realignment::Unrestorable(error)) => return Err(error),
+        (RevertPlan::Fail, _) => return Err("되돌리기의 순서를 알아보지 못해 되돌리지 못했습니다".to_owned()),
+        (RevertPlan::AlreadyRestored, Realignment::Restored(restored)) => (None, restored, Vec::new()),
+        (RevertPlan::AlreadyRestored, _) => return Err("되돌리기의 순서를 알아보지 못해 되돌리지 못했습니다".to_owned()),
+        (RevertPlan::Discard { protect_docs }, _) => discard_working_copy(fx, memory.as_ref(), protect_docs).await?,
+    };
+    let already_restored = matches!(plan, RevertPlan::AlreadyRestored);
+    for text in notices {
+        fx.notice(text);
+    }
+    // 알림일 뿐이다: 읽지 못하면 알리지 않는다
+    if let Ok(files) = fx.ignored_changed_since(&restore_point).await {
+        if !files.is_empty() {
+            let shown = files.iter().take(20).cloned().collect::<Vec<_>>().join(", ");
+            let more = if files.len() > 20 { format!(" 외 {}개", files.len() - 20) } else { String::new() };
+            fx.notice(&format!("{IGNORED_NOTICE}: {shown}{more}"));
+        }
+    }
+    let docs_sha = match &docs_checkpoint {
+        Some(checkpoint) => {
+            let sha = checkpoint.get("sha").and_then(Value::as_str).ok_or_else(|| "문서 체크포인트의 sha를 읽지 못했습니다".to_owned())?.to_owned();
+            fx.record_docs_checkpoint(checkpoint)?;
+            Some(sha)
+        }
+        None => None,
+    };
+    // 되돌리기가 남긴 HEAD를 다시 기억한다. 이 컴퓨터 방식에서는 만든 문서 체크포인트만 기억에 넣는다(끼어든 커밋이 들어가지 않게)
+    match remember_after_revert(docs_sha.is_some(), UNTRUSTED_GIT) {
+        RememberAfter::DocsCheckpoint => {
+            let state = fx.head_state().await.ok();
+            fx.remember_git(state.as_ref().map(|state| state.head.as_str()), state.as_ref().and_then(|state| state.branch.as_deref()), docs_sha.as_deref()).await;
+        }
+        RememberAfter::Reread => {
+            let state = fx.head_state().await.ok();
+            fx.remember_git(state.as_ref().map(|state| state.head.as_str()), state.as_ref().and_then(|state| state.branch.as_deref()), None).await;
+        }
+        RememberAfter::Keep => {}
+    }
+    // 버리는 사이에 커밋이 끼거나 브랜치가 바뀌었을 수 있다(N14). 끝 상태를 다시 읽어 기억과 다르면 기억한 체크포인트(문서 체크포인트를 남겼으면 그것)로 맞춘다
+    let mut again: Option<RestoreOutcome> = None;
+    if !already_restored {
+        if let Some(memory) = fx.git_memory().filter(|_| UNTRUSTED_GIT) {
+            match realign_git(fx, &memory).await? {
+                Realignment::Unrestorable(error) => return Err(error),
+                Realignment::Restored(outcome) => again = Some(outcome),
+                Realignment::Same => {}
+            }
+        }
+    }
+    let (files, patch, backup) = match again {
+        Some(again) => {
+            let mut seen: HashSet<String> = HashSet::new();
+            let mut merged: Vec<String> = restored.files.iter().chain(again.files.iter()).filter(|file| seen.insert((*file).clone())).cloned().collect();
+            merged.sort_by(|a, b| cmp_utf16(a, b));
+            (merged, format!("{}{}", restored.patch, again.patch), again.backup.or(restored.backup))
+        }
+        None => (restored.files, restored.patch, restored.backup),
+    };
+    let kept_docs: Vec<String> = docs_checkpoint
+        .as_ref()
+        .and_then(|checkpoint| checkpoint.get("files"))
+        .and_then(Value::as_array)
+        .map(|files| files.iter().filter_map(|file| file.as_str().map(str::to_owned)).collect())
+        .unwrap_or_default();
+    // DB 복원은 하지 않는다(켜기 거름이 `databases` 선언을 거절한다): 건드린 DB는 없다
+    let database_touched = false;
+    let next = revert_tail(files.is_empty(), database_touched, options.also_restart.is_empty(), options.host_only);
+    if next != RevertTail::Nothing && files.iter().any(|file| file == SPEC_FILE) {
+        // 되돌린 파일에 studio.yaml(생성 파일 포함)이 있으면 서비스를 다시 띄우기 전에 project를 다시 읽는다. 못 읽으면 효과가 알린다
+        fx.reload_project().await;
+    }
+    Ok(Reverted { files, patch, backup, kept_docs, database_touched, next })
+}
+
+// ───────────────────────── 엔진 연결 ─────────────────────────
+
+/// 진짜 세션의 되돌리기 효과. 작업 복사본(`boot.state_dir()`)의 Git을 a1의 훅 세트·합성 되돌리기로 연다
+pub struct EngineRevertEffects {
+    boot: Arc<LiveBoot>,
+    shared: Shared,
+    id: String,
+}
+
+/// `commitPaths`의 `tempIndexId`: 같은 프로세스 안에서 겹치지 않는 이름이다(인덱스 파일 이름에 프로세스 번호가 따로 붙는다)
+fn temp_index_id() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    format!("revert-{}", NEXT.fetch_add(1, Ordering::SeqCst))
+}
+
+/// `checkpoint_remote::run`의 답에서 값을 꺼낸다. 실패는 Node가 던지던 오류의 글로 바꾼다
+fn answer_value(op: &str, answer: &str) -> Result<Value, String> {
+    let parsed: Value = serde_json::from_str(answer).map_err(|_| format!("{op}의 답을 해석하지 못했습니다"))?;
+    if parsed.get("ok").and_then(Value::as_bool) == Some(true) {
+        return parsed.get("value").cloned().ok_or_else(|| format!("{op}의 답에 값이 없습니다"));
+    }
+    let message = parsed.get("message").and_then(Value::as_str);
+    Err(match parsed.get("kind").and_then(Value::as_str) {
+        Some("head_moved") => format!(
+            "HEAD가 기억한 곳({})에서 움직였습니다({}). 체크포인트를 남기지 않았습니다",
+            parsed.get("expected").and_then(Value::as_str).unwrap_or("?"),
+            parsed.get("actual").and_then(Value::as_str).unwrap_or("?")
+        ),
+        Some("hook") => format!("{op}의 훅이 답하지 못했습니다"),
+        Some("conflict") => format!("{op}에서 충돌이 났습니다"),
+        Some("staged_mismatch") => format!("{op}에서 스테이징된 변경이 기대와 다릅니다"),
+        _ => message.map_or_else(|| format!("{op}를 하지 못했습니다"), str::to_owned),
+    })
+}
+
+fn outcome_of(value: &Value) -> Result<RestoreOutcome, String> {
+    let files = value
+        .get("files")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "되돌린 파일 목록을 읽지 못했습니다".to_owned())?
+        .iter()
+        .map(|file| file.as_str().map(str::to_owned).ok_or_else(|| "되돌린 파일 이름을 읽지 못했습니다".to_owned()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let patch = value.get("patch").and_then(Value::as_str).ok_or_else(|| "되돌린 변경의 패치를 읽지 못했습니다".to_owned())?.to_owned();
+    let backup = value.get("backup").filter(|backup| !backup.is_null()).cloned();
+    Ok(RestoreOutcome { files, patch, backup })
+}
+
+impl EngineRevertEffects {
+    pub fn new(boot: Arc<LiveBoot>, shared: Shared, id: &str) -> Self {
+        EngineRevertEffects { boot, shared, id: id.to_owned() }
+    }
+
+    /// 체크포인트 저장소(`session.checkpoints`): 작업 복사본의 Git + a1의 훅 세트
+    fn repo(&self) -> Repo {
+        let mut repo = session_repo(self.boot.state_dir());
+        repo.hook = Some(self.boot.checkpoint_hook(None));
+        repo
+    }
+
+    /// `checkpoint_remote::run`의 입력 앞부분(저장소 정보)에 `extra`를 얹는다
+    async fn call(&self, op: &str, extra: Value) -> Result<Value, String> {
+        let repo = self.repo();
+        let mut input = json!({
+            "root": repo.root,
+            "gitBin": repo.git_bin,
+            "authorEmail": repo.author_email,
+            "authorName": repo.author_name,
+            "hasExcludedFiles": repo.has_excluded_files,
+        });
+        if let (Some(base), Some(more)) = (input.as_object_mut(), extra.as_object()) {
+            base.extend(more.clone());
+        }
+        answer_value(op, &run(op, &input.to_string(), repo.hook.clone()).await)
+    }
+}
+
+impl RevertEffects for EngineRevertEffects {
+    fn git_memory(&self) -> Option<GitMemory> {
+        self.boot.git_memory()
+    }
+
+    fn last_checkpoint_sha(&self) -> Result<String, String> {
+        let read = locked(&self.shared).get(&self.id).map(|entry| last_checkpoint_sha(entry.snapshot())).ok_or_else(|| "세션 스냅샷을 읽지 못했습니다".to_owned())??;
+        read.ok_or_else(|| "세션 스냅샷에 체크포인트가 없습니다".to_owned())
+    }
+
+    fn head_state(&self) -> BoxFut<'_, Result<HeadState, String>> {
+        Box::pin(async move {
+            let state = self.repo().head_state_value().await.map_err(|fail| format!("작업 복사본의 HEAD·브랜치를 읽지 못했습니다: {}", fail_text(&fail)))?;
+            let head = state.get("head").and_then(Value::as_str).ok_or_else(|| "작업 복사본의 HEAD를 읽지 못했습니다".to_owned())?.to_owned();
+            Ok(HeadState { head, branch: state.get("branch").and_then(Value::as_str).map(str::to_owned) })
+        })
+    }
+
+    fn restore_remembered_head(&self, remembered: &GitMemory) -> BoxFut<'_, Result<RestoreOutcome, String>> {
+        let remembered = Remembered { branch: remembered.branch.clone(), last_checkpoint: remembered.last_checkpoint.clone(), origin_url: remembered.origin_url.clone() };
+        Box::pin(async move {
+            let mut repo = self.repo();
+            let value = restore_remembered_head_with_sidecar(&mut repo, &remembered).await.map_err(|fail| fail_text(&fail))?;
+            outcome_of(&value)
+        })
+    }
+
+    fn pending_files(&self) -> BoxFut<'_, Result<Vec<String>, String>> {
+        Box::pin(async move {
+            let mut repo = self.repo();
+            pending_files(&mut repo).await.map_err(|fail| fail_text(&fail))
+        })
+    }
+
+    fn commit_docs(&self, paths: &[String], expected_head: &str) -> BoxFut<'_, Result<Option<Value>, String>> {
+        let (paths, expected_head) = (paths.to_vec(), expected_head.to_owned());
+        Box::pin(async move {
+            // 이 엔진의 세션은 시크릿을 쥐지 않는다(켜기 거름이 시크릿 선언을 거절한다): 시크릿 검사를 켜지 않는다. 쥔 세션이면 훅 세트가 답하지 않아 커밋이 실패한다
+            let value = self
+                .call(
+                    "commitPaths",
+                    json!({
+                        "paths": paths,
+                        "message": "지키기: 되돌리기 전에 문서를 체크포인트로 남긴다",
+                        "trailers": [format_verify_trailer("docs")],
+                        "expectedHead": expected_head,
+                        "hasFindSecrets": false,
+                        "tempIndexId": temp_index_id(),
+                    }),
+                )
+                .await?;
+            Ok((!value.is_null()).then_some(value))
+        })
+    }
+
+    fn discard(&self) -> BoxFut<'_, Result<RestoreOutcome, String>> {
+        Box::pin(async move { outcome_of(&self.call("discard", json!({})).await?) })
+    }
+
+    fn ignored_changed_since(&self, sha: &str) -> BoxFut<'_, Result<Vec<String>, String>> {
+        let sha = sha.to_owned();
+        Box::pin(async move {
+            let value = self.call("ignoredChangedSince", json!({ "sha": sha })).await?;
+            let files = value.as_array().ok_or_else(|| "무시된 파일 목록의 꼴이 올바르지 않습니다".to_owned())?;
+            files.iter().map(|file| file.as_str().map(str::to_owned).ok_or_else(|| "무시된 파일 이름을 읽지 못했습니다".to_owned())).collect()
+        })
+    }
+
+    fn notice(&self, text: &str) {
+        if let Err(reason) = emit_notice(&self.shared, &self.id, text) {
+            eprintln!("[b-studio] 세션 {}의 알림을 기록하지 못했습니다: {reason}", self.id);
+        }
+    }
+
+    fn record_docs_checkpoint(&self, checkpoint: &Value) -> Result<(), String> {
+        let value = parse_encoded(&checkpoint.to_string()).map_err(|_| "문서 체크포인트를 읽지 못했습니다".to_owned())?;
+        let at = iso_now();
+        {
+            let mut table = locked(&self.shared);
+            let entry = table.entry_mut(&self.id).ok_or_else(|| "세션이 표에 없습니다".to_owned())?;
+            let JsValue::Obj(snapshot) = entry.snapshot_mut() else { return Err("세션 스냅샷을 읽지 못했습니다".to_owned()) };
+            let mut list = vec![value.clone()];
+            match snapshot.get("checkpoints") {
+                Some(JsValue::Arr(old)) => list.extend(old.iter().cloned()),
+                _ => return Err("세션 스냅샷의 checkpoints를 읽지 못했습니다".to_owned()),
+            }
+            snapshot.set("checkpoints", JsValue::Arr(list));
+            let event = object(vec![("type", Some(JsValue::str("docs_checkpoint"))), ("checkpoint", Some(value))]);
+            entry.emit_event(&event, at)?;
+        }
+        // 스냅샷이 바뀌었다: 저장을 예약한다(`emit`이 하던 일)
+        drop(schedule_persist(&self.boot, &self.shared, &self.id));
+        Ok(())
+    }
+
+    fn remember_git<'a>(&'a self, head: Option<&'a str>, branch: Option<&'a str>, created: Option<&'a str>) -> BoxFut<'a, ()> {
+        Box::pin(async move {
+            let done = self.boot.remember_git(&self.shared, &self.id, head, branch, created);
+            if let Some(persist) = done.persist {
+                if let Err(reason) = persist.await {
+                    eprintln!("[b-studio] 세션 {}의 저장 작업이 끝나지 못했습니다: {reason}", self.id);
+                }
+            }
+        })
+    }
+
+    fn reload_project(&self) -> BoxFut<'_, bool> {
+        Box::pin(async move { self.boot.reload_project(&self.shared, &self.id).await })
+    }
+}
+
+#[cfg(test)]
+#[path = "close_revert_tests.rs"]
+mod tests;

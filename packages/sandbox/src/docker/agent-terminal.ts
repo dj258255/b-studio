@@ -882,7 +882,7 @@ class HeldEmitter extends EventEmitter {
 }
 
 /**
- * 기본 `SpawnTerminal`: Rust 양방향 세션(`bstudio-io`의 `exec_stream`, ADR-193 2c-4b)을 옛 `ChildProcess`의 모양으로 감싼다.
+ * 기본 `SpawnTerminal`: Rust 양방향 세션(`jangseung-io`의 `exec_stream`, ADR-193 2c-4b)을 옛 `ChildProcess`의 모양으로 감싼다.
  * `openAgentTerminal`은 stdin.write/end/writable, stdout·stderr의 'data', 'close', kill만 쓴다 — 그 부분만 흉내 낸다.
  * Rust는 stdout·stderr를 한 흐름으로 순서대로 주므로 stderr 이미터는 쓰이지 않는다(stdout 이미터가 둘을 합쳐 준다).
  */

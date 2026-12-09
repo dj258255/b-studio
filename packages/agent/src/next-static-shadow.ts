@@ -25,7 +25,7 @@ import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
  * 한계: 폴더 구조에 드러나지 않는 가로채기(미들웨어 rewrite, `next.config`의 redirects·rewrites)는 알 수 없다.
  * 폴더를 읽지 못하거나 살펴볼 폴더가 상한을 넘어도 `StaticShadowUnknownError`를 던진다 — 호출자는 값을 받지 않는 쪽으로 처리한다.
  *
- * 판정(이름 접기·그룹 구분·page 경로 읽기·내려갈 폴더 결정·겹침·"모름")은 Rust(crates/bstudio-guard/src/static_shadow.rs, ADR-191 3단계)가 하고,
+ * 판정(이름 접기·그룹 구분·page 경로 읽기·내려갈 폴더 결정·겹침·"모름")은 Rust(crates/jangseung-guard/src/static_shadow.rs, ADR-191 3단계)가 하고,
  * 이 파일은 폴더 읽기(`readdir`·`lstat`)만 한다. Rust가 다음에 읽을 것 하나를 돌려주면 읽어서 넘기는 것을 끝날 때까지 되풀이한다.
  */
 

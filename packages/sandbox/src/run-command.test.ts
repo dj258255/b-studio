@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCommand } from './stream-exec';
 
-// TS → napi → Rust(bstudio-io) 경로 전체를 호스트 sh로 확인한다(ADR-193, 2c-2, #1043).
+// TS → napi → Rust(jangseung-io) 경로 전체를 호스트 sh로 확인한다(ADR-193, 2c-2, #1043).
 // #docker가 이 함수를 쓴다. 코어 로직(256MB 상한·버퍼링)의 경계는 cargo 단위 테스트가 본다.
 // 여기서는 #docker의 계약(던지지 않음, 취소 시 부분 결과)을 경계에서 본다.
 describe('runCommand (Rust 경계, #docker 계약)', () => {

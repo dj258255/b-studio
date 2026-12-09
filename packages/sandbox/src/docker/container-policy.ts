@@ -43,7 +43,7 @@ export interface InspectedContainerPolicy {
   Mounts?: Array<{ Type?: string; Source?: string }> | null;
 }
 
-/** 판정은 Rust(crates/bstudio-guard/src/container_policy.rs)가 한다. 모양을 모르는 값은 걸린 것으로 센다(거부 목록) */
+/** 판정은 Rust(crates/jangseung-guard/src/container_policy.rs)가 한다. 모양을 모르는 값은 걸린 것으로 센다(거부 목록) */
 export function findPolicyViolations(
   container: InspectedContainerPolicy,
   { projectName, sandboxNetwork, egressNetwork, edgeService }: { projectName: string; sandboxNetwork: string; egressNetwork: string; edgeService: string },

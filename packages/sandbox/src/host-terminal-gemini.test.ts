@@ -276,7 +276,7 @@ describe('Gemini 감시: 훅이 붙지 않은 gemini를 잡는다(진짜 argv·�
   });
 
   it('Rust 감시가 보는 환경 변수 이름 목록은 TS의 지우는 목록과 같다(두 곳이 어긋나면 한쪽만 닫힌다)', async () => {
-    const source = await readFile(path.join(__dirname, '../../../crates/bstudio-session/src/terminal/watch.rs'), 'utf8');
+    const source = await readFile(path.join(__dirname, '../../../crates/jangseung-session/src/terminal/watch.rs'), 'utf8');
     const body = /const GEMINI_SETTINGS_ENVS: \[&str; \d+\] = \[([^\]]*)\];/u.exec(source)?.[1] ?? '';
     const names = [...body.matchAll(/"([A-Z0-9_]+)"/gu)].map((match) => match[1]);
     expect(names.sort()).toEqual([...GEMINI_UNSET_ENVS].sort());

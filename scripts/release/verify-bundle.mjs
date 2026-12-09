@@ -1,7 +1,7 @@
 // 만든 설치본 묶음을 풀어 실제로 도는지 확인한다(릴리스 워크플로와 로컬에서 같이 쓴다, 추적 #1689).
 //   1. `.sha256` 파일이 묶음과 맞는지
 //   2. 푼 묶음의 `jangseung/bin/jangseung --version`이 기대 버전 한 줄인지(pnpm·cargo·사용자 Node 없는 PATH에서)
-//   3. 앞단(bstudio-server) + 서버를 직접 띄워 `/api/health`가 200인지(Docker 없이)
+//   3. 앞단(jangseung-server) + 서버를 직접 띄워 `/api/health`가 200인지(Docker 없이)
 // 쓰는 법: node scripts/release/verify-bundle.mjs --archive <묶음.tar.gz> --version <버전>
 // 외부 명령은 모두 인자 배열로 부른다. 푼 폴더·홈·실행 폴더는 mkdtemp로 만든 고유 폴더이고 끝나면 지운다.
 import { spawn, spawnSync } from 'node:child_process';
@@ -35,7 +35,7 @@ export function serverCommand({ bundle, port, runDir }) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`포트가 맞지 않습니다: ${port}`);
   const app = path.join(bundle, 'app');
   return {
-    command: path.join(app, 'target', 'release', 'bstudio-server'),
+    command: path.join(app, 'target', 'release', 'jangseung-server'),
     args: [
       '--hostname', '127.0.0.1', '--port', String(port), '--run-dir', runDir, '--',
       path.join(bundle, 'node', 'bin', 'node'),

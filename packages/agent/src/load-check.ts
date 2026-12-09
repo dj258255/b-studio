@@ -3,7 +3,7 @@ import type { LoadRequest, LoadResult } from '@jangseung/sandbox';
 import type { LoadExpect, WorkflowLoadCheck } from '@jangseung/spec';
 
 /**
- * 부하 확인의 통과 판정은 Rust(crates/bstudio-guard/src/load_check.rs, ADR-191 3단계 3e)가 한다. 여기는 값을 JSON으로 건네고 받는 껍데기다.
+ * 부하 확인의 통과 판정은 Rust(crates/jangseung-guard/src/load_check.rs, ADR-191 3단계 3e)가 한다. 여기는 값을 JSON으로 건네고 받는 껍데기다.
  * 판정을 못 하거나(모양이 어긋난 결과) 던지면 그 확인은 실패다 — 통과로 세지 않는다
  */
 
