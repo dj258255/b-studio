@@ -453,15 +453,29 @@ mod tests {
         assert!(env.iter().any(|(k, v)| k == "CARGO_PKG_NAME" && *v == expected), "{} 개 중에 없다", env.len());
     }
 
+    /// 아래 시험의 자식: 환경 변수가 있을 때만 5초 잔다(그냥 `--ignored`로 돌리면 바로 끝난다)
+    #[test]
+    #[ignore = "reads_the_environment_of_a_child_we_started가 자식으로 띄운다"]
+    fn env_child_sleeper() {
+        if std::env::var_os("JANGSEUNG_PROCENV_TEST").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+    }
+
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn reads_the_environment_of_a_child_we_started() {
-        // /bin/sleep은 macOS에서 SIP가 환경을 가린다. 복사한 실행 파일은 가려지지 않는다
-        let dir = std::env::temp_dir().join(format!("bstudio-procenv-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let exe = dir.join("sleepcopy");
-        std::fs::copy("/bin/sleep", &exe).unwrap();
-        let mut child = std::process::Command::new(&exe).arg("5").env_clear().env("JANGSEUNG_PROCENV_TEST", "a b=c").spawn().unwrap();
+        // 자식은 이 시험 실행 파일 자신이다. /bin/sleep은 macOS에서 SIP가 환경을 가리고, 복사한 것도 2026-12-10에 Darwin 25.3에서 재 보니
+        // 플랫폼 실행 파일로 남아 KERN_PROCARGS2를 읽지 못한다(ps -E에도 안 보인다, #1752). 직접 빌드한 실행 파일은 읽힌다
+        let exe = std::env::current_exe().unwrap();
+        let mut child = std::process::Command::new(&exe)
+            .args(["--exact", "process_argv::tests::env_child_sleeper", "--ignored", "--test-threads=1", "-q"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .env_clear()
+            .env("JANGSEUNG_PROCENV_TEST", "a b=c")
+            .spawn()
+            .unwrap();
         let pid = i64::from(child.id());
         // exec 직후에는 아직 부모의 환경일 수 있어 잠깐 기다린다
         let mut found = false;
@@ -476,7 +490,6 @@ mod tests {
         }
         let _ = child.kill();
         let _ = child.wait();
-        let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: geteuid는 실패하지 않는다.
         if unsafe { libc::geteuid() } != 0 {
             assert!(found);
