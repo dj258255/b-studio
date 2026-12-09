@@ -512,11 +512,11 @@ async fn reviewDeclared는_견줄_수_없는_선언도_실패로_알리고_가�
 // ── 닫는 규칙 ────────────────────────────────────────────────────────────
 
 #[tokio::test]
-async fn 바뀐_파일이_있는_턴은_filesToVerify까지_답하고_c_1c_콜백에서_모름으로_닫힌다() {
+async fn 바뀐_파일이_있는_턴은_filesToVerify까지_답하고_효과를_꽂지_않으면_모름으로_닫힌다() {
     let w = world(Setup::default()).await;
     track(&w, &["a.txt"]);
     match w.host.check().await {
-        Err(GateRunError::Hook(message)) => assert!(message.contains("strayProcesses"), "{message}"),
+        Err(GateRunError::Hook(message)) => assert!(message.contains("프로세스 찾기") && message.contains("이어져 있지 않습니다"), "{message}"),
         other => panic!("{other:?}"),
     }
     assert_eq!(w.gate.last_outcome(), None);

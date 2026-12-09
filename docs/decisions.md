@@ -17173,3 +17173,43 @@ c-1a는 `reviewDeclared`·`requirementRecords`를 효과 trait에 맡겼고 `rev
 ### 남은 한계·돌리지 않은 검증
 - 진짜 docker·모델로 돌리지 않았다. 실험 경로는 확인하지 않았다. `declarationBaseline` 카드 맥락은 열지 않았다.
 - 시험 변경 읽기(`test_changes`)는 효과로 받는다. 진짜 저장소에서 읽는 구현은 연결 조각(H6d·H6e)에서 둔다.
+
+## ADR-312 Rust 엔진이 턴 끝 게이트의 서비스 확인 콜백(strayProcesses·verifyBegin·처리기 세트)에 답하되 docker가 필요한 일은 효과로 받고 끝까지 확인하지 못한 것은 통과가 아니라 실패나 모름으로 닫으며 계약 선언이 있는 서비스는 닫는다
+
+상태: 채택([H6c-1 조사](https://github.com/dj258255/b-studio/issues/1300)의 셋째 조각 H6c-1c, 이슈 #1727, 추적 #1722). **어디에도 잇지 않았다**(시험이 부른다. 라우트·Node 쪽은 그대로다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-310(호스트 뼈대), ADR-311(판정 읽기), ADR-299(Dockerfile을 고쳐 쓰지 않음·막힌 접속 진단), 트러블슈팅 601~603, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
+
+### 맥락
+c-1b 뒤에도 바뀐 파일이 있는 턴은 `strayProcesses`에서 fatal로 닫혔다. 이 조각은 남은 콜백(`strayProcesses`·`verifyBegin`과 `verifyBegin`이 만드는 처리기 세트 `loadProject`·`servicesForFiles`·`syncSystemPackages`·`sync`·`restart`·`stats`·`logs`·`egressDenials`·`sleep`·`findSecrets`)에 호스트(`gate_host/verify.rs`)가 답하게 해, 선언 검사가 없는 프로젝트의 턴이 끝까지 돈다. 통과를 정하는 코드(`gate_check`·`verify_io`·`verify_judge`)는 고치지 않는다.
+
+### 결정
+1. **docker·프로세스가 필요한 일은 효과로 받는다.** `GateEffects`에 `stray_processes`·`sync`·`restart`·`stats`·`logs`·`find_secrets`를 더했다. 기본 구현은 모두 "이어져 있지 않음(missing)" 오류이고, 이 오류는 모델에게 돌려보낼 실패가 아니라 호스트를 잘못 이은 것이므로 `check()`를 닫는다. 진짜 docker 구현은 연결 조각의 몫이다.
+2. **끝까지 확인하지 못한 것은 통과가 아니다.** `sync`·`restart`·`stats`·`logs`의 효과 오류·취소는 `ok:false` 값이고 순서 기계가 실패나 취소로 처리한다. `sync`가 돌려준 시간이 0 이상의 유한한 수가 아니면 fatal이다. `findSecrets`의 효과가 답하지 못하면 빈 답("시크릿 없음")이 아니라 fatal이다.
+3. **`strayProcesses`는 `unsupported`로 답하지 않는다**(TS는 샌드박스에 그 기능이 없으면 `unsupported`로 통과시킨다). 효과가 실패하면 TS처럼 managed 전부를 다시 띄우게 한다. 묻지 않은 서비스의 보고·같은 서비스의 두 보고·수가 아닌 pid는 fatal이다. 꺼 둔 서비스(`offServices`)는 묻지 않는다.
+4. **계약 선언이 있는 서비스는 닫는다.** 이 엔진은 계약을 비교하지 않으므로 `verifyBegin`이 계약을 선언한 서비스를 만나면 확인을 빼고 통과시키지 않고 fatal이다. `composeInfo`·`ensureInfra`·`contract`·`declaredExec`도 fatal이다.
+5. **같은 값을 읽는다.** 프로젝트는 `verifyBegin`을 부를 때의 게이트 상태에서 읽고(`reviewDeclared`가 갈아 끼운 값), `cwd`는 `filesToVerify`·`reviewChecks`와 같은 호스트 옵션 하나다. 파일 목록은 `verifyBegin`이 받은 것을 처리기 세트가 쥐고 요청의 `files`는 읽지 않는다. `loadProject`가 다시 읽은 선언은 그 세트 안에서만 쓰고 게이트 상태는 건드리지 않는다. 플랫폼 실패 재시도의 둘째 `verifyBegin`은 세트를 새로 만든다.
+6. **세 신호는 효과의 대기 자리에서도 먹힌다.** 효과를 시작하기 전에 신호가 섰으면 시작하지 않고, 기다리는 동안에도 신호와 겨루며, 신호가 이기면 효과 Future를 버린다.
+7. **가림은 자르기 전에 한다.** 효과가 돌려준 글(오류·로그·명령 줄·시크릿 이름)은 `redact`를 거친다. 로그는 가린 뒤 끝의 60줄로 자른다. 시크릿 찾기는 원문에서 한다.
+8. **`syncSystemPackages`는 막는 쪽이다.** 생성 Dockerfile이 지금 선언과 이미 같을 때만 통과하고 고쳐 쓰지 않는다(ADR-299). 다르거나 읽지 못하면 fatal이다. 생성 Dockerfile이 없으면 건드리지 않는다.
+9. **막힌 접속 진단(`egressDenials`)은 빈 목록이다.** 판정(`ok`·`platformFailure`)에 닿지 않는다(ADR-299).
+
+### Node와 다른 점
+1. 샌드박스에 떠도는 프로세스 찾기가 없으면 Node는 `unsupported`로 넘어가고 이 엔진은 닫는다.
+2. 계약 선언이 있는 서비스·`composeInfo`·`ensureInfra`·`contract`·`declaredExec`는 Node가 확인하고 이 엔진은 닫는다.
+3. Dockerfile의 `systemPackages`가 선언과 다르면 Node는 고쳐 쓰고 다시 띄우며 이 엔진은 닫는다.
+4. 시크릿 찾기 효과가 답하지 못하면 이 엔진은 닫는다.
+모두 닫는 쪽으로만 다르다.
+
+### 연결 조각이 지킬 것
+- 효과 `stray_processes`는 물은 서비스마다 보고하거나 실패해야 한다. 보고에서 빠진 서비스는 TS와 같이 "남은 프로세스 없음"으로 읽힌다.
+- `GateHostOptions.cwd`와 체크포인트 쪽 `process_cwd`에 같은 값을 주고, `redact`에 엔진의 가림 함수를 준다(ADR-311).
+
+### 검증
+- 고치기 전: 콜백을 골격(모두 fatal)으로 둔 기준선에서 새 단위 시험 33개 실패, 1개 통과.
+- 단위 시험 `gate_host::verify_tests`를 더해 `gate_` 177개, `gate_state_edges` 5개, `gate_state_vectors` 1개 통과.
+- 차등 시험은 진짜 TS `VerificationGate.check()`의 콜백 대본 116사례(e2e 37·probe 79)다. 서비스 하나·둘 통과, 재시작 실패, 일부 서비스만 실패, OOM, 동기화 실패, 플랫폼 실패 소진, 남은 프로세스, 시크릿 유출, 가벼운 검증, 선언 갈아 끼움을 담는다. 선언한 검사가 있는 사례는 Rust가 `declaredBegin`에서 닫는 것까지 TS와 같은 요청 열임을 본다.
+- 변이 33개를 파일 복사본으로 되돌리며 확인했다. 32개는 처음부터 잡혔고, 살아남은 하나(허용 표시를 늘 거짓으로)는 사례를 더해 잡힌다(트러블슈팅 603). 벡터는 앞 9개(취소·기본 효과·입력 거부)를 잡지 못하고 단위 시험이 잡는다(트러블슈팅 601).
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker·모델로 돌리지 않았다. 실험 경로는 확인하지 않았다.
+- 선언한 검사(`declaredBegin`이 비어 있지 않음)는 계속 `Err`이다(c-2·c-3).

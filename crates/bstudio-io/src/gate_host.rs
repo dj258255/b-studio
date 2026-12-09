@@ -24,6 +24,10 @@ mod reads;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
 mod reads_tests;
+mod verify;
+#[cfg(all(test, unix))]
+#[allow(non_snake_case)]
+mod verify_tests;
 
 use bstudio_guard::checkpoint_git::encode_reserved;
 use bstudio_guard::js::well_formed_from_encoded;
@@ -97,6 +101,47 @@ impl Default for GateHostOptions {
 
 pub type EffectFuture<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
+/// 샌드박스(docker) 효과의 실패. `platform`은 b-studio 쪽(샌드박스·도커) 문제라는 표지(TS `SandboxError.platform`)다.
+/// `missing`은 이 효과를 꽂지 않았다는 뜻이다: 샌드박스가 실패한 것이 아니라 호스트를 잘못 이은 것이므로 모델에게 고치라고 돌려보내지 않고 `check()`를 `Err`로 닫는다
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SandboxFailure {
+    pub message: String,
+    pub platform: bool,
+    pub missing: bool,
+}
+
+impl SandboxFailure {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self { message: message.into(), platform: false, missing: false }
+    }
+
+    pub fn platform(message: impl Into<String>) -> Self {
+        Self { message: message.into(), platform: true, missing: false }
+    }
+
+    /// 효과를 꽂지 않았다(기본 구현이 낸다)
+    pub fn missing(what: &str) -> Self {
+        Self { message: format!("{what}을(를) 하는 곳이 이어져 있지 않습니다"), platform: false, missing: true }
+    }
+}
+
+pub type SandboxFuture<T> = Pin<Box<dyn Future<Output = Result<T, SandboxFailure>> + Send>>;
+
+/// 서비스 하나의 자원 사용(TS `sandbox.stats()`의 항목 가운데 게이트가 쓰는 것)
+#[derive(Debug, Clone, PartialEq)]
+pub struct ServiceUsage {
+    pub service: String,
+    pub oom_killed: bool,
+    pub memory_limit_bytes: Option<f64>,
+}
+
+/// 서비스 로그 한 번 읽은 결과. 읽다 실패해도 그때까지 모은 줄은 돌려준다(TS `logs` 처리기)
+#[derive(Debug, Clone, PartialEq)]
+pub struct ServiceLogs {
+    pub lines: Vec<String>,
+    pub failure: Option<SandboxFailure>,
+}
+
 /// 엔진이 꽂는 바깥 효과
 pub trait GateEffects: Send + Sync {
     /// 이벤트를 낸다(풀어 쓴 글). `Err`는 첫 오류가 되어 `check()`를 닫는다
@@ -109,6 +154,42 @@ pub trait GateEffects: Send + Sync {
     /// 읽지 못하면 `Err`이고 호스트는 빈 목록이 아니라 "끝까지 읽지 못함"으로 닫는다. 기본 구현은 읽는 곳이 없다는 `Err`다(TS는 읽는 곳이 없으면 검사를 건너뛴다. 여기서는 건너뛰지 않는다)
     fn test_changes(&self) -> EffectFuture<Vec<Change>> {
         Box::pin(async { Err("시험 변경을 읽는 곳이 없습니다".to_owned()) })
+    }
+
+    // ── 서비스 확인(H6c-1c) ──
+    // 아래는 docker·프로세스가 필요한 일이다. 기본 구현은 모두 "이어져 있지 않음"(`missing`)이고 호스트는 그것을 통과나 모델에게 돌려보낼 실패가 아니라 `check()`의 `Err`로 닫는다.
+    // 호스트는 부르기 전에 세 신호를 보고(이미 섰으면 시작하지 않는다) 기다리는 동안에도 세 신호와 겨룬다. 시간 상한은 효과 안에서 건다(넘기면 `Err`). 어느 쪽이든 통과가 아니다.
+    // 효과가 돌려주는 글(오류·로그·명령 줄)은 호스트가 `redact`를 거쳐 내보낸다.
+
+    /// 서비스 안에서 b-studio가 모르는 프로세스를 찾는다(TS `sandbox.strayProcesses`). `services`는 꺼 두지 않은 managed 서비스다. 멈춘 서비스는 건너뛰고 상태를 읽지 못하면 `Err`다(모르는 것을 "멈춤"으로 읽지 않는다)
+    fn stray_processes(&self, _services: Vec<String>) -> SandboxFuture<Vec<crate::readiness_io::StrayReport>> {
+        Box::pin(async { Err(SandboxFailure::missing("서비스 안의 모르는 프로세스 찾기")) })
+    }
+
+    /// 바뀐 파일이 컨테이너에 보일 때까지 기다린다(TS `sandbox.sync`). 돌려주는 값은 걸린 시간(ms)이다
+    fn sync(&self, _files: Vec<String>) -> SandboxFuture<f64> {
+        Box::pin(async { Err(SandboxFailure::missing("바뀐 파일의 컨테이너 반영 확인")) })
+    }
+
+    /// 서비스를 다시 띄우고 준비될 때까지 기다린다(TS `sandbox.restart`). 준비되지 않으면 `Err`다. 서비스 상태 이벤트·기준선 기록은 효과의 몫이다
+    fn restart(&self, _service: String) -> SandboxFuture<()> {
+        Box::pin(async { Err(SandboxFailure::missing("서비스 다시 띄우기와 준비 확인")) })
+    }
+
+    /// 서비스 자원 사용(TS `sandbox.stats`)
+    fn stats(&self) -> SandboxFuture<Vec<ServiceUsage>> {
+        Box::pin(async { Err(SandboxFailure::missing("서비스 자원 사용 읽기")) })
+    }
+
+    /// 서비스의 마지막 로그 60줄(TS `sandbox.logs({ tail: 60 })`)
+    fn logs(&self, _service: String) -> Pin<Box<dyn Future<Output = ServiceLogs> + Send>> {
+        Box::pin(async { ServiceLogs { lines: Vec::new(), failure: Some(SandboxFailure::missing("서비스 로그 읽기")) } })
+    }
+
+    /// 바뀐 파일의 내용에 세션이 쥔 시크릿 값이 들어 있는지(TS `sandbox.findSecrets`). 찾은 시크릿의 이름을 돌려준다. 시크릿을 쥐지 않는 세션이면 빈 목록을 돌려준다.
+    /// **기본 구현은 `Err`다**: 시크릿을 쥔 세션인지 모르면 "없음"으로 답하지 않는다(빈 답은 여는 쪽이다). 같은 규칙: `checkpoint_hooks`의 `findSecrets`
+    fn find_secrets(&self, _content: &str) -> Result<Vec<String>, SandboxFailure> {
+        Err(SandboxFailure::missing("바뀐 파일의 시크릿 값 찾기"))
     }
 }
 
@@ -141,6 +222,8 @@ pub struct GateHost {
 pub struct HookRun {
     core: Arc<Core>,
     thrown: Mutex<Option<GateRunError>>,
+    /// 이번 `verifyBegin`이 만든 서비스 확인 처리기 세트(TS `verifyHandlers`). `check()`마다·`verifyBegin`마다 새로 만든다
+    verify: Mutex<Option<Arc<verify::VerifySet>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -422,11 +505,11 @@ impl Core {
             "reviewChecks" => self.review_checks().await,
             "missingStages" => self.missing_stages(request),
             "filesToVerify" => self.files_to_verify(),
-            // 나머지는 모두 모름이다: 통과로 열지 않는다(c-1c·c-2·c-3의 op와 모르는 이름)
-            other => {
-                let _ = run;
-                Err(hook_error(format!("이 엔진이 아직 구현하지 않은 게이트 콜백입니다: {other}")))
-            }
+            "strayProcesses" => self.stray_processes().await,
+            "verifyBegin" => self.verify_begin(run, request),
+            "loadProject" | "servicesForFiles" | "syncSystemPackages" | "sync" | "restart" | "stats" | "logs" | "egressDenials" | "sleep" | "findSecrets" => self.verify_op(run, op, request).await,
+            // 나머지는 모두 모름이다: 통과로 열지 않는다(c-2·c-3의 op, 부르지 않는 `composeInfo`·`ensureInfra`·`contract`, 모르는 이름)
+            other => Err(hook_error(format!("이 엔진이 아직 구현하지 않은 게이트 콜백입니다: {other}"))),
         }
     }
 }
@@ -505,7 +588,7 @@ impl GateHost {
 
     #[doc(hidden)]
     pub fn hook_run(&self) -> Arc<HookRun> {
-        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None) })
+        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None) })
     }
 
     /// 모델이 턴을 끝낼 때마다 부른다. **입구에서 앞 결과를 먼저 비우고**, `Ok`로 끝날 때만 채운다(`Err`·패닉·버림이면 `None`으로 남는다)
@@ -668,12 +751,12 @@ mod tests {
     // ── 구현하지 않은 op는 통과가 아니라 fatal ───────────────────────────
 
     #[tokio::test]
-    async fn 바뀐_파일이_있으면_구현하지_않은_strayProcesses에서_Err로_닫힌다() {
+    async fn 바뀐_파일이_있어도_효과를_꽂지_않으면_strayProcesses에서_Err로_닫힌다() {
         let w = world().await;
         track(&w, "a.txt");
         let result = w.host.check().await;
         match result {
-            Err(GateRunError::Hook(message)) => assert!(message.contains("strayProcesses"), "{message}"),
+            Err(GateRunError::Hook(message)) => assert!(message.contains("프로세스 찾기") && message.contains("이어져 있지 않습니다"), "{message}"),
             other => panic!("{other:?}"),
         }
         assert_eq!(w.gate.last_outcome(), None);
@@ -682,7 +765,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn recheck는_구현하지_않은_strayProcesses에서_닫히고_unsupported로_답하지_않는다() {
+    async fn recheck는_효과를_꽂지_않으면_strayProcesses에서_닫히고_unsupported로_답하지_않는다() {
         let w = world_with("{}", "[]", 3, false, true).await;
         let run = w.host.hook_run();
         let answer = ask(&run, r#"{"op":"strayProcesses"}"#).await;
@@ -716,7 +799,7 @@ mod tests {
         ask(&run, r#"{"op":"strayProcesses"}"#).await;
         ask(&run, r#"{"op":"verifyBegin"}"#).await;
         match run.first_error() {
-            Some(GateRunError::Hook(message)) => assert!(message.contains("strayProcesses")),
+            Some(GateRunError::Hook(message)) => assert!(message.contains("프로세스 찾기")),
             other => panic!("{other:?}"),
         }
     }

@@ -2,7 +2,7 @@
 //! 기대값은 진짜 TS `VerificationGate.check()`가 낸 콜백 대본이다(`vectors/gate-host-vectors.json`, 생성기 `vectors/gen-gate-host-vectors.ts`).
 //!
 //! `e2e`: 같은 프로젝트·같은 파일·같은 작업 공간으로 Rust 호스트의 `check()`를 돌리고, 순서 기계가 부른 op의 열·요청·응답과 결과·게이트 필드·이벤트가 TS와 같아야 한다.
-//! Rust는 모든 op를 **자기 값으로** 답한다(TS 응답을 돌려주지 않는다). `stopAt`이 있는 사례는 바뀐 파일이 있는 경로로, 서비스 확인 콜백(c-1c의 몫)에서 TS도 끊고 Rust는 그 자리를 모름으로 닫는다.
+//! Rust는 모든 op를 **자기 값으로** 답한다(TS 응답을 돌려주지 않는다). 서비스 확인(H6c-1c)은 사례의 `sandbox` 대본을 효과(`GateEffects`)로 답한다. `unordered` 사례는 서비스 사이의 호출 순서를 정렬해 견준다.
 //! `probe`: 훅에 요청을 직접 넣어 응답을 견준다. `rustFatal`은 Node와 일부러 다르다(TS는 답하지만 이 엔진은 끝까지 확인하지 못해 fatal로 닫는다).
 //! 임시 폴더만 쓴다. docker·git·모델·네트워크를 쓰지 않는다.
 #![cfg(unix)]
@@ -13,7 +13,8 @@ use std::sync::{Arc, Mutex};
 
 use bstudio_guard::js_json::{self, JsValue};
 use bstudio_guard::test_weakening::Change;
-use bstudio_io::gate_host::{EffectFuture, GateEffects, GateHost, GateHostOptions, GateOutcome, GateRunError, GateSignals};
+use bstudio_io::gate_host::{EffectFuture, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceUsage};
+use bstudio_io::readiness_io::StrayReport;
 use bstudio_io::gate_state::{Gate, GateOptions, Outcome};
 use bstudio_io::workspace_state::Workspace;
 use serde_json::{json, Value};
@@ -31,6 +32,13 @@ fn from_value(value: &Value) -> JsValue {
 struct Replay {
     events: Mutex<Vec<JsValue>>,
     changes: Result<Vec<Change>, String>,
+    /// 생성기의 `sandbox` 대본(없으면 빈 객체)
+    script: Value,
+}
+
+fn failure_of(entry: &Value) -> SandboxFailure {
+    let message = entry["message"].as_str().unwrap();
+    if entry["platform"] == true { SandboxFailure::platform(message) } else { SandboxFailure::new(message) }
 }
 
 impl GateEffects for Replay {
@@ -44,6 +52,62 @@ impl GateEffects for Replay {
     fn test_changes(&self) -> EffectFuture<Vec<Change>> {
         let result = self.changes.clone();
         Box::pin(async move { result })
+    }
+    fn stray_processes(&self, _services: Vec<String>) -> SandboxFuture<Vec<StrayReport>> {
+        let result = match self.script.get("strayError").and_then(Value::as_str) {
+            Some(message) => Err(SandboxFailure::new(message)),
+            None => Ok(self
+                .script
+                .get("strays")
+                .and_then(Value::as_array)
+                .map(|reports| {
+                    reports
+                        .iter()
+                        .map(|report| StrayReport {
+                            service: report["service"].as_str().unwrap().to_owned(),
+                            error: report.get("error").and_then(Value::as_str).map(str::to_owned),
+                            processes: report.get("processes").and_then(Value::as_array).map(|list| list.iter().map(|p| (p["pid"].as_f64().unwrap(), p["command"].as_str().unwrap().to_owned())).collect()).unwrap_or_default(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()),
+        };
+        Box::pin(async move { result })
+    }
+    fn sync(&self, _files: Vec<String>) -> SandboxFuture<f64> {
+        let result = match self.script.get("syncError") {
+            Some(entry) => Err(failure_of(entry)),
+            None => Ok(3.0),
+        };
+        Box::pin(async move { result })
+    }
+    fn restart(&self, service: String) -> SandboxFuture<()> {
+        let result = match self.script.get("restart").and_then(|map| map.get(&service)) {
+            Some(entry) => Err(failure_of(entry)),
+            None => Ok(()),
+        };
+        Box::pin(async move { result })
+    }
+    fn stats(&self) -> SandboxFuture<Vec<ServiceUsage>> {
+        let result = match self.script.get("statsError").and_then(Value::as_str) {
+            Some(message) => Err(SandboxFailure::new(message)),
+            None => Ok(self
+                .script
+                .get("stats")
+                .and_then(Value::as_array)
+                .map(|list| list.iter().map(|u| ServiceUsage { service: u["service"].as_str().unwrap().to_owned(), oom_killed: u["oomKilled"] == true, memory_limit_bytes: u.get("memoryLimitBytes").and_then(Value::as_f64) }).collect())
+                .unwrap_or_default()),
+        };
+        Box::pin(async move { result })
+    }
+    fn logs(&self, service: String) -> std::pin::Pin<Box<dyn std::future::Future<Output = ServiceLogs> + Send>> {
+        // 전부 돌려주고 마지막 60줄 자르기는 호스트가 한다(TS의 가짜 샌드박스는 `tail`을 지켜 자른다)
+        let lines: Vec<String> = self.script.get("logs").and_then(|map| map.get(&service)).and_then(Value::as_array).map(|list| list.iter().map(|l| l.as_str().unwrap().to_owned()).collect()).unwrap_or_default();
+        let failure = self.script.get("logsError").and_then(|map| map.get(&service)).and_then(Value::as_str).map(SandboxFailure::new);
+        Box::pin(async move { ServiceLogs { lines, failure } })
+    }
+    fn find_secrets(&self, _content: &str) -> Result<Vec<String>, SandboxFailure> {
+        Ok(self.script.get("secrets").and_then(Value::as_array).map(|list| list.iter().map(|s| s.as_str().unwrap().to_owned()).collect()).unwrap_or_default())
     }
 }
 
@@ -62,7 +126,19 @@ fn change_of(entry: &Value) -> Change {
     }
 }
 
+/// 프로젝트 폴더 경로는 기계마다 다르다: 생성기와 같이 `<R>`로 바꿔 견준다
+fn norm(value: &Value, root: &str) -> Value {
+    let mut value: Value = serde_json::from_str(&value.to_string().replace(root, "<R>")).unwrap();
+    // `egressDenials`의 `sinceMs`는 시각이라 실행마다 다르다. 수인지만 확인하고 0으로 바꿔 견준다(생성기도 같다)
+    if value["op"] == "egressDenials" {
+        assert!(value["sinceMs"].is_number(), "sinceMs가 수가 아니다");
+        value["sinceMs"] = json!(0);
+    }
+    value
+}
+
 struct Built {
+    root: String,
     _tmp: tempfile::TempDir,
     gate: Arc<Gate>,
     replay: Arc<Replay>,
@@ -108,7 +184,7 @@ async fn build(case: &Value) -> Built {
         allow_breaking: false,
         max_verify_attempts: max,
         allow_check_changes: case["allow"] == true,
-        light: false,
+        light: case["light"] == true,
         recheck: case["recheck"] == true,
     };
     let gate = Arc::new(Gate::create(options).await.unwrap());
@@ -128,11 +204,11 @@ async fn build(case: &Value) -> Built {
         // TS는 읽는 곳이 없으면 검사를 건너뛴다. 이 엔진은 건너뛰지 않으므로 벡터에서는 "변경 없음"을 읽은 것으로 답한다
         (None, None) => Ok(Vec::new()),
     };
-    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes });
+    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})) });
     let signals = GateSignals::default();
     let trace = Arc::new(Mutex::new(Vec::new()));
     let host = GateHost::new(gate.clone(), replay.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: Some(trace.clone()), ..GateHostOptions::default() });
-    Built { _tmp: tmp, gate, replay, signals, trace, host }
+    Built { root: root.to_string_lossy().into_owned(), _tmp: tmp, gate, replay, signals, trace, host }
 }
 
 fn fields(gate: &Gate) -> Value {
@@ -175,35 +251,51 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         built.replay.events.lock().unwrap().clear();
         built.trace.lock().unwrap().clear();
         let outcome = built.host.check().await;
-        if let Some(stop) = case.get("stopAt").and_then(Value::as_array) {
-            // TS와 Rust가 같은 자리에서 끊긴다: Rust는 그 콜백이 모름이라 `Err`이고 통과가 아니다
+        if let Some(stop) = case.get("rustStopsAt").and_then(Value::as_str) {
+            // Node와 일부러 다르다: 이 엔진은 선언한 검사를 돌리지 못해 그 op에서 모름으로 닫고 통과가 아니다. 그 앞의 열은 TS와 같다
             match &outcome {
-                Err(GateRunError::Hook(message)) => assert!(stop.iter().any(|op| message.contains(op.as_str().unwrap())), "{name}: {message}"),
+                Err(bstudio_io::gate_host::GateRunError::Hook(message)) => assert!(message.contains("선언한 검사"), "{name}: {message}"),
                 other => panic!("{name}: 모름으로 닫혀야 한다 {other:?}"),
             }
-            assert_eq!(case["outcome"], json!({ "threw": "게이트 콜백이 실패했습니다" }), "{name}");
             assert_eq!(built.gate.last_outcome(), None, "{name}");
-        } else {
-            let outcome = match &outcome {
-                Ok(value) => json!({ "value": outcome_value(value) }),
-                Err(error) => json!({ "threw": format!("{error:?}") }),
-            };
-            assert_eq!(outcome, case["outcome"], "{name}: 결과");
+            let trace: Vec<(Value, Value)> = built.trace.lock().unwrap().iter().map(|(request, response)| (norm(&serde_json::from_str(request).unwrap(), &built.root), norm(&serde_json::from_str(response).unwrap(), &built.root))).collect();
+            let (last, before_stop) = trace.split_last().expect("op가 있다");
+            assert_eq!(last.0["op"], stop, "{name}");
+            assert_eq!(last.1, json!({ "fatal": true }), "{name}");
+            for (index, ((request, response), op)) in before_stop.iter().zip(ops).enumerate() {
+                assert_eq!(request, &op["request"], "{name}: #{index} 요청");
+                assert_eq!(response, &op["response"], "{name}: #{index} {} 응답", request["op"]);
+            }
+            assert_eq!(&ops[before_stop.len()]["request"]["op"], stop, "{name}: TS도 같은 자리까지 왔다");
+            count += 1;
+            continue;
         }
-        let trace: Vec<(Value, Value)> = built.trace.lock().unwrap().iter().map(|(request, response)| (serde_json::from_str(request).unwrap(), serde_json::from_str(response).unwrap())).collect();
-        let ts_ops: Vec<(&Value, &Value)> = ops.iter().map(|op| (&op["request"], &op["response"])).collect();
-        assert_eq!(trace.iter().map(|(request, _)| request["op"].clone()).collect::<Vec<_>>(), ts_ops.iter().map(|(request, _)| request["op"].clone()).collect::<Vec<_>>(), "{name}: op 열");
+        let outcome = match &outcome {
+            Ok(value) => json!({ "value": outcome_value(value) }),
+            Err(error) => json!({ "threw": format!("{error:?}") }),
+        };
+        assert_eq!(norm(&outcome, &built.root), case["outcome"], "{name}: 결과");
+        let mut trace: Vec<(Value, Value)> = built.trace.lock().unwrap().iter().map(|(request, response)| (norm(&serde_json::from_str(request).unwrap(), &built.root), norm(&serde_json::from_str(response).unwrap(), &built.root))).collect();
+        let mut ts_ops: Vec<(Value, Value)> = ops.iter().map(|op| (op["request"].clone(), op["response"].clone())).collect();
+        if case["unordered"] == true {
+            // 서비스 여럿이 동시에 도는 호출은 순서가 실행기마다 다르다: 짝을 정렬해 견준다
+            trace.sort_by_key(|pair| pair.0.to_string() + &pair.1.to_string());
+            ts_ops.sort_by_key(|pair| pair.0.to_string() + &pair.1.to_string());
+        } else {
+            assert_eq!(trace.iter().map(|(request, _)| request["op"].clone()).collect::<Vec<_>>(), ts_ops.iter().map(|(request, _)| request["op"].clone()).collect::<Vec<_>>(), "{name}: op 열");
+        }
+        assert_eq!(trace.len(), ts_ops.len(), "{name}: op 수");
         for (index, ((request, response), (ts_request, ts_response))) in trace.iter().zip(&ts_ops).enumerate() {
-            assert_eq!(request, *ts_request, "{name}: #{index} 요청");
-            assert_eq!(response, *ts_response, "{name}: #{index} {} 응답", request["op"]);
+            assert_eq!(request, ts_request, "{name}: #{index} 요청");
+            assert_eq!(response, ts_response, "{name}: #{index} {} 응답", request["op"]);
         }
         // 앞 시도에서 센 횟수는 TS 사례의 시작 값이고, 끝 필드는 둘 다 같아야 한다
-        assert_eq!(fields(&built.gate), case["fields"], "{name}: 게이트 필드");
+        assert_eq!(norm(&fields(&built.gate), &built.root), case["fields"], "{name}: 게이트 필드");
         let events: Vec<Value> = built.replay.events.lock().unwrap().iter().map(to_value).collect();
-        assert_eq!(Value::Array(events), case["events"], "{name}: 이벤트");
+        assert_eq!(norm(&Value::Array(events), &built.root), case["events"], "{name}: 이벤트");
         count += 1;
     }
-    assert_eq!(count, 17, "e2e 사례 수");
+    assert_eq!(count, 37, "e2e 사례 수");
 }
 
 #[tokio::test]
@@ -225,7 +317,7 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
             let run = built.host.hook_run();
             let hook = run.hook();
             for (index, probe) in case["probes"].as_array().unwrap().iter().enumerate() {
-                let answer: Value = serde_json::from_str(&hook(probe["wire"].as_str().unwrap().to_owned()).await.unwrap()).unwrap();
+                let answer: Value = norm(&serde_json::from_str(&hook(probe["wire"].as_str().unwrap().to_owned()).await.unwrap()).unwrap(), &built.root);
                 if case["rustFatal"] == true {
                     assert_eq!(answer, json!({ "fatal": true }), "{name}: Rust는 닫아야 한다");
                     assert_eq!(probe["response"]["ok"], true, "{name}: TS는 답한다(일부러 다른 자리)");
@@ -236,12 +328,12 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
             if case["rustFatal"] != true {
                 let mut expected = case["fields"].clone();
                 expected["lastOutcome"] = Value::Null;
-                assert_eq!(fields(&built.gate), expected, "{name}: 게이트 필드");
+                assert_eq!(norm(&fields(&built.gate), &built.root), expected, "{name}: 게이트 필드");
                 let events: Vec<Value> = built.replay.events.lock().unwrap().iter().map(to_value).collect();
-                assert_eq!(Value::Array(events), case["events"], "{name}: 이벤트");
+                assert_eq!(norm(&Value::Array(events), &built.root), case["events"], "{name}: 이벤트");
             }
         }
         count += 1;
     }
-    assert!(count >= 52, "{count}");
+    assert_eq!(count, 79, "probe 사례 수");
 }
