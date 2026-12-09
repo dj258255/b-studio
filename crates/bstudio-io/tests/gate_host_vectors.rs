@@ -1,4 +1,4 @@
-//! 게이트 호스트(`bstudio_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311)의 차등 시험.
+//! 게이트 호스트(`bstudio_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313)의 차등 시험.
 //! 기대값은 진짜 TS `VerificationGate.check()`가 낸 콜백 대본이다(`vectors/gate-host-vectors.json`, 생성기 `vectors/gen-gate-host-vectors.ts`).
 //!
 //! `e2e`: 같은 프로젝트·같은 파일·같은 작업 공간으로 Rust 호스트의 `check()`를 돌리고, 순서 기계가 부른 op의 열·요청·응답과 결과·게이트 필드·이벤트가 TS와 같아야 한다.
@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use bstudio_guard::js_json::{self, JsValue};
 use bstudio_guard::test_weakening::Change;
-use bstudio_io::gate_host::{EffectFuture, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceUsage};
+use bstudio_io::gate_host::{EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceUsage};
 use bstudio_io::readiness_io::StrayReport;
 use bstudio_io::gate_state::{Gate, GateOptions, Outcome};
 use bstudio_io::workspace_state::Workspace;
@@ -34,6 +34,8 @@ struct Replay {
     changes: Result<Vec<Change>, String>,
     /// 생성기의 `sandbox` 대본(없으면 빈 객체)
     script: Value,
+    /// 부른 `exec`의 `{service, command}` 기록(TS 가짜 샌드박스의 기록과 견준다)
+    exec_calls: Mutex<Vec<Value>>,
 }
 
 fn failure_of(entry: &Value) -> SandboxFailure {
@@ -105,6 +107,16 @@ impl GateEffects for Replay {
         let lines: Vec<String> = self.script.get("logs").and_then(|map| map.get(&service)).and_then(Value::as_array).map(|list| list.iter().map(|l| l.as_str().unwrap().to_owned()).collect()).unwrap_or_default();
         let failure = self.script.get("logsError").and_then(|map| map.get(&service)).and_then(Value::as_str).map(SandboxFailure::new);
         Box::pin(async move { ServiceLogs { lines, failure } })
+    }
+    fn exec(&self, service: String, command: Vec<String>) -> SandboxFuture<ExecOutput> {
+        self.exec_calls.lock().unwrap().push(json!({ "service": service, "command": command }));
+        let entry = self.script.get("exec").and_then(|map| map.get(format!("{service} {}", command.join(" "))));
+        let result = match entry {
+            Some(entry) if entry.get("error").is_some() => Err(failure_of(&entry["error"])),
+            Some(entry) => Ok(ExecOutput { exit_code: Some(entry.get("exitCode").and_then(Value::as_i64).unwrap_or(0) as i32), stdout: entry.get("stdout").and_then(Value::as_str).unwrap_or("").to_owned(), stderr: entry.get("stderr").and_then(Value::as_str).unwrap_or("").to_owned() }),
+            None => Ok(ExecOutput { exit_code: Some(0), stdout: String::new(), stderr: String::new() }),
+        };
+        Box::pin(async move { result })
     }
     fn find_secrets(&self, _content: &str) -> Result<Vec<String>, SandboxFailure> {
         Ok(self.script.get("secrets").and_then(Value::as_array).map(|list| list.iter().map(|s| s.as_str().unwrap().to_owned()).collect()).unwrap_or_default())
@@ -204,7 +216,7 @@ async fn build(case: &Value) -> Built {
         // TS는 읽는 곳이 없으면 검사를 건너뛴다. 이 엔진은 건너뛰지 않으므로 벡터에서는 "변경 없음"을 읽은 것으로 답한다
         (None, None) => Ok(Vec::new()),
     };
-    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})) });
+    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()) });
     let signals = GateSignals::default();
     let trace = Arc::new(Mutex::new(Vec::new()));
     let host = GateHost::new(gate.clone(), replay.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: Some(trace.clone()), ..GateHostOptions::default() });
@@ -249,6 +261,7 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
             assert!(matches!(first, GateOutcome::Retry { .. }), "{name}: 앞 시도가 재시도가 아니다");
         }
         built.replay.events.lock().unwrap().clear();
+        built.replay.exec_calls.lock().unwrap().clear();
         built.trace.lock().unwrap().clear();
         let outcome = built.host.check().await;
         if let Some(stop) = case.get("rustStopsAt").and_then(Value::as_str) {
@@ -272,6 +285,8 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         }
         let outcome = match &outcome {
             Ok(value) => json!({ "value": outcome_value(value) }),
+            // TS는 던진 오류의 글을 적는다(그래프 오류 등). 이 엔진은 같은 글을 첫 오류로 돌려준다
+            Err(bstudio_io::gate_host::GateRunError::Hook(message)) => json!({ "threw": message }),
             Err(error) => json!({ "threw": format!("{error:?}") }),
         };
         assert_eq!(norm(&outcome, &built.root), case["outcome"], "{name}: 결과");
@@ -293,9 +308,14 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         assert_eq!(norm(&fields(&built.gate), &built.root), case["fields"], "{name}: 게이트 필드");
         let events: Vec<Value> = built.replay.events.lock().unwrap().iter().map(to_value).collect();
         assert_eq!(norm(&Value::Array(events), &built.root), case["events"], "{name}: 이벤트");
+        let mut exec_calls = built.replay.exec_calls.lock().unwrap().clone();
+        if case["unordered"] == true {
+            exec_calls.sort_by_key(Value::to_string);
+        }
+        assert_eq!(Value::Array(exec_calls), case["execCalls"], "{name}: 컨테이너 안 명령 호출");
         count += 1;
     }
-    assert_eq!(count, 37, "e2e 사례 수");
+    assert_eq!(count, 55, "e2e 사례 수");
 }
 
 #[tokio::test]
@@ -331,9 +351,10 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
                 assert_eq!(norm(&fields(&built.gate), &built.root), expected, "{name}: 게이트 필드");
                 let events: Vec<Value> = built.replay.events.lock().unwrap().iter().map(to_value).collect();
                 assert_eq!(norm(&Value::Array(events), &built.root), case["events"], "{name}: 이벤트");
+                assert_eq!(Value::Array(built.replay.exec_calls.lock().unwrap().clone()), case["execCalls"], "{name}: 컨테이너 안 명령 호출");
             }
         }
         count += 1;
     }
-    assert_eq!(count, 79, "probe 사례 수");
+    assert_eq!(count, 98, "probe 사례 수");
 }
