@@ -61,14 +61,14 @@ fn projects_root(env: &Env) -> Result<String, String> {
     }
 }
 
-/// `registryPath()`: `path.resolve(JANGSEUNG_PROJECT_REGISTRY?.trim() || join(homedir(), '.config', 'b-studio', 'projects.json'))`
+/// `registryPath()`: `path.resolve(JANGSEUNG_PROJECT_REGISTRY?.trim() || pickDataPath(join(homedir(), '.config'), 'projects.json'))`
 fn registry_path(env: &Env) -> Result<String, String> {
     let raw = match env.get("JANGSEUNG_PROJECT_REGISTRY").map(auth::js_trim).filter(|value| !value.is_empty()) {
         Some(file) => file.to_string(),
         None => {
             let home = auth::home_dir(env).ok_or("프로젝트 등록부 자리를 정할 수 없습니다: 홈 폴더를 알 수 없습니다")?;
-            // `path.join('', '.config/…')`은 앞 `/` 없이 상대 경로가 된다
-            if home.is_empty() { ".config/b-studio/projects.json".to_string() } else { format!("{home}/.config/b-studio/projects.json") }
+            // `path.join('', '.config')`은 앞 `/` 없이 상대 경로가 된다. 이름 바꾸기 7단계: 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리
+            jangseung_guard::data_dir::pick(&jangseung_guard::node_path::join(&[&home, ".config"]), "projects.json", false)
         }
     };
     if !raw.starts_with('/') {
@@ -237,10 +237,10 @@ mod tests {
         assert!(projects_root(&env(&[("JANGSEUNG_PROJECTS_DIR", "rel")])).is_err());
         assert!(projects_root(&env(&[("JANGSEUNG_PROJECTS_DIR", "")])).is_err());
         assert!(projects_root(&env(&[])).is_err());
-        assert_eq!(registry_path(&env(&[("HOME", "/home/u")])).unwrap(), "/home/u/.config/b-studio/projects.json");
+        assert_eq!(registry_path(&env(&[("HOME", "/home/u")])).unwrap(), "/home/u/.config/jangseung/projects.json");
         assert_eq!(registry_path(&env(&[("HOME", "/h"), ("JANGSEUNG_PROJECT_REGISTRY", "  /r/p.json  ")])).unwrap(), "/r/p.json");
         // 공백뿐인 값은 없는 값이다(`?.trim() ||`)
-        assert_eq!(registry_path(&env(&[("HOME", "/h"), ("JANGSEUNG_PROJECT_REGISTRY", "   ")])).unwrap(), "/h/.config/b-studio/projects.json");
+        assert_eq!(registry_path(&env(&[("HOME", "/h"), ("JANGSEUNG_PROJECT_REGISTRY", "   ")])).unwrap(), "/h/.config/jangseung/projects.json");
         assert!(registry_path(&env(&[("HOME", "/h"), ("JANGSEUNG_PROJECT_REGISTRY", "rel.json")])).is_err());
         assert!(registry_path(&env(&[("HOME", "")])).is_err());
     }

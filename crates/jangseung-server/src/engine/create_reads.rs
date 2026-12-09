@@ -80,12 +80,13 @@ fn absolute(raw: &str, what: &str) -> Result<String, ReadFailure> {
 }
 
 /// `path.resolve(<env> ?? path.join(homedir(), <tail>))`
-fn env_or_home(env: &Env, key: &str, tail: &str) -> Result<String, ReadFailure> {
+fn env_or_cache(env: &Env, key: &str, rel: &str) -> Result<String, ReadFailure> {
     match env.get(key) {
         Some(value) => absolute(value, key),
         None => {
             let Some(home) = auth::home_dir(env) else { return unknown(format!("{key}가 없고 홈 폴더를 알 수 없습니다")) };
-            absolute(&format!("{home}/{tail}"), "홈 폴더")
+            // 이름 바꾸기 7단계: 자리(`rel`)마다 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리
+            absolute(&jangseung_guard::data_dir::pick(&format!("{home}/.cache"), rel, false), "홈 폴더")
         }
     }
 }
@@ -127,9 +128,9 @@ pub struct ModelDefaults {
     pub effort: Option<String>,
 }
 
-/// `filePath()`: `path.resolve(JANGSEUNG_MODEL_DEFAULTS_FILE ?? join(homedir(), '.cache', 'b-studio', 'model-defaults.json'))`
+/// `filePath()`: `path.resolve(JANGSEUNG_MODEL_DEFAULTS_FILE ?? pickCachePath(homedir(), 'model-defaults.json'))`
 fn model_defaults_file(env: &Env) -> Result<String, ReadFailure> {
-    env_or_home(env, "JANGSEUNG_MODEL_DEFAULTS_FILE", ".cache/b-studio/model-defaults.json")
+    env_or_cache(env, "JANGSEUNG_MODEL_DEFAULTS_FILE", "model-defaults.json")
 }
 
 /// `load()`: 문자열 값만 남긴다. 읽지 못하면(없음·폴더·권한·깨진 JSON·객체가 아님) 빈 표다(Node는 오류를 로그에 남기고 빈 표로 간다).
@@ -200,7 +201,7 @@ pub async fn resolve_service_selection(env: &Env, project: &JsValue, project_id:
         return unknown("프로젝트 값에서 managed·composeServices를 읽지 못했습니다");
     };
     let Some(JsValue::Obj(graph)) = project.prop("dependsOn") else { return unknown("프로젝트 값에서 dependsOn을 읽지 못했습니다") };
-    let dir = env_or_home(env, "JANGSEUNG_PROJECTS_STATE_DIR", ".cache/b-studio/projects")?;
+    let dir = env_or_cache(env, "JANGSEUNG_PROJECTS_STATE_DIR", "projects")?;
     let file = format!("{dir}/{project_id}/services.json");
 
     // `readServiceSelection`: 못 읽거나 빈 파일이거나 깨졌거나 `selected`가 배열이 아니면 "저장한 선택 없음"

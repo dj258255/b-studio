@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringWidth, stripAnsi } from './screen';
 import {
   openSettings,
@@ -93,9 +96,20 @@ describe('설정 화면 이동', () => {
 });
 
 describe('계정', () => {
+  // 제안하는 설정 폴더는 홈에 어느 자리가 있는지 본다: 이 기계의 실제 홈을 보지 않게 임시 HOME으로 바꾼다
+  let home: string;
+  beforeEach(() => {
+    home = mkdtempSync(path.join(tmpdir(), 'jangseung-settings-home-'));
+    vi.stubEnv('HOME', home);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(home, { recursive: true, force: true });
+  });
+
   it('a로 계정을 더한다: 한글 이름, CLI 고르기, 비운 설정 폴더는 제안값으로 보낸다', () => {
     const { state, effects } = press(loaded(), 'a', ...type('트레버'), '\t', RIGHT, '\r');
-    expect(effects).toEqual([{ type: 'account-add', name: '트레버', backend: 'codex', configDir: '~/.b-studio/accounts/codex-1' }]);
+    expect(effects).toEqual([{ type: 'account-add', name: '트레버', backend: 'codex', configDir: '~/.jangseung/accounts/codex-1' }]);
     expect(state?.form).toBeUndefined();
   });
 
@@ -106,8 +120,18 @@ describe('계정', () => {
   });
 
   it('제안하는 설정 폴더는 이미 쓰는 번호를 건너뛴다', () => {
-    expect(suggestConfigDir('claude-code', accounts)).toBe('~/.b-studio/accounts/claude-code-2');
-    expect(suggestConfigDir('codex', accounts)).toBe('~/.b-studio/accounts/codex-1');
+    expect(suggestConfigDir('claude-code', accounts, home)).toBe('~/.jangseung/accounts/claude-code-2');
+    expect(suggestConfigDir('codex', accounts, home)).toBe('~/.jangseung/accounts/codex-1');
+  });
+
+  it('제안은 새 자리(~/.jangseung/accounts)가 기본이고, 새 자리가 없고 옛 자리(~/.b-studio/accounts)가 있으면 옛 자리 아래다', () => {
+    mkdirSync(path.join(home, '.b-studio', 'accounts'), { recursive: true });
+    // 목록의 계정이 옛 자리를 쓰므로 번호도 옛 자리 것으로 센다
+    expect(suggestConfigDir('claude-code', accounts, home)).toBe('~/.b-studio/accounts/claude-code-2');
+    expect(suggestConfigDir('codex', accounts, home)).toBe('~/.b-studio/accounts/codex-1');
+    // 새 자리가 생기면 새 자리 아래로 옮겨 가되 옛 자리에서 이미 쓴 번호는 건너뛴다
+    mkdirSync(path.join(home, '.jangseung', 'accounts'), { recursive: true });
+    expect(suggestConfigDir('claude-code', accounts, home)).toBe('~/.jangseung/accounts/claude-code-2');
   });
 
   it('Enter는 이름 바꾸기: 지금 이름이 채워져 있고, 지우고 새로 쓴 이름을 보낸다', () => {

@@ -3,6 +3,7 @@ import { chmodSync, lstatSync, mkdirSync, renameSync, writeFileSync } from 'node
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { readEnv } from '@jangseung/spec/env';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 
 /**
  * 이 서버의 로컬 토큰(ADR-173 덧붙임). 개인 PC 모드에는 로그인이 없어서, 같은 컴퓨터의 다른 프로세스가 스튜디오 포트로
@@ -21,7 +22,8 @@ const store = globalThis as typeof globalThis & { __bStudioLocalToken?: string }
 export function localTokenPath(env: Record<string, string | undefined> = process.env): string {
   const configured = readEnv(env, 'JANGSEUNG_LOCAL_TOKEN_FILE')?.trim();
   if (configured) return configured;
-  return path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'launch', 'local-token');
+  // 이름 바꾸기 7단계: `launch` 폴더를 새 자리·옛 자리 중 하나로 고른다(Rust `local_token_path`와 같다)
+  return path.join(pickCachePath(env.HOME ?? homedir(), 'launch'), 'local-token');
 }
 
 /** 이 서버의 로컬 토큰. 처음 부를 때 만들어 파일(0600)에 쓰고 같은 값을 돌려준다 */

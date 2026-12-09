@@ -59,7 +59,7 @@ function positiveInt(value: string, flag: string): number {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  const root = await mkdtemp(path.join(homedir(), '.cache/b-studio/', 'studio-load-'));
+  const root = await mkdtemp(path.join(homedir(), '.cache/jangseung/', 'studio-load-'));
   const projects = path.join(root, 'projects');
   const opened: Array<() => void> = [];
   let sessionIds: string[] = [];

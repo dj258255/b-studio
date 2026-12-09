@@ -73,9 +73,15 @@ const SHARED_TMP = ['/tmp', '/var/tmp'];
 /**
  * desk가 셸 칸 소켓(`jangseung exec`가 붙는 곳)을 여는 홈 아래 폴더. 샌드박스 안의 명령이 이 소켓에 붙으면 사람의 셸 칸에 명령을 넣어
  * 샌드박스 밖에서 돌릴 수 있다(launchd·Apple Events와 같은 "밖에 일을 시키는 길"). 그래서 이 폴더로 가는 유닉스 소켓 연결을 막는다.
- * desk(apps/cli)도 이 값을 써서 같은 자리를 본다
+ * desk(apps/cli)는 `.cache` 아래 `desk-exec`을 새 자리·옛 자리 중 하나로 골라 쓴다(`DESK_EXEC_DENY_RELATIVE_DIRS`가 둘 다 막는다)
  */
-export const DESK_EXEC_RELATIVE_DIR = '.cache/b-studio/desk-exec';
+export const DESK_EXEC_RELATIVE_DIR = '.cache/jangseung/desk-exec';
+
+/**
+ * 막는 쪽(거부 목록)이 막을 폴더들. desk는 `.cache/{jangseung|b-studio}/desk-exec` 중 자리 고르기 규칙(이름 바꾸기 7단계)으로 한 곳을 쓰는데,
+ * 어느 쪽을 쓸지는 샌드박스를 만들 때와 desk가 소켓을 열 때가 다를 수 있으므로 거부는 둘 다 한다(고르지 않는다)
+ */
+export const DESK_EXEC_DENY_RELATIVE_DIRS: readonly string[] = [DESK_EXEC_RELATIVE_DIR, '.cache/b-studio/desk-exec'];
 
 /** 그 폴더 안의 관문 폴더는 세션마다 만들어지는 이름이라 이름 꼴로 막는다(다른 세션의 관문 폴더를 고치지 못하게) */
 export const GATEWAY_DIR_PREFIX = 'b-studio-gateway-';
@@ -161,7 +167,7 @@ function resolvePlan(cwd: string, options: BashSandboxOptions): ResolvedPlan {
   const denied = [...new Set(deny)];
   // 작업 폴더 자신도 옮길 수 없게 한다(옮기면 그 자리에 새 .git을 만들 수 있다)
   const pinned = [...new Set([...work.filter((entry) => writableRoots.some((root) => inside(entry, root))), ...renamableAncestors([...denied, ...work], writableRoots)])];
-  const socketDeny = variants(path.join(home, DESK_EXEC_RELATIVE_DIR));
+  const socketDeny = [...new Set(DESK_EXEC_DENY_RELATIVE_DIRS.flatMap((relative) => variants(path.join(home, relative))))];
   return { work, tmp, caches, deny: denied, gatewayParents: tmp, pinned, socketDeny };
 }
 

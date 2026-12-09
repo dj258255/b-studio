@@ -219,6 +219,7 @@ import {
   type RememberedGit,
   type StoredSession,
 } from './session-store';
+import { sessionsRoot } from './sessions-root';
 import { readEnv } from '@jangseung/spec/env';
 
 type Listener = (event: StudioEvent) => void;
@@ -9246,10 +9247,6 @@ function sessionTokenLimit(): number | undefined {
   } catch (error) {
     throw new StudioError(500, describe(error));
   }
-}
-
-function sessionsRoot(): string {
-  return path.resolve(readEnv(process.env, 'JANGSEUNG_SESSIONS_DIR') ?? path.join(homedir(), '.cache/b-studio/sessions'));
 }
 
 /**

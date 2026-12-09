@@ -1,10 +1,11 @@
 /**
- * desk의 설정 파일(desk.json)과 배치 기억(desk-state.json, #874). 둘 다 `$XDG_CONFIG_HOME/b-studio`(없으면 `~/.config/b-studio`)에 둔다.
+ * desk의 설정 파일(desk.json)과 배치 기억(desk-state.json, #874). 둘 다 `$XDG_CONFIG_HOME/jangseung`(없으면 `~/.config/jangseung`)에 둔다. 파일마다 새 자리가 있으면 새 자리, 없고 옛 자리(`…/b-studio`)가 있으면 옛 자리다.
  * 설정의 잘못된 값은 기본값으로 두고 무엇이 틀렸는지 돌려준다(desk가 아래 줄에 알린다). 배치는 깨졌으면 버린다
  */
+import { pickDataPathIn } from '@jangseung/spec/data-dirs';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import type { PaneLayout } from './screen';
 import type { GraphicsSetting } from './kitty';
 import { THEMES, type ThemeName } from './theme';
@@ -68,7 +69,8 @@ export function deskConfigDir(env: NodeJS.ProcessEnv = process.env): string {
   const xdg = env.XDG_CONFIG_HOME;
   // XDG 명세는 상대 경로를 무시하라고 한다
   const base = xdg && isAbsolute(xdg) ? xdg : join(env.HOME || homedir(), '.config');
-  return join(base, 'b-studio');
+  // 이름 바꾸기 7단계: 새 폴더 이름. 파일마다 옛 폴더(`b-studio`)에 있는지 따로 보고 고른다(`pickDataPathIn`)
+  return join(base, 'jangseung');
 }
 
 /** "C-a", "Ctrl-a", "ctrl+A" 꼴의 앞글쇠. 받지 않는 글쇠면 undefined */
@@ -83,7 +85,7 @@ export function parsePrefix(text: string): DeskPrefix | undefined {
 export function loadDeskConfig(dir: string): { config: DeskConfig; warnings: string[] } {
   let raw: string;
   try {
-    raw = readFileSync(join(dir, CONFIG_FILE), 'utf8');
+    raw = readFileSync(pickDataPathIn(dir, CONFIG_FILE), 'utf8');
   } catch {
     return { config: {}, warnings: [] };
   }
@@ -133,7 +135,7 @@ export function loadDeskConfig(dir: string): { config: DeskConfig; warnings: str
 export function saveDeskConfig(dir: string, patch: DeskConfig): void {
   let current: Record<string, unknown> = {};
   try {
-    const parsed: unknown = JSON.parse(readFileSync(join(dir, CONFIG_FILE), 'utf8'));
+    const parsed: unknown = JSON.parse(readFileSync(pickDataPathIn(dir, CONFIG_FILE), 'utf8'));
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) current = parsed as Record<string, unknown>;
   } catch {
     // 없거나 깨진 파일은 새로 쓴다
@@ -144,8 +146,8 @@ export function saveDeskConfig(dir: string, patch: DeskConfig): void {
     // 앞글쇠는 사람이 읽고 고치는 꼴(Ctrl-a)로 남긴다. 읽을 때 parsePrefix가 받는다
     next[key] = key === 'prefix' ? (value as DeskPrefix).label : value;
   }
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, CONFIG_FILE);
+  const file = pickDataPathIn(dir, CONFIG_FILE);
+  mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`);
   renameSync(temp, file);
@@ -161,7 +163,7 @@ export function colorDepth(env: NodeJS.ProcessEnv, setting: ColorSetting = 'auto
 export function loadDeskLayout(dir: string): DeskLayout | undefined {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(join(dir, LAYOUT_FILE), 'utf8'));
+    parsed = JSON.parse(readFileSync(pickDataPathIn(dir, LAYOUT_FILE), 'utf8'));
   } catch {
     return undefined;
   }
@@ -182,8 +184,8 @@ export function loadDeskLayout(dir: string): DeskLayout | undefined {
 
 /** 배치를 쓴다. 쓰다 끊겨도 앞 파일이 깨지지 않게 옆 파일에 쓰고 바꿔 단다. 실패하면 던진다 */
 export function saveDeskLayout(dir: string, layout: DeskLayout): void {
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, LAYOUT_FILE);
+  const file = pickDataPathIn(dir, LAYOUT_FILE);
+  mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify({ ...layout, slots: layout.slots.map((id) => id ?? null) }, null, 2)}\n`);
   renameSync(temp, file);

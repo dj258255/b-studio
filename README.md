@@ -123,7 +123,7 @@ jangseung update      # 새 판으로 올리기(brew upgrade --cask dj258255/jan
 - macOS 13 이상, Apple Silicon·Intel. 묶음에 Node가 들어 있어 Node·pnpm·Rust를 따로 설치하지 않습니다.
 - Docker Desktop 또는 Colima, 로그인된 Claude Code CLI가 필요합니다.
 - 묶음은 Apple 서명·공증을 하지 않았습니다. 설치 단계에서 받은 파일의 격리 표시를 지우고, 받은 파일은 cask의 sha256으로 확인합니다([ADR-305](docs/decisions.md)).
-- 하루 한 번 새 판을 확인해 알립니다. 끄려면 `JANGSEUNG_NO_UPDATE_CHECK=1` 또는 `~/.config/b-studio/desk.json`의 `"updateCheck": false`.
+- 하루 한 번 새 판을 확인해 알립니다. 끄려면 `JANGSEUNG_NO_UPDATE_CHECK=1` 또는 `~/.config/jangseung/desk.json`의 `"updateCheck": false`.
 
 ### 소스에서 실행
 

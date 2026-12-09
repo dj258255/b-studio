@@ -9,8 +9,8 @@ import { CtlError } from './connect';
 import { EXIT } from './phase';
 
 export interface ExecOptions {
-  /** desk가 소켓을 여는 폴더 */
-  dir: string;
+  /** desk가 소켓을 여는 폴더. 여럿이면 차례로 훑는다(새 자리·옛 자리) */
+  dir: string | readonly string[];
   argv: string[];
   pane?: string;
   desk?: number;
@@ -28,11 +28,15 @@ interface Found {
   shells: ShellInfo[];
 }
 
-async function survey(dir: string, only: number | undefined): Promise<{ found: Found[]; dead: number }> {
+async function survey(dir: string | readonly string[], only: number | undefined): Promise<{ found: Found[]; dead: number }> {
   const found: Found[] = [];
   let dead = 0;
-  for (const desk of findDeskSockets(dir)) {
+  const seen = new Set<number>();
+  for (const desk of (typeof dir === 'string' ? [dir] : dir).flatMap(findDeskSockets)) {
     if (only !== undefined && desk.pid !== only) continue;
+    // 같은 desk(pid)가 두 자리에 소켓을 남겼으면 먼저 본 쪽(새 자리)만 쓴다
+    if (seen.has(desk.pid)) continue;
+    seen.add(desk.pid);
     try {
       const reply = await callDesk(desk.file, { op: 'list' }, 3_000);
       if (reply.ok && 'shells' in reply) found.push({ desk, shells: reply.shells });

@@ -24,7 +24,7 @@
 `JANGSEUNG_MODE`는 **기본값**입니다. 아무것도 설정하지 않으면 지금과 한 글자도 다르지 않습니다. `JANGSEUNG_BACKENDS`에 쉼표로 백엔드를 적으면 세션을 만들 때 그중 하나를 고를 수 있습니다(예 `claude-code,codex,commandcode,opencode`). 비우면 서버 모드 하나뿐이고, **목록 밖 백엔드를 요청하면 거부**합니다(HTTP 400). `demo` 서버에서는 백엔드 선택을 끕니다.
 
 - 서버 모드(`JANGSEUNG_MODE`)는 언제나 쓸 수 있습니다(계획 기본·통합 세션의 백엔드).
-- desk의 새 요청(`Ctrl-b n`)이 규칙표로 고르는 AI도 이 목록 안에서만 고릅니다(`route: 'rules'`, 이번만 다른 AI는 `route: 'direct'`, [시작하기](getting-started.md#규칙으로-ai-골라-보내기)). 규칙표는 `JANGSEUNG_BACKEND_RULES_FILE`(기본 `~/.cache/b-studio/backend-rules.json`)에 둡니다.
+- desk의 새 요청(`Ctrl-b n`)이 규칙표로 고르는 AI도 이 목록 안에서만 고릅니다(`route: 'rules'`, 이번만 다른 AI는 `route: 'direct'`, [시작하기](getting-started.md#규칙으로-ai-골라-보내기)). 규칙표는 `JANGSEUNG_BACKEND_RULES_FILE`(기본 `~/.cache/jangseung/backend-rules.json`)에 둡니다.
 - 세션을 만들 때 `POST /api/sessions`의 `backend`로 고릅니다. `commandcode`·`opencode` 백엔드일 때는 `modelId`가 그 CLI의 모델 id입니다(서버 모드가 아니라 이 세션의 백엔드를 봅니다).
 - **CLI 백엔드는 세션을 만들기 전에 기존 로그인 사전 확인을 합니다.** 실패하면 샌드박스를 띄우지 않고 이유를 돌려줍니다(요청마다 러너도 한 번 더 확인합니다).
 - 작업 분해(고정 계획, 서버 안에서만)의 레인마다 backend·model을 실을 수 있습니다. 한 레인의 작업은 같은 backend·model이어야 합니다(레인은 한 세션). 모델이 만든 계획(API 모드)은 backend를 쓰지 않습니다.
@@ -63,7 +63,7 @@
 
 `JANGSEUNG_AUTH`를 정하지 않으면 인증 없이 동작합니다. 이 모드에서는 **이 컴퓨터의 주소(`127.0.0.1`·`localhost`·`::1`)로 온 요청만** 받습니다. 요청을 보낸 쪽을 가릴 수단이 Host뿐이라서입니다 — 다른 사이트가 자기 도메인을 127.0.0.1로 풀리게 하면(DNS 리바인딩) 브라우저는 그 도메인으로 로컬 스튜디오를 부를 수 있습니다.
 
-**Host만으로는 부족합니다.** 같은 컴퓨터의 컨테이너(`host.docker.internal`은 호스트 루프백으로 이어집니다)나 다른 프로세스는 Host를 마음대로 정할 수 있어서, 인증 없는 모드는 상태 확인(`/api/health`·`/api/health/routes`, 정확히 일치) 말고는 **모든 요청에 로컬 토큰 쿠키**(`b_studio_local`)를 요구합니다. 토큰은 서버가 시작할 때 `~/.cache/b-studio/launch/local-token`(폴더 0700·파일 0600)에 만들고, desk와 `studio` 명령이 그 파일을 읽어 모든 요청에 싣습니다. 직접 `curl`로 부르려면 `Cookie: b_studio_local=<파일의 값>`을 더하세요(ADR-252).
+**Host만으로는 부족합니다.** 같은 컴퓨터의 컨테이너(`host.docker.internal`은 호스트 루프백으로 이어집니다)나 다른 프로세스는 Host를 마음대로 정할 수 있어서, 인증 없는 모드는 상태 확인(`/api/health`·`/api/health/routes`, 정확히 일치) 말고는 **모든 요청에 로컬 토큰 쿠키**(`b_studio_local`)를 요구합니다. 토큰은 서버가 시작할 때 `~/.cache/jangseung/launch/local-token`(폴더 0700·파일 0600)에 만들고, desk와 `studio` 명령이 그 파일을 읽어 모든 요청에 싣습니다. 직접 `curl`로 부르려면 `Cookie: b_studio_local=<파일의 값>`을 더하세요(ADR-252).
 
 인증 없이 다른 이름으로 띄워야 하면(사설망 안의 호스트 이름, 앞단 프록시) 그 이름을 적습니다. 적은 이름으로 닿을 수 있는 사람은 모두 믿는다는 뜻이므로, 여러 사람이 쓰는 서버에서는 아래의 token·proxy 모드를 쓰세요.
 

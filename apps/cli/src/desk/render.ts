@@ -194,8 +194,8 @@ function helpLines(width: number): string[] {
     ' 세션이 손댈 상태가 되거나 검증·작업이 끝나면 사이드바에 !를 붙이고 벨과 OS 알림을 냅니다. 지금 보고 있는 칸은 알리지 않습니다(jangseung desk --no-notify로 모두 끕니다).',
     ' 끝났지만 아직 안 본 세션은 초록 점 "끝남"으로 남고, 그 칸을 보면 흐린 "CLI 대기"가 됩니다. 사이드바와 카드는 급한 순이고, 고르는 동안은 순서를 지킵니다.',
     ' 사이드바 세션 줄 오른쪽의 짧은 글이 상태입니다: 권한·질문·입력·승인(손댈 것), 오류·실패·확인, 끝남(안 봄), 작업 중이면 요청을 시작한 뒤 지난 시간(23분).',
-    ' 앞글쇠·알림·마우스·색·팔레트는 설정 화면(Ctrl-b g)이나 ~/.config/b-studio/desk.json으로 바꿉니다. 칸 배치는 나갈 때 기억해 다음에 되살립니다.',
-    ' 카드 그림은 계정 그림(설정 화면에서 고름), 그림 폴더(~/.config/b-studio/sprites/)의 claude-code · codex · default 그림, 그 폴더에서 무작위 차례로 씁니다.',
+    ' 앞글쇠·알림·마우스·색·팔레트는 설정 화면(Ctrl-b g)이나 ~/.config/jangseung/desk.json으로 바꿉니다. 칸 배치는 나갈 때 기억해 다음에 되살립니다.',
+    ' 카드 그림은 계정 그림(설정 화면에서 고름), 그림 폴더(~/.config/jangseung/sprites/)의 claude-code · codex · default 그림, 그 폴더에서 무작위 차례로 씁니다.',
     ' 사용량 화면의 계정 그림은 계정에 고른 그림, 없으면 그 폴더에서 계정마다 고른 그림입니다. 설정 화면에서 u·w는 설정을 닫고 사용량·카드 화면으로 갑니다.',
   ].flatMap((line) => wrapText(line, width, indentOf(line)).map((part) => fit(part, width)));
 }

@@ -115,15 +115,15 @@ pub struct EngineApp {
     terminal_queue: usize,
 }
 
-/// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(JANGSEUNG_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
+/// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(JANGSEUNG_SESSIONS_DIR ?? pickCachePath(homedir(), 'sessions'))`.
 /// Node는 상대 경로를 자기 작업 폴더(`apps/studio`) 기준으로 읽으므로, 상대 경로는 같은 폴더를 가리킨다고 확신할 수 없다. 거절한다
 pub fn sessions_root(env: &Env) -> Result<PathBuf, String> {
     let raw = match env.get("JANGSEUNG_SESSIONS_DIR") {
         Some(dir) => dir.to_string(),
         None => {
             let home = crate::auth::home_dir(env).ok_or("세션 폴더를 정할 수 없습니다: 홈 폴더를 알 수 없습니다")?;
-            // `path.join('', '.cache/…')`은 앞 `/` 없이 상대 경로가 된다
-            if home.is_empty() { ".cache/b-studio/sessions".to_string() } else { format!("{home}/.cache/b-studio/sessions") }
+            // `path.join('', '.cache')`은 앞 `/` 없이 상대 경로가 된다. 이름 바꾸기 7단계: 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리
+            jangseung_guard::data_dir::pick_cache(&home, "sessions")
         }
     };
     if !raw.starts_with('/') {
@@ -809,7 +809,7 @@ mod tests {
     fn 세션_폴더는_node와_같은_규칙으로_정한다() {
         let env = |pairs: &[(&str, &str)]| Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())));
         assert_eq!(sessions_root(&env(&[("JANGSEUNG_SESSIONS_DIR", "/a//b/./c/../d/")])).unwrap(), PathBuf::from("/a/b/d"));
-        assert_eq!(sessions_root(&env(&[("HOME", "/home/u")])).unwrap(), PathBuf::from("/home/u/.cache/b-studio/sessions"));
+        assert_eq!(sessions_root(&env(&[("HOME", "/home/u")])).unwrap(), PathBuf::from("/home/u/.cache/jangseung/sessions"));
         // 값이 있으면 HOME보다 앞선다. 빈 글자도 값이다(`??`는 null·undefined만 건너뛴다) — 상대 경로라 거절한다
         assert_eq!(sessions_root(&env(&[("HOME", "/h"), ("JANGSEUNG_SESSIONS_DIR", "/x")])).unwrap(), PathBuf::from("/x"));
         assert!(sessions_root(&env(&[("HOME", "/h"), ("JANGSEUNG_SESSIONS_DIR", "")])).is_err());

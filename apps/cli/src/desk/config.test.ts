@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -15,11 +15,11 @@ afterEach(() => {
 });
 
 describe('desk 설정 폴더(#874)', () => {
-  it('XDG_CONFIG_HOME이 있으면 그 아래, 없으면 홈의 .config 아래 b-studio다', () => {
-    expect(deskConfigDir({ XDG_CONFIG_HOME: '/x/conf', HOME: '/home/me' })).toBe('/x/conf/b-studio');
-    expect(deskConfigDir({ HOME: '/home/me' })).toBe('/home/me/.config/b-studio');
+  it('XDG_CONFIG_HOME이 있으면 그 아래, 없으면 홈의 .config 아래 jangseung이다', () => {
+    expect(deskConfigDir({ XDG_CONFIG_HOME: '/x/conf', HOME: '/home/me' })).toBe('/x/conf/jangseung');
+    expect(deskConfigDir({ HOME: '/home/me' })).toBe('/home/me/.config/jangseung');
     // 상대 경로 XDG_CONFIG_HOME은 명세대로 무시한다
-    expect(deskConfigDir({ XDG_CONFIG_HOME: 'rel', HOME: '/home/me' })).toBe('/home/me/.config/b-studio');
+    expect(deskConfigDir({ XDG_CONFIG_HOME: 'rel', HOME: '/home/me' })).toBe('/home/me/.config/jangseung');
   });
 });
 
@@ -175,5 +175,36 @@ describe('봐야 할 것 먼저(#922)', () => {
     writeFileSync(join(dir, 'desk-state.json'), JSON.stringify({ layout: 1, flagged: 'x', unseenDone: [1, 'd'] }));
     expect(loadDeskLayout(dir)).toMatchObject({ unseenDone: ['d'] });
     expect(loadDeskLayout(dir)!.flagged).toBeUndefined();
+  });
+});
+
+describe('desk 설정 파일의 자리 고르기(이름 바꾸기 7단계)', () => {
+  it('파일마다 따로 고른다: 옛 폴더의 desk.json과 새 폴더의 desk-state.json을 함께 읽는다', () => {
+    const home = dir;
+    const next = join(home, '.config', 'jangseung');
+    const legacy = join(home, '.config', 'b-studio');
+    mkdirSync(next, { recursive: true });
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, 'desk.json'), JSON.stringify({ color: '256' }));
+    writeFileSync(join(next, 'desk-state.json'), JSON.stringify({ layout: 2, slots: ['a', 'b'] }));
+    expect(loadDeskConfig(next).config.color).toBe('256');
+    expect(loadDeskLayout(next)?.layout).toBe(2);
+  });
+
+  it('저장은 고른 자리에 한다: 옛 자리에 파일이 있으면 거기에 쓰고 새 자리에 새로 만들지 않는다', () => {
+    const next = join(dir, '.config', 'jangseung');
+    const legacy = join(dir, '.config', 'b-studio');
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, 'desk.json'), JSON.stringify({ color: '256' }));
+    saveDeskConfig(next, { notify: false });
+    expect(JSON.parse(readFileSync(join(legacy, 'desk.json'), 'utf8'))).toEqual({ color: '256', notify: false });
+    expect(existsSync(join(next, 'desk.json'))).toBe(false);
+  });
+
+  it('둘 다 없으면 새 자리에 만든다', () => {
+    const next = join(dir, '.config', 'jangseung');
+    saveDeskConfig(next, { notify: false });
+    expect(JSON.parse(readFileSync(join(next, 'desk.json'), 'utf8'))).toEqual({ notify: false });
+    expect(existsSync(join(dir, '.config', 'b-studio'))).toBe(false);
   });
 });

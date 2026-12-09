@@ -1,13 +1,14 @@
 /**
  * 쓰던 요청 글의 임시 저장(#1380 단위 1). desk를 닫았다 다시 띄워도 새 요청·새 계획·새 비교의 입력 칸에 쓰던 글이 남는다.
- * `$XDG_CONFIG_HOME/b-studio/desk-drafts.json`(배치 기억 desk-state.json과 같은 폴더)에 600으로 둔다.
+ * `$XDG_CONFIG_HOME/jangseung/desk-drafts.json`(배치 기억 desk-state.json과 같은 폴더. 옛 자리 `…/b-studio`에 이 파일이 있고 새 자리에 없으면 옛 자리)에 600으로 둔다.
  *
  * 읽을 때는 fail closed다(agent-tty/model-file.ts와 같은 규칙): 링크·FIFO 같은 특수 파일·다른 사용자의 파일·
  * 그룹/다른 사용자 권한이 있는 파일·상한을 넘는 파일은 열지 않고 알림만 낸다(desk는 멈추지 않는다).
  * 쓸 때는 같은 폴더의 임시 파일에 600으로 쓰고 바꿔 단다(쓰다 끊겨도 앞 파일이 깨지지 않는다)
  */
+import { pickDataPathIn } from '@jangseung/spec/data-dirs';
 import { closeSync, constants, fchmodSync, fstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
 
 export const DRAFT_FILE = 'desk-drafts.json';
 /** 글 하나의 상한(UTF-8 바이트). 넘으면 저장하지 않고, 읽을 때는 그 글만 버린다 */
@@ -33,8 +34,7 @@ export function draftFits(text: string, max = MAX_DRAFT_BYTES): boolean {
 }
 
 export function createDraftStore(dir: string): DeskDraftStore {
-  const file = join(dir, DRAFT_FILE);
-  return { load: () => loadDrafts(file), save: (drafts) => saveDrafts(dir, drafts) };
+  return { load: () => loadDrafts(pickDataPathIn(dir, DRAFT_FILE)), save: (drafts) => saveDrafts(dir, drafts) };
 }
 
 export function loadDrafts(file: string): { drafts: Drafts; warning?: string } {
@@ -83,7 +83,7 @@ export function loadDrafts(file: string): { drafts: Drafts; warning?: string } {
 }
 
 export function saveDrafts(dir: string, drafts: ReadonlyMap<string, string>): void {
-  const file = join(dir, DRAFT_FILE);
+  const file = pickDataPathIn(dir, DRAFT_FILE);
   const kept = [...drafts].filter(([key, text]) => text !== '' && key.length <= MAX_KEY_LENGTH && draftFits(text)).slice(-MAX_DRAFTS);
   if (kept.length === 0) {
     // 남길 글이 없으면 파일도 두지 않는다
@@ -94,7 +94,7 @@ export function saveDrafts(dir: string, drafts: ReadonlyMap<string, string>): vo
     }
     return;
   }
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const temp = `${file}.${process.pid}.tmp`;
   // wx(O_EXCL)는 이미 있는 파일·링크 위에 쓰지 않는다. 앞 시도가 남긴 임시 파일은 치우고 한 번 더 한다
   const open = (): number => openSync(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);

@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import type { ModelObservation } from '@jangseung/agent';
 import { readEnv } from '@jangseung/spec/env';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 
 const LIMIT = 5_000;
 
@@ -30,7 +31,7 @@ export function recordObservation(observation: ModelObservation): void {
 
 function filePath(): string {
   return path.resolve(
-    readEnv(process.env, 'JANGSEUNG_MODEL_OBSERVATIONS_FILE') ?? path.join(homedir(), '.cache', 'b-studio', 'model-observations.json'),
+    readEnv(process.env, 'JANGSEUNG_MODEL_OBSERVATIONS_FILE') ?? pickCachePath(homedir(), 'model-observations.json'),
   );
 }
 

@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import type { SessionMode } from '../studio-events';
 import { readEnv } from '@jangseung/spec/env';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 
 type Store = Record<string, string>;
 
@@ -75,7 +76,7 @@ function load(): Store {
 }
 
 function filePath(): string {
-  return path.resolve(readEnv(process.env, 'JANGSEUNG_MODEL_DEFAULTS_FILE') ?? path.join(homedir(), '.cache', 'b-studio', 'model-defaults.json'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_MODEL_DEFAULTS_FILE') ?? pickCachePath(homedir(), 'model-defaults.json'));
 }
 
 /** 테스트 전용: 캐시를 비워 다음 호출이 파일을 다시 읽게 한다 */

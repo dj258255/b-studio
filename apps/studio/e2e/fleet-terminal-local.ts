@@ -17,9 +17,9 @@ const FAKE_CLI = path.resolve(import.meta.dirname, '../server/baseline/fake-clau
 const CANDIDATES = ['alpha', 'beta'] as const;
 
 async function main(): Promise<void> {
-  // 처음 쓰는 컴퓨터(CI 실행기 등)에는 ~/.cache/b-studio가 없다. mkdtemp는 상위 폴더를 만들지 않는다
-  await mkdir(path.join(homedir(), '.cache/b-studio'), { recursive: true });
-  const root = await mkdtemp(path.join(homedir(), '.cache/b-studio/', 'fleet-terminal-e2e-'));
+  // 처음 쓰는 컴퓨터(CI 실행기 등)에는 ~/.cache/jangseung가 없다. mkdtemp는 상위 폴더를 만들지 않는다
+  await mkdir(path.join(homedir(), '.cache/jangseung'), { recursive: true });
+  const root = await mkdtemp(path.join(homedir(), '.cache/jangseung/', 'fleet-terminal-e2e-'));
   let sessionIds: string[] = [];
   try {
     // 가짜 CLI: 후보는 CLI가 받은 --model로 가른다. 각자 자기 이름의 메모 파일을 쓰고 턴을 끝낸다

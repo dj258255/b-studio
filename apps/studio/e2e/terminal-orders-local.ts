@@ -19,9 +19,9 @@ type FileCall = { name: string; input: { path: string; content?: string; old_tex
 type Action = { kind: string; event?: string; path?: string; denied?: boolean; reason?: string; output?: { decision?: string; reason?: string } };
 
 async function main(): Promise<void> {
-  // 처음 쓰는 컴퓨터(CI 실행기 등)에는 ~/.cache/b-studio가 없다. mkdtemp는 상위 폴더를 만들지 않는다
-  await mkdir(path.join(homedir(), '.cache/b-studio'), { recursive: true });
-  const root = await mkdtemp(path.join(homedir(), '.cache/b-studio/', 'terminal-orders-e2e-'));
+  // 처음 쓰는 컴퓨터(CI 실행기 등)에는 ~/.cache/jangseung가 없다. mkdtemp는 상위 폴더를 만들지 않는다
+  await mkdir(path.join(homedir(), '.cache/jangseung'), { recursive: true });
+  const root = await mkdtemp(path.join(homedir(), '.cache/jangseung/', 'terminal-orders-e2e-'));
   const failures: string[] = [];
   const check = (ok: boolean, label: string) => {
     log(`  ${ok ? '✓' : '✗'} ${label}`);

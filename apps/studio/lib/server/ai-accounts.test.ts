@@ -31,8 +31,17 @@ afterEach(async () => {
 
 describe('계정 목록 파일', () => {
   it('XDG_CONFIG_HOME 아래에 두고, 없으면 ~/.config 아래에 둔다', () => {
+    expect(accountsFile(env)).toBe(path.join(home, 'xdg', 'jangseung', 'accounts.json'));
+    expect(accountsFile({ HOME: home })).toBe(path.join(home, '.config', 'jangseung', 'accounts.json'));
+  });
+
+  it('새 자리가 없고 옛 자리(b-studio/accounts.json)가 있으면 옛 자리를 쓴다. 둘 다 있으면 새 자리', async () => {
+    await mkdir(path.join(home, 'xdg', 'b-studio'), { recursive: true });
+    await writeFile(path.join(home, 'xdg', 'b-studio', 'accounts.json'), '[]');
     expect(accountsFile(env)).toBe(path.join(home, 'xdg', 'b-studio', 'accounts.json'));
-    expect(accountsFile({ HOME: home })).toBe(path.join(home, '.config', 'b-studio', 'accounts.json'));
+    await mkdir(path.join(home, 'xdg', 'jangseung'), { recursive: true });
+    await writeFile(path.join(home, 'xdg', 'jangseung', 'accounts.json'), '[]');
+    expect(accountsFile(env)).toBe(path.join(home, 'xdg', 'jangseung', 'accounts.json'));
   });
 
   it('파일이 없으면 고른 CLI마다 기본 계정 하나씩이다(지금과 같다)', async () => {
