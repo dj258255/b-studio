@@ -187,7 +187,7 @@ async fn tests만_있으면_계획을_답한다() {
 
 #[tokio::test]
 async fn 다른_선언이_하나라도_섞이면_fatal이다() {
-    for other in [r#""loadChecks":[{"name":"l"}]"#, r#""autoPageChecks":{"service":"web","mode":"http"}"#] {
+    for other in [r#""loadChecks":[{"name":"l"}]"#, r#""autoPageChecks":5"#] {
         let w = world_with(&format!(r#"{{"workflow":{{"tests":[{UNIT}],{other}}}}}"#), 600_000.0, None).await;
         let run = w.host.hook_run();
         assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "{other}");

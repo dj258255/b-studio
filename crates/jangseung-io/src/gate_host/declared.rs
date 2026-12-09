@@ -4,7 +4,7 @@
 //! 통과를 정하는 코드(`gate_declared`)는 고치지 않는다. 여기는 그 코드가 부르는 콜백에 답한다. 컨테이너 안 명령·사용량·재시작은 효과 trait(`GateEffects`)에 맡긴다.
 //!
 //! 호출부별 막는 쪽/여는 쪽(끝까지 확인하지 못한 것은 통과가 아니라 실패나 모름이다):
-//! - `declaredBegin`: **여는 쪽**(틀리면 선언한 검사가 조용히 빠진다). `tests`·`concurrencyChecks`(H6c-2c)만 있을 때 계획을 답한다. 다른 선언(`pageChecks`·`loadChecks`·`autoPageChecks`)이
+//! - `declaredBegin`: **여는 쪽**(틀리면 선언한 검사가 조용히 빠진다). `tests`·`concurrencyChecks`(H6c-2c)·`pageChecks`(H6c-3a)·`autoPageChecks`(H6c-3b, `auto.rs`)만 있을 때 계획을 답한다. `loadChecks`가
 //!   하나라도 있거나, 계약을 선언한 서비스가 있거나, 모르는 모양이 있으면 fatal이다(빈 계획으로 접지 않는다). 동시 요청 확인은 TS가 담는 모양 그대로 계획에 담는다(판정이 읽는다).
 //! - `declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`: 동시 요청 확인 전용. `service_http.rs`가 답한다.
 //! - `declaredExec`: **여는 쪽**(`exitCode 0`이 통과가 된다). 요청의 서비스·명령은 **부를 때의 게이트 상태의 선언**에 있는 시험과 같을 때만 효과로 간다(아니면 fatal, 효과는 부르지 않는다).
@@ -55,6 +55,8 @@ struct Declared {
     tests: Vec<DeclaredTest>,
     concurrency: Vec<JsValue>,
     pages: Vec<JsValue>,
+    /// 자동 화면 확인 선언(`workflow.autoPageChecks`, 객체일 때만)
+    auto: Option<JsValue>,
 }
 
 /// 선언한 동시 요청 확인 항목: 객체이고 `name`·`service`가 글이어야 한다(아니면 모르는 모양이다)
@@ -84,7 +86,7 @@ fn declared_checks(project: &JsValue) -> Res<Declared> {
         _ => return Err(hook_error("managed 서비스 목록의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }
     let workflow = match spec.prop("workflow") {
-        None | Some(JsValue::Null) => return Ok(Declared { tests: Vec::new(), concurrency: Vec::new(), pages: Vec::new() }),
+        None | Some(JsValue::Null) => return Ok(Declared { tests: Vec::new(), concurrency: Vec::new(), pages: Vec::new(), auto: None }),
         Some(workflow @ JsValue::Obj(_)) => workflow,
         Some(_) => return Err(hook_error("workflow 선언의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     };
@@ -120,11 +122,11 @@ fn declared_checks(project: &JsValue) -> Res<Declared> {
         Some(JsValue::Arr(_)) => return Err(hook_error("선언한 검사(loadChecks)는 아직 이 엔진에서 돌리지 않습니다(c-3c)")),
         Some(_) => return Err(hook_error("workflow.loadChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }
-    match workflow.prop("autoPageChecks") {
-        None | Some(JsValue::Null) => {}
-        Some(JsValue::Obj(_)) => return Err(hook_error("선언한 검사(autoPageChecks)는 아직 이 엔진에서 돌리지 않습니다(c-3b)")),
+    let auto = match workflow.prop("autoPageChecks") {
+        None | Some(JsValue::Null) => None,
+        Some(auto @ JsValue::Obj(_)) => Some(auto.clone()),
         Some(_) => return Err(hook_error("workflow.autoPageChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
-    }
+    };
     let tests = match workflow.prop("tests") {
         None | Some(JsValue::Null) => Ok(Vec::new()),
         Some(JsValue::Arr(items)) => items
@@ -141,7 +143,7 @@ fn declared_checks(project: &JsValue) -> Res<Declared> {
             .collect(),
         Some(_) => Err(hook_error("workflow.tests의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }?;
-    Ok(Declared { tests, concurrency, pages })
+    Ok(Declared { tests, concurrency, pages, auto })
 }
 
 fn is_declared(tests: &[DeclaredTest], service: &str, command: &[String]) -> bool {
@@ -164,15 +166,22 @@ impl Core {
     /// 선언한 시험 콜백. 부를 때의 게이트 상태에서 선언을 읽는다
     pub(super) async fn declared_op(&self, run: &HookRun, op: &str, request: &JsValue) -> Res<JsValue> {
         let (declared, managed) = self.gate.with_state(|state| declared_checks(&state.project).map(|declared| (declared, state.project.clone())))?;
-        let Declared { tests, concurrency, pages } = declared;
+        let Declared { tests, concurrency, pages, auto } = declared;
         match op {
             "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" => {
                 // 주소를 물어도 되는 서비스: 동시 요청 확인의 서비스와 화면 확인이 쓰는 서비스
                 let mut services = concurrency.iter().map(concurrency_service).collect::<Res<Vec<_>>>()?;
                 services.extend(page_services(&pages)?);
+                // 자동 화면 확인이 주소를 묻는 서비스(설정의 서비스·`sampleIdFrom`의 서비스·고른 화면의 서비스, H6c-3b)
+                if let Some(auto) = lock(&run.auto).as_ref() {
+                    services.extend(auto.services());
+                }
                 self.service_http_op(run, op, request, &services).await
             }
-            "declaredPageFetch" | "declaredServiceUrl" | "declaredBrowserRun" | "declaredWarn" => self.page_op(run, op, request, &pages).await,
+            "declaredPageFetch" | "declaredServiceUrl" | "declaredBrowserRun" | "declaredWarn" => {
+                let auto_pages = lock(&run.auto).as_ref().map(|auto| auto.pages()).unwrap_or_default();
+                self.page_op(run, op, request, &pages, &auto_pages).await
+            }
             "declaredBegin" => {
                 let items = tests
                     .iter()
@@ -183,6 +192,18 @@ impl Core {
                     })
                     .collect();
                 let empty = || JsValue::Arr(Vec::new());
+                // 자동 화면 선언이 있으면 입력을 싣고, 이번 `check()`의 자동 화면 상태를 새로 만든다(없으면 지운다: 앞 시도의 것이 남지 않게)
+                let auto_input = match &auto {
+                    Some(auto) => {
+                        let (input, auto_run) = super::auto::auto_input(auto, &managed, self.gate.workspace().version())?;
+                        *lock(&run.auto) = Some(auto_run);
+                        input
+                    }
+                    None => {
+                        *lock(&run.auto) = None;
+                        JsValue::Null
+                    }
+                };
                 // 선언이 있으면 이름별 부산물을 비운다(TS와 같다). 이미 `check()`마다 새로 만들지만 한 번 더 비워 앞 시도의 것이 남지 않게 한다
                 if !(pages.is_empty() && tests.is_empty() && concurrency.is_empty()) {
                     lock(&run.pages).clear();
@@ -203,7 +224,7 @@ impl Core {
                         ]))
                     })
                     .collect::<Res<Vec<_>>>()?;
-                Ok(ok(vec![("pages", JsValue::Arr(summaries)), ("pageChecks", JsValue::Arr(pages)), ("auto", JsValue::Null), ("tests", JsValue::Arr(items)), ("concurrency", JsValue::Arr(concurrency)), ("loads", empty()), ("property", empty())]))
+                Ok(ok(vec![("pages", JsValue::Arr(summaries)), ("pageChecks", JsValue::Arr(pages)), ("auto", auto_input), ("tests", JsValue::Arr(items)), ("concurrency", JsValue::Arr(concurrency)), ("loads", empty()), ("property", empty())]))
             }
             "declaredExec" => {
                 let service = text_of(request.prop("service"), "declaredExec의 service")?;

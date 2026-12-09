@@ -199,7 +199,7 @@ async fn 동시_요청_확인은_계획에_선언_그대로_담긴다() {
 
 #[tokio::test]
 async fn 부하_자동_선언이_섞이면_여전히_fatal이다() {
-    for other in [r#""loadChecks":[{"name":"l"}]"#, r#""autoPageChecks":{"service":"web","mode":"http"}"#] {
+    for other in [r#""loadChecks":[{"name":"l"}]"#, r#""autoPageChecks":5"#] {
         let w = world_with(&format!(r#"{{"concurrencyChecks":[{BUY}],{other}}}"#), 15_000.0).await;
         let run = w.host.hook_run();
         assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "{other}");

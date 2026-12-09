@@ -5,10 +5,11 @@
 //!
 //! 답하는 op: `outsideSync`·`recheckOutsideChanges`·`recheckEvaluationAssets`·`evaluationAssets`·`changedCount`·`markVersion`·`setState`·`emit`·`throwIfAborted`·
 //! `retrySleep`(c-1a)과 판정 읽기 다섯 `reviewDeclared`·`requirementRecords`·`reviewChecks`·`missingStages`·`filesToVerify`(c-1b, `reads.rs`).
-//! 서비스 확인 처리기(c-1c, `verify.rs`)와 선언한 시험 아홉 `declaredBegin`(tests·동시 요청 확인·화면 확인만, 부하·자동 화면은 fatal)·`declaredExec`·`declaredClearReports`·`declaredStats`·`declaredRestart`·
+//! 서비스 확인 처리기(c-1c, `verify.rs`)와 선언한 시험 아홉 `declaredBegin`(tests·동시 요청 확인·화면 확인·자동 화면 확인, 부하는 fatal)·`declaredExec`·`declaredClearReports`·`declaredStats`·`declaredRestart`·
 //! `declaredRedact`·`declaredPageData`·`declaredThrowGraphError`·`declaredBaseline`(H6c-2a, `declared.rs`).
 //! 동시 요청 확인 `declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`(c-2c, `service_http.rs`), 화면 확인 `declaredPageFetch`·`declaredServiceUrl`·`declaredBrowserRun`·`declaredWarn`(c-3a, `page.rs`).
-//! **그 밖의 모든 op(c-3b·c-3c의 것, 모르는 이름 포함)는 통과가 아니라 `{fatal:true}`(모름)로 닫는다.**
+//! 자동 화면 확인 `declaredAutoReady`·`autoChangedFiles`·`autoLatest`·`autoShadows`·`autoImportGraph`(c-3b, `auto.rs`).
+//! **그 밖의 모든 op(c-3c의 것, 모르는 이름 포함)는 통과가 아니라 `{fatal:true}`(모름)로 닫는다.**
 //!
 //! 닫는 규칙: 첫 오류만 기억하고 그 오류로 `check()`가 `Err`다. 패닉은 잡아 `Err`로 만든다. `check()` 입구는 `last_outcome`을 먼저 비우고 `Ok`일 때만 채운다.
 //! 세 신호(세션 중지·실행 취소·턴 끝 시간 상한) 가운데 하나라도 서면 `throwIfAborted`가 던지고 `retrySleep`이 끊긴다.
@@ -23,6 +24,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+#[cfg(all(test, unix))]
+#[allow(non_snake_case)]
+mod auto_tests;
+mod auto;
+mod auto_types;
 mod baseline;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
@@ -56,6 +62,7 @@ use jangseung_guard::requirement_integrity::MANUAL_VERIFICATION_CHECK;
 use jangseung_guard::spec_load::SPEC_FILE;
 use jangseung_guard::test_weakening::Change;
 
+pub use auto_types::{AutoDirEntry, AutoFileRead, AutoNode};
 pub use baseline::{baseline_input, BASELINE_READY_MARK, BASELINE_SCRIPT};
 pub use page_types::{BrowserFailure, BrowserFuture, BrowserRunOutput, BrowserRunRequest, BrowserStep};
 pub use service_http::{ServiceRequest, ServiceResponse, PAGE_BODY_CAP, SERVICE_BODY_CAP};
@@ -288,6 +295,25 @@ pub trait GateEffects: Send + Sync {
         Box::pin(async { Err(SandboxFailure::missing("스크린샷 저장")) })
     }
 
+    // ── 자동 화면 확인(H6c-3b) ──
+    // 호스트는 부르기 전에 세 신호를 보고 기다리는 동안에도 세 신호와 겨룬다(이기면 효과 Future는 버려진다). 경로 규칙은 `AutoNode`의 설명을 본다.
+    // **효과는 읽기만 한다.** 숨긴 이름 거르기·개수와 바이트 상한·링크를 따라가지 않기·"끝까지 훑지 못함" 표시는 호스트가 한다. 기본 구현은 모두 `missing`이다.
+
+    /// 경로가 가리키는 것의 종류(TS `lstat`). 없으면 `Ok(Missing)`, 읽지 못하면 `Err`(호스트는 "알 수 없음"으로 읽는다)
+    fn auto_lstat(&self, _path: String) -> SandboxFuture<AutoNode> {
+        Box::pin(async { Err(SandboxFailure::missing("프로젝트 안 경로의 종류 읽기")) })
+    }
+
+    /// 폴더의 직계 항목(TS `readdir`). **읽기 전에** `limit`를 두어, 항목이 `limit`개를 넘으면 잘라서 돌려주지 말고 `Err`로 돌려준다
+    fn auto_read_dir(&self, _path: String, _limit: usize) -> SandboxFuture<Vec<AutoDirEntry>> {
+        Box::pin(async { Err(SandboxFailure::missing("프로젝트 안 폴더 읽기")) })
+    }
+
+    /// 파일 내용(TS `workspace.peek`·`readProjectFileSync`). **읽기 전에** 크기를 `max_bytes`와 견주어 넘으면 `Irregular`로 돌려준다(읽은 뒤에 보지 않는다). 읽은 표시를 남기지 않는다
+    fn auto_read_file(&self, _path: String, _max_bytes: usize) -> SandboxFuture<AutoFileRead> {
+        Box::pin(async { Err(SandboxFailure::missing("프로젝트 안 파일 읽기")) })
+    }
+
     /// 바뀐 파일의 내용에 세션이 쥔 시크릿 값이 들어 있는지(TS `sandbox.findSecrets`). 찾은 시크릿의 이름을 돌려준다. 시크릿을 쥐지 않는 세션이면 빈 목록을 돌려준다.
     /// **기본 구현은 `Err`다**: 시크릿을 쥔 세션인지 모르면 "없음"으로 답하지 않는다(빈 답은 여는 쪽이다). 같은 규칙: `checkpoint_hooks`의 `findSecrets`
     fn find_secrets(&self, _content: &str) -> Result<Vec<String>, SandboxFailure> {
@@ -330,6 +356,8 @@ pub struct HookRun {
     service_http: Mutex<service_http::IssuedUrls>,
     /// 이번 `check()`의 화면별 부산물(단계·막은 요청·로드 시간·경고, H6c-3a). `check()`마다 새로 만든다
     pages: Mutex<page::PageMaps>,
+    /// 이번 `check()`의 자동 화면 확인 상태(H6c-3b). `declaredBegin`이 자동 화면 선언을 읽었을 때만 있고, 자동 콜백은 이것이 있을 때만 답한다. `check()`마다 새로 만든다
+    auto: Mutex<Option<auto::AutoRun>>,
     /// 이번 `check()`가 이미 정한 변경 전 기준 라벨(시험 하나 = 서비스와 명령). `before`·`now`만 담는다(TS `baselineLabels`). `check()`마다 새로 만든다
     baselines: Mutex<std::collections::HashMap<(String, Vec<String>), baseline::BaselineLabel>>,
 }
@@ -502,6 +530,10 @@ impl Core {
             "changedCount" => Ok(ok(vec![("count", JsValue::Num(self.gate.workspace().changed_files().len() as f64))])),
             "markVersion" => {
                 let version = self.gate.workspace().version();
+                // 자동 화면을 고른 뒤 작업 복사본이 달라졌으면 검증하지 않은 변경을 검증한 것으로 표시하지 않는다(고른 목록과 표시하는 대상이 같은 스냅샷이어야 한다)
+                if lock(&run.auto).as_ref().is_some_and(|auto| auto.version() != version) {
+                    return Err(hook_error("자동 화면을 고른 뒤 작업 복사본이 바뀌어 검증 완료로 표시하지 않습니다"));
+                }
                 self.gate.with_state(|state| state.verified_version = version);
                 Ok(ok(vec![]))
             }
@@ -564,6 +596,7 @@ impl Core {
             }
             // 선언한 시험(H6c-2a)·동시 요청 확인(H6c-2c)·화면 확인(H6c-3a). 부하·자동 화면 선언은 fatal이다. 모르는 `declared*` 이름은 안에서 fatal이 된다
             "declaredBegin" | "declaredExec" | "declaredClearReports" | "declaredStats" | "declaredRestart" | "declaredRedact" | "declaredPageData" | "declaredThrowGraphError" | "declaredBaseline" | "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" | "declaredPageFetch" | "declaredServiceUrl" | "declaredBrowserRun" | "declaredWarn" => self.declared_op(run, op, request).await,
+            "declaredAutoReady" | "autoChangedFiles" | "autoLatest" | "autoShadows" | "autoImportGraph" => self.auto_op(run, op, request).await,
             "reviewDeclared" => self.review_declared().await,
             "requirementRecords" => self.requirement_records().await,
             "reviewChecks" => self.review_checks().await,
@@ -652,7 +685,7 @@ impl GateHost {
 
     #[doc(hidden)]
     pub fn hook_run(&self) -> Arc<HookRun> {
-        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None), service_http: Mutex::new(service_http::IssuedUrls::default()), pages: Mutex::new(page::PageMaps::default()), baselines: Mutex::new(std::collections::HashMap::new()) })
+        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None), service_http: Mutex::new(service_http::IssuedUrls::default()), pages: Mutex::new(page::PageMaps::default()), auto: Mutex::new(None), baselines: Mutex::new(std::collections::HashMap::new()) })
     }
 
     /// 모델이 턴을 끝낼 때마다 부른다. **입구에서 앞 결과를 먼저 비우고**, `Ok`로 끝날 때만 채운다(`Err`·패닉·버림이면 `None`으로 남는다)
@@ -889,7 +922,7 @@ mod tests {
             assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "{key}");
             assert!(matches!(run.first_error(), Some(GateRunError::Hook(m)) if m.contains(key)), "{key}");
         }
-        let w = world_with(r#"{"workflow":{"autoPageChecks":{"service":"web"}}}"#, "[]", 3, false, false).await;
+        let w = world_with(r#"{"workflow":{"autoPageChecks":"web"}}"#, "[]", 3, false, false).await;
         assert!(is_fatal(&ask(&w.host.hook_run(), r#"{"op":"declaredBegin"}"#).await));
     }
 
