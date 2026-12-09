@@ -21,6 +21,7 @@ pub mod gate_assets;
 pub mod gate_auto;
 pub mod gate_check;
 pub mod gate_declared;
+pub mod gate_host;
 pub mod gate_page;
 pub mod gate_state;
 pub mod git_mask_fs;

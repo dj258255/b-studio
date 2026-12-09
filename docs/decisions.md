@@ -17037,3 +17037,55 @@ Claude Code 훅 문서의 Stop 절은 "Runs when the main Claude Code agent has 
 - 앞단 실행 파일 5사례(`crates/bstudio-server/tests/lock_binary.rs`): 같은 잠금이면 둘째는 Node를 띄우지 않고 멈춘다·SIGKILL로 죽으면 풀리고 그 뒤에만 낡은 소켓을 지운다·쥔 쪽이 있으면 소켓을 지우지 않는다·데이터 폴더마다 따로·링크 잠금 파일은 모름. 모듈 시험 4사례(`lock.rs`).
 - launch 시험(`launch.test.ts`) 9사례 추가: 두 launch가 겹쳐도 spawn 하나, 쥔 쪽이 있으면 도커·빌드 없이 기다림, 끝내 답이 없으면 1, 실행 파일이 없을 때 확인 시점, 모름 알림, 경쟁 패배 시 PID 파일 바로잡기, 재시작 중 쥔 쪽, 잠금 파일 인자.
 - 고치기 전 launch 시험이 spawn 2번으로 실패. 변이 10개로 확인(잠금 안 잡음·held 무시·health 무시·잠금 전 흔적 지움·모름 알림 제거·폴더끼리 같은 잠금·링크 따라감·경쟁 보정 제거·잠금 바로 놓음·판정 실패를 비었다로).
+
+## ADR-310 Rust 엔진이 턴 끝 게이트 check()의 호스트 뼈대를 bstudio-io에 더하되 구현하지 않은 콜백과 모르는 모양은 모두 fatal(모름)로 닫고 선언한 검사가 하나라도 있으면 빈 계획을 답하지 않고 닫는다
+
+상태: 채택([H6c-1 조사](https://github.com/dj258255/b-studio/issues/1300)의 첫 조각 H6c-1a, 추적 #1300). **어디에도 잇지 않았다**(시험이 부른다. 라우트·Node 쪽은 그대로다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-286(게이트 상태·`Gate::create`, 계약·평가 자산 선언 거절), ADR-289(체크포인트 변경 셋), ADR-297~301(H6a, 연결하지 않음 방식·효과 trait), 트러블슈팅 594~596, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
+
+### 맥락
+순서 기계(`gate_check::run`)와 선언 검사 조율(`gate_declared`·`gate_page`·`gate_auto`)은 이미 Rust이고, 그 기계가 부르는 콜백(op → 응답)을 엔진 값으로 답하는 호스트가 없었다. 콜백은 53개이고 이 조각은 그 가운데 뼈대와 단순 콜백만 옮긴다. 통과를 정하는 코드는 한 줄도 고치지 않는다.
+
+### 결정
+1. **호스트는 `bstudio-io/src/gate_host.rs`에 둔다.** `Gate::with_state`가 `pub(crate)`이고 `GateState`의 필드가 거기서만 쓰인다. 엔진이 꽂을 바깥 효과는 `GateEffects`(trait: `emit`, 그리고 c-1b가 옮길 `review_declared`·`requirement_records`)로 받는다. 프로토콜은 JSON 글 `Hook`을 그대로 쓴다.
+2. **이 조각이 답하는 op**: `outsideSync`(늘 빈 목록: 터미널 길의 게이트는 바깥 추적기를 받지 않는다)·`recheckOutsideChanges`·`recheckEvaluationAssets`(받은 `recordChecks`를 그대로 돌려줘 앞 기록 검사의 실패가 사라지지 않게 한다)·`evaluationAssets`·`changedCount`·`markVersion`·`setState`·`emit`·`throwIfAborted`·`retrySleep`·`declaredBegin`. `reviewDeclared`·`requirementRecords`는 바뀐 파일 0개 경로에서도 불려 효과 trait로 위임하고 기본 구현은 오류다(c-1b가 호스트로 옮긴다).
+3. **구현하지 않은 op와 모르는 op는 통과가 아니라 `{fatal:true}`(모름)다.** `strayProcesses`에 Node처럼 `unsupported:true`를 답하면 남은 프로세스 검사(#765)가 조용히 사라지므로 그 모양으로 답하지 않는다. 첫 오류만 기억해 `check()`가 `Err(Hook(글))`로 돌려준다.
+4. **엄격한 빈 계획 `declaredBegin`**(사용자 결정 Q1 (a), 2026-12-09): `pageChecks`·`tests`·`concurrencyChecks`·`loadChecks`가 없거나 null이거나 빈 목록이고 `autoPageChecks`가 없거나 null일 때만 빈 계획을 답한다. 하나라도 있으면 "아직 돌리지 않습니다(c-2·c-3)"로, 모양을 모르면(객체인 `tests`, 글자인 `workflow`, `false`인 `autoPageChecks`) 모른다고 닫는다. 계약을 선언한 서비스가 `managed`에 있어도 닫는다(속성 시험 입력이 거기서 나온다). 이 판정은 **여는 쪽**이다(틀리면 선언한 검사가 조용히 빠진다).
+5. **프로젝트 값은 부를 때의 `Gate` 상태에서 읽는다.** 생성 때의 `options.project`를 쥐지 않는다(`reviewDeclared`가 갈아 끼운 값을 따라야 한다). 평가 자산 선언이 상태 프로젝트에 있거나 모양을 모르면 `evaluationAssets`·`recheckEvaluationAssets`는 fatal이다.
+6. **`check()` 입구**는 `last_outcome`을 먼저 비우고 `Ok`로 끝날 때만 채운다. `Err`·패닉·Future 버림이면 `None`으로 남는다. 같은 호스트의 동시 `check()`는 둘째를 `Err(Input)`로 거절한다.
+7. **패닉은 잡아 통과가 아닌 `Err`로 만든다.** 훅 안(`CatchPanic`)과 `gate_check::run` 둘레에서 잡는다. 따로 띄우지 않고 같은 Future 안에서 돌려 호출이 버려지면 함께 버려진다.
+8. **세 신호**(세션 중지·실행 취소·턴 끝 시간 상한, `GateSignals`): `throwIfAborted`는 하나라도 섰으면 던지고, `retrySleep`은 자기 전에 보고 자는 동안에도 세 신호 어느 것으로든 끊긴다. `ms`는 0 이상 한 시간 이하의 수가 아니면 fatal이다. 결과는 `Aborted(어느 신호)`로 구조로 갈라 돌려준다(글을 갈라 읽지 않는다).
+9. **경계 인코딩**: 받은 요청의 글은 `well_formed_from_encoded`로 풀고(짝 없는 서로게이트는 U+FFFD, 예약 글자는 원래 글자) 내보내는 모든 응답에 `encode_reserved`를 건다. 효과에는 푼 글을 준다.
+10. **`setState`는 모두 읽은 뒤에만 쓴다.** 모르는 필드·타입 어긋남(음수·소수 `attempts`, 글자 `verified`, 객체가 아닌 `report` 등)은 fatal이고 앞 필드도 쓰지 않는다. TS는 `Number(...)`·`=== true`로 느슨히 읽는 자리다.
+11. **`GateOptions`는 늘리지 않았다.** 필드를 더하면 만드는 자리 열 곳(서버 시험 넷, `terminal_verification.rs`, 이 크레이트 시험)이 함께 깨진다. 호스트 쪽 값(`retry_delay_ms`·`signals`)은 `GateHostOptions`에 따로 둔다. 연결 조각(H6e)이 `test_changes`·`baseline` 클로저를 더할 때 합친다(ADR-289 결정 8).
+
+### 막는 쪽/여는 쪽
+- 모르는 op·구현하지 않은 op·`setState` 모양·`retrySleep`의 `ms`·`emit`의 모양: 막는 쪽(모르면 fatal).
+- 빈 계획 판정·`evaluationAssets` 빈 답·`recheck*`의 에코: 여는 쪽(틀리면 검사가 빠진다) → 모르면 닫고 앞 실패를 에코로 살린다.
+- `changedCount`·`markVersion`: 같은 작업 공간 표에서 읽는다(체크포인트가 `git add`하는 파일과 따로 읽히는 틈은 턴 끝의 `need_moved`가 막는다).
+
+### 끊기면 무엇이 남나
+- **Future가 버려지면**: 앞 `last_outcome`은 이미 비워져 통과로 읽히지 않는다. `setState`가 이미 쓴 필드(예: 올라간 `attempts`)는 Node와 같게 남는다(되돌리지 않는다).
+- **패닉하면**: `Err`로 닫는다(통과 아님). 잠금(`Mutex`)이 독이 되어도 이어 쓴다(한 필드씩 바뀌어 중간 상태가 없다).
+- **신호가 서면**: 한 번 서면 꺼지지 않는다. 호스트는 `check()` 사이에 신호를 갈아 끼우지 않는다.
+- **H6e 점검 목록(남는 상태)**: `attempts`는 `check()`가 끝나도 남고(재시도 예산), `verified`는 한 번 켜지면 남는 필드다. 연결하는 쪽(턴 끝 H6d·H6e)은 `verified`만 믿지 말고 `last_outcome`을 같이 봐야 한다. `verified_version`도 남는다(다음 `filesToVerify`의 기준).
+
+### Node와 다른 점
+1. 선언한 검사가 하나라도 있는 프로젝트는 c-2·c-3 전까지 `Err`로 닫는다(Node는 돌린다).
+2. `outsideSync`는 늘 빈 목록이고 바깥 추적기를 달지 않는다(터미널 길과 같다).
+3. Rust 문자열에는 짝 없는 서로게이트가 없어 `recheck*`의 에코에서 짝 없는 서로게이트 이름은 U+FFFD가 된다. 판정이 읽는 값은 같다(`well_formed_from_encoded`).
+4. `strayProcesses`에 `unsupported`로 답하지 않고 fatal로 닫는다(c-1c가 구현한다).
+
+### 남긴 것(c-1b·c-1c)
+- c-1b: `reviewDeclared`·`requirementRecords`(호스트로)·`reviewChecks`·`missingStages`·`filesToVerify`. c-1c: `verifyBegin`·`strayProcesses`·`findSecrets`·서비스 확인 처리기 묶음, 끝-끝. c-2·c-3: 선언한 검사.
+- 지금 `check()`는 바뀐 파일이 0개인 경로만 끝까지 돈다. 바뀐 파일이 있으면 `filesToVerify`에서 닫힌다.
+
+### 검증
+- 호스트 단위 시험 25개(`gate_host::tests`): 끝까지 도는 경로(통과·재시도·소진), 구현하지 않은 op 23종과 모르는 이름 둘이 모두 fatal, 첫 오류, 빈 계획(비었을 때·하나라도 있을 때·모르는 모양 9종·부를 때의 프로젝트·계약), 단순 콜백, `setState` 엄격성, 세 신호 각각(`throwIfAborted`·`retrySleep`), 패닉, 입구, 동시 호출, 경계 인코딩.
+- 차등 시험(`tests/gate_host_vectors.rs` ← 진짜 TS `VerificationGate.check()`와 `native.gateCheckRun`을 감싼 대본 20사례, `vectors/gen-gate-host-vectors.ts`): 끝까지 도는 경로 8사례는 op 열·요청·응답·결과·게이트 필드·이벤트가 TS와 같고, probe 12사례는 TS 훅에 직접 넣은 요청의 응답이 같다. Node와 일부러 다른 5사례(선언한 검사)는 Rust가 fatal인지 본다.
+- 고치기 전(골격만 있는 호스트) 호스트 단위 시험 24개 중 21개가 실패. 변이 22개로 확인(트러블슈팅 594~596).
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker·모델로 돌리지 않았다. `bstudio-server`는 건드리지 않아 그 크레이트의 시험은 돌리지 않았다. 실험 경로는 확인하지 않았다.
+- `check()` 입구 둘레의 두 번째 패닉 그물은 훅 안의 그물과 겹쳐 단독으로는 변이로 잡히지 않는다(`gate_check::run` 자체를 패닉시킬 입력이 없다).
+- Rust 호스트가 `check()` 동안 `with_state`로 쓰는 필드는 TS 처리기의 느슨한 읽기와 달리 엄격해서, c-1b·c-1c에서 새 필드를 보내면 호스트가 먼저 거절한다.
