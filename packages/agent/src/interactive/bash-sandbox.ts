@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, realpathSync, rmdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmdirSync } from 'node:fs';
 import { homedir, platform as osPlatform, tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -69,6 +69,14 @@ export const HOME_CACHE_WRITE_PATHS = [
 
 /** 프로그램이 /tmp를 직접 쓰는 경우(하드코딩된 경로)를 위해 연다. macOS에서 /tmp·/var는 /private 아래로 풀린다 */
 const SHARED_TMP = ['/tmp', '/var/tmp'];
+
+/**
+ * desk가 셸 칸 소켓(`jangseung exec`가 붙는 곳)을 여는 홈 아래 폴더. 샌드박스 안의 명령이 이 소켓에 붙으면 사람의 셸 칸에 명령을 넣어
+ * 샌드박스 밖에서 돌릴 수 있다(launchd·Apple Events와 같은 "밖에 일을 시키는 길"). 그래서 이 폴더로 가는 유닉스 소켓 연결을 막는다.
+ * desk(apps/cli)도 이 값을 써서 같은 자리를 본다
+ */
+export const DESK_EXEC_RELATIVE_DIR = '.cache/b-studio/desk-exec';
+
 /** 그 폴더 안의 관문 폴더는 세션마다 만들어지는 이름이라 이름 꼴로 막는다(다른 세션의 관문 폴더를 고치지 못하게) */
 export const GATEWAY_DIR_PREFIX = 'b-studio-gateway-';
 
@@ -126,6 +134,8 @@ interface ResolvedPlan {
   gatewayParents: string[];
   /** 이름을 바꿀 수 있는 위쪽 폴더(작업 폴더 자신 포함). 폴더 자체의 이름·삭제·권한만 막고 안의 쓰기는 막지 않는다 */
   pinned: string[];
+  /** 유닉스 소켓 연결을 막을 폴더(desk의 셸 칸 소켓) */
+  socketDeny: string[];
 }
 
 function resolvePlan(cwd: string, options: BashSandboxOptions): ResolvedPlan {
@@ -151,7 +161,8 @@ function resolvePlan(cwd: string, options: BashSandboxOptions): ResolvedPlan {
   const denied = [...new Set(deny)];
   // 작업 폴더 자신도 옮길 수 없게 한다(옮기면 그 자리에 새 .git을 만들 수 있다)
   const pinned = [...new Set([...work.filter((entry) => writableRoots.some((root) => inside(entry, root))), ...renamableAncestors([...denied, ...work], writableRoots)])];
-  return { work, tmp, caches, deny: denied, gatewayParents: tmp, pinned };
+  const socketDeny = variants(path.join(home, DESK_EXEC_RELATIVE_DIR));
+  return { work, tmp, caches, deny: denied, gatewayParents: tmp, pinned, socketDeny };
 }
 
 /**
@@ -186,6 +197,8 @@ export function buildSeatbeltProfile(cwd: string, options: BashSandboxOptions = 
   if (plan.pinned.length > 0) lines.push(`(deny file-write* ${plan.pinned.map((entry) => `(literal ${sbplString(entry)})`).join(' ')})`);
   // 프로필을 쓴 프로세스가 launchd·LaunchServices·Apple Events로 샌드박스 밖에서 일을 시키는 길(open, osascript, launchctl, at 등)
   lines.push(...IPC_ESCAPE_DENIES);
+  // desk의 셸 칸 소켓: 붙으면 사람의 셸 칸에서 명령이 돈다(실측: `(allow default)`만으로는 유닉스 소켓에 붙는다)
+  for (const dir of plan.socketDeny) lines.push(`(deny network-outbound (remote unix-socket (subpath ${sbplString(dir)})))`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -222,6 +235,17 @@ export function bwrapPlan(cwd: string, options: BashSandboxOptions = {}): { args
       args.push('--tmpfs', dir, '--remount-ro', dir);
       placeholders.push(dir);
     }
+  }
+  // desk의 셸 칸 소켓 폴더: bwrap은 유닉스 소켓 연결을 막지 못하고(읽기 전용 마운트여도 소켓에는 붙는다) 빈 tmpfs로 덮어 소켓을 가린다.
+  // 없으면 먼저 만들어 덮는다(덮지 않으면 명령이 도는 동안 desk가 만든 소켓이 보인다). desk가 쓰는 자리라 명령 뒤에 치우지 않는다
+  for (const dir of [...new Set(plan.socketDeny.map((entry) => realOf(entry)))]) {
+    try {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+    } catch (error) {
+      throw new SandboxError(`desk의 셸 칸 소켓 폴더(${dir})를 만들지 못해 가릴 수 없습니다: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!lstatSync(dir).isDirectory()) throw new SandboxError(`desk의 셸 칸 소켓 자리(${dir})가 폴더가 아니어서 가릴 수 없습니다`);
+    args.push('--tmpfs', dir, '--remount-ro', dir);
   }
   return { args, placeholders };
 }

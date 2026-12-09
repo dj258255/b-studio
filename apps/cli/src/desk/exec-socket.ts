@@ -13,6 +13,7 @@ import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:f
 import { homedir } from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
+import { DESK_EXEC_RELATIVE_DIR } from '@b-studio/agent';
 import type { ExecOutcome, ExecRequest, ShellPhase } from './shell-exec';
 
 export const EXEC_PROTOCOL = 1;
@@ -22,7 +23,7 @@ const SOCK_NAME = /^exec-(\d+)\.sock$/;
 
 /** desk가 소켓을 여는 폴더. exec 명령이 같은 곳을 본다 */
 export function deskExecDir(env: Record<string, string | undefined>): string {
-  return path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'desk-exec');
+  return path.join(env.HOME ?? homedir(), DESK_EXEC_RELATIVE_DIR);
 }
 
 export interface ShellInfo {
