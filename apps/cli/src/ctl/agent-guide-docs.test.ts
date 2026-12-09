@@ -110,3 +110,32 @@ describe('에이전트 지침 문서의 명령', () => {
     for (const code of mentioned) expect(real.has(code), `종료 코드 ${code}`).toBe(true);
   });
 });
+
+describe('명령 표의 jangseung exec', () => {
+  const markdown = readFileSync(DOC, 'utf8');
+  const row = markdown.split('\n').find((line) => line.startsWith('| `jangseung exec '));
+  it('표에 exec 행이 있고 적힌 --옵션이 모두 CLI 사용법에 있다', () => {
+    expect(row, '명령 표에 jangseung exec 행이 없다').toBeDefined();
+    expect(CTL_COMMANDS).toContain('exec');
+    for (const flag of new Set(row!.match(/(?<![\w-])--[a-z][a-z-]*/g) ?? [])) {
+      if (flag !== '--') expect(CTL_USAGE, flag).toContain(flag);
+    }
+  });
+
+  it('종료 코드 표의 exec 행(11~15)이 실제 종료 코드와 같은 뜻의 이름이다', () => {
+    const table = new Map([...markdown.matchAll(/^\| (\d+) \| `exec`[^|]*\|$/gm)].map((match) => [Number(match[1]), match[0]]));
+    expect([...table.keys()]).toEqual([EXIT.commandFailed, EXIT.shellBusy, EXIT.noIntegration, EXIT.notShell, EXIT.execLost]);
+    expect(EXIT).toMatchObject({ commandFailed: 11, shellBusy: 12, noIntegration: 13, notShell: 14, execLost: 15 });
+  });
+
+  it('문서의 exec 예시가 진짜 인자 검사를 통과한다(desk에는 붙지 않는다)', async () => {
+    const sample = [...markdown.matchAll(/^jangseung (exec [^#\n]*)/gm)].map((match) => match[1]!.trim().split(/\s+/));
+    expect(sample.length).toBeGreaterThan(0);
+    for (const argv of sample) {
+      const err: string[] = [];
+      const code = await ctlMain(argv, { env: {}, out: () => {}, err: (line) => err.push(line), execDir: path.join(tmp, 'no-desk') });
+      // 인자 검사를 통과하면 desk를 찾는 단계로 가고, desk가 없으니 7이다(2가 아니다)
+      expect({ line: argv.join(' '), code }).toEqual({ line: argv.join(' '), code: EXIT.unreachable });
+    }
+  });
+});

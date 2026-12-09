@@ -20,6 +20,9 @@ import { changesFailed, changesLoaded, openChanges, type ChangesEffect, type Cha
 import { loadComments, saveComments } from './comments-store';
 import { applyListing, listingFailed, type FolderEffect, type FolderState } from './folder';
 import { PaneTerminal } from './pane';
+import { ExecServer, deskExecDir, type ExecHost, type ShellInfo } from './exec-socket';
+import { planShell } from './shell-integration';
+import { ShellExec, type ExecRequest } from './shell-exec';
 import type { DeskPlan, LaneChoice, PlansEffect, PlansState } from './plans';
 import { spaceItems, spaceScreen, spriteFor } from './cards';
 import { helpMaxOffset, previewLine, renderScreen, sidebarView, spaceRect, type PaneView } from './render';
@@ -331,6 +334,10 @@ export interface DeskAppOptions {
   shellEnv?: Record<string, string | undefined>;
   /** 셸 칸의 폴더(기본은 desk를 띄운 폴더) */
   shellCwd?: string;
+  /** jangseung exec가 붙는 소켓을 여는 폴더. 없으면 열지 않는다(테스트는 임시 폴더를 준다) */
+  execDir?: string;
+  /** 셸 통합용 임시 파일을 만드는 폴더(기본은 시스템 임시 폴더) */
+  shellTmp?: string;
   /** 설정 화면(#890). 없으면 Ctrl-b g가 열 수 없다고 알린다 */
   settings?: SettingsHost;
   /** AI 계정(#885). 계정에 고른 그림을 그 계정 세션의 카드에 쓴다 */
@@ -532,6 +539,7 @@ export async function desk(options: DeskOptions, env: NodeJS.ProcessEnv = proces
     draftStore: createDraftStore(dir),
     commentStore: { load: (id) => loadComments(dir, id), save: (id, comments) => saveComments(dir, id, comments) },
     warnings,
+    execDir: deskExecDir(env),
     ...(initialNotice ? { updateNotice: initialNotice } : {}),
   });
   // 기록이 낡았으면 뒤에서 한 번 확인한다(상한 3초). 화면을 막지 않고, 새 판이 새로 알려졌을 때만 아래 줄에 알린다
@@ -541,6 +549,16 @@ export async function desk(options: DeskOptions, env: NodeJS.ProcessEnv = proces
   const code = await app.run();
   if (app.exitWarning) console.error(app.exitWarning);
   return code;
+}
+
+/** 셸 칸 하나. exec는 셸 통합 표지를 받는 셸에만 있다 */
+interface ShellEntry {
+  pty?: ShellPty;
+  ended: boolean;
+  dir: string;
+  exec?: ShellExec;
+  /** 셸 통합용 임시 파일을 지운다 */
+  cleanup?: () => void;
 }
 
 export class DeskApp {
@@ -618,7 +636,10 @@ export class DeskApp {
   /** 나갈 때 배치를 저장하지 못했으면 화면을 되돌린 뒤 보일 글 */
   #exitWarning: string | undefined;
   /** 셸 칸(#873). desk가 직접 든 로컬 셸이라 스튜디오·관문을 거치지 않고, desk를 나가거나 칸을 비우면 끝난다 */
-  readonly #shells = new Map<string, { pty?: ShellPty; ended: boolean; dir: string }>();
+  readonly #shells = new Map<string, ShellEntry>();
+  readonly #execDir: string | undefined;
+  readonly #shellTmp: string | undefined;
+  #execServer: ExecServer | undefined;
   #shellSeq = 0;
   readonly #spawnShell: SpawnShell;
   readonly #catalog: SpriteCatalog | undefined;
@@ -680,6 +701,8 @@ export class DeskApp {
     this.#spawnShell = options.spawnShell ?? spawnWithNodePty;
     this.#shellEnv = options.shellEnv ?? process.env;
     this.#shellCwd = options.shellCwd ?? process.cwd();
+    this.#execDir = options.execDir;
+    this.#shellTmp = options.shellTmp;
     this.#catalog = options.spriteCatalog;
     this.#animate = options.animate !== false;
     this.#settingsHost = options.settings;
@@ -777,6 +800,7 @@ export class DeskApp {
     this.#pollTimer = setInterval(() => void this.#poll(), POLL_MS);
     this.#clockTimer = setInterval(() => this.#scheduleRender(), CLOCK_MS);
     this.#openAgentsStream();
+    this.#startExecServer();
     // 사용량(#889): 처음 한 번, 그 뒤 1분마다
     void this.#fetchUsage({ refresh: false, force: true });
     if (this.#client.limits) this.#usageTimer = setInterval(() => void this.#fetchUsage({ refresh: false, force: true }), USAGE_POLL_MS);
@@ -784,6 +808,44 @@ export class DeskApp {
     if (this.#visible().length > 0) this.#slotsChanged();
     this.#render();
     return done;
+  }
+
+  /** jangseung exec가 붙는 소켓을 연다. 못 열어도 desk는 그대로 돈다(exec만 안 된다) */
+  #startExecServer(): void {
+    if (!this.#execDir) return;
+    const host: ExecHost = {
+      list: () => this.#execList(),
+      exec: (pane, request) => this.#execRun(pane, request),
+    };
+    const server = new ExecServer(host);
+    this.#execServer = server;
+    void server.listen(this.#execDir).then((ok) => {
+      if (!ok || this.#restored) {
+        server.close();
+        if (this.#execServer === server) this.#execServer = undefined;
+      }
+    });
+  }
+
+  #execList(): ShellInfo[] {
+    return [...this.#shells.entries()].map(([id, shell]) => ({
+      id,
+      dir: shell.dir,
+      state: shell.ended ? 'ended' : !shell.exec ? 'no-integration' : shell.exec.phase === 'input' ? 'ready' : shell.exec.phase === 'unknown' ? 'no-integration' : 'busy',
+    }));
+  }
+
+  /**
+   * 칸 id가 desk가 든 셸 칸 표(#shells)에 있고 아직 살아 있을 때만 그 셸에 넣는다. 표에는 desk가 직접 띄운 셸 칸만 있다 —
+   * 에이전트 세션의 터미널은 스튜디오가 들고 있어 이 표에 없으므로 어떤 id를 줘도 닿지 않는다
+   */
+  async #execRun(pane: string, request: ExecRequest) {
+    if (this.#restored) return { status: 'not-shell' as const, message: 'desk가 끝나는 중입니다' };
+    const shell = this.#shells.get(pane);
+    if (!shell) return { status: 'not-shell' as const, message: `${pane}은(는) desk의 셸 칸이 아닙니다. 에이전트 세션 칸에는 명령을 넣지 않습니다` };
+    if (shell.ended || !shell.pty) return { status: 'not-shell' as const, message: '그 셸은 끝났거나 아직 뜨지 않았습니다' };
+    if (!shell.exec) return { status: 'refused' as const, reason: 'no-integration' as const, message: '이 셸 칸은 셸 통합이 없는 셸입니다(지원: zsh, bash 4.4 이상). 아무것도 넣지 않았습니다' };
+    return shell.exec.run(request);
   }
 
   #size(): { cols: number; rows: number } {
@@ -2780,7 +2842,7 @@ export class DeskApp {
   async #openShell(slot: number): Promise<void> {
     const id = `${SHELL_ID}${++this.#shellSeq}`;
     const dir = this.#shellCwd;
-    const entry: { pty?: ShellPty; ended: boolean; dir: string } = { ended: false, dir };
+    const entry: ShellEntry = { ended: false, dir };
     this.#shells.set(id, entry);
     const slots = [...this.#state.slots];
     slots[slot] = id;
@@ -2789,28 +2851,35 @@ export class DeskApp {
     this.#slotsChanged();
     this.#saveLayout();
     const size = this.#ensurePanes().find((entry) => entry.id === id)?.size ?? { cols: 80, rows: 24 };
-    const env = shellEnvOf(this.#shellEnv);
-    const file = env.SHELL || '/bin/sh';
+    // 셸 통합(OSC 133)을 넣을 수 있는 셸(zsh·bash)이면 임시 파일로 넣는다. 사용자의 rc 파일은 고치지 않는다
+    const plan = planShell(shellEnvOf(this.#shellEnv).SHELL || '/bin/sh', shellEnvOf(this.#shellEnv), this.#shellTmp ? { tmpRoot: this.#shellTmp } : {});
+    entry.cleanup = plan.cleanup;
     try {
-      const pty = await this.#spawnShell(file, ['-l'], { name: 'xterm-256color', cols: size.cols, rows: size.rows, cwd: dir, env });
+      const pty = await this.#spawnShell(plan.file, plan.args, { name: 'xterm-256color', cols: size.cols, rows: size.rows, cwd: dir, env: plan.env });
       if (!this.#shells.has(id) || this.#restored) {
         // 띄우는 동안 칸을 비웠거나 desk를 나갔다
         pty.kill();
+        plan.cleanup();
         return;
       }
       entry.pty = pty;
+      if (plan.nonce) entry.exec = new ShellExec(plan.nonce, (data) => pty.write(data));
       this.#sizes.set(id, `${size.cols}x${size.rows}`);
       pty.onData((data) => {
+        entry.exec?.feed(data);
         const pane = this.#panes.get(id);
         if (pane) void pane.write(data).then(() => this.#scheduleRender());
       });
       pty.onExit(({ exitCode }) => {
         entry.ended = true;
+        entry.exec?.end();
+        entry.cleanup?.();
         this.#notes.set(id, `셸이 끝났습니다(${exitCode}) · Ctrl-b x로 칸을 비웁니다`);
         this.#scheduleRender();
       });
     } catch (error) {
       entry.ended = true;
+      plan.cleanup();
       this.#notes.set(id, `셸을 띄우지 못했습니다: ${messageOf(error)}`);
     }
     this.#scheduleRender();
@@ -2845,6 +2914,8 @@ export class DeskApp {
     for (const [id, shell] of this.#shells) {
       if (held.has(id)) continue;
       if (!shell.ended) shell.pty?.kill();
+      shell.exec?.end();
+      shell.cleanup?.();
       this.#shells.delete(id);
     }
     for (const [id, pane] of this.#panes) {
@@ -3535,7 +3606,13 @@ export class DeskApp {
       clearTimeout(entry.timer);
     }
     for (const pane of this.#panes.values()) pane.dispose();
-    for (const shell of this.#shells.values()) if (!shell.ended) shell.pty?.kill();
+    this.#execServer?.close();
+    this.#execServer = undefined;
+    for (const shell of this.#shells.values()) {
+      if (!shell.ended) shell.pty?.kill();
+      shell.exec?.end();
+      shell.cleanup?.();
+    }
     this.#io.setRaw(false);
     // desk가 보낸 Kitty 그림을 지운 뒤 대체 화면을 나간다
     this.#io.write((this.#state.kitty?.clear() ?? '') + (this.#animate ? FOCUS_OFF : '') + (this.#mouseOn ? MOUSE_OFF : '') + LEAVE_SCREEN);

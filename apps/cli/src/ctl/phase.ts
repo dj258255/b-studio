@@ -29,6 +29,16 @@ export const EXIT = {
   unconfirmed: 9,
   /** wait --for gate: 쉬는 중인데 게이트 판정이 없다(질문·바뀐 것 없음 등) */
   noVerdict: 10,
+  /** exec: 명령은 끝났지만 종료 코드가 0이 아니다(--json의 exitCode가 그 값) */
+  commandFailed: 11,
+  /** exec: 거절했다 — 앞 명령이 돌거나 입력줄에 글이 있거나 프롬프트가 아니다. 아무것도 넣지 않았다 */
+  shellBusy: 12,
+  /** exec: 거절했다 — 셸 통합이 없다(지원하지 않는 셸, 중첩 셸, rc가 후크를 덮어씀). 아무것도 넣지 않았다 */
+  noIntegration: 13,
+  /** exec: 거절했다 — 그 칸이 desk의 셸 칸이 아니다(에이전트 세션 칸 등)거나 셸이 끝났다. 아무것도 넣지 않았다 */
+  notShell: 14,
+  /** exec: 넣었지만 끝·종료 코드를 확인하지 못했다(셸이 끝남, 표지가 어긋남) */
+  execLost: 15,
 } as const;
 
 // 상태 판정은 휴대폰 앱과 같은 규칙을 쓴다(packages/phone-client/src/phase.ts)
