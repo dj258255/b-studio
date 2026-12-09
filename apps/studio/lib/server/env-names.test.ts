@@ -21,8 +21,8 @@ describe('환경 변수 새 이름과 옛 이름', () => {
     const tokens = 'alice:abcdefghijklmnopqrstuvwxyz';
     expect(authConfig({ JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: secret, JANGSEUNG_AUTH_TOKENS: tokens }).mode).toBe('token');
     expect(authConfig({ B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: secret, B_STUDIO_AUTH_TOKENS: tokens }).mode).toBe('token');
-    // 둘 다: 새 이름의 none이 이긴다
-    expect(authConfig({ JANGSEUNG_AUTH: 'none', B_STUDIO_AUTH: 'token' }).mode).toBe('none');
+    // 둘 다 있고 방식이 다르면 하나를 고르지 않고 거절한다(새 이름의 none이 옛 token을 가려 인증이 꺼지지 않게, 트러블슈팅 608)
+    expect(() => authConfig({ JANGSEUNG_AUTH: 'none', B_STUDIO_AUTH: 'token' })).toThrow('B_STUDIO_AUTH');
     // 옛 이름이어도 짧은 비밀은 거절한다(검사가 새 이름에만 걸리지 않는다)
     expect(() => authConfig({ B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: 'short', B_STUDIO_AUTH_TOKENS: tokens })).toThrow();
   });
