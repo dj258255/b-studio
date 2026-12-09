@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { SANDBOX_ID } from '@b-studio/sandbox';
+import { SANDBOX_ID } from '@jangseung/sandbox';
 import { afterAll, describe, expect, it } from 'vitest';
 import { assertDeletable, assertResumableHome, planRecovery, removeSessionHome } from './session-lifecycle';
 import { book, loadTable } from './frozen-vectors';

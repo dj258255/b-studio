@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { decodeNative, encodeLoneSurrogates, native } from '@b-studio/sandbox';
+import { decodeNative, encodeLoneSurrogates, native } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { gitEnvFrom, stagedMismatchOf } from './checkpoints';
 import { Gen, readEnvNumber } from './differential-kit';

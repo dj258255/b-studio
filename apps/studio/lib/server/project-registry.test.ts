@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { CheckpointStore } from '@b-studio/agent';
+import { CheckpointStore } from '@jangseung/agent';
 import { afterEach, describe, expect, it } from 'vitest';
 import { generatedFilePaths, readRegistry, unregisterProject } from './project-registry';
 

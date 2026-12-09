@@ -10,8 +10,8 @@ const spies = vi.hoisted(() => ({
   postComment: vi.fn<(...args: unknown[]) => Promise<{ url?: string }>>(async () => ({})),
 }));
 
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return {
     ...actual,
     updateIssue: spies.updateIssue,
@@ -21,7 +21,7 @@ vi.mock('@b-studio/agent', async (importOriginal) => {
   };
 });
 
-import { parseRemote, Workspace, type Requirement } from '@b-studio/agent';
+import { parseRemote, Workspace, type Requirement } from '@jangseung/agent';
 import {
   publishedTrackingIssue,
   refreshTrackingIssueBody,

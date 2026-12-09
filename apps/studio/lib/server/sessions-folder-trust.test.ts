@@ -1,15 +1,15 @@
 import { mkdir, mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** 가짜 제공자·프로젝트가 쓰는 상태. vi.mock 팩토리에서 쓰려고 hoisted로 둔다 */
 const fake = vi.hoisted(() => ({ root: '' }));
 
 // 샌드박스(Docker)를 띄우지 않는다. providerFromEnv만 가짜로 바꾸고 나머지는 그대로 쓴다(세션 만들기·중지·체크포인트는 실제 코드가 돈다)
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-trust-fake',
     name: 'fake',
@@ -53,12 +53,12 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
 
 // 프로젝트 탐색만 임시 폴더의 studio.yaml로 바꾼다(작업 복사본·체크포인트·기동 흐름은 실제 코드가 돈다)
 vi.mock('./projects', () => ({
-  findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
+  findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root),
 }));
 
 // 로그인 확인만 가짜로 바꾼다(실제 claude·모델을 부르지 않는다)
-vi.mock('@b-studio/agent', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@b-studio/agent')>()),
+vi.mock('@jangseung/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jangseung/agent')>()),
   preflightClaudeCode: async () => ({ ok: true as const, account: {} }),
 }));
 

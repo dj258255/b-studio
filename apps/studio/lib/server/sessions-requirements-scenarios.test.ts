@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discoverJsFile, flattenDiscoveredFile, type Requirement } from '@b-studio/agent';
+import { discoverJsFile, flattenDiscoveredFile, type Requirement } from '@jangseung/agent';
 import {
   buildMatrixTestRunRows,
   buildRequirementTestRunEvidence,

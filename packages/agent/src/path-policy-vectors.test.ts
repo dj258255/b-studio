@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { canonicalProjectPath, foldName, normalizeProjectPath } from './path-names';
 import { checkToolPolicy, DEFAULT_DENIED_COMMANDS, hasApprovalToken, isProtectedPath, isToolAllowed, isWithinScope } from './policy';

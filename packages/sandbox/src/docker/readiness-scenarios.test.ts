@@ -4,7 +4,7 @@ import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { ManagedServiceSpec } from '@b-studio/spec';
+import type { ManagedServiceSpec } from '@jangseung/spec';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { isDockerUnreachable, SandboxError } from '../errors';
 import { ReadinessError, type ReadinessPolicy } from '../readiness';

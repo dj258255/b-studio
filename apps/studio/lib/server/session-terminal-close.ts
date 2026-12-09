@@ -1,4 +1,4 @@
-import { native, type NativeSessionState } from '@b-studio/sandbox';
+import { native, type NativeSessionState } from '@jangseung/sandbox';
 
 /**
  * 세션 터미널 실행의 닫기·열린 실행·CLI 종료·위반 갈 곳(ADR-210, 4f B4a). 판정과 순서·점유 풀기는 Rust `crates/bstudio-session`의 `terminal`이 하고,

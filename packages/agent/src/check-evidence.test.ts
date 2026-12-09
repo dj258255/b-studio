@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WorkflowPageCheck } from '@b-studio/spec';
+import type { WorkflowPageCheck } from '@jangseung/spec';
 import type { BrowserPageResult } from './browser-check';
 import { browserPageEvidence, finishEvidence, httpPageEvidence, MAX_EVIDENCE_LINES, testEvidence } from './check-evidence';
 

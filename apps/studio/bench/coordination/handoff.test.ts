@@ -2,9 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { CheckpointStore, checkToolPolicy } from '@b-studio/agent';
-import { executionPolicyFor, reviewChanges } from '@b-studio/agent';
-import { loadProject, parseSpec } from '@b-studio/spec';
+import { CheckpointStore, checkToolPolicy } from '@jangseung/agent';
+import { executionPolicyFor, reviewChanges } from '@jangseung/agent';
+import { loadProject, parseSpec } from '@jangseung/spec';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StudioEvent } from '../../lib/studio-events';
 import {

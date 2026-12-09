@@ -18,7 +18,7 @@
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { AgentTerminal, TerminalSize } from '@b-studio/sandbox';
+import type { AgentTerminal, TerminalSize } from '@jangseung/sandbox';
 import {
   closeSessionTerminal,
   disposeSessionTerminal,

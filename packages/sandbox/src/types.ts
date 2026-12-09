@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 
 export type ContainerState = 'created' | 'running' | 'paused' | 'restarting' | 'removing' | 'exited' | 'dead' | 'unknown';
 

@@ -17,7 +17,7 @@ pnpm typecheck
 pnpm test
 ```
 
-CI도 이 순서로 돌립니다(`.github/workflows/ci.yml`의 `check`). `pnpm --filter @b-studio/studio lint`와 `pnpm --filter @b-studio/studio build`까지 돌립니다. 이 `build`는 라우트 코드젠이 최신인지 보는 `gen-routes --check`이고 production 번들 빌드가 아닙니다. 스튜디오 서버나 터미널 작업대를 고칠 때는 `pnpm studio`로 띄워 보고 lint와 이 확인도 돌립니다.
+CI도 이 순서로 돌립니다(`.github/workflows/ci.yml`의 `check`). `pnpm --filter @jangseung/studio lint`와 `pnpm --filter @jangseung/studio build`까지 돌립니다. 이 `build`는 라우트 코드젠이 최신인지 보는 `gen-routes --check`이고 production 번들 빌드가 아닙니다. 스튜디오 서버나 터미널 작업대를 고칠 때는 `pnpm studio`로 띄워 보고 lint와 이 확인도 돌립니다.
 
 ## 작업 흐름
 
@@ -98,7 +98,7 @@ CI도 이 순서로 돌립니다(`.github/workflows/ci.yml`의 `check`). `pnpm -
 | `packages/sandbox` | 단위 테스트, 가능하면 실제 Docker 재현 |
 | `packages/agent` | 단위 테스트, 게이트 변경은 `pnpm e2e:terminal-orders`. e2e 다섯 개는 main에 들어간 뒤와 매일 밤 `e2e` 워크플로가 돌린다(Actions에서 손으로도 돌릴 수 있다) |
 | `crates/*` | `cargo test --workspace --locked`. 판정을 옮겼으면 옛 TS 구현과 같은 입력의 차등 시험. 막는 검사는 커밋 보안 검토 뒤 병합 |
-| `apps/studio` | 타입 검사, lint, `pnpm --filter @b-studio/studio build`(라우트 코드젠 확인), 관련 서버 계약 시험(`apps/studio/server`) |
+| `apps/studio` | 타입 검사, lint, `pnpm --filter @jangseung/studio build`(라우트 코드젠 확인), 관련 서버 계약 시험(`apps/studio/server`) |
 | `apps/cli` | 관련 단위 테스트, `pnpm typecheck`. `desk`처럼 화면을 그리는 명령은 확인용 스튜디오에 붙여 실제 터미널(또는 node-pty)에서 |
 | 템플릿 | 템플릿 자체 빌드와 `examples/orders` 기동 |
 | 문서만 | 링크, 명령, 파일 경로가 현재 저장소와 맞는지 확인 |

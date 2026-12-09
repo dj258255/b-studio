@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { decodeNative, encodeLoneSurrogates, encodeNative, native } from '@b-studio/sandbox';
-import { AUTO_PAGE_MAX, type LoadedProject, type WorkflowStage, type WorkflowSpec } from '@b-studio/spec';
+import { decodeNative, encodeLoneSurrogates, encodeNative, native } from '@jangseung/sandbox';
+import { AUTO_PAGE_MAX, type LoadedProject, type WorkflowStage, type WorkflowSpec } from '@jangseung/spec';
 import { DECLARED_CHECKS_CHECK } from './declared-checks';
 import { describeLoadExpect } from './load-check';
 import { DEFAULT_DENIED_COMMANDS, type ExecutionPolicy } from './policy';

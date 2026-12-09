@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { AgentUsage } from '@b-studio/agent';
+import type { AgentUsage } from '@jangseung/agent';
 import {
   MODEL_PROXY_MAX_REQUEST_BYTES,
   MODEL_PROXY_MAX_RESPONSE_BYTES,

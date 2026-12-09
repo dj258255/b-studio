@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -10,8 +10,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 const fake = vi.hoisted(() => ({ root: '' }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-label-fake',
     name: 'fake',
@@ -54,15 +54,15 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
 });
 
 vi.mock('./projects', () => ({
-  findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
+  findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root),
 }));
 
 // claude-code 백엔드는 세션을 만들 때 실제 CLI 로그인을 확인한다(preflightClaudeCode). 이 테스트는 세션 이름 저장만
 // 보므로 CLI를 부르지 않고 바로 통과시킨다(sessions-lazy.test.ts가 샌드박스를 가짜로 바꾸는 것과 같은 이유).
 // fetchClaudeCodeModels도 실제 CLI를 띄우므로 늘 실패하게 해 model-picker.ts가 알려진 대체 표(CLAUDE_CODE_ALIASES)로
 // 되돌아가게 한다(SDK 응답 매핑 자체는 model-picker.test.ts가 별도로 확인한다)
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return {
     ...actual,
     preflightClaudeCode: async () => ({ ok: true as const }),

@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { planSandbox } from '@b-studio/agent';
+import { planSandbox } from '@jangseung/agent';
 import { createWorld, Driver, startNodeTarget, type World } from './harness';
 
 /**

@@ -1,4 +1,4 @@
-import { STUDIO_CALLER } from '@b-studio/spec';
+import { STUDIO_CALLER } from '@jangseung/spec';
 import { SandboxError } from '../errors';
 import { encodeNative, native, type NativeVerifyResult } from '../native';
 import { definedEnv } from '../stream-exec';

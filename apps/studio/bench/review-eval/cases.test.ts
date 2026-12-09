@@ -1,4 +1,4 @@
-import { checkFindingLocations } from '@b-studio/agent';
+import { checkFindingLocations } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import { EVAL_CASES, evalSetHash } from './cases';
 import { DEFECT_TAGS, EVAL_LANGUAGES } from './types';

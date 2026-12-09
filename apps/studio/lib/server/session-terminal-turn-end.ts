@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * 세션 터미널의 턴 끝(Stop 훅) 판정(ADR-212, 4f B4c). 판정은 Rust `crates/bstudio-session`의 `terminal::turn_end`가 한다(순수 함수).

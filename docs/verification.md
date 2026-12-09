@@ -8,11 +8,11 @@
 cargo test --workspace --locked
 pnpm typecheck
 pnpm test
-pnpm --filter @b-studio/studio lint
-pnpm --filter @b-studio/studio build
+pnpm --filter @jangseung/studio lint
+pnpm --filter @jangseung/studio build
 ```
 
-CI는 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)의 `check` 작업에서 이 순서로 실행합니다(`pnpm install --frozen-lockfile` 뒤). `cargo test --workspace --locked`는 막는 검사 판정의 Rust 크레이트 시험입니다(ADR-191). `pnpm typecheck`는 패키지 5개(`spec`·`agent`·`sandbox`·`apps/cli`·`apps/studio`)를 돌립니다. `pnpm --filter @b-studio/studio build`는 라우트 코드젠이 최신인지 보는 `gen-routes --check`이고 production 번들 빌드가 아닙니다. CI는 같은 파일의 `images` 작업에서 운영 이미지 네 개(studio와 템플릿 셋)를 올리지 않고 빌드만 합니다. 실제 Docker가 필요한 E2E 다섯 개는 `e2e` 워크플로가 main에 들어간 뒤와 매일 밤 돌립니다.
+CI는 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)의 `check` 작업에서 이 순서로 실행합니다(`pnpm install --frozen-lockfile` 뒤). `cargo test --workspace --locked`는 막는 검사 판정의 Rust 크레이트 시험입니다(ADR-191). `pnpm typecheck`는 패키지 5개(`spec`·`agent`·`sandbox`·`apps/cli`·`apps/studio`)를 돌립니다. `pnpm --filter @jangseung/studio build`는 라우트 코드젠이 최신인지 보는 `gen-routes --check`이고 production 번들 빌드가 아닙니다. CI는 같은 파일의 `images` 작업에서 운영 이미지 네 개(studio와 템플릿 셋)를 올리지 않고 빌드만 합니다. 실제 Docker가 필요한 E2E 다섯 개는 `e2e` 워크플로가 main에 들어간 뒤와 매일 밤 돌립니다.
 
 자동 검사만으로는 요구사항과 테스트가 실제로 이어져 있는지 알 수 없습니다. desk 요구사항 화면(`Ctrl-b e`)의 "테스트" 탭은 백엔드 JUnit 결과를 요구사항 id에 직접 붙여, 통과·실패를 요구사항 단위로 읽게 합니다.
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { apiKeyEnvName, clientForProfile, parseInteractiveArgs, runInteractiveSession } from '@b-studio/agent';
+import { apiKeyEnvName, clientForProfile, parseInteractiveArgs, runInteractiveSession } from '@jangseung/agent';
 import { loadModelFile, modelFilePath, ModelFileError } from './agent-tty/model-file';
 import { forceManagedArgs, managedDir } from './agent-tty/managed';
 import { loadProxyFile, proxyFilePath, ProxyFileError } from './agent-tty/proxy-file';

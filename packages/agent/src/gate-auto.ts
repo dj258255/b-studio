@@ -1,4 +1,4 @@
-import { loadProject, AUTO_PAGE_DEFAULT, AUTO_PAGE_MAX, SPEC_FILE, SpecError, type AutoPageChecks } from '@b-studio/spec';
+import { loadProject, AUTO_PAGE_DEFAULT, AUTO_PAGE_MAX, SPEC_FILE, SpecError, type AutoPageChecks } from '@jangseung/spec';
 import type { DeclaredHost } from './gate-check';
 import { collectImportGraph, DEFAULT_IMPORT_GRAPH_LIMITS, DEFAULT_TRACE_DEPTH } from './import-graph';
 import { DEFAULT_DYNAMIC_ROUTE_FALLBACK } from './next-routes';

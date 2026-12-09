@@ -14,8 +14,8 @@
  *
  *  - P0 기준선   작업 분해 없이 Claude Code 하나가 과제 전체를 한 번에 한다(비교 기준, `--backend claude-code` 전용)
  */
-import type { PlanBackend, Topology } from '@b-studio/agent';
-import type { WorkflowPageCheck } from '@b-studio/spec';
+import type { PlanBackend, Topology } from '@jangseung/agent';
+import type { WorkflowPageCheck } from '@jangseung/spec';
 
 export type Strategy = 'P0' | 'S0' | 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'S6' | 'S7';
 

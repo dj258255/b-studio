@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { decodeNative, encodeLoneSurrogates, native } from '@b-studio/sandbox';
+import { decodeNative, encodeLoneSurrogates, native } from '@jangseung/sandbox';
 import { decodeLoneSurrogates } from './lone-surrogates';
 import { zodShape } from './tool-schema';
 import type { buildTools, ToolOutcome } from './tools';

@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * 세션 터미널의 요청·도구 입력 분류(ADR-215, 4f B5a). 판정은 Rust `crates/bstudio-session`의 `terminal::classify`가 한다(순수 함수).

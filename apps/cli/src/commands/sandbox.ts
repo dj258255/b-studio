@@ -1,5 +1,5 @@
 import { styleText } from 'node:util';
-import { pruneSandboxLeftovers, type PruneResult, type SandboxLeftovers } from '@b-studio/sandbox';
+import { pruneSandboxLeftovers, type PruneResult, type SandboxLeftovers } from '@jangseung/sandbox';
 
 const KINDS: ReadonlyArray<[keyof SandboxLeftovers, string]> = [
   ['containers', '컨테이너'],

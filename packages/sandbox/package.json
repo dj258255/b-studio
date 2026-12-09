@@ -1,5 +1,5 @@
 {
-  "name": "@b-studio/sandbox",
+  "name": "@jangseung/sandbox",
   "version": "0.5.0",
   "license": "MIT",
   "private": true,
@@ -12,7 +12,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@b-studio/spec": "workspace:*",
+    "@jangseung/spec": "workspace:*",
     "dotenv": "17.1.0"
   },
   "devDependencies": {

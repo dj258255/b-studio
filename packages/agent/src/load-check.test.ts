@@ -1,5 +1,5 @@
-import type { LoadResult } from '@b-studio/sandbox';
-import type { WorkflowLoadCheck } from '@b-studio/spec';
+import type { LoadResult } from '@jangseung/sandbox';
+import type { WorkflowLoadCheck } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { describeLoadExpect, judgeLoad, loadRequestFor } from './load-check';
 

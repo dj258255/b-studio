@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { cleanDraftText } from './session-terminal-draft';
 
 /**

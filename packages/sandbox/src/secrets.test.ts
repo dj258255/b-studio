@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { parseDotenv, Redactor, resolveSecrets, SecretError } from './secrets';
 

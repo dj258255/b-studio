@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const execFileAsync = promisify(execFile);
@@ -13,8 +13,8 @@ const execFileAsync = promisify(execFile);
  */
 const fake = vi.hoisted(() => ({ root: '', disposed: [] as Array<[string, string]> }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-terminal-fake',
     name: 'fake',
@@ -48,12 +48,12 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
 });
 
 // 계정 테스트(#885)가 codex 세션을 만든다. 진짜 codex CLI를 부르지 않게 로그인 확인만 바꾼다
-vi.mock('@b-studio/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@b-studio/agent')>()), preflightCodex: async () => ({ ok: true }),
+vi.mock('@jangseung/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@jangseung/agent')>()), preflightCodex: async () => ({ ok: true }),
   // 진짜 claude가 없는 기계(CI)에서도 claude-code 세션을 만든다. 시험이 보는 것은 대상이지 CLI 설치가 아니다
   preflightClaudeCode: async () => ({ ok: true }),
 }));
 
-vi.mock('./projects', () => ({ findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root) }));
+vi.mock('./projects', () => ({ findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root) }));
 vi.mock('./session-terminal', () => ({
   disposeSessionTerminal: async (sessionId: string, sandboxId: string) => {
     fake.disposed.push([sessionId, sandboxId]);

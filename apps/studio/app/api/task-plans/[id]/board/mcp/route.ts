@@ -1,4 +1,4 @@
-import { handleBoardMcpRequest } from '@b-studio/agent';
+import { handleBoardMcpRequest } from '@jangseung/agent';
 import { resolveBoardToken } from '@/lib/server/task-plans';
 
 /**

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Workspace } from '@b-studio/agent';
+import { Workspace } from '@jangseung/agent';
 import { buildPlainRequest, confineToProject, PLAIN_BASELINE_TOOLS, runPlainBaseline, type PlainBaselineQuery, type PlainBaselineSdk } from './plain-baseline';
 import { BENCH_TASKS } from './tasks';
 

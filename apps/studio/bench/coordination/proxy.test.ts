@@ -1,6 +1,6 @@
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { buildContractSystem, buildPlannerSystem } from '@b-studio/agent';
+import { buildContractSystem, buildPlannerSystem } from '@jangseung/agent';
 import { afterEach, describe, expect, it } from 'vitest';
 import { isPlannerRequest, startProxy, type ProxyHandle } from './proxy';
 

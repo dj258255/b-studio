@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { native, type NativeRedactor } from './native';
 
 /** 이보다 짧은 값은 로그의 평범한 단어와 겹쳐, 가림이 확실하지 않거나 출력을 망가뜨린다 */

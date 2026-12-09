@@ -34,13 +34,13 @@ import {
   type TaskLane,
   type Topology,
   type VerifyMode,
-} from '@b-studio/agent';
+} from '@jangseung/agent';
 import { claudeCodeAsk } from './claude-code-ask';
 import { assertDesignApprovedForRequest } from './design-pipeline';
-import type { Checkpoint } from '@b-studio/agent';
-import type { LoadedProject } from '@b-studio/spec';
-import { Redactor, resolveSecrets } from '@b-studio/sandbox';
-import type { WorkflowPageCheck } from '@b-studio/spec';
+import type { Checkpoint } from '@jangseung/agent';
+import type { LoadedProject } from '@jangseung/spec';
+import { Redactor, resolveSecrets } from '@jangseung/sandbox';
+import type { WorkflowPageCheck } from '@jangseung/spec';
 import type { SessionMode, StudioEvent } from '@/lib/studio-events';
 import { summarizeTaskPlan } from '@/lib/task-plan-metrics';
 import {

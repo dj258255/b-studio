@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const execFileAsync = promisify(execFile);
@@ -21,8 +21,8 @@ const fake = vi.hoisted(() => ({
   createPullRequest: vi.fn(async () => ({ url: 'https://github.com/acme/verifyproj/pull/1', number: 1, created: true })),
 }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-merge-preview-fake',
     name: 'fake',
@@ -66,17 +66,17 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
 });
 
 vi.mock('./projects', () => ({
-  findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
+  findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root),
 }));
 
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return { ...actual, createPullRequest: (...args: unknown[]) => (fake.createPullRequest as (...a: unknown[]) => unknown)(...args) };
 });
 
 vi.mock('./session-terminal', async () => (await import('./test-support/session-terminal-stub')).sessionTerminalStub());
 
-import { CheckpointStore } from '@b-studio/agent';
+import { CheckpointStore } from '@jangseung/agent';
 import { createSession, getSnapshot, restoreCheckpoint, sessionChangeSize, sessionHistory, stopSession } from './sessions';
 import { completeTerminalRun } from './test-support/terminal-run';
 

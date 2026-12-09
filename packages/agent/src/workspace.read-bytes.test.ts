@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRegularFileBytesSync } from './workspace';
 

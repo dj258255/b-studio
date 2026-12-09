@@ -1,5 +1,5 @@
-import { decodeNative, native } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import { decodeNative, native } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import { decodeLoneSurrogates } from './lone-surrogates';
 import { requirementRecordIdsForGate } from './requirement-integrity';
 import type { RegularFileRead } from './workspace';

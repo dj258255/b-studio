@@ -14,8 +14,8 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
  */
 const fake = vi.hoisted(() => ({ cleaned: [] as string[], disposed: [] as Array<[string, string]> }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   return {
     ...actual,
     providerFromEnv: () => ({

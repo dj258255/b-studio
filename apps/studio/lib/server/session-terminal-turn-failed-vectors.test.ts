@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { afterAll, describe, expect, it } from 'vitest';
 import { cliEnded, retryRoute, terminalRunClosed, turnFailed, beginTerminalClose } from './session-terminal-close';
 import { frozenModule, loadTable } from './frozen-vectors';

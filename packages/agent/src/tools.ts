@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { decodeNative, describeUsage, encodeLoneSurrogates, encodeNative, native, type InfraCheckResult, type Sandbox, type StartOptions } from '@b-studio/sandbox';
-import { parseSpec, SpecError, SPEC_FILE, type LoadedProject } from '@b-studio/spec';
+import { decodeNative, describeUsage, encodeLoneSurrogates, encodeNative, native, type InfraCheckResult, type Sandbox, type StartOptions } from '@jangseung/sandbox';
+import { parseSpec, SpecError, SPEC_FILE, type LoadedProject } from '@jangseung/spec';
 import { summarizeContract } from './contract-diff';
 import type { Note, NoteKind } from './coordination';
 import { checkToolPolicy, type ApprovalRequest, type ExecutionPolicy, type PolicyDecision } from './policy';

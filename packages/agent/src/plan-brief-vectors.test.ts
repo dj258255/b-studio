@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { buildContractSystem, buildContractUser } from './lane-contracts';
 import type { TaskLane } from './task-plan';

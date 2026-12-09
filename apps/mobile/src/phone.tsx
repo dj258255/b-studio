@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { PhoneClient, PhoneSessions } from '@b-studio/phone-client';
+import { PhoneClient, PhoneSessions } from '@jangseung/phone-client';
 import { secureStore } from './storage';
 
 interface PhoneContextValue {

@@ -1,6 +1,6 @@
-import { planLanes } from '@b-studio/agent';
+import { planLanes } from '@jangseung/agent';
 import path from 'node:path';
-import { loadProject } from '@b-studio/spec';
+import { loadProject } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { BENCH_TASKS, integrationChecksFor, missingCoordinationTools, planFor, STRATEGIES as ALL_STRATEGIES, STRATEGY_LABELS, type Strategy } from './tasks';
 

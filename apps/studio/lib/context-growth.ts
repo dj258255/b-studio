@@ -8,7 +8,7 @@
  * 벤치(bench/coordination/turns.ts)처럼 늘어난 토큰을 글자 수 비율로 되추정하지 않는다. 여기서는 조각별 글자 수를
  * 그대로 보여주고("무엇이 얼마나 컸는지"), 급증 판정과 다시 읽힐 비용 추정만 컨텍스트 토큰 값(turn_usage가 남긴 값)으로 한다.
  */
-import { isRepeatNote, type AgentEvent } from '@b-studio/agent';
+import { isRepeatNote, type AgentEvent } from '@jangseung/agent';
 import type { StudioEvent } from './studio-events';
 
 /** 급증 판정: 절대 증가량(토큰). 도구 결과 예산(6,000자 ≈ 1,500토큰, E7 참고)보다 훨씬 큰 증가만 잡는다 */

@@ -23,7 +23,7 @@
  *
  * ADR-067은 앱만 만들고 DB 같은 부가 서비스는 만들지 않아 첫 기동이 실패할 수 있었다(ADR-073).
  * 이제 앱 폴더에서 찾은 compose 파일(compose.yaml·docker-compose.yml 등)에서 postgres·redis·kafka 같은 잘 알려진 인프라
- * 이미지를 쓰는 서비스를 함께 가져오고(`@b-studio/spec`의 순수 함수, apps/studio는 `yaml` 패키지를 직접 물지 않는다),
+ * 이미지를 쓰는 서비스를 함께 가져오고(`@jangseung/spec`의 순수 함수, apps/studio는 `yaml` 패키지를 직접 물지 않는다),
  * compose가 없어도 Spring(JPA+postgresql)·FastAPI(psycopg·SQLAlchemy+postgres) 의존성이 있으면 postgres를 새로 제안한다.
  * 앱 설정(application.properties/yml, .env.example)에서 참조를 찾아 관리형 서비스에 접속 환경 변수도 채운다(추측이라 "확인:" 메모를 남긴다).
  *
@@ -62,9 +62,9 @@ import {
   type ImportedInfraService,
   type InfraService,
   type WirableInfraService,
-} from '@b-studio/spec';
+} from '@jangseung/spec';
 
-export type { InfraService } from '@b-studio/spec';
+export type { InfraService } from '@jangseung/spec';
 
 /** workspace: 지원 스택이 아닌 폴더를 코드·테스트만으로 등록할 때의 잠자는 컨테이너(#946). 사람이 고른 테스트 명령만 돌린다 */
 export type DetectedTemplate = 'nextjs' | 'vite' | 'spring-boot' | 'fastapi' | 'workspace';

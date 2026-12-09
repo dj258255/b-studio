@@ -1,5 +1,5 @@
-import { native, encodeNative, decodeNative } from '@b-studio/sandbox';
-import { AUTO_PAGE_DEFAULT, AUTO_PAGE_MAX } from '@b-studio/spec';
+import { native, encodeNative, decodeNative } from '@jangseung/sandbox';
+import { AUTO_PAGE_DEFAULT, AUTO_PAGE_MAX } from '@jangseung/spec';
 
 /**
  * 이번 실행에서 바뀐 파일 목록에서 "게이트가 스스로 열어 볼 Next.js 페이지"를 찾는다(순수 함수).

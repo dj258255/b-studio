@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Board, externalBoardAccess } from '@b-studio/agent';
+import { Board, externalBoardAccess } from '@jangseung/agent';
 
 const mocks = vi.hoisted(() => ({ resolveBoardToken: vi.fn() }));
 

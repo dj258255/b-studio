@@ -1,4 +1,4 @@
-import { AGENT_READ_ONLY_MARK, isReadOnlyPrompt } from '@b-studio/sandbox';
+import { AGENT_READ_ONLY_MARK, isReadOnlyPrompt } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import {
   TERMINAL_PASTE_LIMIT,

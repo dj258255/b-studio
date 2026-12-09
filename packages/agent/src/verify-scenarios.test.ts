@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { native, SandboxError, type EgressDenial, type InfraCheckResult, type LogLine, type Sandbox, type ServiceUsage } from '@b-studio/sandbox';
-import { loadProject, type LoadedProject } from '@b-studio/spec';
+import { native, SandboxError, type EgressDenial, type InfraCheckResult, type LogLine, type Sandbox, type ServiceUsage } from '@jangseung/sandbox';
+import { loadProject, type LoadedProject } from '@jangseung/spec';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { OpenApiDocument } from './contract-diff';
 import * as current from './verify';

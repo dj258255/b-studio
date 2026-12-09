@@ -19,7 +19,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ClaudeCodeUsageTracker, describeResultFailure, noResultMessage, spawnClaudeCli, type AgentUsage, type CliStopOptions, type Effort, type ModelAsk } from '@b-studio/agent';
+import { ClaudeCodeUsageTracker, describeResultFailure, noResultMessage, spawnClaudeCli, type AgentUsage, type CliStopOptions, type Effort, type ModelAsk } from '@jangseung/agent';
 
 export interface ClaudeCodeAskOptions {
   /** CLI를 돌리는 작업 폴더. 도구가 없어 파일을 읽지는 않지만, 호출의 작업 위치를 정해 둔다 */

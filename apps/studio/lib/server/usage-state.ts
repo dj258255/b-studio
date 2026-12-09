@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { AgentUsage } from '@b-studio/agent';
-import { native } from '@b-studio/sandbox';
+import type { AgentUsage } from '@jangseung/agent';
+import { native } from '@jangseung/sandbox';
 import { periodKey, totalTokens, type UsageWindow } from '@/lib/usage';
 
 /**

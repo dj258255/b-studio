@@ -1,6 +1,6 @@
 import { sep as pathSep } from 'node:path';
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
-import type { WorkflowStage } from '@b-studio/spec';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
+import type { WorkflowStage } from '@jangseung/spec';
 import type { SessionCommit } from './checkpoints';
 import { assertAllowedRequirementEndpoint } from './requirement-issues';
 import { isDocCheckpointPath, VERIFICATION_STAGES } from './workflow';

@@ -1,4 +1,4 @@
-import type { AgentUsage, RunMetrics } from '@b-studio/agent';
+import type { AgentUsage, RunMetrics } from '@jangseung/agent';
 import type { StudioEvent } from '@/lib/studio-events';
 import { terminalPasteText } from '@/lib/terminal';
 import { openSessionTerminal, sessionTerminalCliAlive, writeSessionTerminal } from './session-terminal';

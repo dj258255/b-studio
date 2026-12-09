@@ -5,7 +5,7 @@
  * 세션을 만들 때 고른 모델 id를 검증한다. `B_STUDIO_CMD_FREE_ONLY=1`이면 무료 모델만 돌려준다.
  * 로그인하지 않았거나 CLI가 없으면 빈 목록과 이유를 돌려주고, 그때의 세션 모델 검증은 id 형식만 본다.
  */
-import { listCommandCodeModels, type CommandCodeModel } from '@b-studio/agent';
+import { listCommandCodeModels, type CommandCodeModel } from '@jangseung/agent';
 import { StudioError } from './errors';
 
 /** 목록을 다시 불러오기까지의 간격 */

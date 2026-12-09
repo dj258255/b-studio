@@ -70,10 +70,10 @@ import { startProxy, type ProxyHandle } from './proxy';
 import { redact } from './redact';
 import { laneTaskRow, summarize, type BenchEscalation, type BenchHandoffRow, type BenchLaneRow, type BenchRow } from './summary';
 import { BENCH_TASKS, integrationChecksFor, missingCoordinationTools, planFor, STRATEGY_LABELS, type BenchTask, type LaneBackends, type PlannedPlan, type Strategy } from './tasks';
-import { loadProject } from '@b-studio/spec';
-import { contractAskFromClient, planLanes, planLimitsFromEnv, requestLaneContracts, type ContractAsk, type LaneContractsResult } from '@b-studio/agent';
+import { loadProject } from '@jangseung/spec';
+import { contractAskFromClient, planLanes, planLimitsFromEnv, requestLaneContracts, type ContractAsk, type LaneContractsResult } from '@jangseung/agent';
 import { planBriefsFromEvents, signatureKey, traceFromEvents, type LaneTrace, type PlanBriefRecord } from './trace';
-import type { AgentUsage, SelfCheckMode, Topology } from '@b-studio/agent';
+import type { AgentUsage, SelfCheckMode, Topology } from '@jangseung/agent';
 import { costForUsageByModel, parsePriceTable, type TokenPrices } from '../../lib/token-types';
 import type { SessionSnapshot, StudioEvent } from '../../lib/studio-events';
 import type { TaskPlanMetrics } from '../../lib/task-plan-metrics';
@@ -241,7 +241,7 @@ async function assertFreeOnlyModel(backend: Backend, model: string | undefined):
   if (backend !== 'commandcode' && backend !== 'opencode') throw new Error('--free-only는 --backend commandcode 또는 opencode에서만 쓸 수 있습니다');
   if (!model) return;
   if (backend === 'opencode') {
-    const { listOpenCodeModels } = await import('@b-studio/agent');
+    const { listOpenCodeModels } = await import('@jangseung/agent');
     const models = await listOpenCodeModels().catch(() => []);
     const found = models.find((candidate) => candidate.id === model);
     if (found && (!found.free || !found.usable)) throw new Error(`--free-only: ${model}은(는) 쓸 수 있는 무료 모델이 아닙니다${found.reason ? `: ${found.reason}` : ''}`);
@@ -250,7 +250,7 @@ async function assertFreeOnlyModel(backend: Backend, model: string | undefined):
     }
     return;
   }
-  const { listCommandCodeModels } = await import('@b-studio/agent');
+  const { listCommandCodeModels } = await import('@jangseung/agent');
   const models = await listCommandCodeModels().catch(() => []);
   const found = models.find((candidate) => candidate.id === model);
   if (found && !found.free) throw new Error(`--free-only: ${model}은(는) 무료 모델이 아닙니다`);
@@ -867,7 +867,7 @@ function timestamp(): string {
 async function preflightCli(backend: Backend, cwd: string): Promise<boolean> {
   if (backend === 'openai') return true;
   if (backend === 'claude-code') {
-    const { preflightClaudeCode } = await import('@b-studio/agent');
+    const { preflightClaudeCode } = await import('@jangseung/agent');
     const preflight = await preflightClaudeCode({ cwd });
     if (!preflight.ok) {
       console.error(`로컬 Claude Code를 쓸 수 없습니다: ${preflight.reason}`);
@@ -877,7 +877,7 @@ async function preflightCli(backend: Backend, cwd: string): Promise<boolean> {
     return true;
   }
   if (backend === 'codex') {
-    const { preflightCodex } = await import('@b-studio/agent');
+    const { preflightCodex } = await import('@jangseung/agent');
     const preflight = await preflightCodex();
     if (!preflight.ok) {
       console.error(`로컬 Codex를 쓸 수 없습니다: ${preflight.reason}`);
@@ -887,7 +887,7 @@ async function preflightCli(backend: Backend, cwd: string): Promise<boolean> {
     return true;
   }
   if (backend === 'opencode') {
-    const { preflightOpenCode } = await import('@b-studio/agent');
+    const { preflightOpenCode } = await import('@jangseung/agent');
     const preflight = await preflightOpenCode();
     if (!preflight.ok) {
       console.error(`로컬 OpenCode를 쓸 수 없습니다: ${preflight.reason}`);
@@ -896,7 +896,7 @@ async function preflightCli(backend: Backend, cwd: string): Promise<boolean> {
     console.log('로컬 OpenCode 확인');
     return true;
   }
-  const { preflightCommandCode } = await import('@b-studio/agent');
+  const { preflightCommandCode } = await import('@jangseung/agent');
   const preflight = await preflightCommandCode();
   if (!preflight.ok) {
     console.error(`로컬 Command Code를 쓸 수 없습니다: ${preflight.reason}`);

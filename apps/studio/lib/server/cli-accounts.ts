@@ -16,8 +16,8 @@
  * 로그인 자체(각 CLI 프로세스)는 그대로 진행된다 — 사람이 로그를 보고 "브라우저에서 열기" 전에 직접 복사할 수 있다).
  */
 import { spawn as nodeSpawn } from 'node:child_process';
-import { describeAccount, preflightClaudeCode, preflightCodex, preflightCommandCode, preflightGemini, preflightOpenCode } from '@b-studio/agent';
-import { stripAnsi } from '@b-studio/sandbox';
+import { describeAccount, preflightClaudeCode, preflightCodex, preflightCommandCode, preflightGemini, preflightOpenCode } from '@jangseung/agent';
+import { stripAnsi } from '@jangseung/sandbox';
 
 /** 계정 연결 화면이 다루는 백엔드. api·demo는 로그인 CLI가 없어 뺀다 */
 export const CLI_ACCOUNT_BACKENDS = ['claude-code', 'codex', 'commandcode', 'opencode', 'gemini'] as const;

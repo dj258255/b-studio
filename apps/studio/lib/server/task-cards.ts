@@ -1,4 +1,4 @@
-import { isProtectedPath } from '@b-studio/agent';
+import { isProtectedPath } from '@jangseung/agent';
 import { z } from 'zod';
 import { StudioError } from './errors';
 

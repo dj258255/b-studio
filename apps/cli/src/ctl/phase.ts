@@ -2,7 +2,7 @@
  * 스크립트 제어 명령(jangseung ls·wait …)이 세션 상태를 읽는 순수 함수. 새 판정은 만들지 않는다 —
  * 스튜디오가 /api/agents에 준 state·terminal.waiting·gate를 이름만 붙여 가르고, 게이트 결과는 그대로 옮긴다.
  */
-import { gateOf, phaseOf } from '@b-studio/phone-client/shared';
+import { gateOf, phaseOf } from '@jangseung/phone-client/shared';
 import type { DeskItem } from '../desk/types';
 
 /** 종료 코드. USAGE와 문서(docs/getting-started.md)의 표와 같다 */
@@ -44,7 +44,7 @@ export const EXIT = {
 } as const;
 
 // 상태 판정은 휴대폰 앱과 같은 규칙을 쓴다(packages/phone-client/src/phase.ts)
-export { phaseOf, PHASE_LABEL, gateOf, GATE_LABEL, type Phase, type GateState } from '@b-studio/phone-client/shared';
+export { phaseOf, PHASE_LABEL, gateOf, GATE_LABEL, type Phase, type GateState } from '@jangseung/phone-client/shared';
 
 export const WAIT_TARGETS = ['idle', 'input', 'permission', 'done', 'gate', 'any'] as const;
 export type WaitTarget = (typeof WAIT_TARGETS)[number];

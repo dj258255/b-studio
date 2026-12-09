@@ -5,7 +5,7 @@
  * `~/.cache/b-studio/projects/<프로젝트 id>/services.json`에 둔다(저장소를 더럽히지 않는다).
  *
  * 저장한 선택이 없으면(처음 폴더를 열 때) 기본값(managed 서비스 + 그 서비스가 기대는(depends_on) 서비스의
- * 닫힘, @b-studio/spec의 defaultServiceSelection)을 쓴다 — app이 쓰지 않는 부가 서비스(아무도 기대지 않는
+ * 닫힘, @jangseung/spec의 defaultServiceSelection)을 쓴다 — app이 쓰지 않는 부가 서비스(아무도 기대지 않는
  * 카프카 등)는 기본으로 뜨지 않는다. 저장한 뒤 compose에 새로 생긴 부가 서비스(known 기준, 도그푸딩 마찰 138,
  * ADR-146)는 depends_on 여부와 무관하게 기본으로 켠다 — 나중에 compose에 더한 서비스는 쓰려고 일부러 넣은
  * 것으로 본다(실측: mediamtx는 어느 managed 서비스도 depends_on으로 기대지 않는다).
@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { defaultServiceSelection, newlyAddedServices, type LoadedProject } from '@b-studio/spec';
+import { defaultServiceSelection, newlyAddedServices, type LoadedProject } from '@jangseung/spec';
 
 export interface ServiceSelectionFile {
   version: 1;

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { loadProject, SpecError } from '@b-studio/spec';
+import { loadProject, SpecError } from '@jangseung/spec';
 import { authToken } from './commands/auth';
 import { bootProbe } from './commands/boot-probe';
 import { deskConfigDir } from './desk/config';

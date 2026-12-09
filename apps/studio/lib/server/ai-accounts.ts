@@ -15,7 +15,7 @@ import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { ACCOUNT_DIR_ENV } from '@b-studio/sandbox';
+import { ACCOUNT_DIR_ENV } from '@jangseung/sandbox';
 import { CLI_ACCOUNT_BACKENDS, isCliAccountBackend, type CliAccountBackend } from './cli-accounts';
 import { StudioError } from './errors';
 

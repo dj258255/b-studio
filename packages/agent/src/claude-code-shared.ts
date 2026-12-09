@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 import { childEnv, resolveCliCommand, type CliMessage } from './claude-cli-process';
 import type { AgentUsage } from './agent-types';
 import type { Effort } from './anthropic-client';

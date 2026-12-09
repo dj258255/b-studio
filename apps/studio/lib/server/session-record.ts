@@ -1,4 +1,4 @@
-import { native, type NativeSessionRecord } from '@b-studio/sandbox';
+import { native, type NativeSessionRecord } from '@jangseung/sandbox';
 import type { StudioEvent } from '@/lib/studio-events';
 
 /**

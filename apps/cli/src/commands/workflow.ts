@@ -1,5 +1,5 @@
-import { piPolicyEnvironment, VERIFICATION_STAGES, workflowStages } from '@b-studio/agent';
-import type { LoadedProject } from '@b-studio/spec';
+import { piPolicyEnvironment, VERIFICATION_STAGES, workflowStages } from '@jangseung/agent';
+import type { LoadedProject } from '@jangseung/spec';
 
 /**
  * studio.yaml에서 실제로 강제할 워크플로를 보여 준다.

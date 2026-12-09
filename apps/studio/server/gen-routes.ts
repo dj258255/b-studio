@@ -1,5 +1,5 @@
 /**
- * app 아래 route.ts를 훑어 라우트 표(server/routes.gen.ts)를 만든다. 실행: pnpm --filter @b-studio/studio routes
+ * app 아래 route.ts를 훑어 라우트 표(server/routes.gen.ts)를 만든다. 실행: pnpm --filter @jangseung/studio routes
  *
  * 표를 미리 만들어 두는 까닭: 시작할 때 폴더를 훑지 않아도 되고, import 경로가 소스에 그대로 있어 번들러·타입 검사가 따라간다.
  * 모듈은 표에서 `() => import(...)`로 두어, 처음 불릴 때 불러온다(시작이 빠르고 쓰지 않는 라우트의 의존성을 불러오지 않는다).
@@ -34,7 +34,7 @@ export async function scanRoutes(appDir: string): Promise<ScannedRoute[]> {
 export function renderRoutesModule(routes: readonly ScannedRoute[]): string {
   const lines = routes.map((route) => `  { pattern: ${JSON.stringify(route.pattern)}, load: () => import(${JSON.stringify(`../app/${route.file.replace(/\.ts$/, '')}`)}) },`);
   return [
-    '// 이 파일은 server/gen-routes.ts가 만든다. 손으로 고치지 말고 `pnpm --filter @b-studio/studio routes`로 다시 만든다',
+    '// 이 파일은 server/gen-routes.ts가 만든다. 손으로 고치지 말고 `pnpm --filter @jangseung/studio routes`로 다시 만든다',
     "import type { RouteEntry } from './router';",
     '',
     'export const routes: RouteEntry[] = [',
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   if (process.argv.includes('--check')) {
     const current = await readFile(target, 'utf8').catch(() => '');
     if (current !== rendered) {
-      console.error('server/routes.gen.ts가 app 아래 라우트와 다릅니다. pnpm --filter @b-studio/studio routes로 다시 만드세요');
+      console.error('server/routes.gen.ts가 app 아래 라우트와 다릅니다. pnpm --filter @jangseung/studio routes로 다시 만드세요');
       process.exit(1);
     }
     console.log(`라우트 ${routes.length}개, server/routes.gen.ts가 최신입니다`);

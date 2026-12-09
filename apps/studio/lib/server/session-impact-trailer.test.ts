@@ -1,4 +1,4 @@
-import type { AgentResult } from '@b-studio/agent';
+import type { AgentResult } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import { checkpointTrailers } from './session-text';
 

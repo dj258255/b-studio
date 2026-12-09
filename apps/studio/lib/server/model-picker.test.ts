@@ -1,4 +1,4 @@
-import { CLAUDE_CODE_MODELS_UNSUPPORTED, type ModelInfo } from '@b-studio/agent';
+import { CLAUDE_CODE_MODELS_UNSUPPORTED, type ModelInfo } from '@jangseung/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({

@@ -14,7 +14,7 @@
  *
  * 판정은 Rust(`crates/bstudio-guard/src/stuck_loading.rs`, ADR-191 3단계 3h)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
  */
-import { encodeNative, native } from '@b-studio/sandbox';
+import { encodeNative, native } from '@jangseung/sandbox';
 
 /** 화면 확인이 함께 본 증거. 하나라도 있으면 "빈 화면"을 데이터 실패의 결과로 본다 */
 export interface StuckLoadingEvidence {

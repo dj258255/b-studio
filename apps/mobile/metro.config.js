@@ -9,5 +9,5 @@ const config = getDefaultConfig(projectRoot);
 
 config.watchFolders = [...(config.watchFolders ?? []), client];
 config.resolver.nodeModulesPaths = [path.resolve(projectRoot, 'node_modules')];
-config.resolver.extraNodeModules = { '@b-studio/phone-client': client };
+config.resolver.extraNodeModules = { '@jangseung/phone-client': client };
 module.exports = config;

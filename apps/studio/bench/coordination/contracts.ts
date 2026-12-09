@@ -13,7 +13,7 @@
  *
  * 실제 모델 호출·Docker 없이 테스트할 수 있게 실행 파일을 주입받는다(`command`·`commandArgs`, 가짜 CLI). Agent SDK는 쓰지 않는다.
  */
-import type { ContractAsk } from '@b-studio/agent';
+import type { ContractAsk } from '@jangseung/agent';
 import { claudeCodeAsk, type ClaudeCodeAskOptions } from '../../lib/server/claude-code-ask';
 
 export type ClaudeCodeContractOptions = ClaudeCodeAskOptions;

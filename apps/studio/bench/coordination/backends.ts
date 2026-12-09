@@ -5,7 +5,7 @@
  * `--dry`가 아니면 `--backend`를 반드시 받는다(claude-code·codex·commandcode·opencode·gemini=본인 PC CLI, openai=유료 API).
  */
 
-import { backendSupportsBoard, type SelfCheckMode } from '@b-studio/agent';
+import { backendSupportsBoard, type SelfCheckMode } from '@jangseung/agent';
 import type { Strategy } from './tasks';
 
 export type Backend = 'claude-code' | 'codex' | 'commandcode' | 'opencode' | 'gemini' | 'openai';
@@ -198,7 +198,7 @@ const BOARD_STRATEGIES: ReadonlySet<Strategy> = new Set(['S2', 'S3', 'S5', 'S6',
 
 /**
  * 조율 전략(S2·S3·S5·S6·S7)을 돌리는데 계획 기본이나 레인 백엔드 중 게시판을 지원하지 않는 것이 있으면 Docker·모델을
- * 건드리기 전에 막는다. 지원 여부 판정은 @b-studio/agent의 backendSupportsBoard 한 곳에서만 한다(단일 진실 원천) —
+ * 건드리기 전에 막는다. 지원 여부 판정은 @jangseung/agent의 backendSupportsBoard 한 곳에서만 한다(단일 진실 원천) —
  * 이 함수는 그 표를 찾아보기만 하고 스스로 판정하지 않는다.
  */
 export function assertCoordinationBackend(strategies: readonly Strategy[], backend: Backend, laneBackends: ReadonlyMap<BenchLaneGroup, LaneBackendChoice>): void {

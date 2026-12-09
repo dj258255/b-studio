@@ -1,4 +1,4 @@
-import { planLanes } from '@b-studio/agent';
+import { planLanes } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import { StudioError } from './errors';
 import { cardsToPlan } from './task-cards';

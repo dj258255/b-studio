@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 
 const spies = vi.hoisted(() => ({
   inspectSource: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => undefined),
@@ -10,16 +10,16 @@ const spies = vi.hoisted(() => ({
   localFolderAllowed: vi.fn(() => false),
 }));
 
-vi.mock('@b-studio/spec', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/spec')>();
+vi.mock('@jangseung/spec', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/spec')>();
   return {
     ...actual,
     loadProject: async (dir: string) =>
       ({ root: dir, spec: { name: 'orders', repository: undefined }, managed: [] }) as unknown as LoadedProject,
   };
 });
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return { ...actual, CheckpointStore: { inspectSource: spies.inspectSource } };
 });
 vi.mock('./project-registry', () => ({ readRegistry: async () => [] }));

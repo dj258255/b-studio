@@ -34,7 +34,7 @@ use crate::workspace_state::SnapshotRead;
 const DECLARED_CHECKS_CHECK: &str = "declared-checks";
 /// 선언을 약하게 바꾼 것을 알리는 검사 이름
 const WEAKENED_CHECK: &str = "weakened-declarations";
-/// TS 사본: `@b-studio/spec`의 `AUTO_PAGE_MAX`. 생성기가 TS 값과 같은지 확인한다
+/// TS 사본: `@jangseung/spec`의 `AUTO_PAGE_MAX`. 생성기가 TS 값과 같은지 확인한다
 pub const AUTO_PAGE_MAX: f64 = 10.0;
 
 type Res<T> = Result<T, GateRunError>;

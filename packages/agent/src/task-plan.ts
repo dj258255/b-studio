@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { encodeLoneSurrogates, native } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import { jsonrepair } from 'jsonrepair';
 import { z } from 'zod';
 import { decodeLoneSurrogates } from './lone-surrogates';

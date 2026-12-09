@@ -18,9 +18,9 @@ flowchart TB
   subgraph Node[Node 프로세스: 앞단의 자식, 유닉스 소켓]
     SERVER[apps/studio/server<br/>node:http, 인증 재확인, 라우트]
     subgraph Core[코어 패키지]
-      SPEC[@b-studio/spec]
-      AGENT[@b-studio/agent + Pi bridge]
-      SANDBOX[@b-studio/sandbox]
+      SPEC[@jangseung/spec]
+      AGENT[@jangseung/agent + Pi bridge]
+      SANDBOX[@jangseung/sandbox]
       ROUTER[Model Router]
     end
   end

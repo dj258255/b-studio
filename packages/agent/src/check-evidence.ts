@@ -1,5 +1,5 @@
-import { encodeNative, native } from '@b-studio/sandbox';
-import type { WorkflowPageCheck } from '@b-studio/spec';
+import { encodeNative, native } from '@jangseung/sandbox';
+import type { WorkflowPageCheck } from '@jangseung/spec';
 import type { BrowserPageResult } from './browser-check';
 
 /**

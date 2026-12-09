@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify, styleText } from 'node:util';
-import { fetchContract, VerificationGate, Workspace, type AgentEvent } from '@b-studio/agent';
-import type { LoadedProject } from '@b-studio/spec';
+import { fetchContract, VerificationGate, Workspace, type AgentEvent } from '@jangseung/agent';
+import type { LoadedProject } from '@jangseung/spec';
 import { runSandboxSession } from '../session';
 import { createLabeler, describe, print, type Label } from '../ui';
 

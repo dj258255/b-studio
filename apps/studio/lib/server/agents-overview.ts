@@ -7,8 +7,8 @@
  * 판정 규칙(state·attention)은 순수 함수로 두고 테스트한다. 수집기는 기존 목록 함수가 돌려주는 것만 쓴다 —
  * 권한 규칙을 새로 만들지 않는다(로그인한 사람이 볼 수 있는 것은 그대로).
  */
-import type { AgentEvent, AgentUsage, RequestMismatch } from '@b-studio/agent';
-import { stripAnsi } from '@b-studio/sandbox';
+import type { AgentEvent, AgentUsage, RequestMismatch } from '@jangseung/agent';
+import { stripAnsi } from '@jangseung/sandbox';
 import type { FleetView } from '@/lib/fleet-types';
 import { mismatchLine } from '@/lib/mismatch';
 import type { SessionMode, SessionSnapshot, StudioEvent } from '@/lib/studio-events';

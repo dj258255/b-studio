@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { LoadedProject, ManagedServiceSpec } from '@b-studio/spec';
+import type { LoadedProject, ManagedServiceSpec } from '@jangseung/spec';
 import { isDockerUnreachable, SandboxError } from '../errors';
 import { DEFAULT_READINESS, type ReadinessPolicy } from '../readiness';
 import { assertSandboxId } from '../sandbox-id';

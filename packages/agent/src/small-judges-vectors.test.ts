@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { pickStaleTemp, restoreDatabaseName } from './database-branches';
 import { validateTaskGraph, type TaskNode } from './task-graph';

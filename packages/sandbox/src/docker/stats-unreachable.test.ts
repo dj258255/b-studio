@@ -1,7 +1,7 @@
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SandboxError } from '../errors';
 import { LocalDockerProvider } from './compose-provider';

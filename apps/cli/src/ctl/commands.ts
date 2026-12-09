@@ -5,7 +5,7 @@
 import { StudioRequestError, type StudioClient } from '../desk/client';
 import { concurrentUsage, concurrentUsageOf, concurrentUsageText, type ConcurrentUsage } from '../desk/concurrent-usage';
 import { cleanText } from '../desk/screen';
-import { markOf, pasteText, PASTE_START, PASTE_END, reacted, typeBlock, type Mark } from '@b-studio/phone-client/shared';
+import { markOf, pasteText, PASTE_START, PASTE_END, reacted, typeBlock, type Mark } from '@jangseung/phone-client/shared';
 import type { DeskAccountLimits, DeskItem } from '../desk/types';
 import { CtlError } from './connect';
 import { keyBytes, KEY_HELP } from './keys';

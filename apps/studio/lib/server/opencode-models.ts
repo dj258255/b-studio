@@ -8,7 +8,7 @@
  * 정상 경로는 로그인한 제공자의 모델이다. "무료 모델만" 필터는 다른 제공자의 무료 모델을 위해 남기되 기본값은 꺼 둔다.
  * CLI가 없으면 빈 목록과 이유를 돌려주고, 그때의 세션 모델 검증은 id 형식만 본다.
  */
-import { listOpenCodeModels, type OpenCodeModel } from '@b-studio/agent';
+import { listOpenCodeModels, type OpenCodeModel } from '@jangseung/agent';
 import { StudioError } from './errors';
 
 /** 목록을 다시 불러오기까지의 간격 */

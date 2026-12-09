@@ -12,7 +12,7 @@
  * 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다. 요구사항 추출(모델 호출)·추천·재추출 병합·추적표 조립은
  * 웹 화면과 함께 쓸 곳이 없어 지웠다(#1560).
  */
-import { decodeNative, encodeLoneSurrogates, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeLoneSurrogates, encodeNative, native } from '@jangseung/sandbox';
 import { z } from 'zod';
 
 import { decodeLoneSurrogates } from './lone-surrogates';

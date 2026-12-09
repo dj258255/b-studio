@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { encodeLoneSurrogates, native, type Sandbox } from '@b-studio/sandbox';
-import type { LoadedProject, WorkflowPageCheck, WorkflowSpec } from '@b-studio/spec';
+import { encodeLoneSurrogates, native, type Sandbox } from '@jangseung/sandbox';
+import type { LoadedProject, WorkflowPageCheck, WorkflowSpec } from '@jangseung/spec';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { BrowserUnavailableError, StepFailedError, type BrowserPageResult, type BrowserPageStep, type BrowserRunner } from './browser-check';
 import { VerificationGate, type PageFetcher } from './gate';

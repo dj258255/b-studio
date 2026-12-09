@@ -12,7 +12,7 @@
 import { copyFileSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { AgentUsage } from '@b-studio/agent';
+import type { AgentUsage } from '@jangseung/agent';
 import { estimateCostUsd, matchTokenPrices } from '../token-types';
 import type { TokenPricing } from './token-report';
 import { usageStateDir } from './usage-state';

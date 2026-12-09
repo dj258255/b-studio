@@ -22,7 +22,7 @@ import { runPool } from './pool';
 import { redact } from './redact';
 import { summarize, type BenchRow } from './summary';
 import type { BenchTask, LaneBackends, Strategy } from './tasks';
-import type { SelfCheckMode, Topology } from '@b-studio/agent';
+import type { SelfCheckMode, Topology } from '@jangseung/agent';
 
 export interface PlannedUnit {
   /** 계획한 전체 순번(1부터). 직렬 실행이었다면 같은 인자로 record()가 매겼을 order와 같다 */

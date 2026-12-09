@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * 세션 터미널의 요청 시작·쓰기 직전·MCP 판정(ADR-211, 4f B4b). 판정은 Rust `crates/bstudio-session`의 `terminal::prompt`가 한다(순수 함수).

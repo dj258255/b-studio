@@ -1,6 +1,6 @@
 import type { Browser, Page } from 'playwright-core';
-import { encodeLoneSurrogates, native } from '@b-studio/sandbox';
-import type { WorkflowPageStep } from '@b-studio/spec';
+import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
+import type { WorkflowPageStep } from '@jangseung/spec';
 import { startOriginProxy, type OriginProxy } from './origin-proxy';
 import { trackPendingRequests } from './pending-requests';
 

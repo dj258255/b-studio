@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { native } from '../../../../packages/sandbox/src';
 import { SandboxError } from '../../../../packages/sandbox/src/errors';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { AUTO_PAGE_MAX } from '../../../../packages/spec/src/schema';
 import type { AgentEvent } from '../../../../packages/agent/src/agent-types';
 import { VerificationGate } from '../../../../packages/agent/src/gate';

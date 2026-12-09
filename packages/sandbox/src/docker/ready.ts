@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { LoadedProject, ManagedServiceSpec } from '@b-studio/spec';
+import type { LoadedProject, ManagedServiceSpec } from '@jangseung/spec';
 import { SandboxError } from '../errors';
 import { native } from '../native';
 import type { NativeAwaitReadyInput, NativeScanInput } from '../native';

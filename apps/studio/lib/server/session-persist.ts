@@ -1,4 +1,4 @@
-import { native, type NativePersister, type NativePersistState } from '@b-studio/sandbox';
+import { native, type NativePersister, type NativePersistState } from '@jangseung/sandbox';
 import type { SessionRecord } from './session-record';
 
 /**

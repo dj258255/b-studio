@@ -1,4 +1,4 @@
-import type { AgentUsage } from '@b-studio/agent';
+import type { AgentUsage } from '@jangseung/agent';
 import type { ContextGrowthReport } from './context-growth';
 
 export type { ContextGrowthReport, ContextGrowthSource, ContextGrowthSourceKind, ContextGrowthTurn, ContextJump } from './context-growth';

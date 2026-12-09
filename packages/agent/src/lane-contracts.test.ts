@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { buildContractSystem, buildContractUser, contractAskFromClient, MAX_LANE_CONTRACTS, requestLaneContracts } from './lane-contracts';
 import type { ModelClient } from './agent-types';

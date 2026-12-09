@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioEvent } from '../studio-events';
 
@@ -38,8 +38,8 @@ const fake = vi.hoisted(() => ({
   maxTurns: undefined as number | undefined,
 }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-termturn-fake',
     name: 'fake',
@@ -102,8 +102,8 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
   return { ...actual, providerFromEnv: () => ({ name: 'fake', isolation: undefined, create: async () => sandbox }) };
 });
 
-vi.mock('./projects', () => ({ findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root) }));
-vi.mock('@b-studio/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@b-studio/agent')>()), preflightCodex: async () => ({ ok: true as const }) }));
+vi.mock('./projects', () => ({ findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root) }));
+vi.mock('@jangseung/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@jangseung/agent')>()), preflightCodex: async () => ({ ok: true as const }) }));
 vi.mock('./session-terminal', () => ({
   disposeSessionTerminal: async () => {},
   interruptSessionTerminal: (sessionId: string) => {
@@ -519,7 +519,7 @@ describe('N14: 맞추기의 읽기와 행동 사이', () => {
   }, 30_000);
 
   it('원격 주소를 읽지 못하면 기억하지 않는다(없는 주소로 기억해 나중 확인이 열리지 않게)', async () => {
-    const { CheckpointStore } = await import('@b-studio/agent');
+    const { CheckpointStore } = await import('@jangseung/agent');
     const spy = vi.spyOn(CheckpointStore.prototype, 'remoteUrl').mockRejectedValue(new Error('git config를 읽지 못했습니다'));
     try {
       const session = await open();

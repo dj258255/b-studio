@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { boardMcpToolSpecs } from '../board-mcp';
 import { gatewayToolSpecs } from '../gateway-tools';
