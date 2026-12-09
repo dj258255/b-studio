@@ -99,7 +99,7 @@ describe('Workspace', () => {
   });
 
   // 실제 저장 이름(3y)의 "운영체제가 알려 주는 이름" 처리(대소문자만 다른 안쪽 이름은 그 표기로, 루트 밖으로 어긋난 값은 거절, `..x` 같은 안쪽 이름은 안쪽,
-  // 풀지 못하면 받은 이름)는 Rust로 옮겨 가 crates/bstudio-io/src/workspace_io.rs의 `stored_segments` 시험이 본다.
+  // 풀지 못하면 받은 이름)는 Rust로 옮겨 가 crates/jangseung-io/src/workspace_io.rs의 `stored_segments` 시험이 본다.
   // 여기서 Node의 realpathSync.native를 가로채던 시험은 그 호출이 없어져 더는 할 수 없다. 대소문자 변형 이름의 실제 동작은 workspace-io-behavior.test.ts가 본다
 
   it('beginRun에 기준 문서를 넘기면 디스크가 아니라 그것을 고정한다(없었으면 null)', async () => {

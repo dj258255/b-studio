@@ -154,13 +154,13 @@ async function main() {
 
   // 1. Rust: 네이티브 모듈(.node가 될 dylib)과 앞단 실행 파일. 개발용 target과 섞이지 않게 따로 둔 폴더에 빌드한다
   const targetDir = path.resolve(process.env.CARGO_TARGET_DIR ?? path.join(root, 'target', 'bundle'));
-  log(`cargo build --release --locked -p bstudio-node -p bstudio-server (대상 폴더 ${targetDir})`);
-  run('cargo', ['build', '--release', '--locked', '-p', 'bstudio-node', '-p', 'bstudio-server'], {
+  log(`cargo build --release --locked -p jangseung-node -p jangseung-server (대상 폴더 ${targetDir})`);
+  run('cargo', ['build', '--release', '--locked', '-p', 'jangseung-node', '-p', 'jangseung-server'], {
     cwd: root,
     env: { ...process.env, CARGO_TARGET_DIR: targetDir, MACOSX_DEPLOYMENT_TARGET: process.env.MACOSX_DEPLOYMENT_TARGET ?? DEFAULT_DEPLOYMENT_TARGET },
   });
-  const dylib = path.join(targetDir, 'release', 'libbstudio_node.dylib');
-  const front = path.join(targetDir, 'release', 'bstudio-server');
+  const dylib = path.join(targetDir, 'release', 'libjangseung_node.dylib');
+  const front = path.join(targetDir, 'release', 'jangseung-server');
   for (const file of [dylib, front]) if (!existsSync(file)) fail(`빌드 결과가 없습니다: ${file}`);
 
   // 2. Node 배포 받기·확인(작업 폴더를 만들기 전에 실패하게 먼저 한다)
@@ -184,11 +184,11 @@ async function main() {
     // 5. 네이티브 모듈과 앞단
     const nativeDir = path.join(app, 'packages', 'sandbox', 'native');
     mkdirSync(nativeDir, { recursive: true });
-    copyFileSync(dylib, path.join(nativeDir, 'bstudio_node.node'));
+    copyFileSync(dylib, path.join(nativeDir, 'jangseung_node.node'));
     const frontDir = path.join(app, 'target', 'release');
     mkdirSync(frontDir, { recursive: true });
-    copyFileSync(front, path.join(frontDir, 'bstudio-server'));
-    chmodSync(path.join(frontDir, 'bstudio-server'), 0o755);
+    copyFileSync(front, path.join(frontDir, 'jangseung-server'));
+    chmodSync(path.join(frontDir, 'jangseung-server'), 0o755);
 
     // 6. Node 런타임(bin/node와 LICENSE만)
     run('tar', ['-xzf', nodeDist.file, '-C', work, `${nodeDist.name}/bin/node`, `${nodeDist.name}/LICENSE`], { env: { ...process.env, COPYFILE_DISABLE: '1' } });

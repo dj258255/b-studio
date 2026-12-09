@@ -1,6 +1,6 @@
 import { nativeYaml } from './native';
 
-/** Rust 읽기 쪽이 `NaN`·`Infinity`·`-0`을 JSON에 담는 표시 객체의 키(crates/bstudio-guard/src/js_json.rs, sandbox의 decodeNative와 같다) */
+/** Rust 읽기 쪽이 `NaN`·`Infinity`·`-0`을 JSON에 담는 표시 객체의 키(crates/jangseung-guard/src/js_json.rs, sandbox의 decodeNative와 같다) */
 const NONFINITE_KEY = '\u0000nf';
 
 export class YamlReadError extends Error {

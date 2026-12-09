@@ -418,7 +418,7 @@ Claude Code와 Codex는 CLI마다 계정을 여럿 둘 수 있습니다. 계정�
 | `JANGSEUNG_ANTHROPIC_CONTEXT` | 위 기본 모델의 컨텍스트 크기(토큰). 0 이하이거나 숫자가 아니면 기본값을 씁니다 | `200000` |
 | `JANGSEUNG_OPENCODE_MODEL` | `opencode` 백엔드의 모델(`provider/model`). 세션에서 고른 모델이 먼저입니다. 둘 다 없으면 실행이 "모델을 골라야 합니다" 오류로 끝납니다 | 없음 |
 | `JANGSEUNG_GEMINI_MODEL` | Gemini CLI 백엔드의 모델(예: `gemini-2.5-pro`). 세션에서 고른 모델이 먼저이고, 둘 다 없으면 같은 오류로 끝납니다 | 없음 |
-| `JANGSEUNG_SKIP_NATIVE_BUILD` | `1`이면 `pnpm install`의 `postinstall`(`scripts/build-native.mjs`)이 Rust 모듈 빌드를 건너뜁니다. cargo가 없는 운영 이미지의 node 단계가 앞 단계에서 빌드한 `bstudio_node.node`를 복사해 쓸 때 씁니다(`apps/studio/Dockerfile`). 이 파일이 없으면 판정을 하지 못해 던지므로 개발 환경에서는 쓰지 않습니다 | 없음 |
+| `JANGSEUNG_SKIP_NATIVE_BUILD` | `1`이면 `pnpm install`의 `postinstall`(`scripts/build-native.mjs`)이 Rust 모듈 빌드를 건너뜁니다. cargo가 없는 운영 이미지의 node 단계가 앞 단계에서 빌드한 `jangseung_node.node`를 복사해 쓸 때 씁니다(`apps/studio/Dockerfile`). 이 파일이 없으면 판정을 하지 못해 던지므로 개발 환경에서는 쓰지 않습니다 | 없음 |
 | `JANGSEUNG_CONTAINER_RUNTIME` | 더는 지원하지 않습니다. 값이 있으면 조용히 기본 런타임으로 떨어지지 않고 시작을 거절합니다(ADR-221). 서비스 컨테이너는 Docker 기본 런타임으로 돕니다 | 없음 |
 | `JANGSEUNG_AUTH_STATE_DIR` | 로그아웃한 세션과 운영자가 무효화한 사용자를 적는 파일(`revocations.json`)의 폴더 | `~/.cache/b-studio/auth` |
 | `JANGSEUNG_TASK_PLANS_DIR` | 작업 분해 계획을 저장하는 폴더 | `~/.cache/b-studio/task-plans` |

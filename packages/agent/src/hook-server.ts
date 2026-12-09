@@ -6,7 +6,7 @@ import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
  * 요청 본문은 CLI가 훅에 준 JSON이고, 응답은 CLI가 훅의 출력으로 읽을 JSON이다. 127.0.0.1의 임의 포트에만 열고,
  * 서버마다 새로 만든 bearer 토큰이 맞는 요청만 받는다.
  *
- * 전송은 Rust가 한다(ADR-201, crates/bstudio-io/src/loopback_server.rs): 포트 열기, Host·토큰 확인, 메서드와 요청 대상 원문의 라우트 비교,
+ * 전송은 Rust가 한다(ADR-201, crates/jangseung-io/src/loopback_server.rs): 포트 열기, Host·토큰 확인, 메서드와 요청 대상 원문의 라우트 비교,
  * 본문 4MiB 상한, 닫기. 여기는 Rust가 넘긴 원래 바이트를 옛 서버와 똑같이 읽고(`JSON.parse`) 처리를 부른다. 값을 꺼내는 일은 `JSON.parse`에 남긴다.
  * `JSON.parse`와 받는 입력이 다르면(짝 없는 서로게이트 이스케이프, 중복 키, 큰 수) 입력의 값이 달라지기 때문이다. 읽혔는지의 종류는 ADR-219에서 코어가 가른다(`readHookBody`).
  * 옛 `node:http` 서버는 지웠다(#1347).

@@ -7,7 +7,7 @@ import { ChangeTracker } from './change-tracker';
 import { readProjectFileSync, readRegularFileBytesSync, Workspace, WorkspaceError } from './workspace';
 
 /**
- * 작업 공간의 파일 시스템 I/O 동작 고정 시험(ADR-195 4f A3). 옛 TS 구현(node:fs)과 Rust(bstudio-io)가 같은 시험을 통과해야 한다.
+ * 작업 공간의 파일 시스템 I/O 동작 고정 시험(ADR-195 4f A3). 옛 TS 구현(node:fs)과 Rust(jangseung-io)가 같은 시험을 통과해야 한다.
  * 기대값은 이 기기의 파일 시스템을 기준으로 적지 않는다: 대소문자를 구분하는지 실행 중에 확인해 두 경우를 나눠 적는다
  * (macOS 기본 볼륨은 구분하지 않고 리눅스 CI는 구분한다).
  */

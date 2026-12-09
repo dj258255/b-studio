@@ -1,7 +1,7 @@
 import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 
 /**
- * 두 OpenAPI 문서를 견주는 판정은 Rust(crates/bstudio-guard/src/contract_diff.rs, ADR-191 3단계 3e)가 한다.
+ * 두 OpenAPI 문서를 견주는 판정은 Rust(crates/jangseung-guard/src/contract_diff.rs, ADR-191 3단계 3e)가 한다.
  * 여기는 타입 선언과, 값을 JSON으로 건네고 받는 껍데기다. 모양이 어긋난 문서면 던진다(검증은 그 서비스를 "계약 추출 실패"로 알린다)
  */
 

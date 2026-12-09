@@ -322,7 +322,7 @@ function rememberedInput(remembered: RememberedGit): Record<string, string | und
 const BACKUP_DIRNAME = 'b-studio/discarded';
 /** 체크포인트마다 생성 파일(제외됨) 스냅샷을 이 안에 둔다(ADR-141). 체크포인트 sha별 하위 폴더 하나씩이다 */
 const EXCLUDED_DIRNAME = 'b-studio/excluded';
-// 백업·제외 스냅샷의 나머지 모양(한도 10개/200MB·스냅샷 200개, staging 폴더 이름)은 Rust(`crates/bstudio-io/src/checkpoint_local.rs`)가 안다.
+// 백업·제외 스냅샷의 나머지 모양(한도 10개/200MB·스냅샷 200개, staging 폴더 이름)은 Rust(`crates/jangseung-io/src/checkpoint_local.rs`)가 안다.
 // TS는 `excludedSnapshotFile`이 읽는 폴더 이름만 안다.
 
 /**
@@ -1032,7 +1032,7 @@ export class CheckpointStore {
    * 브랜치가 없어졌으면 그 체크포인트에서 다시 만든다
    */
   async restoreRememberedHead(remembered: RememberedGit): Promise<{ files: string[]; patch: string; backup?: DiscardBackup }> {
-    // 순서(Rust, crates/bstudio-io/src/checkpoint_remote.rs): 체크포인트 확인 → before → add -A → 바뀐 파일·패치 → backup → checkout → reset → clean → after.
+    // 순서(Rust, crates/jangseung-io/src/checkpoint_remote.rs): 체크포인트 확인 → before → add -A → 바뀐 파일·패치 → backup → checkout → reset → clean → after.
     // 백업(backup 콜백)이 실패하면 Rust가 checkout·reset·clean을 부르지 않는다
     let excluded: ExcludedChange[] = [];
     let backup: DiscardBackup | undefined;
@@ -1615,7 +1615,7 @@ function capText(text: string, max: number): string {
 
 /**
  * commit()에 넘긴 trailers 중 Workflow-Passed 값이 'none'(통과한 단계가 하나도 없다는 뜻)인 줄이 있는지. 막는 쪽이라 하나라도 있으면 참이다.
- * 판정은 Rust(crates/bstudio-guard/src/workflow.rs, ADR-191 3단계 3v)가 한다
+ * 판정은 Rust(crates/jangseung-guard/src/workflow.rs, ADR-191 3단계 3v)가 한다
  */
 export function hasEmptyPassedTrailer(trailers: readonly string[]): boolean {
   return native.workflowHasEmptyPassedTrailer([...trailers]);

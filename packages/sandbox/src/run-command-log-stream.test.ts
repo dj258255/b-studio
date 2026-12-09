@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCommandLogStream } from './stream-exec';
 
-// TS → napi(async_iterator) → Rust(bstudio-io) 경로 전체를 호스트 sh로 확인한다(ADR-193, 2c-3b, #1047).
+// TS → napi(async_iterator) → Rust(jangseung-io) 경로 전체를 호스트 sh로 확인한다(ADR-193, 2c-3b, #1047).
 // compose-provider의 logs()가 이 함수를 쓴다. 줄 분할·cwd·env·spawn 실패 경계는 cargo 단위 테스트가 본다.
 // 여기서는 당기기(pull) 경계(for await로 당기면 줄이 오고, break·signal이 자식을 kill하는지)를 본다.
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));

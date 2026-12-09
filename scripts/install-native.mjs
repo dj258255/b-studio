@@ -1,4 +1,4 @@
-// 빌드한 napi 모듈을 packages/sandbox/native/bstudio_node.node 자리에 둔다(build-native.mjs가 부른다)
+// 빌드한 napi 모듈을 packages/sandbox/native/jangseung_node.node 자리에 둔다(build-native.mjs가 부른다)
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';

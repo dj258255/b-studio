@@ -5,7 +5,7 @@
  * 순수 함수만 둔다(파일 IO·샌드박스 호출 없음) — studio의 서버 쪽 코드가 컨테이너에서 보고서 글자를 읽어 넘긴다.
  * 외부 XML/JSON 파서 라이브러리는 쓰지 않는다(새 의존성 금지) — 보고서 형식이 단순해 가벼운 정규식으로 충분하다.
  *
- * 판정은 Rust(crates/bstudio-guard/src/test_results.rs, ADR-191 3단계 3d)가 한다. 이 파일은 같은 이름·시그니처의 껍데기와 타입 선언이다.
+ * 판정은 Rust(crates/jangseung-guard/src/test_results.rs, ADR-191 3단계 3d)가 한다. 이 파일은 같은 이름·시그니처의 껍데기와 타입 선언이다.
  */
 import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 import type { Requirement } from './requirements';

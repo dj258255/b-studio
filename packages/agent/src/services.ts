@@ -2,7 +2,7 @@ import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 import type { LoadedProject, ManagedServiceSpec } from '@jangseung/spec';
 
 /**
- * 바뀐 파일이 어느 managed 서비스에 속하는지의 판정은 Rust(crates/bstudio-guard/src/services.rs, ADR-191 3단계 3l)가 한다.
+ * 바뀐 파일이 어느 managed 서비스에 속하는지의 판정은 Rust(crates/jangseung-guard/src/services.rs, ADR-191 3단계 3l)가 한다.
  * 이 파일은 타입과 같은 이름·시그니처의 껍데기다. 판정에 필요한 필드(managed의 이름·path·includes, root, composePath)만 골라 넘기고,
  * 돌려받은 위치로 원래 문자열을 꺼낸다.
  */

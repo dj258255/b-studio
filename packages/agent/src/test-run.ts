@@ -3,7 +3,7 @@
  * 모아오는 명령도 함께 만든다. 순수 함수만 둔다(샌드박스 호출 없음) — studio의 서버 쪽 코드가
  * `sandbox.exec(service, plan.command)`로 실행하고 `sandbox.exec(service, plan.collect)`로 보고서를 모은다.
  *
- * 판정은 Rust(crates/bstudio-guard/src/test_run.rs, ADR-191 3단계 3d)가 한다. 이 파일은 같은 이름·시그니처의 껍데기와 타입 선언이다.
+ * 판정은 Rust(crates/jangseung-guard/src/test_run.rs, ADR-191 3단계 3d)가 한다. 이 파일은 같은 이름·시그니처의 껍데기와 타입 선언이다.
  */
 
 import { encodeNative, native } from '@jangseung/sandbox';
@@ -29,7 +29,7 @@ export interface TestRunPlan {
   format: 'junit-xml' | 'jest-json';
 }
 
-/** 상수는 Rust가 정한 값을 읽는다(crates/bstudio-guard/src/test_run.rs). 컨테이너 안 임시 보고서 경로는 서비스 소스 트리 밖(/tmp)이라 다른 파일과 부딪히지 않는다 */
+/** 상수는 Rust가 정한 값을 읽는다(crates/jangseung-guard/src/test_run.rs). 컨테이너 안 임시 보고서 경로는 서비스 소스 트리 밖(/tmp)이라 다른 파일과 부딪히지 않는다 */
 const CONSTANTS = JSON.parse(native.testRunConstants()) as { jestLikeReportPath: string; pytestReportPath: string; containerProjectRoot: string };
 export const JEST_LIKE_REPORT_PATH: string = CONSTANTS.jestLikeReportPath;
 export const PYTEST_REPORT_PATH: string = CONSTANTS.pytestReportPath;

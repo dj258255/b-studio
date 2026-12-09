@@ -179,7 +179,7 @@ export interface ClaudeResultMessage {
   modelUsage?: Record<string, { inputTokens?: number; outputTokens?: number; cacheReadInputTokens?: number; cacheCreationInputTokens?: number }>;
 }
 
-/** 결과 메시지가 실패이면 그 설명(닫는 쪽: 성공이 확실할 때만 undefined). 판정은 Rust(crates/bstudio-guard/src/runner_judge.rs) */
+/** 결과 메시지가 실패이면 그 설명(닫는 쪽: 성공이 확실할 때만 undefined). 판정은 Rust(crates/jangseung-guard/src/runner_judge.rs) */
 export function describeResultFailure(message: ClaudeResultMessage): string | undefined {
   let json: string;
   try {

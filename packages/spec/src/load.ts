@@ -71,8 +71,8 @@ export function parseSpec(source: string): StudioSpec {
 }
 
 /**
- * 프로젝트 폴더를 읽어 `LoadedProject`를 만든다. 파일 경로 확인·O_NOFOLLOW 열기·크기 제한은 `bstudio-io`가,
- * studio.yaml·compose 파싱과 교차 검증은 Rust(`bstudio-guard`)가 한다. 오류는 옛 TS와 같은 `SpecError`다.
+ * 프로젝트 폴더를 읽어 `LoadedProject`를 만든다. 파일 경로 확인·O_NOFOLLOW 열기·크기 제한은 `jangseung-io`가,
+ * studio.yaml·compose 파싱과 교차 검증은 Rust(`jangseung-guard`)가 한다. 오류는 옛 TS와 같은 `SpecError`다.
  */
 export async function loadProject(dir: string): Promise<LoadedProject> {
   const result = decodeNative<{ ok: true; project: LoadedProject } | { ok: false; message: string; issues: string[] }>(await native.specLoadProject(dir));

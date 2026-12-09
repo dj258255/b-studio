@@ -17,7 +17,7 @@ describe('installNative', () => {
 
   it('이미 있는 모듈을 같은 inode에 덮어쓰지 않고 새 파일로 바꿔 넣는다', () => {
     const source = path.join(dir, 'built.dylib');
-    const out = path.join(dir, 'out', 'bstudio_node.node');
+    const out = path.join(dir, 'out', 'jangseung_node.node');
     rmSync(path.dirname(out), { recursive: true, force: true });
     writeFileSync(source, 'first');
     mkdirSync(path.dirname(out));
@@ -28,13 +28,13 @@ describe('installNative', () => {
     expect(readFileSync(out, 'utf8')).toBe('second');
     expect(statSync(out).ino).not.toBe(before);
     // 임시 파일을 남기지 않는다
-    expect(readdirSync(path.dirname(out))).toEqual(['bstudio_node.node']);
+    expect(readdirSync(path.dirname(out))).toEqual(['jangseung_node.node']);
   });
 
   it('대상이 심볼릭 링크면 링크 너머에 쓰지 않고 링크 자리에 파일을 둔다', () => {
     const source = path.join(dir, 'built.dylib');
     const elsewhere = path.join(dir, 'elsewhere.node');
-    const out = path.join(dir, 'bstudio_node.node');
+    const out = path.join(dir, 'jangseung_node.node');
     writeFileSync(source, 'new');
     writeFileSync(elsewhere, 'keep');
     symlinkSync(elsewhere, out);
@@ -46,7 +46,7 @@ describe('installNative', () => {
 
   it('처음 둘 때도 동작한다', () => {
     const source = path.join(dir, 'built.dylib');
-    const out = path.join(dir, 'bstudio_node.node');
+    const out = path.join(dir, 'jangseung_node.node');
     writeFileSync(source, 'only');
     installNative(source, out);
     expect(readFileSync(out, 'utf8')).toBe('only');

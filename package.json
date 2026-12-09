@@ -35,7 +35,7 @@
     "typecheck": "pnpm -r typecheck",
     "postinstall": "node scripts/build-native.mjs",
     "build:native": "node scripts/build-native.mjs",
-    "build:server": "cargo build --release --locked -p bstudio-server"
+    "build:server": "cargo build --release --locked -p jangseung-server"
   },
   "dependencies": {
     "tsx": "^4.23.13"

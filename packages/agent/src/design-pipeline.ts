@@ -11,7 +11,7 @@
  * 해서(승인 전에는 구현을 막는 서버 판정의 근거), 사람이 자유 형식으로 쓰는 기존 설계 노트와 섞지 않는다.
  *
  * 순수 판정(번호·경로, 묶음 표 읽기, 프롬프트·틀, 승인 확인, 검토 독립성, 완료·성공 판정)은 Rust
- * (`crates/bstudio-guard/src/design_pipeline.rs`, ADR-191 3단계 3o)가 한다. 여기에는 zod 스키마·타입·상수와 같은 이름·시그니처의
+ * (`crates/jangseung-guard/src/design_pipeline.rs`, ADR-191 3단계 3o)가 한다. 여기에는 zod 스키마·타입·상수와 같은 이름·시그니처의
  * 껍데기만 남았다. 옛 구현은 시험 안에 두었다가 #1347에서 지웠다.
  */
 import { encodeNative, native } from '@jangseung/sandbox';

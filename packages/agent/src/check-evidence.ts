@@ -3,7 +3,7 @@ import type { WorkflowPageCheck } from '@jangseung/spec';
 import type { BrowserPageResult } from './browser-check';
 
 /**
- * 통과한 확인이 무엇을 쟀는지 사람이 읽을 줄로 남기는 규칙은 Rust(crates/bstudio-guard/src/check_evidence.rs, ADR-191 3단계 3e)가 정한다.
+ * 통과한 확인이 무엇을 쟀는지 사람이 읽을 줄로 남기는 규칙은 Rust(crates/jangseung-guard/src/check_evidence.rs, ADR-191 3단계 3e)가 정한다.
  * 여기는 값을 JSON으로 건네고 받는 껍데기다. 시크릿을 가리는 함수(redact)는 JS 쪽 것을 Rust가 부른다 — 값을 적기 전에 가리고, 가린 뒤에 자른다.
  *
  * 판정을 다시 하지 않는다 — 판정에 쓴 것과 같은 결과에서 잰 값만 적는다(ADR-161 덧붙임). 모델에게 가는 피드백에는 섞이지 않는다.

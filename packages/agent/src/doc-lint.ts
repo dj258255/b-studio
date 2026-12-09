@@ -10,7 +10,7 @@
  * 이 파일은 줄 번호가 있는 자유 텍스트(마크다운 문서, PR 본문)를 대상으로 한다 — requirements.ts의
  * lintRequirement는 구조화된 Requirement 한 건을 대상으로 한다는 점이 다르다(그래서 따로 둔다).
  *
- * 판정은 Rust(`crates/bstudio-guard/src/doc_lint.rs`, ADR-191 3단계 3j)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
+ * 판정은 Rust(`crates/jangseung-guard/src/doc_lint.rs`, ADR-191 3단계 3j)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
  */
 import { decodeNative, native } from '@jangseung/sandbox';
 

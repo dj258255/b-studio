@@ -12,7 +12,7 @@ import { normalizer, type Normalizer } from './normalize';
 /**
  * 세션 경로의 "바깥 동작"을 기준 사진으로 고정하는 시험 장치(ADR-195 4f F0).
  *
- * 진짜 studio 서버(앞단 bstudio-server + Node)를 임시 HOME·임시 세션 폴더·임시 프로젝트(git 저장소)로 띄우고, HTTP로 세션을 만들어 실행을 몬다.
+ * 진짜 studio 서버(앞단 jangseung-server + Node)를 임시 HOME·임시 세션 폴더·임시 프로젝트(git 저장소)로 띄우고, HTTP로 세션을 만들어 실행을 몬다.
  * 서버가 부르는 `docker`와 `claude`는 PATH 맨 앞의 가짜 실행 파일이다(진짜 docker·진짜 모델은 한 번도 부르지 않는다).
  * 서버 주소(origin)만 바꾸면 같은 시나리오를 다른 서버(나중의 Rust 서버)에 돌릴 수 있도록, 서버를 띄우는 일(`Target`)과 시나리오를 모는 일(`Driver`)을 나눴다.
  */
@@ -269,7 +269,7 @@ export interface Target {
   stop: () => Promise<void>;
 }
 
-/** 앞단(bstudio-server) 너머로 Node 서버를 띄운다. 지금의 기준선이다 */
+/** 앞단(jangseung-server) 너머로 Node 서버를 띄운다. 지금의 기준선이다 */
 export async function startFrontTarget(world: World): Promise<Target> {
   const binary = await buildFront();
   const front = await startFront(

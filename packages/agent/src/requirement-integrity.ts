@@ -10,7 +10,7 @@
  * 저장된 hash와 달라져 요구사항은 저절로 "재확인 필요"가 된다(내용 해시 비교). 위험한 것은 그 판정을 만드는
  * 기록 자체를 고치는 일이다. 순수 함수만 둔다(파일·git·모델 호출 없음).
  *
- * 판정(기록 읽기·견주기·되돌리기·설명)은 Rust(`crates/bstudio-guard/src/requirement_integrity.rs`, ADR-191 3단계 3x)가 한다. 여기에는 타입과 같은 이름·시그니처의 껍데기가 남았다.
+ * 판정(기록 읽기·견주기·되돌리기·설명)은 Rust(`crates/jangseung-guard/src/requirement_integrity.rs`, ADR-191 3단계 3x)가 한다. 여기에는 타입과 같은 이름·시그니처의 껍데기가 남았다.
  * `parseRequirementsMarkdown`(zod 스키마로 읽는 요구사항 목록)은 TS에 남아서, 그 결과가 필요한 자리(사람 확인이 있는 요구사항 id, 요구사항 id)만 여기서 읽어 Rust로 넘긴다.
  * 위조를 찾는 막는 판정이라 글은 `encodeLoneSurrogates`해서 보내고 결과는 `decodeLoneSurrogates`로 푼다(짝 없는 서로게이트가 U+FFFD로 합쳐져 다른 기록이 같아지는 것을 막는다).
  */

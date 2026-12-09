@@ -1,7 +1,7 @@
 import { native, type NativeSessionState } from '@jangseung/sandbox';
 
 /**
- * 세션 터미널 실행의 닫기·열린 실행·CLI 종료·위반 갈 곳(ADR-210, 4f B4a). 판정과 순서·점유 풀기는 Rust `crates/bstudio-session`의 `terminal`이 하고,
+ * 세션 터미널 실행의 닫기·열린 실행·CLI 종료·위반 갈 곳(ADR-210, 4f B4a). 판정과 순서·점유 풀기는 Rust `crates/jangseung-session`의 `terminal`이 하고,
  * 여기는 단계마다 부수 효과(되돌리기·알림·끝 글 조립·떼기·끝 알림)를 TS 콜백으로 잇는 껍데기다. 옛 판정은 지웠다(#1347).
  *
  * 닫기는 두 번에 나뉜다. `beginTerminalClose`가 **동기**로 한 번만 닫기를 시작하고(그 순간부터 열린 실행이 아니다), 부른 쪽이 그 실행의 중단 신호를 끊은 뒤

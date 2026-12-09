@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as now from './compose-provider';
 
 /**
- * compose-provider의 인자 조립과 오류 글(ADR-195 4f A4c-4) 시험. 새 껍데기(Rust, crates/bstudio-guard/src/compose_args.rs)가 만든 docker 인자 배열과 오류 글을 본다.
+ * compose-provider의 인자 조립과 오류 글(ADR-195 4f A4c-4) 시험. 새 껍데기(Rust, crates/jangseung-guard/src/compose_args.rs)가 만든 docker 인자 배열과 오류 글을 본다.
  * 옛 TS 사본과 경계값을 견주던 시험(#1347에서 사본을 지웠다)에서, 대표 입력의 기대값은 옛 TS가 낸 값을 지우기 전에 한 번 재어 아래에 적었다.
  */
 

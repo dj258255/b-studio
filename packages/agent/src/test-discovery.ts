@@ -2,7 +2,7 @@
  * 테스트 탭(ADR-084)의 발견 단계 — 세션 작업 복사본의 테스트 파일에서 실제 테스트 케이스를 한 줄 한 줄 읽어 낸다.
  *
  * 순수 함수만 둔다(파일 IO 없음) — studio의 서버 쪽 코드가 파일을 읽어 이 모듈에 내용을 넘기고,
- * 판정은 Rust(crates/bstudio-guard/src/test_discovery.rs, ADR-191 3단계)가 한다. 이 파일은 같은 이름·시그니처의 껍데기다.
+ * 판정은 Rust(crates/jangseung-guard/src/test_discovery.rs, ADR-191 3단계)가 한다. 이 파일은 같은 이름·시그니처의 껍데기다.
  * 정규식 기반의 가벼운 토큰화로 스위트(클래스·describe)·테스트(메서드·it/test·def test_)를
  * 줄 번호와 함께 트리로 뽑는다. 지원 프레임워크: JUnit4/5(Java·Kotlin), Vitest/Jest/Playwright(ts/js/tsx/jsx), pytest.
  * 포맷이 흔들려도(들여쓰기, 줄바꿈 위치) 최대한 잡아내되, 완벽한 파서가 아니므로 못 잡는 형태는 조용히 건너뛴다.

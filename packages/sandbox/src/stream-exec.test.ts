@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCommandFromFile, runCommandToFile } from './stream-exec';
 
-// TS → napi → Rust(bstudio-io) 경로 전체를 임시 폴더와 호스트 sh로 확인한다(ADR-193, 2c-1).
+// TS → napi → Rust(jangseung-io) 경로 전체를 임시 폴더와 호스트 sh로 확인한다(ADR-193, 2c-1).
 // 코어 로직의 경계값(1MiB 자르기 등)은 cargo 쪽 단위 테스트가 본다. 여기서는 경계 넘기기와 취소를 본다.
 describe('stream-exec (Rust 경계)', () => {
   let dir: string;

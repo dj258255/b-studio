@@ -12,7 +12,7 @@ export interface BytesResult {
 }
 
 /**
- * Rust로 옮긴 막는 검사 판정(crates/bstudio-node, ADR-191). 저장소 루트의 `pnpm install`·`pnpm build:native`가 만든다.
+ * Rust로 옮긴 막는 검사 판정(crates/jangseung-node, ADR-191). 저장소 루트의 `pnpm install`·`pnpm build:native`가 만든다.
  *
  * 불러오지 못하면 던진다. TS로 대신 판정하는 길을 두지 않는다 — 두 구현이 함께 있으면 같은 입력을 다르게 읽는 자리가 생긴다
  */
@@ -813,7 +813,7 @@ interface NativeGuard {
   // reqReplyExtractJson은 [JSON.parse에 건넬 글자, jsonrepair에 건넬 글자]이고 `{`가 없으면 빈 배열. reqReplyRepairExtraction은 글자를 인코딩한 값의 encodeNative JSON이고 시나리오 id 번호를 매길 수 없으면 던진다.
   // reqReplyEnforceSpecQuote는 강등할 추천의 자리(basis가 'spec'인데 인용이 없거나 명세에서 확인되지 않음). 인용과 명세는 둘 다 encodeLoneSurrogates해서 보낸다
   reqReplyExtractJson(text: string): string[];
-  // ── agent: 작업 공간의 파일 시스템 I/O(ADR-195 4f A3). 경로의 어느 조각도 링크를 따라가지 않고 연 서술자로 읽고 쓰고 지운다(bstudio-io::workspace_io).
+  // ── agent: 작업 공간의 파일 시스템 I/O(ADR-195 4f A3). 경로의 어느 조각도 링크를 따라가지 않고 연 서술자로 읽고 쓰고 지운다(jangseung-io::workspace_io).
   // 비동기 함수의 실패는 거절된 Error의 message로 온다: LINK·OUTSIDE·DENIED·MISSING·NOT_REGULAR·TOO_LARGE:<크기>·OS:<오류 이름>·OTHER:<글>. 숨긴 이름은 여기서도 다시 막는다
   workspaceReadRegularFile(absolute: string, maxBytes: number): NativeWorkspaceFileRead;
   workspaceReadProjectFile(root: string, relative: string, maxBytes: number): NativeWorkspaceFileRead;
@@ -925,7 +925,7 @@ export interface NativeCliEvent {
 }
 
 /**
- * 세션의 이벤트 기록(crates/bstudio-session). 이벤트는 `JSON.stringify`한 글자로 넘기고(유한하지 않은 수는 `encodeNative`의 표시 객체) 돌려받는 글자는 `decodeNative`로 읽는다.
+ * 세션의 이벤트 기록(crates/jangseung-session). 이벤트는 `JSON.stringify`한 글자로 넘기고(유한하지 않은 수는 `encodeNative`의 표시 객체) 돌려받는 글자는 `decodeNative`로 읽는다.
  * JSON이 아닌 글자를 넘기면 던진다
  */
 export interface NativeSessionRecord {
@@ -1775,7 +1775,7 @@ export interface NativeRedactor {
 
 function load(): NativeGuard {
   try {
-    return createRequire(import.meta.url)('../native/bstudio_node.node') as NativeGuard;
+    return createRequire(import.meta.url)('../native/jangseung_node.node') as NativeGuard;
   } catch (error) {
     throw new Error(nativeLoadMessage((error as Error).message));
   }
@@ -1783,7 +1783,7 @@ function load(): NativeGuard {
 
 export const native: NativeGuard = load();
 
-/** `NaN`·`Infinity`·`-0`은 JSON으로 쓸 수 없어(`JSON.stringify`는 `null`·`0`으로 바꾼다) NUL로 시작하는 키 하나짜리 객체로 주고받는다(crates/bstudio-guard/src/js_json.rs) */
+/** `NaN`·`Infinity`·`-0`은 JSON으로 쓸 수 없어(`JSON.stringify`는 `null`·`0`으로 바꾼다) NUL로 시작하는 키 하나짜리 객체로 주고받는다(crates/jangseung-guard/src/js_json.rs) */
 const NONFINITE_KEY = '\u0000nf';
 
 /**

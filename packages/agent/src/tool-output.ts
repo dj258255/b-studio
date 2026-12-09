@@ -4,7 +4,7 @@
  * E2 실행 8회의 세션 기록에서 도구 결과가 토큰 누수의 대부분이었다(run_in_service 70%·http_request 14%·read_file 11%).
  * 결과는 실행이 끝날 때까지 컨텍스트에 남아 뒤 턴마다 캐시 읽기로 다시 계산되므로, 결과 본문을 줄이는 것이 곧 비용을 줄인다.
  * 여기서는 자르기 규칙만 정의하고, 실제 적용은 tools.ts가 한다(테스트가 쉽도록 순수 함수로 둔다).
- * 자르기·HTML 벗기기·반복 결과 문구의 판정은 Rust(crates/bstudio-guard/src/tool_output.rs, ADR-191 3단계 3f)가 한다. 이 파일의 함수는 같은 이름·시그니처의 껍데기다.
+ * 자르기·HTML 벗기기·반복 결과 문구의 판정은 Rust(crates/jangseung-guard/src/tool_output.rs, ADR-191 3단계 3f)가 한다. 이 파일의 함수는 같은 이름·시그니처의 껍데기다.
  * 예산 상수는 이 파일이 정한다(러너·tools.ts가 읽는다). 결과 캐시(Map)는 JS 객체라 TS에 둔다.
  */
 

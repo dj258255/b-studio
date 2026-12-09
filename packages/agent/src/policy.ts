@@ -47,7 +47,7 @@ export const DEFAULT_DENIED_COMMANDS = [
 const BACKSLASH_SEP = path.sep === '\\';
 
 /**
- * 도구 호출 전에 실행기에서 판단하는 정책의 판정은 Rust(crates/bstudio-guard/src/path_policy.rs, ADR-191 3단계 3q)가 하고, 아래는 같은 이름·시그니처의 껍데기다.
+ * 도구 호출 전에 실행기에서 판단하는 정책의 판정은 Rust(crates/jangseung-guard/src/path_policy.rs, ADR-191 3단계 3q)가 하고, 아래는 같은 이름·시그니처의 껍데기다.
  * 판정의 규칙(허용 도구와 읽기 도구 함의, 쓰기 범위와 보호 경로, 금지 명령과 셸 감싸기, `gradle --stop`, 승인)은 그쪽 문서 주석에 있다.
  * 여기에 남기는 것은 형 변환뿐이다: 알 수 없는 입력(`unknown`)에서 `path`·`command`를 꺼내고, 기본 금지 명령 목록(위 상수)을 넘긴다.
  * 정책의 모양이 어긋나면 Rust가 던지고, 부르는 쪽(tools.ts)은 던진 것을 실패로 돌려 도구를 실행하지 않는다

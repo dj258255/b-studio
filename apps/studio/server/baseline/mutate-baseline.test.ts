@@ -8,7 +8,7 @@ import { mutateScenarios, runMutateScenario } from './mutate-scenarios';
  * 사진(`__baselines__/mutate-*.json`, `delete-*.json`)은 Node 서버(앞단 + Node)가 낸 값으로 고정하고, 같은 시나리오를 Rust 엔진(`--engine rust`, Node 없음)에 돌려 **같은 사진 파일과 글자까지 같아야** 통과한다.
  * Rust 엔진은 건너뛰는 길이 없다: 바이너리를 빌드하지 못하거나 뜨지 못하면 시험이 실패한다.
  * Node 쪽 사진을 새로 만들거나 갱신하는 것은 `pnpm test:baseline:update`다. 그때도 Rust 엔진은 방금 쓴 사진과 견준다.
- * 신뢰 기록 때문에 Rust 엔진이 501로 답하는 경우와 413은 Node와 다르거나 견줄 수 없어 사진이 아니라 `crates/bstudio-server/tests/engine_mutate.rs`가 맡는다.
+ * 신뢰 기록 때문에 Rust 엔진이 501로 답하는 경우와 413은 Node와 다르거나 견줄 수 없어 사진이 아니라 `crates/jangseung-server/tests/engine_mutate.rs`가 맡는다.
  */
 const startNode: (world: World) => Promise<Target> = process.env.STUDIO_BASELINE_TARGET === 'node' ? startNodeTarget : startFrontTarget;
 

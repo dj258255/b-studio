@@ -13,7 +13,7 @@
  * "그대로 두는 쪽"에 기운다 — 세션 안에서 어떤 단계가 검증 게이트를 통과했으면, 읽기 전용 질문이 아닌 한
  * 뒤이은 만들기 요청에서 그 단계 아래로 내리지 않는다(stickiness).
  *
- * 단계 선택의 판정은 Rust(crates/bstudio-guard/src/cli_router.rs, ADR-191 3단계 3f)가 한다. 이 파일은 타입과 같은 이름·시그니처의 껍데기다.
+ * 단계 선택의 판정은 Rust(crates/jangseung-guard/src/cli_router.rs, ADR-191 3단계 3f)가 한다. 이 파일은 타입과 같은 이름·시그니처의 껍데기다.
  */
 import { native } from '@jangseung/sandbox';
 import type { RouteIntent, RoutingDecision } from './model-router';

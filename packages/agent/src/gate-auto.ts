@@ -8,7 +8,7 @@ import { readProjectFileSync } from './workspace';
 
 /**
  * 게이트의 자동 화면 고르기(`#autoPages` 아래: 실행 중 sample 값 받기·고정 경로 가림 확인·밀려난 화면 되살리기·import 따라가기·동적 기본값·선언과 겹침·이름·건너뜀 check)는
- * Rust(`crates/bstudio-io/src/gate_auto.rs`, ADR-195 4f A5c-2)가 한다. 고르는 규칙·막는 규칙·글 조립은 모두 Rust에 있고, 여기는 그 Rust가 부르는 **바깥 동작**만 한다:
+ * Rust(`crates/jangseung-io/src/gate_auto.rs`, ADR-195 4f A5c-2)가 한다. 고르는 규칙·막는 규칙·글 조립은 모두 Rust에 있고, 여기는 그 Rust가 부르는 **바깥 동작**만 한다:
  * 작업 공간의 바뀐 파일 목록, studio.yaml 다시 읽기(일반 파일 확인 포함), 폴더를 읽는 고정 경로 확인(`findStaticShadows`), 작업 공간을 읽는 import 그래프(`collectImportGraph`).
  * 동적 기본값의 요청(sandbox endpoint·URL 풀기·페이지 요청)은 앞 조각의 콜백(`declaredEndpoint`·`declaredResolveUrl`·`declaredPageFetch`)을 그대로 쓴다.
  *

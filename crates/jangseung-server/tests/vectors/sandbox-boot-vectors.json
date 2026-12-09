@@ -1,0 +1,4147 @@
+{
+ "generatedBy": "crates/jangseung-server/tests/vectors/gen-sandbox-boot-vectors.ts",
+ "baseEnv": {
+  "DOCKER_HOST": "unix:///fake/docker.sock",
+  "COMPOSE_PROFILES": "a",
+  "LC_ALL": "C",
+  "GITHUB_TOKEN": "ghp_must_not_leak_to_docker"
+ },
+ "cases": [
+  {
+   "name": "성공: 서비스 하나(선택 없음 → 전체 up)",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": null,
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "ok": [
+     {
+      "service": "web",
+      "containerPort": 3000,
+      "url": "http://127.0.0.1:<HTTP>"
+     }
+    ],
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "ready",
+      "endpoint": {
+       "service": "web",
+       "containerPort": 3000,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     },
+     {
+      "kind": "bootNetwork",
+      "network": [
+       {
+        "service": "web",
+        "rxBytes": 1500,
+        "txBytes": 2000
+       }
+      ]
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "start"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "web",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "stats",
+      "--no-stream",
+      "--format",
+      "{{json .}}",
+      "c1",
+      "c2"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "성공: 서비스 하나, 선택을 줬다(--no-deps와 edge)",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "ok": [
+     {
+      "service": "web",
+      "containerPort": 3000,
+      "url": "http://127.0.0.1:<HTTP>"
+     }
+    ],
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "ready",
+      "endpoint": {
+       "service": "web",
+       "containerPort": 3000,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     },
+     {
+      "kind": "bootNetwork",
+      "network": [
+       {
+        "service": "web",
+        "rxBytes": 1500,
+        "txBytes": 2000
+       }
+      ]
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "web",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "stats",
+      "--no-stream",
+      "--format",
+      "{{json .}}",
+      "c1",
+      "c2"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "성공: 서비스 둘, 준비 확인 둘",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n    ready:\n      path: /health\n      expectStatus: 200\n  api:\n    source: managed\n    template: nextjs\n    path: api\n    port: 8080\n    preview: browser\n    ready:\n      path: /health\n      expectStatus: 200\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n  api:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web",
+    "api"
+   ],
+   "readiness": {
+    "intervalMs": 100
+   },
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"api\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\nc3\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"api\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c3\",\"Name\":\"/c3\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\nc3\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n{\"Name\":\"c3\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"3.5kB / 4kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "state.api.out": "{\"Service\":\"api\",\"State\":\"running\"}\n",
+    "port.20001.out": "0.0.0.0:@HTTP@\n",
+    "exec.api.out": "20 500 sleep 100\n3 40 sh\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "ok": [
+     {
+      "service": "web",
+      "containerPort": 3000,
+      "url": "http://127.0.0.1:<HTTP>"
+     },
+     {
+      "service": "api",
+      "containerPort": 8080,
+      "url": "http://127.0.0.1:<HTTP>"
+     }
+    ],
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "ready",
+      "endpoint": {
+       "service": "web",
+       "containerPort": 3000,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "ready",
+      "endpoint": {
+       "service": "api",
+       "containerPort": 8080,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     },
+     {
+      "kind": "bootNetwork",
+      "network": [
+       {
+        "service": "api",
+        "rxBytes": 2500,
+        "txBytes": 3000
+       },
+       {
+        "service": "web",
+        "rxBytes": 1500,
+        "txBytes": 2000
+       }
+      ]
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web",
+      "api"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "api",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20001"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "api"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "api"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "web",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "api",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "stats",
+      "--no-stream",
+      "--format",
+      "{{json .}}",
+      "c1",
+      "c2",
+      "c3"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web",
+     "api"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "선택에서 빠진 서비스는 off로 알린다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n  api:\n    source: managed\n    template: nextjs\n    path: api\n    port: 8080\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n  api:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"api\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "state.api.out": "{\"Service\":\"api\",\"State\":\"running\"}\n",
+    "port.20001.out": "0.0.0.0:@HTTP@\n",
+    "exec.api.out": "20 500 sleep 100\n3 40 sh\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "ok": [
+     {
+      "service": "web",
+      "containerPort": 3000,
+      "url": "http://127.0.0.1:<HTTP>"
+     }
+    ],
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "off"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "ready",
+      "endpoint": {
+       "service": "web",
+       "containerPort": 3000,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     },
+     {
+      "kind": "bootNetwork",
+      "network": [
+       {
+        "service": "web",
+        "rxBytes": 1500,
+        "txBytes": 2000
+       }
+      ]
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "web",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "stats",
+      "--no-stream",
+      "--format",
+      "{{json .}}",
+      "c1",
+      "c2"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web",
+     "api"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "선택이 비면 build를 부르지 않고 edge만 올린다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n  api:\n    source: managed\n    template: nextjs\n    path: api\n    port: 8080\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n  api:\n    image: busybox:1.37\n"
+   },
+   "services": [],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"api\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "state.api.out": "{\"Service\":\"api\",\"State\":\"running\"}\n",
+    "port.20001.out": "0.0.0.0:@HTTP@\n",
+    "exec.api.out": "20 500 sleep 100\n3 40 sh\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "ok": [],
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "off"
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "off"
+     },
+     {
+      "kind": "bootNetwork",
+      "network": []
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1"
+     ],
+     [
+      "start",
+      "c1"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet"
+     ],
+     [
+      "inspect",
+      "c1"
+     ],
+     [
+      "stats",
+      "--no-stream",
+      "--format",
+      "{{json .}}",
+      "c1"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web",
+     "api"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "build 실패",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "build.code": "1",
+    "build.err": "failed to solve: process \"/bin/sh -c npm ci\" did not complete successfully: exit code: 1\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "SandboxError",
+     "message": "docker compose build 실패 (<ID>)\nfailed to solve: process \"/bin/sh -c npm ci\" did not complete successfully: exit code: 1",
+     "platform": false
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "docker 데몬에 닿지 못한다(플랫폼 실패)",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "build.code": "1",
+    "build.err": "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "SandboxError",
+     "message": "docker compose build 실패 (<ID>)\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+     "platform": true
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "컨테이너 정책 위반: 확인 단계에서 지우고 시작하지 않는다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "inspect.1.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0,\"Privileged\":true},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "SandboxError",
+     "message": "컨테이너에 샌드박스 격리를 벗어나는 설정이 있어 시작하지 않았습니다 (<ID>)\nweb: privileged",
+     "platform": false
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "rm",
+      "--force",
+      "c1"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "준비 시간 초과",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n    ready:\n      path: /health\n      expectStatus: 200\n      timeoutSeconds: 1\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 500,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "ReadinessError",
+     "message": "1초 안에 준비되지 않았습니다 (마지막 확인: HTTP 500, 컨테이너 running)",
+     "platform": false
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": false,
+       "status": 500,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": false,
+       "status": 500,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "failed",
+      "reason": "1초 안에 준비되지 않았습니다 (마지막 확인: HTTP 500, 컨테이너 running)"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "컨테이너가 죽어 앱 로그와 egress 기록을 이유에 붙인다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n    ready:\n      path: /health\n      expectStatus: 200\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"exited\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "logs.web.out": "web-1  | 2026-12-01T00:00:00.123456789Z starting\nweb-1  | 2026-12-01T00:00:01.000000000Z Error: listen EADDRINUSE: address already in use :::3000\n",
+    "logs.b-studio-edge.out": "b-studio-edge-1  | 2026-12-01T00:00:00.500000000Z {\"edge\":\"egress\",\"decision\":\"deny\",\"host\":\"example.com\",\"port\":443,\"reason\":\"not allowed\",\"at\":\"2026-12-01T00:00:00.500Z\"}\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "ReadinessError",
+     "message": "앱이 켜지다가 종료됐습니다 (컨테이너 exited)\n앱 로그 마지막 줄:\nError: listen EADDRINUSE: address already in use :::3000\negress 최근 기록:\nexample.com: not allowed",
+     "platform": false
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "exited"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "failed",
+      "reason": "앱이 켜지다가 종료됐습니다 (컨테이너 exited)\n앱 로그 마지막 줄:\nError: listen EADDRINUSE: address already in use :::3000\negress 최근 기록:\nexample.com: not allowed"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "logs",
+      "--no-color",
+      "--timestamps",
+      "--tail",
+      "60",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "logs",
+      "--no-color",
+      "--timestamps",
+      "--tail",
+      "200",
+      "b-studio-edge"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "일시 오류로 죽으면 한 번만 다시 만든다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n    ready:\n      path: /health\n      expectStatus: 200\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": {
+    "intervalMs": 100
+   },
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "state.web.1.out": "{\"Service\":\"web\",\"State\":\"exited\"}\n",
+    "logs.web.out": "web-1  | 2026-12-01T00:00:01.000000000Z Error: ETXTBSY: text file busy, spawn ./node_modules/.bin/next\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "ok": [
+     {
+      "service": "web",
+      "containerPort": 3000,
+      "url": "http://127.0.0.1:<HTTP>"
+     }
+    ],
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "exited"
+      }
+     },
+     {
+      "kind": "retry",
+      "service": "web",
+      "reason": "Error: ETXTBSY: text file busy, spawn ./node_modules/.bin/next"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "ready",
+      "endpoint": {
+       "service": "web",
+       "containerPort": 3000,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     },
+     {
+      "kind": "bootNetwork",
+      "network": [
+       {
+        "service": "web",
+        "rxBytes": 1500,
+        "txBytes": 2000
+       }
+      ]
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "logs",
+      "--no-color",
+      "--timestamps",
+      "--tail",
+      "60",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--build",
+      "--no-deps",
+      "--force-recreate",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "start",
+      "c1"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "web",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "stats",
+      "--no-stream",
+      "--format",
+      "{{json .}}",
+      "c1",
+      "c2"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "포트 충돌이면 포트를 다시 뽑고 한 번 더 한다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n  api:\n    source: managed\n    template: nextjs\n    path: api\n    port: 8080\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n    environment:\n      API_URL: \"${b-studio:services.api.publicUrl}\"\n  api:\n    image: busybox:1.37\n"
+   },
+   "services": null,
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"api\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\nc3\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"api\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c3\",\"Name\":\"/c3\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\nc3\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n{\"Name\":\"c3\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"3.5kB / 4kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "state.api.out": "{\"Service\":\"api\",\"State\":\"running\"}\n",
+    "port.20001.out": "0.0.0.0:@HTTP@\n",
+    "exec.api.out": "20 500 sleep 100\n3 40 sh\n",
+    "composestart.1.code": "1",
+    "composestart.1.err": "Bind for 0.0.0.0:41000 failed: port is already allocated\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "ok": [
+     {
+      "service": "web",
+      "containerPort": 3000,
+      "url": "http://127.0.0.1:<HTTP>"
+     },
+     {
+      "service": "api",
+      "containerPort": 8080,
+      "url": "http://127.0.0.1:<HTTP>"
+     }
+    ],
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "ready",
+      "endpoint": {
+       "service": "web",
+       "containerPort": 3000,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "ready",
+      "endpoint": {
+       "service": "api",
+       "containerPort": 8080,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     },
+     {
+      "kind": "bootNetwork",
+      "network": [
+       {
+        "service": "api",
+        "rxBytes": 2500,
+        "txBytes": 3000
+       },
+       {
+        "service": "web",
+        "rxBytes": 1500,
+        "txBytes": 2000
+       }
+      ]
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "start"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "rm",
+      "--stop",
+      "--force",
+      "--volumes"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "start"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20001"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "web",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "api",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "stats",
+      "--no-stream",
+      "--format",
+      "{{json .}}",
+      "c1",
+      "c2",
+      "c3"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web",
+     "api"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": true
+   }
+  },
+  {
+   "name": "포트 충돌이 계속되면 세 번 뒤 포기한다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n  api:\n    source: managed\n    template: nextjs\n    path: api\n    port: 8080\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n    environment:\n      API_URL: \"${b-studio:services.api.publicUrl}\"\n  api:\n    image: busybox:1.37\n"
+   },
+   "services": null,
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"api\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\nc3\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"api\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c3\",\"Name\":\"/c3\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\nc3\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n{\"Name\":\"c3\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"3.5kB / 4kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "state.api.out": "{\"Service\":\"api\",\"State\":\"running\"}\n",
+    "port.20001.out": "0.0.0.0:@HTTP@\n",
+    "exec.api.out": "20 500 sleep 100\n3 40 sh\n",
+    "composestart.code": "1",
+    "composestart.err": "Bind for 0.0.0.0:41000 failed: port is already allocated\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "SandboxError",
+     "message": "docker compose up 실패 (<ID>)\nBind for 0.0.0.0:41000 failed: port is already allocated\n포트 충돌이 반복돼 3회 재시도 후 포기했습니다",
+     "platform": true
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "starting"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "start"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "rm",
+      "--stop",
+      "--force",
+      "--volumes"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "start"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "rm",
+      "--stop",
+      "--force",
+      "--volumes"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "start"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web",
+     "api"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": true
+   }
+  },
+  {
+   "name": "한 서비스가 준비에 실패하면 나머지 확인을 멈춘다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n    ready:\n      path: /health\n      expectStatus: 201\n  api:\n    source: managed\n    template: nextjs\n    path: api\n    port: 8080\n    preview: browser\n    ready:\n      path: /health\n      expectStatus: 200\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n  api:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web",
+    "api"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"api\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\nc3\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"api\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c3\",\"Name\":\"/c3\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\nc3\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n{\"Name\":\"c3\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"3.5kB / 4kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "state.api.out": "{\"Service\":\"api\",\"State\":\"exited\"}\n",
+    "port.20001.out": "0.0.0.0:@HTTP@\n",
+    "exec.api.out": "20 500 sleep 100\n3 40 sh\n",
+    "state.api.sh": "while [ ! -f \"$D/n.state.web\" ]; do sleep 0.02; done\n",
+    "logs.api.out": "api-1  | 2026-12-01T00:00:01.000000000Z Error: boom\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "ReadinessError",
+     "message": "앱이 켜지다가 종료됐습니다 (컨테이너 exited)\n앱 로그 마지막 줄:\nError: boom",
+     "platform": false
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": false,
+       "status": 200,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "failed",
+      "reason": "api 서비스가 준비에 실패해 확인을 멈췄습니다"
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "probing",
+      "probe": {
+       "ok": true,
+       "status": 200,
+       "containerState": "exited"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "api",
+      "phase": "failed",
+      "reason": "앱이 켜지다가 종료됐습니다 (컨테이너 exited)\n앱 로그 마지막 줄:\nError: boom"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web",
+      "api"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "api",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2",
+      "c3"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20001"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "api"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "logs",
+      "--no-color",
+      "--timestamps",
+      "--tail",
+      "60",
+      "api"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "logs",
+      "--no-color",
+      "--timestamps",
+      "--tail",
+      "200",
+      "b-studio-edge"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web",
+     "api"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "취소: build 도중",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "build.hang": ""
+   },
+   "cancel": {
+    "call": "build"
+   },
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "SandboxError",
+     "message": "docker compose build 실패 (<ID>)\nThe operation was aborted",
+     "platform": false
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "취소: 준비 확인 도중",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n    ready:\n      path: /health\n      expectStatus: 201\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n"
+   },
+   "cancel": {
+    "service": "web",
+    "phase": "probing"
+   },
+   "ignoreCalls": false,
+   "expected": {
+    "error": {
+     "name": "AbortError",
+     "message": "The operation was aborted",
+     "platform": false
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "probing",
+      "probe": {
+       "ok": false,
+       "status": 200,
+       "containerState": "running"
+      }
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "failed",
+      "reason": "The operation was aborted"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--format",
+      "json",
+      "web"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "취소: 이미 취소된 채로 시작",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n"
+   },
+   "cancel": {
+    "before": true
+   },
+   "ignoreCalls": true,
+   "expected": {
+    "error": {
+     "name": "AbortError",
+     "message": "This operation was aborted",
+     "platform": false
+    },
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  },
+  {
+   "name": "stats를 읽지 못해도 켜기는 성공하고 부팅 네트워크만 빠진다",
+   "files": {
+    "studio.yaml": "version: 1\nname: shop\nservices:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n",
+    "compose.yaml": "services:\n  web:\n    image: busybox:1.37\n"
+   },
+   "services": [
+    "web"
+   ],
+   "readiness": null,
+   "httpStatus": 200,
+   "allAnswers": {
+    "config.out": "{\"name\":\"x\",\"services\":{\"web\":{},\"b-studio-edge\":{}}}",
+    "list.out": "c1\nc2\n",
+    "inspect.out": "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"web\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]",
+    "statslist.out": "c1\nc2\n",
+    "stats.out": "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1.5kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n",
+    "state.web.out": "{\"Service\":\"web\",\"State\":\"running\"}\n",
+    "port.20000.out": "0.0.0.0:@HTTP@\n",
+    "exec.web.out": "20 500 sleep 100\n3 40 sh\n",
+    "statslist.code": "1",
+    "statslist.err": "Cannot connect to the Docker daemon\n"
+   },
+   "cancel": null,
+   "ignoreCalls": false,
+   "expected": {
+    "ok": [
+     {
+      "service": "web",
+      "containerPort": 3000,
+      "url": "http://127.0.0.1:<HTTP>"
+     }
+    ],
+    "events": [
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "starting"
+     },
+     {
+      "kind": "status",
+      "service": "web",
+      "phase": "ready",
+      "endpoint": {
+       "service": "web",
+       "containerPort": 3000,
+       "url": "http://127.0.0.1:<HTTP>"
+      }
+     }
+    ],
+    "calls": [
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "build",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "up",
+      "--no-start",
+      "--remove-orphans",
+      "--no-deps",
+      "b-studio-edge",
+      "web"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--profile",
+      "*",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "config",
+      "--format",
+      "json"
+     ],
+     [
+      "start",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet",
+      "--no-trunc"
+     ],
+     [
+      "inspect",
+      "c1",
+      "c2"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "port",
+      "b-studio-edge",
+      "20000"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "exec",
+      "-T",
+      "web",
+      "sh",
+      "-c",
+      "proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}\nfield() { sed 's/^.*) //' \"$1\" 2>/dev/null | cut -d' ' -f\"$2\"; }\nroot=$(field \"$proc/1/stat\" 4); [ -n \"$root\" ] || { echo \"$proc/1/stat를 읽지 못했습니다\" >&2; exit 3; }\nmine=$(field \"$proc/$self/stat\" 4)\nfor d in \"$proc\"/[0-9]*; do\n  line=$(sed 's/^.*) //' \"$d/stat\" 2>/dev/null) || continue\n  set -- $line\n  [ -n \"$4\" ] || continue\n  [ \"$1\" = Z ] && continue\n  [ \"$4\" = \"$root\" ] && continue\n  [ -n \"$mine\" ] && [ \"$4\" = \"$mine\" ] && continue\n  start=$(echo \"$line\" | cut -d' ' -f20)\n  echo \"${d##*/} $start $(tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | cut -c1-200)\"\ndone"
+     ],
+     [
+      "compose",
+      "--project-name",
+      "<ID>",
+      "--project-directory",
+      "<ROOT>/proj",
+      "--file",
+      "<ROOT>/proj/compose.yaml",
+      "--file",
+      "<ROOT>/tmp/<WD>/compose.override.yaml",
+      "ps",
+      "--all",
+      "--quiet"
+     ]
+    ],
+    "env": [
+     "COMPOSE_PROFILES=a",
+     "DOCKER_HOST=unix:///fake/docker.sock",
+     "LC_ALL=C"
+    ],
+    "managed": [
+     "web"
+    ],
+    "workDirKept": true,
+    "overrideRewritten": false
+   }
+  }
+ ]
+}

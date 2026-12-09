@@ -5,7 +5,7 @@
  * 이름이 겹치지 않도록 워크플로 단계 'review'(에이전트 자체 점검)나 GitHub PR의 ReviewDecision(승인/변경 요청)과
  * 구별해 이 모듈의 타입은 모두 PrReview 접두어를 쓴다.
  *
- * 순수 판정과 글 만들기(차단 판정, 라운드 판정, diff 자르기, 프롬프트·코멘트 본문)는 Rust(crates/bstudio-guard/src/pr_review.rs,
+ * 순수 판정과 글 만들기(차단 판정, 라운드 판정, diff 자르기, 프롬프트·코멘트 본문)는 Rust(crates/jangseung-guard/src/pr_review.rs,
  * ADR-191 3단계)가 하고, 이 파일은 같은 이름·시그니처의 껍데기다. 모델 호출·응답 스키마(zod)·응답 해석·시스템 프롬프트는 여기 남는다.
  *
  * 계획 호출(task-plan.ts)과 같은 모양(ModelAsk, parsePlannerReply)을 그대로 재사용한다:

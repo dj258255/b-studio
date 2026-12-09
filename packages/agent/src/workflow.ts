@@ -6,7 +6,7 @@ import { describeLoadExpect } from './load-check';
 import { DEFAULT_DENIED_COMMANDS, type ExecutionPolicy } from './policy';
 
 /**
- * 워크플로 판정(단계, 트레일러 만들기·읽기, 배포 막음, 검토, 확인 요약)은 Rust(crates/bstudio-guard/src/workflow.rs, ADR-191 3단계 3v)가 한다.
+ * 워크플로 판정(단계, 트레일러 만들기·읽기, 배포 막음, 검토, 확인 요약)은 Rust(crates/jangseung-guard/src/workflow.rs, ADR-191 3단계 3v)가 한다.
  * 여기에는 타입·상수와 같은 이름·시그니처의 껍데기만 남았다. 프로젝트 불러오기·실행 정책 객체 조립·Pi 환경 변수·모델에 주는 안내문은 옮기지 않았다.
  * 통과로 이어지는 같음 비교(배포 막음의 통과 단계, 빠진 검증 단계, 시험이 다루는 서비스, 선언한 화면 경로)는 양쪽을 encodeLoneSurrogates로 바꿔 보내고 위치로 돌려받는다(트러블슈팅 166).
  */

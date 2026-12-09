@@ -32,7 +32,7 @@ export const DEFAULT_PLAN_LIMITS: PlanLimits = { maxLanes: MAX_PLAN_LANES, maxTa
 /**
  * 설정에서 계획 상한을 읽는다. `JANGSEUNG_MAX_LANES`(1~8)·`JANGSEUNG_MAX_PLAN_TASKS`(1~16), 기본 3·6.
  * 잘못된 값은 기본값으로 돌리고 이유를 경고로 남긴다 — 오타 하나로 계획 기능이 멈추는 것보다 낫다.
- * 판정은 Rust(crates/bstudio-guard/src/task_plan.rs, ADR-191 3단계 3x)가 하고, 여기서는 경고만 찍는다
+ * 판정은 Rust(crates/jangseung-guard/src/task_plan.rs, ADR-191 3단계 3x)가 하고, 여기서는 경고만 찍는다
  */
 export function planLimitsFromEnv(env: Record<string, string | undefined> = process.env): PlanLimits {
   const decided = JSON.parse(native.taskPlanLimits(readEnv(env, 'JANGSEUNG_MAX_LANES'), readEnv(env, 'JANGSEUNG_MAX_PLAN_TASKS'))) as { maxLanes: number; maxTasks: number; warnings: string[] };

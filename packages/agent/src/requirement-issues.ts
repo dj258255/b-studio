@@ -17,7 +17,7 @@
  * `Requirement`는 `ears: {pattern, statement}`, `nfr: {metric, threshold, condition, method}`다. 모양이 어긋나면
  * 이슈 본문에 EARS·시나리오·NFR이 전부 빠진 채로 발행된다, 버그 리포트 참고).
  *
- * 문안·판정은 Rust(`crates/bstudio-guard/src/requirement_issues.rs`, ADR-191 3단계 3c)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
+ * 문안·판정은 Rust(`crates/jangseung-guard/src/requirement_issues.rs`, ADR-191 3단계 3c)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
  */
 import { encodeNative, native } from '@jangseung/sandbox';
 import type { Ears, Nfr, RequirementStatus, Scenario } from './requirements';

@@ -3,7 +3,7 @@
  *   tsx --tsconfig apps/studio/tsconfig.json apps/studio/server/main.ts --port 3000 --hostname 127.0.0.1
  * 포트·주소는 인자 → PORT·HOSTNAME 환경 변수 → 3000·127.0.0.1 차례다. 준비되면 주소 한 줄을 찍는다(launch는 /api/health로 따로 본다)
  *
- * `--socket <경로>`가 있으면 TCP 대신 그 유닉스 소켓에서만 듣는다. Rust 앞단(crates/bstudio-server, ADR-195)이 자식으로 띄울 때 쓴다.
+ * `--socket <경로>`가 있으면 TCP 대신 그 유닉스 소켓에서만 듣는다. Rust 앞단(crates/jangseung-server, ADR-195)이 자식으로 띄울 때 쓴다.
  * 앞단이 공개 포트를 열고 이 소켓으로 요청을 넘기므로 주소 줄은 앞단이 찍는다. 소켓 폴더의 권한(0700)과 옛 소켓 정리도 앞단이 한다
  */
 import { createServer } from 'node:http';

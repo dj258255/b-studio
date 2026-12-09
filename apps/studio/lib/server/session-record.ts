@@ -2,7 +2,7 @@ import { native, type NativeSessionRecord } from '@jangseung/sandbox';
 import type { StudioEvent } from '@/lib/studio-events';
 
 /**
- * 세션 하나의 이벤트 기록(history·logs)과 그 질의(ADR-203, 4f B1a). 기록은 Rust(`crates/bstudio-session`)가 쥐고 이 클래스는 JSON 경계만 맡는다.
+ * 세션 하나의 이벤트 기록(history·logs)과 그 질의(ADR-203, 4f B1a). 기록은 Rust(`crates/jangseung-session`)가 쥐고 이 클래스는 JSON 경계만 맡는다.
  * 구독자 전달·SSE·저장 예약은 여기에 없다(`sessions.ts`의 세션이 쥔다). 옛 구현은 지웠다(#1347).
  *
  * 경계: 이벤트는 `JSON.stringify`한 글자로 넘긴다. `JSON.stringify`는 짝 없는 서로게이트를 `\ud800` 이스케이프로 쓰므로 Rust가 글자 그대로 들고 있다가 돌려주면 `JSON.parse`가 원래 글자로 되돌린다.

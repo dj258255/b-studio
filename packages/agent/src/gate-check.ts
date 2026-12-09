@@ -14,7 +14,7 @@ import type { WorkflowCheck, WorkflowStepCheck } from './workflow';
 import type { Workspace } from './workspace';
 
 /**
- * 게이트 check의 상태 기계(순서·분기·결과 조립)는 Rust(`crates/bstudio-io/src/gate_check.rs`, ADR-195 4f A5b-1)가 한다.
+ * 게이트 check의 상태 기계(순서·분기·결과 조립)는 Rust(`crates/jangseung-io/src/gate_check.rs`, ADR-195 4f A5b-1)가 한다.
  * 상태(시도 횟수·보고서·검사 목록·통과한 단계 등)와 sandbox·workspace·project는 TS 게이트 객체가 들고, Rust는 옛 코드가 그 필드를 바꾸던 자리마다 `setState`로,
  * 이벤트를 내던 자리마다 `emit`으로, 하위 단계를 부르던 자리마다 콜백으로 TS를 부른다. 이 파일은 그 콜백을 `GateHost`로 잇는 껍데기다.
  *

@@ -58,10 +58,10 @@ describe('runStop', () => {
     await expect(readFile(pidPath, 'utf8')).rejects.toThrow();
   });
 
-  it('포트가 응답하지 않아도 명령줄이 앞단(bstudio-server)이면 멈춘다', async () => {
+  it('포트가 응답하지 않아도 명령줄이 앞단(jangseung-server)이면 멈춘다', async () => {
     await writeFile(pidPath, JSON.stringify({ pid: 333, port: 3000, mode: 'demo' }));
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const { deps, killed } = harness({ commandLine: async () => '/repo/target/release/bstudio-server --hostname 127.0.0.1 --port 3000 --run-dir /run -- pnpm exec tsx apps/studio/server/main.ts\n' });
+    const { deps, killed } = harness({ commandLine: async () => '/repo/target/release/jangseung-server --hostname 127.0.0.1 --port 3000 --run-dir /run -- pnpm exec tsx apps/studio/server/main.ts\n' });
 
     expect(await runStop(deps)).toBe(0);
     expect(killed).toEqual([{ pid: 333, signal: 'SIGTERM' }]);
@@ -78,7 +78,7 @@ describe('runStop', () => {
   });
 
   it('옛 판정(next)이나 이름만 비슷한 프로세스는 스튜디오로 치지 않는다', async () => {
-    for (const command of ['node /repo/node_modules/.bin/next dev -p 3000', 'vim /repo/target/release/bstudio-server', 'python bstudio-server', '/usr/bin/not-bstudio-server --port 1']) {
+    for (const command of ['node /repo/node_modules/.bin/next dev -p 3000', 'vim /repo/target/release/jangseung-server', 'python jangseung-server', '/usr/bin/not-jangseung-server --port 1']) {
       await writeFile(pidPath, JSON.stringify({ pid: 666, port: 3000, mode: 'local' }));
       vi.spyOn(console, 'log').mockImplementation(() => {});
       const { deps, killed } = harness({ commandLine: async () => command });
