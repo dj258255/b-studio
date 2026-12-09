@@ -9,7 +9,7 @@ import { DEFAULT_TIMING, events, exitFor, keys, ls, newSession, read, send, stat
 import { finishSendText, readFileText, readStdinText, sendSourceOf, type StdinLike } from './send-input';
 import { EXIT, WAIT_TARGETS, type WaitTarget } from './phase';
 import { EXEC_DEFAULTS, execCommand } from './exec';
-import { deskExecDir } from '../desk/exec-socket';
+import { deskExecDirs } from '../desk/exec-socket';
 import { commandLine, LIMITS } from '../desk/shell-exec';
 
 export const CTL_COMMANDS: readonly string[] = ['ls', 'new', 'send', 'keys', 'wait', 'read', 'status', 'events', 'exec'];
@@ -173,7 +173,7 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
       if (desk instanceof CtlError) throw desk;
       // desk에 붙는 명령이라 스튜디오에는 붙지 않는다
       return await execCommand({
-        dir: deps.execDir ?? deskExecDir(deps.env),
+        dir: deps.execDir ?? deskExecDirs(deps.env),
         argv: execWords,
         ...(values.pane === undefined ? {} : { pane: values.pane }),
         ...(desk === undefined ? {} : { desk }),

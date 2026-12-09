@@ -412,7 +412,7 @@ Claude Code와 Codex는 CLI마다 계정을 여럿 둘 수 있습니다. 계정�
 
 **이름 바꾸기(2026-12): 환경 변수 이름이 `B_STUDIO_*`에서 `JANGSEUNG_*`로 바뀌었습니다.** 옛 이름 `B_STUDIO_*`도 한동안 읽습니다. 새 이름이 있으면 새 이름이 이기고(값이 빈 문자열이어도), 없을 때만 옛 이름을 읽습니다. 다만 인증 방식은 `JANGSEUNG_AUTH`와 `B_STUDIO_AUTH`가 서로 다른 방식을 가리키면(빈 값은 `none`) 시작을 거절합니다. 빈 새 값이 옛 `token` 설정을 가려 인증이 꺼지지 않게 하려는 것입니다. 터미널에 더 넘기는 이름(`JANGSEUNG_TERMINAL_ENV`)과 셸 칸에는 두 접두사 모두 넘어가지 않습니다. 이 문서의 이름은 모두 새 이름입니다.
 
-**이름 바꾸기(2026-12): 사용자 기기의 데이터 폴더가 `~/.cache/b-studio`·`~/.config/b-studio`·`~/.b-studio`에서 `~/.cache/jangseung`·`~/.config/jangseung`·`~/.jangseung`로 바뀌었습니다.** 옛 자리도 계속 씁니다. 자리마다(`launch`·`auth`·`sessions`·`update-check.json`·`desk.json`·`sprites`처럼 하위 폴더나 파일 하나마다) 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리를 씁니다. 폴더 하나로 고르지 않으므로 새 자리에 다른 파일이 생겨도 옛 자리의 기록은 그대로 읽습니다. 링크도 있는 것으로 보고, 옮기거나 복사하거나 지우지 않습니다. 환경 변수로 자리를 직접 준 값(`JANGSEUNG_AUTH_STATE_DIR` 등)은 그대로 쓰고, 로그아웃·무효화 기록(`auth`)만 환경 변수가 없을 때 새 자리와 옛 자리를 모두 읽어 합칩니다(한쪽이라도 읽지 못하면 인증을 건너뛰지 않고 닫습니다).
+**이름 바꾸기(2026-12): 사용자 기기의 데이터 폴더가 `~/.cache/b-studio`·`~/.config/b-studio`·`~/.b-studio`에서 `~/.cache/jangseung`·`~/.config/jangseung`·`~/.jangseung`로 바뀌었습니다.** 옛 자리도 계속 씁니다. 자리마다(`launch`·`auth`·`sessions`·`update-check.json`·`desk.json`·`sprites`처럼 하위 폴더나 파일 하나마다) 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리를 씁니다. 폴더 하나로 고르지 않으므로 새 자리에 다른 파일이 생겨도 옛 자리의 기록은 그대로 읽습니다. 링크도 있는 것으로 보고, 옮기거나 복사하거나 지우지 않습니다. 환경 변수로 자리를 직접 준 값(`JANGSEUNG_AUTH_STATE_DIR` 등)은 그대로 쓰고, 로그아웃·무효화 기록(`auth`)만 환경 변수가 없을 때 새 자리와 옛 자리를 모두 읽어 합칩니다(한쪽이라도 읽지 못하면 인증을 건너뛰지 않고 닫습니다). `JANGSEUNG_AUTH_STATE_DIR`로 폴더를 준 배포는 그 폴더 하나만 읽으므로, 옛 기본 자리(`~/.cache/b-studio/auth/revocations.json`)에 남은 무효화가 있으면 그 폴더로 직접 옮기세요. `jangseung exec`는 desk 소켓 폴더(`desk-exec`)를 새 자리와 옛 자리 모두에서 찾습니다.
 
 | 변수 | 하는 일 | 기본값 |
 |---|---|---|

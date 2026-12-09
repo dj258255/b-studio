@@ -13,7 +13,7 @@ import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:f
 import { homedir } from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
-import { pickCachePath } from '@jangseung/spec/data-dirs';
+import { dataPathCandidates, pickCachePath } from '@jangseung/spec/data-dirs';
 import type { ExecOutcome, ExecRequest, ShellPhase } from './shell-exec';
 
 export const EXEC_PROTOCOL = 1;
@@ -25,6 +25,16 @@ const SOCK_NAME = /^exec-(\d+)\.sock$/;
 export function deskExecDir(env: Record<string, string | undefined>): string {
   // 이름 바꾸기 7단계: 새 자리·옛 자리 중 하나(샌드박스는 둘 다 막는다: `DESK_EXEC_DENY_RELATIVE_DIRS`)
   return pickCachePath(env.HOME ?? homedir(), 'desk-exec');
+}
+
+/**
+ * `jangseung exec`가 desk를 찾아 훑는 폴더들: 새 자리와 옛 자리 둘 다. desk는 `deskExecDir`로 한 곳을 골라 열지만,
+ * 그 뒤에 새 자리에 빈 폴더가 생기면(리눅스 샌드박스가 두 자리를 가리려고 만든다) 고르는 답이 바뀌어 옛 자리의 desk를 놓친다.
+ * 소켓마다 소유자·권한을 따로 확인하므로(`findDeskSockets`) 두 곳을 훑어도 붙는 범위는 같은 OS 사용자의 desk뿐이다
+ */
+export function deskExecDirs(env: Record<string, string | undefined>): string[] {
+  const { next, legacy } = dataPathCandidates(path.join(env.HOME ?? homedir(), '.cache'), 'desk-exec');
+  return [next, legacy];
 }
 
 export interface ShellInfo {
