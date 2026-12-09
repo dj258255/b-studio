@@ -97,7 +97,7 @@ async function treeOf(dir: string, prefix = ''): Promise<Array<[string, string]>
 async function writeShellGateway(dir: string): Promise<void> {
   await mkdir(path.join(dir, 'bin'), { recursive: true });
   // 둘째 줄: CLI까지 첫 요청 환경 변수(#836)와 셸 변수가 내려왔는지
-  await writeFile(path.join(dir, 'bin', 'claude'), '#!/bin/sh\nprintf \'%s\\n\' "WRAPPED $*" "CHILD-ENV ${JANGSEUNG_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}" "MODEL-ENV ${JANGSEUNG_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"\n');
+  await writeFile(path.join(dir, 'bin', 'claude'), '#!/bin/sh\nprintf \'%s\\n\' "WRAPPED $*" "CHILD-ENV ${JANGSEUNG_FIRST_PROMPT-none} ${JANGSEUNG_FIRST_PROMPT_VALUE-none}" "MODEL-ENV ${JANGSEUNG_CLI_MODEL-none} ${JANGSEUNG_CLI_MODEL_VALUE-none}"\n');
   await chmod(path.join(dir, 'bin', 'claude'), 0o700);
   await mkdir(path.join(dir, 'shell', 'zsh'), { recursive: true });
   for (const [name, content] of Object.entries(hostZshFiles(dir))) await writeFile(path.join(dir, 'shell', 'zsh', name), content);
@@ -108,7 +108,7 @@ async function writeShellGateway(dir: string): Promise<void> {
 async function writeFakeClaude(home: string): Promise<string> {
   const bin = path.join(home, 'fakebin');
   await mkdir(bin, { recursive: true });
-  await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nprintf \'%s\\n\' "UNWRAPPED $*" "CHILD-ENV ${JANGSEUNG_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}" "MODEL-ENV ${JANGSEUNG_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"\n');
+  await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nprintf \'%s\\n\' "UNWRAPPED $*" "CHILD-ENV ${JANGSEUNG_FIRST_PROMPT-none} ${JANGSEUNG_FIRST_PROMPT_VALUE-none}" "MODEL-ENV ${JANGSEUNG_CLI_MODEL-none} ${JANGSEUNG_CLI_MODEL_VALUE-none}"\n');
   await chmod(path.join(bin, 'claude'), 0o755);
   return bin;
 }
@@ -181,11 +181,11 @@ describe('hostShellLaunch', () => {
     const launch = hostShellLaunch('/gateway', { SHELL: '/bin/zsh', HOME: '/home/kim' });
     expect(launch.file).toBe('/bin/zsh');
     expect(launch.args).toEqual(['-l', '-i']);
-    expect(launch.env).toEqual({ ZDOTDIR: path.join('/gateway', 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: '/home/kim' });
+    expect(launch.env).toEqual({ ZDOTDIR: path.join('/gateway', 'shell', 'zsh'), JANGSEUNG_USER_ZDOTDIR: '/home/kim' });
   });
 
   it('사용자가 ZDOTDIR을 두었으면 그 값을 기억한다', () => {
-    expect(hostShellLaunch('/gateway', { SHELL: '/bin/zsh', ZDOTDIR: '/home/kim/.config/zsh' }).env.BSTUDIO_USER_ZDOTDIR).toBe('/home/kim/.config/zsh');
+    expect(hostShellLaunch('/gateway', { SHELL: '/bin/zsh', ZDOTDIR: '/home/kim/.config/zsh' }).env.JANGSEUNG_USER_ZDOTDIR).toBe('/home/kim/.config/zsh');
   });
 
   it('bash면 --rcfile로 우리 bashrc를 읽힌다', () => {
@@ -282,7 +282,7 @@ describe('writeHostGatewayConfig', () => {
     expect(wrapper).toContain(shellQuote(cli.cliPath));
     // .zshrc의 claude 함수(별칭을 지우고 함수로 정의)와 .zlogin의 첫 실행이 감싸개를 가리킨다
     expect(await readFile(path.join(dir, 'shell', 'zsh', '.zshrc'), 'utf8')).toContain(`unalias claude 2>/dev/null\nfunction claude { ${shellQuote(path.join(dir, 'bin', 'claude'))} "$@"; }`);
-    expect(await readFile(path.join(dir, 'shell', 'zsh', '.zlogin'), 'utf8')).toContain('BSTUDIO_TERMINAL_STARTED');
+    expect(await readFile(path.join(dir, 'shell', 'zsh', '.zlogin'), 'utf8')).toContain('JANGSEUNG_TERMINAL_STARTED');
 
     // 주소 파일의 URL이 준 주소 그대로다
     expect(JSON.parse(await readFile(files.gateway, 'utf8'))).toEqual({ url: address.hookUrl, token: address.hookToken });
@@ -457,8 +457,9 @@ describe('openHostTerminal', () => {
     expect(spawns[0]!.options.env.PATH!.split(path.delimiter)[0]).toBe(path.join('/gateway', 'bin'));
     // 시작 파일이 쓸 추가 환경(ZDOTDIR)이 hostTerminalEnv 결과 위에 얹힌다
     expect(spawns[0]!.options.env.ZDOTDIR).toBe(path.join('/gateway', 'shell', 'zsh'));
-    expect(spawns[0]!.options.env.BSTUDIO_USER_ZDOTDIR).toBe('/home/kim');
-    expect(Object.keys(spawns[0]!.options.env).some((key) => key.startsWith('JANGSEUNG_'))).toBe(false);
+    expect(spawns[0]!.options.env.JANGSEUNG_USER_ZDOTDIR).toBe('/home/kim');
+    // 셸이 더하는 JANGSEUNG_USER_ZDOTDIR 말고는 내부 변수가 셸로 새지 않는다
+    expect(Object.keys(spawns[0]!.options.env).some((key) => key.startsWith('JANGSEUNG_') && key !== 'JANGSEUNG_USER_ZDOTDIR')).toBe(false);
     expect(Object.keys(spawns[0]!.options.env).some((key) => key.startsWith('B_STUDIO_'))).toBe(false);
     expect(terminal.id).toBe('main');
 
@@ -514,7 +515,7 @@ describe('셸 시작 파일 (실제 셸)', () => {
     const run = (env: Record<string, string>, command: string): string => execFileSync('bash', ['--rcfile', bashrc, '-i', '-c', command], { env: { ...process.env, HOME: home, ...env }, encoding: 'utf8' });
 
     // 표식이 있으면 첫 실행을 건너뛰고, 사용자 .bash_profile이 PATH 앞에 둔 진짜 claude가 아니라 함수가 돈다
-    const marked = run({ BSTUDIO_TERMINAL_STARTED: '1' }, 'claude a b; echo "$FROM_PROFILE"');
+    const marked = run({ JANGSEUNG_TERMINAL_STARTED: '1' }, 'claude a b; echo "$FROM_PROFILE"');
     expect(marked).toContain('WRAPPED a b');
     expect(marked).toContain('1');
     expect(marked).not.toContain('UNWRAPPED');
@@ -534,10 +535,10 @@ describe('셸 시작 파일 (실제 셸)', () => {
     await writeFile(path.join(home, '.zshrc'), `export PATH="${fakeBin}:$PATH"\nexport FROM_RC=1\nalias claude='echo UNWRAPPED'\n`);
     await writeShellGateway(dir);
     const zdotdir = path.join(dir, 'shell', 'zsh');
-    const run = (env: Record<string, string>, command: string): string => execFileSync('/bin/zsh', ['-l', '-i', '-c', command], { env: { ...process.env, HOME: home, ZDOTDIR: zdotdir, BSTUDIO_USER_ZDOTDIR: home, ...env }, encoding: 'utf8' });
+    const run = (env: Record<string, string>, command: string): string => execFileSync('/bin/zsh', ['-l', '-i', '-c', command], { env: { ...process.env, HOME: home, ZDOTDIR: zdotdir, JANGSEUNG_USER_ZDOTDIR: home, ...env }, encoding: 'utf8' });
 
     // 표식이 있으면 첫 실행을 건너뛴다. 사용자 .zshrc가 PATH 앞에 둔 진짜 claude가 아니라 함수가 돈다
-    const marked = run({ BSTUDIO_TERMINAL_STARTED: '1' }, 'claude a; print -r -- "$FROM_RC$FROM_PROFILE"; print -r -- "$HISTFILE"; print -r -- "$ZDOTDIR"');
+    const marked = run({ JANGSEUNG_TERMINAL_STARTED: '1' }, 'claude a; print -r -- "$FROM_RC$FROM_PROFILE"; print -r -- "$HISTFILE"; print -r -- "$ZDOTDIR"');
     expect(marked).toContain('WRAPPED a');
     expect(marked).not.toContain('UNWRAPPED');
     const lines = marked.trim().split('\n');
@@ -550,6 +551,47 @@ describe('셸 시작 파일 (실제 셸)', () => {
     const started = run({}, 'true');
     expect((started.match(/WRAPPED/g) ?? []).length).toBe(1);
     expect(started).toContain('claude에서 나왔습니다');
+  });
+});
+
+describe('셸 시작 파일: 옛 이름(BSTUDIO_*)으로 시작한 셸 (실제 셸)', () => {
+  it('bash: 옛 표식(BSTUDIO_TERMINAL_STARTED)이 있으면 첫 실행을 다시 하지 않는다', async () => {
+    const dir = await tempDir('b-studio-host-bash-legacy-');
+    const home = await tempDir('b-studio-host-bash-legacy-home-');
+    await writeFakeClaude(home);
+    await writeShellGateway(dir);
+    const bashrc = path.join(dir, 'shell', 'bashrc');
+    const run = (env: Record<string, string>): string => execFileSync('bash', ['--rcfile', bashrc, '-i', '-c', 'true'], { env: { ...process.env, HOME: home, ...env }, encoding: 'utf8' });
+    expect(run({ BSTUDIO_TERMINAL_STARTED: '1' })).not.toContain('WRAPPED');
+    // 새 이름이 비어 있으면 아직 시작하지 않은 것이다(새 이름이 이긴다)
+    expect((run({ JANGSEUNG_TERMINAL_STARTED: '', BSTUDIO_TERMINAL_STARTED: '1' }).match(/WRAPPED/g) ?? []).length).toBe(1);
+  });
+
+  it.skipIf(!existsSync('/bin/zsh'))('zsh: 옛 BSTUDIO_USER_ZDOTDIR와 옛 표식을 읽어 사용자 설정을 잃지 않고, 새 이름이 이긴다', async () => {
+    const dir = await tempDir('b-studio-host-zsh-legacy-');
+    const home = await tempDir('b-studio-host-zsh-legacy-home-');
+    const custom = await tempDir('b-studio-host-zsh-legacy-custom-');
+    await writeFakeClaude(home);
+    await writeFile(path.join(custom, '.zshrc'), 'export FROM_CUSTOM=1\n');
+    await writeFile(path.join(home, '.zshrc'), 'export FROM_HOME=1\n');
+    await writeShellGateway(dir);
+    const zdotdir = path.join(dir, 'shell', 'zsh');
+    const run = (env: Record<string, string>): string[] =>
+      execFileSync('/bin/zsh', ['-l', '-i', '-c', 'print -r -- "${FROM_CUSTOM-no}${FROM_HOME-no}"; print -r -- "$ZDOTDIR"; print -r -- "${JANGSEUNG_USER_ZDOTDIR-unset}"; print -r -- "$HISTFILE"'], { env: { ...process.env, HOME: home, ZDOTDIR: zdotdir, ...env }, encoding: 'utf8' }).trim().split('\n');
+
+    // 옛 서버가 만든 셸(옛 이름만 있다): 사용자의 ZDOTDIR을 읽고, 첫 실행은 하지 않고, 끝에는 관문 폴더로 되돌린다
+    const legacy = run({ BSTUDIO_USER_ZDOTDIR: custom, BSTUDIO_TERMINAL_STARTED: '1' });
+    expect(legacy).toContain('1no');
+    expect(legacy.join('\n')).not.toContain('WRAPPED');
+    expect(legacy).toContain(zdotdir);
+    expect(legacy).toContain(custom);
+    expect(legacy).toContain(path.join(custom, '.zsh_history'));
+
+    // 새 이름이 있으면 옛 이름보다 앞선다. 새 이름이 빈 문자열이면 HOME으로 읽는다(옛 이름의 값으로 가지 않는다)
+    const both = run({ JANGSEUNG_USER_ZDOTDIR: home, BSTUDIO_USER_ZDOTDIR: custom, JANGSEUNG_TERMINAL_STARTED: '1' });
+    expect(both).toContain('no1');
+    const emptyNew = run({ JANGSEUNG_USER_ZDOTDIR: '', BSTUDIO_USER_ZDOTDIR: custom, JANGSEUNG_TERMINAL_STARTED: '1' });
+    expect(emptyNew).toContain('no1');
   });
 });
 
@@ -905,7 +947,7 @@ describe('Codex 터미널(#825)', () => {
     // 셸 시작 파일은 codex 함수를 정의하고 codex를 띄운다
     const zshrc = await readFile(path.join(one, 'shell', 'zsh', '.zshrc'), 'utf8');
     expect(zshrc).toContain(`unalias codex 2>/dev/null\nfunction codex { ${shellQuote(path.join(one, 'bin', 'codex'))} "$@"; }`);
-    expect(await readFile(path.join(one, 'shell', 'zsh', '.zlogin'), 'utf8')).toContain('  codex ${BSTUDIO_CLI_MODEL_VALUE:+"--model=$BSTUDIO_CLI_MODEL_VALUE"}\n');
+    expect(await readFile(path.join(one, 'shell', 'zsh', '.zlogin'), 'utf8')).toContain('  codex ${JANGSEUNG_CLI_MODEL_VALUE:+"--model=$JANGSEUNG_CLI_MODEL_VALUE"}\n');
     expect(await readFile(path.join(one, 'shell', 'bashrc'), 'utf8')).toContain('[jangseung] codex에서 나왔습니다');
 
     // 기대 파일 검사가 갓 쓴 폴더를 통과시키고, 공용 훅 스크립트가 바뀌면 잡는다
@@ -1038,7 +1080,7 @@ describe('Codex 터미널(#825)', () => {
   });
 
   it('셸 실행: 관문 없는 터미널과 fish 대체 명령도 codex를 띄운다', () => {
-    expect(hostShellLaunch(undefined, {}, 'codex').args[1]).toContain('\nelse\n  codex ${BSTUDIO_CLI_MODEL_VALUE:+"--model=$BSTUDIO_CLI_MODEL_VALUE"}\nfi\n');
+    expect(hostShellLaunch(undefined, {}, 'codex').args[1]).toContain('\nelse\n  codex ${JANGSEUNG_CLI_MODEL_VALUE:+"--model=$JANGSEUNG_CLI_MODEL_VALUE"}\nfi\n');
     const fish = hostShellLaunch('/gw/studio-1', { SHELL: '/opt/homebrew/bin/fish' }, 'codex');
     expect(fish.args[1]).toContain(shellQuote('/gw/studio-1/bin/codex'));
   });
@@ -1088,7 +1130,7 @@ describe('첫 요청을 CLI 실행 인자로(#836)', () => {
     const home = await tempDir('b-studio-first-bash-home-');
     await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${JANGSEUNG_FIRST_PROMPT-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}"'], {
+    const out = execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_FIRST_PROMPT-none} ${JANGSEUNG_FIRST_PROMPT_VALUE-none}"'], {
       env: { ...process.env, HOME: home, JANGSEUNG_FIRST_PROMPT: prompt },
       encoding: 'utf8',
     });
@@ -1105,8 +1147,8 @@ describe('첫 요청을 CLI 실행 인자로(#836)', () => {
     const home = await tempDir('b-studio-first-zsh-home-');
     await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${JANGSEUNG_FIRST_PROMPT-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}"'], {
-      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, JANGSEUNG_FIRST_PROMPT: prompt },
+    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_FIRST_PROMPT-none} ${JANGSEUNG_FIRST_PROMPT_VALUE-none}"'], {
+      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), JANGSEUNG_USER_ZDOTDIR: home, JANGSEUNG_FIRST_PROMPT: prompt },
       encoding: 'utf8',
     });
     expect(out).toContain('PROFILE-SEES none');
@@ -1191,7 +1233,7 @@ describe('라우팅이 고른 모델을 CLI에 넘긴다(#988)', () => {
     await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${JANGSEUNG_CLI_MODEL-none}"\n');
     await writeShellGateway(dir);
     const run = (extra: Record<string, string>): string =>
-      execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"'], {
+      execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_CLI_MODEL-none} ${JANGSEUNG_CLI_MODEL_VALUE-none}"'], {
         env: { ...process.env, HOME: home, JANGSEUNG_CLI_MODEL: 'claude-sonnet-5[1m]', ...extra },
         encoding: 'utf8',
       });
@@ -1210,8 +1252,8 @@ describe('라우팅이 고른 모델을 CLI에 넘긴다(#988)', () => {
     const home = await tempDir('b-studio-model-zsh-home-');
     await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${JANGSEUNG_CLI_MODEL-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"'], {
-      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, JANGSEUNG_CLI_MODEL: 'claude-sonnet-5[1m]', JANGSEUNG_FIRST_PROMPT: prompt },
+    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_CLI_MODEL-none} ${JANGSEUNG_CLI_MODEL_VALUE-none}"'], {
+      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), JANGSEUNG_USER_ZDOTDIR: home, JANGSEUNG_CLI_MODEL: 'claude-sonnet-5[1m]', JANGSEUNG_FIRST_PROMPT: prompt },
       encoding: 'utf8',
     });
     expect(out).toContain('PROFILE-SEES none');
@@ -1270,7 +1312,7 @@ describe('스튜디오를 다시 띄운 뒤 지난 CLI 대화를 이어 붙인�
     const home = await tempDir('b-studio-resume-bash-home-');
     await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${JANGSEUNG_RESUME_ID-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_RESUME_ID-none} ${BSTUDIO_RESUME_ID_VALUE-none}"'], {
+    const out = execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_RESUME_ID-none} ${JANGSEUNG_RESUME_ID_VALUE-none}"'], {
       env: { ...process.env, HOME: home, JANGSEUNG_RESUME_ID: id },
       encoding: 'utf8',
     });
@@ -1286,8 +1328,8 @@ describe('스튜디오를 다시 띄운 뒤 지난 CLI 대화를 이어 붙인�
     const home = await tempDir('b-studio-resume-zsh-home-');
     await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${JANGSEUNG_RESUME_ID-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_RESUME_ID-none} ${BSTUDIO_RESUME_ID_VALUE-none}"'], {
-      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, JANGSEUNG_RESUME_ID: id },
+    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_RESUME_ID-none} ${JANGSEUNG_RESUME_ID_VALUE-none}"'], {
+      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), JANGSEUNG_USER_ZDOTDIR: home, JANGSEUNG_RESUME_ID: id },
       encoding: 'utf8',
     });
     expect(out).toContain('PROFILE-SEES none');
@@ -1498,7 +1540,7 @@ describe('Command Code 터미널(실험, ADR-233)', () => {
     const bash = hostBashRc(dir, 'commandcode');
     expect(bash).toContain('function commandcode');
     // 모델 변수는 있을 때만 붙는 꼴이다(commandcode 세션은 모델을 넘기지 않으므로 값이 없다)
-    expect(bash).toContain('commandcode ${BSTUDIO_CLI_MODEL_VALUE:+"--model=$BSTUDIO_CLI_MODEL_VALUE"}');
+    expect(bash).toContain('commandcode ${JANGSEUNG_CLI_MODEL_VALUE:+"--model=$JANGSEUNG_CLI_MODEL_VALUE"}');
   });
 
   it('openHostTerminal은 commandcode에 모델이 오면 거절한다(기본 모델로만 띄운다)', async () => {
@@ -1611,7 +1653,7 @@ describe('OpenCode 터미널(실험, ADR-241)', () => {
     expect(zshrc).toContain(`function opencode { ${shellQuote(path.join(dir, 'bin/opencode'))} "$@"; }`);
     const bash = hostBashRc(dir, 'opencode');
     expect(bash).toContain('function opencode');
-    expect(bash).toContain('opencode ${BSTUDIO_CLI_MODEL_VALUE:+"--model=$BSTUDIO_CLI_MODEL_VALUE"} --prompt "$BSTUDIO_FIRST_PROMPT_VALUE"');
+    expect(bash).toContain('opencode ${JANGSEUNG_CLI_MODEL_VALUE:+"--model=$JANGSEUNG_CLI_MODEL_VALUE"} --prompt "$JANGSEUNG_FIRST_PROMPT_VALUE"');
   });
 
   it('openHostTerminal은 opencode에 모델이 오면 거절한다(기본 모델로만 띄운다). 다른 CLI의 모델 넘기기는 그대로다', async () => {

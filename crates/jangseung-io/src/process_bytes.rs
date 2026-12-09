@@ -265,12 +265,12 @@ mod tests {
 
     #[tokio::test]
     async fn env_replaces_inherited_and_cwd_applies() {
-        std::env::set_var("BSTUDIO_BYTES_PARENT", "leak");
+        std::env::set_var("JANGSEUNG_BYTES_PARENT", "leak");
         let dir = tempfile::tempdir().unwrap();
-        let env = vec![("BSTUDIO_BYTES_CHILD".to_owned(), "set".to_owned())];
+        let env = vec![("JANGSEUNG_BYTES_CHILD".to_owned(), "set".to_owned())];
         let out = run_command_bytes(
             "/bin/sh",
-            &args(&["-c", "printf '%s:%s:' \"${BSTUDIO_BYTES_PARENT:-none}\" \"${BSTUDIO_BYTES_CHILD:-none}\"; pwd -P"]),
+            &args(&["-c", "printf '%s:%s:' \"${JANGSEUNG_BYTES_PARENT:-none}\" \"${JANGSEUNG_BYTES_CHILD:-none}\"; pwd -P"]),
             None,
             Some(&env),
             dir.path().to_str(),

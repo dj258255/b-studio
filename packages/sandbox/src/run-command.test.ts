@@ -32,14 +32,14 @@ describe('runCommand (Rust 경계, #docker 계약)', () => {
   });
 
   it('env를 주면 상속 없이 통째로 바꾼다', async () => {
-    process.env.BSTUDIO_RUN_PARENT = 'leak';
+    process.env.JANGSEUNG_RUN_PARENT = 'leak';
     try {
-      const result = await runCommand('sh', ['-c', 'printf "%s:%s" "${BSTUDIO_RUN_PARENT:-none}" "${BSTUDIO_RUN_CHILD:-none}"'], {
-        env: { BSTUDIO_RUN_CHILD: 'set', PATH: process.env.PATH ?? '' },
+      const result = await runCommand('sh', ['-c', 'printf "%s:%s" "${JANGSEUNG_RUN_PARENT:-none}" "${JANGSEUNG_RUN_CHILD:-none}"'], {
+        env: { JANGSEUNG_RUN_CHILD: 'set', PATH: process.env.PATH ?? '' },
       });
       expect(result.stdout).toBe('none:set');
     } finally {
-      delete process.env.BSTUDIO_RUN_PARENT;
+      delete process.env.JANGSEUNG_RUN_PARENT;
     }
   });
 

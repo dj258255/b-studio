@@ -21,7 +21,7 @@ describe('isBundled', () => {
       'packages/sandbox/edge/edge.mjs',
       'packages/sandbox/load/runner.mjs',
       'packages/spec/src/native.ts',
-      'packages/agent/pi/bstudio-policy.ts',
+      'packages/agent/pi/jangseung-policy.ts',
       'packages/phone-client/package.json',
       'examples/orders/studio.yaml',
       'examples/orders/e2e/fixtures/data.json',

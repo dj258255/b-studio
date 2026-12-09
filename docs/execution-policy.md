@@ -71,13 +71,13 @@ workflow:
 
 ## Pi 연결
 
-Pi는 확장으로 시스템 프롬프트를 바꾸고 도구 호출을 막을 수 있습니다. `packages/agent/pi/bstudio-policy.ts`는 환경 변수로 받은 규칙을 `checkToolPolicy`에 넘겨, jangseung 도구 게이트와 같은 코드로 판정합니다. 환경 변수는 같은 `studio.yaml`에서 만들어 두 곳의 규칙이 어긋나지 않게 합니다.
+Pi는 확장으로 시스템 프롬프트를 바꾸고 도구 호출을 막을 수 있습니다. `packages/agent/pi/jangseung-policy.ts`는 환경 변수로 받은 규칙을 `checkToolPolicy`에 넘겨, jangseung 도구 게이트와 같은 코드로 판정합니다. 환경 변수는 같은 `studio.yaml`에서 만들어 두 곳의 규칙이 어긋나지 않게 합니다.
 
 ```bash
 # pnpm 스크립트는 저장소 루트에서 실행되므로 프로젝트 경로는 루트 기준으로 넘긴다
 eval "$(pnpm -s studio workflow examples/orders --pi-env)"
 cd examples/orders   # Pi는 시작한 폴더를 프로젝트 루트로 보고 경로를 비교한다
-pi -e ../../packages/agent/pi/bstudio-policy.ts
+pi -e ../../packages/agent/pi/jangseung-policy.ts
 ```
 
 | Pi 내장 도구 | 판정 |

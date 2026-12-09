@@ -97,7 +97,7 @@ boot-probe:
 
 workflow:
   studio.yaml에서 강제할 단계, 테스트, 화면 확인, 보호 경로를 보여 준다
-  --pi-env           Pi 확장(packages/agent/pi/bstudio-policy.ts)이 읽는 환경 변수를 export 문으로 출력한다
+  --pi-env           Pi 확장(packages/agent/pi/jangseung-policy.ts)이 읽는 환경 변수를 export 문으로 출력한다
 
 auth token:
   웹 스튜디오 token 모드에 쓸 접근 토큰과, 서버의 JANGSEUNG_AUTH_TOKENS에 넣을 해시 값을 만든다

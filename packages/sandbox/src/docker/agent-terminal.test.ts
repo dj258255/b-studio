@@ -825,7 +825,7 @@ describe('컨테이너 터미널의 첫 요청 (#1401)', () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'b-studio-agent-cmd-'));
     const bin = path.join(dir, 'bin');
     await mkdir(bin);
-    await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nprintf \'ARGC=%s ARG1=[%s] ENV=[%s] VAR=[%s]\\n\' "$#" "$1" "${JANGSEUNG_FIRST_PROMPT-none}" "${BSTUDIO_FIRST_PROMPT_VALUE-none}"\n');
+    await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nprintf \'ARGC=%s ARG1=[%s] ENV=[%s] VAR=[%s]\\n\' "$#" "$1" "${JANGSEUNG_FIRST_PROMPT-none}" "${JANGSEUNG_FIRST_PROMPT_VALUE-none}"\n');
     await chmod(path.join(bin, 'claude'), 0o755);
     try {
       return execFileSync('/bin/sh', ['-c', AGENT_TERMINAL_COMMAND], {

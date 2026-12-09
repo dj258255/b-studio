@@ -38,13 +38,13 @@ describe('stream-exec (Rust 경계)', () => {
 
   it('env를 주면 상속 없이 통째로 바꾼다', async () => {
     const out = path.join(dir, 'out.txt');
-    process.env.BSTUDIO_STREAM_PARENT = 'leak';
+    process.env.JANGSEUNG_STREAM_PARENT = 'leak';
     try {
-      await runCommandToFile('sh', ['-c', 'printf "%s:%s" "${BSTUDIO_STREAM_PARENT:-none}" "${BSTUDIO_STREAM_CHILD:-none}"'], out, {
-        env: { BSTUDIO_STREAM_CHILD: 'set', PATH: process.env.PATH ?? '' },
+      await runCommandToFile('sh', ['-c', 'printf "%s:%s" "${JANGSEUNG_STREAM_PARENT:-none}" "${JANGSEUNG_STREAM_CHILD:-none}"'], out, {
+        env: { JANGSEUNG_STREAM_CHILD: 'set', PATH: process.env.PATH ?? '' },
       });
     } finally {
-      delete process.env.BSTUDIO_STREAM_PARENT;
+      delete process.env.JANGSEUNG_STREAM_PARENT;
     }
     expect(await readFile(out, 'utf8')).toBe('none:set');
   });

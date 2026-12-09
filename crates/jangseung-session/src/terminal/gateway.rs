@@ -78,13 +78,20 @@ pub const HOOK_SCRIPT_NAME: &str = "b-studio-hook.mjs";
 pub const FIRST_PROMPT_ENV: &str = "JANGSEUNG_FIRST_PROMPT";
 pub const RESUME_CONVERSATION_ENV: &str = "JANGSEUNG_RESUME_ID";
 pub const CLI_MODEL_ENV: &str = "JANGSEUNG_CLI_MODEL";
-pub const SHELL_STARTED_VAR: &str = "BSTUDIO_TERMINAL_STARTED";
+pub const SHELL_STARTED_VAR: &str = "JANGSEUNG_TERMINAL_STARTED";
 pub const ACCOUNT_DIR_ENV_CLAUDE: &str = "CLAUDE_CONFIG_DIR";
 pub const ACCOUNT_DIR_ENV_CODEX: &str = "CODEX_HOME";
 
-const FIRST_PROMPT_VAR: &str = "BSTUDIO_FIRST_PROMPT_VALUE";
-const RESUME_CONVERSATION_VAR: &str = "BSTUDIO_RESUME_ID_VALUE";
-const CLI_MODEL_VAR: &str = "BSTUDIO_CLI_MODEL_VALUE";
+/// 옛 이름(`BSTUDIO_*`)으로 시작해 아직 떠 있는 셸이 읽히도록, 사용자의 ZDOTDIR과 시작 표식은 옛 이름도 읽는다.
+/// 새 이름이 있으면 빈 문자열이어도 새 이름이 이긴다. 셸이 `export`하는 값이라 안쪽 셸(`zsh`·`bash`)과 이어 붙인 셸이 물려받는다.
+/// 사용자의 ZDOTDIR을 읽는 셸 식. 새 이름 → 옛 이름 → 비었거나 없으면 `$HOME`(zsh 시작 파일에서만 쓴다)
+const USER_ZDOTDIR_EXPR: &str = "${${JANGSEUNG_USER_ZDOTDIR-${BSTUDIO_USER_ZDOTDIR-}}:-$HOME}";
+/// 시작 표식을 읽는 셸 식. 새 이름 → 옛 이름
+const SHELL_STARTED_EXPR: &str = "${JANGSEUNG_TERMINAL_STARTED-${BSTUDIO_TERMINAL_STARTED-}}";
+
+const FIRST_PROMPT_VAR: &str = "JANGSEUNG_FIRST_PROMPT_VALUE";
+const RESUME_CONVERSATION_VAR: &str = "JANGSEUNG_RESUME_ID_VALUE";
+const CLI_MODEL_VAR: &str = "JANGSEUNG_CLI_MODEL_VALUE";
 /** 첫 요청 글의 길이 상한. 화면의 붙여 넣기 상한(8천 자)에 앞말이 붙어도 넘지 않게 잡는다 */
 const FIRST_PROMPT_MAX: usize = 10_000;
 
@@ -633,17 +640,17 @@ fn first_launch(command: &str, kind: CliKind, indent: &str) -> Vec<String> {
 fn zsh_start_file(name: &str, before: &[String], after: &[String]) -> String {
     let mut lines = vec![
         "# jangseung이 만든 파일입니다. 사용자의 시작 파일을 그대로 읽은 뒤 jangseung의 몇 줄을 더합니다.".to_owned(),
-        "BSTUDIO_ZDOTDIR=\"$ZDOTDIR\"".to_owned(),
-        "ZDOTDIR=\"${BSTUDIO_USER_ZDOTDIR:-$HOME}\"".to_owned(),
+        "JANGSEUNG_ZDOTDIR=\"$ZDOTDIR\"".to_owned(),
+        format!("ZDOTDIR=\"{USER_ZDOTDIR_EXPR}\""),
     ];
     lines.extend(before.iter().cloned());
     lines.push(format!(
         "[ -r \"$ZDOTDIR/{name}\" ] && . \"$ZDOTDIR/{name}\""
     ));
     lines.push("# 사용자의 파일이 ZDOTDIR을 바꿨으면 그 값을 사용자의 것으로 기억한다".to_owned());
-    lines.push("export BSTUDIO_USER_ZDOTDIR=\"$ZDOTDIR\"".to_owned());
-    lines.push("ZDOTDIR=\"$BSTUDIO_ZDOTDIR\"".to_owned());
-    lines.push("unset BSTUDIO_ZDOTDIR".to_owned());
+    lines.push("export JANGSEUNG_USER_ZDOTDIR=\"$ZDOTDIR\"".to_owned());
+    lines.push("ZDOTDIR=\"$JANGSEUNG_ZDOTDIR\"".to_owned());
+    lines.push("unset JANGSEUNG_ZDOTDIR".to_owned());
     lines.extend(after.iter().cloned());
     lines.push(String::new());
     lines.join("\n")
@@ -661,7 +668,7 @@ fn wrapper_path(dir: &str, kind: CliKind) -> String {
 pub fn host_zsh_files(dir: &str, kind: CliKind) -> Vec<(String, String)> {
     let wrapper = shell_quote(&wrapper_path(dir, kind));
     let mut zlogin_after = vec![
-        format!("if [[ -o interactive && -z \"${SHELL_STARTED_VAR}\" ]]; then"),
+        format!("if [[ -o interactive && -z \"{SHELL_STARTED_EXPR}\" ]]; then"),
         format!("  export {SHELL_STARTED_VAR}=1"),
     ];
     zlogin_after.extend(first_launch(kind.as_str(), kind, "  "));
@@ -685,7 +692,7 @@ pub fn host_zsh_files(dir: &str, kind: CliKind) -> Vec<(String, String)> {
             zsh_start_file(
                 ".zshrc",
                 // macOS의 /etc/zshrc가 HISTFILE을 $ZDOTDIR 아래로 잡는다. 그대로 두면 명령 기록이 관문 폴더에 쌓였다가 지워진다
-                &["HISTFILE=\"${BSTUDIO_USER_ZDOTDIR:-$HOME}/.zsh_history\"".to_owned()],
+                &[format!("HISTFILE=\"{USER_ZDOTDIR_EXPR}/.zsh_history\"")],
                 // 별칭은 함수보다 먼저 풀린다. 사용자의 `alias claude=…`를 지우고 함수를 정의한다(PATH 순서와 무관하다)
                 &[
                     format!("unalias {} 2>/dev/null", kind.as_str()),
@@ -718,7 +725,7 @@ pub fn host_bash_rc(dir: &str, kind: CliKind) -> String {
         // 별칭은 함수보다 먼저 풀린다. 사용자의 `alias claude=…`를 지우고 함수를 정의한다(PATH 순서와 무관하다)
         format!("unalias {} 2>/dev/null", kind.as_str()),
         format!("function {} {{ {wrapper} \"$@\"; }}", kind.as_str()),
-        format!("if [ -z \"${SHELL_STARTED_VAR}\" ]; then"),
+        format!("if [ -z \"{SHELL_STARTED_EXPR}\" ]; then"),
         format!("  export {SHELL_STARTED_VAR}=1"),
     ]);
     lines.extend(first_launch(kind.as_str(), kind, "  "));
@@ -861,6 +868,25 @@ mod tests {
         assert_eq!(shell_quote("a b'c"), "'a b'\\''c'");
     }
 
+    /// 사용자의 ZDOTDIR을 가렸다 되돌리는 줄: 가리기에 쓴 이름·되돌리기에 쓰는 이름·옛 이름 읽기가 한 줄씩 맞아야 한다
+    #[test]
+    fn zsh_start_files_hide_and_restore_zdotdir_and_read_the_legacy_names() {
+        for (name, content) in host_zsh_files("/gw", CliKind::Claude) {
+            let lines: Vec<&str> = content.lines().collect();
+            let at = |needle: &str| lines.iter().position(|line| *line == needle).unwrap_or_else(|| panic!("{name}: {needle} 줄이 없다\n{content}"));
+            let hide = at("JANGSEUNG_ZDOTDIR=\"$ZDOTDIR\"");
+            let read_user = at("ZDOTDIR=\"${${JANGSEUNG_USER_ZDOTDIR-${BSTUDIO_USER_ZDOTDIR-}}:-$HOME}\"");
+            let remember = at("export JANGSEUNG_USER_ZDOTDIR=\"$ZDOTDIR\"");
+            let restore = at("ZDOTDIR=\"$JANGSEUNG_ZDOTDIR\"");
+            let unset = at("unset JANGSEUNG_ZDOTDIR");
+            assert!(hide < read_user && read_user < remember && remember < restore && restore < unset, "{name}: 순서\n{content}");
+            // 옛 이름은 읽기만 한다: 가리거나 되돌리는 자리에 남으면 사용자의 ZDOTDIR을 잃는다
+            assert!(!content.replace(USER_ZDOTDIR_EXPR, "").replace(SHELL_STARTED_EXPR, "").contains("BSTUDIO_"), "{name}: 옛 이름이 읽기 밖에 남았다\n{content}");
+        }
+        let rc = host_bash_rc("/gw", CliKind::Claude);
+        assert!(rc.contains("if [ -z \"${JANGSEUNG_TERMINAL_STARTED-${BSTUDIO_TERMINAL_STARTED-}}\" ]; then\n  export JANGSEUNG_TERMINAL_STARTED=1\n"), "{rc}");
+    }
+
     #[test]
     fn first_prompt_adds_prefix_only_when_needed() {
         assert_eq!(first_prompt_arg("고쳐 줘").unwrap(), "고쳐 줘");
@@ -936,20 +962,20 @@ mod tests {
             (
                 CliKind::CommandCode,
                 "commandcode",
-                "    commandcode ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} \"$BSTUDIO_FIRST_PROMPT_VALUE\"",
-                "    commandcode ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --resume \"$BSTUDIO_RESUME_ID_VALUE\" || printf",
+                "    commandcode ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} \"$JANGSEUNG_FIRST_PROMPT_VALUE\"",
+                "    commandcode ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --resume \"$JANGSEUNG_RESUME_ID_VALUE\" || printf",
             ),
             (
                 CliKind::OpenCode,
                 "opencode",
-                "    opencode ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --prompt \"$BSTUDIO_FIRST_PROMPT_VALUE\"",
-                "    opencode ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --session \"$BSTUDIO_RESUME_ID_VALUE\" || printf",
+                "    opencode ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --prompt \"$JANGSEUNG_FIRST_PROMPT_VALUE\"",
+                "    opencode ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --session \"$JANGSEUNG_RESUME_ID_VALUE\" || printf",
             ),
             (
                 CliKind::Gemini,
                 "gemini",
-                "    gemini ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} -i \"$BSTUDIO_FIRST_PROMPT_VALUE\"",
-                "    gemini ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --resume \"$BSTUDIO_RESUME_ID_VALUE\" || printf",
+                "    gemini ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} -i \"$JANGSEUNG_FIRST_PROMPT_VALUE\"",
+                "    gemini ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --resume \"$JANGSEUNG_RESUME_ID_VALUE\" || printf",
             ),
         ]
     }
@@ -972,7 +998,7 @@ mod tests {
             let joined = lines.join("\n");
             assert!(lines.contains(&first.to_owned()), "{name} 첫 요청: {joined}");
             assert!(lines.iter().any(|line| line.starts_with(resume)), "{name} 이어 붙이기: {joined}");
-            assert!(lines.iter().any(|line| *line == format!("    {name} ${{BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"}}")), "{name} 새 대화: {joined}");
+            assert!(lines.iter().any(|line| *line == format!("    {name} ${{JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"}}")), "{name} 새 대화: {joined}");
             // 이 CLI의 인자가 다른 CLI의 줄에 섞이지 않는다
             for flag in ["--prompt", "--session", " -i ", "--resume"] {
                 let wanted = match kind {
@@ -988,10 +1014,10 @@ mod tests {
     #[test]
     fn new_cli_kinds_keep_claude_and_codex_output_unchanged() {
         let claude = first_launch("claude", CliKind::Claude, "").join("\n");
-        assert!(claude.contains("claude ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --resume \"$BSTUDIO_RESUME_ID_VALUE\" || printf"));
-        assert!(claude.contains("claude ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} \"$BSTUDIO_FIRST_PROMPT_VALUE\""));
+        assert!(claude.contains("claude ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --resume \"$JANGSEUNG_RESUME_ID_VALUE\" || printf"));
+        assert!(claude.contains("claude ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} \"$JANGSEUNG_FIRST_PROMPT_VALUE\""));
         let codex = first_launch("codex", CliKind::Codex, "").join("\n");
-        assert!(codex.contains("codex resume ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} \"$BSTUDIO_RESUME_ID_VALUE\" || printf"));
+        assert!(codex.contains("codex resume ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} \"$JANGSEUNG_RESUME_ID_VALUE\" || printf"));
     }
 
     #[test]

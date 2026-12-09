@@ -139,9 +139,9 @@ describe('project workflow', () => {
 
   it('Pi 확장이 읽을 환경 변수를 같은 studio.yaml에서 만든다', () => {
     const env = piPolicyEnvironment(projectWith({ protectedPaths: ['infra'], deniedCommands: ['npm publish'], tests: [unit] }));
-    expect(env.BSTUDIO_PROTECTED_PATHS).toBe('infra');
-    expect(env.BSTUDIO_DENIED_COMMANDS!.split(',')).toEqual(expect.arrayContaining(['git push', 'npm publish']));
-    expect(env.BSTUDIO_WORKFLOW).toContain('test → review');
+    expect(env.JANGSEUNG_PROTECTED_PATHS).toBe('infra');
+    expect(env.JANGSEUNG_DENIED_COMMANDS!.split(',')).toEqual(expect.arrayContaining(['git push', 'npm publish']));
+    expect(env.JANGSEUNG_WORKFLOW).toContain('test → review');
   });
 
   it('gives the harness a useful next-action context without treating it as a security boundary', () => {
@@ -342,10 +342,10 @@ describe('평가 자산 (ADR-175)', () => {
   });
 
   it('Pi 확장이 읽는 보호 경로에도 평가 자산을 합친다', () => {
-    expect(piPolicyEnvironment(projectWith({ protectedPaths: ['infra'], evaluationAssets: ['tests/acceptance'] })).BSTUDIO_PROTECTED_PATHS).toBe(
+    expect(piPolicyEnvironment(projectWith({ protectedPaths: ['infra'], evaluationAssets: ['tests/acceptance'] })).JANGSEUNG_PROTECTED_PATHS).toBe(
       'infra,tests/acceptance',
     );
     // 선언이 없으면 지금과 같다
-    expect(piPolicyEnvironment(projectWith({ protectedPaths: ['infra'] })).BSTUDIO_PROTECTED_PATHS).toBe('infra');
+    expect(piPolicyEnvironment(projectWith({ protectedPaths: ['infra'] })).JANGSEUNG_PROTECTED_PATHS).toBe('infra');
   });
 });
