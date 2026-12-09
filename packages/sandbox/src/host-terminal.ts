@@ -827,7 +827,7 @@ export function hostShellLaunch(
   const shell = path.isAbsolute(env.SHELL ?? '') ? env.SHELL! : '/bin/sh';
   const name = path.basename(shell);
   if (name === 'zsh') {
-    return { file: shell, args: ['-l', '-i'], env: { ZDOTDIR: path.join(gatewayDir, ZSH_DIR), BSTUDIO_USER_ZDOTDIR: env.ZDOTDIR ?? env.HOME ?? '' } };
+    return { file: shell, args: ['-l', '-i'], env: { ZDOTDIR: path.join(gatewayDir, ZSH_DIR), JANGSEUNG_USER_ZDOTDIR: env.ZDOTDIR ?? env.HOME ?? '' } };
   }
   if (name === 'bash') {
     return { file: shell, args: ['--rcfile', path.join(gatewayDir, BASH_RC_FILE), '-i'], env: {} };

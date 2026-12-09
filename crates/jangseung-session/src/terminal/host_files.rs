@@ -180,7 +180,7 @@ fn host_shell_launch(gateway_dir: Option<&str>, env: &[(String, String)], kind: 
             args: vec!["-l".to_owned(), "-i".to_owned()],
             env: vec![
                 ("ZDOTDIR".to_owned(), Path::new(dir).join(ZSH_DIR).to_string_lossy().into_owned()),
-                ("BSTUDIO_USER_ZDOTDIR".to_owned(), user_zdotdir.to_owned()),
+                ("JANGSEUNG_USER_ZDOTDIR".to_owned(), user_zdotdir.to_owned()),
             ],
         };
     }

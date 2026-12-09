@@ -135,8 +135,8 @@ describe('compose 설정 읽기와 docker info', () => {
   });
 
   it('loadDependsOn은 JSON이 아니면 해석 실패로 던지고, 환경 변수를 그대로 넘긴다', async () => {
-    const docker = await fakeBin('echo "$BSTUDIO_PROBE_ENV"');
-    await expect(loadDependsOn(project, { dockerBin: docker.bin, env: { BSTUDIO_PROBE_ENV: 'x', PATH: process.env.PATH } })).rejects.toThrow('해석하지 못해');
+    const docker = await fakeBin('echo "$JANGSEUNG_PROBE_ENV"');
+    await expect(loadDependsOn(project, { dockerBin: docker.bin, env: { JANGSEUNG_PROBE_ENV: 'x', PATH: process.env.PATH } })).rejects.toThrow('해석하지 못해');
     const ok = await fakeBin('echo \'{"services":{"a":{"depends_on":["b"]}}}\'');
     await expect(loadDependsOn(project, { dockerBin: ok.bin })).resolves.toEqual({ a: { b: { condition: 'service_started' } } });
   });

@@ -316,13 +316,13 @@ mod tests {
 
     #[tokio::test]
     async fn env_replaces_inherited() {
-        std::env::set_var("BSTUDIO_PROC_PARENT", "should-not-leak");
-        let env = vec![("BSTUDIO_PROC_CHILD".to_owned(), "set".to_owned())];
+        std::env::set_var("JANGSEUNG_PROC_PARENT", "should-not-leak");
+        let env = vec![("JANGSEUNG_PROC_CHILD".to_owned(), "set".to_owned())];
         let result = run_command(
             "sh",
             &args(&[
                 "-c",
-                "printf '%s:%s' \"${BSTUDIO_PROC_PARENT:-none}\" \"${BSTUDIO_PROC_CHILD:-none}\"",
+                "printf '%s:%s' \"${JANGSEUNG_PROC_PARENT:-none}\" \"${JANGSEUNG_PROC_CHILD:-none}\"",
             ]),
             None,
             Some(&env),

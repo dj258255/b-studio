@@ -221,13 +221,13 @@ mod tests {
     async fn env_replaces_inherited() {
         let dir = tempdir().unwrap();
         let out = dir.path().join("out.txt");
-        std::env::set_var("BSTUDIO_IO_PARENT", "should-not-leak");
-        let env = vec![("BSTUDIO_IO_CHILD".to_owned(), "set".to_owned())];
+        std::env::set_var("JANGSEUNG_IO_PARENT", "should-not-leak");
+        let env = vec![("JANGSEUNG_IO_CHILD".to_owned(), "set".to_owned())];
         run_command_to_file(
             "sh",
             &args(&[
                 "-c",
-                "printf '%s:%s' \"${BSTUDIO_IO_PARENT:-none}\" \"${BSTUDIO_IO_CHILD:-none}\"",
+                "printf '%s:%s' \"${JANGSEUNG_IO_PARENT:-none}\" \"${JANGSEUNG_IO_CHILD:-none}\"",
             ]),
             out.to_str().unwrap(),
             Some(&env),

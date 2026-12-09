@@ -272,13 +272,13 @@ export function formatCheckedCoverage(checks: readonly WorkflowCheck[] | undefin
   );
 }
 
-/** Pi 확장(packages/agent/pi/bstudio-policy.ts)이 읽는 환경 변수. 같은 studio.yaml에서 만들어 규칙이 두 곳에서 어긋나지 않게 한다 */
+/** Pi 확장(packages/agent/pi/jangseung-policy.ts)이 읽는 환경 변수. 같은 studio.yaml에서 만들어 규칙이 두 곳에서 어긋나지 않게 한다 */
 export function piPolicyEnvironment(project: LoadedProject): Record<string, string> {
   const workflow = project.spec.workflow;
   return {
-    BSTUDIO_WORKFLOW: workflowStages(project).join(' → '),
-    BSTUDIO_PROTECTED_PATHS: protectedPathsFor(workflow).join(','),
-    BSTUDIO_DENIED_COMMANDS: [...new Set([...DEFAULT_DENIED_COMMANDS, ...(workflow?.deniedCommands ?? [])])].join(','),
+    JANGSEUNG_WORKFLOW: workflowStages(project).join(' → '),
+    JANGSEUNG_PROTECTED_PATHS: protectedPathsFor(workflow).join(','),
+    JANGSEUNG_DENIED_COMMANDS: [...new Set([...DEFAULT_DENIED_COMMANDS, ...(workflow?.deniedCommands ?? [])])].join(','),
   };
 }
 

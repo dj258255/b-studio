@@ -84,7 +84,7 @@ describe('Gemini 관문 파일', () => {
 
   it('셸 시작 파일은 `gemini` 함수를 감싸개로 정의하고 첫 요청은 `-i`로 넘긴다', () => {
     expect(hostZshFiles(dir, 'gemini')['.zshrc']).toContain(`function gemini { ${shellQuote(path.join(dir, 'bin/gemini'))} "$@"; }`);
-    expect(hostBashRc(dir, 'gemini')).toContain('-i "$BSTUDIO_FIRST_PROMPT_VALUE"');
+    expect(hostBashRc(dir, 'gemini')).toContain('-i "$JANGSEUNG_FIRST_PROMPT_VALUE"');
   });
 });
 
