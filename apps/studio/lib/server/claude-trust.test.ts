@@ -1,4 +1,5 @@
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { chmod, mkdir, mkdtemp, open, readdir, readFile, realpath, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -375,9 +376,9 @@ describe('원본을 믿었을 때만 적는다(복사한 내용이 원본에서 
     const plain = await source('plain');
     const falsy = await source('falsy');
     await writeConfig({ projects: { [trusted]: { hasTrustDialogAccepted: true }, [falsy]: { hasTrustDialogAccepted: false }, [plain.toUpperCase()]: { hasTrustDialogAccepted: true } } });
-    expect(await sourceFolderTrusted(trusted, { configDir })).toEqual({ trusted: true });
-    expect(await sourceFolderTrusted(falsy, { configDir })).toMatchObject({ trusted: false });
-    expect(await sourceFolderTrusted(plain, { configDir })).toMatchObject({ trusted: false });
+    expect(await sourceFolderTrusted(trusted, { configDir, sessionsRoot })).toEqual({ trusted: true });
+    expect(await sourceFolderTrusted(falsy, { configDir, sessionsRoot })).toMatchObject({ trusted: false });
+    expect(await sourceFolderTrusted(plain, { configDir, sessionsRoot })).toMatchObject({ trusted: false });
   });
 
   it('git 저장소 안의 하위 폴더는 그 저장소 루트를 믿었으면 믿은 것이다(claude가 저장소 루트로 신뢰를 정한다)', async () => {
@@ -385,20 +386,20 @@ describe('원본을 믿었을 때만 적는다(복사한 내용이 원본에서 
     const sub = path.join(repo, 'apps', 'web');
     await mkdir(sub, { recursive: true });
     await writeConfig({ projects: { [repo]: { hasTrustDialogAccepted: true } } });
-    expect(await sourceFolderTrusted(sub, { configDir })).toEqual({ trusted: true });
+    expect(await sourceFolderTrusted(sub, { configDir, sessionsRoot })).toEqual({ trusted: true });
   });
 
   it('git 저장소의 바깥 상위 폴더를 믿은 것은 그 저장소를 믿은 것이 아니다', async () => {
     const repo = await source('inner');
     await writeConfig({ projects: { [path.dirname(repo)]: { hasTrustDialogAccepted: true } } });
-    expect(await sourceFolderTrusted(repo, { configDir })).toMatchObject({ trusted: false });
+    expect(await sourceFolderTrusted(repo, { configDir, sessionsRoot })).toMatchObject({ trusted: false });
   });
 
   it('설정 파일이 없거나 깨졌으면 모른다(믿지 않은 것으로 본다)', async () => {
     const repo = await source('nofile');
-    expect(await sourceFolderTrusted(repo, { configDir })).toMatchObject({ trusted: false, missing: true });
+    expect(await sourceFolderTrusted(repo, { configDir, sessionsRoot })).toMatchObject({ trusted: false, missing: true });
     await writeFile(configFile, '{ broken');
-    expect(await sourceFolderTrusted(repo, { configDir })).toMatchObject({ trusted: false });
+    expect(await sourceFolderTrusted(repo, { configDir, sessionsRoot })).toMatchObject({ trusted: false });
   });
 
   it('세션 폴더의 실행 설정 파일이 원본과 바이트까지 같거나 없으면 그대로이고, 다르거나 새로 생겼거나 링크면 바뀐 것이다', async () => {
@@ -422,5 +423,137 @@ describe('원본을 믿었을 때만 적는다(복사한 내용이 원본에서 
     await rm(path.join(work, '.claude', 'settings.json'));
     await symlink(path.join(src, '.claude', 'settings.json'), path.join(work, '.claude', 'settings.json'));
     expect(await execSurfaceChange(work, src)).toContain('settings.json');
+  });
+});
+
+/** 멈추면 시험이 멈추지 않고 실패하게 한다. 멈춘 열기는 fifo를 읽기쓰기로 열어 풀어 준다 */
+async function within<T>(work: Promise<T>, fifo?: string, ms = 3000): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const hung = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${ms}ms 안에 끝나지 않았습니다(파이프를 열다 멈춘 것으로 본다)`)), ms);
+  });
+  try {
+    return await Promise.race([work, hung]);
+  } finally {
+    clearTimeout(timer);
+    if (fifo) await (await open(fifo, 'r+')).close().catch(() => {});
+  }
+}
+
+describe('폴더 신뢰 쓰기를 좁게 맞춘다(#1539, Rust 모듈과 같은 규칙)', () => {
+  async function source(name: string): Promise<string> {
+    const dir = path.join(base, 'src', name);
+    await mkdir(path.join(dir, '.git'), { recursive: true });
+    return realpath(dir);
+  }
+
+  it('1) UTF-8이 아닌 바이트가 든 설정 파일은 쓰지 않고 사유를 남기며 바이트를 그대로 둔다', async () => {
+    const session = await makeSession('proj-utf8');
+    const bytes = Buffer.concat([Buffer.from('{"projects":{},"note":"'), Buffer.from([0xff, 0xfe]), Buffer.from('"}')]);
+    await writeFile(configFile, bytes);
+    const result = await trustSessionFolder(session, { sessionsRoot, configDir });
+    expect(result.ok).toBe(false);
+    expect(result.ok === false && result.reason).toContain('UTF-8');
+    expect((await readFile(configFile)).equals(bytes)).toBe(true);
+    expect(await readdir(configDir)).toEqual(['.claude.json']);
+  });
+
+  it('1) 원본을 믿었는지 읽을 때도 UTF-8이 아닌 설정 파일은 믿은 것으로 치지 않는다', async () => {
+    const src = await source('utf8');
+    await writeFile(configFile, Buffer.concat([Buffer.from(`{"projects":{${JSON.stringify(src)}:{"hasTrustDialogAccepted":true}},"note":"`), Buffer.from([0xff]), Buffer.from('"}')]));
+    const result = await sourceFolderTrusted(src, { configDir, sessionsRoot });
+    expect(result).toMatchObject({ trusted: false });
+    expect('notTrusted' in result && result.notTrusted).toBeFalsy();
+  });
+
+  it('1) 앞의 BOM은 지우지 않고 JSON 읽기가 거절하게 둔다(바이트를 그대로 둔다)', async () => {
+    const session = await makeSession('proj-bom');
+    const bytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"projects":{}}')]);
+    await writeFile(configFile, bytes);
+    expect((await trustSessionFolder(session, { sessionsRoot, configDir })).ok).toBe(false);
+    expect((await readFile(configFile)).equals(bytes)).toBe(true);
+  });
+
+  it('2) 작업 폴더의 .claude가 링크면 가리키는 내용이 같아도 같다고 보지 않는다', async () => {
+    const src = await source('linked-dir');
+    const work = await makeSession('linked-dir-1');
+    await mkdir(path.join(src, '.claude'), { recursive: true });
+    await writeFile(path.join(src, '.claude', 'settings.json'), '{}');
+    await symlink(path.join(src, '.claude'), path.join(work, '.claude'));
+    expect(await execSurfaceChange(work, src)).toBe('.claude/settings.json');
+  });
+
+  it('3) 원본 쪽 실행 설정 파일이 파이프면 열지 않고 달라진 것으로 본다(멈추지 않는다)', async () => {
+    const src = await source('fifo-source');
+    const work = await makeSession('fifo-source-1');
+    await writeFile(path.join(work, '.mcp.json'), '{}');
+    const fifo = path.join(src, '.mcp.json');
+    execFileSync('mkfifo', [fifo]);
+    expect(await within(execSurfaceChange(work, src), fifo)).toBe('.mcp.json');
+  });
+
+  it('3) 원본 쪽 실행 설정 파일이 폴더여도 달라진 것으로 본다', async () => {
+    const src = await source('dir-source');
+    const work = await makeSession('dir-source-1');
+    await writeFile(path.join(work, '.mcp.json'), '{}');
+    await mkdir(path.join(src, '.mcp.json'));
+    expect(await execSurfaceChange(work, src)).toBe('.mcp.json');
+  });
+
+  it('3) 원본 쪽 실행 설정 파일이 장치(/dev/null 링크)면 빈 파일과 같다고 보지 않는다', async () => {
+    const src = await source('device-source');
+    const work = await makeSession('device-source-1');
+    await writeFile(path.join(work, '.mcp.json'), '');
+    await symlink('/dev/null', path.join(src, '.mcp.json'));
+    expect(await execSurfaceChange(work, src)).toBe('.mcp.json');
+  });
+
+  it('3) 설정 파일 자리가 파이프여도 원본을 믿었는지 읽다가 멈추지 않는다', async () => {
+    const src = await source('fifo-config');
+    execFileSync('mkfifo', [configFile]);
+    expect(await within(sourceFolderTrusted(src, { configDir, sessionsRoot }), configFile)).toMatchObject({ trusted: false });
+  });
+
+  it('4) 원본이 세션 저장소 안이면 믿음을 이어 주지 않는다(b-studio가 적은 믿음이다): 직접·링크·..를 거친 경로 모두', async () => {
+    const other = await makeSession('proj-other');
+    await mkdir(path.join(other, '.git'));
+    const real = await realpath(other);
+    await writeConfig({ projects: { [real]: { hasTrustDialogAccepted: true } } });
+    expect(await sourceFolderTrusted(other, { configDir, sessionsRoot })).toMatchObject({ trusted: false });
+    const link = path.join(base, 'link-to-session');
+    await symlink(other, link);
+    expect(await sourceFolderTrusted(link, { configDir, sessionsRoot })).toMatchObject({ trusted: false });
+    expect(await sourceFolderTrusted(path.join(base, 'src', '..', 'sessions', 'proj-other'), { configDir, sessionsRoot }).catch(() => ({ trusted: false }))).toMatchObject({ trusted: false });
+    // 루트가 링크로 주어져도 같다
+    const rootLink = path.join(base, 'sessions-link');
+    await symlink(sessionsRoot, rootLink);
+    expect(await sourceFolderTrusted(other, { configDir, sessionsRoot: rootLink })).toMatchObject({ trusted: false });
+    // 세션 저장소 밖이면 그대로 믿는다
+    const outside = await source('human');
+    await writeConfig({ projects: { [outside]: { hasTrustDialogAccepted: true } } });
+    expect(await sourceFolderTrusted(outside, { configDir, sessionsRoot })).toEqual({ trusted: true });
+  });
+
+  it('5) 설정 파일이 상한(64MiB)을 넘으면 읽지 않고 쓰지 않는다', async () => {
+    const session = await makeSession('proj-big');
+    const src = await source('big');
+    const head = Buffer.from(`{"projects":{${JSON.stringify(src)}:{"hasTrustDialogAccepted":true}}}`);
+    await writeFile(configFile, Buffer.concat([head, Buffer.alloc(65 * 1024 * 1024, 0x20)]));
+    const result = await trustSessionFolder(session, { sessionsRoot, configDir });
+    expect(result.ok).toBe(false);
+    expect(result.ok === false && result.reason).toContain('너무 커서');
+    expect(await sourceFolderTrusted(src, { configDir, sessionsRoot })).toMatchObject({ trusted: false });
+    expect(await readdir(configDir)).toEqual(['.claude.json']);
+  });
+
+  it('5) 임시 파일 배타 생성이 실패하면 그 자리에 있던 남의 파일을 지우지 않는다', async () => {
+    const session = await makeSession('proj-temp');
+    await writeConfig({ projects: {} });
+    const victim = path.join(configDir, `.claude.json.b-studio-${process.pid}-fixedslot.tmp`);
+    await writeFile(victim, 'victim');
+    const result = await trustSessionFolder(session, { sessionsRoot, configDir, tempSuffix: 'fixedslot' });
+    expect(result.ok).toBe(false);
+    expect(await readFile(victim, 'utf8')).toBe('victim');
+    expect((await readConfig()).projects).toEqual({});
   });
 });
