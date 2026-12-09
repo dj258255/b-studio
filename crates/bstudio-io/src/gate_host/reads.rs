@@ -285,7 +285,7 @@ fn replace_workflow(started: &JsValue, merged: Option<JsValue>) -> Result<JsValu
     Ok(JsValue::Obj(project))
 }
 
-fn text_or_empty<'a>(project: &'a JsValue, key: &str) -> Res<&'a str> {
+pub(super) fn text_or_empty<'a>(project: &'a JsValue, key: &str) -> Res<&'a str> {
     match project.prop(key) {
         None | Some(JsValue::Null) => Ok(""),
         Some(JsValue::Str(text)) => Ok(text),
@@ -294,7 +294,7 @@ fn text_or_empty<'a>(project: &'a JsValue, key: &str) -> Res<&'a str> {
 }
 
 /// 서비스 몫 거름이 읽는 것(이름·path·includes). 모양을 읽지 못하면 오류다(몫이 없는 것으로 읽지 않는다)
-fn managed_of(project: &JsValue) -> Res<Vec<ManagedService>> {
+pub(super) fn managed_of(project: &JsValue) -> Res<Vec<ManagedService>> {
     let Some(JsValue::Arr(entries)) = project.prop("managed") else { return Err(hook_error("프로젝트 값의 managed를 읽지 못했습니다")) };
     entries
         .iter()

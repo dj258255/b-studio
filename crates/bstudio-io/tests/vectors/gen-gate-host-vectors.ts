@@ -2,9 +2,9 @@
  * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
  *
  * 순서 기계(`gate_check.rs`)는 TS 쪽과 Rust 쪽이 같은 코드이므로 달라질 수 있는 곳은 콜백(op → 응답)뿐이다. 그래서 `native.gateCheckRun`을 감싸 콜백 대본을 뽑는다.
- *  - `e2e`: 진짜 `gateCheckRun`을 부르되 훅을 감싸 `{op, 요청, 응답}`을 모두 적는다. 바뀐 파일이 0개인 경로는 끝까지 돈다.
- *    바뀐 파일이 있는 경로는 `stopAt`의 op(`strayProcesses`: 서비스 확인 콜백, c-1c의 몫)에서 TS도 `{fatal:true}`로 끊는다. 거기까지(`reviewDeclared`·`requirementRecords`·`filesToVerify` 포함)의 요청 열과 응답이 Rust와 같아야 한다.
- *    Rust는 모든 op를 자기 값으로 답하고(대본을 돌려주지 않는다) 요청 열·응답이 TS와 같아야 한다.
+ *  - `e2e`: 진짜 `gateCheckRun`을 부르되 훅을 감싸 `{op, 요청, 응답}`을 모두 적는다. 바뀐 파일이 있는 경로도 끝까지 돈다(서비스 확인 콜백, H6c-1c).
+ *    TS의 가짜 샌드박스는 `sandbox` 대본대로 답하고, Rust는 같은 대본을 효과(`GateEffects`)로 답한다. Rust는 모든 op를 자기 값으로 답하고(대본을 돌려주지 않는다) 요청 열·응답이 TS와 같아야 한다.
+ *    서비스 여럿이 동시에 재시작하는 사례(`unordered`)는 서비스 사이의 호출 순서가 실행기마다 달라 op의 (요청, 응답) 짝을 정렬해 견준다.
  *  - `probe`: 감싼 함수가 `gateCheckRun`을 부르지 않고 받은 훅에 요청을 직접 넣어 응답을 적는다. 순서 기계가 한 경로에서 부르지 않는 모양(`setState`의 여러 필드, `retrySleep`,
  *    `declaredBegin`의 선언 모양 등)을 TS와 견주려는 것이다. 끝에 게이트의 공개 필드와 이벤트도 적는다.
  * `before`는 게이트를 만들기 전에, `after`는 만든 뒤(실행 중)에 프로젝트 폴더에 쓰는 파일이다(`null`은 지운다). 요구사항 문서의 "실행 전 모습"은 만들 때 고정된다.
@@ -20,6 +20,7 @@ import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { native } from '../../../../packages/sandbox/src';
+import { SandboxError } from '../../../../packages/sandbox/src/errors';
 import type { LoadedProject } from '@jangseung/spec';
 import { AUTO_PAGE_MAX } from '../../../../packages/spec/src/schema';
 import type { AgentEvent } from '../../../../packages/agent/src/agent-types';
@@ -30,6 +31,23 @@ import { Workspace } from '../../../../packages/agent/src/workspace';
 const OUT = process.env.VECTOR_OUT ?? path.join(import.meta.dirname, 'gate-host-vectors.json');
 
 type Json = Record<string, unknown>;
+
+interface SandboxScript {
+  /** `strayProcesses`가 돌려줄 보고 */
+  strays?: unknown[];
+  /** `strayProcesses`가 던질 오류 글 */
+  strayError?: string;
+  syncError?: { message: string; platform?: boolean };
+  /** 서비스별 재시작 실패 */
+  restart?: Record<string, { message: string; platform?: boolean }>;
+  /** 서비스별 로그 줄 */
+  logs?: Record<string, string[]>;
+  /** 서비스별로 로그를 읽다 던질 오류 글(그때까지의 줄은 돌려준다) */
+  logsError?: Record<string, string>;
+  stats?: { service: string; oomKilled?: boolean; memoryLimitBytes?: number }[];
+  statsError?: string;
+  secrets?: string[];
+}
 
 interface Scenario {
   name: string;
@@ -54,8 +72,14 @@ interface Scenario {
   testChangesError?: string;
   /** 게이트를 만든 뒤 쓰기 직전 고정(`pinBeforeWrite`)을 부를 파일 */
   pin?: string[];
-  /** e2e: 이 op에서 TS·Rust 모두 `{fatal:true}`로 끊는다 */
-  stopAt?: string[];
+  /** 가짜 샌드박스 대본(TS의 가짜 샌드박스와 Rust의 효과가 같은 대본으로 답한다) */
+  sandbox?: SandboxScript;
+  /** 검증 범위 `light` */
+  light?: boolean;
+  /** e2e: 서비스 사이의 호출 순서를 견주지 않는다(짝을 정렬해 견준다) */
+  unordered?: boolean;
+  /** e2e: **Node와 일부러 다르다**. TS는 선언한 검사를 돌려 끝까지 가지만 이 엔진은 이 op에서 fatal로 닫고 `check()`가 `Err`다(c-2·c-3 전). 그 앞의 요청 열·응답은 TS와 같다 */
+  rustStopsAt?: string;
   /** probe: 훅에 넣을 요청(경계 인코딩 전의 값) */
   requests?: Json[];
   /** probe: 요청을 넣기 전에 취소 신호를 세운다 */
@@ -94,14 +118,14 @@ const scenarios: Scenario[] = [
   { name: 'e2e-requirement-document-deleted', kind: 'e2e', before: { 'docs/requirements.md': REQ_VERIFIED }, after: { 'docs/requirements.md': null } },
   { name: 'e2e-requirement-unchanged-verified-passes', kind: 'e2e', before: { 'docs/requirements.md': REQ_VERIFIED } },
 
-  // ── 바뀐 파일이 있는 경로: filesToVerify·markVersion까지 TS와 같고, 서비스 확인 콜백(c-1c)에서 둘 다 끊는다 ──
-  { name: 'e2e-changed-stops-at-stray-processes', kind: 'e2e', tracked: ['b.txt', 'a.txt'], stopAt: ['strayProcesses'] },
-  { name: 'e2e-changed-files-sorted-utf16', kind: 'e2e', tracked: ['\uFF5E.txt', '\u{10000}.txt', 'B.txt', 'a.txt'], stopAt: ['strayProcesses'] },
-  { name: 'e2e-changed-with-forged-record', kind: 'e2e', tracked: ['a.txt'], after: { 'docs/requirements.md': REQ_VERIFIED }, stopAt: ['strayProcesses'] },
-  { name: 'e2e-changed-spec-weakened', kind: 'e2e', workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_NONE }, tracked: ['studio.yaml'], stopAt: ['strayProcesses'] },
-  { name: 'e2e-changed-spec-added-unadopted', kind: 'e2e', workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_ADDED }, tracked: ['studio.yaml'], stopAt: ['strayProcesses'] },
-  { name: 'e2e-changed-spec-allowed-merged', kind: 'e2e', allow: true, workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_ADDED }, tracked: ['studio.yaml'], stopAt: ['strayProcesses'] },
-  { name: 'e2e-recheck-skips-changed-count', kind: 'e2e', recheck: true, stopAt: ['strayProcesses'] },
+  // ── 바뀐 파일이 있는 경로: 서비스 확인 콜백(c-1c)까지 끝까지 돈다 ──
+  { name: 'e2e-changed-stops-at-stray-processes', kind: 'e2e', tracked: ['b.txt', 'a.txt'] },
+  { name: 'e2e-changed-files-sorted-utf16', kind: 'e2e', tracked: ['\uFF5E.txt', '\u{10000}.txt', 'B.txt', 'a.txt'] },
+  { name: 'e2e-changed-with-forged-record', kind: 'e2e', tracked: ['a.txt'], after: { 'docs/requirements.md': REQ_VERIFIED } },
+  { name: 'e2e-changed-spec-weakened', kind: 'e2e', workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_NONE }, tracked: ['studio.yaml'] },
+  { name: 'e2e-changed-spec-added-unadopted', kind: 'e2e', workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_ADDED }, tracked: ['studio.yaml'] },
+  { name: 'e2e-changed-spec-allowed-merged', kind: 'e2e', rustStopsAt: 'declaredBegin', allow: true, workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_ADDED }, tracked: ['studio.yaml'] },
+  { name: 'e2e-recheck-skips-changed-count', kind: 'e2e', recheck: true },
 
   // ── 단순 콜백 ──
   {
@@ -215,6 +239,55 @@ const scenarios: Scenario[] = [
   { name: 'probe-requirement-records-empty-both', kind: 'probe', requests: [{ op: 'requirementRecords' }] },
   { name: 'probe-requirement-records-not-a-requirement-doc', kind: 'probe', before: { 'docs/requirements.md': '그냥 글\n' }, after: { 'docs/requirements.md': '다른 글\n' }, requests: [{ op: 'requirementRecords' }] },
 
+  // ── 서비스 확인(c-1c): 끝까지 도는 경로 ──
+  { name: 'e2e-service-pass-single', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'] },
+  { name: 'e2e-service-pass-two-services', kind: 'e2e', unordered: true, managed: WEB_SERVICES, before: { 'api/a.py': 'print(1)\n', 'web/b.ts': 'export {}\n' }, tracked: ['api/a.py', 'web/b.ts'] },
+  { name: 'e2e-service-restart-fails', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { restart: { api: { message: '포트 3000 응답 없음' } }, logs: { api: ['starting', 'Error: boom'] } } },
+  { name: 'e2e-service-restart-fails-exhausted-at-limit', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], attempts: 2, maxAttempts: 3, sandbox: { restart: { api: { message: '준비 안 됨' } } } },
+  { name: 'e2e-service-partial-failure-one-of-two', kind: 'e2e', unordered: true, managed: WEB_SERVICES, before: { 'api/a.py': 'print(1)\n', 'web/b.ts': 'export {}\n' }, tracked: ['api/a.py', 'web/b.ts'], sandbox: { restart: { web: { message: '웹 준비 안 됨' } }, logs: { web: ['Error: web'] } } },
+  { name: 'e2e-service-oom-killed', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { restart: { api: { message: '종료됨' } }, stats: [{ service: 'api', oomKilled: true, memoryLimitBytes: 536870912 }] } },
+  { name: 'e2e-service-stats-and-logs-error-swallowed', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { restart: { api: { message: '준비 안 됨' } }, statsError: '통계 실패', logs: { api: ['a', 'b'] }, logsError: { api: '로그 끊김' } } },
+  { name: 'e2e-service-sync-fails', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { syncError: { message: '컨테이너에 파일이 안 보임' } } },
+  { name: 'e2e-service-sync-platform-failure-exhausted', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { syncError: { message: '도커가 응답하지 않습니다', platform: true } } },
+  { name: 'e2e-service-restart-platform-failure-exhausted', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { restart: { api: { message: '도커 끊김', platform: true } } } },
+  { name: 'e2e-service-stray-found-restarts-unchanged-service', kind: 'e2e', unordered: true, managed: WEB_SERVICES, before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { strays: [{ service: 'web', processes: [{ pid: 5, command: 'python -m http.server' }, { pid: 6, command: '' }, { pid: 7, command: 'a' }, { pid: 8, command: 'b' }] }] } },
+  { name: 'e2e-service-stray-report-error', kind: 'e2e', unordered: true, managed: WEB_SERVICES, before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { strays: [{ service: 'web', error: 'ps를 읽지 못함' }] } },
+  { name: 'e2e-service-stray-lookup-fails-restarts-all', kind: 'e2e', unordered: true, managed: WEB_SERVICES, before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], sandbox: { strayError: '컨테이너 상태를 읽지 못함' } },
+  { name: 'e2e-service-secret-leak', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'key = "x"\n' }, tracked: ['api/a.py'], sandbox: { secrets: ['DB_URL'] } },
+  { name: 'e2e-service-unmatched-file', kind: 'e2e', managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'README.md': '# x\n' }, tracked: ['README.md'] },
+  { name: 'e2e-service-light-mode', kind: 'e2e', light: true, managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'] },
+  { name: 'e2e-service-recheck-reloads-spec', kind: 'e2e', recheck: true, managed: WEB_SERVICES, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_NONE } },
+  { name: 'e2e-service-spec-changed-reloads-declared-services', kind: 'e2e', unordered: true, workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED, 'app/x.ts': 'x\n' }, after: { 'studio.yaml': YAML_PROTECTED }, tracked: ['studio.yaml', 'app/x.ts'] },
+  { name: 'e2e-service-spec-broken-keeps-old-declaration', kind: 'e2e', unordered: true, managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n', 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_BROKEN }, tracked: ['studio.yaml', 'api/a.py'] },
+  { name: 'e2e-service-reserved-char-file-name', kind: 'e2e', managed: [['web', { path: 'web', template: 'nextjs' }]], before: { 'web/a.ts': 'x\n' }, tracked: ['web/a.ts'] },
+
+  // ── 서비스 확인 처리기(c-1c): 요청을 직접 넣어 TS 처리기와 견준다 ──
+  { name: 'probe-verify-begin-shape', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['api/a.py', 'web/b.ts'] }, { op: 'verifyBegin', files: [] }, { op: 'verifyBegin', files: ['studio.yaml'] }] },
+  { name: 'probe-verify-begin-reserved-char-files', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['api/.py', 'web/�.ts'] }, { op: 'servicesForFiles' }] },
+  { name: 'probe-services-for-files', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['api/a.py', 'shared/s.ts', 'README.md', 'api2/x.py'] }, { op: 'servicesForFiles' }, { op: 'verifyBegin', files: ['studio.yaml'] }, { op: 'servicesForFiles' }, { op: 'verifyBegin', files: ['web/w.ts'] }, { op: 'servicesForFiles' }] },
+  { name: 'probe-services-for-files-no-managed', kind: 'probe', requests: [{ op: 'verifyBegin', files: ['a.txt', 'studio.yaml'] }, { op: 'servicesForFiles' }] },
+  { name: 'probe-load-project-ok-replaces-declaration', kind: 'probe', managed: WEB_SERVICES, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_NONE }, requests: [{ op: 'verifyBegin', files: ['app/x.ts', 'api/a.py'] }, { op: 'servicesForFiles' }, { op: 'loadProject' }, { op: 'servicesForFiles' }, { op: 'verifyBegin', files: ['app/x.ts'] }, { op: 'servicesForFiles' }] },
+  { name: 'probe-load-project-broken-spec', kind: 'probe', managed: WEB_SERVICES, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_BROKEN }, requests: [{ op: 'verifyBegin', files: ['api/a.py'] }, { op: 'loadProject' }, { op: 'servicesForFiles' }] },
+  { name: 'probe-sync-system-packages-no-dockerfile', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['api/a.py'] }, { op: 'syncSystemPackages', services: ['api', 'web'] }, { op: 'syncSystemPackages', services: [] }] },
+  { name: 'probe-sync-ok-uses-begin-files', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['api/a.py'] }, { op: 'sync' }, { op: 'verifyBegin', files: ['web/b.ts'] }, { op: 'sync', files: ['무시'] }] },
+  { name: 'probe-sync-fails', kind: 'probe', managed: WEB_SERVICES, sandbox: { syncError: { message: '반영 안 됨' } }, requests: [{ op: 'verifyBegin', files: ['api/a.py'] }, { op: 'sync' }] },
+  { name: 'probe-sync-fails-platform', kind: 'probe', managed: WEB_SERVICES, sandbox: { syncError: { message: '도커 끊김', platform: true } }, requests: [{ op: 'verifyBegin', files: ['api/a.py'] }, { op: 'sync' }] },
+  { name: 'probe-restart-ok-and-fails', kind: 'probe', managed: WEB_SERVICES, sandbox: { restart: { web: { message: '준비 안 됨' } } }, requests: [{ op: 'verifyBegin', files: ['api/a.py'] }, { op: 'restart', service: 'api' }, { op: 'restart', service: 'web' }] },
+  { name: 'probe-restart-fails-platform', kind: 'probe', managed: WEB_SERVICES, sandbox: { restart: { api: { message: '도커 끊김', platform: true } } }, requests: [{ op: 'verifyBegin', files: ['api/a.py'] }, { op: 'restart', service: 'api' }] },
+  { name: 'probe-stats-limit-formatting', kind: 'probe', managed: WEB_SERVICES, sandbox: { stats: [{ service: 'api', oomKilled: true, memoryLimitBytes: 536870912 }, { service: 'web', oomKilled: false }, { service: 'db', memoryLimitBytes: 0 }, { service: 'x', memoryLimitBytes: 1500 }, { service: 'y', memoryLimitBytes: 2147483648 }, { service: 'z', memoryLimitBytes: 1234567 }] }, requests: [{ op: 'verifyBegin', files: ['a'] }, { op: 'stats' }] },
+  { name: 'probe-stats-fails', kind: 'probe', managed: WEB_SERVICES, sandbox: { statsError: '통계 실패' }, requests: [{ op: 'verifyBegin', files: ['a'] }, { op: 'stats' }] },
+  { name: 'probe-logs-lines-and-tail', kind: 'probe', managed: WEB_SERVICES, sandbox: { logs: { api: Array.from({ length: 100 }, (_, n) => `줄 ${n}`), web: ['한 줄'] } }, requests: [{ op: 'verifyBegin', files: ['a'] }, { op: 'logs', service: 'api' }, { op: 'logs', service: 'web' }, { op: 'logs', service: 'none' }] },
+  { name: 'probe-logs-fails-keeps-collected-lines', kind: 'probe', managed: WEB_SERVICES, sandbox: { logs: { api: ['a', 'b'] }, logsError: { api: '끊김' } }, requests: [{ op: 'verifyBegin', files: ['a'] }, { op: 'logs', service: 'api' }] },
+  { name: 'probe-egress-denials-empty', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['a'] }, { op: 'egressDenials', sinceMs: 1000 }] },
+  { name: 'probe-sleep-short', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['a'] }, { op: 'sleep', ms: 1 }] },
+  { name: 'probe-find-secrets', kind: 'probe', managed: WEB_SERVICES, sandbox: { secrets: ['DB_URL', 'API_KEY'] }, requests: [{ op: 'verifyBegin', files: ['a'] }, { op: 'findSecrets', content: 'x=1' }, { op: 'findSecrets', content: '' }] },
+  { name: 'probe-find-secrets-none', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['a'] }, { op: 'findSecrets', content: 'x=1' }] },
+  { name: 'probe-stray-processes-reports', kind: 'probe', managed: WEB_SERVICES, sandbox: { strays: [{ service: 'api', processes: [{ pid: 7, command: 'node a.js' }] }, { service: 'web', error: '읽지 못함' }] }, requests: [{ op: 'strayProcesses' }] },
+  { name: 'probe-stray-processes-empty', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'strayProcesses' }] },
+  { name: 'probe-stray-processes-fails-returns-all-managed', kind: 'probe', managed: WEB_SERVICES, sandbox: { strayError: '상태를 읽지 못함' }, requests: [{ op: 'strayProcesses' }] },
+  { name: 'probe-stray-processes-abort', kind: 'probe', abort: true, managed: WEB_SERVICES, requests: [{ op: 'strayProcesses' }] },
+
+
   // ── Node와 일부러 다름: 선언한 검사가 있으면 TS는 계획을 답하고 이 엔진은 fatal ──
   // 요구사항 문서가 스키마를 통과하지 못해 TS는 JSON 블록·빈 목록으로 되돌아가지만 이 엔진은 id를 확인하지 못해 닫는다
   { name: 'probe-requirement-records-invalid-draft-rust-fatal', kind: 'probe', rustFatal: true, before: { 'docs/requirements.md': REQ_PLAIN }, after: { 'docs/requirements.md': LONG_TITLE }, requests: [{ op: 'requirementRecords' }] },
@@ -257,6 +330,41 @@ function fieldsOf(gate: VerificationGate): Json {
 type GateCheckRun = (input: string, hook: (text: string) => Promise<string>) => Promise<string>;
 const mutableNative = native as unknown as { gateCheckRun: GateCheckRun };
 
+/** 대본대로 답하는 가짜 샌드박스. `ensureInfra`·`egressDenials`는 없다(이 엔진이 쓰지 않는 길) */
+function fakeSandbox(script: SandboxScript): Record<string, unknown> {
+  return {
+    endpoint: async () => ({ url: 'http://127.0.0.1:1' }),
+    redact: (text: string) => text,
+    // 항상 둔다: 없으면 TS는 `unsupported`로 검사를 건너뛰고 이 엔진은 그렇게 답하지 않는다
+    strayProcesses: async ({ signal }: { signal?: AbortSignal } = {}) => {
+      // 진짜 샌드박스는 취소 신호를 지켜 끊긴다. 글은 Rust 호스트의 취소 응답과 같게 맞춘다
+      if (signal?.aborted) throw new Error('취소돼 서비스 안의 프로세스를 확인하지 않았습니다');
+      if (script.strayError !== undefined) throw new Error(script.strayError);
+      return script.strays ?? [];
+    },
+    sync: async () => {
+      if (script.syncError) throw new SandboxError(script.syncError.message, undefined, { platform: script.syncError.platform === true });
+      return { elapsedMs: 3 };
+    },
+    restart: async (service: string) => {
+      const failure = script.restart?.[service];
+      if (failure) throw new SandboxError(failure.message, undefined, { platform: failure.platform === true });
+    },
+    stats: async () => {
+      if (script.statsError !== undefined) throw new Error(script.statsError);
+      return (script.stats ?? []).map((usage) => ({ service: usage.service, state: 'running', oomKilled: usage.oomKilled, memoryLimitBytes: usage.memoryLimitBytes }));
+    },
+    // 진짜 샌드박스는 `tail: 60`을 지켜 마지막 60줄만 준다
+    async *logs(options: { services: string[]; tail?: number }) {
+      const service = String(options.services[0]);
+      for (const line of (script.logs?.[service] ?? []).slice(-(options.tail ?? 1000))) yield { text: line };
+      const error = script.logsError?.[service];
+      if (error !== undefined) throw new Error(error);
+    },
+    findSecrets: () => script.secrets ?? [],
+  };
+}
+
 async function run(scenario: Scenario, tmp: string): Promise<Json> {
   const root = path.join(tmp, 'project');
   mkdirSync(root, { recursive: true });
@@ -267,7 +375,7 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   const controller = new AbortController();
   const gate = await VerificationGate.create({
     project,
-    sandbox: { endpoint: async () => ({ url: 'http://127.0.0.1:1' }), redact: (text: string) => text } as never,
+    sandbox: fakeSandbox(scenario.sandbox ?? {}) as never,
     workspace,
     allowBreaking: false,
     maxVerifyAttempts: scenario.maxAttempts ?? 3,
@@ -276,6 +384,7 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
     onEvent: (event) => events.push(event),
     allowCheckChanges: scenario.allow === true,
     ...(scenario.recheck ? { recheck: true } : {}),
+    ...(scenario.light ? { verify: 'light' as const } : {}),
     ...(scenario.testChanges !== undefined || scenario.testChangesError !== undefined
       ? {
           testChanges: async () => {
@@ -306,9 +415,14 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
     }
     const wrapped = async (text: string): Promise<string> => {
       const request = JSON.parse(text) as Json;
-      // 서비스 확인 콜백(c-1c의 몫)은 이 조각의 범위 밖이라 TS도 여기서 끊는다. Rust는 같은 자리를 모름으로 닫는다
-      const response = (scenario.stopAt ?? []).includes(String(request.op)) ? JSON.stringify({ fatal: true }) : await hook(text);
-      ops.push({ op: request.op, request: JSON.parse(text), response: JSON.parse(response) });
+      const response = await hook(text);
+      // `egressDenials`의 `sinceMs`는 재시작을 시작한 시각이라 기계·실행마다 다르다. 수인지만 견주도록 0으로 바꿔 적는다(Rust 시험도 같은 바꿈을 한다)
+      const recorded = JSON.parse(text) as Json;
+      if (recorded.op === 'egressDenials') {
+        if (typeof recorded.sinceMs !== 'number') throw new Error('egressDenials의 sinceMs가 수가 아닙니다');
+        recorded.sinceMs = 0;
+      }
+      ops.push({ op: request.op, request: recorded, response: JSON.parse(response) });
       return response;
     };
     return original(input, wrapped);
@@ -321,7 +435,11 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   } finally {
     mutableNative.gateCheckRun = original;
   }
-  return { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)) };
+  // 서비스·파일 사이의 순서가 실행마다 다른 사례는 짝을 정렬해 적는다(다시 만들어도 같은 파일이 나온다)
+  if (scenario.unordered) ops.sort((a, b) => (JSON.stringify([a.request, a.response]) < JSON.stringify([b.request, b.response]) ? -1 : 1));
+  // 프로젝트 폴더 경로는 기계마다 다르다: 비교 전에 `<R>`로 바꾼다(Rust 시험도 같은 바꿈을 한다)
+  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)) };
+  return JSON.parse(JSON.stringify(result).split(root).join('<R>')) as Json;
 }
 
 const world = realpathSync(mkdtempSync(path.join(tmpdir(), 'gatehostvec-')));
@@ -337,7 +455,7 @@ try {
 }
 const text = `[\n${out.map((f) => ` ${JSON.stringify(f)}`).join(',\n')}\n]\n`;
 if (text.includes(world) || text.includes(tmpdir())) {
-  console.error('벡터에 임시 경로가 들어갔습니다');
+  console.error(`벡터에 임시 경로가 들어갔습니다: ${out.filter((item) => JSON.stringify(item).includes(world) || JSON.stringify(item).includes(tmpdir())).map((item) => String(item.name)).join(', ')}`);
   process.exit(1);
 }
 writeFileSync(OUT, text);
