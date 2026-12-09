@@ -4429,6 +4429,98 @@
    ]
   },
   {
+   "name": "record-exec-surface-dir-is-symlink-differs",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg"
+    ],
+    "git": [
+     "src"
+    ],
+    "files": {
+     "src/.claude/settings.json": "{}"
+    },
+    "links": {
+     "sessions/a-1/.claude": "<BASE>/src/.claude"
+    }
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "세션 폴더의 .claude/settings.json이(가) 원본과 달라 신뢰를 적지 않았습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 않았습니다. 터미널에서 claude가 폴더 신뢰를 물으면 확인하고 고르세요 (세션 폴더의 .claude/settings.json이(가) 원본과 달라 신뢰를 적지 않았습니다)"
+     ],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "record-exec-surface-source-is-directory-differs",
+   "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+   "layout": {
+    "dirs": [
+     "sessions/a-1",
+     "sessions/a-1/pkg",
+     "src/pkg",
+     "src/.mcp.json"
+    ],
+    "git": [
+     "src"
+    ],
+    "files": {
+     "sessions/a-1/.mcp.json": "{}"
+    }
+   },
+   "steps": [
+    {
+     "op": "record",
+     "pairs": [
+      [
+       "sessions/a-1",
+       "src"
+      ]
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "op": "record",
+     "folderTrust": {
+      "recorded": false,
+      "reason": "세션 폴더의 .mcp.json이(가) 원본과 달라 신뢰를 적지 않았습니다"
+     },
+     "notices": [
+      "claude의 폴더 신뢰를 적지 않았습니다. 터미널에서 claude가 폴더 신뢰를 물으면 확인하고 고르세요 (세션 폴더의 .mcp.json이(가) 원본과 달라 신뢰를 적지 않았습니다)"
+     ],
+     "file": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
+     "files": [
+      ".claude.json"
+     ]
+    }
+   ]
+  },
+  {
    "name": "record-folder-outside-root-fails-with-notice",
    "config": "{\n  \"numStartups\": 2,\n  \"projects\": {\n    \"<BASE>/src\": {\n      \"hasTrustDialogAccepted\": true\n    }\n  }\n}\n",
    "layout": {
@@ -4593,14 +4685,14 @@
   }
  ],
  "gaps": {
-  "invalidUtf8Rewritten": {
-   "ok": true,
+  "invalidUtf8Refused": {
+   "ok": false,
    "bytesBefore": [
     255,
     254
    ],
-   "containsOriginalBytes": false,
-   "containsReplacementChar": true
+   "containsOriginalBytes": true,
+   "containsReplacementChar": false
   }
  }
 }

@@ -8,14 +8,16 @@
  * 이 기록은 **믿을 폴더를 넓히는 허용 목록**이다. 그래서:
  *  - 적는 쪽은 좁게 맞춘다: 세션 폴더 루트 안의 실제 폴더만. 링크·`..`·대소문자 차이처럼 경로 글자와 실제 폴더가 갈라지면 적지 않는다.
  *  - 지우는 쪽은 넓게 맞춘다: 믿음을 줄이는 방향이라 그 세션 폴더 아래의 모든 키를 대소문자를 가리지 않고 지운다.
- *  - 파일이 없거나 JSON이 깨졌거나 꼴을 알 수 없으면 쓰지 않는다. 신뢰 창이 뜨게 둔다(fail-closed).
+ *  - 파일이 없거나 JSON이 깨졌거나 꼴을 알 수 없으면 쓰지 않는다. 신뢰 창이 뜨게 둔다(fail-closed). UTF-8이 아닌 바이트가 있어도(읽으면 다른 글자로 바뀌어 원래 바이트를 잃는다) 쓰지 않는다.
+ *  - 원본이 세션 폴더 저장소 안이면 그 폴더의 믿음은 사람이 아니라 b-studio가 적은 것일 수 있어 이어 주지 않는다.
+ *  - 정해진 파일은 열기 전에 일반 파일인지 본다(파이프를 열면 멈춘다). 열 때는 `O_NONBLOCK`으로 열고 연 fd의 `fstat`을 기준으로 삼는다.
  *
  * 설정 파일은 claude도 쓴다. 읽고-고치고-같은 폴더의 임시 파일에 쓰고-rename하되, rename 직전에 원본이 바뀌었으면(내용·mtime·크기·inode)
- * 임시 파일을 버리고 다시 읽는다. 상한을 넘으면 쓰지 않고 실패로 알린다. 점검과 rename 사이의 아주 짧은 틈은 남는다(claude의 잠금을 쓰지 않는다).
+ * 임시 파일을 버리고 다시 읽는다. 읽는 크기 상한(64MiB)을 넘으면 읽기 전에(`fstat` 크기) 쓰지 않고 실패로 알리고, 읽는 중에 넘어도 끊는다. 점검과 rename 사이의 아주 짧은 틈은 남는다(claude의 잠금을 쓰지 않는다).
  */
 import { randomBytes } from 'node:crypto';
-import { realpath as realpathCallback } from 'node:fs';
-import { chmod, lstat, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { constants as fsConstants, realpath as realpathCallback } from 'node:fs';
+import { type FileHandle, lstat, open, rename, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -33,6 +35,56 @@ export interface TrustOptions {
   maxAttempts?: number;
   /** 시험용: 임시 파일을 쓴 뒤 마지막 점검 직전에 부른다. 경쟁을 흉내 낸다 */
   beforeCommit?: () => Promise<void>;
+  /** 시험용: 임시 파일 이름의 무작위 부분을 정해 둔다(그 자리에 남의 파일이 이미 있을 때를 시험한다) */
+  tempSuffix?: string;
+}
+
+/** 설정 파일·실행 설정 파일을 읽는 상한(Rust 모듈의 `MAX_CONFIG_BYTES`와 같다) */
+export const MAX_CONFIG_BYTES = 64 * 1024 * 1024;
+
+class TooBigError extends Error {}
+class NotRegularFileError extends Error {}
+
+/**
+ * 일반 파일만 열어 상한까지 읽는다. 열기 전에 `lstat`을 믿지 않고 `O_NONBLOCK`으로 열어(파이프 읽기 열기는 쓰는 쪽이 없어도 바로 돌아온다) 연 fd의 `fstat`이
+ * 일반 파일일 때만 읽는다(열기 전 확인과 연 뒤 사이에 바뀌어도 fd가 기준이다). 크기는 읽기 전에 보고, 읽는 중에 상한을 넘으면 끊는다.
+ * `follow`가 false면 마지막 요소가 링크일 때 열지 않는다
+ */
+async function readRegularFile(file: string, max: number, follow = true): Promise<{ bytes: Buffer; handle: { size: number; mtimeMs: number; ino: number; mode: number } }> {
+  const handle = await open(file, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | (follow ? 0 : fsConstants.O_NOFOLLOW));
+  try {
+    const before = await handle.stat();
+    if (!before.isFile()) throw new NotRegularFileError('일반 파일이 아닙니다');
+    if (before.size > max) throw new TooBigError(`너무 커서(${before.size}바이트) 읽지 않았습니다`);
+    const bytes = await readBounded(handle, max);
+    const after = await handle.stat();
+    return { bytes, handle: { size: after.size, mtimeMs: after.mtimeMs, ino: after.ino, mode: after.mode & 0o7777 } };
+  } finally {
+    await handle.close();
+  }
+}
+
+async function readBounded(handle: FileHandle, max: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for (;;) {
+    const chunk = Buffer.alloc(Math.min(1 << 20, max + 1 - total));
+    const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+    if (bytesRead === 0) break;
+    total += bytesRead;
+    if (total > max) throw new TooBigError('읽는 도중 상한을 넘어 읽지 않았습니다');
+    chunks.push(chunk.subarray(0, bytesRead));
+  }
+  return Buffer.concat(chunks, total);
+}
+
+/** 올바른 UTF-8이 아니면 던진다(`ignoreBOM`: 앞의 BOM을 지우지 않고 글자로 남겨 JSON 읽기가 거절하게 한다, 옛 `readFile`과 같다). `readFile(…, 'utf8')`은 U+FFFD로 바꿔 읽어 그대로 다시 쓰면 원래 바이트를 잃는다 */
+function decodeStrict(bytes: Buffer, what: string): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error(`${what}에 UTF-8이 아닌 바이트가 있어 같은 글자로 읽는다고 확신할 수 없습니다`);
+  }
 }
 
 const DEFAULT_ATTEMPTS = 5;
@@ -97,10 +149,13 @@ interface Snapshot {
 async function readSnapshot(file: string): Promise<Snapshot> {
   // 설정 파일이 링크(dotfiles 관리 등)면 링크를 지키고 가리키는 파일을 바꾼다
   const real = await realpathNative(file);
-  if (!(await lstat(real)).isFile()) throw new Error('설정 파일이 일반 파일이 아닙니다');
-  const text = await readFile(real, 'utf8');
-  const info = await stat(real);
-  return { real, text, mtimeMs: info.mtimeMs, size: info.size, ino: info.ino, mode: info.mode & 0o7777 };
+  const { bytes, handle } = await readRegularFile(real, MAX_CONFIG_BYTES).catch((error) => {
+    if (error instanceof NotRegularFileError) throw new Error('설정 파일이 일반 파일이 아닙니다');
+    if (error instanceof TooBigError) throw new Error(`설정 파일(${real})이 ${error.message}`);
+    throw error;
+  });
+  const text = decodeStrict(bytes, `설정 파일(${real})`);
+  return { real, text, mtimeMs: handle.mtimeMs, size: handle.size, ino: handle.ino, mode: handle.mode };
 }
 
 function same(a: Snapshot, b: Snapshot): boolean {
@@ -152,10 +207,18 @@ async function rewriteConfig(file: string, options: TrustOptions, mutate: (proje
     if (!mutate(projects)) return { ok: true, changed: false };
     config.projects = projects;
 
-    const temp = path.join(path.dirname(before.real), `${path.basename(before.real)}.b-studio-${process.pid}-${randomBytes(4).toString('hex')}.tmp`);
+    const temp = path.join(path.dirname(before.real), `${path.basename(before.real)}.b-studio-${process.pid}-${options.tempSuffix ?? randomBytes(4).toString('hex')}.tmp`);
+    // 이 호출이 만든 임시 파일만 지운다(배타 생성이 실패한 자리는 남의 것이다)
+    let created = false;
     try {
-      await writeFile(temp, serialize(config), { flag: 'wx', mode: before.mode });
-      await chmod(temp, before.mode);
+      const out = await open(temp, 'wx', before.mode);
+      created = true;
+      try {
+        await out.writeFile(serialize(config));
+        await out.chmod(before.mode);
+      } finally {
+        await out.close();
+      }
       await options.beforeCommit?.();
       let now: Snapshot;
       try {
@@ -171,7 +234,7 @@ async function rewriteConfig(file: string, options: TrustOptions, mutate: (proje
       await rename(temp, before.real);
       return { ok: true, changed: true };
     } catch (error) {
-      await rm(temp, { force: true }).catch(() => {});
+      if (created) await rm(temp, { force: true }).catch(() => {});
       return { ok: false, reason: `claude 설정 파일(${file})을 쓰지 못했습니다: ${describe(error)}` };
     }
   }
@@ -217,17 +280,28 @@ export async function trustSessionFolder(folder: string, options: TrustOptions):
  */
 export async function sourceFolderTrusted(
   sourceRoot: string,
-  options: Pick<TrustOptions, 'configDir' | 'env' | 'home'>,
+  options: Pick<TrustOptions, 'configDir' | 'env' | 'home' | 'sessionsRoot'>,
 ): Promise<{ trusted: true } | { trusted: false; reason: string; /** 설정 파일이 없다 */ missing?: true; /** 파일은 읽었고 원본을 믿은 기록이 없다(흔한 경우라 알림을 내지 않는다) */ notTrusted?: true }> {
   const file = claudeConfigFile(options.configDir, options.env, options.home);
   let candidates: string[];
   try {
     const real = await realpathNative(sourceRoot);
+    // 원본이 세션 저장소 안(다른 세션의 작업 폴더)이면 그 폴더의 믿음은 b-studio가 적은 것일 수 있다: 이어 주지 않는다.
+    // 실제 경로끼리 견주고(링크·`..`를 푼다) 대소문자·정규화는 접어 넓게 막는다(거부 쪽이라 넓게 맞춘다). 저장소 루트를 풀지 못하면 믿지 않는다
+    if (!options.sessionsRoot) return { trusted: false, reason: '세션 폴더 루트를 몰라 원본이 세션 저장소 안인지 확인하지 못해 신뢰를 적지 않았습니다' };
+    const realRoot = await realpathNative(options.sessionsRoot);
+    if (real === realRoot || isInside(realRoot, real) !== undefined || fold(real) === fold(realRoot) || fold(real).startsWith(fold(realRoot) + path.sep)) {
+      return { trusted: false, reason: '원본 폴더가 세션 저장소 안에 있어 사람이 믿은 폴더인지 확신할 수 없어 신뢰를 적지 않았습니다' };
+    }
     candidates = [real];
     for (let dir = real; ; dir = path.dirname(dir)) {
+      // `.git`이 없는 것(ENOENT·ENOTDIR)만 저장소가 아니라고 본다. 그 밖의 오류(권한 등)는 저장소 루트를 정할 수 없어 믿지 않는다
       const isRepo = await lstat(path.join(dir, '.git')).then(
         () => true,
-        () => false,
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+          throw error;
+        },
       );
       if (isRepo) {
         if (dir !== real) candidates.push(dir);
@@ -240,7 +314,9 @@ export async function sourceFolderTrusted(
   }
   let config: unknown;
   try {
-    config = JSON.parse(await readFile(await realpathNative(file), 'utf8'));
+    // 일반 파일만, 상한까지, 올바른 UTF-8일 때만 읽는다(아니면 믿었는지 알 수 없어 믿지 않은 것으로 본다)
+    const { bytes } = await readRegularFile(await realpathNative(file), MAX_CONFIG_BYTES);
+    config = JSON.parse(decodeStrict(bytes, `설정 파일(${file})`));
   } catch (error) {
     const missing = (error as NodeJS.ErrnoException).code === 'ENOENT';
     return { trusted: false, reason: `claude 설정 파일(${file})을 읽지 못해 원본을 믿었는지 알 수 없습니다: ${describe(error)}`, ...(missing ? { missing: true as const } : {}) };
@@ -261,10 +337,36 @@ const EXEC_SURFACE = ['.claude/settings.json', '.claude/settings.local.json', '.
 export async function execSurfaceChange(workFolder: string, sourceFolder: string): Promise<string | undefined> {
   for (const name of EXEC_SURFACE) {
     const work = path.join(workFolder, name);
-    const info = await lstat(work).catch(() => undefined);
-    if (!info) continue;
-    if (!info.isFile()) return name;
-    const [mine, theirs] = await Promise.all([readFile(work), readFile(path.join(sourceFolder, name)).catch(() => undefined)]);
+    const info = await lstat(work).then(
+      (found) => found,
+      (error: NodeJS.ErrnoException) => {
+        // 없는 것(파일 없음·위 폴더가 폴더가 아님)만 건너뛴다. 그 밖의 조회 오류는 달라진 것으로 본다(Rust 모듈과 같다)
+        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return undefined;
+        return null;
+      },
+    );
+    if (info === undefined) continue;
+    if (info === null || !info.isFile()) return name;
+    // 파일까지 가는 길의 폴더(`.claude`)가 링크면 지금 같은 바이트여도 링크 너머가 나중에 바뀔 수 있다: 달라진 것으로 본다
+    const parts = name.split('/');
+    let dir = workFolder;
+    for (const part of parts.slice(0, -1)) {
+      dir = path.join(dir, part);
+      if (!(await lstat(dir).then((found) => found.isDirectory(), () => false))) return name;
+    }
+    // 작업 폴더 쪽은 링크를 따라가지 않고 연다. 원본 쪽은 사람의 폴더라 링크는 따라가되 일반 파일이 아니면(파이프 등) 읽지 않는다
+    const mine = await readRegularFile(work, MAX_CONFIG_BYTES, false).then(
+      (read) => read.bytes,
+      (error) => {
+        if (error instanceof TooBigError || error instanceof NotRegularFileError) return null;
+        throw error;
+      },
+    );
+    if (mine === null) return name;
+    const theirs = await readRegularFile(path.join(sourceFolder, name), MAX_CONFIG_BYTES).then(
+      (read) => read.bytes,
+      () => undefined,
+    );
     if (!theirs || !mine.equals(theirs)) return name;
   }
   return undefined;
