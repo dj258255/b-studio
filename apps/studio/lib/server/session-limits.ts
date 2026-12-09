@@ -2,6 +2,7 @@ import type { AgentUsage } from '@jangseung/agent';
 import { native } from '@jangseung/sandbox';
 import { hasTokens, parseUsageWindow, parseUserTokenLimit, totalTokens, type UsageWindow } from '@/lib/usage';
 import { addUserUsageSync, userTokens } from './usage-state';
+import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 토큰 한도 판정(ADR-209, 4f B3c). 판정은 Rust `bstudio-session`의 `limits` 함수 하나(`native.judgeTokenLimit`)가 하고, 요청 시작·대화 실행 중·터미널 실행 중이
@@ -19,9 +20,9 @@ export interface UserLimitSetting {
 
 export function userLimitSetting(by: string | undefined): UserLimitSetting | undefined {
   if (!by) return undefined;
-  const limit = parseUserTokenLimit(process.env.B_STUDIO_USER_TOKEN_LIMIT);
+  const limit = parseUserTokenLimit(readEnv(process.env, 'JANGSEUNG_USER_TOKEN_LIMIT'));
   if (limit === undefined) return undefined;
-  return { limit, window: parseUsageWindow(process.env.B_STUDIO_USER_TOKEN_WINDOW) };
+  return { limit, window: parseUsageWindow(readEnv(process.env, 'JANGSEUNG_USER_TOKEN_WINDOW')) };
 }
 
 /** 한 실행이 사람 몫에 더한 양(토큰 수). `accum`은 더하려 한 양, `saved`는 그중 파일에 쓰기가 끝난 양이다 */

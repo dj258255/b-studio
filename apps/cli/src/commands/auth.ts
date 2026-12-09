@@ -17,7 +17,7 @@ export function authToken(name: string): number {
   console.log(`${name}에게 전할 접근 토큰 (다시 보여 주지 않습니다):`);
   console.log(`  ${token}`);
   console.log();
-  console.log('스튜디오 서버의 B_STUDIO_AUTH_TOKENS에 넣을 값 (여러 명이면 쉼표로 잇습니다):');
+  console.log('스튜디오 서버의 JANGSEUNG_AUTH_TOKENS에 넣을 값 (여러 명이면 쉼표로 잇습니다):');
   console.log(`  ${name}:sha256:${hash}`);
   return 0;
 }

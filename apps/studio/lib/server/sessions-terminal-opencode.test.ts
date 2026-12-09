@@ -86,7 +86,7 @@ import { createSession, getSnapshot, sessionTerminalTarget, setTerminalTaskConte
 import { armModClock, disarmModClock } from './session-terminal-mod';
 import { startTerminalGateway, type TerminalGateway } from './terminal-gateway';
 
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR, backends: process.env.B_STUDIO_BACKENDS, terminal: process.env.B_STUDIO_TERMINAL, gatewayDir: process.env.B_STUDIO_GATEWAY_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR, experimental: process.env.JANGSEUNG_EXPERIMENTAL, usage: process.env.JANGSEUNG_USAGE_DIR, backends: process.env.JANGSEUNG_BACKENDS, terminal: process.env.JANGSEUNG_TERMINAL, gatewayDir: process.env.JANGSEUNG_GATEWAY_DIR };
 
 const STUDIO_YAML = `version: 1
 name: termoc
@@ -119,20 +119,20 @@ beforeEach(async () => {
   fake.cli = [];
   fake.terminalMode = 'host';
   await serveContract();
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_EXPERIMENTAL = '1';
-  process.env.B_STUDIO_BACKENDS = 'opencode';
-  delete process.env.B_STUDIO_TERMINAL;
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_EXPERIMENTAL = '1';
+  process.env.JANGSEUNG_BACKENDS = 'opencode';
+  delete process.env.JANGSEUNG_TERMINAL;
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
@@ -143,15 +143,15 @@ afterEach(async () => {
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_AUTH', saved.auth],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_EXPERIMENTAL', saved.experimental],
-    ['B_STUDIO_USAGE_DIR', saved.usage],
-    ['B_STUDIO_BACKENDS', saved.backends],
-    ['B_STUDIO_TERMINAL', saved.terminal],
-    ['B_STUDIO_GATEWAY_DIR', saved.gatewayDir],
-    ['B_STUDIO_ENV_BASELINE', undefined],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_AUTH', saved.auth],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_EXPERIMENTAL', saved.experimental],
+    ['JANGSEUNG_USAGE_DIR', saved.usage],
+    ['JANGSEUNG_BACKENDS', saved.backends],
+    ['JANGSEUNG_TERMINAL', saved.terminal],
+    ['JANGSEUNG_GATEWAY_DIR', saved.gatewayDir],
+    ['JANGSEUNG_ENV_BASELINE', undefined],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -211,9 +211,9 @@ async function launchCli(session: Opened, override?: (real: { url: string; token
   const dir = await mkdtemp(path.join(tmpdir(), 'b-studio-termoc-gw-'));
   const real = { url: gateway.address.hookUrl, token: gateway.address.hookToken };
   await writeFile(path.join(dir, 'b-studio-gateway.json'), `${JSON.stringify(override ? override(real) : real)}\n`);
-  process.env.B_STUDIO_GATEWAY_DIR = dir;
+  process.env.JANGSEUNG_GATEWAY_DIR = dir;
   // 감싸개가 띄우기 직전에 남기는 환경 이름 목록(플러그인의 환경 확인 기준). 시험의 환경 그대로를 기준으로 삼는다
-  process.env.B_STUDIO_ENV_BASELINE = Object.keys(process.env).join(' ');
+  process.env.JANGSEUNG_ENV_BASELINE = Object.keys(process.env).join(' ');
   const copy = path.join(dir, `${OPENCODE_PLUGIN_NAME}.loaded.mjs`);
   await writeFile(copy, OPENCODE_PLUGIN);
   await writeFile(path.join(dir, OPENCODE_PLUGIN_NAME), OPENCODE_PLUGIN);
@@ -640,16 +640,16 @@ describe('OpenCode 터미널은 실험이고 이 컴퓨터 방식에서만 열�
   it('실험 스위치가 꺼져 있으면 열지 않는다(claude를 대신 띄우지도 않는다). 켜면 열린다(대조)', async () => {
     const session = await open();
     expect(sessionTerminalTarget(session.id).cli).toBe('opencode');
-    process.env.B_STUDIO_EXPERIMENTAL = '0';
-    expect(() => sessionTerminalTarget(session.id)).toThrow('B_STUDIO_EXPERIMENTAL=1');
-    process.env.B_STUDIO_EXPERIMENTAL = '1';
+    process.env.JANGSEUNG_EXPERIMENTAL = '0';
+    expect(() => sessionTerminalTarget(session.id)).toThrow('JANGSEUNG_EXPERIMENTAL=1');
+    process.env.JANGSEUNG_EXPERIMENTAL = '1';
     expect(sessionTerminalTarget(session.id).cli).toBe('opencode');
     await stopSession(session.id);
   }, 30_000);
 
   it('컨테이너 방식은 거절한다(컨테이너에는 opencode가 없다). claude를 대신 띄우지 않는다', async () => {
     const session = await open();
-    process.env.B_STUDIO_TERMINAL = 'container';
+    process.env.JANGSEUNG_TERMINAL = 'container';
     fake.terminalMode = 'container';
     expect(() => sessionTerminalTarget(session.id)).toThrow('컨테이너 방식은 지원하지 않습니다');
     await stopSession(session.id);

@@ -3,6 +3,7 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { NO_REVOCATIONS, type Revocations, type SessionClaims } from './auth';
+import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 로그인 무효화 기록. 서명 쿠키는 서버에 세션을 두지 않으므로, 로그아웃한 세션 ID와 운영자가 무효화한 사용자만 파일에 남긴다.
@@ -20,7 +21,7 @@ interface Cache {
 const globalState = globalThis as typeof globalThis & { __bStudioRevocations?: Cache; __bStudioRevocationWrites?: Promise<unknown> };
 
 export function authStateDir(): string {
-  return path.resolve(process.env.B_STUDIO_AUTH_STATE_DIR ?? path.join(homedir(), '.cache/b-studio/auth'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_AUTH_STATE_DIR') ?? path.join(homedir(), '.cache/b-studio/auth'));
 }
 
 /** 파일이 바뀌었을 때만 다시 읽는다. 파일이 없으면 무효화한 것이 없다. 읽을 수 없으면 던져 인증을 건너뛰지 않게 한다 */

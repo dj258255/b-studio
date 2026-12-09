@@ -7,7 +7,7 @@
  */
 
 export const SESSION_COOKIE = 'b_studio_session';
-/** 서버 세션 시간의 상한(B_STUDIO_AUTH_SESSION_HOURS 최대 720시간)과 같다. 더 길게 알리면 이 값으로 줄인다 */
+/** 서버 세션 시간의 상한(JANGSEUNG_AUTH_SESSION_HOURS 최대 720시간)과 같다. 더 길게 알리면 이 값으로 줄인다 */
 const MAX_COOKIE_SECONDS = 720 * 3600;
 /** 쿠키 값의 상한. 서명한 세션은 수백 자다 */
 const MAX_VALUE = 2048;

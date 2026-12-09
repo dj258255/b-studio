@@ -14,17 +14,17 @@ import { COMMAND_CODE_MOD, COMMAND_CODE_MOD_NAME } from './commandcode-mod';
 const TOKEN = 'test-token-0123456789';
 const dirs: string[] = [];
 const servers: Server[] = [];
-const envBefore = { gateway: process.env.B_STUDIO_GATEWAY_DIR, timeout: process.env.B_STUDIO_MOD_TIMEOUT_MS };
+const envBefore = { gateway: process.env.JANGSEUNG_GATEWAY_DIR, timeout: process.env.JANGSEUNG_MOD_TIMEOUT_MS };
 
 beforeEach(() => {
-  delete process.env.B_STUDIO_MOD_TIMEOUT_MS;
+  delete process.env.JANGSEUNG_MOD_TIMEOUT_MS;
 });
 afterEach(async () => {
   for (const server of servers.splice(0)) if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   for (const [key, value] of [
-    ['B_STUDIO_GATEWAY_DIR', envBefore.gateway],
-    ['B_STUDIO_MOD_TIMEOUT_MS', envBefore.timeout],
+    ['JANGSEUNG_GATEWAY_DIR', envBefore.gateway],
+    ['JANGSEUNG_MOD_TIMEOUT_MS', envBefore.timeout],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -73,7 +73,7 @@ async function gatewayDir(address: { url: string; token?: string } | undefined):
   dirs.push(dir);
   await writeFile(path.join(dir, COMMAND_CODE_MOD_NAME), COMMAND_CODE_MOD);
   if (address) await writeFile(path.join(dir, 'b-studio-gateway.json'), `${JSON.stringify({ url: address.url, token: address.token ?? TOKEN })}\n`);
-  process.env.B_STUDIO_GATEWAY_DIR = dir;
+  process.env.JANGSEUNG_GATEWAY_DIR = dir;
   return dir;
 }
 
@@ -154,6 +154,24 @@ describe('beforeToolCall: 쓰기 직전 (닫힘으로 실패한다)', () => {
     await server.close();
   });
 
+  it('옛 이름(B_STUDIO_GATEWAY_DIR)만 있어도 관문을 찾는다(없으면 닫힘이라 막힌다는 대조는 새·옛 이름이 모두 없는 아래 시험)', async () => {
+    const server = await gateway({ 'pre-tool': { body: {} } });
+    const dir = await gatewayDir({ url: server.url });
+    delete process.env.JANGSEUNG_GATEWAY_DIR;
+    process.env.B_STUDIO_GATEWAY_DIR = dir;
+    try {
+      const { hooks } = await loadMod(dir);
+      expect(await hooks.beforeToolCall!(toolCall('write_file', { file_path: '/work/a.ts', content: 'x' }))).toBeUndefined();
+      expect(server.seen).toHaveLength(1);
+      // 둘 다 없으면 관문을 알 수 없어 막는다
+      delete process.env.B_STUDIO_GATEWAY_DIR;
+      expect(await hooks.beforeToolCall!(toolCall('write_file', { file_path: '/work/a.ts', content: 'x' }))).toMatchObject({ block: true });
+    } finally {
+      delete process.env.B_STUDIO_GATEWAY_DIR;
+    }
+    await server.close();
+  });
+
   it('관문이 거절하면 도구를 막고 까닭을 additionalContext로 돌려준다', async () => {
     const reason = '[jangseung] 이 카드가 쓸 수 있는 경로는 api/src입니다.';
     const server = await gateway({ 'pre-tool': { body: { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } } } });
@@ -182,7 +200,7 @@ describe('beforeToolCall: 쓰기 직전 (닫힘으로 실패한다)', () => {
     const dir = await gatewayDir(undefined);
     const { hooks } = await loadMod(dir);
     expect(await hooks.beforeToolCall!(toolCall('write_file', {}))).toMatchObject({ block: true });
-    delete process.env.B_STUDIO_GATEWAY_DIR;
+    delete process.env.JANGSEUNG_GATEWAY_DIR;
     expect(await hooks.beforeToolCall!(toolCall('write_file', {}))).toMatchObject({ block: true });
   });
 
@@ -220,7 +238,7 @@ describe('beforeToolCall: 쓰기 직전 (닫힘으로 실패한다)', () => {
 
   it('시간 안에 답이 없으면 막는다(시간 상한은 낮추기만 할 수 있다)', async () => {
     const server = await gateway({ 'pre-tool': { hang: true } });
-    process.env.B_STUDIO_MOD_TIMEOUT_MS = '150';
+    process.env.JANGSEUNG_MOD_TIMEOUT_MS = '150';
     const { hooks } = await loadMod(await gatewayDir({ url: server.url }));
     const answer = (await hooks.beforeToolCall!(toolCall('shell_command', { command: 'ls' }))) as { block?: boolean; additionalContext?: string };
     expect(answer.block).toBe(true);

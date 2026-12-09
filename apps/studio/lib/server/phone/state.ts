@@ -2,11 +2,12 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, 
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fromBase64, KEY_BYTES, newKeyPair, randomHex, safeEqual, toBase64 } from './crypto';
+import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 휴대폰 짝짓기의 저장 상태: 서버의 장기 키, 기기 목록, 켜짐 스위치, 짝 코드(메모리).
  * 파일은 사용자 설정 폴더(`$XDG_CONFIG_HOME/b-studio/phone`, 없으면 `~/.config/b-studio/phone`)에 폴더 0700, 파일 0600으로 둔다.
- * 시험은 B_STUDIO_PHONE_DIR로 임시 폴더를 가리킨다. 프로세스가 사는 동안 메모리가 기준이고(globalThis, HMR에도 유지), 바뀔 때마다 파일에 쓴다
+ * 시험은 JANGSEUNG_PHONE_DIR로 임시 폴더를 가리킨다. 프로세스가 사는 동안 메모리가 기준이고(globalThis, HMR에도 유지), 바뀔 때마다 파일에 쓴다
  */
 
 export interface PhoneDevice {
@@ -63,7 +64,7 @@ export function resetPhoneState(): void {
 }
 
 export function phoneDir(env: Record<string, string | undefined> = process.env): string {
-  const configured = env.B_STUDIO_PHONE_DIR?.trim();
+  const configured = readEnv(env, 'JANGSEUNG_PHONE_DIR')?.trim();
   if (configured) return configured;
   const base = env.XDG_CONFIG_HOME?.trim() || path.join(env.HOME?.trim() || homedir(), '.config');
   return path.join(base, 'b-studio', 'phone');

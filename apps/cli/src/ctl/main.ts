@@ -72,7 +72,7 @@ export const CTL_USAGE = `스크립트로 세션 제어:
 
 인증:
   개인 PC는 jangseung launch가 만든 로컬 토큰 파일을 desk처럼 읽는다.
-  인증을 켠 서버는 B_STUDIO_URL(또는 --url), B_STUDIO_USER(--user), B_STUDIO_TOKEN(--token)을 준다. 토큰은 jangseung auth token <이름>이 내준 것이다.
+  인증을 켠 서버는 JANGSEUNG_URL(또는 --url), JANGSEUNG_USER(--user), JANGSEUNG_TOKEN(--token)을 준다. 토큰은 jangseung auth token <이름>이 내준 것이다.
   토큰은 명령줄 대신 환경 변수로 주는 편이 낫다(프로세스 목록에 보이지 않는다)
   터미널을 움직이는 명령(send·keys)은 세션을 만든 사람만 된다. 서버가 판정하고 이 명령은 그대로 따른다`;
 

@@ -90,15 +90,15 @@ fn read_capped(file: &std::path::Path) -> Result<Option<Vec<u8>>, ()> {
     Ok(Some(bytes))
 }
 
-/// `allowedAccountBackends()`: `sessionMode()`와 `B_STUDIO_BACKENDS`(없는 값이면 Node가 500이라 None) 중 계정이 있는 CLI
+/// `allowedAccountBackends()`: `sessionMode()`와 `JANGSEUNG_BACKENDS`(없는 값이면 Node가 500이라 None) 중 계정이 있는 CLI
 fn allowed_backends(env: &Env) -> Option<Vec<&'static str>> {
-    let mode = env.get("B_STUDIO_MODE").map(auth::js_trim).filter(|v| !v.is_empty()).unwrap_or("api");
+    let mode = env.get("JANGSEUNG_MODE").map(auth::js_trim).filter(|v| !v.is_empty()).unwrap_or("api");
     if !SESSION_MODES.contains(&mode) {
         return None;
     }
     let mut allowed: HashSet<&str> = HashSet::from([mode]);
     if mode != "demo" {
-        for raw in env.get("B_STUDIO_BACKENDS").unwrap_or("").split(',') {
+        for raw in env.get("JANGSEUNG_BACKENDS").unwrap_or("").split(',') {
             let value = auth::js_trim(raw);
             if value.is_empty() {
                 continue;
@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn 파일이_없으면_허용한_cli의_기본_계정이다() {
         let dir = tempfile::tempdir().unwrap();
-        let e = env(&[("HOME", dir.path().to_str().unwrap()), ("B_STUDIO_MODE", "claude-code"), ("B_STUDIO_BACKENDS", " codex ,, gemini")]);
+        let e = env(&[("HOME", dir.path().to_str().unwrap()), ("JANGSEUNG_MODE", "claude-code"), ("JANGSEUNG_BACKENDS", " codex ,, gemini")]);
         let (status, body) = text(get(&e).unwrap());
         assert_eq!(status, 200);
         assert_eq!(body, "{\"accounts\":[{\"id\":\"claude-code\",\"name\":\"기본\",\"backend\":\"claude-code\",\"builtin\":true},{\"id\":\"codex\",\"name\":\"기본\",\"backend\":\"codex\",\"builtin\":true},{\"id\":\"gemini\",\"name\":\"기본\",\"backend\":\"gemini\",\"builtin\":true}]}");
@@ -273,7 +273,7 @@ mod tests {
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(cfg.join("accounts.json"), r#"{"accounts":[{"id":"acct-1","name":"x","backend":"codex"}]}"#).unwrap();
         for xdg in [None, Some("  ")] {
-            let mut pairs = vec![("HOME", dir.path().to_str().unwrap()), ("B_STUDIO_MODE", "codex")];
+            let mut pairs = vec![("HOME", dir.path().to_str().unwrap()), ("JANGSEUNG_MODE", "codex")];
             if let Some(xdg) = xdg {
                 pairs.push(("XDG_CONFIG_HOME", xdg));
             }
@@ -285,17 +285,17 @@ mod tests {
     #[test]
     fn 데모_모드는_빈_목록이다() {
         let dir = tempfile::tempdir().unwrap();
-        let (_, body) = text(get(&env(&[("HOME", dir.path().to_str().unwrap()), ("B_STUDIO_MODE", "demo"), ("B_STUDIO_BACKENDS", "nope")])).unwrap());
+        let (_, body) = text(get(&env(&[("HOME", dir.path().to_str().unwrap()), ("JANGSEUNG_MODE", "demo"), ("JANGSEUNG_BACKENDS", "nope")])).unwrap());
         assert_eq!(body, "{\"accounts\":[]}");
     }
 
     #[test]
     fn 인증을_켜면_403이고_틀린_설정은_넘긴다() {
-        let (status, body) = text(get(&env(&[("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", &"P".repeat(32))])).unwrap());
+        let (status, body) = text(get(&env(&[("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", &"P".repeat(32))])).unwrap());
         assert_eq!((status, body.as_str()), (403, FORBIDDEN_BODY));
-        assert!(get(&env(&[("B_STUDIO_AUTH", "bogus")])).is_none());
-        assert!(get(&env(&[("HOME", "/tmp"), ("B_STUDIO_MODE", "bogus")])).is_none());
-        assert!(get(&env(&[("HOME", "/tmp"), ("B_STUDIO_MODE", "codex"), ("B_STUDIO_BACKENDS", "bogus")])).is_none());
+        assert!(get(&env(&[("JANGSEUNG_AUTH", "bogus")])).is_none());
+        assert!(get(&env(&[("HOME", "/tmp"), ("JANGSEUNG_MODE", "bogus")])).is_none());
+        assert!(get(&env(&[("HOME", "/tmp"), ("JANGSEUNG_MODE", "codex"), ("JANGSEUNG_BACKENDS", "bogus")])).is_none());
         assert!(get(&env(&[])).is_none(), "HOME 없음");
         assert!(get(&env(&[("HOME", "rel")])).is_none(), "상대 경로");
         assert!(get(&env(&[("HOME", "/tmp"), ("XDG_CONFIG_HOME", "rel")])).is_none());
@@ -311,7 +311,7 @@ mod tests {
             r#"{"accounts":[{"id":"acct-1","name":"업무 \"A\"\u0001","backend":"codex","configDir":"/h/.c","sprite":"a/b.PNG","extra":1},{"id":"claude-code","name":"내 것","backend":"claude-code"},{"id":"acct-2","name":"x","backend":"gemini"}]}"#,
         )
         .unwrap();
-        let e = env(&[("XDG_CONFIG_HOME", dir.path().to_str().unwrap()), ("B_STUDIO_MODE", "claude-code"), ("B_STUDIO_BACKENDS", "codex")]);
+        let e = env(&[("XDG_CONFIG_HOME", dir.path().to_str().unwrap()), ("JANGSEUNG_MODE", "claude-code"), ("JANGSEUNG_BACKENDS", "codex")]);
         let (_, body) = text(get(&e).unwrap());
         assert_eq!(
             body,
@@ -324,7 +324,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cfg = dir.path().join("b-studio");
         std::fs::create_dir_all(&cfg).unwrap();
-        let e = env(&[("XDG_CONFIG_HOME", dir.path().to_str().unwrap()), ("B_STUDIO_MODE", "codex")]);
+        let e = env(&[("XDG_CONFIG_HOME", dir.path().to_str().unwrap()), ("JANGSEUNG_MODE", "codex")]);
         for bad in ["{", "[]", "{\"accounts\":{}}", "{\"accounts\":[1]}", "{\"accounts\":[{\"id\":\"A\",\"name\":\"x\",\"backend\":\"codex\"}]}", "{\"accounts\":[{\"id\":\"a\",\"name\":\" \",\"backend\":\"codex\"}]}", "{\"accounts\":[{\"id\":\"a\",\"name\":\"x\",\"backend\":\"api\"}]}", "{\"accounts\":[{\"id\":\"a\",\"name\":\"x\",\"backend\":\"codex\",\"configDir\":\"rel\"}]}", "{\"accounts\":[{\"id\":\"a\",\"name\":\"x\",\"backend\":\"codex\",\"sprite\":null}]}"] {
             std::fs::write(cfg.join("accounts.json"), bad).unwrap();
             assert!(get(&e).is_none(), "{bad}");

@@ -46,7 +46,7 @@ afterEach(async () => {
 function deps(extra: Partial<RemoteDeps> & { answers?: Array<string | undefined> } = {}): RemoteDeps {
   const answers = [...(extra.answers ?? [])];
   return {
-    env: { B_STUDIO_USER: 'beomsu', B_STUDIO_TOKEN: 'secret-token' },
+    env: { JANGSEUNG_USER: 'beomsu', JANGSEUNG_TOKEN: 'secret-token' },
     configDir,
     say: (line) => said.push(line),
     ask: async (question, secret) => {
@@ -151,7 +151,7 @@ describe('접근 토큰을 묻는 로그인', () => {
   });
 
   it('환경 변수로만 준 틀린 값은 같은 값을 다시 보내지 않고 실패한다(잠금을 부르지 않는다)', async () => {
-    const result = await connectRemote(origin, deps({ env: { B_STUDIO_USER: 'beomsu', B_STUDIO_TOKEN: 'wrong' } }));
+    const result = await connectRemote(origin, deps({ env: { JANGSEUNG_USER: 'beomsu', JANGSEUNG_TOKEN: 'wrong' } }));
     expect(result).toMatchObject({ code: 1 });
     expect(loginCount()).toBe(1);
     expect(JSON.stringify(result)).not.toContain('wrong');

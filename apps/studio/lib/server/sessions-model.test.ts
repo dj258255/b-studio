@@ -78,10 +78,10 @@ import { projectEffortDefault, projectModelDefault, resetProjectModelDefaultsCac
 
 let root: string;
 const saved = {
-  mode: process.env.B_STUDIO_MODE,
-  backend: process.env.B_STUDIO_BACKENDS,
-  sessions: process.env.B_STUDIO_SESSIONS_DIR,
-  defaultsFile: process.env.B_STUDIO_MODEL_DEFAULTS_FILE,
+  mode: process.env.JANGSEUNG_MODE,
+  backend: process.env.JANGSEUNG_BACKENDS,
+  sessions: process.env.JANGSEUNG_SESSIONS_DIR,
+  defaultsFile: process.env.JANGSEUNG_MODEL_DEFAULTS_FILE,
 };
 
 beforeEach(async () => {
@@ -97,21 +97,21 @@ services:
   );
   await writeFile(path.join(root, 'project', 'compose.yaml'), 'services:\n  api: { build: ./api }\n');
   fake.root = path.join(root, 'project');
-  process.env.B_STUDIO_MODE = 'claude-code';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  process.env.B_STUDIO_MODEL_DEFAULTS_FILE = path.join(root, 'model-defaults.json');
-  delete process.env.B_STUDIO_BACKENDS;
+  process.env.JANGSEUNG_MODE = 'claude-code';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_MODEL_DEFAULTS_FILE = path.join(root, 'model-defaults.json');
+  delete process.env.JANGSEUNG_BACKENDS;
   resetProjectModelDefaultsCache();
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'model', GIT_AUTHOR_EMAIL: 'model@example.com', GIT_COMMITTER_NAME: 'model', GIT_COMMITTER_EMAIL: 'model@example.com' });
 });
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_BACKENDS', saved.backend],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_MODEL_DEFAULTS_FILE', saved.defaultsFile],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_BACKENDS', saved.backend],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_MODEL_DEFAULTS_FILE', saved.defaultsFile],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;

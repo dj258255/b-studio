@@ -112,14 +112,14 @@ impl World {
     fn env(&self) -> Vec<(String, String)> {
         vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
-            ("B_STUDIO_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
         ]
     }
 
@@ -132,8 +132,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 

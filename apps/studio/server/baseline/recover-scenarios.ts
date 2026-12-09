@@ -27,7 +27,7 @@ export interface RecoverScenario {
 /** 복구가 "정리하는 중"이라고 두는 글(`recoverOne`). 이 글이 아니게 되면 정리가 끝난 것이다 */
 const CLEANING = '스튜디오 서버가 다시 시작돼 이전 샌드박스를 정리하는 중입니다.';
 
-/** 관문 설정 폴더의 위치: 시험 환경은 `B_STUDIO_AGENT_GATEWAY_DIR`을 주지 않으므로 `<HOME>/.cache/b-studio/agent-gateway`다 */
+/** 관문 설정 폴더의 위치: 시험 환경은 `JANGSEUNG_AGENT_GATEWAY_DIR`을 주지 않으므로 `<HOME>/.cache/b-studio/agent-gateway`다 */
 export const gatewayRoot = (world: World) => path.join(world.home, '.cache/b-studio/agent-gateway');
 
 /** 관문 폴더 하나에 두 방식이 남기는 파일을 둔다(이 컴퓨터 방식의 이름과 컨테이너 방식의 이름이 섞여 있다) */

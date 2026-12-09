@@ -177,18 +177,18 @@ describe('계획 상한 설정', () => {
   });
 
   it('설정값을 그대로 읽는다(절대 상한까지)', () => {
-    expect(planLimitsFromEnv({ B_STUDIO_MAX_LANES: ' 5 ', B_STUDIO_MAX_PLAN_TASKS: '12' })).toEqual({ maxLanes: 5, maxTasks: 12 });
-    expect(planLimitsFromEnv({ B_STUDIO_MAX_LANES: '8', B_STUDIO_MAX_PLAN_TASKS: '16' })).toEqual({ maxLanes: 8, maxTasks: 16 });
+    expect(planLimitsFromEnv({ JANGSEUNG_MAX_LANES: ' 5 ', JANGSEUNG_MAX_PLAN_TASKS: '12' })).toEqual({ maxLanes: 5, maxTasks: 12 });
+    expect(planLimitsFromEnv({ JANGSEUNG_MAX_LANES: '8', JANGSEUNG_MAX_PLAN_TASKS: '16' })).toEqual({ maxLanes: 8, maxTasks: 16 });
   });
 
   it('범위 밖 값·정수가 아닌 값은 기본값으로 돌리고 이유를 경고로 남긴다', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let lines: string[] = [];
     try {
-      expect(planLimitsFromEnv({ B_STUDIO_MAX_LANES: '9' })).toEqual({ maxLanes: 3, maxTasks: 6 });
-      expect(planLimitsFromEnv({ B_STUDIO_MAX_LANES: '0' })).toEqual({ maxLanes: 3, maxTasks: 6 });
-      expect(planLimitsFromEnv({ B_STUDIO_MAX_PLAN_TASKS: '3.5' })).toEqual({ maxLanes: 3, maxTasks: 6 });
-      expect(planLimitsFromEnv({ B_STUDIO_MAX_PLAN_TASKS: 'many' })).toEqual({ maxLanes: 3, maxTasks: 6 });
+      expect(planLimitsFromEnv({ JANGSEUNG_MAX_LANES: '9' })).toEqual({ maxLanes: 3, maxTasks: 6 });
+      expect(planLimitsFromEnv({ JANGSEUNG_MAX_LANES: '0' })).toEqual({ maxLanes: 3, maxTasks: 6 });
+      expect(planLimitsFromEnv({ JANGSEUNG_MAX_PLAN_TASKS: '3.5' })).toEqual({ maxLanes: 3, maxTasks: 6 });
+      expect(planLimitsFromEnv({ JANGSEUNG_MAX_PLAN_TASKS: 'many' })).toEqual({ maxLanes: 3, maxTasks: 6 });
       lines = warn.mock.calls.map((call) => String(call[0]));
     } finally {
       warn.mockRestore();
@@ -196,8 +196,8 @@ describe('계획 상한 설정', () => {
 
     expect(lines).toHaveLength(4);
     expect(lines.every((line) => line.includes('기본값'))).toBe(true);
-    expect(lines[0]).toContain('B_STUDIO_MAX_LANES');
-    expect(lines[2]).toContain('B_STUDIO_MAX_PLAN_TASKS');
+    expect(lines[0]).toContain('JANGSEUNG_MAX_LANES');
+    expect(lines[2]).toContain('JANGSEUNG_MAX_PLAN_TASKS');
   });
 
   it('planLanes가 그 실행의 상한을 따른다', () => {

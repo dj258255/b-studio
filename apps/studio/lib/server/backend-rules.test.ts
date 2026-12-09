@@ -9,7 +9,7 @@ import { chooseBackend, chooseDirect, previewBackend, readBackendRules, resetBac
  * 규칙 저장과 고르기(#822). 로그인 확인은 가짜(deps.ready)로 바꾼다 — 실제 CLI를 띄우지 않는다.
  */
 let file: string;
-const saved = process.env.B_STUDIO_BACKEND_RULES_FILE;
+const saved = process.env.JANGSEUNG_BACKEND_RULES_FILE;
 
 function deps(notReady: Record<string, string> = {}): RoutingDeps & { checked: string[] } {
   const checked: string[] = [];
@@ -26,13 +26,13 @@ function deps(notReady: Record<string, string> = {}): RoutingDeps & { checked: s
 
 beforeEach(async () => {
   file = path.join(await mkdtemp(path.join(tmpdir(), 'b-studio-rules-')), 'backend-rules.json');
-  process.env.B_STUDIO_BACKEND_RULES_FILE = file;
+  process.env.JANGSEUNG_BACKEND_RULES_FILE = file;
   resetBackendRulesCache();
 });
 
 afterEach(() => {
-  if (saved === undefined) delete process.env.B_STUDIO_BACKEND_RULES_FILE;
-  else process.env.B_STUDIO_BACKEND_RULES_FILE = saved;
+  if (saved === undefined) delete process.env.JANGSEUNG_BACKEND_RULES_FILE;
+  else process.env.JANGSEUNG_BACKEND_RULES_FILE = saved;
   resetBackendRulesCache();
 });
 

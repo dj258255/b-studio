@@ -111,8 +111,8 @@ const { assertBackendReady } = await import('../../../../apps/studio/lib/server/
 
 // ── 환경 바꾸기: 사례가 쓰는 키만 지우고 다시 정한다 ──────────────────
 const MANAGED_KEYS = [
-  'B_STUDIO_AUTH', 'B_STUDIO_AUTH_PROXY_SECRET', 'B_STUDIO_AUTH_SECRET', 'B_STUDIO_GITHUB_TOKEN', 'B_STUDIO_GITEA_TOKEN', 'B_STUDIO_GITLAB_TOKEN', 'B_STUDIO_GIT_PROVIDER',
-  'B_STUDIO_MODEL_DEFAULTS_FILE', 'B_STUDIO_PROJECTS_STATE_DIR', 'B_STUDIO_TERMINAL', 'B_STUDIO_EXPERIMENTAL', 'B_STUDIO_SERVER_TERMINAL', 'B_STUDIO_MODE', 'B_STUDIO_BACKENDS', 'FAKE_FLAG',
+  'JANGSEUNG_AUTH', 'JANGSEUNG_AUTH_PROXY_SECRET', 'JANGSEUNG_AUTH_SECRET', 'JANGSEUNG_GITHUB_TOKEN', 'JANGSEUNG_GITEA_TOKEN', 'JANGSEUNG_GITLAB_TOKEN', 'JANGSEUNG_GIT_PROVIDER',
+  'JANGSEUNG_MODEL_DEFAULTS_FILE', 'JANGSEUNG_PROJECTS_STATE_DIR', 'JANGSEUNG_TERMINAL', 'JANGSEUNG_EXPERIMENTAL', 'JANGSEUNG_SERVER_TERMINAL', 'JANGSEUNG_MODE', 'JANGSEUNG_BACKENDS', 'FAKE_FLAG',
 ];
 function setEnv(extra: Record<string, string> = {}, pathValue = BASE_PATH): void {
   for (const key of MANAGED_KEYS) delete process.env[key];
@@ -126,7 +126,7 @@ const PROXY_SECRET = 'P'.repeat(32);
 type FileSpec = { kind: 'missing' } | { kind: 'text'; text: string } | { kind: 'bytes'; base64: string } | { kind: 'dir' };
 interface ModelCase {
   name: string;
-  /** `env`: B_STUDIO_MODEL_DEFAULTS_FILE에 둔다. `home`: 환경 변수 없이 HOME 아래 기본 자리에 둔다 */
+  /** `env`: JANGSEUNG_MODEL_DEFAULTS_FILE에 둔다. `home`: 환경 변수 없이 HOME 아래 기본 자리에 둔다 */
   place: 'env' | 'home';
   file: FileSpec;
   projectId: string;
@@ -173,7 +173,7 @@ for (const [index, testCase] of modelCases.entries()) {
   } else if (testCase.file.kind === 'dir') {
     mkdirSync(file, { recursive: true });
   }
-  setEnv(testCase.place === 'env' ? { B_STUDIO_MODEL_DEFAULTS_FILE: file } : {});
+  setEnv(testCase.place === 'env' ? { JANGSEUNG_MODEL_DEFAULTS_FILE: file } : {});
   // Rust가 모른다고 답할 사례는 Node의 답을 적지 않는다(짝 없는 서로게이트는 JSON 파일로 옮길 수 없고, commandcode·opencode는 CLI를 실행할 수 있다)
   const expected: unknown = testCase.rustUnknown ? null : await newSessionModel(testCase.projectId, testCase.backend as never, testCase.request ?? undefined);
   rmSync(file, { force: true, recursive: true });
@@ -275,7 +275,7 @@ for (const [index, testCase] of selectionCases.entries()) {
   } else if (testCase.saved.kind === 'dir') {
     mkdirSync(file, { recursive: true });
   }
-  setEnv({ B_STUDIO_PROJECTS_STATE_DIR: state });
+  setEnv({ JANGSEUNG_PROJECTS_STATE_DIR: state });
   const resolved = await serviceSelectionFor(project, 'demo', state);
   const off = [...computeOffServices(project, new Set(resolved.selected))];
   selectionResults.push({ ...testCase, expected: { isDefault: resolved.isDefault, selected: resolved.selected, off }, rustUnknown: !resolved.isDefault });
@@ -313,27 +313,27 @@ interface RepoCase {
   env?: Record<string, string>;
   rustUnknown?: boolean;
 }
-const NONE: Record<string, string> = { B_STUDIO_AUTH: 'none' };
-const PROXY: Record<string, string> = { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: PROXY_SECRET };
+const NONE: Record<string, string> = { JANGSEUNG_AUTH: 'none' };
+const PROXY: Record<string, string> = { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: PROXY_SECRET };
 const info = (remoteUrl: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ remoteUrl, base: 'main', branch: 'b-studio/demo-abc12345', ...extra });
 const repoCases: RepoCase[] = [
   { name: 'https github .git', info: info('https://github.com/team/demo.git'), env: PROXY },
-  { name: 'https github 토큰 환경 변수(개인 PC)', info: info('https://github.com/team/demo.git'), env: { ...NONE, B_STUDIO_GITHUB_TOKEN: ' tok ' } },
+  { name: 'https github 토큰 환경 변수(개인 PC)', info: info('https://github.com/team/demo.git'), env: { ...NONE, JANGSEUNG_GITHUB_TOKEN: ' tok ' } },
   { name: 'https github 토큰 없음·인증 서버 방식', info: info('https://github.com/team/demo'), env: PROXY },
-  { name: 'https github 공백뿐인 토큰·인증 서버 방식(환경 변수 그대로가 후보)', info: info('https://github.com/team/demo'), env: { ...PROXY, B_STUDIO_GITHUB_TOKEN: '   ' } },
+  { name: 'https github 공백뿐인 토큰·인증 서버 방식(환경 변수 그대로가 후보)', info: info('https://github.com/team/demo'), env: { ...PROXY, JANGSEUNG_GITHUB_TOKEN: '   ' } },
   { name: 'https github 토큰 없음·개인 PC는 gh를 부른다', info: info('https://github.com/team/demo'), env: NONE, rustUnknown: true },
-  { name: 'https github 공백뿐인 토큰·개인 PC는 gh를 부른다', info: info('https://github.com/team/demo'), env: { ...NONE, B_STUDIO_GITHUB_TOKEN: '  ' }, rustUnknown: true },
-  { name: 'https github 인증 설정이 틀리면 Node는 gh를 부르지 않는다(Rust는 모름)', info: info('https://github.com/team/demo'), env: { B_STUDIO_AUTH: 'bogus' }, rustUnknown: true },
-  { name: 'https gitlab.com 토큰', info: info('https://gitlab.com/group/sub/demo.git'), env: { ...PROXY, B_STUDIO_GITLAB_TOKEN: 'glpat' } },
+  { name: 'https github 공백뿐인 토큰·개인 PC는 gh를 부른다', info: info('https://github.com/team/demo'), env: { ...NONE, JANGSEUNG_GITHUB_TOKEN: '  ' }, rustUnknown: true },
+  { name: 'https github 인증 설정이 틀리면 Node는 gh를 부르지 않는다(Rust는 모름)', info: info('https://github.com/team/demo'), env: { JANGSEUNG_AUTH: 'bogus' }, rustUnknown: true },
+  { name: 'https gitlab.com 토큰', info: info('https://gitlab.com/group/sub/demo.git'), env: { ...PROXY, JANGSEUNG_GITLAB_TOKEN: 'glpat' } },
   { name: 'https gitlab.com 토큰 없음', info: info('https://gitlab.com/group/demo.git'), env: NONE },
-  { name: 'gitea는 호스트 종류 설정으로', info: info('https://git.corp.example/team/demo.git'), env: { ...NONE, B_STUDIO_GIT_PROVIDER: 'gitea', B_STUDIO_GITEA_TOKEN: 'gt' } },
-  { name: 'gitea 토큰 없음은 gh를 부르지 않는다', info: info('https://git.corp.example/team/demo.git'), env: { ...NONE, B_STUDIO_GIT_PROVIDER: 'gitea' } },
-  { name: '호스트 종류를 github로(사내 호스트) 토큰 없음·서버 방식', info: info('https://git.corp.example/team/demo.git'), env: { ...PROXY, B_STUDIO_GIT_PROVIDER: 'github' } },
-  { name: '호스트 종류 값의 대소문자·공백은 맞지 않는다', info: info('https://git.corp.example/team/demo.git'), env: { ...NONE, B_STUDIO_GIT_PROVIDER: ' GitHub ' } },
+  { name: 'gitea는 호스트 종류 설정으로', info: info('https://git.corp.example/team/demo.git'), env: { ...NONE, JANGSEUNG_GIT_PROVIDER: 'gitea', JANGSEUNG_GITEA_TOKEN: 'gt' } },
+  { name: 'gitea 토큰 없음은 gh를 부르지 않는다', info: info('https://git.corp.example/team/demo.git'), env: { ...NONE, JANGSEUNG_GIT_PROVIDER: 'gitea' } },
+  { name: '호스트 종류를 github로(사내 호스트) 토큰 없음·서버 방식', info: info('https://git.corp.example/team/demo.git'), env: { ...PROXY, JANGSEUNG_GIT_PROVIDER: 'github' } },
+  { name: '호스트 종류 값의 대소문자·공백은 맞지 않는다', info: info('https://git.corp.example/team/demo.git'), env: { ...NONE, JANGSEUNG_GIT_PROVIDER: ' GitHub ' } },
   { name: '사내 호스트(종류를 모름)', info: info('https://git.corp.example/team/demo.git'), env: NONE },
-  { name: 'ssh:// 주소', info: info('ssh://git@github.com/team/demo.git'), env: { ...PROXY, B_STUDIO_GITHUB_TOKEN: 't' } },
-  { name: 'ssh:// 주소와 포트', info: info('ssh://git@git.corp.example:2222/team/demo.git'), env: { ...NONE, B_STUDIO_GIT_PROVIDER: 'gitea' } },
-  { name: 'scp 꼴 github', info: info('git@github.com:team/demo.git'), env: { ...PROXY, B_STUDIO_GITHUB_TOKEN: 't' } },
+  { name: 'ssh:// 주소', info: info('ssh://git@github.com/team/demo.git'), env: { ...PROXY, JANGSEUNG_GITHUB_TOKEN: 't' } },
+  { name: 'ssh:// 주소와 포트', info: info('ssh://git@git.corp.example:2222/team/demo.git'), env: { ...NONE, JANGSEUNG_GIT_PROVIDER: 'gitea' } },
+  { name: 'scp 꼴 github', info: info('git@github.com:team/demo.git'), env: { ...PROXY, JANGSEUNG_GITHUB_TOKEN: 't' } },
   { name: 'scp 꼴 gitlab', info: info('git@gitlab.com:team/demo.git'), env: NONE },
   { name: 'scp 꼴 사용자 없음', info: info('github.com:team/demo'), env: PROXY },
   { name: '자격 증명이 든 https 주소', info: info('https://user:secret@github.com/team/demo.git'), env: PROXY },
@@ -353,7 +353,7 @@ const repoCases: RepoCase[] = [
   { name: '윈도우 경로', info: info('C:\\repo\\demo'), env: NONE },
   { name: '기준·PR 정보가 모두 있다', info: info('https://github.com/team/demo.git', { subdir: 'apps/web', pushedSha: 'a'.repeat(40), pullRequestUrl: 'https://github.com/team/demo/pull/7', pullRequestBase: 'develop', remoteSha: 'b'.repeat(40) }), dirty: 3, env: PROXY },
   { name: 'PR 대상이 기준과 다른 브랜치 이름(슬래시·특수문자)', info: info('https://gitlab.com/team/demo.git', { base: 'release/1.0 beta', branch: 'b-studio/데모&x=1', pullRequestBase: 'main#1' }), env: NONE },
-  { name: 'gitea 작성 주소', info: info('https://git.corp.example/team/demo.git', { base: 'dev', branch: 'feat/a b' }), env: { ...NONE, B_STUDIO_GIT_PROVIDER: 'gitea' } },
+  { name: 'gitea 작성 주소', info: info('https://git.corp.example/team/demo.git', { base: 'dev', branch: 'feat/a b' }), env: { ...NONE, JANGSEUNG_GIT_PROVIDER: 'gitea' } },
 ];
 const repoResults: unknown[] = [];
 for (const testCase of repoCases) {
@@ -384,9 +384,9 @@ interface GitFixture {
 const baseEntries: Entry[] = [{ path: 'README.md', content: '# demo\n' }, { path: 'src/main.ts', content: 'export const a = 1;\n' }];
 const gitFixtures: GitFixture[] = [
   { name: 'origin-https-github', entries: baseEntries, git: { commit: true, origin: 'https://github.com/team/demo.git' }, env: PROXY },
-  { name: 'origin-https-github-token', entries: baseEntries, git: { commit: true, origin: 'https://github.com/team/demo.git' }, env: { ...PROXY, B_STUDIO_GITHUB_TOKEN: 'tok' } },
+  { name: 'origin-https-github-token', entries: baseEntries, git: { commit: true, origin: 'https://github.com/team/demo.git' }, env: { ...PROXY, JANGSEUNG_GITHUB_TOKEN: 'tok' } },
   { name: 'origin-scp-gitlab', entries: baseEntries, git: { commit: true, origin: 'git@gitlab.com:team/demo.git', branch: 'trunk' }, env: NONE },
-  { name: 'origin-ssh-gitea', entries: baseEntries, git: { commit: true, origin: 'ssh://git@git.corp.example:2222/team/demo.git' }, env: { ...NONE, B_STUDIO_GIT_PROVIDER: 'gitea', B_STUDIO_GITEA_TOKEN: 'g' } },
+  { name: 'origin-ssh-gitea', entries: baseEntries, git: { commit: true, origin: 'ssh://git@git.corp.example:2222/team/demo.git' }, env: { ...NONE, JANGSEUNG_GIT_PROVIDER: 'gitea', JANGSEUNG_GITEA_TOKEN: 'g' } },
   { name: 'origin-local-path', entries: baseEntries, git: { commit: true, origin: '/srv/git/demo.git' }, env: NONE },
   { name: 'no-origin', entries: baseEntries, git: { commit: true }, env: NONE },
   { name: 'dirty-source', entries: baseEntries, git: { commit: true, origin: 'https://github.com/team/demo.git' }, dirty: [{ path: 'README.md', content: '# edited\n' }, { path: 'new.txt', content: 'u\n' }], env: PROXY },
@@ -505,11 +505,11 @@ const CHECKPOINT = { sha: 'c'.repeat(40), shortSha: 'cccccccc', message: '세션
 const REPOSITORY = { remote: 'github.com/team/demo', kind: 'github', base: 'main', branch: 'b-studio/demo-abc12345', sourceDirtyFiles: 0, compareUrl: 'https://github.com/team/demo/compare/main...b-studio/demo-abc12345?expand=1', canCreatePullRequest: false };
 const snapshotCases: SnapshotCase[] = [
   { name: '개인 PC 기본', env: NONE, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['cache'] },
-  { name: '실험 기능을 켠 개인 PC', env: { ...NONE, B_STUDIO_EXPERIMENTAL: '1' }, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['cache'] },
-  { name: '컨테이너 방식 터미널(실험 기능 없음: 닫힘)', env: { ...NONE, B_STUDIO_TERMINAL: 'container' }, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['cache'] },
-  { name: '컨테이너 방식 터미널(실험 기능 켬)', env: { ...NONE, B_STUDIO_TERMINAL: 'container', B_STUDIO_EXPERIMENTAL: '1' }, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['cache'] },
+  { name: '실험 기능을 켠 개인 PC', env: { ...NONE, JANGSEUNG_EXPERIMENTAL: '1' }, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['cache'] },
+  { name: '컨테이너 방식 터미널(실험 기능 없음: 닫힘)', env: { ...NONE, JANGSEUNG_TERMINAL: 'container' }, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['cache'] },
+  { name: '컨테이너 방식 터미널(실험 기능 켬)', env: { ...NONE, JANGSEUNG_TERMINAL: 'container', JANGSEUNG_EXPERIMENTAL: '1' }, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['cache'] },
   { name: '인증 서버 방식: 터미널 닫힘', env: PROXY, mode: 'claude-code', backend: 'claude-code', owner: 'alice', off: ['cache'] },
-  { name: '인증 서버 방식: 컨테이너 터미널 열림', env: { ...PROXY, B_STUDIO_SERVER_TERMINAL: '1', B_STUDIO_TERMINAL: 'container', B_STUDIO_EXPERIMENTAL: '1' }, mode: 'claude-code', backend: 'claude-code', owner: 'alice', off: ['cache'] },
+  { name: '인증 서버 방식: 컨테이너 터미널 열림', env: { ...PROXY, JANGSEUNG_SERVER_TERMINAL: '1', JANGSEUNG_TERMINAL: 'container', JANGSEUNG_EXPERIMENTAL: '1' }, mode: 'claude-code', backend: 'claude-code', owner: 'alice', off: ['cache'] },
   { name: '서버 모드와 백엔드가 다르다', env: NONE, mode: 'api', backend: 'claude-code', owner: 'local', off: [] },
   { name: '모델·노력·토큰 한도', env: NONE, mode: 'claude-code', backend: 'claude-code', model: { modelId: 'opus', effort: 'high' }, tokenLimit: 200000, owner: 'local', off: [] },
   { name: '꺼 둔 관리형 서비스는 off', env: NONE, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['api', 'cache'] },

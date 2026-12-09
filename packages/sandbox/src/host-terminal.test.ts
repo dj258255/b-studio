@@ -97,7 +97,7 @@ async function treeOf(dir: string, prefix = ''): Promise<Array<[string, string]>
 async function writeShellGateway(dir: string): Promise<void> {
   await mkdir(path.join(dir, 'bin'), { recursive: true });
   // 둘째 줄: CLI까지 첫 요청 환경 변수(#836)와 셸 변수가 내려왔는지
-  await writeFile(path.join(dir, 'bin', 'claude'), '#!/bin/sh\nprintf \'%s\\n\' "WRAPPED $*" "CHILD-ENV ${B_STUDIO_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}" "MODEL-ENV ${B_STUDIO_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"\n');
+  await writeFile(path.join(dir, 'bin', 'claude'), '#!/bin/sh\nprintf \'%s\\n\' "WRAPPED $*" "CHILD-ENV ${JANGSEUNG_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}" "MODEL-ENV ${JANGSEUNG_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"\n');
   await chmod(path.join(dir, 'bin', 'claude'), 0o700);
   await mkdir(path.join(dir, 'shell', 'zsh'), { recursive: true });
   for (const [name, content] of Object.entries(hostZshFiles(dir))) await writeFile(path.join(dir, 'shell', 'zsh', name), content);
@@ -108,7 +108,7 @@ async function writeShellGateway(dir: string): Promise<void> {
 async function writeFakeClaude(home: string): Promise<string> {
   const bin = path.join(home, 'fakebin');
   await mkdir(bin, { recursive: true });
-  await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nprintf \'%s\\n\' "UNWRAPPED $*" "CHILD-ENV ${B_STUDIO_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}" "MODEL-ENV ${B_STUDIO_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"\n');
+  await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nprintf \'%s\\n\' "UNWRAPPED $*" "CHILD-ENV ${JANGSEUNG_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}" "MODEL-ENV ${JANGSEUNG_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"\n');
   await chmod(path.join(bin, 'claude'), 0o755);
   return bin;
 }
@@ -128,9 +128,9 @@ describe('hostTerminalEnv', () => {
       NODE_ENV: 'development',
       npm_config_user_agent: 'pnpm',
       GH_TOKEN: 'secret',
-      B_STUDIO_SECRET: 'secret',
+      JANGSEUNG_SECRET: 'secret',
     });
-    for (const key of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_MESSAGING_TOKEN', 'NODE_ENV', 'npm_config_user_agent', 'GH_TOKEN', 'B_STUDIO_SECRET']) {
+    for (const key of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_MESSAGING_TOKEN', 'NODE_ENV', 'npm_config_user_agent', 'GH_TOKEN', 'JANGSEUNG_SECRET']) {
       expect(env[key], key).toBeUndefined();
     }
     expect(env.HOME).toBe('/home/kim');
@@ -149,16 +149,23 @@ describe('hostTerminalEnv', () => {
     expect(hostTerminalEnv(undefined, { PATH: '/repo/node_modules/.bin' }).PATH).toBe(['/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(path.delimiter));
   });
 
-  it('B_STUDIO_TERMINAL_ENV에 적은 이름만 더 넘기고, 틀린 이름은 던진다', () => {
-    const env = hostTerminalEnv(undefined, { B_STUDIO_TERMINAL_ENV: 'HTTPS_PROXY, AWS_PROFILE', HTTPS_PROXY: 'http://p', AWS_PROFILE: 'dev', OTHER: 'x' });
+  it('JANGSEUNG_TERMINAL_ENV에 적은 이름만 더 넘기고, 틀린 이름은 던진다', () => {
+    const env = hostTerminalEnv(undefined, { JANGSEUNG_TERMINAL_ENV: 'HTTPS_PROXY, AWS_PROFILE', HTTPS_PROXY: 'http://p', AWS_PROFILE: 'dev', OTHER: 'x' });
     expect(env.HTTPS_PROXY).toBe('http://p');
     expect(env.AWS_PROFILE).toBe('dev');
     expect(env.OTHER).toBeUndefined();
     // 값이 없는 이름은 조용히 건너뛴다
-    expect(hostTerminalEnv(undefined, { B_STUDIO_TERMINAL_ENV: 'MISSING' }).MISSING).toBeUndefined();
-    expect(() => hostTerminalEnv(undefined, { B_STUDIO_TERMINAL_ENV: 'A-B' })).toThrow(SandboxError);
-    expect(() => hostTerminalEnv(undefined, { B_STUDIO_TERMINAL_ENV: 'B_STUDIO_TOKEN' })).toThrow(SandboxError);
-    expect(() => hostTerminalEnv(undefined, { B_STUDIO_TERMINAL_ENV: 'BAD NAME' })).toThrow(SandboxError);
+    expect(hostTerminalEnv(undefined, { JANGSEUNG_TERMINAL_ENV: 'MISSING' }).MISSING).toBeUndefined();
+    expect(() => hostTerminalEnv(undefined, { JANGSEUNG_TERMINAL_ENV: 'A-B' })).toThrow(SandboxError);
+    expect(() => hostTerminalEnv(undefined, { JANGSEUNG_TERMINAL_ENV: 'JANGSEUNG_TOKEN' })).toThrow(SandboxError);
+    // 막는 검사(이름 바꾸기 6단계): 새 접두사와 옛 접두사 모두 거절하고, 옛 이름의 설정(B_STUDIO_TERMINAL_ENV)도 읽는다
+    expect(() => hostTerminalEnv(undefined, { JANGSEUNG_TERMINAL_ENV: 'B_STUDIO_TOKEN', B_STUDIO_TOKEN: 'secret' })).toThrow(SandboxError);
+    expect(() => hostTerminalEnv(undefined, { B_STUDIO_TERMINAL_ENV: 'JANGSEUNG_TOKEN', JANGSEUNG_TOKEN: 'secret' })).toThrow(SandboxError);
+    expect(() => hostTerminalEnv(undefined, { B_STUDIO_TERMINAL_ENV: 'B_STUDIO_TOKEN', B_STUDIO_TOKEN: 'secret' })).toThrow(SandboxError);
+    expect(hostTerminalEnv(undefined, { B_STUDIO_TERMINAL_ENV: 'HTTPS_PROXY', HTTPS_PROXY: 'http://p' }).HTTPS_PROXY).toBe('http://p');
+    const noLeak = hostTerminalEnv(undefined, { JANGSEUNG_AUTH_SECRET: 'a', B_STUDIO_AUTH_SECRET: 'b', JANGSEUNG_TERMINAL_ENV: 'HTTPS_PROXY', B_STUDIO_TERMINAL_ENV: 'X', HTTPS_PROXY: 'p' });
+    expect(Object.keys(noLeak).filter((key) => key.startsWith('JANGSEUNG_') || key.startsWith('B_STUDIO_'))).toEqual([]);
+    expect(() => hostTerminalEnv(undefined, { JANGSEUNG_TERMINAL_ENV: 'BAD NAME' })).toThrow(SandboxError);
   });
 });
 
@@ -404,8 +411,13 @@ describe('removeHostGatewayConfig', () => {
 });
 
 describe('findHostCli', () => {
-  it('B_STUDIO_CLAUDE_BIN의 절대 경로를 그대로 쓴다', async () => {
-    const found = await findHostCli({ B_STUDIO_CLAUDE_BIN: '/opt/tools/claude', PATH: '/nonexistent' });
+  it('옛 이름 B_STUDIO_CLAUDE_BIN도 읽고, 둘 다 있으면 새 이름이 이긴다', async () => {
+    expect((await findHostCli({ B_STUDIO_CLAUDE_BIN: '/opt/old/claude', PATH: '/nonexistent' })).cliPath).toBe('/opt/old/claude');
+    expect((await findHostCli({ JANGSEUNG_CLAUDE_BIN: '/opt/new/claude', B_STUDIO_CLAUDE_BIN: '/opt/old/claude', PATH: '/nonexistent' })).cliPath).toBe('/opt/new/claude');
+  });
+
+  it('JANGSEUNG_CLAUDE_BIN의 절대 경로를 그대로 쓴다', async () => {
+    const found = await findHostCli({ JANGSEUNG_CLAUDE_BIN: '/opt/tools/claude', PATH: '/nonexistent' });
     expect(found.cliPath).toBe('/opt/tools/claude');
     expect(found.nodePath).toBe(process.execPath);
   });
@@ -415,7 +427,7 @@ describe('findHostCli', () => {
     const claude = path.join(binDir, 'claude');
     await writeFile(claude, '#!/bin/sh\n');
     await chmod(claude, 0o755);
-    expect((await findHostCli({ B_STUDIO_CLAUDE_BIN: 'relative/claude', PATH: binDir })).cliPath).toBe(claude);
+    expect((await findHostCli({ JANGSEUNG_CLAUDE_BIN: 'relative/claude', PATH: binDir })).cliPath).toBe(claude);
   });
 
   it('PATH에도 없으면 던진다', async () => {
@@ -446,6 +458,7 @@ describe('openHostTerminal', () => {
     // 시작 파일이 쓸 추가 환경(ZDOTDIR)이 hostTerminalEnv 결과 위에 얹힌다
     expect(spawns[0]!.options.env.ZDOTDIR).toBe(path.join('/gateway', 'shell', 'zsh'));
     expect(spawns[0]!.options.env.BSTUDIO_USER_ZDOTDIR).toBe('/home/kim');
+    expect(Object.keys(spawns[0]!.options.env).some((key) => key.startsWith('JANGSEUNG_'))).toBe(false);
     expect(Object.keys(spawns[0]!.options.env).some((key) => key.startsWith('B_STUDIO_'))).toBe(false);
     expect(terminal.id).toBe('main');
 
@@ -827,8 +840,8 @@ describe('관문 폴더 안의 링크를 따라가지 않는다', () => {
 describe('Codex 터미널(#825)', () => {
   const codex = { kind: 'codex' as const, cliPath: '/opt/bin/codex', nodePath: '/usr/local/bin/node' };
 
-  it('findHostCli는 B_STUDIO_CODEX_BIN을 쓰고, 없으면 PATH에서 codex를 찾는다', async () => {
-    expect(await findHostCli({ B_STUDIO_CODEX_BIN: '/opt/tools/codex' }, 'codex')).toEqual({ kind: 'codex', cliPath: '/opt/tools/codex', nodePath: process.execPath });
+  it('findHostCli는 JANGSEUNG_CODEX_BIN을 쓰고, 없으면 PATH에서 codex를 찾는다', async () => {
+    expect(await findHostCli({ JANGSEUNG_CODEX_BIN: '/opt/tools/codex' }, 'codex')).toEqual({ kind: 'codex', cliPath: '/opt/tools/codex', nodePath: process.execPath });
     const binDir = await tempDir('b-studio-codex-bin-');
     await writeFile(path.join(binDir, 'codex'), '#!/bin/sh\n');
     await chmod(path.join(binDir, 'codex'), 0o755);
@@ -840,7 +853,7 @@ describe('Codex 터미널(#825)', () => {
     const args = codexGatewayArgs(address, '/root/gw', '/usr/local/bin/node');
     expect(args.filter((_, index) => index % 2 === 0).every((flag) => flag === '-c')).toBe(true);
     const values = args.filter((_, index) => index % 2 === 1);
-    const command = (event: string) => JSON.stringify(`'/usr/bin/env' -i B_STUDIO_GATEWAY_DIR="$B_STUDIO_GATEWAY_DIR" '/usr/local/bin/node' '/root/gw/${CODEX_HOOK_SCRIPT_NAME}' ${event}`);
+    const command = (event: string) => JSON.stringify(`'/usr/bin/env' -i JANGSEUNG_GATEWAY_DIR="$JANGSEUNG_GATEWAY_DIR" '/usr/local/bin/node' '/root/gw/${CODEX_HOOK_SCRIPT_NAME}' ${event}`);
     expect(values).toEqual([
       'features.hooks=true',
       `hooks.SessionStart=[{hooks=[{type="command",command=${command('session-start')},timeout=15}]}]`,
@@ -850,7 +863,7 @@ describe('Codex 터미널(#825)', () => {
       // Codex는 SessionEnd를 3초까지만 기다린다
       `hooks.SessionEnd=[{hooks=[{type="command",command=${command('session-end')},timeout=3}]}]`,
       `hooks.PermissionRequest=[{hooks=[{type="command",command=${command('notification')},timeout=15}]}]`,
-      'mcp_servers.b-studio={url="http://127.0.0.1:41235/mcp",bearer_token_env_var="B_STUDIO_MCP_TOKEN"}',
+      'mcp_servers.b-studio={url="http://127.0.0.1:41235/mcp",bearer_token_env_var="JANGSEUNG_MCP_TOKEN"}',
       'otel.exporter={otlp-http={endpoint="http://127.0.0.1:41234/v1/logs",protocol="json"}}',
       'otel.log_user_prompt=false',
       'check_for_update_on_startup=false',
@@ -872,8 +885,8 @@ describe('Codex 터미널(#825)', () => {
 
     const env = await readFile(path.join(one, 'codex.env'), 'utf8');
     expect(await modeOf(path.join(one, 'codex.env'))).toBe(0o600);
-    expect(env).toContain(`export B_STUDIO_GATEWAY_DIR=${shellQuote(one)}`);
-    expect(env).toContain("export B_STUDIO_MCP_TOKEN='mcp-token'");
+    expect(env).toContain(`export JANGSEUNG_GATEWAY_DIR=${shellQuote(one)}`);
+    expect(env).toContain("export JANGSEUNG_MCP_TOKEN='mcp-token'");
     expect(env).toContain("export OTEL_EXPORTER_OTLP_LOGS_HEADERS='Authorization=Bearer%20hook-token'");
     expect(JSON.parse(await readFile(path.join(one, GATEWAY_FILE_NAME), 'utf8'))).toEqual({ url: address.hookUrl, token: address.hookToken });
 
@@ -910,7 +923,7 @@ describe('Codex 터미널(#825)', () => {
     expect(await exists(path.join(path.dirname(dir), CODEX_HOOK_SCRIPT_NAME))).toBe(true);
   });
 
-  it('공용 훅 스크립트는 B_STUDIO_GATEWAY_DIR의 주소로 보내고, 관문 루트 밖의 폴더면 보내지 않고 막는다', async () => {
+  it('공용 훅 스크립트는 JANGSEUNG_GATEWAY_DIR의 주소로 보내고, 관문 루트 밖의 폴더면 보내지 않고 막는다', async () => {
     const root = await tempDir('b-studio-codex-hook-');
     await writeFile(path.join(root, CODEX_HOOK_SCRIPT_NAME), CODEX_HOOK_SCRIPT);
     const received: string[] = [];
@@ -932,7 +945,7 @@ describe('Codex 터미널(#825)', () => {
     // 같은 프로세스의 서버가 답해야 하므로 동기 실행(execFileSync)을 쓰지 않는다
     const run = (dir: string, event: string) =>
       new Promise<string>((resolve, reject) => {
-        const child = execFile(process.execPath, [path.join(root, CODEX_HOOK_SCRIPT_NAME), event], { env: { B_STUDIO_GATEWAY_DIR: dir }, encoding: 'utf8', timeout: 20_000 }, (error, stdout) =>
+        const child = execFile(process.execPath, [path.join(root, CODEX_HOOK_SCRIPT_NAME), event], { env: { JANGSEUNG_GATEWAY_DIR: dir }, encoding: 'utf8', timeout: 20_000 }, (error, stdout) =>
           error ? reject(error) : resolve(stdout),
         );
         child.stdin?.end('{"tool_name":"apply_patch"}');
@@ -1047,7 +1060,7 @@ describe('첫 요청을 CLI 실행 인자로(#836)', () => {
   const count = (text: string, word: string): number => text.split('\n').filter((line) => line.startsWith(word)).length;
 
   it('firstPromptArg: 옵션이나 하위 명령으로 읽힐 수 있는 글(-로 시작, 빈칸 없음)에는 앞말을 붙이고, 빈 글·NUL은 던진다', () => {
-    expect(FIRST_PROMPT_ENV).toBe('B_STUDIO_FIRST_PROMPT');
+    expect(FIRST_PROMPT_ENV).toBe('JANGSEUNG_FIRST_PROMPT');
     expect(firstPromptArg(prompt)).toBe(prompt);
     expect(firstPromptArg('[읽기만] 구조를 설명해 줘')).toBe('[읽기만] 구조를 설명해 줘');
     expect(firstPromptArg('--dangerously-skip-permissions 고쳐')).toBe('요청: --dangerously-skip-permissions 고쳐');
@@ -1073,10 +1086,10 @@ describe('첫 요청을 CLI 실행 인자로(#836)', () => {
   it('bash: 시작 파일보다 먼저 환경에서 지우고, 첫 실행에서만 CLI의 인자로 한 번 쓴다. 사용자 파일과 CLI에 변수가 남지 않는다', async () => {
     const dir = await tempDir('b-studio-first-bash-');
     const home = await tempDir('b-studio-first-bash-home-');
-    await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${B_STUDIO_FIRST_PROMPT-none}"\n');
+    await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${JANGSEUNG_FIRST_PROMPT-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${B_STUDIO_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}"'], {
-      env: { ...process.env, HOME: home, B_STUDIO_FIRST_PROMPT: prompt },
+    const out = execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}"'], {
+      env: { ...process.env, HOME: home, JANGSEUNG_FIRST_PROMPT: prompt },
       encoding: 'utf8',
     });
     expect(out).toContain(`WRAPPED ${prompt}`);
@@ -1090,10 +1103,10 @@ describe('첫 요청을 CLI 실행 인자로(#836)', () => {
   it.skipIf(!existsSync('/bin/zsh'))('zsh: .zshenv에서 사용자 파일보다 먼저 환경에서 지우고, .zlogin의 첫 실행에서만 인자로 쓴다', async () => {
     const dir = await tempDir('b-studio-first-zsh-');
     const home = await tempDir('b-studio-first-zsh-home-');
-    await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${B_STUDIO_FIRST_PROMPT-none}"\n');
+    await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${JANGSEUNG_FIRST_PROMPT-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${B_STUDIO_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}"'], {
-      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, B_STUDIO_FIRST_PROMPT: prompt },
+    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_FIRST_PROMPT-none} ${BSTUDIO_FIRST_PROMPT_VALUE-none}"'], {
+      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, JANGSEUNG_FIRST_PROMPT: prompt },
       encoding: 'utf8',
     });
     expect(out).toContain('PROFILE-SEES none');
@@ -1109,7 +1122,7 @@ describe('첫 요청을 CLI 실행 인자로(#836)', () => {
     const fakeBin = await writeFakeClaude(home);
     await writeShellGateway(dir);
     const run = (command: string, value?: string): string =>
-      execFileSync('/bin/sh', ['-c', command], { env: { PATH: `${fakeBin}:/usr/bin:/bin`, HOME: home, SHELL: '/usr/bin/true', ...(value !== undefined ? { B_STUDIO_FIRST_PROMPT: value } : {}) }, encoding: 'utf8' });
+      execFileSync('/bin/sh', ['-c', command], { env: { PATH: `${fakeBin}:/usr/bin:/bin`, HOME: home, SHELL: '/usr/bin/true', ...(value !== undefined ? { JANGSEUNG_FIRST_PROMPT: value } : {}) }, encoding: 'utf8' });
 
     const plain = run(hostTerminalCommand('claude'), prompt);
     expect(plain).toContain(`UNWRAPPED ${prompt}`);
@@ -1150,7 +1163,7 @@ describe('라우팅이 고른 모델을 CLI에 넘긴다(#988)', () => {
   const id = '6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b';
 
   it('cliModelArg: 모델 id는 영문·숫자로 시작하고 . _ : / [ ] - 만 받는다. 옵션처럼 보이거나 빈칸·셸 글자가 있으면 던진다', () => {
-    expect(CLI_MODEL_ENV).toBe('B_STUDIO_CLI_MODEL');
+    expect(CLI_MODEL_ENV).toBe('JANGSEUNG_CLI_MODEL');
     for (const ok of ['sonnet', 'opus', 'claude-sonnet-5[1m]', 'gpt-5.5', 'openai/gpt-5.5', 'model:tag_1']) expect(cliModelArg(ok)).toBe(ok);
     for (const bad of ['', ' ', '--dangerously-skip-permissions', '-x', 'a b', 'a;rm -rf ~', '$(id)', '`id`', 'a\nb', 'x'.repeat(129)]) {
       expect(() => cliModelArg(bad), bad).toThrow(SandboxError);
@@ -1175,30 +1188,30 @@ describe('라우팅이 고른 모델을 CLI에 넘긴다(#988)', () => {
   it('bash: 첫 실행에만 --model=<id>를 붙인다(첫 요청·이어 붙이기·인자 없음). 사용자 파일과 CLI에 변수가 남지 않는다', async () => {
     const dir = await tempDir('b-studio-model-bash-');
     const home = await tempDir('b-studio-model-bash-home-');
-    await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${B_STUDIO_CLI_MODEL-none}"\n');
+    await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${JANGSEUNG_CLI_MODEL-none}"\n');
     await writeShellGateway(dir);
     const run = (extra: Record<string, string>): string =>
-      execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${B_STUDIO_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"'], {
-        env: { ...process.env, HOME: home, B_STUDIO_CLI_MODEL: 'claude-sonnet-5[1m]', ...extra },
+      execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"'], {
+        env: { ...process.env, HOME: home, JANGSEUNG_CLI_MODEL: 'claude-sonnet-5[1m]', ...extra },
         encoding: 'utf8',
       });
-    const withPrompt = run({ B_STUDIO_FIRST_PROMPT: prompt });
+    const withPrompt = run({ JANGSEUNG_FIRST_PROMPT: prompt });
     expect(withPrompt).toContain(`WRAPPED --model=claude-sonnet-5[1m] ${prompt}`);
     expect(withPrompt).toMatch(/^WRAPPED again$/m);
     expect(withPrompt).toContain('PROFILE-SEES none');
     expect(withPrompt.split('\n').filter((line) => line === 'MODEL-ENV none none')).toHaveLength(2);
     expect(withPrompt).toContain('AFTER none none');
-    expect(run({ B_STUDIO_RESUME_ID: id })).toContain(`WRAPPED --model=claude-sonnet-5[1m] --resume ${id}`);
+    expect(run({ JANGSEUNG_RESUME_ID: id })).toContain(`WRAPPED --model=claude-sonnet-5[1m] --resume ${id}`);
     expect(run({})).toMatch(/^WRAPPED --model=claude-sonnet-5\[1m\]$/m);
   });
 
   it.skipIf(!existsSync('/bin/zsh'))('zsh: .zshenv에서 먼저 환경에서 지우고, .zlogin의 첫 실행에만 --model=<id>를 붙인다', async () => {
     const dir = await tempDir('b-studio-model-zsh-');
     const home = await tempDir('b-studio-model-zsh-home-');
-    await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${B_STUDIO_CLI_MODEL-none}"\n');
+    await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${JANGSEUNG_CLI_MODEL-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${B_STUDIO_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"'], {
-      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, B_STUDIO_CLI_MODEL: 'claude-sonnet-5[1m]', B_STUDIO_FIRST_PROMPT: prompt },
+    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_CLI_MODEL-none} ${BSTUDIO_CLI_MODEL_VALUE-none}"'], {
+      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, JANGSEUNG_CLI_MODEL: 'claude-sonnet-5[1m]', JANGSEUNG_FIRST_PROMPT: prompt },
       encoding: 'utf8',
     });
     expect(out).toContain('PROFILE-SEES none');
@@ -1215,9 +1228,9 @@ describe('라우팅이 고른 모델을 CLI에 넘긴다(#988)', () => {
     await writeShellGateway(dir);
     const run = (command: string, extra: Record<string, string>): string =>
       execFileSync('/bin/sh', ['-c', command], { env: { PATH: `${fakeBin}:/usr/bin:/bin`, HOME: home, SHELL: '/usr/bin/true', ...extra }, encoding: 'utf8' });
-    expect(run(hostTerminalCommand('claude'), { B_STUDIO_CLI_MODEL: 'opus', B_STUDIO_FIRST_PROMPT: prompt })).toContain(`UNWRAPPED --model=opus ${prompt}`);
-    expect(run(hostTerminalCommand('claude'), { B_STUDIO_FIRST_PROMPT: prompt })).toMatch(new RegExp(`^UNWRAPPED ${prompt}$`, 'm'));
-    expect(run(hostTerminalCommand('claude'), { B_STUDIO_CLI_MODEL: 'opus' })).toContain('MODEL-ENV none none');
+    expect(run(hostTerminalCommand('claude'), { JANGSEUNG_CLI_MODEL: 'opus', JANGSEUNG_FIRST_PROMPT: prompt })).toContain(`UNWRAPPED --model=opus ${prompt}`);
+    expect(run(hostTerminalCommand('claude'), { JANGSEUNG_FIRST_PROMPT: prompt })).toMatch(new RegExp(`^UNWRAPPED ${prompt}$`, 'm'));
+    expect(run(hostTerminalCommand('claude'), { JANGSEUNG_CLI_MODEL: 'opus' })).toContain('MODEL-ENV none none');
   });
 });
 
@@ -1226,7 +1239,7 @@ describe('스튜디오를 다시 띄운 뒤 지난 CLI 대화를 이어 붙인�
   const count = (text: string, word: string): number => text.split('\n').filter((line) => line.startsWith(word)).length;
 
   it('resumeConversationArg: 대화 id는 영문·숫자·밑줄·붙임표만 받고, 옵션처럼 보이거나 빈칸·셸 글자가 있으면 던진다', () => {
-    expect(RESUME_CONVERSATION_ENV).toBe('B_STUDIO_RESUME_ID');
+    expect(RESUME_CONVERSATION_ENV).toBe('JANGSEUNG_RESUME_ID');
     expect(resumeConversationArg(id)).toBe(id);
     expect(resumeConversationArg('019a2b3c_abc')).toBe('019a2b3c_abc');
     for (const bad of ['', '--dangerously-skip-permissions', '-x', 'a b', 'a;rm -rf ~', '$(id)', 'a\nb', 'x'.repeat(129)]) {
@@ -1255,10 +1268,10 @@ describe('스튜디오를 다시 띄운 뒤 지난 CLI 대화를 이어 붙인�
   it('bash: 첫 실행만 claude --resume <id>로 띄우고, 사용자 파일과 CLI에 변수가 남지 않는다', async () => {
     const dir = await tempDir('b-studio-resume-bash-');
     const home = await tempDir('b-studio-resume-bash-home-');
-    await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${B_STUDIO_RESUME_ID-none}"\n');
+    await writeFile(path.join(home, '.bash_profile'), 'echo "PROFILE-SEES ${JANGSEUNG_RESUME_ID-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${B_STUDIO_RESUME_ID-none} ${BSTUDIO_RESUME_ID_VALUE-none}"'], {
-      env: { ...process.env, HOME: home, B_STUDIO_RESUME_ID: id },
+    const out = execFileSync('bash', ['--rcfile', path.join(dir, 'shell', 'bashrc'), '-i', '-c', 'claude again; echo "AFTER ${JANGSEUNG_RESUME_ID-none} ${BSTUDIO_RESUME_ID_VALUE-none}"'], {
+      env: { ...process.env, HOME: home, JANGSEUNG_RESUME_ID: id },
       encoding: 'utf8',
     });
     expect(out).toContain(`WRAPPED --resume ${id}`);
@@ -1271,10 +1284,10 @@ describe('스튜디오를 다시 띄운 뒤 지난 CLI 대화를 이어 붙인�
   it.skipIf(!existsSync('/bin/zsh'))('zsh: .zshenv에서 먼저 환경에서 지우고, .zlogin의 첫 실행만 --resume으로 띄운다', async () => {
     const dir = await tempDir('b-studio-resume-zsh-');
     const home = await tempDir('b-studio-resume-zsh-home-');
-    await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${B_STUDIO_RESUME_ID-none}"\n');
+    await writeFile(path.join(home, '.zshenv'), 'print -r -- "PROFILE-SEES ${JANGSEUNG_RESUME_ID-none}"\n');
     await writeShellGateway(dir);
-    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${B_STUDIO_RESUME_ID-none} ${BSTUDIO_RESUME_ID_VALUE-none}"'], {
-      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, B_STUDIO_RESUME_ID: id },
+    const out = execFileSync('/bin/zsh', ['-l', '-i', '-c', 'claude again; print -r -- "AFTER ${JANGSEUNG_RESUME_ID-none} ${BSTUDIO_RESUME_ID_VALUE-none}"'], {
+      env: { ...process.env, HOME: home, ZDOTDIR: path.join(dir, 'shell', 'zsh'), BSTUDIO_USER_ZDOTDIR: home, JANGSEUNG_RESUME_ID: id },
       encoding: 'utf8',
     });
     expect(out).toContain('PROFILE-SEES none');
@@ -1295,12 +1308,12 @@ describe('스튜디오를 다시 띄운 뒤 지난 CLI 대화를 이어 붙인�
     const run = (command: string, extra: Record<string, string>): string =>
       execFileSync('/bin/sh', ['-c', command], { env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, SHELL: '/usr/bin/true', ...extra }, encoding: 'utf8' });
 
-    expect(run(hostTerminalCommand('codex'), { B_STUDIO_RESUME_ID: id })).toContain(`CODEX resume ${id}`);
-    expect(run(hostTerminalCommand('claude'), { B_STUDIO_RESUME_ID: id })).toContain(`CLAUDE --resume ${id}`);
-    const both = run(hostTerminalCommand('claude'), { B_STUDIO_RESUME_ID: id, B_STUDIO_FIRST_PROMPT: '주문 목록 화면을 고쳐 줘' });
+    expect(run(hostTerminalCommand('codex'), { JANGSEUNG_RESUME_ID: id })).toContain(`CODEX resume ${id}`);
+    expect(run(hostTerminalCommand('claude'), { JANGSEUNG_RESUME_ID: id })).toContain(`CLAUDE --resume ${id}`);
+    const both = run(hostTerminalCommand('claude'), { JANGSEUNG_RESUME_ID: id, JANGSEUNG_FIRST_PROMPT: '주문 목록 화면을 고쳐 줘' });
     expect(both).toContain('CLAUDE 주문 목록 화면을 고쳐 줘');
     expect(both).not.toContain('--resume');
-    const failed = run(hostTerminalCommand('claude'), { B_STUDIO_RESUME_ID: id, FAIL_RESUME: '1' });
+    const failed = run(hostTerminalCommand('claude'), { JANGSEUNG_RESUME_ID: id, FAIL_RESUME: '1' });
     expect(count(failed, 'CLAUDE')).toBe(1);
     expect(failed).toContain('지난 대화를 이어 붙이지 못했습니다');
     // 이어 붙이지 않은 실행이 실패해도 그 안내는 내지 않는다
@@ -1462,7 +1475,7 @@ describe('Command Code 터미널(실험, ADR-233)', () => {
 
   it('감싸개는 관문 폴더를 환경 변수로 알리고 `--mod <관문 폴더의 mod>`를 맨 앞에 붙여 사용자의 인자를 그대로 뒤에 넘긴다. 모델·권한 인자는 붙이지 않는다', () => {
     const wrapper = hostCommandCodeWrapper(dir, cli);
-    expect(wrapper).toContain(`export B_STUDIO_GATEWAY_DIR=${shellQuote(dir)}`);
+    expect(wrapper).toContain(`export JANGSEUNG_GATEWAY_DIR=${shellQuote(dir)}`);
     expect(wrapper).toContain(`exec ${shellQuote(cli.cliPath)} --mod ${shellQuote(mod)} "$@"`);
     expect(wrapper).not.toMatch(/--model|-m |--yolo|--permission-mode|--dangerously|--skip|--trust/);
     // 토큰은 감싸개에 없다
@@ -1497,7 +1510,7 @@ describe('Command Code 터미널(실험, ADR-233)', () => {
     await expect(openHostTerminal({ id: 'main', size: { cols: 80, rows: 24 }, cwd: '/w', gatewayDir: dir, cli: 'claude', model: 'sonnet', spawnPty: () => pty })).resolves.toBeDefined();
   });
 
-  it('findHostCli: B_STUDIO_COMMANDCODE_BIN 또는 PATH에서 찾고, 링크는 풀어 진짜 파일 경로로 띄운다(감시가 패키지 자리로 CLI를 알아본다)', async () => {
+  it('findHostCli: JANGSEUNG_COMMANDCODE_BIN 또는 PATH에서 찾고, 링크는 풀어 진짜 파일 경로로 띄운다(감시가 패키지 자리로 CLI를 알아본다)', async () => {
     const root = await tempDir('b-studio-cc-bin-');
     const real = path.join(root, 'lib/node_modules/command-code/dist/index.mjs');
     await mkdir(path.dirname(real), { recursive: true });
@@ -1509,9 +1522,9 @@ describe('Command Code 터미널(실험, ADR-233)', () => {
     const viaPath = await findHostCli({ PATH: path.join(root, 'bin') }, 'commandcode');
     expect(viaPath.cliPath).toBe(await realpath(real));
     expect(viaPath.cliPath).toContain('/command-code/dist/');
-    expect((await findHostCli({ B_STUDIO_COMMANDCODE_BIN: link, PATH: '/nonexistent' }, 'commandcode')).cliPath).toBe(await realpath(real));
+    expect((await findHostCli({ JANGSEUNG_COMMANDCODE_BIN: link, PATH: '/nonexistent' }, 'commandcode')).cliPath).toBe(await realpath(real));
     // 링크가 아닌 경로는 그대로다
-    expect((await findHostCli({ B_STUDIO_COMMANDCODE_BIN: '/opt/tools/commandcode', PATH: '/nonexistent' }, 'commandcode')).cliPath).toBe('/opt/tools/commandcode');
+    expect((await findHostCli({ JANGSEUNG_COMMANDCODE_BIN: '/opt/tools/commandcode', PATH: '/nonexistent' }, 'commandcode')).cliPath).toBe('/opt/tools/commandcode');
     await expect(findHostCli({ PATH: '/nonexistent' }, 'commandcode')).rejects.toThrow('commandcode');
   });
 
@@ -1520,7 +1533,7 @@ describe('Command Code 터미널(실험, ADR-233)', () => {
     const gateway = path.join(root, 'gw');
     await mkdir(path.join(gateway, 'bin'), { recursive: true });
     const fake = path.join(root, 'fake-cc.sh');
-    await writeFile(fake, '#!/bin/sh\nprintf "%s\\n" "GW=$B_STUDIO_GATEWAY_DIR"\nfor a in "$@"; do printf "ARG=%s\\n" "$a"; done\n');
+    await writeFile(fake, '#!/bin/sh\nprintf "%s\\n" "GW=$JANGSEUNG_GATEWAY_DIR"\nfor a in "$@"; do printf "ARG=%s\\n" "$a"; done\n');
     await chmod(fake, 0o755);
     const wrapper = path.join(gateway, 'bin/commandcode');
     await writeFile(wrapper, hostCommandCodeWrapper(gateway, { cliPath: fake }));
@@ -1574,7 +1587,7 @@ describe('OpenCode 터미널(실험, ADR-241)', () => {
 
   it('감싸개는 관문 폴더와 설정 파일을 환경 변수로 알리고, 설정을 바꾸는 변수를 먼저 지우며, 사용자의 인자를 그대로 뒤에 넘긴다. 모델·권한 인자는 붙이지 않는다', () => {
     const wrapper = hostOpenCodeWrapper(dir, cli);
-    expect(wrapper).toContain(`export B_STUDIO_GATEWAY_DIR=${shellQuote(dir)}`);
+    expect(wrapper).toContain(`export JANGSEUNG_GATEWAY_DIR=${shellQuote(dir)}`);
     expect(wrapper).toContain(`export OPENCODE_CONFIG=${shellQuote(config)}`);
     expect(wrapper).toContain(`exec ${shellQuote(cli.cliPath)} "$@"`);
     // 지우는 줄이 내보내는 줄보다 앞이다
@@ -1628,15 +1641,15 @@ describe('OpenCode 터미널(실험, ADR-241)', () => {
     expect(await exists(dirOnDisk)).toBe(false);
   });
 
-  it('findHostCli: B_STUDIO_OPENCODE_BIN 또는 PATH에서 찾는다. 못 찾으면 어떻게 하라고 알린다', async () => {
+  it('findHostCli: JANGSEUNG_OPENCODE_BIN 또는 PATH에서 찾는다. 못 찾으면 어떻게 하라고 알린다', async () => {
     const root = await tempDir('b-studio-oc-bin-');
     await mkdir(path.join(root, 'bin'));
     const bin = path.join(root, 'bin/opencode');
     await writeFile(bin, '#!/bin/sh\n');
     await chmod(bin, 0o755);
     expect((await findHostCli({ PATH: path.join(root, 'bin') }, 'opencode')).cliPath).toBe(bin);
-    expect((await findHostCli({ B_STUDIO_OPENCODE_BIN: '/opt/tools/opencode', PATH: '/nonexistent' }, 'opencode')).cliPath).toBe('/opt/tools/opencode');
-    await expect(findHostCli({ PATH: '/nonexistent' }, 'opencode')).rejects.toThrow('B_STUDIO_OPENCODE_BIN');
+    expect((await findHostCli({ JANGSEUNG_OPENCODE_BIN: '/opt/tools/opencode', PATH: '/nonexistent' }, 'opencode')).cliPath).toBe('/opt/tools/opencode');
+    await expect(findHostCli({ PATH: '/nonexistent' }, 'opencode')).rejects.toThrow('JANGSEUNG_OPENCODE_BIN');
   });
 
   it('감싸개를 진짜 셸로 돌리면 설정 파일이 환경으로 붙고, 미리 있던 설정 변수는 지워지며, 사용자의 인자와 첫 요청은 그대로 뒤에 간다', async () => {
@@ -1646,7 +1659,7 @@ describe('OpenCode 터미널(실험, ADR-241)', () => {
     const fake = path.join(root, 'fake-oc.sh');
     await writeFile(
       fake,
-      '#!/bin/sh\nprintf "%s\\n" "GW=$B_STUDIO_GATEWAY_DIR" "CFG=$OPENCODE_CONFIG" "CONTENT=${OPENCODE_CONFIG_CONTENT-unset}" "DIR=${OPENCODE_CONFIG_DIR-unset}" "TUI=${OPENCODE_TUI_CONFIG-unset}" "PURE=${OPENCODE_PURE-unset}" "MANAGED=${OPENCODE_TEST_MANAGED_CONFIG_DIR-unset}" "THOME=${OPENCODE_TEST_HOME-unset}" "DEFPLUG=${OPENCODE_DISABLE_DEFAULT_PLUGINS-unset}" "PERM=${OPENCODE_PERMISSION-unset}" "KEEP=$OPENCODE_DISABLE_PROJECT_CONFIG"\nfor a in "$@"; do printf "ARG=%s\\n" "$a"; done\n',
+      '#!/bin/sh\nprintf "%s\\n" "GW=$JANGSEUNG_GATEWAY_DIR" "CFG=$OPENCODE_CONFIG" "CONTENT=${OPENCODE_CONFIG_CONTENT-unset}" "DIR=${OPENCODE_CONFIG_DIR-unset}" "TUI=${OPENCODE_TUI_CONFIG-unset}" "PURE=${OPENCODE_PURE-unset}" "MANAGED=${OPENCODE_TEST_MANAGED_CONFIG_DIR-unset}" "THOME=${OPENCODE_TEST_HOME-unset}" "DEFPLUG=${OPENCODE_DISABLE_DEFAULT_PLUGINS-unset}" "PERM=${OPENCODE_PERMISSION-unset}" "KEEP=$OPENCODE_DISABLE_PROJECT_CONFIG"\nfor a in "$@"; do printf "ARG=%s\\n" "$a"; done\n',
     );
     await chmod(fake, 0o755);
     const wrapper = path.join(gateway, 'bin/opencode');

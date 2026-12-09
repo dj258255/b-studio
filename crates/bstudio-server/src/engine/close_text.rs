@@ -107,7 +107,7 @@ pub struct ClosedInput<'a> {
     /// 되돌리지 못한 이유(`describe(revertError)`)
     pub revert_error: &'a str,
     pub run: StoppedRun<'a>,
-    /// 사람 한도 설정을 읽는 환경(`B_STUDIO_USER_TOKEN_LIMIT`·`B_STUDIO_USER_TOKEN_WINDOW`)
+    /// 사람 한도 설정을 읽는 환경(`JANGSEUNG_USER_TOKEN_LIMIT`·`JANGSEUNG_USER_TOKEN_WINDOW`)
     pub env: &'a Env,
     /// 세션 토큰 한도(`snapshot.tokenLimit`)
     pub session_limit: Option<f64>,

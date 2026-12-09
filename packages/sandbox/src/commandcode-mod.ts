@@ -9,26 +9,28 @@ import { AGENT_HOOK_EVENTS, GATEWAY_FILE_NAME } from './docker/agent-terminal';
  * 응답은 **허용 목록**으로 읽는다: 관문이 실제로 내는 꼴(`{}`, `{systemMessage}`, 거절, 요청 막기, 맥락 글)만 알아보고 나머지는 이상한 응답이다.
  *
  * 글 안에 의존성이 없다(관문 폴더에는 node_modules가 없다): node 내장만 가져온다. 토큰과 주소는 글에 박지 않고,
- * 감싸개가 환경 변수(B_STUDIO_GATEWAY_DIR)로 알려 주는 관문 폴더의 주소 파일에서 부를 때마다 읽는다(Claude의 훅 스크립트가 자기 옆 파일을 읽는 것과 같다).
+ * 감싸개가 환경 변수(JANGSEUNG_GATEWAY_DIR)로 알려 주는 관문 폴더의 주소 파일에서 부를 때마다 읽는다(Claude의 훅 스크립트가 자기 옆 파일을 읽는 것과 같다).
  * mod 글은 jiti가 불러오므로 TypeScript 문법을 쓰지 않는 평범한 ES 모듈이다. `import.meta`도 쓰지 않는다(지원하지 않는 판이면 mod가 통째로 불러와지지 않고, 그러면 훅이 하나도 없다).
  * 이 글에는 백틱과 `${`를 쓰지 않는다(템플릿 문자열로 담겨 있다).
  */
 
 /** 관문 폴더 안의 mod 파일 이름. Rust 관문 파일 목록(GATEWAY_FILE_NAMES)과 같아야 한다 */
 export const COMMAND_CODE_MOD_NAME = 'b-studio-mod.ts';
-/** 감싸개가 mod에 세션의 관문 폴더를 알리는 환경 변수(Codex 감싸개의 B_STUDIO_GATEWAY_DIR와 같은 방식) */
-export const COMMAND_CODE_GATEWAY_DIR_ENV = 'B_STUDIO_GATEWAY_DIR';
+/** 감싸개가 mod에 세션의 관문 폴더를 알리는 환경 변수(Codex 감싸개의 JANGSEUNG_GATEWAY_DIR와 같은 방식) */
+export const COMMAND_CODE_GATEWAY_DIR_ENV = 'JANGSEUNG_GATEWAY_DIR';
 
 export const COMMAND_CODE_MOD = String.raw`// jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+// 새 이름(JANGSEUNG_*)을 먼저 보고, 없으면 옛 이름(B_STUDIO_*)을 읽는다(이름 바꾸기 6단계)
+const envOf = (name) => process.env[name] ?? (name.startsWith('JANGSEUNG_') ? process.env['B_STUDIO_' + name.slice('JANGSEUNG_'.length)] : undefined);
 const TIMEOUT_SECONDS = __B_STUDIO_TIMEOUTS__;
 const ADDRESS_FILE = __B_STUDIO_ADDRESS_FILE__;
 const GATEWAY_DIR_ENV = __B_STUDIO_GATEWAY_DIR_ENV__;
 // 시간 상한은 낮추기만 할 수 있다(시험이 쓴다). 낮추면 더 막을 뿐이다
-const TIMEOUT_CAP_MS = Number(process.env.B_STUDIO_MOD_TIMEOUT_MS);
+const TIMEOUT_CAP_MS = Number(envOf('JANGSEUNG_MOD_TIMEOUT_MS'));
 const BEFORE_TOOL_TEXT = '[jangseung] 관문에 닿지 못해(';
 const NOTE =
   '# jangseung\n' +
@@ -48,7 +50,7 @@ let stopUnverified = false;
 
 // 관문의 주소와 토큰. 부를 때마다 읽는다(글에 박지 않는다). 루프백 http가 아니면 받지 않는다
 function readAddress() {
-  const dir = process.env[GATEWAY_DIR_ENV];
+  const dir = envOf(GATEWAY_DIR_ENV);
   if (!nonEmpty(dir) || !path.isAbsolute(dir)) throw new Error('관문 폴더를 알 수 없습니다');
   const parsed = JSON.parse(readFileSync(path.join(dir, ADDRESS_FILE), 'utf8'));
   if (!isPlain(parsed) || !nonEmpty(parsed.url) || !nonEmpty(parsed.token)) throw new Error('주소 파일이 이상합니다');

@@ -38,8 +38,8 @@ fn spawn_engine(dir: &std::path::Path, token_file: &std::path::Path) -> (Engine,
         .args(["--engine", "rust", "--port", "0", "--hostname", "127.0.0.1"])
         .env_clear()
         .env("HOME", dir)
-        .env("B_STUDIO_SESSIONS_DIR", dir)
-        .env("B_STUDIO_LOCAL_TOKEN_FILE", token_file)
+        .env("JANGSEUNG_SESSIONS_DIR", dir)
+        .env("JANGSEUNG_LOCAL_TOKEN_FILE", token_file)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -148,9 +148,9 @@ fn 토큰_폴더가_링크이거나_자리를_정할_수_없거나_쓸_수_없�
     // 뜨지 않아야 하는 경우다. 떠 버리면(시험이 잡아야 할 결함) 영원히 도는 프로세스가 되므로 10초 안에 안 끝나면 죽이고 실패로 센다
     let run = |token_env: Option<&str>| -> std::process::Output {
         let mut command = Command::new(BIN);
-        command.args(["--engine", "rust", "--port", "0", "--hostname", "127.0.0.1"]).env_clear().env("HOME", dir.path()).env("B_STUDIO_SESSIONS_DIR", dir.path());
+        command.args(["--engine", "rust", "--port", "0", "--hostname", "127.0.0.1"]).env_clear().env("HOME", dir.path()).env("JANGSEUNG_SESSIONS_DIR", dir.path());
         if let Some(value) = token_env {
-            command.env("B_STUDIO_LOCAL_TOKEN_FILE", value);
+            command.env("JANGSEUNG_LOCAL_TOKEN_FILE", value);
         }
         let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);

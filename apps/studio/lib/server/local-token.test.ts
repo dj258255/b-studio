@@ -12,7 +12,7 @@ let env: Record<string, string | undefined>;
 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'local-token-'));
-  env = { B_STUDIO_LOCAL_TOKEN_FILE: tokenFile(dir) };
+  env = { JANGSEUNG_LOCAL_TOKEN_FILE: tokenFile(dir) };
   delete cache.__bStudioLocalToken;
 });
 
@@ -55,9 +55,9 @@ describe('로컬 토큰(ADR-173 덧붙임)', () => {
     expect(hasLocalToken(undefined, env)).toBe(false);
   });
 
-  it('파일 자리는 B_STUDIO_LOCAL_TOKEN_FILE로 바꿀 수 있고, 없으면 홈의 캐시 폴더를 쓴다', () => {
+  it('파일 자리는 JANGSEUNG_LOCAL_TOKEN_FILE로 바꿀 수 있고, 없으면 홈의 캐시 폴더를 쓴다', () => {
     expect(localTokenPath({ HOME: '/home/kim' })).toBe('/home/kim/.cache/b-studio/launch/local-token');
-    expect(localTokenPath({ HOME: '/home/kim', B_STUDIO_LOCAL_TOKEN_FILE: '/tmp/x' })).toBe('/tmp/x');
+    expect(localTokenPath({ HOME: '/home/kim', JANGSEUNG_LOCAL_TOKEN_FILE: '/tmp/x' })).toBe('/tmp/x');
   });
 
   it('파일 자리에 링크가 있으면 그 너머를 건드리지 않고 링크 자체를 바꾼다', async () => {

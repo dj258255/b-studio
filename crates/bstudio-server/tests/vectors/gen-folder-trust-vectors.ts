@@ -30,11 +30,11 @@ const world = realpathSync(mkdtempSync(path.join(tmpdir(), 'ftvec-')));
 const fakeHome = path.join(world, 'fake-home');
 mkdirSync(fakeHome, { recursive: true });
 process.env.HOME = fakeHome;
-process.env.B_STUDIO_CLAUDE_CONFIG_DIR = path.join(world, 'fake-config');
+process.env.JANGSEUNG_CLAUDE_CONFIG_DIR = path.join(world, 'fake-config');
 delete process.env.CLAUDE_CONFIG_DIR;
-delete process.env.B_STUDIO_TERMINAL_ENV;
+delete process.env.JANGSEUNG_TERMINAL_ENV;
 // 안전장치: 설정 위치가 임시 폴더 밖이면 시작하지 않는다
-for (const name of ['HOME', 'B_STUDIO_CLAUDE_CONFIG_DIR']) {
+for (const name of ['HOME', 'JANGSEUNG_CLAUDE_CONFIG_DIR']) {
   if (!process.env[name]?.startsWith(world)) {
     console.error(`${name}이 임시 폴더 밖입니다. 사용자의 설정 파일을 건드릴 수 있어 멈춥니다`);
     process.exit(1);

@@ -51,7 +51,7 @@ pub(super) struct Plan {
     project_id: String,
     /// 찾은 프로젝트(원본 폴더와 그 `load_project` 값)
     source: FoundProject,
-    /// 서버 모드(`B_STUDIO_MODE`)
+    /// 서버 모드(`JANGSEUNG_MODE`)
     mode: &'static str,
     model: ModelDefaults,
     token_limit: Option<f64>,
@@ -95,8 +95,8 @@ pub(super) async fn plan(app: &EngineApp, project_id: &str, mode: &'static str, 
     let model = new_session_model(env, project_id, "claude-code", requested_model).await.map_err(|failure| from_read("모델 기본값을 읽지 못했습니다", failure))?;
     let limit = token_limit(env).map_err(|failure| from_read("토큰 한도를 읽지 못했습니다", failure))?;
     // 미리보기 관문(`ensurePreviewGateway`)은 포트를 여는 일이라 옮기지 않았다: 만들기 끝 단계(`start_gateway`)에서 켜므로, 그 전에 거른다
-    if env.get("B_STUDIO_PREVIEW_DOMAIN").map(auth::js_trim).is_some_and(|domain| !domain.is_empty()) {
-        return Err(refuse("미리보기 관문(B_STUDIO_PREVIEW_DOMAIN)을 켜는 일은 옮기지 않았습니다"));
+    if env.get("JANGSEUNG_PREVIEW_DOMAIN").map(auth::js_trim).is_some_and(|domain| !domain.is_empty()) {
+        return Err(refuse("미리보기 관문(JANGSEUNG_PREVIEW_DOMAIN)을 켜는 일은 옮기지 않았습니다"));
     }
     if let Err(reason) = app.sandbox_config() {
         return Err(refuse(&format!("샌드박스 설정을 Node와 같게 읽지 못했습니다: {reason}")));
@@ -360,8 +360,8 @@ impl Run {
 
     fn workdir_request<'a>(&'a self, id: &'a str, git_bin: &'a str) -> WorkdirRequest<'a> {
         let process_env = self.app.process_env();
-        let value = |key: &str| process_env.iter().find(|(name, _)| name == key).map(|(_, value)| value.clone());
-        let author = git_author(value("B_STUDIO_GIT_AUTHOR_NAME").as_deref(), value("B_STUDIO_GIT_AUTHOR_EMAIL").as_deref());
+        let value = |key: &str| bstudio_guard::env_name::lookup_env_pairs(&process_env, key).map(str::to_owned);
+        let author = git_author(value("JANGSEUNG_GIT_AUTHOR_NAME").as_deref(), value("JANGSEUNG_GIT_AUTHOR_EMAIL").as_deref());
         let monorepo = self.plan.source.project.prop("spec").and_then(|spec| spec.prop("repository")).and_then(|repository| repository.prop("monorepo")).is_some_and(|value| matches!(value, JsValue::Bool(true)));
         WorkdirRequest { sessions_root: &self.root, project_id: &self.plan.project_id, session_id: id, source_root: &self.plan.source.dir, workspace: Workspace::Copy, allow_subfolder: monorepo, git_bin, author }
     }

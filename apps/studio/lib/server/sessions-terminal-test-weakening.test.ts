@@ -60,7 +60,7 @@ vi.mock('./session-terminal', async () => (await import('./test-support/session-
 import { createSession, getSnapshot, setTerminalCheckChanges, stopSession } from './sessions';
 import { cliWrite, openTerminalRunWithFiles, stopTerminalTurn } from './test-support/terminal-run';
 
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 
 const ORDER_TEST = ['import org.junit.jupiter.api.Test;', 'class OrderTest {', '  @Test void a() {}', '  @Test void b() {}', '  @Test void c() {}', '}', ''].join('\n');
 const CART_TEST = ["import { it } from 'vitest';", "it('a', () => {});", "it('b', () => {});", "it('c', () => {});", ''].join('\n');
@@ -88,24 +88,24 @@ beforeEach(async () => {
   await writeFile(path.join(project, 'api/src/OrderTest.java'), ORDER_TEST);
   await writeFile(path.join(project, 'web/cart.test.ts'), CART_TEST);
   fake.root = project;
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_AUTH', saved.auth],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_AUTH', saved.auth],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;

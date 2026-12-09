@@ -73,12 +73,12 @@ function terminal(options: { startAfter?: number; mode?: 'host' | 'container'; a
   return { deps, opened };
 }
 
-const saved = { rules: process.env.B_STUDIO_BACKEND_RULES_FILE, models: process.env.B_STUDIO_MODEL_DEFAULTS_FILE };
+const saved = { rules: process.env.JANGSEUNG_BACKEND_RULES_FILE, models: process.env.JANGSEUNG_MODEL_DEFAULTS_FILE };
 
 beforeEach(async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'b-studio-routed-terminal-'));
-  process.env.B_STUDIO_BACKEND_RULES_FILE = path.join(dir, 'rules.json');
-  process.env.B_STUDIO_MODEL_DEFAULTS_FILE = path.join(dir, 'models.json');
+  process.env.JANGSEUNG_BACKEND_RULES_FILE = path.join(dir, 'rules.json');
+  process.env.JANGSEUNG_MODEL_DEFAULTS_FILE = path.join(dir, 'models.json');
   resetBackendRulesCache();
   resetProjectModelDefaultsCache();
   fake.notReady = {};
@@ -88,7 +88,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  for (const [key, value] of [['B_STUDIO_BACKEND_RULES_FILE', saved.rules], ['B_STUDIO_MODEL_DEFAULTS_FILE', saved.models]] as const) {
+  for (const [key, value] of [['JANGSEUNG_BACKEND_RULES_FILE', saved.rules], ['JANGSEUNG_MODEL_DEFAULTS_FILE', saved.models]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -148,11 +148,11 @@ describe('startRoutedSession — 터미널로(#836)', () => {
   });
 
   it('Command Code는 실험 스위치가 켜진 이 컴퓨터 방식에서만 터미널 세션으로 만든다. 꺼져 있거나 컨테이너 방식이면 400', async () => {
-    const before = process.env.B_STUDIO_EXPERIMENTAL;
+    const before = process.env.JANGSEUNG_EXPERIMENTAL;
     try {
-      delete process.env.B_STUDIO_EXPERIMENTAL;
+      delete process.env.JANGSEUNG_EXPERIMENTAL;
       await expect(startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'commandcode' } }, terminal().deps)).rejects.toMatchObject({ status: 400 });
-      process.env.B_STUDIO_EXPERIMENTAL = '1';
+      process.env.JANGSEUNG_EXPERIMENTAL = '1';
       await expect(startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'commandcode' } }, terminal({ mode: 'container' }).deps)).rejects.toMatchObject({ status: 400 });
       const made = fake.created.length;
       const host = await startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'commandcode' } }, terminal({ startAfter: 1 }).deps);
@@ -160,17 +160,17 @@ describe('startRoutedSession — 터미널로(#836)', () => {
       expect(fake.created.length).toBe(made + 1);
       expect(fake.created.at(-1)?.options.backend).toBe('commandcode');
     } finally {
-      if (before === undefined) delete process.env.B_STUDIO_EXPERIMENTAL;
-      else process.env.B_STUDIO_EXPERIMENTAL = before;
+      if (before === undefined) delete process.env.JANGSEUNG_EXPERIMENTAL;
+      else process.env.JANGSEUNG_EXPERIMENTAL = before;
     }
   });
 
   it('OpenCode도 실험 스위치가 켜진 이 컴퓨터 방식에서만 터미널 세션으로 만든다. 꺼져 있거나 컨테이너 방식이면 400(ADR-241)', async () => {
-    const before = process.env.B_STUDIO_EXPERIMENTAL;
+    const before = process.env.JANGSEUNG_EXPERIMENTAL;
     try {
-      delete process.env.B_STUDIO_EXPERIMENTAL;
+      delete process.env.JANGSEUNG_EXPERIMENTAL;
       await expect(startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'opencode' } }, terminal().deps)).rejects.toMatchObject({ status: 400 });
-      process.env.B_STUDIO_EXPERIMENTAL = '1';
+      process.env.JANGSEUNG_EXPERIMENTAL = '1';
       await expect(startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'opencode' } }, terminal({ mode: 'container' }).deps)).rejects.toMatchObject({ status: 400 });
       const made = fake.created.length;
       const host = await startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'opencode' } }, terminal({ startAfter: 1 }).deps);
@@ -178,17 +178,17 @@ describe('startRoutedSession — 터미널로(#836)', () => {
       expect(fake.created.length).toBe(made + 1);
       expect(fake.created.at(-1)?.options.backend).toBe('opencode');
     } finally {
-      if (before === undefined) delete process.env.B_STUDIO_EXPERIMENTAL;
-      else process.env.B_STUDIO_EXPERIMENTAL = before;
+      if (before === undefined) delete process.env.JANGSEUNG_EXPERIMENTAL;
+      else process.env.JANGSEUNG_EXPERIMENTAL = before;
     }
   });
 
   it('Gemini도 같다(ADR-242): 실험 스위치가 켜진 이 컴퓨터 방식에서만 터미널 세션으로 만든다. 꺼져 있거나 컨테이너 방식이면 400', async () => {
-    const before = process.env.B_STUDIO_EXPERIMENTAL;
+    const before = process.env.JANGSEUNG_EXPERIMENTAL;
     try {
-      delete process.env.B_STUDIO_EXPERIMENTAL;
+      delete process.env.JANGSEUNG_EXPERIMENTAL;
       await expect(startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'gemini' } }, terminal().deps)).rejects.toMatchObject({ status: 400 });
-      process.env.B_STUDIO_EXPERIMENTAL = '1';
+      process.env.JANGSEUNG_EXPERIMENTAL = '1';
       await expect(startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'gemini' } }, terminal({ mode: 'container' }).deps)).rejects.toMatchObject({ status: 400 });
       const made = fake.created.length;
       const host = await startRoutedSession({ ...base, request: '고쳐 줘', direct: { backend: 'gemini' } }, terminal({ startAfter: 1 }).deps);
@@ -196,8 +196,8 @@ describe('startRoutedSession — 터미널로(#836)', () => {
       expect(fake.created.length).toBe(made + 1);
       expect(fake.created.at(-1)?.options.backend).toBe('gemini');
     } finally {
-      if (before === undefined) delete process.env.B_STUDIO_EXPERIMENTAL;
-      else process.env.B_STUDIO_EXPERIMENTAL = before;
+      if (before === undefined) delete process.env.JANGSEUNG_EXPERIMENTAL;
+      else process.env.JANGSEUNG_EXPERIMENTAL = before;
     }
   });
 

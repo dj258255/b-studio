@@ -8,25 +8,25 @@ import { armModClock, disarmModClock, modLoadTimeoutMs, noteModReloading, noteMo
 describe('mod 시계', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    delete process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS;
+    delete process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS;
   });
   afterEach(() => {
     disarmModClock('s1');
     disarmModClock('s2');
     vi.useRealTimers();
-    delete process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS;
+    delete process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS;
   });
 
   it('기본 상한은 90초이고, 환경 변수로는 낮추기만 한다(높이거나 이상한 값은 무시한다)', () => {
     expect(modLoadTimeoutMs({})).toBe(90_000);
-    expect(modLoadTimeoutMs({ B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS: '250' })).toBe(250);
-    for (const value of ['999999999', '0', '-5', 'abc', '', 'NaN', 'Infinity']) expect(modLoadTimeoutMs({ B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS: value }), value).toBe(90_000);
+    expect(modLoadTimeoutMs({ JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS: '250' })).toBe(250);
+    for (const value of ['999999999', '0', '-5', 'abc', '', 'NaN', 'Infinity']) expect(modLoadTimeoutMs({ JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS: value }), value).toBe(90_000);
   });
 
   it('Gemini(ADR-242)는 자기 환경 변수와 자기 이름으로 같은 시계를 쓴다. Command Code의 환경 변수는 Gemini에 닿지 않는다', () => {
-    expect(modLoadTimeoutMs({ B_STUDIO_GEMINI_MOD_TIMEOUT_MS: '250' }, 'gemini')).toBe(250);
-    expect(modLoadTimeoutMs({ B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS: '250' }, 'gemini')).toBe(90_000);
-    expect(modLoadTimeoutMs({ B_STUDIO_GEMINI_MOD_TIMEOUT_MS: '250' })).toBe(90_000);
+    expect(modLoadTimeoutMs({ JANGSEUNG_GEMINI_MOD_TIMEOUT_MS: '250' }, 'gemini')).toBe(250);
+    expect(modLoadTimeoutMs({ JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS: '250' }, 'gemini')).toBe(90_000);
+    expect(modLoadTimeoutMs({ JANGSEUNG_GEMINI_MOD_TIMEOUT_MS: '250' })).toBe(90_000);
     const calls: string[] = [];
     armModClock('s1', (reason) => calls.push(reason), 1000, 'gemini');
     vi.advanceTimersByTime(1000);
@@ -111,10 +111,10 @@ describe('OpenCode의 플러그인 시계(ADR-241)', () => {
 
   it('시험이 상한을 낮추는 환경 변수는 CLI마다 따로다. 기본은 90초이고 높이거나 이상한 값은 무시한다', () => {
     expect(modLoadTimeoutMs({}, 'opencode')).toBe(90_000);
-    expect(modLoadTimeoutMs({ B_STUDIO_OPENCODE_MOD_TIMEOUT_MS: '250' }, 'opencode')).toBe(250);
-    expect(modLoadTimeoutMs({ B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS: '250' }, 'opencode')).toBe(90_000);
-    expect(modLoadTimeoutMs({ B_STUDIO_OPENCODE_MOD_TIMEOUT_MS: '250' })).toBe(90_000);
-    for (const value of ['999999999', '0', '-5', 'abc', '', 'NaN', 'Infinity']) expect(modLoadTimeoutMs({ B_STUDIO_OPENCODE_MOD_TIMEOUT_MS: value }, 'opencode'), value).toBe(90_000);
+    expect(modLoadTimeoutMs({ JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS: '250' }, 'opencode')).toBe(250);
+    expect(modLoadTimeoutMs({ JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS: '250' }, 'opencode')).toBe(90_000);
+    expect(modLoadTimeoutMs({ JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS: '250' })).toBe(90_000);
+    for (const value of ['999999999', '0', '-5', 'abc', '', 'NaN', 'Infinity']) expect(modLoadTimeoutMs({ JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS: value }, 'opencode'), value).toBe(90_000);
   });
 
   it('신호가 오지 않으면 OpenCode의 플러그인이 불러와지지 않았다고 알린다. Command Code의 글은 그대로다', () => {

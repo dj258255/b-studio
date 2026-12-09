@@ -10,7 +10,7 @@ import { runInBrowserNative } from './browser-check-native';
  * 허용 밖 서버가 요청을 받았는지(TCP 접속까지)를 서버 쪽 기록으로 확인한다. Rust 러너는 단계(`steps`)를 아직 지원하지 않아
  * 완료 표시를 기다리지 않는다: 화면 글자는 네트워크가 잠잠해진 뒤에 읽는다(페이지 스크립트는 응답을 받는 대로 글자를 바꾼다).
  *
- * 시스템 Google Chrome으로도 돌리려면 `B_STUDIO_BROWSER_EXECUTABLE="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`를 준다.
+ * 시스템 Google Chrome으로도 돌리려면 `JANGSEUNG_BROWSER_EXECUTABLE="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`를 준다.
  */
 
 const RUNNERS = [

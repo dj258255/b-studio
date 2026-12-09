@@ -5,6 +5,7 @@ import { jsonrepair } from 'jsonrepair';
 import { z } from 'zod';
 import { decodeLoneSurrogates } from './lone-surrogates';
 import type { AgentUsage, ModelClient } from './agent-types';
+import { readEnv } from '@jangseung/spec/env';
 
 /** Windows면 역슬래시도 구분자다. 판정은 Rust가 하고 플랫폼 값만 여기서 넘긴다 */
 const BACKSLASH_SEP = path.sep === '\\';
@@ -29,12 +30,12 @@ export interface PlanLimits {
 export const DEFAULT_PLAN_LIMITS: PlanLimits = { maxLanes: MAX_PLAN_LANES, maxTasks: MAX_PLAN_TASKS };
 
 /**
- * 설정에서 계획 상한을 읽는다. `B_STUDIO_MAX_LANES`(1~8)·`B_STUDIO_MAX_PLAN_TASKS`(1~16), 기본 3·6.
+ * 설정에서 계획 상한을 읽는다. `JANGSEUNG_MAX_LANES`(1~8)·`JANGSEUNG_MAX_PLAN_TASKS`(1~16), 기본 3·6.
  * 잘못된 값은 기본값으로 돌리고 이유를 경고로 남긴다 — 오타 하나로 계획 기능이 멈추는 것보다 낫다.
  * 판정은 Rust(crates/bstudio-guard/src/task_plan.rs, ADR-191 3단계 3x)가 하고, 여기서는 경고만 찍는다
  */
 export function planLimitsFromEnv(env: Record<string, string | undefined> = process.env): PlanLimits {
-  const decided = JSON.parse(native.taskPlanLimits(env.B_STUDIO_MAX_LANES, env.B_STUDIO_MAX_PLAN_TASKS)) as { maxLanes: number; maxTasks: number; warnings: string[] };
+  const decided = JSON.parse(native.taskPlanLimits(readEnv(env, 'JANGSEUNG_MAX_LANES'), readEnv(env, 'JANGSEUNG_MAX_PLAN_TASKS'))) as { maxLanes: number; maxTasks: number; warnings: string[] };
   for (const warning of decided.warnings) console.warn(warning);
   return { maxLanes: decided.maxLanes, maxTasks: decided.maxTasks };
 }

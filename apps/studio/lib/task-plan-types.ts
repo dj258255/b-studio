@@ -178,7 +178,7 @@ export interface TaskPlanIntegrationView {
   finishedAt?: string;
 }
 
-/** 계획 모델이 받은 레인 사이 계약(B_STUDIO_PLAN_CONTRACTS). 받지 못했으면 warning이 있다(계약 없이 진행) */
+/** 계획 모델이 받은 레인 사이 계약(JANGSEUNG_PLAN_CONTRACTS). 받지 못했으면 warning이 있다(계약 없이 진행) */
 export interface TaskPlanContractsView {
   source: 'model' | 'human';
   count: number;

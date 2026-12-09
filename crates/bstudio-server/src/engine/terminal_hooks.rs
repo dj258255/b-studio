@@ -410,7 +410,7 @@ mod tests {
 
     #[test]
     fn cli_종류는_node의_terminal_cli_kind와_같다() {
-        let on = Env::from_pairs([("B_STUDIO_EXPERIMENTAL", "1")]);
+        let on = Env::from_pairs([("JANGSEUNG_EXPERIMENTAL", "1")]);
         let off = Env::default();
         let table = [
             (&off, TerminalMode::Host, "claude-code", "claude"),

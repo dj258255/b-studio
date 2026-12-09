@@ -86,8 +86,8 @@ fn 벡터_수천_개가_옛_ts와_같은_판단을_낸다() {
         // 환경: 생성기의 환경에 이 시험의 상태 폴더를 더한다
         let mut pairs: Vec<(String, String)> = envs[vector["e"].as_u64().unwrap() as usize].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
         let dir = format!("{root_text}/rev/{id}");
-        pairs.push(("B_STUDIO_AUTH_STATE_DIR".to_string(), dir.clone()));
-        pairs.push(("B_STUDIO_LOCAL_TOKEN_FILE".to_string(), format!("{root_text}/local-token")));
+        pairs.push(("JANGSEUNG_AUTH_STATE_DIR".to_string(), dir.clone()));
+        pairs.push(("JANGSEUNG_LOCAL_TOKEN_FILE".to_string(), format!("{root_text}/local-token")));
         let env = Env::from_pairs(pairs);
         materialize(root.path(), id, &vector["rev"]);
 

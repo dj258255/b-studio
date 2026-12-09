@@ -49,13 +49,13 @@ const HOST = 'studio.example.com';
 
 function env(overrides: Record<string, string> = {}): void {
   const values: Record<string, string> = {
-    B_STUDIO_AUTH: 'token',
-    B_STUDIO_AUTH_SECRET: 's'.repeat(40),
-    B_STUDIO_AUTH_TOKENS: `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`,
-    B_STUDIO_AUTH_ADMINS: 'root',
-    B_STUDIO_SERVER_TERMINAL: '1',
-    B_STUDIO_TERMINAL: 'container',
-    B_STUDIO_EXPERIMENTAL: '1',
+    JANGSEUNG_AUTH: 'token',
+    JANGSEUNG_AUTH_SECRET: 's'.repeat(40),
+    JANGSEUNG_AUTH_TOKENS: `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`,
+    JANGSEUNG_AUTH_ADMINS: 'root',
+    JANGSEUNG_SERVER_TERMINAL: '1',
+    JANGSEUNG_TERMINAL: 'container',
+    JANGSEUNG_EXPERIMENTAL: '1',
     ...overrides,
   };
   for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
@@ -109,7 +109,7 @@ describe.each(actions)('서버 방식 터미널이 열린 서버의 옆 라우�
     expect(action.reached()).toBe(false);
   });
   it('서버 방식 터미널을 켜지 않은 서버에서는 관리자 권한이 옛 그대로다(관리자 허용)', async () => {
-    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
+    vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', '');
     expect((await action.send('s1', 'root')).status).toBe(action.ok);
     expect((await action.send('s1', 'lee')).status).toBe(403);
   });
@@ -117,7 +117,7 @@ describe.each(actions)('서버 방식 터미널이 열린 서버의 옆 라우�
 
 describe('게이트를 푸는 허용은 만든 사람만(#1338)', () => {
   const closed = (): void => {
-    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
+    vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', '');
   };
 
   it('리뷰 지적 닫기는 터미널이 닫힌 서버방식에서도 만든 사람만 한다', async () => {
@@ -131,7 +131,7 @@ describe('게이트를 푸는 허용은 만든 사람만(#1338)', () => {
   });
 
   it('인증을 끈 개인 PC에서는 사용자 구분 없이 지나간다', async () => {
-    for (const key of ['B_STUDIO_AUTH', 'B_STUDIO_SERVER_TERMINAL', 'B_STUDIO_TERMINAL', 'B_STUDIO_EXPERIMENTAL']) vi.stubEnv(key, '');
+    for (const key of ['JANGSEUNG_AUTH', 'JANGSEUNG_SERVER_TERMINAL', 'JANGSEUNG_TERMINAL', 'JANGSEUNG_EXPERIMENTAL']) vi.stubEnv(key, '');
     const response = await model(new Request('http://localhost/x', { method: 'POST', headers: { host: '127.0.0.1:3000' }, body: JSON.stringify({ modelId: 'sonnet' }) }), { params: Promise.resolve({ id: 's1' }) } as never);
     expect(response.status).toBe(200);
   });

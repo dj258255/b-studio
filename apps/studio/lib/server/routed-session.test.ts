@@ -60,12 +60,12 @@ const terminalDeps: Partial<RoutedTerminalDeps> = {
 };
 const startRoutedSession = (input: Parameters<typeof startRouted>[0]) => startRouted({ ...input, terminal: true }, terminalDeps);
 
-const saved = { rules: process.env.B_STUDIO_BACKEND_RULES_FILE, models: process.env.B_STUDIO_MODEL_DEFAULTS_FILE };
+const saved = { rules: process.env.JANGSEUNG_BACKEND_RULES_FILE, models: process.env.JANGSEUNG_MODEL_DEFAULTS_FILE };
 
 beforeEach(async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'b-studio-routed-'));
-  process.env.B_STUDIO_BACKEND_RULES_FILE = path.join(dir, 'rules.json');
-  process.env.B_STUDIO_MODEL_DEFAULTS_FILE = path.join(dir, 'models.json');
+  process.env.JANGSEUNG_BACKEND_RULES_FILE = path.join(dir, 'rules.json');
+  process.env.JANGSEUNG_MODEL_DEFAULTS_FILE = path.join(dir, 'models.json');
   resetBackendRulesCache();
   resetProjectModelDefaultsCache();
   fake.notReady = {};
@@ -75,7 +75,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  for (const [key, value] of [['B_STUDIO_BACKEND_RULES_FILE', saved.rules], ['B_STUDIO_MODEL_DEFAULTS_FILE', saved.models]] as const) {
+  for (const [key, value] of [['JANGSEUNG_BACKEND_RULES_FILE', saved.rules], ['JANGSEUNG_MODEL_DEFAULTS_FILE', saved.models]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

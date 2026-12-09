@@ -16,6 +16,7 @@ import { verify } from './commands/verify';
 import { workflow } from './commands/workflow';
 import { CTL_COMMANDS, CTL_USAGE, ctlMain } from './ctl/main';
 import { cliVersion } from './install-mode';
+import { readEnv } from '@jangseung/spec/env';
 
 const USAGE = `사용법:
   jangseung [--mode local|commandcode|codex] [--port <n>] [--no-notify] [--no-mouse]
@@ -42,7 +43,7 @@ verify:
 
 jangseung (명령 없이):
   스튜디오를 브라우저 없이 뒤에서 띄우고(이미 떠 있으면 재사용) 바로 터미널 작업대(desk)를 연다
-  실험 기능(B_STUDIO_EXPERIMENTAL=1)과 Codex(B_STUDIO_BACKENDS=codex)를 켜서 띄운다. 직접 정한 값이 있으면 그대로 쓴다
+  실험 기능(JANGSEUNG_EXPERIMENTAL=1)과 Codex(JANGSEUNG_BACKENDS=codex)를 켜서 띄운다. 직접 정한 값이 있으면 그대로 쓴다
   desk를 나가도 스튜디오는 뒤에서 돈다. 끄기는 jangseung stop
 
 launch:
@@ -68,8 +69,8 @@ desk:
   마우스로 칸·사이드바를 고르고 휠로 지난 출력을 본다. 칸 배치는 나갈 때 기억해 다음에 되살린다
   설정은 ~/.config/b-studio/desk.json({"prefix":"C-a","notify":false,"mouse":false,"color":"256"}). 인자가 설정보다 앞선다
   --port      스튜디오 포트(기본: launch가 남긴 포트, 없으면 3000)
-  --url       인증을 켠 원격 스튜디오(token 방식)의 주소(http(s)://주소:포트, 또는 B_STUDIO_URL). 이 컴퓨터의 로컬 토큰 대신 로그인한다
-              이름·접근 토큰은 B_STUDIO_USER·B_STUDIO_TOKEN이 있으면 그것을, 없으면 묻는다(토큰은 화면에 찍지 않는다). 토큰을 인자로 받지 않는다
+  --url       인증을 켠 원격 스튜디오(token 방식)의 주소(http(s)://주소:포트, 또는 JANGSEUNG_URL). 이 컴퓨터의 로컬 토큰 대신 로그인한다
+              이름·접근 토큰은 JANGSEUNG_USER·JANGSEUNG_TOKEN이 있으면 그것을, 없으면 묻는다(토큰은 화면에 찍지 않는다). 토큰을 인자로 받지 않는다
               받은 세션 쿠키만 설정 폴더(~/.config/b-studio/remote/)에 서버별로 저장해 다음에 다시 쓴다. 접근 토큰은 저장하지 않는다
               세션 목록·세션 터미널(보기·쓰기)·닫기를 쓴다. 쓰기는 세션을 만든 사람만 되고, 서버가 거절하면 그 글이 그대로 보인다
               암호화하지 않은 http 주소(이 컴퓨터가 아닌 곳)는 토큰이 평문으로 나간다고 먼저 알린다
@@ -82,7 +83,7 @@ update:
   스튜디오가 떠 있으면 올리기 전에 멈춰야 한다고 알리고 묻는다(--yes면 묻지 않고 멈춘 뒤 올린다)
   --check     올리지 않고 새 판이 있는지만 본다. 종료 코드 0 최신 · 10 새 판 있음 · 11 확인 못 함(--json이면 한 줄 JSON)
   하루 한 번 새 판을 확인해 launch 끝과 desk 아래 줄에 한 줄로 알린다(받지는 않는다). 끄기: ~/.config/b-studio/desk.json의 "updateCheck": false,
-  또는 환경 변수 B_STUDIO_NO_UPDATE_CHECK=1(JANGSEUNG_NO_UPDATE_CHECK도 받음). 저장소 체크아웃에서는 기본으로 확인하지 않는다("updateCheck": true로 켬)
+  또는 환경 변수 JANGSEUNG_NO_UPDATE_CHECK=1(옛 이름 B_STUDIO_NO_UPDATE_CHECK도 받음). 저장소 체크아웃에서는 기본으로 확인하지 않는다("updateCheck": true로 켬)
   마지막 확인 기록은 ~/.cache/b-studio/update-check.json
 
 stop:
@@ -91,7 +92,7 @@ stop:
 
 boot-probe:
   샌드박스를 띄워 기동 시간(ms)과 서비스별 받은·보낸 바이트를 재고 곧바로 내린다(keep 없음). 캐시 없음/있음 기동 비교에 쓴다
-  B_STUDIO_SANDBOX_BUILD_NO_CACHE=1을 함께 주면 이 프로젝트 이미지만 레이어 캐시 없이 빌드하고 스냅샷도 쓰지 않는다
+  JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1을 함께 주면 이 프로젝트 이미지만 레이어 캐시 없이 빌드하고 스냅샷도 쓰지 않는다
   --json   사람이 읽는 한 줄 대신 한 줄 JSON을 출력한다
 
 workflow:
@@ -99,7 +100,7 @@ workflow:
   --pi-env           Pi 확장(packages/agent/pi/bstudio-policy.ts)이 읽는 환경 변수를 export 문으로 출력한다
 
 auth token:
-  웹 스튜디오 token 모드에 쓸 접근 토큰과, 서버의 B_STUDIO_AUTH_TOKENS에 넣을 해시 값을 만든다
+  웹 스튜디오 token 모드에 쓸 접근 토큰과, 서버의 JANGSEUNG_AUTH_TOKENS에 넣을 해시 값을 만든다
 
 sandbox:
   jangseung sandbox prune  jangseung이 만들었지만 쓰지 않는 Docker 자원(컨테이너·이미지·볼륨·네트워크)을 찾아 지운다
@@ -209,9 +210,9 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'desk') {
     // `jangseung desk logout --url <주소>`: 원격 서버의 로그인을 끝내고 저장된 쿠키를 지운다
     if (dir === 'logout' && request === undefined) {
-      const url = values.url ?? process.env.B_STUDIO_URL?.trim();
+      const url = values.url ?? readEnv(process.env, 'JANGSEUNG_URL')?.trim();
       if (!url) {
-        console.error('로그아웃할 서버를 --url <http(s)://주소:포트> 또는 B_STUDIO_URL로 주세요');
+        console.error('로그아웃할 서버를 --url <http(s)://주소:포트> 또는 JANGSEUNG_URL로 주세요');
         return 2;
       }
       return logoutRemote(url, { env: process.env, configDir: deskConfigDir(process.env), say: (line) => console.error(line) });

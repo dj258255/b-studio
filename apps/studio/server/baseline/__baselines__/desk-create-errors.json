@@ -127,7 +127,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): gemini"
       },
       "method": "POST",
       "path": "/api/sessions",

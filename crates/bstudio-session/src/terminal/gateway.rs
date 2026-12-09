@@ -75,9 +75,9 @@ pub const SETTINGS_FILE: &str = "settings.json";
 pub const MCP_FILE: &str = "mcp.json";
 pub const WRAPPER_DIR: &str = "bin";
 pub const HOOK_SCRIPT_NAME: &str = "b-studio-hook.mjs";
-pub const FIRST_PROMPT_ENV: &str = "B_STUDIO_FIRST_PROMPT";
-pub const RESUME_CONVERSATION_ENV: &str = "B_STUDIO_RESUME_ID";
-pub const CLI_MODEL_ENV: &str = "B_STUDIO_CLI_MODEL";
+pub const FIRST_PROMPT_ENV: &str = "JANGSEUNG_FIRST_PROMPT";
+pub const RESUME_CONVERSATION_ENV: &str = "JANGSEUNG_RESUME_ID";
+pub const CLI_MODEL_ENV: &str = "JANGSEUNG_CLI_MODEL";
 pub const SHELL_STARTED_VAR: &str = "BSTUDIO_TERMINAL_STARTED";
 pub const ACCOUNT_DIR_ENV_CLAUDE: &str = "CLAUDE_CONFIG_DIR";
 pub const ACCOUNT_DIR_ENV_CODEX: &str = "CODEX_HOME";
@@ -205,9 +205,9 @@ fn valid_env_name(name: &str) -> bool {
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/** B_STUDIO_TERMINAL_ENV: 터미널에 더 넘길 환경 변수 이름. 쉼표로 구분하고, 빈 것은 건너뛰고, 틀린 이름은 거절한다 */
+/** JANGSEUNG_TERMINAL_ENV: 터미널에 더 넘길 환경 변수 이름. 쉼표로 구분하고, 빈 것은 건너뛰고, 틀린 이름은 거절한다 */
 fn extra_terminal_env_names(env: &[(String, String)]) -> Result<Vec<String>, GatewayError> {
-    let Some((_, raw)) = env.iter().find(|(key, _)| key == "B_STUDIO_TERMINAL_ENV") else {
+    let Some(raw) = bstudio_guard::env_name::lookup_env_pairs(env, "JANGSEUNG_TERMINAL_ENV") else {
         return Ok(Vec::new());
     };
     let raw = js::trim(raw);
@@ -220,11 +220,11 @@ fn extra_terminal_env_names(env: &[(String, String)]) -> Result<Vec<String>, Gat
         if name.is_empty() {
             continue;
         }
-        if !valid_env_name(name) || name.starts_with("B_STUDIO_") {
+        if !valid_env_name(name) || bstudio_guard::env_name::is_own_env_name(name) {
             return Err(GatewayError::new(
-                "B_STUDIO_TERMINAL_ENV에 쓸 수 없는 환경 변수 이름이 있습니다",
+                "JANGSEUNG_TERMINAL_ENV에 쓸 수 없는 환경 변수 이름이 있습니다",
                 format!(
-                    "{name} — 영문·숫자·밑줄로 된 이름이어야 하고 B_STUDIO_로 시작할 수 없습니다"
+                    "{name} — 영문·숫자·밑줄로 된 이름이어야 하고 JANGSEUNG_(옛 이름 B_STUDIO_도)로 시작할 수 없습니다"
                 ),
             ));
         }
@@ -1000,5 +1000,38 @@ mod tests {
             assert!(account_export(kind, Some("/acct")).is_empty());
         }
         assert_eq!(account_export(CliKind::Claude, Some("/acct")), vec!["export CLAUDE_CONFIG_DIR='/acct'".to_owned()]);
+    }
+
+    fn pairs(items: &[(&str, &str)]) -> Vec<(String, String)> {
+        items.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+    }
+
+    /// 막는 검사(이름 바꾸기 6단계): 터미널에 더 넘길 이름으로 내부 변수를 달라고 해도 새 접두사와 옛 접두사 모두 거절한다
+    #[test]
+    fn extra_terminal_env_rejects_both_prefixes() {
+        for extra in ["JANGSEUNG_AUTH_SECRET", "B_STUDIO_AUTH_SECRET", "OK_NAME, JANGSEUNG_X", "OK_NAME,B_STUDIO_X"] {
+            let env = pairs(&[("JANGSEUNG_TERMINAL_ENV", extra), ("JANGSEUNG_AUTH_SECRET", "s"), ("B_STUDIO_AUTH_SECRET", "s")]);
+            assert!(host_terminal_env(None, &env).is_err(), "{extra}");
+            let legacy = pairs(&[("B_STUDIO_TERMINAL_ENV", extra), ("JANGSEUNG_AUTH_SECRET", "s"), ("B_STUDIO_AUTH_SECRET", "s")]);
+            assert!(host_terminal_env(None, &legacy).is_err(), "legacy {extra}");
+        }
+    }
+
+    /// 새 이름만, 옛 이름만, 둘 다(새 이름이 이긴다) 읽는다. 내부 변수는 허용 이름이 아니라 어느 쪽 이름으로도 넘어가지 않는다
+    #[test]
+    fn extra_terminal_env_reads_new_then_legacy_name() {
+        let base = [("HOME", "/h"), ("EXTRA_A", "a"), ("EXTRA_B", "b"), ("JANGSEUNG_AUTH_SECRET", "s"), ("B_STUDIO_AUTH_SECRET", "s")];
+        let names = |extra: &[(&str, &str)]| {
+            let mut env = pairs(&base);
+            env.extend(pairs(extra));
+            let mut keys: Vec<String> = host_terminal_env(None, &env).unwrap().into_iter().map(|(k, _)| k).collect();
+            keys.sort();
+            keys
+        };
+        assert!(names(&[("JANGSEUNG_TERMINAL_ENV", "EXTRA_A")]).contains(&"EXTRA_A".to_owned()));
+        assert!(names(&[("B_STUDIO_TERMINAL_ENV", "EXTRA_A")]).contains(&"EXTRA_A".to_owned()));
+        let both = names(&[("JANGSEUNG_TERMINAL_ENV", "EXTRA_A"), ("B_STUDIO_TERMINAL_ENV", "EXTRA_B")]);
+        assert!(both.contains(&"EXTRA_A".to_owned()) && !both.contains(&"EXTRA_B".to_owned()));
+        assert!(!both.iter().any(|key| key.ends_with("AUTH_SECRET") || key.contains("TERMINAL_ENV")));
     }
 }

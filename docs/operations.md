@@ -4,7 +4,7 @@
 
 ## 실행 모드
 
-| `B_STUDIO_MODE` | 용도 | 주의 사항 |
+| `JANGSEUNG_MODE` | 용도 | 주의 사항 |
 |---|---|---|
 | `demo` | 모델 없이 제품 흐름 시연 | 실제 코드 작업용이 아님 |
 | `claude-code` | 개인 PC의 Claude Code 로그인 사용 | 공유 서버에서 사용하지 않음 |
@@ -13,18 +13,18 @@
 | `opencode` | 개인 PC에 설치된 OpenCode CLI 사용(모델 선택, 기본 무료 모델) | 공유 서버에서 사용하지 않음 |
 | API 모드 | 모델 레지스트리와 API 자격 증명 사용 | 공유 환경 권장 |
 
-모드는 `pnpm studio launch --mode local|commandcode|codex`(또는 명령 없는 `pnpm studio --mode …`)로 고르는 것이 기본 길입니다. 이 길은 Rust 앞단(`crates/bstudio-server`)이 공개 포트를 열고 Node 서버를 그 자식으로 띄웁니다(ADR-195). 아래의 `pnpm studio:codex`·`studio:commandcode`·`studio:opencode`·`studio:local`은 앞단과 desk 없이 Node 서버만 `B_STUDIO_MODE`를 줘서 직접 띄우는 개발용 길입니다. `launch.ts`의 설명대로 앞단 없이 뜬 서버는 인증 판단을 하는 앞단이 없는 다른 서버이므로 공유 환경에는 쓰지 않습니다(두 길의 인증 동작 차이를 이 문서를 쓰며 따로 재지는 않았습니다). `opencode`는 `launch --mode`에 없어서 `pnpm studio:opencode`가 유일한 길입니다.
+모드는 `pnpm studio launch --mode local|commandcode|codex`(또는 명령 없는 `pnpm studio --mode …`)로 고르는 것이 기본 길입니다. 이 길은 Rust 앞단(`crates/bstudio-server`)이 공개 포트를 열고 Node 서버를 그 자식으로 띄웁니다(ADR-195). 아래의 `pnpm studio:codex`·`studio:commandcode`·`studio:opencode`·`studio:local`은 앞단과 desk 없이 Node 서버만 `JANGSEUNG_MODE`를 줘서 직접 띄우는 개발용 길입니다. `launch.ts`의 설명대로 앞단 없이 뜬 서버는 인증 판단을 하는 앞단이 없는 다른 서버이므로 공유 환경에는 쓰지 않습니다(두 길의 인증 동작 차이를 이 문서를 쓰며 따로 재지는 않았습니다). `opencode`는 `launch --mode`에 없어서 `pnpm studio:opencode`가 유일한 길입니다.
 
-프로젝트, 세션, Fleet 데이터는 각각 `B_STUDIO_PROJECTS_DIR`, `B_STUDIO_SESSIONS_DIR`, `B_STUDIO_FLEETS_DIR`로 위치를 분리할 수 있습니다. 운영에서는 영속 볼륨에 두고 접근 권한을 제한하세요.
+프로젝트, 세션, Fleet 데이터는 각각 `JANGSEUNG_PROJECTS_DIR`, `JANGSEUNG_SESSIONS_DIR`, `JANGSEUNG_FLEETS_DIR`로 위치를 분리할 수 있습니다. 운영에서는 영속 볼륨에 두고 접근 권한을 제한하세요.
 
-`claude-code` 모드에서 쓸 모델은 `B_STUDIO_CLAUDE_CODE_MODEL`로 고정할 수 있습니다(예: `sonnet`). 비우면 로그인 계정의 기본 모델을 씁니다. 실제로 쓴 모델 이름은 세션 이벤트로 기록됩니다.
+`claude-code` 모드에서 쓸 모델은 `JANGSEUNG_CLAUDE_CODE_MODEL`로 고정할 수 있습니다(예: `sonnet`). 비우면 로그인 계정의 기본 모델을 씁니다. 실제로 쓴 모델 이름은 세션 이벤트로 기록됩니다.
 
-### 세션별 백엔드 (`B_STUDIO_BACKENDS`)
+### 세션별 백엔드 (`JANGSEUNG_BACKENDS`)
 
-`B_STUDIO_MODE`는 **기본값**입니다. 아무것도 설정하지 않으면 지금과 한 글자도 다르지 않습니다. `B_STUDIO_BACKENDS`에 쉼표로 백엔드를 적으면 세션을 만들 때 그중 하나를 고를 수 있습니다(예 `claude-code,codex,commandcode,opencode`). 비우면 서버 모드 하나뿐이고, **목록 밖 백엔드를 요청하면 거부**합니다(HTTP 400). `demo` 서버에서는 백엔드 선택을 끕니다.
+`JANGSEUNG_MODE`는 **기본값**입니다. 아무것도 설정하지 않으면 지금과 한 글자도 다르지 않습니다. `JANGSEUNG_BACKENDS`에 쉼표로 백엔드를 적으면 세션을 만들 때 그중 하나를 고를 수 있습니다(예 `claude-code,codex,commandcode,opencode`). 비우면 서버 모드 하나뿐이고, **목록 밖 백엔드를 요청하면 거부**합니다(HTTP 400). `demo` 서버에서는 백엔드 선택을 끕니다.
 
-- 서버 모드(`B_STUDIO_MODE`)는 언제나 쓸 수 있습니다(계획 기본·통합 세션의 백엔드).
-- desk의 새 요청(`Ctrl-b n`)이 규칙표로 고르는 AI도 이 목록 안에서만 고릅니다(`route: 'rules'`, 이번만 다른 AI는 `route: 'direct'`, [시작하기](getting-started.md#규칙으로-ai-골라-보내기)). 규칙표는 `B_STUDIO_BACKEND_RULES_FILE`(기본 `~/.cache/b-studio/backend-rules.json`)에 둡니다.
+- 서버 모드(`JANGSEUNG_MODE`)는 언제나 쓸 수 있습니다(계획 기본·통합 세션의 백엔드).
+- desk의 새 요청(`Ctrl-b n`)이 규칙표로 고르는 AI도 이 목록 안에서만 고릅니다(`route: 'rules'`, 이번만 다른 AI는 `route: 'direct'`, [시작하기](getting-started.md#규칙으로-ai-골라-보내기)). 규칙표는 `JANGSEUNG_BACKEND_RULES_FILE`(기본 `~/.cache/b-studio/backend-rules.json`)에 둡니다.
 - 세션을 만들 때 `POST /api/sessions`의 `backend`로 고릅니다. `commandcode`·`opencode` 백엔드일 때는 `modelId`가 그 CLI의 모델 id입니다(서버 모드가 아니라 이 세션의 백엔드를 봅니다).
 - **CLI 백엔드는 세션을 만들기 전에 기존 로그인 사전 확인을 합니다.** 실패하면 샌드박스를 띄우지 않고 이유를 돌려줍니다(요청마다 러너도 한 번 더 확인합니다).
 - 작업 분해(고정 계획, 서버 안에서만)의 레인마다 backend·model을 실을 수 있습니다. 한 레인의 작업은 같은 backend·model이어야 합니다(레인은 한 세션). 모델이 만든 계획(API 모드)은 backend를 쓰지 않습니다.
@@ -32,16 +32,16 @@
 
 ### 모델 설정과 CLI 러너
 
-- `B_STUDIO_REVIEW_MODEL` — AI 리뷰를 맡는 모델. claude-code 모드는 Claude Code에 넘기는 모델 이름(예: `opus`), API 모드는 모델 레지스트리 id입니다. studio.yaml의 `models.review`가 먼저이고, 리뷰를 돌릴 때 따로 고른 리뷰어가 그보다 먼저입니다. 없으면 지금과 같습니다.
-- 실패 시 모델 승격과 계획-실행 분리(`B_STUDIO_PLAN_MODEL`·`B_STUDIO_EXECUTE_MODEL`·`B_STUDIO_PLAN_BRIEF`, studio.yaml의 `models.plan`·`models.execute`)는 채팅 경로와 함께 지웠습니다. 환경 변수와 `models.plan`·`models.execute`는 이제 아무 효과가 없습니다([ADR-060](decisions.md#adr-060-모델-승격은-게이트의-실패-서명으로-정한다)·[ADR-075](decisions.md#adr-075-계획은-큰-모델로-한-번-세우고-실행은-작은-모델로-한다) 상단의 "지금 상태").
+- `JANGSEUNG_REVIEW_MODEL` — AI 리뷰를 맡는 모델. claude-code 모드는 Claude Code에 넘기는 모델 이름(예: `opus`), API 모드는 모델 레지스트리 id입니다. studio.yaml의 `models.review`가 먼저이고, 리뷰를 돌릴 때 따로 고른 리뷰어가 그보다 먼저입니다. 없으면 지금과 같습니다.
+- 실패 시 모델 승격과 계획-실행 분리(`JANGSEUNG_PLAN_MODEL`·`JANGSEUNG_EXECUTE_MODEL`·`JANGSEUNG_PLAN_BRIEF`, studio.yaml의 `models.plan`·`models.execute`)는 채팅 경로와 함께 지웠습니다. 환경 변수와 `models.plan`·`models.execute`는 이제 아무 효과가 없습니다([ADR-060](decisions.md#adr-060-모델-승격은-게이트의-실패-서명으로-정한다)·[ADR-075](decisions.md#adr-075-계획은-큰-모델로-한-번-세우고-실행은-작은-모델로-한다) 상단의 "지금 상태").
 
 > **실제 계정 확인 범위**: 2026-10-28에 실제 ChatGPT 구독으로 러너를 직접 실행 5번·러너 6번 돌려 [#54](https://github.com/dj258255/b-studio/issues/54)의 항목(토큰이 턴별인지 누적인지, 캐시 포함 여부, 노출 도구 목록, 격리된 설정에서 로그인 유지, 사용 한도 오류 모양)을 확인했고, E1을 Codex로 24회 재현했습니다([실측](experiments.md#2026-10-28-codex-실측), [E1-b](experiments.md#2026-10-28-e1-b-codex-재현)). 계정 기본 모델 하나와 SDK 0.157.0으로만 봤고 첫 실측은 가짜 샌드박스였습니다. 다른 모델, API 키 경로, 한도에 닿지 않는 긴 사용은 확인하지 않았습니다.
 
-`codex` 모드는 `pnpm studio launch --mode codex`(`B_STUDIO_MODE=codex`)로 켭니다. 쓸 모델은 `B_STUDIO_CODEX_MODEL`로 고정하고, 비우면 로그인 계정의 기본 모델을 씁니다. Codex SDK에는 대화를 갈라 이어받는 경로가 없어 **이전 대화를 이어받지 않습니다**. 대신 세션에 최근 3개 요청의 요약(요청 앞 200자·결과 앞 300자, 블록 전체 2,000자 상한)만 남겨 다음 요청 앞에 붙입니다. 격리는 세 겹입니다: 실행마다 만드는 빈 작업 폴더 + 읽기 전용 샌드박스 + 빈 `CODEX_HOME`(로그인 파일 `auth.json`만 심볼릭 링크로 빌려오고 사용자 `~/.codex`의 설정·스킬·MCP 서버는 읽지 않음). 다른 사람이 쓰는 서버가 아니라 **본인 PC 전용**입니다.
+`codex` 모드는 `pnpm studio launch --mode codex`(`JANGSEUNG_MODE=codex`)로 켭니다. 쓸 모델은 `JANGSEUNG_CODEX_MODEL`로 고정하고, 비우면 로그인 계정의 기본 모델을 씁니다. Codex SDK에는 대화를 갈라 이어받는 경로가 없어 **이전 대화를 이어받지 않습니다**. 대신 세션에 최근 3개 요청의 요약(요청 앞 200자·결과 앞 300자, 블록 전체 2,000자 상한)만 남겨 다음 요청 앞에 붙입니다. 격리는 세 겹입니다: 실행마다 만드는 빈 작업 폴더 + 읽기 전용 샌드박스 + 빈 `CODEX_HOME`(로그인 파일 `auth.json`만 심볼릭 링크로 빌려오고 사용자 `~/.codex`의 설정·스킬·MCP 서버는 읽지 않음). 다른 사람이 쓰는 서버가 아니라 **본인 PC 전용**입니다.
 
-`commandcode` 모드는 `pnpm studio launch --mode commandcode`(`B_STUDIO_MODE=commandcode`)로 켭니다. 모델은 세션을 만들 때(`POST /api/sessions`의 `modelId`, desk 새 요청의 AI·계정 선택) 고르거나 `B_STUDIO_CMD_MODEL`로 고정하고, 비우면 로그인 계정의 기본 모델(보통 DeepSeek)을 씁니다. `B_STUDIO_CMD_FREE_ONLY=1`이면 무료 모델만 쓰도록 강제합니다(고른 모델이 무료가 아니면 세션을 만들지 않습니다). 실제로 쓴 모델 이름은 세션 이벤트로 기록됩니다. 격리는 실행마다 만드는 빈 작업 폴더 + 프로젝트 `.commandcode/settings.json`의 `permissions.allow: ["mcp__b_studio__*"]`(그 밖의 내장 도구는 헤드리스 기본에서 거부) + 빈 임시 HOME(로그인 파일 `~/.commandcode/auth.json`만 심볼릭 링크로 빌려오고 사용자 설정·스킬·mods·MCP 서버는 읽지 않음) 세 겹입니다. Command Code는 대화를 갈라(fork) 이어받으므로 이전 대화를 이어서 작업할 수 있습니다. 다른 사람이 쓰는 서버가 아니라 **본인 PC 전용**입니다.
+`commandcode` 모드는 `pnpm studio launch --mode commandcode`(`JANGSEUNG_MODE=commandcode`)로 켭니다. 모델은 세션을 만들 때(`POST /api/sessions`의 `modelId`, desk 새 요청의 AI·계정 선택) 고르거나 `JANGSEUNG_CMD_MODEL`로 고정하고, 비우면 로그인 계정의 기본 모델(보통 DeepSeek)을 씁니다. `JANGSEUNG_CMD_FREE_ONLY=1`이면 무료 모델만 쓰도록 강제합니다(고른 모델이 무료가 아니면 세션을 만들지 않습니다). 실제로 쓴 모델 이름은 세션 이벤트로 기록됩니다. 격리는 실행마다 만드는 빈 작업 폴더 + 프로젝트 `.commandcode/settings.json`의 `permissions.allow: ["mcp__b_studio__*"]`(그 밖의 내장 도구는 헤드리스 기본에서 거부) + 빈 임시 HOME(로그인 파일 `~/.commandcode/auth.json`만 심볼릭 링크로 빌려오고 사용자 설정·스킬·mods·MCP 서버는 읽지 않음) 세 겹입니다. Command Code는 대화를 갈라(fork) 이어받으므로 이전 대화를 이어서 작업할 수 있습니다. 다른 사람이 쓰는 서버가 아니라 **본인 PC 전용**입니다.
 
-`opencode` 모드는 `pnpm studio:opencode`(`B_STUDIO_MODE=opencode`)로 켭니다. **모델을 반드시 골라야 합니다**(CLI·벤치·스튜디오 모두 기본 모델을 추측하지 않습니다). 로그인한 제공자의 모델을 고르고, 로그인 파일(`~/.local/share/opencode/auth.json`)이 있으면 실행마다 임시 HOME에 심볼릭 링크로만 빌려옵니다(내용을 읽거나 복사하지 않습니다). `B_STUDIO_OPENCODE_FREE_ONLY=1`이면 무료 모델만 보여줍니다(기본은 꺼짐). 실제로 쓴 모델 이름은 세션 이벤트로 기록됩니다.
+`opencode` 모드는 `pnpm studio:opencode`(`JANGSEUNG_MODE=opencode`)로 켭니다. **모델을 반드시 골라야 합니다**(CLI·벤치·스튜디오 모두 기본 모델을 추측하지 않습니다). 로그인한 제공자의 모델을 고르고, 로그인 파일(`~/.local/share/opencode/auth.json`)이 있으면 실행마다 임시 HOME에 심볼릭 링크로만 빌려옵니다(내용을 읽거나 복사하지 않습니다). `JANGSEUNG_OPENCODE_FREE_ONLY=1`이면 무료 모델만 보여줍니다(기본은 꺼짐). 실제로 쓴 모델 이름은 세션 이벤트로 기록됩니다.
 
 **무료 Zen 거절(중요).** 무료 Zen 티어(`opencode` 제공자의 free 모델)는 jangseung처럼 내장 도구를 좁힌 구성을 거절합니다. 조건을 나눠 잰 결과입니다(무료 모델, 요청 "reply with the single word ok").
 
@@ -61,14 +61,14 @@
 
 ### 인증 없는 모드 (기본, 개인 PC)
 
-`B_STUDIO_AUTH`를 정하지 않으면 인증 없이 동작합니다. 이 모드에서는 **이 컴퓨터의 주소(`127.0.0.1`·`localhost`·`::1`)로 온 요청만** 받습니다. 요청을 보낸 쪽을 가릴 수단이 Host뿐이라서입니다 — 다른 사이트가 자기 도메인을 127.0.0.1로 풀리게 하면(DNS 리바인딩) 브라우저는 그 도메인으로 로컬 스튜디오를 부를 수 있습니다.
+`JANGSEUNG_AUTH`를 정하지 않으면 인증 없이 동작합니다. 이 모드에서는 **이 컴퓨터의 주소(`127.0.0.1`·`localhost`·`::1`)로 온 요청만** 받습니다. 요청을 보낸 쪽을 가릴 수단이 Host뿐이라서입니다 — 다른 사이트가 자기 도메인을 127.0.0.1로 풀리게 하면(DNS 리바인딩) 브라우저는 그 도메인으로 로컬 스튜디오를 부를 수 있습니다.
 
 **Host만으로는 부족합니다.** 같은 컴퓨터의 컨테이너(`host.docker.internal`은 호스트 루프백으로 이어집니다)나 다른 프로세스는 Host를 마음대로 정할 수 있어서, 인증 없는 모드는 상태 확인(`/api/health`·`/api/health/routes`, 정확히 일치) 말고는 **모든 요청에 로컬 토큰 쿠키**(`b_studio_local`)를 요구합니다. 토큰은 서버가 시작할 때 `~/.cache/b-studio/launch/local-token`(폴더 0700·파일 0600)에 만들고, desk와 `studio` 명령이 그 파일을 읽어 모든 요청에 싣습니다. 직접 `curl`로 부르려면 `Cookie: b_studio_local=<파일의 값>`을 더하세요(ADR-252).
 
 인증 없이 다른 이름으로 띄워야 하면(사설망 안의 호스트 이름, 앞단 프록시) 그 이름을 적습니다. 적은 이름으로 닿을 수 있는 사람은 모두 믿는다는 뜻이므로, 여러 사람이 쓰는 서버에서는 아래의 token·proxy 모드를 쓰세요.
 
 ```bash
-B_STUDIO_ALLOWED_HOSTS=studio.internal,build-box pnpm studio launch
+JANGSEUNG_ALLOWED_HOSTS=studio.internal,build-box pnpm studio launch
 ```
 
 - 쉼표로 구분하고 포트는 적지 않습니다. 대소문자를 가리지 않습니다.
@@ -81,18 +81,18 @@ B_STUDIO_ALLOWED_HOSTS=studio.internal,build-box pnpm studio launch
 pnpm studio auth token alice
 ```
 
-출력된 평문 토큰은 사용자에게 한 번만 전달하고, 해시 값은 `B_STUDIO_AUTH_TOKENS`에 넣습니다. 클라이언트는 `POST /api/auth/login`에 `{ "name": "alice", "token": "<평문 토큰>" }`을 보내 서명한 세션 쿠키(`b_studio_session`, 스크립트가 읽지 못하고 `SameSite=Lax`)를 받아 이후 요청에 싣습니다. 로그인 화면은 없습니다(웹 화면이 지워졌습니다). 로그인 라우트는 `/api/auth/login`·`logout`·`revoke`입니다. 주요 변수는 `B_STUDIO_AUTH=token`, `B_STUDIO_AUTH_SECRET`, `B_STUDIO_AUTH_TOKENS`, `B_STUDIO_AUTH_ADMINS`, `B_STUDIO_AUTH_SESSION_HOURS`입니다.
+출력된 평문 토큰은 사용자에게 한 번만 전달하고, 해시 값은 `JANGSEUNG_AUTH_TOKENS`에 넣습니다. 클라이언트는 `POST /api/auth/login`에 `{ "name": "alice", "token": "<평문 토큰>" }`을 보내 서명한 세션 쿠키(`b_studio_session`, 스크립트가 읽지 못하고 `SameSite=Lax`)를 받아 이후 요청에 싣습니다. 로그인 화면은 없습니다(웹 화면이 지워졌습니다). 로그인 라우트는 `/api/auth/login`·`logout`·`revoke`입니다. 주요 변수는 `JANGSEUNG_AUTH=token`, `JANGSEUNG_AUTH_SECRET`, `JANGSEUNG_AUTH_TOKENS`, `JANGSEUNG_AUTH_ADMINS`, `JANGSEUNG_AUTH_SESSION_HOURS`입니다.
 
 ### proxy 모드
 
-oauth2-proxy 같은 신뢰할 수 있는 인증 프록시 뒤에 둘 때 사용합니다. `B_STUDIO_AUTH=proxy`, `B_STUDIO_AUTH_PROXY_SECRET`, `B_STUDIO_AUTH_USER_HEADER`를 설정하고, 외부 요청이 jangseung에 직접 닿지 않도록 네트워크 계층에서도 프록시를 강제하세요.
+oauth2-proxy 같은 신뢰할 수 있는 인증 프록시 뒤에 둘 때 사용합니다. `JANGSEUNG_AUTH=proxy`, `JANGSEUNG_AUTH_PROXY_SECRET`, `JANGSEUNG_AUTH_USER_HEADER`를 설정하고, 외부 요청이 jangseung에 직접 닿지 않도록 네트워크 계층에서도 프록시를 강제하세요.
 
 ## 토큰 사용량 제한
 
-- `B_STUDIO_SESSION_TOKEN_LIMIT`: 세션 하나의 누적 토큰 상한
-- `B_STUDIO_USER_TOKEN_LIMIT`: 사용자별 기간 상한
-- `B_STUDIO_USER_TOKEN_WINDOW`: 사용자 한도 기간
-- `B_STUDIO_USAGE_DIR`: 사용자별 사용량 기록 위치(같은 폴더의 `spend.json`에 터미널 세션이 날마다 CLI·모델별로 쓴 토큰과 CLI가 알린 비용을 35일까지 남깁니다. `studio desk` 사용량 화면의 오늘·최근 7일이 이것을 읽습니다)
+- `JANGSEUNG_SESSION_TOKEN_LIMIT`: 세션 하나의 누적 토큰 상한
+- `JANGSEUNG_USER_TOKEN_LIMIT`: 사용자별 기간 상한
+- `JANGSEUNG_USER_TOKEN_WINDOW`: 사용자 한도 기간
+- `JANGSEUNG_USAGE_DIR`: 사용자별 사용량 기록 위치(같은 폴더의 `spend.json`에 터미널 세션이 날마다 CLI·모델별로 쓴 토큰과 CLI가 알린 비용을 35일까지 남깁니다. `studio desk` 사용량 화면의 오늘·최근 7일이 이것을 읽습니다)
 
 상한을 넘으면 진행 중인 요청을 멈추고 검증 전 변경을 되돌립니다. 모델 공급자 청구 한도도 별도로 설정해야 합니다.
 
@@ -110,12 +110,12 @@ oauth2-proxy 같은 신뢰할 수 있는 인증 프록시 뒤에 둘 때 사용�
 
 추정 비용을 보려면 100만 토큰당 단가를 달러로 넣습니다. **네 값이 모두 있어야** 계산하고, 없으면 "단가 미설정"으로 둡니다.
 
-- `B_STUDIO_PRICE_INPUT_PER_M`
-- `B_STUDIO_PRICE_OUTPUT_PER_M`
-- `B_STUDIO_PRICE_CACHE_READ_PER_M`
-- `B_STUDIO_PRICE_CACHE_WRITE_PER_M`
+- `JANGSEUNG_PRICE_INPUT_PER_M`
+- `JANGSEUNG_PRICE_OUTPUT_PER_M`
+- `JANGSEUNG_PRICE_CACHE_READ_PER_M`
+- `JANGSEUNG_PRICE_CACHE_WRITE_PER_M`
 
-한 실행에 모델이 섞이면(승격 등) 단가 하나로는 비용이 틀립니다. 모델 이름 일부를 키로 하는 단가 표를 `B_STUDIO_TOKEN_PRICES_JSON`(JSON 문자열)에 넣으면 **모델별로 곱한 값이 단일 단가보다 우선**합니다. 키가 모델 이름에 포함되면 매칭하고, 여러 개면 가장 긴 키를 씁니다(예 `haiku-4-5`). 값을 찾지 못한 모델이 하나라도 있으면 합계 비용은 쓰지 않고 "단가 없음: <모델>"만 보여 줍니다. **값은 코드에 적지 않고 이 환경 변수로만** 받습니다.
+한 실행에 모델이 섞이면(승격 등) 단가 하나로는 비용이 틀립니다. 모델 이름 일부를 키로 하는 단가 표를 `JANGSEUNG_TOKEN_PRICES_JSON`(JSON 문자열)에 넣으면 **모델별로 곱한 값이 단일 단가보다 우선**합니다. 키가 모델 이름에 포함되면 매칭하고, 여러 개면 가장 긴 키를 씁니다(예 `haiku-4-5`). 값을 찾지 못한 모델이 하나라도 있으면 합계 비용은 쓰지 않고 "단가 없음: <모델>"만 보여 줍니다. **값은 코드에 적지 않고 이 환경 변수로만** 받습니다.
 
 ```json
 {
@@ -144,7 +144,7 @@ JSON이 잘못됐으면 서버는 죽지 않고 토큰 보고서에 "단가 표�
 
 계획 모델에게 **레인 사이 인터페이스 계약**을 한 번 받아, 레인을 돌리기 전에 S2(계약 먼저)로 게시합니다. [E2](experiments.md#2026-09-29-e2-조율-전략-s2s5)에서 계약을 먼저 공유하면 격리 병렬(4/9)보다 성공이 많았지만(9/9), 그 계약은 **사람이 써 준 것**이었습니다([ADR-059](decisions.md#adr-059-계약으로-엮인-병렬-작업은-계약을-먼저-게시하고s2-조율은-켤-때만-한다)의 가장 큰 한계). 이 설정은 그 계약을 계획 모델이 쓰게 합니다.
 
-- `B_STUDIO_PLAN_CONTRACTS=on`이면 켭니다. **기본은 꺼짐**입니다 — 효과를 벤치로 재기 전에는 켜지 않습니다(ADR-059 보강 예정).
+- `JANGSEUNG_PLAN_CONTRACTS=on`이면 켭니다. **기본은 꺼짐**입니다 — 효과를 벤치로 재기 전에는 켜지 않습니다(ADR-059 보강 예정).
 - 켜도 **API 모드의 모델 계획**(고정 계획 아님)에서, 레인이 **2개 이상**이고, 조율 입력이 없을 때만 받습니다. 레인이 하나면 레인 사이 경계가 없어 모델을 부르지 않습니다.
 - 계약을 받지 못하면(형식 오류·모델 오류) **계획을 실패시키지 않고** 계약 없이 진행합니다. 계획 카드의 "레인 사이 계약" 절에 이유를 담은 경고 한 줄이 남고, 그때까지 쓴 토큰은 지표에 남습니다.
 - 계약 호출의 토큰·시간은 계획 지표에 따로 남고(`metrics.contracts`), **합계 토큰과 모델 호출 수도 함께 늘어납니다** — 계약이 공짜처럼 보이지 않게 하려는 것입니다.
@@ -165,7 +165,7 @@ JSON이 잘못됐으면 서버는 죽지 않고 토큰 보고서에 "단가 표�
 
 ## 모델 레지스트리
 
-[`config/model-registry.example.json`](../config/model-registry.example.json)을 복사해 공급자, 모델, 비용과 기능을 설정하고 `B_STUDIO_MODEL_REGISTRY`로 경로를 지정합니다. API 키는 레지스트리 파일에 넣지 말고 공급자별 환경 변수나 시크릿 저장소에서 주입하세요.
+[`config/model-registry.example.json`](../config/model-registry.example.json)을 복사해 공급자, 모델, 비용과 기능을 설정하고 `JANGSEUNG_MODEL_REGISTRY`로 경로를 지정합니다. API 키는 레지스트리 파일에 넣지 말고 공급자별 환경 변수나 시크릿 저장소에서 주입하세요.
 
 ## 남은 샌드박스 자원 정리
 
@@ -199,14 +199,14 @@ pnpm studio sandbox prune
 
 같은 프로젝트로 캐시를 비운 기동과 캐시가 찬 기동을 비교합니다.
 
-1. **캐시를 비우고 첫 기동을 잰다.** `docker builder prune`는 **쓰지 마세요** — 이 PC의 모든 프로젝트 빌드 캐시를 지워 다른 프로젝트에 영향을 줍니다. 대신 공유 캐시 볼륨을 지우고(있는 것만) `B_STUDIO_SANDBOX_BUILD_NO_CACHE=1`로 `boot-probe`를 돌립니다. 실행 중인 샌드박스가 쓰는 볼륨은 지워지지 않으므로 그 세션을 먼저 멈춥니다.
+1. **캐시를 비우고 첫 기동을 잰다.** `docker builder prune`는 **쓰지 마세요** — 이 PC의 모든 프로젝트 빌드 캐시를 지워 다른 프로젝트에 영향을 줍니다. 대신 공유 캐시 볼륨을 지우고(있는 것만) `JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1`로 `boot-probe`를 돌립니다. 실행 중인 샌드박스가 쓰는 볼륨은 지워지지 않으므로 그 세션을 먼저 멈춥니다.
 
    ```bash
    docker volume rm b-studio-cache-pnpm b-studio-cache-gradle   # 있으면. 프로젝트마다 이름이 다르다
-   B_STUDIO_SANDBOX_BUILD_NO_CACHE=1 pnpm studio boot-probe examples/orders --json
+   JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1 pnpm studio boot-probe examples/orders --json
    ```
 
-   `B_STUDIO_SANDBOX_BUILD_NO_CACHE=1`은 **이 샌드박스 프로젝트의 이미지만** `compose build --no-cache`로 빌드하고, 스냅샷 볼륨도 쓰지 않습니다(스냅샷 볼륨을 지우지는 않습니다 — 다른 세션이 쓸 수 있습니다). 다른 프로젝트의 빌드 캐시는 건드리지 않습니다.
+   `JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1`은 **이 샌드박스 프로젝트의 이미지만** `compose build --no-cache`로 빌드하고, 스냅샷 볼륨도 쓰지 않습니다(스냅샷 볼륨을 지우지는 않습니다 — 다른 세션이 쓸 수 있습니다). 다른 프로젝트의 빌드 캐시는 건드리지 않습니다.
 
 2. **캐시가 찬 기동을 잰다.** 같은 프로젝트로 변수 없이 다시 실행합니다.
 
@@ -218,7 +218,7 @@ pnpm studio sandbox prune
 
 | 실행 | 기동 수신 | 기동 시간 | 비고 |
 |---|---|---|---|
-| 캐시 없음 | web 114MB · api 27KB · db 29KB | 58.8초 | 공유 캐시 볼륨을 비우고 `B_STUDIO_SANDBOX_BUILD_NO_CACHE=1`로 실행 |
+| 캐시 없음 | web 114MB · api 27KB · db 29KB | 58.8초 | 공유 캐시 볼륨을 비우고 `JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1`로 실행 |
 | 캐시 있음 | web 4.46MB · api 27KB · db 29KB | 22.6초 | 같은 프로젝트로 변수 없이 다시 실행 |
 
 2026-09-29 `examples/orders`, 커밋 7e845fe에서 잰 값입니다. pnpm 저장소 캐시(`b-studio-cache-pnpm`)가 web 기동의 수신을 **96%**, 기동 시간을 **62%** 줄였습니다. api는 Gradle 의존성을 이미지에 구워 두어 두 경우 모두 기동 중 수신이 거의 없습니다. 대신 캐시 없는 빌드에서 받은 의존성은 이미지 빌드 단계라 이 표에 잡히지 않습니다(아래 한계). 베이스 이미지(`FROM`)는 `--no-cache`로도 다시 받지 않습니다.
@@ -228,8 +228,8 @@ pnpm studio sandbox prune
 ### 어떤 볼륨·이미지가 캐시인가
 
 - **공유 캐시 볼륨**: 프로젝트 `compose.yaml`에서 `external: true` + 고정 이름으로 선언한 볼륨입니다(`b-studio-cache-pnpm`, `b-studio-cache-gradle`, `b-studio-cache-uv` 등). 예: `examples/orders`의 `pnpm-store` → `b-studio-cache-pnpm`. 샌드박스를 지워도 남아 다음 기동을 빠르게 합니다.
-- **이미지 빌드 캐시**: `docker build`가 남기는 레이어 캐시입니다. 샌드박스 이미지 자체는 세션 정리 때 지워지지만(이름에 세션 id가 붙음) 빌드 레이어는 남아 다음 빌드를 빠르게 합니다. `docker builder prune`는 이 PC의 **모든** 프로젝트 빌드 캐시를 지우므로 캐시 효과를 잴 때 쓰지 말고, 이 프로젝트만 재려면 `B_STUDIO_SANDBOX_BUILD_NO_CACHE=1`로 실행하세요.
-- **스냅샷 볼륨**(`b-studio-snapshot-*`): 설치 결과를 다음 기동의 출발점으로 재사용하는 캐시입니다(`services.*.snapshots`). `B_STUDIO_SANDBOX_BUILD_NO_CACHE=1`이면 쓰지 않습니다(볼륨은 남습니다 — 다른 세션이 쓸 수 있습니다). 정말 지우려면 사용자가 `docker volume rm b-studio-snapshot-…`로 직접 지웁니다.
+- **이미지 빌드 캐시**: `docker build`가 남기는 레이어 캐시입니다. 샌드박스 이미지 자체는 세션 정리 때 지워지지만(이름에 세션 id가 붙음) 빌드 레이어는 남아 다음 빌드를 빠르게 합니다. `docker builder prune`는 이 PC의 **모든** 프로젝트 빌드 캐시를 지우므로 캐시 효과를 잴 때 쓰지 말고, 이 프로젝트만 재려면 `JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1`로 실행하세요.
+- **스냅샷 볼륨**(`b-studio-snapshot-*`): 설치 결과를 다음 기동의 출발점으로 재사용하는 캐시입니다(`services.*.snapshots`). `JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1`이면 쓰지 않습니다(볼륨은 남습니다 — 다른 세션이 쓸 수 있습니다). 정말 지우려면 사용자가 `docker volume rm b-studio-snapshot-…`로 직접 지웁니다.
 - **샌드박스 전용 볼륨**(일반 named volume: `node_modules`, `.next`, DB 데이터 등)은 세션을 멈추면 함께 지워지므로 캐시로 세지 않습니다.
 
 ### 한계
@@ -239,7 +239,7 @@ pnpm studio sandbox prune
 
 ## 원격 미리보기
 
-다른 PC에서 미리보기를 열려면 `B_STUDIO_PREVIEW_DOMAIN`, `B_STUDIO_PREVIEW_BIND`, `B_STUDIO_PREVIEW_PORT`로 호스트 기반 게이트웨이를 구성합니다. TLS 종료 프록시가 원래 `Host` 정보를 보존해야 합니다.
+다른 PC에서 미리보기를 열려면 `JANGSEUNG_PREVIEW_DOMAIN`, `JANGSEUNG_PREVIEW_BIND`, `JANGSEUNG_PREVIEW_PORT`로 호스트 기반 게이트웨이를 구성합니다. TLS 종료 프록시가 원래 `Host` 정보를 보존해야 합니다.
 
 ### 원격 브라우저(지나감)
 
@@ -252,7 +252,7 @@ pnpm studio sandbox prune
 
 같은 요청을 격리된 여러 후보에 한 번씩 보내고 결과를 나란히 비교합니다(API `/api/fleets`, desk의 `Ctrl-b f`). 승자를 골라도 원본에 병합하거나 PR을 만들지 않습니다 — 세션에서 diff와 검증 근거를 확인한 뒤 내보내세요.
 
-- **후보는 `{backend, model}` 짝**입니다. backend는 이 서버의 허용 목록(`B_STUDIO_MODE` + `B_STUDIO_BACKENDS`) 안에서만 고를 수 있고, model의 뜻은 backend마다 다릅니다(api=모델 레지스트리 id, 로컬 CLI=그 CLI에 넘길 모델 이름, 비우면 그 백엔드의 기본).
+- **후보는 `{backend, model}` 짝**입니다. backend는 이 서버의 허용 목록(`JANGSEUNG_MODE` + `JANGSEUNG_BACKENDS`) 안에서만 고를 수 있고, model의 뜻은 backend마다 다릅니다(api=모델 레지스트리 id, 로컬 CLI=그 CLI에 넘길 모델 이름, 비우면 그 백엔드의 기본).
 - 후보를 주지 않으면 서버가 기본 후보를 만듭니다. 허용 백엔드가 둘 이상이면 백엔드마다 하나, 하나뿐이면 **같은 백엔드로 두 번**(모델 하나여도 독립 시도 두 개를 비교)입니다.
 - CLI 백엔드 후보가 있으면 **멤버를 만들기 전에** 그 CLI 로그인을 확인합니다. 실패하면 Fleet을 만들지 않고 이유를 돌려줍니다(절반만 뜬 비교를 남기지 않습니다).
 - 데모 모드에서만 쓸 수 없습니다(준비된 대본이라 비교할 후보가 없습니다).
@@ -261,7 +261,7 @@ pnpm studio sandbox prune
 
 ## 세션 브랜치와 PR
 
-원본 프로젝트가 Git 저장소면 스튜디오는 세션 브랜치를 원격에 올리고 PR을 만들 수 있습니다. 호스트마다 토큰을 설정합니다: `B_STUDIO_GITHUB_TOKEN`, `B_STUDIO_GITLAB_TOKEN`, `B_STUDIO_GITEA_TOKEN`. 주소만으로 종류를 알 수 없는 사내 호스트는 `B_STUDIO_GIT_PROVIDER`(github·gitlab·gitea)로 정하고, 필요하면 `B_STUDIO_GITHUB_API_URL`, `B_STUDIO_GITLAB_API_URL`, `B_STUDIO_GITEA_API_URL`로 API 주소를 바꿉니다. 토큰이 없으면 PR을 만들지 않고 작성 페이지 링크만 보여 줍니다.
+원본 프로젝트가 Git 저장소면 스튜디오는 세션 브랜치를 원격에 올리고 PR을 만들 수 있습니다. 호스트마다 토큰을 설정합니다: `JANGSEUNG_GITHUB_TOKEN`, `JANGSEUNG_GITLAB_TOKEN`, `JANGSEUNG_GITEA_TOKEN`. 주소만으로 종류를 알 수 없는 사내 호스트는 `JANGSEUNG_GIT_PROVIDER`(github·gitlab·gitea)로 정하고, 필요하면 `JANGSEUNG_GITHUB_API_URL`, `JANGSEUNG_GITLAB_API_URL`, `JANGSEUNG_GITEA_API_URL`로 API 주소를 바꿉니다. 토큰이 없으면 PR을 만들지 않고 작성 페이지 링크만 보여 줍니다.
 
 올리고 PR을 만들기 전에 미리보기(desk 세션 자세히 `Ctrl-b i`의 올리기 탭, API `POST /api/sessions/<id>/export/preview`)가 점검 결과를 보입니다. 이슈 번호를 넣으면 PR 본문 첫 줄에 `Closes #N`이 들어가 병합할 때 이슈를 함께 닫고, 확인 목록에 다음이 보입니다.
 
@@ -277,8 +277,8 @@ pnpm studio sandbox prune
 
 계획이 만들 수 있는 크기와 동시에 도는 레인 수를 설정으로 바꿉니다. 기본값은 지금과 같습니다(작업 6개·레인 3개).
 
-- `B_STUDIO_MAX_LANES`(1~8, 기본 3): 동시에 돌릴 수 있는 레인 수. 계획 검증과 동시 실행 수(`runTaskGraph`)에 함께 쓰입니다.
-- `B_STUDIO_MAX_PLAN_TASKS`(1~16, 기본 6): 한 계획이 만들 수 있는 작업 수. 계획 프롬프트와 검증에 함께 쓰입니다.
+- `JANGSEUNG_MAX_LANES`(1~8, 기본 3): 동시에 돌릴 수 있는 레인 수. 계획 검증과 동시 실행 수(`runTaskGraph`)에 함께 쓰입니다.
+- `JANGSEUNG_MAX_PLAN_TASKS`(1~16, 기본 6): 한 계획이 만들 수 있는 작업 수. 계획 프롬프트와 검증에 함께 쓰입니다.
 - 설정은 **시작할 때 한 번** 읽습니다. 잘못된 값(정수가 아니거나 범위 밖)이면 기본값으로 돌리고 이유를 경고 로그(`[b-studio] …`)로 남깁니다.
 - **한계:** 기본 3을 넘는 레인은 아직 재 보지 않았습니다. 레인이 늘 때 게시판 통신 비용과 통합 실패가 어떻게 변하는지는 다음 실험의 몫입니다. 계획 프롬프트에도 그 실행의 상한을 그대로 알려 주므로, 올린 만큼 모델이 더 나눌 수 있습니다.
 - **게시판 예산과 함께 보세요**: 게시판 한도(레인당 쓰기 8개·읽기 32KB·한 번에 20개)는 **레인 수와 무관하게 레인당**입니다. 레인이 늘면 한 레인이 읽어야 할 메모(다른 레인의 것 포함)가 늘어나므로 예산에 먼저 걸려 잘릴 수 있습니다 — 레인을 3개 넘게 올릴 때는 읽기 예산(`readLimit`·`readBytesPerLane`)을 함께 늘려야 할 수 있습니다(지금은 그대로 둡니다).

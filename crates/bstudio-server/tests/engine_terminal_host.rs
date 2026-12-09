@@ -177,13 +177,13 @@ fn pty_띄우기_값은_진짜_ts와_순서까지_같다() {
 
 #[test]
 fn 서버_환경의_비밀은_pty로_내려가지_않는다() {
-    let env: Vec<(String, String)> = [("HOME", "/h"), ("PATH", "/usr/bin"), ("SECRET_TOKEN", "s"), ("NODE_OPTIONS", "--require /x"), ("CLAUDECODE", "1"), ("B_STUDIO_X", "1"), ("SHELL", "/bin/bash")]
+    let env: Vec<(String, String)> = [("HOME", "/h"), ("PATH", "/usr/bin"), ("SECRET_TOKEN", "s"), ("NODE_OPTIONS", "--require /x"), ("CLAUDECODE", "1"), ("JANGSEUNG_X", "1"), ("SHELL", "/bin/bash")]
         .iter()
         .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
         .collect();
     let launch = pty_launch(Some("/gw"), CliKind::Claude, &env, None, None, None, &[]).unwrap();
     let names: Vec<&str> = launch.env.iter().map(|(key, _)| key.as_str()).collect();
-    for hidden in ["SECRET_TOKEN", "NODE_OPTIONS", "CLAUDECODE", "B_STUDIO_X"] {
+    for hidden in ["SECRET_TOKEN", "NODE_OPTIONS", "CLAUDECODE", "JANGSEUNG_X"] {
         assert!(!names.contains(&hidden), "{hidden}가 내려갔다: {names:?}");
     }
     assert!(names.contains(&"HOME"));
@@ -280,7 +280,7 @@ fn env_of(items: &[(&str, &str)]) -> Vec<(String, String)> {
 #[tokio::test]
 async fn cli_찾기는_설정된_절대_경로를_그대로_쓴다() {
     // 있는지는 보지 않는다(옛 코드와 같다). 앞뒤 공백은 지운다
-    let found = find_host_cli(&env_of(&[("B_STUDIO_CLAUDE_BIN", "  /opt/x/claude  "), ("PATH", "/nonexistent")]), CliKind::Claude).await.unwrap();
+    let found = find_host_cli(&env_of(&[("JANGSEUNG_CLAUDE_BIN", "  /opt/x/claude  "), ("PATH", "/nonexistent")]), CliKind::Claude).await.unwrap();
     assert_eq!(found, "/opt/x/claude");
 }
 
@@ -290,7 +290,7 @@ async fn cli_찾기는_상대_경로_설정을_버리고_path에서_찾는다() 
     let bin = world.path().join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     write_executable(&bin.join("claude"), "#!/bin/sh\nexit 0\n");
-    let env = env_of(&[("B_STUDIO_CLAUDE_BIN", "relative/claude"), ("PATH", &bin.to_string_lossy())]);
+    let env = env_of(&[("JANGSEUNG_CLAUDE_BIN", "relative/claude"), ("PATH", &bin.to_string_lossy())]);
     assert_eq!(find_host_cli(&env, CliKind::Claude).await.unwrap(), bin.join("claude").to_string_lossy());
 }
 
@@ -299,7 +299,7 @@ async fn cli_찾기는_못_찾으면_던지고_빈_path는_찾지_못한_것이�
     let world = tempfile::tempdir().unwrap();
     let error = find_host_cli(&env_of(&[("PATH", &world.path().to_string_lossy())]), CliKind::Claude).await.unwrap_err();
     assert!(error.starts_with("이 컴퓨터에서 claude CLI를 찾지 못했습니다\n"), "{error}");
-    assert!(error.contains("B_STUDIO_CLAUDE_BIN"));
+    assert!(error.contains("JANGSEUNG_CLAUDE_BIN"));
 }
 
 #[test]
@@ -322,12 +322,12 @@ async fn cli_찾기는_설정_값을_셸_글로_잇지_않는다() {
     let world = tempfile::tempdir().unwrap();
     let marker = world.path().join("pwned");
     let hostile = format!("$(touch {m}); `touch {m}`; touch {m}", m = marker.display());
-    let env = env_of(&[("PATH", &hostile), ("B_STUDIO_CLAUDE_BIN", &format!("rel/$(touch {})", marker.display()))]);
+    let env = env_of(&[("PATH", &hostile), ("JANGSEUNG_CLAUDE_BIN", &format!("rel/$(touch {})", marker.display()))]);
     let _ = find_host_cli(&env, CliKind::Claude).await;
     assert!(!marker.exists(), "설정 값이 셸에서 실행됐다");
     // 절대 경로 설정에 셸 문법이 있어도 글자 그대로 돌려줄 뿐이다
     let literal = format!("/tmp/x; touch {}", marker.display());
-    let found = find_host_cli(&env_of(&[("B_STUDIO_CLAUDE_BIN", &literal)]), CliKind::Claude).await.unwrap();
+    let found = find_host_cli(&env_of(&[("JANGSEUNG_CLAUDE_BIN", &literal)]), CliKind::Claude).await.unwrap();
     assert_eq!(found, literal);
     assert!(!marker.exists());
 }

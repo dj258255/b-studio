@@ -222,26 +222,26 @@ secrets:
     description: external API 인증 전용
 ```
 
-값은 `studio.yaml`에 적지 않습니다. 서버의 같은 이름 환경 변수, `B_STUDIO_SECRET_<NAME>`, 또는 `B_STUDIO_SECRETS_FILE`이 가리키는 파일에서 읽습니다. external API 인증에만 쓰는 값은 `services`를 비워 edge에만 전달하세요.
+값은 `studio.yaml`에 적지 않습니다. 서버의 같은 이름 환경 변수, `JANGSEUNG_SECRET_<NAME>`, 또는 `JANGSEUNG_SECRETS_FILE`이 가리키는 파일에서 읽습니다. external API 인증에만 쓰는 값은 `services`를 비워 edge에만 전달하세요.
 
-## 실험 기능 (`B_STUDIO_EXPERIMENTAL`)
+## 실험 기능 (`JANGSEUNG_EXPERIMENTAL`)
 
 지원 범위(단일 세션, 로컬 CLI 백엔드, 로컬 Docker, desk와 이 컴퓨터 방식 세션 터미널) 밖의 기능은 기본 화면에서 숨깁니다(ADR-166, [구현 상태의 지원 범위](status.md#지원-범위)). 스튜디오를 띄울 때 환경 변수로 켭니다.
 
 ```bash
-B_STUDIO_EXPERIMENTAL=1 pnpm studio launch
+JANGSEUNG_EXPERIMENTAL=1 pnpm studio launch
 ```
 
 - 세션 터미널(아래)과 터미널 작업대는 개인 PC 모드면 이 값 없이 됩니다(이 컴퓨터 방식, ADR-200). 컨테이너 방식 세션 터미널만 이 값을 켜야 열립니다. `pnpm studio`(명령 없이)는 새로 띄울 때 이 값을 켭니다(desk의 실험 화면이 보이도록).
 - 켜면 에이전트에게 나눠서 병렬·여러 명 비교로 넘기자고 제안하는 도구(`propose_mode`)가 더해집니다.
 - 끄면 desk의 작업 나누기(`Ctrl-b t`)·여러 AI 비교(`Ctrl-b f`)가 열리지 않고 "실험 기능입니다" 알림만 보입니다. desk는 시작할 때 `/api/health`의 `experimental`로 이 값을 읽습니다.
 - **숨기는 것이지 막는 것이 아닙니다.** 여러 AI 비교·작업 분해의 API, 벤치, E2E는 켜지 않아도 그대로 동작합니다.
-- 다른 백엔드(`B_STUDIO_BACKENDS`)는 자기 환경 변수로 고르는 것이라 이 값과 무관합니다. 그 값을 직접 넣었다면 이미 고른 것으로 봅니다.
+- 다른 백엔드(`JANGSEUNG_BACKENDS`)는 자기 환경 변수로 고르는 것이라 이 값과 무관합니다. 그 값을 직접 넣었다면 이미 고른 것으로 봅니다.
 - 값은 `1`·`true`·`on`입니다. 스튜디오를 다시 띄워야 바뀝니다.
 
 ## 세션 터미널
 
-세션마다 에이전트 CLI를 터미널로 직접 씁니다(ADR-169, ADR-170, ADR-172, ADR-173). 화면은 터미널 작업대 desk의 칸입니다(ADR-186). 개인 PC 모드에서 됩니다(인증을 켠 서버 방식은 운영자가 켜는 실험, 아래 "인증을 켠 서버 방식에서 열기"). **기본은 이 컴퓨터에 깔린 CLI를 그대로 띄우는 방식이고(지원, 실험 기능 없이 열림), 컨테이너 안에서 열려면 `B_STUDIO_TERMINAL=container`와 `B_STUDIO_EXPERIMENTAL=1`로 띄웁니다(실험).**
+세션마다 에이전트 CLI를 터미널로 직접 씁니다(ADR-169, ADR-170, ADR-172, ADR-173). 화면은 터미널 작업대 desk의 칸입니다(ADR-186). 개인 PC 모드에서 됩니다(인증을 켠 서버 방식은 운영자가 켜는 실험, 아래 "인증을 켠 서버 방식에서 열기"). **기본은 이 컴퓨터에 깔린 CLI를 그대로 띄우는 방식이고(지원, 실험 기능 없이 열림), 컨테이너 안에서 열려면 `JANGSEUNG_TERMINAL=container`와 `JANGSEUNG_EXPERIMENTAL=1`로 띄웁니다(실험).**
 
 ```bash
 pnpm studio      # 스튜디오를 띄우고(실험 기능도 켬) desk를 연다
@@ -272,15 +272,15 @@ pnpm studio      # 스튜디오를 띄우고(실험 기능도 켬) desk를 연�
 - 파일을 바꾸지 않은 턴은 검증 없이 끝나고 샌드박스도 켜지 않습니다.
 - 실행을 취소하면 CLI에 Esc를 보내고 변경을 되돌립니다. Esc로 직접 끊은 요청은 다음 요청을 보내거나(같은 요청에 이어집니다) CLI를 끝낼 때까지 열려 있고, 그동안 API는 요청을 받지 않습니다.
 - 터미널의 요청에는 호환 깨짐 허용·가볍게 확인 같은 옵션이 없습니다.
-- 터미널 실행의 토큰은 CLI의 텔레메트리로 세어(ADR-176) API로 보낸 요청과 같은 한도에 들어갑니다: 세션 토큰 한도(`B_STUDIO_SESSION_TOKEN_LIMIT`)와 사람별 예산을 넘으면 그 요청을 멈추고 되돌리며 다음 요청을 받지 않습니다. 턴 상한은 studio.yaml의 `workflow.maxTurns`를 쓰고, 터미널에서는 한 요청의 모델 호출 수로 셉니다. 상한에 닿으면 그 뒤 쓰기 도구를 거절하고, 검증을 통과하면 "턴 상한에서 멈춤"으로 체크포인트를 남깁니다. 터미널 실행에는 실행기 기본 상한(60)이 없습니다(사람이 모는 터미널이라 `workflow.maxTurns`를 정했을 때만 겁니다).
-- 요청이 120초(`B_STUDIO_TERMINAL_STALL_SECONDS`, 초) 넘게 움직임이 없으면 세션 기록과 터미널에 한 번 알립니다. 멈추거나 되돌리지 않고, 다시 움직인 뒤 또 멈추면 다시 알립니다.
-- 정체를 알리기만 하지 않고 한 번 깨우려면 `B_STUDIO_TERMINAL_STALL_NUDGE=1`(기본 꺼짐)로 켭니다. 켜면 정체 시간을 넘길 때 CLI 입력창에 "멈춘 것 같습니다. 진행 상황을 확인하고 이어서 하거나, 막혔으면 이유를 알려 주세요."를 붙여 넣고 Enter를 보냅니다. 한 실행에 보내는 수는 `B_STUDIO_TERMINAL_STALL_NUDGE_MAX`(기본 1, 1~5)이고 실행마다 새로 셉니다. 보낸 뒤에도 정체 시간만큼 더 멈춰 있으면 지금처럼 알리기만 합니다. CLI가 입력창에 있다는 신호(입력 대기 알림)가 마지막 사건일 때만 보냅니다. 보내기 직전에 터미널 화면에서 Claude 입력창이 보이고 비어 있음을 확인할 수 있어야 하므로 지금은 이 컴퓨터 방식의 Claude Code에서만 보내고, 다른 CLI·컨테이너 방식은 알리기만 합니다. 도구가 도는 중이거나 권한 요청·질문이 떠 있거나 신호를 모르거나 열린 요청이 없거나 터미널에 CLI가 떠 있지 않으면 보내지 않고 알리기만 합니다. 값이 틀리면 요청을 열 때 오류로 알립니다. studio.yaml이 아니라 환경 변수에 둡니다: 정체 시간(`B_STUDIO_TERMINAL_STALL_SECONDS`)과 같은 실행 환경의 설정이고, 프로젝트 파일을 공유받는 사람이 자기 몰래 켜지 않게 합니다.
+- 터미널 실행의 토큰은 CLI의 텔레메트리로 세어(ADR-176) API로 보낸 요청과 같은 한도에 들어갑니다: 세션 토큰 한도(`JANGSEUNG_SESSION_TOKEN_LIMIT`)와 사람별 예산을 넘으면 그 요청을 멈추고 되돌리며 다음 요청을 받지 않습니다. 턴 상한은 studio.yaml의 `workflow.maxTurns`를 쓰고, 터미널에서는 한 요청의 모델 호출 수로 셉니다. 상한에 닿으면 그 뒤 쓰기 도구를 거절하고, 검증을 통과하면 "턴 상한에서 멈춤"으로 체크포인트를 남깁니다. 터미널 실행에는 실행기 기본 상한(60)이 없습니다(사람이 모는 터미널이라 `workflow.maxTurns`를 정했을 때만 겁니다).
+- 요청이 120초(`JANGSEUNG_TERMINAL_STALL_SECONDS`, 초) 넘게 움직임이 없으면 세션 기록과 터미널에 한 번 알립니다. 멈추거나 되돌리지 않고, 다시 움직인 뒤 또 멈추면 다시 알립니다.
+- 정체를 알리기만 하지 않고 한 번 깨우려면 `JANGSEUNG_TERMINAL_STALL_NUDGE=1`(기본 꺼짐)로 켭니다. 켜면 정체 시간을 넘길 때 CLI 입력창에 "멈춘 것 같습니다. 진행 상황을 확인하고 이어서 하거나, 막혔으면 이유를 알려 주세요."를 붙여 넣고 Enter를 보냅니다. 한 실행에 보내는 수는 `JANGSEUNG_TERMINAL_STALL_NUDGE_MAX`(기본 1, 1~5)이고 실행마다 새로 셉니다. 보낸 뒤에도 정체 시간만큼 더 멈춰 있으면 지금처럼 알리기만 합니다. CLI가 입력창에 있다는 신호(입력 대기 알림)가 마지막 사건일 때만 보냅니다. 보내기 직전에 터미널 화면에서 Claude 입력창이 보이고 비어 있음을 확인할 수 있어야 하므로 지금은 이 컴퓨터 방식의 Claude Code에서만 보내고, 다른 CLI·컨테이너 방식은 알리기만 합니다. 도구가 도는 중이거나 권한 요청·질문이 떠 있거나 신호를 모르거나 열린 요청이 없거나 터미널에 CLI가 떠 있지 않으면 보내지 않고 알리기만 합니다. 값이 틀리면 요청을 열 때 오류로 알립니다. studio.yaml이 아니라 환경 변수에 둡니다: 정체 시간(`JANGSEUNG_TERMINAL_STALL_SECONDS`)과 같은 실행 환경의 설정이고, 프로젝트 파일을 공유받는 사람이 자기 몰래 켜지 않게 합니다.
 
 **알아 둘 것**
 
 - 컨테이너 방식에서는 컨테이너가 이 컴퓨터의 루프백 주소(`host.docker.internal`)에 닿아야 열립니다. macOS의 Docker Desktop에서 확인했습니다. 닿지 못하는 환경(리눅스 도커 엔진의 기본 구성)에서는 터미널이 열리지 않고 사유를 알립니다.
 - 컨테이너 방식에서는 훅과 jangseung 도구의 설정을 컨테이너의 `/etc/claude-code`에 읽기 전용으로 붙입니다. 터미널의 CLI에는 다른 MCP 서버를 더할 수 없습니다.
-- 컨테이너 방식에서 그 설정(주소와 토큰 포함)은 호스트의 `~/.cache/b-studio/agent-gateway/<샌드박스 id>/`에 이 사용자만 읽게 놓이고, 세션을 멈추면 지워집니다. 스튜디오를 끄거나 다시 띄울 때도 에이전트 컨테이너와 이 설정을 치웁니다. 자리를 바꾸려면 `B_STUDIO_AGENT_GATEWAY_DIR`.
+- 컨테이너 방식에서 그 설정(주소와 토큰 포함)은 호스트의 `~/.cache/b-studio/agent-gateway/<샌드박스 id>/`에 이 사용자만 읽게 놓이고, 세션을 멈추면 지워집니다. 스튜디오를 끄거나 다시 띄울 때도 에이전트 컨테이너와 이 설정을 치웁니다. 자리를 바꾸려면 `JANGSEUNG_AGENT_GATEWAY_DIR`.
 - 컨테이너 방식에서는 컨테이너의 나가는 통신을 막지 않습니다(CLI가 모델에 닿아야 합니다). 믿지 않는 프로젝트에서는 쓰지 마세요.
 - 이 컴퓨터 방식에서는 관문 설정을 `~/.cache/b-studio/agent-gateway/<샌드박스 id>/`에 이 사용자만 읽게 놓고, 세션을 멈추면 지웁니다.
 - 붙여 넣는 글에서는 제어 문자를 지웁니다. 남이 쓴 글(이슈 본문, 리뷰 지적)이 터미널의 키 입력이 되기 때문입니다. 글의 내용은 그대로 들어가므로 보내기 전에 읽으세요.
@@ -290,26 +290,26 @@ pnpm studio      # 스튜디오를 띄우고(실험 기능도 켬) desk를 연�
 
 - **여러 세션을 나란히**: desk가 세션 터미널을 터미널 하나에 1·2·4칸으로 띄웁니다(ADR-183). 키와 화면은 [시작하기의 터미널 작업대](getting-started.md#터미널-작업대studio-desk)에 있습니다.
 
-- **작업 카드**(서버, ADR-178): `POST /api/task-plans`에 `{ projectId, cards: [{ title, request, paths, doneCommand?, doneService? }] }`를 보내면 카드를 레인으로 묶어 레인마다 세션 터미널에서 돌립니다. 쓰기 범위가 겹치는 카드는 한 레인에서 순서대로, 겹치지 않으면 동시에 돕니다(동시 레인은 `B_STUDIO_MAX_LANES`, 기본 3). 카드의 경로 밖 쓰기는 막히고, `doneCommand`는 그 카드 동안만 게이트의 테스트로 돌며 통과해야 끝납니다. 레인마다 CLI가 폴더 신뢰를 처음 한 번 묻습니다 — 그 칸에서 고르세요.
+- **작업 카드**(서버, ADR-178): `POST /api/task-plans`에 `{ projectId, cards: [{ title, request, paths, doneCommand?, doneService? }] }`를 보내면 카드를 레인으로 묶어 레인마다 세션 터미널에서 돌립니다. 쓰기 범위가 겹치는 카드는 한 레인에서 순서대로, 겹치지 않으면 동시에 돕니다(동시 레인은 `JANGSEUNG_MAX_LANES`, 기본 3). 카드의 경로 밖 쓰기는 막히고, `doneCommand`는 그 카드 동안만 게이트의 테스트로 돌며 통과해야 끝납니다. 레인마다 CLI가 폴더 신뢰를 처음 한 번 묻습니다 — 그 칸에서 고르세요.
 - 완료 명령은 고른 서비스 컨테이너의 작업 폴더에서 돕니다. 실행한 계획은 desk의 작업 나누기 화면(`Ctrl-b t`)에서 레인 카드로 보고, 레인 칸을 나란히 엽니다.
 
 ### 인증을 켠 서버 방식에서 열기 (운영자 스위치, 실험)
 
-인증을 켠 서버(`B_STUDIO_AUTH=token` 또는 `proxy`)의 세션 터미널은 **운영자가 따로 켜야** 열립니다. 실제 환경에서 재 본 기록이 아직 없어서(ADR-245) 기본은 꺼짐입니다. 세 값이 모두 맞을 때만 열리고, 하나라도 틀리면 까닭을 적어 거절합니다(채팅식으로 돌아가지 않습니다).
+인증을 켠 서버(`JANGSEUNG_AUTH=token` 또는 `proxy`)의 세션 터미널은 **운영자가 따로 켜야** 열립니다. 실제 환경에서 재 본 기록이 아직 없어서(ADR-245) 기본은 꺼짐입니다. 세 값이 모두 맞을 때만 열리고, 하나라도 틀리면 까닭을 적어 거절합니다(채팅식으로 돌아가지 않습니다).
 
 ```bash
-B_STUDIO_AUTH=token … \
-B_STUDIO_SERVER_TERMINAL=1 \
-B_STUDIO_TERMINAL=container \
-B_STUDIO_EXPERIMENTAL=1 \
+JANGSEUNG_AUTH=token … \
+JANGSEUNG_SERVER_TERMINAL=1 \
+JANGSEUNG_TERMINAL=container \
+JANGSEUNG_EXPERIMENTAL=1 \
 pnpm studio launch
 ```
 
 | 변수 | 값 | 뜻 |
 |---|---|---|
-| `B_STUDIO_SERVER_TERMINAL` | 정확히 `1` | 서버 방식 세션 터미널을 켠다(`true`·`yes`는 켜지 않습니다). 인증을 끈 개인 PC는 이 값을 보지 않습니다 |
-| `B_STUDIO_TERMINAL` | `container`(비워 두면 닫힘) | 서버 방식은 세션의 컨테이너 안에서만 돕니다. 이 컴퓨터 방식(`host`)은 서버 방식에서 열리지 않습니다 |
-| `B_STUDIO_EXPERIMENTAL` | `1` | 컨테이너 방식은 실험입니다 |
+| `JANGSEUNG_SERVER_TERMINAL` | 정확히 `1` | 서버 방식 세션 터미널을 켠다(`true`·`yes`는 켜지 않습니다). 인증을 끈 개인 PC는 이 값을 보지 않습니다 |
+| `JANGSEUNG_TERMINAL` | `container`(비워 두면 닫힘) | 서버 방식은 세션의 컨테이너 안에서만 돕니다. 이 컴퓨터 방식(`host`)은 서버 방식에서 열리지 않습니다 |
+| `JANGSEUNG_EXPERIMENTAL` | `1` | 컨테이너 방식은 실험입니다 |
 
 - **로그인은 사람마다 컨테이너 안에서** 합니다(구독 로그인). 홈 볼륨은 사용자 × 프로젝트마다 따로 이름 `b-studio-agent-uhome-<사용자 id의 해시 32자>-<프로젝트>`입니다(ADR-231).
 - **관리자는 남의 터미널을 보고 닫기만** 합니다. 입력·크기·열기·확인 선언 변경 허용에 더해 AI 리뷰 돌리기·실행 중단·진행 중 지시·모델 바꾸기·체크포인트 되돌리기·이어서 작업·서비스 선택·탐색형 QA도 만든 사람만 합니다. 호환 깨짐·확인 선언 변경 허용과 리뷰 지적 닫기는 서버 방식이면 터미널을 켜지 않았어도 만든 사람만 합니다.
@@ -324,26 +324,26 @@ pnpm studio launch
 컨테이너 안에서 API 모드(jangseung 자체 CLI) 세션을 열려면, 서버가 **모델 키를 대신 붙이는 프록시**를 켭니다. 컨테이너에는 키가 없습니다(환경 변수·관문 폴더·실행 인자·이미지 어디에도). 컨테이너의 자체 CLI는 스튜디오가 따로 띄우는 **전용 귀**(`127.0.0.1`의 임의 포트, 훅·MCP 관문과 같은 방식으로 컨테이너가 `host.docker.internal`로 부릅니다)의 `POST /api/model-proxy/v1/messages`로 요청하고, 서버가 설정의 키를 붙여 설정한 상류로 보냅니다. 인증을 끈 개인 PC의 컨테이너 방식(실험)에도 같은 설정이 필요합니다. 이 컴퓨터 방식은 이 설정과 상관없이 옛 동작 그대로입니다(서버 환경의 키를 모델 파일에 씁니다).
 
 ```bash
-B_STUDIO_MODEL_PROXY=1 \
-B_STUDIO_MODEL_PROXY_UPSTREAM=https://api.anthropic.com \
-B_STUDIO_MODEL_PROXY_API_KEY=… \
-B_STUDIO_MODEL_PROXY_MODELS=claude-opus-5,claude-sonnet-5 \
+JANGSEUNG_MODEL_PROXY=1 \
+JANGSEUNG_MODEL_PROXY_UPSTREAM=https://api.anthropic.com \
+JANGSEUNG_MODEL_PROXY_API_KEY=… \
+JANGSEUNG_MODEL_PROXY_MODELS=claude-opus-5,claude-sonnet-5 \
 pnpm studio launch
 ```
 
 | 변수 | 값 | 뜻 |
 |---|---|---|
-| `B_STUDIO_MODEL_PROXY` | 정확히 `1` | 프록시를 켭니다. 꺼져 있으면 api 세션은 컨테이너에서 거절됩니다. 본 서버에는 이 경로도 앞단 예외도 없습니다 |
-| `B_STUDIO_MODEL_PROXY_UPSTREAM` | 상류의 기준 주소 | 서버가 `/v1/messages`를 붙여 부릅니다. 원격은 `https`여야 하고(키가 평문으로 나가지 않게), `http`는 루프백(`127.0.0.1`·`localhost`)만 됩니다. 계정 정보·질의·조각은 넣을 수 없습니다 |
-| `B_STUDIO_MODEL_PROXY_API_KEY` | 상류에 붙일 키 | 서버 프로세스만 읽습니다. 응답·오류·로그에는 가려서 내보냅니다 |
-| `B_STUDIO_MODEL_PROXY_MODELS` | 쉼표로 나눈 모델 이름 | 허용 목록입니다. 요청의 `model`이 여기 없으면 403이고 상류로 가지 않습니다. 세션이 고른 모델(없으면 라우팅)이 anthropic이고 이 목록에 있어야 터미널이 열립니다 |
+| `JANGSEUNG_MODEL_PROXY` | 정확히 `1` | 프록시를 켭니다. 꺼져 있으면 api 세션은 컨테이너에서 거절됩니다. 본 서버에는 이 경로도 앞단 예외도 없습니다 |
+| `JANGSEUNG_MODEL_PROXY_UPSTREAM` | 상류의 기준 주소 | 서버가 `/v1/messages`를 붙여 부릅니다. 원격은 `https`여야 하고(키가 평문으로 나가지 않게), `http`는 루프백(`127.0.0.1`·`localhost`)만 됩니다. 계정 정보·질의·조각은 넣을 수 없습니다 |
+| `JANGSEUNG_MODEL_PROXY_API_KEY` | 상류에 붙일 키 | 서버 프로세스만 읽습니다. 응답·오류·로그에는 가려서 내보냅니다 |
+| `JANGSEUNG_MODEL_PROXY_MODELS` | 쉼표로 나눈 모델 이름 | 허용 목록입니다. 요청의 `model`이 여기 없으면 403이고 상류로 가지 않습니다. 세션이 고른 모델(없으면 라우팅)이 anthropic이고 이 목록에 있어야 터미널이 열립니다 |
 
-- **스튜디오 본 서버의 주소·포트는 컨테이너에 주지 않습니다.** 전용 귀는 프록시 경로 하나만 알고(그 밖의 경로는 Host를 꾸며도 404), 받는 Host는 루프백 이름과 `host.docker.internal`뿐입니다. 컨테이너가 닿을 주소를 따로 적는 설정은 없습니다(옛 `B_STUDIO_MODEL_PROXY_CONTAINER_URL`은 지웠고, 적어 두어도 쓰지 않습니다). 포트는 스튜디오를 띄울 때마다 달라지며 터미널을 열 때 관문 폴더 파일에 쓰입니다. 스튜디오가 컨테이너 안에서 돌아 호스트 루프백에 닿지 못하는 배포는 아직 지원하지 않습니다(재지 않았습니다).
+- **스튜디오 본 서버의 주소·포트는 컨테이너에 주지 않습니다.** 전용 귀는 프록시 경로 하나만 알고(그 밖의 경로는 Host를 꾸며도 404), 받는 Host는 루프백 이름과 `host.docker.internal`뿐입니다. 컨테이너가 닿을 주소를 따로 적는 설정은 없습니다(옛 `JANGSEUNG_MODEL_PROXY_CONTAINER_URL`은 지웠고, 적어 두어도 쓰지 않습니다). 포트는 스튜디오를 띄울 때마다 달라지며 터미널을 열 때 관문 폴더 파일에 쓰입니다. 스튜디오가 컨테이너 안에서 돌아 호스트 루프백에 닿지 못하는 배포는 아직 지원하지 않습니다(재지 않았습니다).
 - 위 값이 하나라도 빠지거나 틀리면 프록시는 닫히고 컨테이너의 api 세션도 거절됩니다(까닭에 빠진 변수를 적습니다).
 - **세션 토큰**: 컨테이너가 가진 것은 이 세션에서만 통하는 토큰뿐이고, 세션별 관문 폴더(읽기 전용 마운트)의 파일에만 있습니다. 세션을 멈추거나 터미널을 닫으면 무효이고, 12시간이 지나도 무효입니다. 서버를 다시 띄워도 무효입니다(터미널을 다시 열면 새 토큰이 쓰입니다. 떠 있던 CLI는 401을 받으니 다시 띄우세요). 다른 세션의 토큰은 거절합니다.
 - **상류는 서버 설정으로만 정합니다.** 요청의 본문·머리·질의로 상류·호스트·경로를 고를 수 없고, 질의는 `?beta=true`만 받으며, 상류가 다른 곳으로 리다이렉트해도 따라가지 않습니다. 상류가 이 서버의 키를 거절하면(401·403) 클라이언트에는 502로 바꿔 알립니다.
 - **상한**: 요청 본문 8MiB(본문을 읽기 전에 자릅니다), 상류 응답 64MiB, 한 요청 10분, 세션당 동시 요청 4건(넘으면 429).
-- **사용량**: 프록시는 상류 응답에서 읽은 토큰을 세션별·사람별로 셉니다(메모리, 서버를 다시 띄우면 처음부터). 사람별 토큰 한도 파일(`B_STUDIO_USER_TOKEN_LIMIT`)에는 쓰지 않습니다 — 자체 CLI의 텔레메트리가 이미 그 파일에 더하므로 두 번 세지 않으려는 것이고, 그 때문에 한도는 CLI가 알리는 값에 기댑니다.
+- **사용량**: 프록시는 상류 응답에서 읽은 토큰을 세션별·사람별로 셉니다(메모리, 서버를 다시 띄우면 처음부터). 사람별 토큰 한도 파일(`JANGSEUNG_USER_TOKEN_LIMIT`)에는 쓰지 않습니다 — 자체 CLI의 텔레메트리가 이미 그 파일에 더하므로 두 번 세지 않으려는 것이고, 그 때문에 한도는 CLI가 알리는 값에 기댑니다.
 - **이 저장소의 시험은 가짜 상류(임시 포트)만 씁니다.** 실제 모델·실제 컨테이너·이미지 빌드는 하지 않았습니다.
 
 ### 휴대폰 연결 (짝짓기, 기본 꺼짐)
@@ -353,36 +353,36 @@ pnpm studio launch
 - **켜기**: desk 설정 화면(`Ctrl-b g`)의 `휴대폰` 탭에서 맨 윗줄을 Enter로 켭니다. 켜면 이 컴퓨터의 **사설 네트워크 주소**(10.x, 172.16~31.x, 192.168.x, Tailscale의 100.64~127.x, 링크 로컬)마다 귀를 열고, 열린 주소와 포트(기본 38917)를 화면에 보입니다. 끄면 귀를 닫고 열린 연결을 모두 버립니다. 설정은 `~/.config/b-studio/phone/settings.json`(`$XDG_CONFIG_HOME`를 따릅니다)에 있고, 읽지 못하면 꺼짐입니다.
 - **짝 맺기**: 같은 탭에서 `n`을 누르면 QR이 뜹니다. 휴대폰 앱의 "짝 맺기"로 비춥니다. 코드는 2분 안에 한 번만 쓸 수 있습니다. 기기는 10대까지이고 `x`로 끊습니다(끊으면 열린 연결도 그 자리에서 닫힙니다).
 - **같은 와이파이**에서만 닿습니다. 사설 주소가 아닌 곳에서 온 연결은 끊습니다. **밖(LTE)에서 쓰려면 Tailscale 같은 사설망을 사람이 설치해 쓰세요**(계정과 설치는 사람이 합니다. jangseung은 그 주소를 사설 주소로 보고 받습니다). 공인 IP에 직접 여는 것은 지원하지 않습니다.
-- **인증을 켠 서버**에서는 운영자가 서버 방식 터미널(`B_STUDIO_SERVER_TERMINAL=1` 등, 아래 "인증을 켠 서버 방식에서 열기")을 열어 둔 때만 휴대폰으로 터미널 입력·화면 받기가 됩니다. 닫혀 있으면 세션 목록·상태·지금 변경만 되고 터미널은 `terminal_closed`로 거절합니다(요청마다 다시 봅니다).
+- **인증을 켠 서버**에서는 운영자가 서버 방식 터미널(`JANGSEUNG_SERVER_TERMINAL=1` 등, 아래 "인증을 켠 서버 방식에서 열기")을 열어 둔 때만 휴대폰으로 터미널 입력·화면 받기가 됩니다. 닫혀 있으면 세션 목록·상태·지금 변경만 되고 터미널은 `terminal_closed`로 거절합니다(요청마다 다시 봅니다).
 - 휴대폰 관리 화면(켜기·QR·기기 끊기)은 개인 PC에서는 이 컴퓨터의 주소로 연 desk에서만 됩니다. 인증을 켠 서버에서는 주소를 보지 않고 로그인한 사용자 범위로만 다룹니다: 자기 짝 코드와 자기 기기, 스위치는 관리자만.
 - 이 통로로 오는 요청은 짝을 맺을 때 desk를 쓰던 사람의 권한으로만 돌고, 터미널을 움직이는 일은 세션을 만든 사람만 됩니다(관리자 권한이 아닙니다). 부를 수 있는 API는 세션 목록·상태·지금 변경·터미널·에이전트 목록으로 한정됩니다.
 
 | 변수 | 값 | 뜻 |
 |---|---|---|
-| `B_STUDIO_PHONE` | 정확히 `1` | **인증을 켠 서버(token·proxy)에서** 짝짓기를 허용합니다. 없으면 desk에서 켤 수 없습니다. 켜는 것은 관리자만 합니다. 인증을 끈 개인 PC는 이 값을 보지 않습니다 |
-| `B_STUDIO_PHONE_HOSTS` | 쉼표로 나눈 주소 | 귀를 열 주소를 직접 정합니다(예: `192.168.0.5`). 정하면 자동으로 찾지 않고, 상대 주소가 사설인지 보는 확인을 끕니다(정한 주소의 책임은 운영자에게 있습니다) |
-| `B_STUDIO_PHONE_DIR` | 폴더 | 서버 키·기기 목록·설정을 두는 폴더(시험용). 기본 `~/.config/b-studio/phone`(폴더 0700, 파일 0600) |
+| `JANGSEUNG_PHONE` | 정확히 `1` | **인증을 켠 서버(token·proxy)에서** 짝짓기를 허용합니다. 없으면 desk에서 켤 수 없습니다. 켜는 것은 관리자만 합니다. 인증을 끈 개인 PC는 이 값을 보지 않습니다 |
+| `JANGSEUNG_PHONE_HOSTS` | 쉼표로 나눈 주소 | 귀를 열 주소를 직접 정합니다(예: `192.168.0.5`). 정하면 자동으로 찾지 않고, 상대 주소가 사설인지 보는 확인을 끕니다(정한 주소의 책임은 운영자에게 있습니다) |
+| `JANGSEUNG_PHONE_DIR` | 폴더 | 서버 키·기기 목록·설정을 두는 폴더(시험용). 기본 `~/.config/b-studio/phone`(폴더 0700, 파일 0600) |
 
 - 서버 키(`server-key.json`)를 지우면 짝 맺은 기기가 모두 끊깁니다(다시 짝 맺습니다). 파일 권한이 넓거나 링크면 쓰지 않고 까닭을 알립니다.
 - 이 통로는 실제 LAN·폰으로 확인하지 않았습니다(시험은 127.0.0.1의 임시 포트).
 
 ### 이 컴퓨터의 CLI로 열기 (기본)
 
-기본 방식입니다. 컨테이너 안에서 열려면 `B_STUDIO_TERMINAL=container`를 줍니다(`B_STUDIO_EXPERIMENTAL=1 B_STUDIO_TERMINAL=container pnpm studio launch`).
+기본 방식입니다. 컨테이너 안에서 열려면 `JANGSEUNG_TERMINAL=container`를 줍니다(`JANGSEUNG_EXPERIMENTAL=1 JANGSEUNG_TERMINAL=container pnpm studio launch`).
 
 ```bash
-B_STUDIO_EXPERIMENTAL=1 pnpm studio launch
+JANGSEUNG_EXPERIMENTAL=1 pnpm studio launch
 ```
 
 - 터미널은 **평소 쓰는 로그인 셸**(zsh, bash)로 열리고, 세션의 작업 복사본에서 `claude`가 한 번 뜹니다. 로그인·설정·플러그인은 이 컴퓨터의 것 그대로입니다. 에이전트 컨테이너는 뜨지 않습니다.
 - 훅과 jangseung 도구는 `claude`를 부를 때 실행 인자로 붙습니다. 그 터미널 안에서는 `claude`가 인자를 붙여 주는 셸 함수라서, CLI에서 나왔다가 다시 띄워도 검증이 붙습니다. `~/.claude`는 건드리지 않습니다.
 - zsh·bash가 아닌 셸에서는 처음 띄울 때만 확실히 붙습니다. 다시 띄울 때는 터미널에 찍히는 경로로 띄우세요.
-- 터미널의 환경에는 정해 둔 이름(`HOME`, `SHELL`, 로캘, `SSH_AUTH_SOCK` 등)만 넘기고, 나머지는 셸의 시작 파일이 평소처럼 만듭니다. 스튜디오를 띄운 환경에만 있는 값을 넘기려면 `B_STUDIO_TERMINAL_ENV`에 이름을 쉼표로 적습니다(예: `HTTPS_PROXY,AWS_PROFILE`).
-- `claude`가 PATH에 없으면 `B_STUDIO_CLAUDE_BIN`에 절대 경로를 적습니다(없으면 터미널을 열지 않고, 컨테이너 방식으로 띄우는 길을 함께 알립니다).
-- 세션의 AI가 Codex(`codex` 백엔드)면 `claude` 대신 `codex`를 띄웁니다(ADR-180). 훅·jangseung 도구·사용량 텔레메트리는 `codex`를 부를 때 설정 덮어쓰기(`-c`)로 붙고, 토큰은 실행 인자가 아니라 관문 폴더의 환경 파일로 넘깁니다. 처음 열면 Codex가 "Hooks need review"를 묻습니다. **Trust all and continue**를 고르면 그 뒤 세션에서는 다시 묻지 않습니다(jangseung이 대신 믿지 않습니다). `codex`가 PATH에 없으면 `B_STUDIO_CODEX_BIN`에 절대 경로를 적습니다. 컨테이너 방식은 claude만 씁니다.
+- 터미널의 환경에는 정해 둔 이름(`HOME`, `SHELL`, 로캘, `SSH_AUTH_SOCK` 등)만 넘기고, 나머지는 셸의 시작 파일이 평소처럼 만듭니다. 스튜디오를 띄운 환경에만 있는 값을 넘기려면 `JANGSEUNG_TERMINAL_ENV`에 이름을 쉼표로 적습니다(예: `HTTPS_PROXY,AWS_PROFILE`).
+- `claude`가 PATH에 없으면 `JANGSEUNG_CLAUDE_BIN`에 절대 경로를 적습니다(없으면 터미널을 열지 않고, 컨테이너 방식으로 띄우는 길을 함께 알립니다).
+- 세션의 AI가 Codex(`codex` 백엔드)면 `claude` 대신 `codex`를 띄웁니다(ADR-180). 훅·jangseung 도구·사용량 텔레메트리는 `codex`를 부를 때 설정 덮어쓰기(`-c`)로 붙고, 토큰은 실행 인자가 아니라 관문 폴더의 환경 파일로 넘깁니다. 처음 열면 Codex가 "Hooks need review"를 묻습니다. **Trust all and continue**를 고르면 그 뒤 세션에서는 다시 묻지 않습니다(jangseung이 대신 믿지 않습니다). `codex`가 PATH에 없으면 `JANGSEUNG_CODEX_BIN`에 절대 경로를 적습니다. 컨테이너 방식은 claude만 씁니다.
 - jangseung이 띄운 `codex`는 시작할 때 스스로 업데이트를 확인하지 않습니다(`check_for_update_on_startup=false`). 업데이트는 평소 터미널에서 직접 합니다. 화면의 "CLI 떠 있음"은 첫 요청 전이라도 `codex`가 뜨면 켜집니다.
 - `studio desk`의 새 요청(`Ctrl-b n`)을 **터미널로** 보내면 첫 요청은 CLI 실행 인자(`claude "<요청>"`, `codex "<요청>"`)로 넘어갑니다. 키 입력으로 넣지 않습니다. CLI가 먼저 묻는 것이 있으면(폴더 신뢰를 미리 적지 못했을 때 등) 사람이 그 칸에서 답하고, 답한 뒤 요청이 이어집니다.
-- **세션 폴더의 신뢰는 jangseung이 미리 적습니다**(ADR-222). 복사 모드 세션(Fleet·작업 분해 레인·일반 세션)을 만들 때, 그 작업 복사본의 실제 경로를 claude 설정 파일의 `projects["<경로>"].hasTrustDialogAccepted`에 적어 새 폴더마다 뜨는 신뢰 창을 없앱니다. 기본 계정은 `~/.claude.json`, 다른 계정은 그 설정 폴더의 `.claude.json`이고, 세션을 지우면 그 기록도 지웁니다. 원본 폴더를 claude에서 한 번 믿어 둔 경우에만 적고(세션 폴더의 내용이 원본에서 오기 때문), 세션 폴더의 `.claude/settings.json`·`.claude/settings.local.json`·`.mcp.json`이 원본과 다르거나 다른 세션에서 이어받은 세션(작업 분해 레인)이면 적지 않습니다. 세션 폴더 루트 안의 실제 폴더만 적고, 설정 파일이 없거나 JSON이 깨졌으면 아무것도 쓰지 않고 claude가 평소처럼 신뢰 창을 띄웁니다(이때 세션 알림에 까닭이 남습니다). 사용자가 연 로컬 폴더와 권한 확인 창은 대신 고르지 않습니다. 셸 시작 파일이 `CLAUDE_CONFIG_DIR`을 따로 내보내는 환경이면 jangseung이 그 파일을 알 수 없으니, 기본 계정의 설정 폴더를 `B_STUDIO_CLAUDE_CONFIG_DIR`에 적으세요(그 폴더의 `.claude.json`을 씁니다).
+- **세션 폴더의 신뢰는 jangseung이 미리 적습니다**(ADR-222). 복사 모드 세션(Fleet·작업 분해 레인·일반 세션)을 만들 때, 그 작업 복사본의 실제 경로를 claude 설정 파일의 `projects["<경로>"].hasTrustDialogAccepted`에 적어 새 폴더마다 뜨는 신뢰 창을 없앱니다. 기본 계정은 `~/.claude.json`, 다른 계정은 그 설정 폴더의 `.claude.json`이고, 세션을 지우면 그 기록도 지웁니다. 원본 폴더를 claude에서 한 번 믿어 둔 경우에만 적고(세션 폴더의 내용이 원본에서 오기 때문), 세션 폴더의 `.claude/settings.json`·`.claude/settings.local.json`·`.mcp.json`이 원본과 다르거나 다른 세션에서 이어받은 세션(작업 분해 레인)이면 적지 않습니다. 세션 폴더 루트 안의 실제 폴더만 적고, 설정 파일이 없거나 JSON이 깨졌으면 아무것도 쓰지 않고 claude가 평소처럼 신뢰 창을 띄웁니다(이때 세션 알림에 까닭이 남습니다). 사용자가 연 로컬 폴더와 권한 확인 창은 대신 고르지 않습니다. 셸 시작 파일이 `CLAUDE_CONFIG_DIR`을 따로 내보내는 환경이면 jangseung이 그 파일을 알 수 없으니, 기본 계정의 설정 폴더를 `JANGSEUNG_CLAUDE_CONFIG_DIR`에 적으세요(그 폴더의 `.claude.json`을 씁니다).
 - **격리가 없습니다.** CLI는 이 컴퓨터의 다른 파일에도 닿습니다. 평소 터미널에서 CLI를 쓰는 것과 같은 신뢰 수준입니다. 작업 복사본의 `.git`도 읽기 전용이 아닙니다(CLI에는 커밋하지 말라고 알립니다. 체크포인트는 jangseung이 남깁니다).
 - 관문 설정 파일은 같은 사용자의 것이라 에이전트가 고칠 수 있습니다. 그래서 터미널이 열려 있는 동안 그 파일이 쓴 그대로인지 계속 보고(다르면 되돌리고 알립니다), 훅 없이 뜬 CLI도 찾아 알립니다(이슈 #695). 작정한 우회는 막지 못합니다 — 그 경우의 답은 컨테이너 방식입니다.
 
@@ -410,22 +410,24 @@ Claude Code와 Codex는 CLI마다 계정을 여럿 둘 수 있습니다. 계정�
 
 실행 모드, 인증, 토큰 한도, 모델 승격처럼 자주 쓰는 환경 변수는 [운영 문서](operations.md)에 있습니다. 아래는 거기에 없던 것입니다. 모두 스튜디오를 띄울 때 읽습니다.
 
+**이름 바꾸기(2026-12): 환경 변수 이름이 `B_STUDIO_*`에서 `JANGSEUNG_*`로 바뀌었습니다.** 옛 이름 `B_STUDIO_*`도 한동안 읽습니다. 새 이름이 있으면 새 이름이 이기고(값이 빈 문자열이어도), 없을 때만 옛 이름을 읽습니다. 다만 인증 방식은 `JANGSEUNG_AUTH`와 `B_STUDIO_AUTH`가 서로 다른 방식을 가리키면(빈 값은 `none`) 시작을 거절합니다. 빈 새 값이 옛 `token` 설정을 가려 인증이 꺼지지 않게 하려는 것입니다. 터미널에 더 넘기는 이름(`JANGSEUNG_TERMINAL_ENV`)과 셸 칸에는 두 접두사 모두 넘어가지 않습니다. 이 문서의 이름은 모두 새 이름입니다.
+
 | 변수 | 하는 일 | 기본값 |
 |---|---|---|
-| `B_STUDIO_ANTHROPIC_MODEL` | API 모드에서 모델 레지스트리(`B_STUDIO_MODEL_REGISTRY`)를 정하지 않았을 때 쓰는 Claude 모델 이름 | `claude-opus-5` |
-| `B_STUDIO_ANTHROPIC_CONTEXT` | 위 기본 모델의 컨텍스트 크기(토큰). 0 이하이거나 숫자가 아니면 기본값을 씁니다 | `200000` |
-| `B_STUDIO_OPENCODE_MODEL` | `opencode` 백엔드의 모델(`provider/model`). 세션에서 고른 모델이 먼저입니다. 둘 다 없으면 실행이 "모델을 골라야 합니다" 오류로 끝납니다 | 없음 |
-| `B_STUDIO_GEMINI_MODEL` | Gemini CLI 백엔드의 모델(예: `gemini-2.5-pro`). 세션에서 고른 모델이 먼저이고, 둘 다 없으면 같은 오류로 끝납니다 | 없음 |
-| `B_STUDIO_SKIP_NATIVE_BUILD` | `1`이면 `pnpm install`의 `postinstall`(`scripts/build-native.mjs`)이 Rust 모듈 빌드를 건너뜁니다. cargo가 없는 운영 이미지의 node 단계가 앞 단계에서 빌드한 `bstudio_node.node`를 복사해 쓸 때 씁니다(`apps/studio/Dockerfile`). 이 파일이 없으면 판정을 하지 못해 던지므로 개발 환경에서는 쓰지 않습니다 | 없음 |
-| `B_STUDIO_CONTAINER_RUNTIME` | 더는 지원하지 않습니다. 값이 있으면 조용히 기본 런타임으로 떨어지지 않고 시작을 거절합니다(ADR-221). 서비스 컨테이너는 Docker 기본 런타임으로 돕니다 | 없음 |
-| `B_STUDIO_AUTH_STATE_DIR` | 로그아웃한 세션과 운영자가 무효화한 사용자를 적는 파일(`revocations.json`)의 폴더 | `~/.cache/b-studio/auth` |
-| `B_STUDIO_TASK_PLANS_DIR` | 작업 분해 계획을 저장하는 폴더 | `~/.cache/b-studio/task-plans` |
-| `B_STUDIO_MODEL_OBSERVATIONS_FILE` | API 모드의 모델 라우터가 쓰는 모델별 실측 기록(게이트 통과 여부 등, 최근 5,000건) | `~/.cache/b-studio/model-observations.json` |
-| `B_STUDIO_MODEL_DEFAULTS_FILE` | 프로젝트·백엔드마다 마지막에 고른 모델을 기억하는 파일. 새 세션의 기본 모델이 됩니다 | `~/.cache/b-studio/model-defaults.json` |
-| `B_STUDIO_CLAUDE_USAGE_API` | `0`이면 쉬는 Claude 계정의 한도를 사용량 API로 묻지 않습니다. 이 API는 Claude Code의 `/usage`가 부르는 것으로 문서가 없고, 구독 토큰을 Claude Code 밖에서 쓰는 것이라 약관상 회색지대입니다. 계정마다 10분에 한 번만 묻고 429면 물러납니다(ADR-187) | 켬 |
-| `B_STUDIO_BACKEND_RULES_FILE` | desk의 새 요청이 AI를 고를 때 쓰는 규칙 파일. desk 설정 화면(`Ctrl-b g`)의 라우팅 규칙 탭이 씁니다(ADR-179) | `~/.cache/b-studio/backend-rules.json` |
+| `JANGSEUNG_ANTHROPIC_MODEL` | API 모드에서 모델 레지스트리(`JANGSEUNG_MODEL_REGISTRY`)를 정하지 않았을 때 쓰는 Claude 모델 이름 | `claude-opus-5` |
+| `JANGSEUNG_ANTHROPIC_CONTEXT` | 위 기본 모델의 컨텍스트 크기(토큰). 0 이하이거나 숫자가 아니면 기본값을 씁니다 | `200000` |
+| `JANGSEUNG_OPENCODE_MODEL` | `opencode` 백엔드의 모델(`provider/model`). 세션에서 고른 모델이 먼저입니다. 둘 다 없으면 실행이 "모델을 골라야 합니다" 오류로 끝납니다 | 없음 |
+| `JANGSEUNG_GEMINI_MODEL` | Gemini CLI 백엔드의 모델(예: `gemini-2.5-pro`). 세션에서 고른 모델이 먼저이고, 둘 다 없으면 같은 오류로 끝납니다 | 없음 |
+| `JANGSEUNG_SKIP_NATIVE_BUILD` | `1`이면 `pnpm install`의 `postinstall`(`scripts/build-native.mjs`)이 Rust 모듈 빌드를 건너뜁니다. cargo가 없는 운영 이미지의 node 단계가 앞 단계에서 빌드한 `bstudio_node.node`를 복사해 쓸 때 씁니다(`apps/studio/Dockerfile`). 이 파일이 없으면 판정을 하지 못해 던지므로 개발 환경에서는 쓰지 않습니다 | 없음 |
+| `JANGSEUNG_CONTAINER_RUNTIME` | 더는 지원하지 않습니다. 값이 있으면 조용히 기본 런타임으로 떨어지지 않고 시작을 거절합니다(ADR-221). 서비스 컨테이너는 Docker 기본 런타임으로 돕니다 | 없음 |
+| `JANGSEUNG_AUTH_STATE_DIR` | 로그아웃한 세션과 운영자가 무효화한 사용자를 적는 파일(`revocations.json`)의 폴더 | `~/.cache/b-studio/auth` |
+| `JANGSEUNG_TASK_PLANS_DIR` | 작업 분해 계획을 저장하는 폴더 | `~/.cache/b-studio/task-plans` |
+| `JANGSEUNG_MODEL_OBSERVATIONS_FILE` | API 모드의 모델 라우터가 쓰는 모델별 실측 기록(게이트 통과 여부 등, 최근 5,000건) | `~/.cache/b-studio/model-observations.json` |
+| `JANGSEUNG_MODEL_DEFAULTS_FILE` | 프로젝트·백엔드마다 마지막에 고른 모델을 기억하는 파일. 새 세션의 기본 모델이 됩니다 | `~/.cache/b-studio/model-defaults.json` |
+| `JANGSEUNG_CLAUDE_USAGE_API` | `0`이면 쉬는 Claude 계정의 한도를 사용량 API로 묻지 않습니다. 이 API는 Claude Code의 `/usage`가 부르는 것으로 문서가 없고, 구독 토큰을 Claude Code 밖에서 쓰는 것이라 약관상 회색지대입니다. 계정마다 10분에 한 번만 묻고 429면 물러납니다(ADR-187) | 켬 |
+| `JANGSEUNG_BACKEND_RULES_FILE` | desk의 새 요청이 AI를 고를 때 쓰는 규칙 파일. desk 설정 화면(`Ctrl-b g`)의 라우팅 규칙 탭이 씁니다(ADR-179) | `~/.cache/b-studio/backend-rules.json` |
 
-벤치·부하 시험이 자식 프로세스에 넘기는 값(`B_STUDIO_BENCH_*`)과 터미널·관문이 컨테이너나 훅에 넘기는 값(`B_STUDIO_TTY_*`, `B_STUDIO_TERMINAL_COMMAND`, `B_STUDIO_GATE_TOKEN`, `B_STUDIO_LOAD`)은 jangseung이 스스로 채우므로 설정하지 않습니다.
+벤치·부하 시험이 자식 프로세스에 넘기는 값(`JANGSEUNG_BENCH_*`)과 터미널·관문이 컨테이너나 훅에 넘기는 값(`JANGSEUNG_TTY_*`, `JANGSEUNG_TERMINAL_COMMAND`, `JANGSEUNG_GATE_TOKEN`, `B_STUDIO_LOAD`)은 jangseung이 스스로 채우므로 설정하지 않습니다.
 
 ## 팀 워크플로
 
@@ -606,9 +608,9 @@ workflow:
 - **데이터베이스**: `databases`를 선언한 프로젝트는 파일과 함께 데이터베이스도 마지막 체크포인트 시점으로 되돌립니다(파일만 되돌리면 이미 적용된 마이그레이션이 DB에 남아 서비스가 기동하지 못합니다). 되살린 백업의 DB는 되돌리지 않고, 다음 요청의 검증 게이트가 서비스를 다시 띄울 때 마이그레이션을 다시 적용하게 둡니다.
 - **지금 체크포인트로 되돌리기**: desk 세션 자세히(`Ctrl-b i`)의 "되돌리기"(`u`)는 지금(head) 체크포인트를 가리켜도 거부하지 않습니다. 파일은 움직일 게 없지만, 데이터베이스가 그 체크포인트 이후 어긋났을 수 있어(위 상황이 드물게 새나갔을 때) **데이터베이스만 다시 맞추는** 안전한 경로로 씁니다. 데이터베이스를 선언하지 않은 프로젝트는 지금 체크포인트를 가리키면 정말 할 일이 없어 그대로 거부합니다.
 
-### 자가 확인 범위 (`B_STUDIO_SELF_CHECK`)
+### 자가 확인 범위 (`JANGSEUNG_SELF_CHECK`)
 
-기본은 `lean`입니다(ADR-064). 에이전트가 게이트가 어차피 하는 확인을 되풀이하지 않게 합니다. `B_STUDIO_SELF_CHECK=full`이면 이전 동작(한 글자도 다르지 않음)입니다. 모르는 값은 조용히 떨어뜨리지 않고 설정 오류로 알립니다.
+기본은 `lean`입니다(ADR-064). 에이전트가 게이트가 어차피 하는 확인을 되풀이하지 않게 합니다. `JANGSEUNG_SELF_CHECK=full`이면 이전 동작(한 글자도 다르지 않음)입니다. 모르는 값은 조용히 떨어뜨리지 않고 설정 오류로 알립니다.
 
 - **프롬프트**: `run_in_service`는 필요한 명령만 돌리고 전체 빌드·테스트를 확인용으로 돌리지 말라고, `restart_service`·`http_request`는 무엇을 쓸지 정하려고 동작을 볼 때만 쓰고 끝난 변경을 확인하는 데 쓰지 말라고 안내합니다. 턴을 끝내면 게이트가 재시작·준비·계약과 워크플로의 확인을 돌려 실패를 돌려준다는 설명은 같습니다.
 - **명령 출력**: 성공한(종료 코드 0) `run_in_service` 출력은 800자(`LEAN_SUCCESS_OUTPUT_BUDGET`)만 돌려줍니다. 실패한 명령은 원인을 봐야 하므로 기본 예산(6,000자) 그대로입니다.
@@ -623,7 +625,7 @@ workflow:
 
 지시문이 바뀐 요청에서는 대화 캐시를 한 번 새로 씁니다. 긴 대화에서는 그 요청의 "캐시 쓰기" 토큰이 대화 길이만큼 늘고(실측 약 13.8만 토큰), 다음 요청부터는 다시 캐시를 읽습니다.
 
-### 로컬 CLI 러너의 대화 압축 기준 (`B_STUDIO_CLAUDE_CODE_COMPACT_WINDOW`)
+### 로컬 CLI 러너의 대화 압축 기준 (`JANGSEUNG_CLAUDE_CODE_COMPACT_WINDOW`)
 
 로컬 CLI 러너는 요청마다 이전 대화를 이어받으므로 기준이 없으면 대화가 모델 창 끝까지 자랍니다. 이어받은 대화가 이 크기(토큰)에 닿으면 SDK가 앞부분을 요약하게 합니다(ADR-151). 서버 환경 변수로 정합니다.
 
@@ -733,7 +735,7 @@ pageChecks:
 
 `studio workflow <프로젝트>`로 실제로 강제할 단계와 검사를 확인할 수 있습니다.
 
-`mode: browser`는 스튜디오 서버가 도는 호스트에서 Chromium을 띄웁니다. Playwright가 내려받은 Chromium을 먼저 쓰고, 없으면 설치된 Chrome을 쓰며, `B_STUDIO_BROWSER_EXECUTABLE`로 실행 파일을 지정할 수 있습니다. 어느 것도 없으면 검사는 통과가 아니라 실패로 끝납니다. 스튜디오를 브라우저가 없는 컨테이너 이미지로 운영한다면 `http` 모드를 쓰거나 이미지에 Chromium을 넣어야 합니다.
+`mode: browser`는 스튜디오 서버가 도는 호스트에서 Chromium을 띄웁니다. Playwright가 내려받은 Chromium을 먼저 쓰고, 없으면 설치된 Chrome을 쓰며, `JANGSEUNG_BROWSER_EXECUTABLE`로 실행 파일을 지정할 수 있습니다. 어느 것도 없으면 검사는 통과가 아니라 실패로 끝납니다. 스튜디오를 브라우저가 없는 컨테이너 이미지로 운영한다면 `http` 모드를 쓰거나 이미지에 Chromium을 넣어야 합니다.
 
 ## 모델 설정 (ADR-075)
 
@@ -744,7 +746,7 @@ models:
 
 | 필드 | 설명 |
 |---|---|
-| `models.review` | AI 리뷰를 맡는 모델. claude-code 백엔드는 Claude Code에 넘기는 모델 이름(예: `opus`), api 백엔드는 모델 레지스트리 id입니다. 생략하면 `B_STUDIO_REVIEW_MODEL`을 보고, 그것도 없으면 지금처럼 Claude Code는 CLI 기본 모델, API 모드는 라우터가 고릅니다. 리뷰를 돌릴 때 따로 고른 리뷰어가 이 값보다 먼저입니다. Claude Code·API 모드에서만 씁니다(다른 백엔드는 AI 리뷰 경로가 없습니다) |
+| `models.review` | AI 리뷰를 맡는 모델. claude-code 백엔드는 Claude Code에 넘기는 모델 이름(예: `opus`), api 백엔드는 모델 레지스트리 id입니다. 생략하면 `JANGSEUNG_REVIEW_MODEL`을 보고, 그것도 없으면 지금처럼 Claude Code는 CLI 기본 모델, API 모드는 라우터가 고릅니다. 리뷰를 돌릴 때 따로 고른 리뷰어가 이 값보다 먼저입니다. Claude Code·API 모드에서만 씁니다(다른 백엔드는 AI 리뷰 경로가 없습니다) |
 
 `models.plan`·`models.execute`(계획-실행 분리)는 채팅 경로와 함께 그 동작을 지웠습니다. 옛 `studio.yaml`이 검증을 통과하도록 필드는 받지만 읽는 코드가 없어 아무 효과가 없습니다. 자세한 동작은 [운영 문서](operations.md)의 "모델 설정과 CLI 러너"를 보세요.
 

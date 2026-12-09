@@ -2,7 +2,7 @@
   "http": [
     {
       "body": {
-        "error": "B_STUDIO_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, B_STUDIO_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: preview, 70000)"
+        "error": "JANGSEUNG_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, JANGSEUNG_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: preview, 70000)"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -13,7 +13,7 @@
     },
     {
       "body": {
-        "error": "B_STUDIO_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, B_STUDIO_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: preview, 70000)"
+        "error": "JANGSEUNG_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, JANGSEUNG_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: preview, 70000)"
       },
       "contentType": "application/json",
       "method": "POST",

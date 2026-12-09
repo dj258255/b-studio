@@ -9,7 +9,7 @@ fn files(count: usize) -> Vec<String> {
 #[test]
 fn 사람_한도_설정이_틀리면_글을_짓지_않고_오류다() {
     let run = StoppedRun { stop_reason: Some("budget"), limit_kind: Some("user"), by: Some("kim"), ..StoppedRun::default() };
-    let env = Env::from_pairs([("B_STUDIO_USER_TOKEN_LIMIT", "abc")]);
+    let env = Env::from_pairs([("JANGSEUNG_USER_TOKEN_LIMIT", "abc")]);
     assert!(stopped_summary(&run, &env, None, Some(&[]), "", &[]).is_err());
     // 한도 종류가 사람 한도가 아니면 사람 한도 설정은 읽지 않는다
     let session = StoppedRun { stop_reason: Some("budget"), limit_kind: Some("session"), by: Some("kim"), ..StoppedRun::default() };

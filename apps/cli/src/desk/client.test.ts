@@ -58,7 +58,7 @@ describe('스튜디오 찾기', () => {
   it('포트를 주면 그것을 쓰고, 토큰 파일 자리는 스튜디오와 같은 환경 변수를 따른다', async () => {
     const file = path.join(home, 'token');
     await writeFile(file, 'abc');
-    expect(await findStudio({ HOME: home, B_STUDIO_LOCAL_TOKEN_FILE: file }, { port: 3101 })).toEqual({ origin: 'http://127.0.0.1:3101', token: 'abc' });
+    expect(await findStudio({ HOME: home, JANGSEUNG_LOCAL_TOKEN_FILE: file }, { port: 3101 })).toEqual({ origin: 'http://127.0.0.1:3101', token: 'abc' });
   });
 
   it('토큰이 없으면 launch로 띄우라고 알린다', async () => {

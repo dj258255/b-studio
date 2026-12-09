@@ -25,9 +25,9 @@ beforeAll(async () => {
       NODE_ENV: 'test',
       PATH: process.env.PATH,
       HOME: dir,
-      B_STUDIO_MODE: 'demo',
-      B_STUDIO_SESSIONS_DIR: path.join(dir, 'sessions'),
-      B_STUDIO_LOCAL_TOKEN_FILE: path.join(dir, 'local-token'),
+      JANGSEUNG_MODE: 'demo',
+      JANGSEUNG_SESSIONS_DIR: path.join(dir, 'sessions'),
+      JANGSEUNG_LOCAL_TOKEN_FILE: path.join(dir, 'local-token'),
     },
     120_000,
   );

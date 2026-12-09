@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core';
 import { native } from '@jangseung/sandbox';
 import type { WorkflowPageStep } from '@jangseung/spec';
 import { BrowserUnavailableError, MEDIA_ERROR_INIT_SCRIPT, StepFailedError, StepWithoutActionError, VIEWPORT_MEASURE_SCRIPT, describeStep, type BrowserPageResult, type BrowserPageStep, type BrowserRunner, type ViewportTextReport } from './browser-check';
+import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 화면 확인 러너의 Rust 구현(ADR-199, ADR-195 4f A6a). `runInBrowser`(Playwright)와 같은 입력·출력·오류 타입을 쓴다.
@@ -63,11 +64,11 @@ export function browserCandidatesFrom(input: { configured?: string; headlessShel
 }
 
 /**
- * 이 기계에서 시도할 실행 파일(`browserCandidatesFrom`). B_STUDIO_BROWSER_EXECUTABLE이 지정한 실행 파일이다.
+ * 이 기계에서 시도할 실행 파일(`browserCandidatesFrom`). JANGSEUNG_BROWSER_EXECUTABLE이 지정한 실행 파일이다.
  * 경로는 파일이 있는지 보지 않고 넘긴다(Rust가 순서대로 시도하고, 모두 실패하면 그 이유를 `unavailable`로 알린다)
  */
 export function nativeBrowserCandidates(): string[] {
-  const configured = process.env.B_STUDIO_BROWSER_EXECUTABLE;
+  const configured = readEnv(process.env, 'JANGSEUNG_BROWSER_EXECUTABLE');
   const headlessShell = configured ? undefined : playwrightHeadlessShell();
   const fullChromium = configured || headlessShell ? undefined : playwrightFullChromium();
   return browserCandidatesFrom({ ...(configured ? { configured } : {}), ...(headlessShell ? { headlessShell } : {}), systemChrome: systemChromePaths(), ...(fullChromium ? { fullChromium } : {}) });

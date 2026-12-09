@@ -2388,51 +2388,51 @@
   },
   {
    "value": "0",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 0)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 0)"
   },
   {
    "value": "00",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 00)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 00)"
   },
   {
    "value": "0_0",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 0_0)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 0_0)"
   },
   {
    "value": "-5",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: -5)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: -5)"
   },
   {
    "value": "1.5",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 1.5)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 1.5)"
   },
   {
    "value": "1e3",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 1e3)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 1e3)"
   },
   {
    "value": "abc",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: abc)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: abc)"
   },
   {
    "value": "１２３",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: １２３)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: １２３)"
   },
   {
    "value": "12 3",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 12 3)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: 12 3)"
   },
   {
    "value": "+5",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: +5)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: +5)"
   },
   {
    "value": "٣",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: ٣)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: ٣)"
   },
   {
    "value": "９",
-   "throws": "B_STUDIO_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: ９)"
+   "throws": "JANGSEUNG_USER_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: ９)"
   },
   {
    "value": "99999999999999999999",
@@ -2486,11 +2486,11 @@
   },
   {
    "value": "week",
-   "throws": "B_STUDIO_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: week)"
+   "throws": "JANGSEUNG_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: week)"
   },
   {
    "value": "days",
-   "throws": "B_STUDIO_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: days)"
+   "throws": "JANGSEUNG_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: days)"
   },
   {
    "value": "dAy",
@@ -2498,7 +2498,7 @@
   },
   {
    "value": "Mo nth",
-   "throws": "B_STUDIO_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: Mo nth)"
+   "throws": "JANGSEUNG_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: Mo nth)"
   },
   {
    "value": " day",
@@ -2506,7 +2506,7 @@
   },
   {
    "value": "İ",
-   "throws": "B_STUDIO_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: İ)"
+   "throws": "JANGSEUNG_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: İ)"
   }
  ],
  "describe": {

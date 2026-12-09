@@ -253,7 +253,7 @@ fn 설정_위치가_임시_폴더_밖이면_시작하지_않는다() {
 
 #[test]
 fn 설정_위치는_계정_폴더가_먼저이고_빈_계정_값은_없는_것이다() {
-    let env = Env::from_pairs([("HOME", "/h"), ("B_STUDIO_CLAUDE_CONFIG_DIR", "/c")]);
+    let env = Env::from_pairs([("HOME", "/h"), ("JANGSEUNG_CLAUDE_CONFIG_DIR", "/c")]);
     assert_eq!(claude_config_file_in(Some("/acct"), &env).unwrap(), Path::new("/acct/.claude.json"));
     assert_eq!(claude_config_file_in(Some(""), &env).unwrap(), Path::new("/c/.claude.json"));
     assert_eq!(claude_config_file_in(None, &env).unwrap(), Path::new("/c/.claude.json"));

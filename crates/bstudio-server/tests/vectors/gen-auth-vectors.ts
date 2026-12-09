@@ -70,67 +70,67 @@ const GOOD_TOKENS = `alice:${ALICE_TOKEN},bob:sha256:${BOB_HASH}`;
 function validEnvs(): Env[] {
   return [
     {},
-    { B_STUDIO_AUTH: 'none' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_ALLOWED_HOSTS: 'studio.example,Other.Example:8080, [::1] ,,' },
-    { B_STUDIO_AUTH: ' none ', B_STUDIO_ALLOWED_HOSTS: 'STUDIO.EXAMPLE' },
-    { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: SECRET32, B_STUDIO_AUTH_TOKENS: GOOD_TOKENS },
-    { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: EMOJI_SECRET, B_STUDIO_AUTH_TOKENS: `alice:${ALICE_TOKEN}, bob.b@x-y_z:${'😀'.repeat(12)} ,` },
-    { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: `${'가'.repeat(20)}${'k'.repeat(14)}`, B_STUDIO_AUTH_TOKENS: GOOD_TOKENS, B_STUDIO_AUTH_SESSION_HOURS: '0x10' },
-    { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: SECRET32, B_STUDIO_AUTH_TOKENS: GOOD_TOKENS, B_STUDIO_ALLOWED_HOSTS: 'studio.example', B_STUDIO_AUTH_SESSION_HOURS: ' 720 ' },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: SECRET32 },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: SECRET32, B_STUDIO_AUTH_USER_HEADER: ' X-Remote-User ' },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: EMOJI_SECRET, B_STUDIO_AUTH_USER_HEADER: 'x-user' },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: 'é'.repeat(32), B_STUDIO_AUTH_USER_HEADER: 'x-user' },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: SECRET32, B_STUDIO_AUTH_USER_HEADER: 'cookie' },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: SECRET32, B_STUDIO_AUTH_USER_HEADER: 'referer' },
+    { JANGSEUNG_AUTH: 'none' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_ALLOWED_HOSTS: 'studio.example,Other.Example:8080, [::1] ,,' },
+    { JANGSEUNG_AUTH: ' none ', JANGSEUNG_ALLOWED_HOSTS: 'STUDIO.EXAMPLE' },
+    { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: SECRET32, JANGSEUNG_AUTH_TOKENS: GOOD_TOKENS },
+    { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: EMOJI_SECRET, JANGSEUNG_AUTH_TOKENS: `alice:${ALICE_TOKEN}, bob.b@x-y_z:${'😀'.repeat(12)} ,` },
+    { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: `${'가'.repeat(20)}${'k'.repeat(14)}`, JANGSEUNG_AUTH_TOKENS: GOOD_TOKENS, JANGSEUNG_AUTH_SESSION_HOURS: '0x10' },
+    { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: SECRET32, JANGSEUNG_AUTH_TOKENS: GOOD_TOKENS, JANGSEUNG_ALLOWED_HOSTS: 'studio.example', JANGSEUNG_AUTH_SESSION_HOURS: ' 720 ' },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: SECRET32 },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: SECRET32, JANGSEUNG_AUTH_USER_HEADER: ' X-Remote-User ' },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: EMOJI_SECRET, JANGSEUNG_AUTH_USER_HEADER: 'x-user' },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: 'é'.repeat(32), JANGSEUNG_AUTH_USER_HEADER: 'x-user' },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: SECRET32, JANGSEUNG_AUTH_USER_HEADER: 'cookie' },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: SECRET32, JANGSEUNG_AUTH_USER_HEADER: 'referer' },
   ];
 }
 
 function brokenEnvs(): Env[] {
-  const token = (extra: Env): Env => ({ B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: SECRET32, B_STUDIO_AUTH_TOKENS: GOOD_TOKENS, ...extra });
+  const token = (extra: Env): Env => ({ JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: SECRET32, JANGSEUNG_AUTH_TOKENS: GOOD_TOKENS, ...extra });
   return [
-    { B_STUDIO_AUTH: 'bogus' },
-    { B_STUDIO_AUTH: 'TOKEN' },
-    { B_STUDIO_AUTH: ' tok en ' },
-    { B_STUDIO_AUTH: '\u{FEFF}none\u{FEFF}' },
-    { B_STUDIO_AUTH: '' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: 'abc' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: '0' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: '721' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: '-1' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: 'Infinity' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: '1_0' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: '1e3' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: '0b101' },
-    { B_STUDIO_AUTH: 'none', B_STUDIO_AUTH_SESSION_HOURS: ' ' },
-    { B_STUDIO_AUTH: 'token' },
-    { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: 'S'.repeat(31), B_STUDIO_AUTH_TOKENS: GOOD_TOKENS },
-    { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: '😀'.repeat(15), B_STUDIO_AUTH_TOKENS: GOOD_TOKENS },
-    token({ B_STUDIO_AUTH_TOKENS: '' }),
-    token({ B_STUDIO_AUTH_TOKENS: ' , ,' }),
-    token({ B_STUDIO_AUTH_TOKENS: 'alice' }),
-    token({ B_STUDIO_AUTH_TOKENS: ':abcdefghijklmnopqrstuvwxyz' }),
-    token({ B_STUDIO_AUTH_TOKENS: 'a b:abcdefghijklmnopqrstuvwxyz' }),
-    token({ B_STUDIO_AUTH_TOKENS: `${'n'.repeat(65)}:${ALICE_TOKEN}` }),
-    token({ B_STUDIO_AUTH_TOKENS: 'alice:short' }),
-    token({ B_STUDIO_AUTH_TOKENS: `alice:${'a'.repeat(23)}` }),
-    token({ B_STUDIO_AUTH_TOKENS: `alice:sha256:${'A'.repeat(64)}` }),
-    token({ B_STUDIO_AUTH_TOKENS: `alice:sha256:${'a'.repeat(63)}` }),
-    token({ B_STUDIO_AUTH_TOKENS: `alice:${ALICE_TOKEN},alice:${'b'.repeat(24)}` }),
-    token({ B_STUDIO_AUTH_TOKENS: `alice:${ALICE_TOKEN},bob:${ALICE_TOKEN}` }),
-    token({ B_STUDIO_AUTH_TOKENS: `alice:${ALICE_TOKEN},bob:sha256:${createHash('sha256').update(ALICE_TOKEN).digest('hex')}` }),
-    token({ B_STUDIO_AUTH_TOKENS: '가나다' }),
-    token({ B_STUDIO_AUTH_TOKENS: '😀' }),
-    token({ B_STUDIO_AUTH_TOKENS: 'a😀' }),
-    token({ B_STUDIO_AUTH_TOKENS: '😀😀😀😀😀😀😀😀😀😀:x' }),
-    token({ B_STUDIO_AUTH_TOKENS: ':😀😀😀😀😀😀😀😀😀😀' }),
-    token({ B_STUDIO_AUTH_TOKENS: ':abcdefghijklmnop😀' }),
-    token({ B_STUDIO_AUTH_TOKENS: 'x' }),
-    { B_STUDIO_AUTH: 'proxy' },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: 'S'.repeat(31) },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: SECRET32, B_STUDIO_AUTH_USER_HEADER: 'x user' },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: SECRET32, B_STUDIO_AUTH_USER_HEADER: 'x-user:' },
-    { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: SECRET32, B_STUDIO_AUTH_USER_HEADER: 'x-úser' },
+    { JANGSEUNG_AUTH: 'bogus' },
+    { JANGSEUNG_AUTH: 'TOKEN' },
+    { JANGSEUNG_AUTH: ' tok en ' },
+    { JANGSEUNG_AUTH: '\u{FEFF}none\u{FEFF}' },
+    { JANGSEUNG_AUTH: '' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: 'abc' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: '0' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: '721' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: '-1' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: 'Infinity' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: '1_0' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: '1e3' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: '0b101' },
+    { JANGSEUNG_AUTH: 'none', JANGSEUNG_AUTH_SESSION_HOURS: ' ' },
+    { JANGSEUNG_AUTH: 'token' },
+    { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: 'S'.repeat(31), JANGSEUNG_AUTH_TOKENS: GOOD_TOKENS },
+    { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: '😀'.repeat(15), JANGSEUNG_AUTH_TOKENS: GOOD_TOKENS },
+    token({ JANGSEUNG_AUTH_TOKENS: '' }),
+    token({ JANGSEUNG_AUTH_TOKENS: ' , ,' }),
+    token({ JANGSEUNG_AUTH_TOKENS: 'alice' }),
+    token({ JANGSEUNG_AUTH_TOKENS: ':abcdefghijklmnopqrstuvwxyz' }),
+    token({ JANGSEUNG_AUTH_TOKENS: 'a b:abcdefghijklmnopqrstuvwxyz' }),
+    token({ JANGSEUNG_AUTH_TOKENS: `${'n'.repeat(65)}:${ALICE_TOKEN}` }),
+    token({ JANGSEUNG_AUTH_TOKENS: 'alice:short' }),
+    token({ JANGSEUNG_AUTH_TOKENS: `alice:${'a'.repeat(23)}` }),
+    token({ JANGSEUNG_AUTH_TOKENS: `alice:sha256:${'A'.repeat(64)}` }),
+    token({ JANGSEUNG_AUTH_TOKENS: `alice:sha256:${'a'.repeat(63)}` }),
+    token({ JANGSEUNG_AUTH_TOKENS: `alice:${ALICE_TOKEN},alice:${'b'.repeat(24)}` }),
+    token({ JANGSEUNG_AUTH_TOKENS: `alice:${ALICE_TOKEN},bob:${ALICE_TOKEN}` }),
+    token({ JANGSEUNG_AUTH_TOKENS: `alice:${ALICE_TOKEN},bob:sha256:${createHash('sha256').update(ALICE_TOKEN).digest('hex')}` }),
+    token({ JANGSEUNG_AUTH_TOKENS: '가나다' }),
+    token({ JANGSEUNG_AUTH_TOKENS: '😀' }),
+    token({ JANGSEUNG_AUTH_TOKENS: 'a😀' }),
+    token({ JANGSEUNG_AUTH_TOKENS: '😀😀😀😀😀😀😀😀😀😀:x' }),
+    token({ JANGSEUNG_AUTH_TOKENS: ':😀😀😀😀😀😀😀😀😀😀' }),
+    token({ JANGSEUNG_AUTH_TOKENS: ':abcdefghijklmnop😀' }),
+    token({ JANGSEUNG_AUTH_TOKENS: 'x' }),
+    { JANGSEUNG_AUTH: 'proxy' },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: 'S'.repeat(31) },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: SECRET32, JANGSEUNG_AUTH_USER_HEADER: 'x user' },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: SECRET32, JANGSEUNG_AUTH_USER_HEADER: 'x-user:' },
+    { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: SECRET32, JANGSEUNG_AUTH_USER_HEADER: 'x-úser' },
   ];
 }
 
@@ -410,7 +410,7 @@ interface Vector {
 
 function buildVector(id: number, envs: { env: Env; valid: boolean }[]): Omit<Vector, 'expected'> {
   const { env } = weighted(envs.map((e) => [e, e.valid ? 8 : 1] as const));
-  const tokenUsers = (env.B_STUDIO_AUTH_TOKENS ?? '')
+  const tokenUsers = (env.JANGSEUNG_AUTH_TOKENS ?? '')
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean)
@@ -421,7 +421,7 @@ function buildVector(id: number, envs: { env: Env; valid: boolean }[]): Omit<Vec
 
   // Host
   const hostMode = weighted([['one', 90], ['none', 2], ['two', 6], ['upper', 2]] as const);
-  const host = chance(0.15) && env.B_STUDIO_ALLOWED_HOSTS ? pick(env.B_STUDIO_ALLOWED_HOSTS.split(',').map((h) => h.trim()).filter(Boolean).concat(['127.0.0.1:3000'])) : pickHost();
+  const host = chance(0.15) && env.JANGSEUNG_ALLOWED_HOSTS ? pick(env.JANGSEUNG_ALLOWED_HOSTS.split(',').map((h) => h.trim()).filter(Boolean).concat(['127.0.0.1:3000'])) : pickHost();
   if (hostMode === 'one') headers.push(['Host', host]);
   else if (hostMode === 'two') headers.push(['Host', host], ['Host', pickHost()]);
   else if (hostMode === 'upper') headers.push(['HOST', host]);
@@ -436,14 +436,14 @@ function buildVector(id: number, envs: { env: Env; valid: boolean }[]): Omit<Vec
   if (chance(0.03)) headers.push(['X-Forwarded-Host', '']);
 
   // 사용자 확인 입력
-  const secret = env.B_STUDIO_AUTH_SECRET ?? '';
+  const secret = env.JANGSEUNG_AUTH_SECRET ?? '';
   let made: CookieMade | undefined;
-  if (env.B_STUDIO_AUTH === 'token' || chance(0.1)) {
+  if (env.JANGSEUNG_AUTH === 'token' || chance(0.1)) {
     made = chance(0.85) ? makeCookie(secret, tokenUsers) : undefined;
     headers.push(...cookieHeaders(secret, tokenUsers, made));
   }
-  if (env.B_STUDIO_AUTH === 'proxy' || chance(0.05)) {
-    const proxySecret = env.B_STUDIO_AUTH_PROXY_SECRET ?? SECRET32;
+  if (env.JANGSEUNG_AUTH === 'proxy' || chance(0.05)) {
+    const proxySecret = env.JANGSEUNG_AUTH_PROXY_SECRET ?? SECRET32;
     const given = weighted([
       [proxySecret, 60],
       [`${proxySecret}x`, 5],
@@ -456,7 +456,7 @@ function buildVector(id: number, envs: { env: Env; valid: boolean }[]): Omit<Vec
     ] as const);
     if (chance(0.95)) headers.push(['X-B-Studio-Proxy-Secret', given]);
     if (chance(0.04)) headers.push(['X-B-Studio-Proxy-Secret', proxySecret]);
-    const userName = (env.B_STUDIO_AUTH_USER_HEADER ?? 'x-forwarded-user').trim().toLowerCase() || 'x-forwarded-user';
+    const userName = (env.JANGSEUNG_AUTH_USER_HEADER ?? 'x-forwarded-user').trim().toLowerCase() || 'x-forwarded-user';
     const userValue = weighted([
       ['alice', 40],
       ['  alice  ', 5],
@@ -476,7 +476,7 @@ function buildVector(id: number, envs: { env: Env; valid: boolean }[]): Omit<Vec
       if (chance(0.05)) headers.push([userName, 'second']);
     } else if (chance(0.3)) headers.push(['X-Forwarded-User', userValue]);
   }
-  if (env.B_STUDIO_AUTH === undefined || env.B_STUDIO_AUTH.trim() === 'none' || chance(0.3)) headers.push(...localTokenHeaders());
+  if (env.JANGSEUNG_AUTH === undefined || env.JANGSEUNG_AUTH.trim() === 'none' || chance(0.3)) headers.push(...localTokenHeaders());
   headers.push(...noiseHeaders());
   // 순서를 섞는다(합치기는 같은 이름 안의 순서만 본다)
   for (let i = headers.length - 1; i > 0; i--) {
@@ -486,7 +486,7 @@ function buildVector(id: number, envs: { env: Env; valid: boolean }[]): Omit<Vec
 
   // 무효화 기록
   let rev: Rev = { kind: 'absent' };
-  if (env.B_STUDIO_AUTH === 'token') {
+  if (env.JANGSEUNG_AUTH === 'token') {
     const roll = rand();
     const sid = made?.sid ?? hex(32);
     const user = made?.user ?? 'alice';
@@ -584,14 +584,14 @@ async function main(): Promise<void> {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as net.AddressInfo).port;
 
-  const originalEnv = { dir: process.env.B_STUDIO_AUTH_STATE_DIR, home: process.env.HOME };
+  const originalEnv = { dir: process.env.JANGSEUNG_AUTH_STATE_DIR, home: process.env.HOME };
   const vectors: Vector[] = [];
   const counts: Record<string, number> = {};
   for (let id = 0; id < COUNT; id++) {
     const base = buildVector(id, envs);
     const dir = materialize(base.rev);
-    process.env.B_STUDIO_AUTH_STATE_DIR = dir;
-    const env: Env = { ...base.env, B_STUDIO_AUTH_STATE_DIR: dir, B_STUDIO_LOCAL_TOKEN_FILE: path.join(root, 'local-token') };
+    process.env.JANGSEUNG_AUTH_STATE_DIR = dir;
+    const env: Env = { ...base.env, JANGSEUNG_AUTH_STATE_DIR: dir, JANGSEUNG_LOCAL_TOKEN_FILE: path.join(root, 'local-token') };
     current = { ...base, env };
     const answer = await rawRequest(port, current);
     let expected: Record<string, unknown>;
@@ -607,7 +607,7 @@ async function main(): Promise<void> {
     const clean = <T>(value: T): T => JSON.parse(JSON.stringify(value).split(root).join(ROOT_PLACEHOLDER)) as T;
     vectors.push(clean({ id, e: envIndex(base.env), now: NOW, method: base.method, target: base.target, headers: base.headers, rev: base.rev, expected }));
   }
-  process.env.B_STUDIO_AUTH_STATE_DIR = originalEnv.dir;
+  process.env.JANGSEUNG_AUTH_STATE_DIR = originalEnv.dir;
   server.close();
 
   const output = { generatedWith: process.version, now: NOW, counts, stateDirs: stateDirCases(), vectors };

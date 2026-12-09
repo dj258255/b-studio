@@ -53,11 +53,11 @@ if (found !== dockerWrapper) {
 }
 process.env.HOME = path.join(root, 'home');
 process.env.TMPDIR = path.join(root, 'tmp');
-process.env.B_STUDIO_AGENT_GATEWAY_DIR = path.join(root, 'gateway');
-process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
+process.env.JANGSEUNG_AGENT_GATEWAY_DIR = path.join(root, 'gateway');
+process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
 delete process.env.DOCKER_HOST;
-delete process.env.B_STUDIO_SANDBOX_PROVIDER;
-delete process.env.B_STUDIO_CONTAINER_RUNTIME;
+delete process.env.JANGSEUNG_SANDBOX_PROVIDER;
+delete process.env.JANGSEUNG_CONTAINER_RUNTIME;
 
 // 주인 pid 확인을 가짜로: 이 표에 있는 pid만 살아 있다. 그 밖은 ESRCH, EPERM_PID는 권한 없음(살아 있는 것으로 센다)
 const alive = new Set<number>();
@@ -230,7 +230,7 @@ async function run(name: string, files: Record<string, string>, options: { rustM
   store.archived.clear();
   store.recovery = undefined;
   store.sessions.clear();
-  process.env.B_STUDIO_SESSIONS_DIR = dir;
+  process.env.JANGSEUNG_SESSIONS_DIR = dir;
   alive.clear();
   for (const pid of [SELF_PID, ALIVE_OTHER, EPERM_PID, 0, -1]) alive.add(pid);
   errors.length = 0;

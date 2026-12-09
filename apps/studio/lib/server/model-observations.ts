@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { ModelObservation } from '@jangseung/agent';
+import { readEnv } from '@jangseung/spec/env';
 
 const LIMIT = 5_000;
 
@@ -29,7 +30,7 @@ export function recordObservation(observation: ModelObservation): void {
 
 function filePath(): string {
   return path.resolve(
-    process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE ?? path.join(homedir(), '.cache', 'b-studio', 'model-observations.json'),
+    readEnv(process.env, 'JANGSEUNG_MODEL_OBSERVATIONS_FILE') ?? path.join(homedir(), '.cache', 'b-studio', 'model-observations.json'),
   );
 }
 

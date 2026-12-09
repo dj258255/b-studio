@@ -48,13 +48,13 @@ const SECRET = 's'.repeat(40);
 /** 인증을 켠 서버 방식에서 운영자가 터미널을 켠 환경. root는 관리자다 */
 function serverEnv(overrides: Record<string, string> = {}): void {
   const env: Record<string, string> = {
-    B_STUDIO_AUTH: 'token',
-    B_STUDIO_AUTH_SECRET: SECRET,
-    B_STUDIO_AUTH_TOKENS: `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`,
-    B_STUDIO_AUTH_ADMINS: 'root',
-    B_STUDIO_SERVER_TERMINAL: '1',
-    B_STUDIO_TERMINAL: 'container',
-    B_STUDIO_EXPERIMENTAL: '1',
+    JANGSEUNG_AUTH: 'token',
+    JANGSEUNG_AUTH_SECRET: SECRET,
+    JANGSEUNG_AUTH_TOKENS: `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`,
+    JANGSEUNG_AUTH_ADMINS: 'root',
+    JANGSEUNG_SERVER_TERMINAL: '1',
+    JANGSEUNG_TERMINAL: 'container',
+    JANGSEUNG_EXPERIMENTAL: '1',
     ...overrides,
   };
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
@@ -197,11 +197,11 @@ describe('서버 방식에서 관리자의 보기와 닫기', () => {
 
 describe('운영자 스위치가 꺼진 서버 방식', () => {
   it('원격에서는 까닭을 적어 403이고 소유자도 열지 못한다(채팅식으로 돌아가지 않는다)', async () => {
-    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
+    vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', '');
     for (const action of writes.slice(0, 3)) {
       const remote = await action.send('s1', 'kim');
       expect(remote.status, action.name).toBe(403);
-      expect(((await remote.json()) as { error: string }).error).toContain('B_STUDIO_SERVER_TERMINAL=1');
+      expect(((await remote.json()) as { error: string }).error).toContain('JANGSEUNG_SERVER_TERMINAL=1');
     }
     expect(mocks.openSessionTerminal).not.toHaveBeenCalled();
     expect(mocks.writeSessionTerminal).not.toHaveBeenCalled();
@@ -209,9 +209,9 @@ describe('운영자 스위치가 꺼진 서버 방식', () => {
   });
 
   it('스위치를 켜도 이 컴퓨터 방식(host)이면 닫힌다', async () => {
-    vi.stubEnv('B_STUDIO_TERMINAL', 'host');
+    vi.stubEnv('JANGSEUNG_TERMINAL', 'host');
     expect((await writes[0]!.send('s1', 'kim')).status).toBe(403);
-    vi.stubEnv('B_STUDIO_TERMINAL', '');
+    vi.stubEnv('JANGSEUNG_TERMINAL', '');
     expect((await writes[1]!.send('s1', 'kim')).status).toBe(403);
     expect(mocks.openSessionTerminal).not.toHaveBeenCalled();
     expect(mocks.writeSessionTerminal).not.toHaveBeenCalled();
@@ -220,14 +220,14 @@ describe('운영자 스위치가 꺼진 서버 방식', () => {
 
 describe('서버 방식이 아닌 곳은 그대로', () => {
   it('인증을 끈 개인 PC에서 AI 리뷰·실행 중단은 사용자 구분 없이 지나간다(만든 사람 검사는 서버 방식에만 있다)', async () => {
-    for (const key of ['B_STUDIO_AUTH', 'B_STUDIO_SERVER_TERMINAL', 'B_STUDIO_TERMINAL', 'B_STUDIO_EXPERIMENTAL']) vi.stubEnv(key, '');
+    for (const key of ['JANGSEUNG_AUTH', 'JANGSEUNG_SERVER_TERMINAL', 'JANGSEUNG_TERMINAL', 'JANGSEUNG_EXPERIMENTAL']) vi.stubEnv(key, '');
     const response = await review(new Request('http://localhost/api/sessions/s1/review', { method: 'POST', headers: { host: '127.0.0.1:3000' }, body: '{}' }), context('s1'));
     expect(response.status).toBe(200);
     expect(mocks.runReviewRound).toHaveBeenCalled();
   });
 
   it('서버 방식이어도 터미널을 켜지 않은 서버(채팅식만)에서는 관리자가 리뷰를 돌릴 수 있다(옛 동작)', async () => {
-    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
+    vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', '');
     expect((await writes[4]!.send('s1', 'root')).status).toBe(200);
     expect(mocks.runReviewRound).toHaveBeenCalled();
   });

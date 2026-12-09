@@ -67,7 +67,7 @@ interface Ran {
 }
 
 async function run(dir: string, event: string, input: unknown, env: Record<string, string> = {}): Promise<Ran> {
-  const child = spawn(process.execPath, [path.join(dir, GEMINI_HOOK_NAME), event], { env: { PATH: process.env.PATH ?? '', B_STUDIO_ENV_NAMES: 'PATH', B_STUDIO_ENV_BASELINE: 'PATH', ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [path.join(dir, GEMINI_HOOK_NAME), event], { env: { PATH: process.env.PATH ?? '', JANGSEUNG_ENV_NAMES: 'PATH', JANGSEUNG_ENV_BASELINE: 'PATH', ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   let stdout = '';
   child.stdout.on('data', (part: Buffer) => (stdout += part.toString('utf8')));
   child.stdin.end(typeof input === 'string' ? input : JSON.stringify(input));
@@ -142,6 +142,15 @@ describe('Gemini 훅 명령: 쓰기 직전(BeforeTool)은 모든 실패를 막�
   it('응답이 오지 않으면(시간 초과) 막는다', async () => {
     const gw = await gateway({ 'pre-tool': { hang: true } });
     const started = Date.now();
+    const ran = await run(await hookDir(gw), 'pre-tool', preTool, { JANGSEUNG_HOOK_TIMEOUT_MS: '300' });
+    expect(isDeny(ran)).toBe(true);
+    expect(ran.out.reason).toContain('시간 초과');
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  it('옛 이름(B_STUDIO_HOOK_TIMEOUT_MS)으로도 시간 상한을 낮춘다', async () => {
+    const gw = await gateway({ 'pre-tool': { hang: true } });
+    const started = Date.now();
     const ran = await run(await hookDir(gw), 'pre-tool', preTool, { B_STUDIO_HOOK_TIMEOUT_MS: '300' });
     expect(isDeny(ran)).toBe(true);
     expect(ran.out.reason).toContain('시간 초과');
@@ -151,7 +160,7 @@ describe('Gemini 훅 명령: 쓰기 직전(BeforeTool)은 모든 실패를 막�
   it('상한 환경 변수는 낮추기만 한다: 터무니없이 큰 값은 무시되어 훅의 상한(수 초 뒤)으로 끊긴다', async () => {
     // 높이는 길은 없다. 낮추는 길만 시험한다(위). 여기서는 값이 글자여도 막는 동작이 그대로인지 본다
     const gw = await gateway({ 'pre-tool': { status: 500 } });
-    const ran = await run(await hookDir(gw), 'pre-tool', preTool, { B_STUDIO_HOOK_TIMEOUT_MS: 'abc' });
+    const ran = await run(await hookDir(gw), 'pre-tool', preTool, { JANGSEUNG_HOOK_TIMEOUT_MS: 'abc' });
     expect(isDeny(ran)).toBe(true);
   });
 
@@ -280,7 +289,7 @@ describe('Gemini 설정 파일의 훅 명령(bash가 실행한다)', () => {
     await new Promise<number | null>((resolve) => child.on('close', resolve));
     const names = (JSON.parse(stdout) as string[]).filter((name) => !['PWD', 'SHLVL', '_', 'OLDPWD', '__CF_USER_TEXT_ENCODING'].includes(name));
     // 설정의 명령이 넘기는 것은 환경 이름 목록 둘뿐이다(값이 아니라 이름 — CLI 프로세스 안의 환경 확인, #1475). 코드 적재 변수는 들어가지 않는다
-    expect(names).toEqual(['B_STUDIO_ENV_BASELINE', 'B_STUDIO_ENV_NAMES']);
+    expect(names).toEqual(['JANGSEUNG_ENV_BASELINE', 'JANGSEUNG_ENV_NAMES']);
     expect(existsSync(marker)).toBe(false);
   });
 
@@ -323,7 +332,7 @@ describe('CLI 프로세스 안에서 환경 다시 확인(#1475): 설정의 명�
     const clean = { HOME: '/h', FOO: '1' };
     const baseline = baselineOf(clean);
     for (const name of ['GEMINI_SANDBOX', 'GEMINI_CLI_SYSTEM_SETTINGS_PATH', 'GEMINI_CLI_TRUST_WORKSPACE', 'SANDBOX', 'GEMINI_CLI_HOME']) {
-      const env = { ...clean, [name]: 'x', B_STUDIO_ENV_BASELINE: baseline };
+      const env = { ...clean, [name]: 'x', JANGSEUNG_ENV_BASELINE: baseline };
       const prompt = await viaSettings(dir, 'prompt', env, { prompt: '요청' });
       expect(JSON.parse(prompt.out), name).toMatchObject({ decision: 'deny', reason: expect.stringContaining(name) });
       const tool = await viaSettings(dir, 'pre-tool', env, { tool_name: 'write_file', tool_input: {} });
@@ -338,7 +347,7 @@ describe('CLI 프로세스 안에서 환경 다시 확인(#1475): 설정의 명�
     const dir = await hookDir(gw);
     const clean = { FOO: '1' };
     for (const name of ['LD_PRELOAD', 'LD_LIBRARY_PATH', 'PATH', 'BASH_ENV', 'GIT_SSH_COMMAND', 'HOME', 'XDG_CONFIG_HOME', 'HTTPS_PROXY', 'NODE_PATH', 'SHELL', 'PERL5OPT']) {
-      const env = { ...clean, [name]: name === 'PATH' ? (process.env.PATH ?? '/usr/bin') : 'x', B_STUDIO_ENV_BASELINE: baselineOf(clean, name !== 'PATH') };
+      const env = { ...clean, [name]: name === 'PATH' ? (process.env.PATH ?? '/usr/bin') : 'x', JANGSEUNG_ENV_BASELINE: baselineOf(clean, name !== 'PATH') };
       const prompt = await viaSettings(dir, 'prompt', env, { prompt: '요청' });
       expect(JSON.parse(prompt.out), name).toMatchObject({ decision: 'deny', reason: expect.stringContaining(name) });
       expect(JSON.parse((await viaSettings(dir, 'pre-tool', env, { tool_name: 'write_file', tool_input: {} })).out), name).toMatchObject({ decision: 'deny' });
@@ -350,13 +359,13 @@ describe('CLI 프로세스 안에서 환경 다시 확인(#1475): 설정의 명�
     const gw = await gateway({ prompt: { body: {} }, 'session-start': { body: {} } });
     const dir = await hookDir(gw);
     const clean = { HOME: '/h', GEMINI_SANDBOX_X: '1' };
-    const env = { ...clean, DATABASE_URL: 'x', NODE_OPTIONS: '--max-old-space-size=4096', B_STUDIO_ENV_BASELINE: baselineOf(clean) };
+    const env = { ...clean, DATABASE_URL: 'x', NODE_OPTIONS: '--max-old-space-size=4096', JANGSEUNG_ENV_BASELINE: baselineOf(clean) };
     expect(JSON.parse((await viaSettings(dir, 'prompt', env, { prompt: '요청' })).out)).toEqual({});
     await viaSettings(dir, 'session-start', env);
     expect(gw.seen.map((entry) => entry.route)).toEqual(['prompt', 'session-start']);
     // 이미 기준에 있는 위험 이름은 새로 생긴 것이 아니다(.env는 있는 이름을 덮지 않는다)
     const withSandboxBefore = { ...clean, GEMINI_SANDBOX: 'docker' };
-    const again = await viaSettings(dir, 'prompt', { ...withSandboxBefore, B_STUDIO_ENV_BASELINE: baselineOf(withSandboxBefore) }, { prompt: '요청' });
+    const again = await viaSettings(dir, 'prompt', { ...withSandboxBefore, JANGSEUNG_ENV_BASELINE: baselineOf(withSandboxBefore) }, { prompt: '요청' });
     expect(JSON.parse(again.out)).toEqual({});
   });
 
@@ -364,10 +373,10 @@ describe('CLI 프로세스 안에서 환경 다시 확인(#1475): 설정의 명�
     const gw = await gateway({ prompt: { body: {} } });
     const dir = await hookDir(gw);
     const missing = await viaSettings(dir, 'prompt', { HOME: '/h' }, { prompt: '요청' });
-    expect(JSON.parse(missing.out)).toMatchObject({ decision: 'deny', reason: expect.stringContaining('B_STUDIO_ENV_BASELINE') });
+    expect(JSON.parse(missing.out)).toMatchObject({ decision: 'deny', reason: expect.stringContaining('JANGSEUNG_ENV_BASELINE') });
     // 직접 실행(설정의 명령을 거치지 않음)은 이름 목록이 없다
-    const direct = await run(dir, 'prompt', { prompt: '요청' }, { B_STUDIO_ENV_NAMES: '', B_STUDIO_ENV_BASELINE: 'HOME' });
-    expect(direct.out).toMatchObject({ decision: 'deny', reason: expect.stringContaining('B_STUDIO_ENV_NAMES') });
+    const direct = await run(dir, 'prompt', { prompt: '요청' }, { JANGSEUNG_ENV_NAMES: '', JANGSEUNG_ENV_BASELINE: 'HOME' });
+    expect(direct.out).toMatchObject({ decision: 'deny', reason: expect.stringContaining('JANGSEUNG_ENV_NAMES') });
     expect(gw.seen).toEqual([]);
   });
 });

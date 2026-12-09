@@ -50,7 +50,7 @@ pub const COMMAND_OUTPUT_BUDGET: f64 = 6_000.0;
 /// `LEAN_SUCCESS_OUTPUT_BUDGET`
 pub const LEAN_SUCCESS_OUTPUT_BUDGET: f64 = 800.0;
 
-/// 에이전트의 자가 확인 범위(`B_STUDIO_SELF_CHECK`)
+/// 에이전트의 자가 확인 범위(`JANGSEUNG_SELF_CHECK`)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelfCheck {
     Lean,
@@ -59,11 +59,11 @@ pub enum SelfCheck {
 
 /// `selfCheckMode(env)`: 비어 있거나 `lean`이면 lean, `full`이면 full, 그 밖은 오류(Node는 500을 던진다)
 pub fn self_check_of(env: &Env) -> Result<SelfCheck, String> {
-    let raw = env.get("B_STUDIO_SELF_CHECK").map(js_trim).unwrap_or("");
+    let raw = env.get("JANGSEUNG_SELF_CHECK").map(js_trim).unwrap_or("");
     match raw {
         "" | "lean" => Ok(SelfCheck::Lean),
         "full" => Ok(SelfCheck::Full),
-        other => Err(format!("B_STUDIO_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: {other})")),
+        other => Err(format!("JANGSEUNG_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: {other})")),
     }
 }
 

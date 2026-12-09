@@ -17256,7 +17256,7 @@ c-1c 뒤에도 `workflow.tests`가 하나라도 있으면 `declaredBegin`에서 
 ## ADR-314 Rust 엔진이 턴 끝 게이트의 동시 요청 확인(workflow.concurrencyChecks) 콜백에 답하되 요청 주소는 선언한 서비스에서 발급받아 출처를 확인한 값과 글자까지 같을 때만 보내고 요청 실패·시간 초과·취소·상한을 넘은 응답은 통과가 아니라 실패로 닫는다
 
 상태: 채택([H6c-1 조사](https://github.com/dj258255/b-studio/issues/1300)의 H6c-2c, 이슈 #1737, 추적 #1733). **어디에도 잇지 않았다**(시험이 부른다. 라우트·Node 쪽은 그대로다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
-관련: ADR-310(호스트 뼈대), ADR-312(서비스 확인), ADR-313(선언한 시험), 트러블슈팅 608~611, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
+관련: ADR-310(호스트 뼈대), ADR-312(서비스 확인), ADR-313(선언한 시험), 트러블슈팅 609~612, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
 
 ### 맥락
 ADR-313까지는 `concurrencyChecks`를 선언하면 `declaredBegin`에서 닫혔다. 판정(`gate_declared::run_concurrency`)은 이미 Rust에 있고 TS에 세 콜백(`declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`)으로 서비스 주소·URL 풀기·HTTP 요청을 묻는다. 이번 조각은 그 세 콜백에 호스트가 답한다. 통과를 정하는 코드는 고치지 않는다. 요청 여럿 가운데 일부만 응답하거나 하나라도 `ok:false`이면 `all_requests`가 전체를 실패로 올린다(확인한 사실: 이 판정은 일부 응답을 통과로 세지 않는다).
@@ -17286,7 +17286,7 @@ ADR-313까지는 `concurrencyChecks`를 선언하면 `declaredBegin`에서 닫�
 ### 검증
 - 고치기 전: 새 단위 시험 26개 가운데 23개 실패(나머지 3개는 닫는 쪽이라 이미 통과). 차등 벡터는 `e2e-concurrency-pass`가 "선언한 검사(concurrencyChecks)는 아직 이 엔진에서 돌리지 않습니다"로 닫히고, `probe-declared-endpoint`가 fatal로 닫혔다.
 - 단위 시험 `gate_host::service_http_tests` 26개 통과. 차등 시험은 진짜 TS `VerificationGate.check()`의 콜백 대본 186사례(e2e 79·probe 107)이고, 동시 요청 사례(모두 통과, 일부 응답·효과 오류, 전부 실패, 상태 코드 위반, 리다이렉트, 서비스 주소 풀기 실패(플랫폼 표지 포함), 선언한 서비스 밖으로 나가는 경로 셋, 읽을 값 확인의 일치·불일치·예약 글자·실패·밖으로 나가는 경로, 시험과 함께, 확인 둘 가운데 하나만 실패, 화면 선언이 섞여 닫힘)와 `declaredEndpoint`·`declaredResolveUrl`(경로 19개)·`declaredRequest` probe를 요청 열·응답·결과·이벤트·컨테이너 명령 호출·서비스 요청 호출까지 TS와 견준다. Node와 일부러 다른 자리는 `rustFatal` probe 셋이다.
-- 변이 확인: 이 환경에서 새로 빌드한 실행 파일이 OS 수준에서 멈추는 일(트러블슈팅 611)이 생겨 변이 26개 가운데 확인을 끝낸 것이 없다. 아래 변이 목록은 돌려야 할 목록이다(PR 전에 사람이 돌린다).
+- 변이 확인: 이 환경에서 새로 빌드한 실행 파일이 OS 수준에서 멈추는 일(트러블슈팅 612)이 생겨 변이 26개 가운데 확인을 끝낸 것이 없다. 아래 변이 목록은 돌려야 할 목록이다(PR 전에 사람이 돌린다).
 
 ### 남은 한계·돌리지 않은 검증
 - 요청 시간 초과(15초)는 TS 생성기에서 만들 수 없어 단위 시험(짧은 상한)만 본다. 진짜 docker·네트워크·모델로 돌리지 않았다. 실험 경로(다른 러너·Kubernetes 제공자)는 확인하지 않았다.

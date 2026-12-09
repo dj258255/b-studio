@@ -110,29 +110,29 @@ fn env_trimmed(get: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<Strin
 
 /// `terminalStallMs()`: 정체로 볼 시간(ms). 비었으면 120초, 양의 정수가 아니면 던진다(`Err`, Node는 `StudioError(500)`)
 pub fn terminal_stall_ms(get: &dyn Fn(&str) -> Option<String>) -> Result<u64, String> {
-    let Some(value) = env_trimmed(get, "B_STUDIO_TERMINAL_STALL_SECONDS") else { return Ok((TERMINAL_STALL_DEFAULT_SECONDS * 1000.0) as u64) };
+    let Some(value) = env_trimmed(get, "JANGSEUNG_TERMINAL_STALL_SECONDS") else { return Ok((TERMINAL_STALL_DEFAULT_SECONDS * 1000.0) as u64) };
     let seconds = if digits_only(&value) { value.parse::<f64>().ok() } else { None };
     match seconds {
         Some(seconds) if seconds > 0.0 => Ok((seconds * 1000.0) as u64),
-        _ => Err(format!("B_STUDIO_TERMINAL_STALL_SECONDS는 양의 정수여야 합니다 (지금 값: {value})")),
+        _ => Err(format!("JANGSEUNG_TERMINAL_STALL_SECONDS는 양의 정수여야 합니다 (지금 값: {value})")),
     }
 }
 
 /// `terminalStallNudgeMax()`: 0이면 꺼짐. 모르는 값은 던진다
 pub fn terminal_stall_nudge_max(get: &dyn Fn(&str) -> Option<String>) -> Result<u32, String> {
-    let on = env_trimmed(get, "B_STUDIO_TERMINAL_STALL_NUDGE");
+    let on = env_trimmed(get, "JANGSEUNG_TERMINAL_STALL_NUDGE");
     let Some(on) = on else { return Ok(0) };
     if on == "0" {
         return Ok(0);
     }
     if on != "1" {
-        return Err(format!("B_STUDIO_TERMINAL_STALL_NUDGE는 1(켬) 또는 0(끔)이어야 합니다 (지금 값: {on})"));
+        return Err(format!("JANGSEUNG_TERMINAL_STALL_NUDGE는 1(켬) 또는 0(끔)이어야 합니다 (지금 값: {on})"));
     }
-    let Some(max) = env_trimmed(get, "B_STUDIO_TERMINAL_STALL_NUDGE_MAX") else { return Ok(TERMINAL_STALL_NUDGE_DEFAULT_MAX) };
+    let Some(max) = env_trimmed(get, "JANGSEUNG_TERMINAL_STALL_NUDGE_MAX") else { return Ok(TERMINAL_STALL_NUDGE_DEFAULT_MAX) };
     let parsed = if digits_only(&max) { max.parse::<f64>().ok() } else { None };
     match parsed {
         Some(number) if number > 0.0 && number <= f64::from(TERMINAL_STALL_NUDGE_LIMIT) => Ok(number as u32),
-        _ => Err(format!("B_STUDIO_TERMINAL_STALL_NUDGE_MAX는 1 이상 {TERMINAL_STALL_NUDGE_LIMIT} 이하의 정수여야 합니다 (지금 값: {max})")),
+        _ => Err(format!("JANGSEUNG_TERMINAL_STALL_NUDGE_MAX는 1 이상 {TERMINAL_STALL_NUDGE_LIMIT} 이하의 정수여야 합니다 (지금 값: {max})")),
     }
 }
 

@@ -93,7 +93,7 @@ mod tests {
     use std::os::unix::fs::symlink;
 
     fn env_for(file: &Path) -> Env {
-        Env::from_pairs([("B_STUDIO_LOCAL_TOKEN_FILE", file.to_string_lossy().into_owned())])
+        Env::from_pairs([("JANGSEUNG_LOCAL_TOKEN_FILE", file.to_string_lossy().into_owned())])
     }
 
     fn mode(path: &Path) -> u32 {
@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn 자리를_정할_수_없거나_쓸_수_없으면_뜨지_않는다() {
         // 상대 경로
-        assert!(create(&Env::from_pairs([("B_STUDIO_LOCAL_TOKEN_FILE", "rel/token")])).unwrap_err().contains("정할 수 없습니다"));
+        assert!(create(&Env::from_pairs([("JANGSEUNG_LOCAL_TOKEN_FILE", "rel/token")])).unwrap_err().contains("정할 수 없습니다"));
         // 폴더가 일반 파일이다
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join("f"), "x").unwrap();

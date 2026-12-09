@@ -588,14 +588,14 @@ describe('Rust 러너는 옛 러너와 같은 결과를 낸다 (ADR-199)', { tim
   });
 
   it('실행 파일이 없으면 BrowserUnavailableError다 (조용히 통과시키지 않는다)', async () => {
-    const saved = process.env.B_STUDIO_BROWSER_EXECUTABLE;
-    process.env.B_STUDIO_BROWSER_EXECUTABLE = '/nonexistent/chrome-for-test';
+    const saved = process.env.JANGSEUNG_BROWSER_EXECUTABLE;
+    process.env.JANGSEUNG_BROWSER_EXECUTABLE = '/nonexistent/chrome-for-test';
     try {
       await expect(runInBrowserNative(`${base}/ok`, {})).rejects.toBeInstanceOf(BrowserUnavailableError);
       await expect(runInBrowser(`${base}/ok`, {})).rejects.toBeInstanceOf(BrowserUnavailableError);
     } finally {
-      if (saved === undefined) delete process.env.B_STUDIO_BROWSER_EXECUTABLE;
-      else process.env.B_STUDIO_BROWSER_EXECUTABLE = saved;
+      if (saved === undefined) delete process.env.JANGSEUNG_BROWSER_EXECUTABLE;
+      else process.env.JANGSEUNG_BROWSER_EXECUTABLE = saved;
     }
   });
 });

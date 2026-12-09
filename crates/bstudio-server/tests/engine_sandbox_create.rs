@@ -300,8 +300,8 @@ async fn 종료_정리는_node의_명령과_같다() {
     let (mut idle_down, mut host_agent, mut total) = (0, 0, 0);
     for case in file["shutdowns"].as_array().unwrap() {
         let terminal = case["terminal"].as_str().unwrap();
-        lab.set_process_env(&[("B_STUDIO_TERMINAL", terminal), ("B_STUDIO_EXPERIMENTAL", "1")]);
-        let config = lab.config(&[("B_STUDIO_TERMINAL", terminal), ("B_STUDIO_EXPERIMENTAL", "1")]).unwrap();
+        lab.set_process_env(&[("JANGSEUNG_TERMINAL", terminal), ("JANGSEUNG_EXPERIMENTAL", "1")]);
+        let config = lab.config(&[("JANGSEUNG_TERMINAL", terminal), ("JANGSEUNG_EXPERIMENTAL", "1")]).unwrap();
         let sessions: Vec<ShutdownSession> = case["sessions"]
             .as_array()
             .unwrap()
@@ -428,14 +428,14 @@ async fn 설정을_확신할_수_없으면_만들지도_치우지도_않는다()
     assert!(SandboxConfig::from_env(&env(&[("HOME", "rel")]), process_env()).is_err());
     assert!(SandboxConfig::from_env(&env(&[("HOME", "")]), process_env()).is_err());
     assert!(SandboxConfig::from_env(&env(&[("HOME", "/h"), ("TMPDIR", "rel")]), process_env()).is_err());
-    assert!(SandboxConfig::from_env(&env(&[("HOME", "/h"), ("B_STUDIO_AGENT_GATEWAY_DIR", "rel")]), process_env()).is_err());
+    assert!(SandboxConfig::from_env(&env(&[("HOME", "/h"), ("JANGSEUNG_AGENT_GATEWAY_DIR", "rel")]), process_env()).is_err());
     assert!(lab.calls().is_empty());
 
     // 지금 제공자 설정이 틀리면 아무것도 만들지 않는다
     let case = base_case(&lab);
-    let config = lab.config(&[("B_STUDIO_SANDBOX_PROVIDER", "podman")]).unwrap();
+    let config = lab.config(&[("JANGSEUNG_SANDBOX_PROVIDER", "podman")]).unwrap();
     let error = create_sandbox(&config, &load(&lab).await, &[], &assets_of(&case)).await.unwrap_err();
-    assert_eq!(error.message, "B_STUDIO_SANDBOX_PROVIDER는 docker여야 합니다 (지금 값: podman)");
+    assert_eq!(error.message, "JANGSEUNG_SANDBOX_PROVIDER는 docker여야 합니다 (지금 값: podman)");
     assert!(lab.calls().is_empty(), "docker를 불렀습니다");
     assert!(std::fs::read_dir(lab.root.join("tmp")).unwrap().next().is_none() && std::fs::read_dir(lab.root.join("assets")).unwrap().next().is_none());
 

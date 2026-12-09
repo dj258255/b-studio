@@ -53,20 +53,20 @@ afterEach(async () => {
 
 describe('설정 파일 위치', () => {
   it('계정 폴더가 있으면 그 폴더의 .claude.json이다', () => {
-    expect(claudeConfigFile('/acct', { CLAUDE_CONFIG_DIR: '/env', B_STUDIO_TERMINAL_ENV: 'CLAUDE_CONFIG_DIR' }, '/home/u')).toBe('/acct/.claude.json');
+    expect(claudeConfigFile('/acct', { CLAUDE_CONFIG_DIR: '/env', JANGSEUNG_TERMINAL_ENV: 'CLAUDE_CONFIG_DIR' }, '/home/u')).toBe('/acct/.claude.json');
   });
 
   it('기본 계정은 홈의 .claude.json이다. 서버의 CLAUDE_CONFIG_DIR은 터미널에 넘기기로 한 때만 따른다', () => {
     expect(claudeConfigFile(undefined, {}, '/home/u')).toBe('/home/u/.claude.json');
     // 터미널에는 정해 둔 이름만 넘어가므로 서버의 CLAUDE_CONFIG_DIR을 claude는 보지 못한다
     expect(claudeConfigFile(undefined, { CLAUDE_CONFIG_DIR: '/env' }, '/home/u')).toBe('/home/u/.claude.json');
-    expect(claudeConfigFile(undefined, { CLAUDE_CONFIG_DIR: '/env', B_STUDIO_TERMINAL_ENV: 'HTTPS_PROXY, CLAUDE_CONFIG_DIR' }, '/home/u')).toBe('/env/.claude.json');
-    expect(claudeConfigFile(undefined, { CLAUDE_CONFIG_DIR: '  ', B_STUDIO_TERMINAL_ENV: 'CLAUDE_CONFIG_DIR' }, '/home/u')).toBe('/home/u/.claude.json');
+    expect(claudeConfigFile(undefined, { CLAUDE_CONFIG_DIR: '/env', JANGSEUNG_TERMINAL_ENV: 'HTTPS_PROXY, CLAUDE_CONFIG_DIR' }, '/home/u')).toBe('/env/.claude.json');
+    expect(claudeConfigFile(undefined, { CLAUDE_CONFIG_DIR: '  ', JANGSEUNG_TERMINAL_ENV: 'CLAUDE_CONFIG_DIR' }, '/home/u')).toBe('/home/u/.claude.json');
   });
 
-  it('B_STUDIO_CLAUDE_CONFIG_DIR가 있으면 기본 계정은 그 폴더를 쓰고, 계정 폴더가 우선한다', () => {
-    expect(claudeConfigFile(undefined, { B_STUDIO_CLAUDE_CONFIG_DIR: '/shell-set' }, '/home/u')).toBe('/shell-set/.claude.json');
-    expect(claudeConfigFile('/acct', { B_STUDIO_CLAUDE_CONFIG_DIR: '/shell-set' }, '/home/u')).toBe('/acct/.claude.json');
+  it('JANGSEUNG_CLAUDE_CONFIG_DIR가 있으면 기본 계정은 그 폴더를 쓰고, 계정 폴더가 우선한다', () => {
+    expect(claudeConfigFile(undefined, { JANGSEUNG_CLAUDE_CONFIG_DIR: '/shell-set' }, '/home/u')).toBe('/shell-set/.claude.json');
+    expect(claudeConfigFile('/acct', { JANGSEUNG_CLAUDE_CONFIG_DIR: '/shell-set' }, '/home/u')).toBe('/acct/.claude.json');
   });
 });
 

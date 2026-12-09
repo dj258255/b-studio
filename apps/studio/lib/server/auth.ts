@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookieValue } from './cookies';
 import { hasLocalToken, LOCAL_TOKEN_COOKIE } from './local-token';
+import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 스튜디오 접근 인증. 스튜디오 서버(server/app.ts)가 모든 요청 앞에서 쓰므로 무거운 서버 모듈(에이전트, 샌드박스)을 불러오지 않는다.
@@ -65,7 +66,7 @@ const PUBLIC_PATHS = new Set(['/api/auth/login', '/api/auth/logout', '/api/healt
 const NONE_PUBLIC_PATHS = new Set(['/api/health', '/api/health/routes']);
 /**
  * 작업 계획 게시판의 MCP 경로(외부 에이전트 연결, task-plans.ts의 resolveBoardToken)는 로그인 쿠키가 아니라
- * 그 요청 자체의 Authorization 헤더(계획마다 내준 토큰)로 인증한다. 여기서 막으면 B_STUDIO_AUTH=token·proxy에서
+ * 그 요청 자체의 Authorization 헤더(계획마다 내준 토큰)로 인증한다. 여기서 막으면 JANGSEUNG_AUTH=token·proxy에서
  * 로그인 세션이 없는 외부 CLI가 전부 401을 받으므로, 이 경로만 통과시키고 인증은 라우트 안에서 한 번 더 한다
  */
 const BOARD_MCP_PATH = /^\/api\/task-plans\/[^/]+\/board\/mcp$/;
@@ -75,28 +76,33 @@ export type Env = Record<string, string | undefined>;
 
 /** 설정이 틀리면 인증이 조용히 꺼지지 않도록 던진다 */
 export function authConfig(env: Env = process.env): AuthConfig {
-  const mode = env.B_STUDIO_AUTH?.trim() || 'none';
+  const mode = readEnv(env, 'JANGSEUNG_AUTH')?.trim() || 'none';
+  // 새 이름이 이기는 규칙에서는 빈 새 값이 옛 B_STUDIO_AUTH=token을 가려 인증이 꺼질 수 있다. 둘이 다르면 하나를 고르지 않는다
+  const legacyMode = env.B_STUDIO_AUTH;
+  if (env.JANGSEUNG_AUTH !== undefined && legacyMode !== undefined && (legacyMode.trim() || 'none') !== mode) {
+    throw new Error('JANGSEUNG_AUTH와 옛 이름 B_STUDIO_AUTH가 서로 다른 인증 방식을 가리킵니다. 하나만 두거나 같은 값으로 맞추세요');
+  }
   if (mode !== 'none' && mode !== 'token' && mode !== 'proxy') {
-    throw new Error(`B_STUDIO_AUTH는 none, token, proxy 중 하나여야 합니다 (지금 값: ${mode})`);
+    throw new Error(`JANGSEUNG_AUTH는 none, token, proxy 중 하나여야 합니다 (지금 값: ${mode})`);
   }
   const config: AuthConfig = {
     mode,
     secret: '',
     tokens: new Map(),
-    userHeader: env.B_STUDIO_AUTH_USER_HEADER?.trim().toLowerCase() || 'x-forwarded-user',
+    userHeader: readEnv(env, 'JANGSEUNG_AUTH_USER_HEADER')?.trim().toLowerCase() || 'x-forwarded-user',
     proxySecret: '',
-    admins: new Set(splitList(env.B_STUDIO_AUTH_ADMINS)),
-    sessionHours: parseHours(env.B_STUDIO_AUTH_SESSION_HOURS),
+    admins: new Set(splitList(readEnv(env, 'JANGSEUNG_AUTH_ADMINS'))),
+    sessionHours: parseHours(readEnv(env, 'JANGSEUNG_AUTH_SESSION_HOURS')),
   };
 
   if (mode === 'token') {
-    config.secret = env.B_STUDIO_AUTH_SECRET ?? '';
-    if (config.secret.length < 32) throw new Error('B_STUDIO_AUTH=token이면 B_STUDIO_AUTH_SECRET에 32자 이상의 임의 값을 넣어야 합니다');
-    config.tokens = parseTokens(env.B_STUDIO_AUTH_TOKENS);
+    config.secret = readEnv(env, 'JANGSEUNG_AUTH_SECRET') ?? '';
+    if (config.secret.length < 32) throw new Error('JANGSEUNG_AUTH=token이면 JANGSEUNG_AUTH_SECRET에 32자 이상의 임의 값을 넣어야 합니다');
+    config.tokens = parseTokens(readEnv(env, 'JANGSEUNG_AUTH_TOKENS'));
   }
   if (mode === 'proxy') {
-    config.proxySecret = env.B_STUDIO_AUTH_PROXY_SECRET ?? '';
-    if (config.proxySecret.length < 32) throw new Error('B_STUDIO_AUTH=proxy면 B_STUDIO_AUTH_PROXY_SECRET에 32자 이상의 임의 값을 넣고, SSO 프록시가 같은 값을 x-b-studio-proxy-secret 헤더로 보내게 해야 합니다');
+    config.proxySecret = readEnv(env, 'JANGSEUNG_AUTH_PROXY_SECRET') ?? '';
+    if (config.proxySecret.length < 32) throw new Error('JANGSEUNG_AUTH=proxy면 JANGSEUNG_AUTH_PROXY_SECRET에 32자 이상의 임의 값을 넣고, SSO 프록시가 같은 값을 x-b-studio-proxy-secret 헤더로 보내게 해야 합니다');
   }
   return config;
 }
@@ -109,24 +115,24 @@ function parseTokens(value: string | undefined): Map<string, TokenEntry> {
     const colon = entry.indexOf(':');
     const name = entry.slice(0, colon);
     const secret = entry.slice(colon + 1);
-    if (colon <= 0 || !USER_NAME.test(name)) throw new Error(`B_STUDIO_AUTH_TOKENS의 "${name || entry.slice(0, 16)}"는 "이름:토큰" 형식이 아니거나 이름에 쓸 수 없는 글자가 있습니다`);
+    if (colon <= 0 || !USER_NAME.test(name)) throw new Error(`JANGSEUNG_AUTH_TOKENS의 "${name || entry.slice(0, 16)}"는 "이름:토큰" 형식이 아니거나 이름에 쓸 수 없는 글자가 있습니다`);
     const hashed = TOKEN_HASH.exec(secret);
-    if (!hashed && secret.length < 24) throw new Error(`B_STUDIO_AUTH_TOKENS에서 ${name}의 토큰은 24자 이상이거나 "sha256:<64자리 16진수>" 해시여야 합니다`);
-    if (tokens.has(name)) throw new Error(`B_STUDIO_AUTH_TOKENS에 ${name}이 두 번 있습니다`);
+    if (!hashed && secret.length < 24) throw new Error(`JANGSEUNG_AUTH_TOKENS에서 ${name}의 토큰은 24자 이상이거나 "sha256:<64자리 16진수>" 해시여야 합니다`);
+    if (tokens.has(name)) throw new Error(`JANGSEUNG_AUTH_TOKENS에 ${name}이 두 번 있습니다`);
     // 평문과 해시가 섞여 있어도 같은 토큰을 두 사람이 쓰는지 해시로 비교한다
     const digest = hashed ? hashed[1]! : hashToken(secret);
-    if (digests.has(digest)) throw new Error('B_STUDIO_AUTH_TOKENS에 같은 토큰을 쓰는 사용자가 있습니다');
+    if (digests.has(digest)) throw new Error('JANGSEUNG_AUTH_TOKENS에 같은 토큰을 쓰는 사용자가 있습니다');
     digests.add(digest);
     tokens.set(name, hashed ? { kind: 'sha256', hash: digest } : { kind: 'plain', value: secret });
   }
-  if (tokens.size === 0) throw new Error('B_STUDIO_AUTH=token이면 B_STUDIO_AUTH_TOKENS에 "이름:토큰"을 하나 이상 넣어야 합니다');
+  if (tokens.size === 0) throw new Error('JANGSEUNG_AUTH=token이면 JANGSEUNG_AUTH_TOKENS에 "이름:토큰"을 하나 이상 넣어야 합니다');
   return tokens;
 }
 
 function parseHours(value: string | undefined): number {
   if (!value?.trim()) return 12;
   const hours = Number(value);
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 720) throw new Error(`B_STUDIO_AUTH_SESSION_HOURS는 0보다 크고 720 이하인 숫자여야 합니다 (지금 값: ${value})`);
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 720) throw new Error(`JANGSEUNG_AUTH_SESSION_HOURS는 0보다 크고 720 이하인 숫자여야 합니다 (지금 값: ${value})`);
   return hours;
 }
 
@@ -147,7 +153,7 @@ function mac(payload: string, secret: string): string {
   return createHmac('sha256', secret).update(payload).digest('base64url');
 }
 
-/** 접근 토큰의 SHA-256 해시(16진수). B_STUDIO_AUTH_TOKENS에 "이름:sha256:<해시>"로 넣는다 */
+/** 접근 토큰의 SHA-256 해시(16진수). JANGSEUNG_AUTH_TOKENS에 "이름:sha256:<해시>"로 넣는다 */
 export function hashToken(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex');
 }
@@ -263,13 +269,13 @@ function requestHostName(headers: Headers): string {
 }
 
 /**
- * 인증이 없는 모드에서 루프백 말고도 받을 Host 이름(`B_STUDIO_ALLOWED_HOSTS`, 쉼표로 구분, 포트 없이).
+ * 인증이 없는 모드에서 루프백 말고도 받을 Host 이름(`JANGSEUNG_ALLOWED_HOSTS`, 쉼표로 구분, 포트 없이).
  * 인증 없이 다른 이름으로 띄운 구성(사설망 안의 호스트 이름, 앞단 프록시)이 계속 돌게 하는 길이다. 적은 이름으로 온 요청은
  * 누구의 것인지 가릴 수단이 없으므로, 그 이름으로 닿을 수 있는 사람을 모두 믿는다는 뜻이다
  */
 export function allowedHosts(env: Env = process.env): ReadonlySet<string> {
   return new Set(
-    (env.B_STUDIO_ALLOWED_HOSTS ?? '')
+    (readEnv(env, 'JANGSEUNG_ALLOWED_HOSTS') ?? '')
       .split(',')
       .map((name) => name.trim().toLowerCase())
       .filter(Boolean),
@@ -385,7 +391,7 @@ export function decideRequest(
   // (DNS 리바인딩) 브라우저는 그 도메인을 Origin과 Host 양쪽에 넣어 보내 같은 출처 검사를 지나고, 읽기 요청은 그 검사도
   // 거치지 않는다. 이 컴퓨터의 주소로 온 요청과 따로 허용한 이름으로 온 요청만 받는다(읽기 포함, 화면 포함)
   if (config.mode === 'none' && !isTrustedHost(request.headers, env)) {
-    return { kind: 'reject', status: 403, message: '인증 없이 띄운 스튜디오는 이 컴퓨터의 주소(127.0.0.1 · localhost)로 온 요청만 받습니다. 다른 이름으로 쓰려면 B_STUDIO_ALLOWED_HOSTS에 그 이름을 적거나 인증을 켜세요' };
+    return { kind: 'reject', status: 403, message: '인증 없이 띄운 스튜디오는 이 컴퓨터의 주소(127.0.0.1 · localhost)로 온 요청만 받습니다. 다른 이름으로 쓰려면 JANGSEUNG_ALLOWED_HOSTS에 그 이름을 적거나 인증을 켜세요' };
   }
 
   // Host는 같은 컴퓨터의 다른 프로세스·컨테이너(host.docker.internal은 호스트 루프백으로 이어진다)도 꾸밀 수 있다. 그래서 인증이 없는 모드는

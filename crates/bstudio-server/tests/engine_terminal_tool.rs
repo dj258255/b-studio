@@ -472,14 +472,14 @@ impl World {
     fn env(&self) -> Vec<(String, String)> {
         vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
-            ("B_STUDIO_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
         ]
     }
 
@@ -492,8 +492,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 
@@ -1264,7 +1264,7 @@ async fn 읽지_못한_대상_자가_확인_값과_a로_시작하는_서비스_�
     r.open("고쳐 주세요").await;
     let broken: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Err("샌드박스 설정을 읽지 못했습니다: x".to_owned()), Ok(SelfCheck::Full), ExecLimits::default(), Arc::new(NotRunningYet)));
     assert_eq!(r.call_body(broken, "run_in_service", svc(&["x"])).await.unwrap(), ToolOutcome { ok: false, content: "샌드박스 설정을 읽지 못했습니다: x".to_owned() });
-    let bad_check: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(fake.target()), Err("B_STUDIO_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: bogus)".to_owned()), ExecLimits::default(), Arc::new(NotRunningYet)));
+    let bad_check: Arc<dyn ToolBody> = Arc::new(ServiceTools::new(Ok(fake.target()), Err("JANGSEUNG_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: bogus)".to_owned()), ExecLimits::default(), Arc::new(NotRunningYet)));
     assert!(!r.call_body(bad_check, "run_in_service", svc(&["x"])).await.unwrap().ok);
     // 서비스 이름이 `-`로 시작하면 compose 옵션으로 읽힐 수 있다: 입력 검사를 통과한 이름이어도 본체가 거절한다
     let project = PROJECT.replace(r#"["web",{"port":3001}]"#, r#"["-web",{"port":3001}]"#);
@@ -1273,12 +1273,12 @@ async fn 읽지_못한_대상_자가_확인_값과_a로_시작하는_서비스_�
     assert!(!outcome.ok && outcome.content.contains("옵션으로 읽힐"), "{}", outcome.content);
     assert_eq!(fake.count(), 0);
     // 자가 확인 값 읽기
-    let env = |value: Option<&str>| bstudio_server::auth::Env::from_pairs(value.map(|text| ("B_STUDIO_SELF_CHECK", text)));
+    let env = |value: Option<&str>| bstudio_server::auth::Env::from_pairs(value.map(|text| ("JANGSEUNG_SELF_CHECK", text)));
     assert_eq!(self_check_of(&env(None)), Ok(SelfCheck::Lean));
     assert_eq!(self_check_of(&env(Some(" lean "))), Ok(SelfCheck::Lean));
     assert_eq!(self_check_of(&env(Some(""))), Ok(SelfCheck::Lean));
     assert_eq!(self_check_of(&env(Some("full"))), Ok(SelfCheck::Full));
-    assert_eq!(self_check_of(&env(Some("Full"))), Err("B_STUDIO_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: Full)".to_owned()));
+    assert_eq!(self_check_of(&env(Some("Full"))), Err("JANGSEUNG_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: Full)".to_owned()));
 }
 
 #[tokio::test]

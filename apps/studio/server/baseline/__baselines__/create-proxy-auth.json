@@ -24,7 +24,7 @@
     },
     {
       "body": {
-        "error": "내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(B_STUDIO_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요"
+        "error": "내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(JANGSEUNG_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -57,7 +57,7 @@
     },
     {
       "body": {
-        "error": "세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 B_STUDIO_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, B_STUDIO_TERMINAL=container, B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 JANGSEUNG_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, JANGSEUNG_TERMINAL=container, JANGSEUNG_EXPERIMENTAL=1도 필요합니다)"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -68,7 +68,7 @@
     },
     {
       "body": {
-        "error": "세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 B_STUDIO_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, B_STUDIO_TERMINAL=container, B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 JANGSEUNG_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, JANGSEUNG_TERMINAL=container, JANGSEUNG_EXPERIMENTAL=1도 필요합니다)"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -90,7 +90,7 @@
     },
     {
       "body": {
-        "error": "터미널로 보낼 수 없는 서버입니다. 세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 B_STUDIO_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, B_STUDIO_TERMINAL=container, B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+        "error": "터미널로 보낼 수 없는 서버입니다. 세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 JANGSEUNG_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, JANGSEUNG_TERMINAL=container, JANGSEUNG_EXPERIMENTAL=1도 필요합니다)"
       },
       "contentType": "application/json",
       "method": "POST",

@@ -15,17 +15,17 @@ describe('사람별 토큰 한도 설정', () => {
     expect(parseUserTokenLimit(' 500 ')).toBe(500);
     expect(parseUserTokenLimit('')).toBeUndefined();
     expect(parseUserTokenLimit(undefined)).toBeUndefined();
-    expect(() => parseUserTokenLimit('0')).toThrow('B_STUDIO_USER_TOKEN_LIMIT');
-    expect(() => parseUserTokenLimit('많이')).toThrow('B_STUDIO_USER_TOKEN_LIMIT');
+    expect(() => parseUserTokenLimit('0')).toThrow('JANGSEUNG_USER_TOKEN_LIMIT');
+    expect(() => parseUserTokenLimit('많이')).toThrow('JANGSEUNG_USER_TOKEN_LIMIT');
     // 세션 한도와 사람 한도는 틀린 값을 각자의 이름으로 알린다
-    expect(() => parseTokenLimit('-1')).toThrow('B_STUDIO_SESSION_TOKEN_LIMIT');
+    expect(() => parseTokenLimit('-1')).toThrow('JANGSEUNG_SESSION_TOKEN_LIMIT');
   });
 
   it('다시 세는 주기는 day와 month만 받는다', () => {
     expect(parseUsageWindow(undefined)).toBe('day');
     expect(parseUsageWindow('')).toBe('day');
     expect(parseUsageWindow('MONTH')).toBe('month');
-    expect(() => parseUsageWindow('week')).toThrow('B_STUDIO_USER_TOKEN_WINDOW');
+    expect(() => parseUsageWindow('week')).toThrow('JANGSEUNG_USER_TOKEN_WINDOW');
   });
 
   it('기간 이름은 서버가 있는 곳의 날짜로 끊는다', () => {

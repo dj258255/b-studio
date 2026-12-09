@@ -79,9 +79,9 @@ import { createSession, listServiceSelection, resumeSession, setSessionServiceSe
 
 let root: string;
 const saved = {
-  mode: process.env.B_STUDIO_MODE,
-  sessions: process.env.B_STUDIO_SESSIONS_DIR,
-  projectsState: process.env.B_STUDIO_PROJECTS_STATE_DIR,
+  mode: process.env.JANGSEUNG_MODE,
+  sessions: process.env.JANGSEUNG_SESSIONS_DIR,
+  projectsState: process.env.JANGSEUNG_PROJECTS_STATE_DIR,
 };
 
 /** api(managed)는 처음엔 mysql에만 기댄다. mediamtx는 나중에 더한다 */
@@ -110,28 +110,28 @@ async function setupProject(): Promise<string> {
 beforeEach(async () => {
   fake.ensureInfraCalls.length = 0;
   root = await mkdtemp(path.join(tmpdir(), 'b-studio-addon-service-'));
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
   // 실제 ~/.cache/b-studio/projects를 건드리지 않도록 테스트 전용 폴더로 돌린다
-  process.env.B_STUDIO_PROJECTS_STATE_DIR = path.join(root, 'projects-state');
+  process.env.JANGSEUNG_PROJECTS_STATE_DIR = path.join(root, 'projects-state');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
 afterAll(() => {
-  if (saved.mode === undefined) delete process.env.B_STUDIO_MODE;
-  else process.env.B_STUDIO_MODE = saved.mode;
-  if (saved.sessions === undefined) delete process.env.B_STUDIO_SESSIONS_DIR;
-  else process.env.B_STUDIO_SESSIONS_DIR = saved.sessions;
-  if (saved.projectsState === undefined) delete process.env.B_STUDIO_PROJECTS_STATE_DIR;
-  else process.env.B_STUDIO_PROJECTS_STATE_DIR = saved.projectsState;
+  if (saved.mode === undefined) delete process.env.JANGSEUNG_MODE;
+  else process.env.JANGSEUNG_MODE = saved.mode;
+  if (saved.sessions === undefined) delete process.env.JANGSEUNG_SESSIONS_DIR;
+  else process.env.JANGSEUNG_SESSIONS_DIR = saved.sessions;
+  if (saved.projectsState === undefined) delete process.env.JANGSEUNG_PROJECTS_STATE_DIR;
+  else process.env.JANGSEUNG_PROJECTS_STATE_DIR = saved.projectsState;
 });
 
 async function waitFor<T>(predicate: () => T | undefined, timeoutMs = 10_000): Promise<T> {

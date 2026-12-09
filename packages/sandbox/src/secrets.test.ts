@@ -18,13 +18,22 @@ describe('resolveSecrets', () => {
     const file = path.join(dir, 'orders.env');
     await writeFile(file, '# 결제 테스트 키\nPAYMENT_API_KEY="sk_test_from_file_123"\nexport WEBHOOK_TOKEN=whk_from_file_4567\n');
 
-    const values = await resolveSecrets(PROJECT, { env: { B_STUDIO_SECRET_PAYMENT_API_KEY: 'sk_test_from_env_999' }, file });
+    const values = await resolveSecrets(PROJECT, { env: { JANGSEUNG_SECRET_PAYMENT_API_KEY: 'sk_test_from_env_999' }, file });
 
     expect(values).toEqual({ PAYMENT_API_KEY: 'sk_test_from_env_999', WEBHOOK_TOKEN: 'whk_from_file_4567' });
   });
 
+  it('옛 이름 B_STUDIO_SECRET_<이름>도 읽고, 둘 다 있으면 새 이름이 이긴다(이름 바꾸기 6단계)', async () => {
+    const old = await resolveSecrets(PROJECT, { env: { B_STUDIO_SECRET_PAYMENT_API_KEY: 'sk_test_old_name_1', B_STUDIO_SECRET_WEBHOOK_TOKEN: 'whk_old_name_2' } });
+    expect(old).toEqual({ PAYMENT_API_KEY: 'sk_test_old_name_1', WEBHOOK_TOKEN: 'whk_old_name_2' });
+    const both = await resolveSecrets(PROJECT, {
+      env: { JANGSEUNG_SECRET_PAYMENT_API_KEY: 'sk_test_new_name_9', B_STUDIO_SECRET_PAYMENT_API_KEY: 'sk_test_old_name_1', B_STUDIO_SECRET_WEBHOOK_TOKEN: 'whk_old_name_2' },
+    });
+    expect(both.PAYMENT_API_KEY).toBe('sk_test_new_name_9');
+  });
+
   it('빠지거나 짧은 값을 한꺼번에 알려 주고, 메시지에 값을 넣지 않는다', async () => {
-    const error = await resolveSecrets(PROJECT, { env: { B_STUDIO_SECRET_WEBHOOK_TOKEN: 'short1' } }).then(
+    const error = await resolveSecrets(PROJECT, { env: { JANGSEUNG_SECRET_WEBHOOK_TOKEN: 'short1' } }).then(
       () => expect.unreachable(),
       (e: unknown) => e as SecretError,
     );

@@ -64,7 +64,7 @@ vi.mock('./session-terminal', () => ({
 
 import { createSession, getSnapshot, sessionTerminalAllowed, sessionTerminalTarget, stopSession } from './sessions';
 
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR, experimental: process.env.JANGSEUNG_EXPERIMENTAL };
 
 async function setup(): Promise<void> {
   const root = await mkdtemp(path.join(tmpdir(), 'b-studio-terminal-session-'));
@@ -78,7 +78,7 @@ async function setup(): Promise<void> {
   await git('add', '-A');
   await git('commit', '-q', '-m', 'init');
   fake.root = project;
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
 }
 
 async function waitFor(id: string, wanted: string): Promise<void> {
@@ -91,14 +91,14 @@ async function waitFor(id: string, wanted: string): Promise<void> {
 
 beforeEach(() => {
   fake.disposed = [];
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_EXPERIMENTAL = '1';
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_EXPERIMENTAL = '1';
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'verify', GIT_AUTHOR_EMAIL: 'verify@example.com', GIT_COMMITTER_NAME: 'verify', GIT_COMMITTER_EMAIL: 'verify@example.com' });
 });
 
 afterAll(() => {
-  for (const [key, value] of [['B_STUDIO_MODE', saved.mode], ['B_STUDIO_AUTH', saved.auth], ['B_STUDIO_SESSIONS_DIR', saved.sessions], ['B_STUDIO_EXPERIMENTAL', saved.experimental]] as const) {
+  for (const [key, value] of [['JANGSEUNG_MODE', saved.mode], ['JANGSEUNG_AUTH', saved.auth], ['JANGSEUNG_SESSIONS_DIR', saved.sessions], ['JANGSEUNG_EXPERIMENTAL', saved.experimental]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -119,41 +119,41 @@ describe('세션 터미널을 열 수 있는 자리 (이슈 #673)', () => {
     expect(target.homeUser).toBeUndefined();
     // 붙이는 폴더는 원본이 아니라 세션의 작업 복사본이다
     expect(target.root).not.toBe(fake.root);
-    expect(target.root).toContain(process.env.B_STUDIO_SESSIONS_DIR!);
+    expect(target.root).toContain(process.env.JANGSEUNG_SESSIONS_DIR!);
 
-    const savedTerminal = process.env.B_STUDIO_TERMINAL;
+    const savedTerminal = process.env.JANGSEUNG_TERMINAL;
     // 이 컴퓨터 방식(기본값)은 실험 기능을 꺼도 연다
-    delete process.env.B_STUDIO_EXPERIMENTAL;
-    delete process.env.B_STUDIO_TERMINAL;
+    delete process.env.JANGSEUNG_EXPERIMENTAL;
+    delete process.env.JANGSEUNG_TERMINAL;
     expect(sessionTerminalAllowed()).toBe(true);
     expect(getSnapshot(id)?.terminal).toBe(true);
     expect(sessionTerminalTarget(id).projectId).toBe('termproj');
-    process.env.B_STUDIO_TERMINAL = 'host';
+    process.env.JANGSEUNG_TERMINAL = 'host';
     expect(sessionTerminalAllowed()).toBe(true);
 
     // 컨테이너 방식은 실험이라 실험 기능을 꺼 두면 열지 않는다
-    process.env.B_STUDIO_TERMINAL = 'container';
+    process.env.JANGSEUNG_TERMINAL = 'container';
     expect(sessionTerminalAllowed()).toBe(false);
     expect(() => sessionTerminalTarget(id)).toThrow('개인 PC 모드에서만');
-    process.env.B_STUDIO_EXPERIMENTAL = '1';
+    process.env.JANGSEUNG_EXPERIMENTAL = '1';
     expect(sessionTerminalAllowed()).toBe(true);
 
     // 모르는 방식은 실험 기능을 꺼 두면 열지 않는다(켜 두면 여는 자리에서 설정 오류로 던진다)
-    process.env.B_STUDIO_TERMINAL = 'conatiner';
-    delete process.env.B_STUDIO_EXPERIMENTAL;
+    process.env.JANGSEUNG_TERMINAL = 'conatiner';
+    delete process.env.JANGSEUNG_EXPERIMENTAL;
     expect(sessionTerminalAllowed()).toBe(false);
 
     // 여러 사람이 쓰는 서버(인증 켬)에서는 어느 방식이든 열지 않는다
-    process.env.B_STUDIO_EXPERIMENTAL = '1';
+    process.env.JANGSEUNG_EXPERIMENTAL = '1';
     for (const mode of ['host', 'container']) {
-      process.env.B_STUDIO_TERMINAL = mode;
-      process.env.B_STUDIO_AUTH = 'proxy';
+      process.env.JANGSEUNG_TERMINAL = mode;
+      process.env.JANGSEUNG_AUTH = 'proxy';
       expect(sessionTerminalAllowed()).toBe(false);
       expect(() => sessionTerminalTarget(id)).toThrow('개인 PC 모드에서만');
     }
-    process.env.B_STUDIO_AUTH = 'none';
-    if (savedTerminal === undefined) delete process.env.B_STUDIO_TERMINAL;
-    else process.env.B_STUDIO_TERMINAL = savedTerminal;
+    process.env.JANGSEUNG_AUTH = 'none';
+    if (savedTerminal === undefined) delete process.env.JANGSEUNG_TERMINAL;
+    else process.env.JANGSEUNG_TERMINAL = savedTerminal;
     await stopSession(id);
   }, 20_000);
 
@@ -179,10 +179,10 @@ describe('세션의 AI 계정(#885)', () => {
     await setup();
     const { addAiAccount, removeAiAccount } = await import('./ai-accounts');
     const home = await mkdtemp(path.join(tmpdir(), 'b-studio-session-account-'));
-    const savedEnv = { HOME: process.env.HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, B_STUDIO_BACKENDS: process.env.B_STUDIO_BACKENDS };
+    const savedEnv = { HOME: process.env.HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, JANGSEUNG_BACKENDS: process.env.JANGSEUNG_BACKENDS };
     process.env.HOME = home;
     process.env.XDG_CONFIG_HOME = path.join(home, 'xdg');
-    process.env.B_STUDIO_BACKENDS = 'codex,claude-code';
+    process.env.JANGSEUNG_BACKENDS = 'codex,claude-code';
     try {
       const account = await addAiAccount({ name: '마르코', backend: 'codex', configDir: '~/.codex-marco' });
       // 다른 CLI의 계정이나 목록에 없는 계정은 받지 않는다
@@ -217,8 +217,8 @@ describe('세션의 AI 계정(#885)', () => {
 describe('라우팅이 고른 모델을 터미널 CLI에 넘긴다(#988)', () => {
   it('CLI 백엔드 세션의 모델을 터미널 대상에 싣고, API 세션의 모델 id나 모델 없음은 싣지 않는다', async () => {
     await setup();
-    const saved = process.env.B_STUDIO_BACKENDS;
-    process.env.B_STUDIO_BACKENDS = 'codex,claude-code';
+    const saved = process.env.JANGSEUNG_BACKENDS;
+    process.env.JANGSEUNG_BACKENDS = 'codex,claude-code';
     try {
       const codex = (await createSession('termproj', 'kim', 'copy', { backend: 'codex', modelId: 'gpt-5.5' })).id;
       await waitFor(codex, 'ready');
@@ -236,24 +236,24 @@ describe('라우팅이 고른 모델을 터미널 CLI에 넘긴다(#988)', () =>
       expect(sessionTerminalTarget(api).model).toBeUndefined();
       await stopSession(api);
     } finally {
-      if (saved === undefined) delete process.env.B_STUDIO_BACKENDS;
-      else process.env.B_STUDIO_BACKENDS = saved;
+      if (saved === undefined) delete process.env.JANGSEUNG_BACKENDS;
+      else process.env.JANGSEUNG_BACKENDS = saved;
     }
   }, 30_000);
 });
 
 describe('서버 방식(인증을 켠 방식)의 세션 터미널 대상 (#1473)', () => {
   const serverEnv = (): void => {
-    process.env.B_STUDIO_AUTH = 'token';
-    process.env.B_STUDIO_AUTH_SECRET = 's'.repeat(40);
-    process.env.B_STUDIO_AUTH_TOKENS = `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)}`;
-    process.env.B_STUDIO_SERVER_TERMINAL = '1';
-    process.env.B_STUDIO_TERMINAL = 'container';
-    process.env.B_STUDIO_EXPERIMENTAL = '1';
+    process.env.JANGSEUNG_AUTH = 'token';
+    process.env.JANGSEUNG_AUTH_SECRET = 's'.repeat(40);
+    process.env.JANGSEUNG_AUTH_TOKENS = `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)}`;
+    process.env.JANGSEUNG_SERVER_TERMINAL = '1';
+    process.env.JANGSEUNG_TERMINAL = 'container';
+    process.env.JANGSEUNG_EXPERIMENTAL = '1';
   };
   const reset = (): void => {
-    for (const key of ['B_STUDIO_BACKENDS', 'B_STUDIO_AUTH_SECRET', 'B_STUDIO_AUTH_TOKENS', 'B_STUDIO_SERVER_TERMINAL', 'B_STUDIO_TERMINAL']) delete process.env[key];
-    process.env.B_STUDIO_AUTH = 'none';
+    for (const key of ['JANGSEUNG_BACKENDS', 'JANGSEUNG_AUTH_SECRET', 'JANGSEUNG_AUTH_TOKENS', 'JANGSEUNG_SERVER_TERMINAL', 'JANGSEUNG_TERMINAL']) delete process.env[key];
+    process.env.JANGSEUNG_AUTH = 'none';
   };
 
   it('홈 볼륨을 가르는 사용자는 세션을 만든 사람이고, 같은 프로젝트라도 사람마다 다르다. 개인 PC와 다른 값이다', async () => {
@@ -280,12 +280,12 @@ describe('서버 방식(인증을 켠 방식)의 세션 터미널 대상 (#1473)
     try {
       const id = (await createSession('termproj', 'kim', 'copy')).id;
       await waitFor(id, 'ready');
-      delete process.env.B_STUDIO_SERVER_TERMINAL;
+      delete process.env.JANGSEUNG_SERVER_TERMINAL;
       expect(sessionTerminalAllowed()).toBe(false);
-      expect(() => sessionTerminalTarget(id)).toThrow('B_STUDIO_SERVER_TERMINAL=1');
-      process.env.B_STUDIO_SERVER_TERMINAL = '1';
+      expect(() => sessionTerminalTarget(id)).toThrow('JANGSEUNG_SERVER_TERMINAL=1');
+      process.env.JANGSEUNG_SERVER_TERMINAL = '1';
       // 이 컴퓨터 방식은 서버 방식에서 열리지 않는다
-      process.env.B_STUDIO_TERMINAL = 'host';
+      process.env.JANGSEUNG_TERMINAL = 'host';
       expect(() => sessionTerminalTarget(id)).toThrow('컨테이너');
       await stopSession(id);
     } finally {
@@ -296,9 +296,9 @@ describe('서버 방식(인증을 켠 방식)의 세션 터미널 대상 (#1473)
   it('컨테이너 방식에서 codex 세션은 codex를 띄우고(claude로 대신하지 않는다), claude 세션은 claude를 띄운다', async () => {
     await setup();
     try {
-      process.env.B_STUDIO_EXPERIMENTAL = '1';
-      process.env.B_STUDIO_TERMINAL = 'container';
-      process.env.B_STUDIO_BACKENDS = 'api,codex,claude-code';
+      process.env.JANGSEUNG_EXPERIMENTAL = '1';
+      process.env.JANGSEUNG_TERMINAL = 'container';
+      process.env.JANGSEUNG_BACKENDS = 'api,codex,claude-code';
       const codex = (await createSession('termproj', 'kim', 'copy', { backend: 'codex' })).id;
       await waitFor(codex, 'ready');
       expect(sessionTerminalTarget(codex).cli).toBe('codex');
@@ -314,7 +314,7 @@ describe('서버 방식(인증을 켠 방식)의 세션 터미널 대상 (#1473)
 
   it('대상에 세션의 백엔드가 실린다(컨테이너 방식이 띄울 수 있는지 띄우기 전에 보는 근거)', async () => {
     await setup();
-    process.env.B_STUDIO_BACKENDS = 'api,codex,claude-code';
+    process.env.JANGSEUNG_BACKENDS = 'api,codex,claude-code';
     try {
       for (const backend of ['api', 'codex', 'claude-code'] as const) {
         const id = (await createSession('termproj', 'kim', 'copy', { backend })).id;

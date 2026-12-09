@@ -33,20 +33,20 @@ import { canPublishIssues } from './projects';
  */
 describe('canPublishIssues', () => {
   let root: string;
-  const savedDir = process.env.B_STUDIO_PROJECTS_DIR;
+  const savedDir = process.env.JANGSEUNG_PROJECTS_DIR;
 
   beforeEach(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'b-studio-projects-'));
     await mkdir(path.join(root, 'orders'));
-    process.env.B_STUDIO_PROJECTS_DIR = root;
+    process.env.JANGSEUNG_PROJECTS_DIR = root;
     spies.inspectSource.mockReset().mockResolvedValue({ base: 'main', originUrl: 'git@github.com:acme/orders.git', dirtyFiles: 0, subdir: '' });
     spies.cachedRepositoryToken.mockReset().mockResolvedValue(undefined);
     spies.localFolderAllowed.mockReset().mockReturnValue(false);
   });
 
   afterEach(async () => {
-    if (savedDir === undefined) delete process.env.B_STUDIO_PROJECTS_DIR;
-    else process.env.B_STUDIO_PROJECTS_DIR = savedDir;
+    if (savedDir === undefined) delete process.env.JANGSEUNG_PROJECTS_DIR;
+    else process.env.JANGSEUNG_PROJECTS_DIR = savedDir;
     await rm(root, { recursive: true, force: true });
   });
 

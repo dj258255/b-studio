@@ -12,7 +12,7 @@ export function requireAccountsAccess(request: Request): void {
   if (!localFolderAllowed()) throw new StudioError(403, '계정은 개인 PC 모드(로컬 CLI)에서만 씁니다');
 }
 
-/** 이 서버가 허용하는 CLI 백엔드(B_STUDIO_MODE + B_STUDIO_BACKENDS 중 계정이 있는 것) */
+/** 이 서버가 허용하는 CLI 백엔드(JANGSEUNG_MODE + JANGSEUNG_BACKENDS 중 계정이 있는 것) */
 export function allowedAccountBackends(): CliAccountBackend[] {
   const allowed = allowedBackends() as Set<string>;
   return CLI_ACCOUNT_BACKENDS.filter((backend) => allowed.has(backend));

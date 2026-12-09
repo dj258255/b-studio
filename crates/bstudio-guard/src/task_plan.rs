@@ -42,8 +42,8 @@ pub fn read_plan_limit(raw: Option<&str>, name: &str, fallback: u32, cap: u32) -
 
 /// (최대 레인 수, 최대 작업 수, 경고 목록)
 pub fn plan_limits(max_lanes: Option<&str>, max_tasks: Option<&str>) -> (u32, u32, Vec<String>) {
-    let (lanes, lanes_warning) = read_plan_limit(max_lanes, "B_STUDIO_MAX_LANES", MAX_PLAN_LANES, MAX_PLAN_LANES_CAP);
-    let (tasks, tasks_warning) = read_plan_limit(max_tasks, "B_STUDIO_MAX_PLAN_TASKS", MAX_PLAN_TASKS, MAX_PLAN_TASKS_CAP);
+    let (lanes, lanes_warning) = read_plan_limit(max_lanes, "JANGSEUNG_MAX_LANES", MAX_PLAN_LANES, MAX_PLAN_LANES_CAP);
+    let (tasks, tasks_warning) = read_plan_limit(max_tasks, "JANGSEUNG_MAX_PLAN_TASKS", MAX_PLAN_TASKS, MAX_PLAN_TASKS_CAP);
     (lanes, tasks, lanes_warning.into_iter().chain(tasks_warning).collect())
 }
 

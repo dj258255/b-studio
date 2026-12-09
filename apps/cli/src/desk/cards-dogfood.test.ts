@@ -164,7 +164,7 @@ describe('화면 겉', () => {
 
 describe('사용량 카드', () => {
   it('읽지 못한 까닭이 길면 낱말 사이에서 줄을 나눠 다 보이고 테두리를 넘지 않는다', () => {
-    const failed: DeskAccountLimits = { id: 'c', backend: 'claude-code', name: '기본', status: 'unknown', windows: [], source: 'claude-oauth', fetchedAt: ago(10), error: 'Claude 사용량 API를 꺼 두었습니다(B_STUDIO_CLAUDE_USAGE_API=0)' };
+    const failed: DeskAccountLimits = { id: 'c', backend: 'claude-code', name: '기본', status: 'unknown', windows: [], source: 'claude-oauth', fetchedAt: ago(10), error: 'Claude 사용량 API를 꺼 두었습니다(JANGSEUNG_CLAUDE_USAGE_API=0)' };
     const lines = usageCardLines({ account: failed, selected: true, sprite: defaultSprite('claude-code') }, 52, DEFAULT_THEME, NOW).map(stripAnsi);
     for (const line of lines) expect(stringWidth(line)).toBe(52);
     const joined = lines.map((line) => textOf(line, 12).trim()).join(' ');

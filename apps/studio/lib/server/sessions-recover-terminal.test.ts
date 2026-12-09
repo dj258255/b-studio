@@ -40,10 +40,10 @@ vi.mock('./session-terminal', () => ({
 
 import { getSnapshot, recoverSessions } from './sessions';
 
-const saved = { sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 afterAll(() => {
-  if (saved.sessions === undefined) delete process.env.B_STUDIO_SESSIONS_DIR;
-  else process.env.B_STUDIO_SESSIONS_DIR = saved.sessions;
+  if (saved.sessions === undefined) delete process.env.JANGSEUNG_SESSIONS_DIR;
+  else process.env.JANGSEUNG_SESSIONS_DIR = saved.sessions;
 });
 
 async function persisted(root: string, id: string, status: 'ready' | 'idle' | 'stopped', pid: number, sandboxId = `studio-proj-${id}`): Promise<void> {
@@ -68,7 +68,7 @@ async function persisted(root: string, id: string, status: 'ready' | 'idle' | 's
 describe('이전 프로세스가 남긴 세션 터미널의 정리', () => {
   it('끼어든 세션과 샌드박스를 켜지 않은(idle) 세션의 터미널을 치우고, 멈춘 세션은 건드리지 않는다', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'b-studio-recover-terminal-'));
-    process.env.B_STUDIO_SESSIONS_DIR = root;
+    process.env.JANGSEUNG_SESSIONS_DIR = root;
     // 이미 끝난 프로세스가 남긴 세션으로 보이게 한다
     const dead = spawnSync('true').pid!;
     await persisted(root, 'aaa111', 'ready', dead);

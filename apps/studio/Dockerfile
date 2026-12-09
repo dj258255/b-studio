@@ -15,11 +15,11 @@ WORKDIR /repo
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     npm_config_update_notifier=false \
     npm_config_store_dir=/pnpm/store \
-    B_STUDIO_SKIP_NATIVE_BUILD=1
+    JANGSEUNG_SKIP_NATIVE_BUILD=1
 
 # 잠금 파일과 패키지 목록이 같으면 의존성 층을 다시 쓴다
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# pnpm install의 postinstall이 부른다. 이 단계에는 cargo가 없어 B_STUDIO_SKIP_NATIVE_BUILD로 건너뛰고 앞 단계의 결과를 넣는다
+# pnpm install의 postinstall이 부른다. 이 단계에는 cargo가 없어 JANGSEUNG_SKIP_NATIVE_BUILD로 건너뛰고 앞 단계의 결과를 넣는다
 COPY scripts/build-native.mjs scripts/install-native.mjs scripts/
 COPY apps/studio/package.json apps/studio/
 COPY apps/cli/package.json apps/cli/
@@ -50,6 +50,8 @@ COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins /usr/local/libexec/
 
 WORKDIR /app
 # --network host로 띄우므로 기본은 호스트 루프백에만 연다. 다른 PC에 공개할 때는 인증을 켜고 HOSTNAME을 바꾼다
+# 프로젝트 폴더의 이미지 기본값은 일부러 옛 이름(B_STUDIO_PROJECTS_DIR)으로 둔다: 읽는 쪽은 새 이름(JANGSEUNG_PROJECTS_DIR)을 먼저 보므로,
+# 기본값을 새 이름으로 적으면 운영자가 `-e B_STUDIO_PROJECTS_DIR=...`로 정한 값이 이 기본값에 가려진다. 운영자가 새 이름으로 정하면 새 이름이 이긴다
 ENV NODE_ENV=production \
     HOSTNAME=127.0.0.1 \
     PORT=3000 \

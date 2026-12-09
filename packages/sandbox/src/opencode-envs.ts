@@ -16,4 +16,4 @@ export const OPENCODE_UNSET_ENVS: readonly string[] = [
 ];
 
 /** 감싸개가 띄우기 직전의 환경 이름 목록(공백으로 이은 글)을 담아 CLI에 넘기는 환경 변수. 플러그인이 "그 뒤에 새로 생긴" 위험 이름을 가린다 */
-export const OPENCODE_ENV_BASELINE_ENV = 'B_STUDIO_ENV_BASELINE';
+export const OPENCODE_ENV_BASELINE_ENV = 'JANGSEUNG_ENV_BASELINE';

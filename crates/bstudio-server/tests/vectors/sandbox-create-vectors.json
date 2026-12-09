@@ -473,12 +473,12 @@
     }
    ],
    "calls": [
-    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-orders-aaaaaa down --volumes --remove-orphans --rmi local\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=container\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n",
-    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-orders-bbbbbb down --volumes --remove-orphans --rmi local\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=container\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n",
-    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-shop-dddddd down --volumes --remove-orphans --rmi local\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=container\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n",
-    "CWD=<ROOT>/tmp\nARGS=rm --force studio-orders-aaaaaa-agent\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=container\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n",
-    "CWD=<ROOT>/tmp\nARGS=rm --force studio-orders-bbbbbb-agent\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=container\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n",
-    "CWD=<ROOT>/tmp\nARGS=rm --force studio-shop-dddddd-agent\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=container\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n"
+    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-orders-aaaaaa down --volumes --remove-orphans --rmi local\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=container\nENV LC_ALL=C\n--\n",
+    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-orders-bbbbbb down --volumes --remove-orphans --rmi local\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=container\nENV LC_ALL=C\n--\n",
+    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-shop-dddddd down --volumes --remove-orphans --rmi local\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=container\nENV LC_ALL=C\n--\n",
+    "CWD=<ROOT>/tmp\nARGS=rm --force studio-orders-aaaaaa-agent\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=container\nENV LC_ALL=C\n--\n",
+    "CWD=<ROOT>/tmp\nARGS=rm --force studio-orders-bbbbbb-agent\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=container\nENV LC_ALL=C\n--\n",
+    "CWD=<ROOT>/tmp\nARGS=rm --force studio-shop-dddddd-agent\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=container\nENV LC_ALL=C\n--\n"
    ],
    "errors": [
     "jangseung이 만든 샌드박스 id가 아닙니다: bad id; rm -rf"
@@ -500,10 +500,10 @@
     }
    ],
    "calls": [
-    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-orders-aaaaaa down --volumes --remove-orphans --rmi local\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=host\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n",
-    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-orders-bbbbbb down --volumes --remove-orphans --rmi local\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=host\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n",
-    "CWD=<ROOT>/tmp\nARGS=rm --force studio-orders-aaaaaa-agent\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=host\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n",
-    "CWD=<ROOT>/tmp\nARGS=rm --force studio-orders-bbbbbb-agent\nENV B_STUDIO_EXPERIMENTAL=1\nENV B_STUDIO_TERMINAL=host\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV LC_ALL=C\n--\n"
+    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-orders-aaaaaa down --volumes --remove-orphans --rmi local\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=host\nENV LC_ALL=C\n--\n",
+    "CWD=<ROOT>/tmp\nARGS=compose --project-name studio-orders-bbbbbb down --volumes --remove-orphans --rmi local\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=host\nENV LC_ALL=C\n--\n",
+    "CWD=<ROOT>/tmp\nARGS=rm --force studio-orders-aaaaaa-agent\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=host\nENV LC_ALL=C\n--\n",
+    "CWD=<ROOT>/tmp\nARGS=rm --force studio-orders-bbbbbb-agent\nENV COMPOSE_PROFILES=a\nENV DOCKER_HOST=unix:///fake/docker.sock\nENV GITHUB_TOKEN=ghp_must_not_leak_to_docker\nENV JANGSEUNG_EXPERIMENTAL=1\nENV JANGSEUNG_TERMINAL=host\nENV LC_ALL=C\n--\n"
    ],
    "errors": []
   }

@@ -22,10 +22,10 @@ const toggle = (enabled: boolean, extra: Parameters<typeof local>[0] = {}) => PO
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'b-studio-phone-route-'));
-  vi.stubEnv('B_STUDIO_AUTH', 'none');
-  vi.stubEnv('B_STUDIO_PHONE_DIR', path.join(dir, 'phone'));
-  vi.stubEnv('B_STUDIO_LOCAL_TOKEN_FILE', path.join(dir, 'local-token'));
-  vi.stubEnv('B_STUDIO_PHONE_HOSTS', '127.0.0.1');
+  vi.stubEnv('JANGSEUNG_AUTH', 'none');
+  vi.stubEnv('JANGSEUNG_PHONE_DIR', path.join(dir, 'phone'));
+  vi.stubEnv('JANGSEUNG_LOCAL_TOKEN_FILE', path.join(dir, 'local-token'));
+  vi.stubEnv('JANGSEUNG_PHONE_HOSTS', '127.0.0.1');
   resetPhoneState();
   // 고정 포트(38917)를 쓰면 앞 시험이 닫은 귀·다른 시험 파일·이 기계의 다른 프로그램과 겹쳐 켜기가 409로 흔들린다. 시험은 임시 포트로 연다
   writeSettings({ port: 0 });
@@ -98,11 +98,11 @@ describe('/api/phone: 이 컴퓨터의 desk만 다룬다', () => {
 
 describe('/api/phone: 인증을 켠 서버는 Host를 경계로 쓰지 않는다(위조 Host로 얻는 것은 자기 범위뿐)', () => {
   function serverMode(): void {
-    vi.stubEnv('B_STUDIO_AUTH', 'token');
-    vi.stubEnv('B_STUDIO_AUTH_SECRET', 's'.repeat(40));
-    vi.stubEnv('B_STUDIO_AUTH_TOKENS', `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`);
-    vi.stubEnv('B_STUDIO_AUTH_ADMINS', 'root');
-    vi.stubEnv('B_STUDIO_PHONE', '1');
+    vi.stubEnv('JANGSEUNG_AUTH', 'token');
+    vi.stubEnv('JANGSEUNG_AUTH_SECRET', 's'.repeat(40));
+    vi.stubEnv('JANGSEUNG_AUTH_TOKENS', `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`);
+    vi.stubEnv('JANGSEUNG_AUTH_ADMINS', 'root');
+    vi.stubEnv('JANGSEUNG_PHONE', '1');
   }
 
   it('관리 경로 전부: 어떤 Host로 불러도 로그인한 사용자 범위(자기 코드·자기 기기, 스위치는 관리자)다', async () => {
@@ -127,25 +127,25 @@ describe('/api/phone: 인증을 켠 서버는 Host를 경계로 쓰지 않는다
 
 describe('/api/phone: 인증을 켠 서버', () => {
   function serverMode(extra: Record<string, string> = {}): void {
-    vi.stubEnv('B_STUDIO_AUTH', 'token');
-    vi.stubEnv('B_STUDIO_AUTH_SECRET', 's'.repeat(40));
-    vi.stubEnv('B_STUDIO_AUTH_TOKENS', `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`);
-    vi.stubEnv('B_STUDIO_AUTH_ADMINS', 'root');
+    vi.stubEnv('JANGSEUNG_AUTH', 'token');
+    vi.stubEnv('JANGSEUNG_AUTH_SECRET', 's'.repeat(40));
+    vi.stubEnv('JANGSEUNG_AUTH_TOKENS', `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`);
+    vi.stubEnv('JANGSEUNG_AUTH_ADMINS', 'root');
     for (const [key, value] of Object.entries(extra)) vi.stubEnv(key, value);
   }
 
-  it('운영자가 B_STUDIO_PHONE=1을 적지 않으면 켜지 못하고, 적어도 일반 사용자는 스위치를 못 바꾼다(관리자만)', async () => {
+  it('운영자가 JANGSEUNG_PHONE=1을 적지 않으면 켜지 못하고, 적어도 일반 사용자는 스위치를 못 바꾼다(관리자만)', async () => {
     serverMode();
     expect((await toggle(true, { user: 'root' })).status).toBe(409);
     expect(readSettings().enabled).toBe(false);
-    serverMode({ B_STUDIO_PHONE: '1' });
+    serverMode({ JANGSEUNG_PHONE: '1' });
     expect((await toggle(true, { user: 'kim' })).status).toBe(403);
     expect((await toggle(true, { user: 'root' })).status).toBe(200);
     expect((await toggle(true)).status).toBe(401);
   });
 
   it('짝 코드는 사용자별: 남의 대기가 보이지 않고, 남이 취소해도 내 코드는 남는다', async () => {
-    serverMode({ B_STUDIO_PHONE: '1' });
+    serverMode({ JANGSEUNG_PHONE: '1' });
     expect((await toggle(true, { user: 'root' })).status).toBe(200);
     const mine = await newPairing(local({ method: 'POST', user: 'kim' }));
     expect(mine.status).toBe(200);
@@ -162,7 +162,7 @@ describe('/api/phone: 인증을 켠 서버', () => {
   });
 
   it('기기는 짝 맺은 사람과 관리자만 보고 끊는다', async () => {
-    serverMode({ B_STUDIO_PHONE: '1' });
+    serverMode({ JANGSEUNG_PHONE: '1' });
     const device = addDevice({ name: '킴의 폰', publicKey: Buffer.alloc(32, 2).toString('base64'), tokenHash: 'b'.repeat(64), user: 'kim' }, Date.now());
     const names = async (user: string) => ((await (await GET(local({ user }))).json()) as { devices: Array<{ name: string }> }).devices.map((entry) => entry.name);
     expect(await names('kim')).toEqual(['킴의 폰']);

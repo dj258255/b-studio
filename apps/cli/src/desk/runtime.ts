@@ -618,7 +618,7 @@ function previewPane(state: RuntimeState, width: number, height: number, theme: 
 const REPO_REASON: Record<string, string> = {
   no_remote: '이 프로젝트에는 원격 저장소(origin)가 없습니다',
   unsupported_host: 'GitHub·Gitea가 아닌 원격 저장소라 목록을 받지 못합니다',
-  no_token: '토큰이 없습니다. B_STUDIO_GITHUB_TOKEN을 두거나 gh auth login으로 로그인하세요',
+  no_token: '토큰이 없습니다. JANGSEUNG_GITHUB_TOKEN을 두거나 gh auth login으로 로그인하세요',
   rate_limited: 'API 사용량 한도에 걸렸습니다. 잠시 뒤 r로 다시 받으세요',
   error: '목록을 받지 못했습니다',
 };

@@ -114,7 +114,7 @@ async function main() {
     const { command, args } = serverCommand({ bundle, port, runDir });
     let exitNote;
     let output = '';
-    child = spawn(command, args, { env: cleanEnv(home, { B_STUDIO_MODE: 'claude-code', B_STUDIO_PROJECTS_DIR: projects }), stdio: ['ignore', 'pipe', 'pipe'] });
+    child = spawn(command, args, { env: cleanEnv(home, { JANGSEUNG_MODE: 'claude-code', JANGSEUNG_PROJECTS_DIR: projects }), stdio: ['ignore', 'pipe', 'pipe'] });
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => (output = (output + chunk).slice(-4000)));
     child.once('exit', (code, signal) => (exitNote = `exit ${code ?? signal}`));
     child.once('error', (error) => (exitNote = `실행 실패: ${error.message}`));

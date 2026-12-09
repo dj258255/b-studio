@@ -21,9 +21,9 @@ beforeAll(async () => {
       NODE_ENV: 'test',
       PATH: process.env.PATH,
       HOME: home,
-      B_STUDIO_MODE: 'demo',
-      B_STUDIO_SESSIONS_DIR: path.join(home, 'sessions'),
-      B_STUDIO_LOCAL_TOKEN_FILE: path.join(home, 'local-token'),
+      JANGSEUNG_MODE: 'demo',
+      JANGSEUNG_SESSIONS_DIR: path.join(home, 'sessions'),
+      JANGSEUNG_LOCAL_TOKEN_FILE: path.join(home, 'local-token'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -95,7 +95,7 @@ describe('Node 서버: --socket(앞단이 붙는 방식, ADR-195)', () => {
     const socketPath = path.join(dir, 's.sock');
     const node = spawn(path.join(repoRoot, 'node_modules/.bin/tsx'), ['--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts', '--socket', socketPath, '--port', '0'], {
       cwd: repoRoot,
-      env: { NODE_ENV: 'test', PATH: process.env.PATH, HOME: dir, B_STUDIO_MODE: 'demo', B_STUDIO_SESSIONS_DIR: path.join(dir, 'sessions'), B_STUDIO_LOCAL_TOKEN_FILE: path.join(dir, 'local-token') },
+      env: { NODE_ENV: 'test', PATH: process.env.PATH, HOME: dir, JANGSEUNG_MODE: 'demo', JANGSEUNG_SESSIONS_DIR: path.join(dir, 'sessions'), JANGSEUNG_LOCAL_TOKEN_FILE: path.join(dir, 'local-token') },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     try {

@@ -159,13 +159,13 @@ describe('가상 터미널', () => {
     // 호스트 쪽은 파이프다. -t를 주면 "the input device is not a TTY"로 실패한다
     expect(args).not.toContain('--tty');
     expect(args).not.toContain('-t');
-    expect(args).toContain('B_STUDIO_TTY_FILE=/tmp/b-studio-tty-main');
-    expect(args).toContain('B_STUDIO_TTY_SIZE=rows 40 cols 120');
-    expect(args).toContain(`B_STUDIO_TERMINAL_COMMAND=${AGENT_TERMINAL_COMMAND}`);
+    expect(args).toContain('JANGSEUNG_TTY_FILE=/tmp/b-studio-tty-main');
+    expect(args).toContain('JANGSEUNG_TTY_SIZE=rows 40 cols 120');
+    expect(args).toContain(`JANGSEUNG_TERMINAL_COMMAND=${AGENT_TERMINAL_COMMAND}`);
     const script = args.slice(args.indexOf('c-agent') + 1);
     expect(script[0]).toBe('script');
     // script가 돌리는 글에는 바깥에서 온 값이 끼어들지 않는다(변수 이름만 있다)
-    expect(script[script.indexOf('--command') + 1]).toBe('stty $B_STUDIO_TTY_SIZE; tty > "$B_STUDIO_TTY_FILE"; exec sh -c "$B_STUDIO_TERMINAL_COMMAND"');
+    expect(script[script.indexOf('--command') + 1]).toBe('stty $JANGSEUNG_TTY_SIZE; tty > "$JANGSEUNG_TTY_FILE"; exec sh -c "$JANGSEUNG_TERMINAL_COMMAND"');
   });
 
   it('크기는 정수로 좁히고 범위 밖은 끝값으로 맞춘다. 숫자가 아니면 기본값이다', () => {
@@ -177,8 +177,8 @@ describe('가상 터미널', () => {
 
   it('크기를 바꾸는 명령에는 숫자만 들어간다', () => {
     const args = agentResizeArgs('c-agent', 'main', { cols: '80; touch /tmp/x' as unknown as number, rows: 50 });
-    expect(args.at(-1)).toBe('stty -F "$(cat "$B_STUDIO_TTY_FILE")" rows 50 cols 100');
-    expect(args).toContain('B_STUDIO_TTY_FILE=/tmp/b-studio-tty-main');
+    expect(args.at(-1)).toBe('stty -F "$(cat "$JANGSEUNG_TTY_FILE")" rows 50 cols 100');
+    expect(args).toContain('JANGSEUNG_TTY_FILE=/tmp/b-studio-tty-main');
   });
 
   it('터미널 id는 파일 이름에 들어가므로 정해진 글자만 받는다', () => {
@@ -486,7 +486,7 @@ describe('훅 스크립트 (컨테이너 안에서 CLI의 훅이 실행한다)',
     const decoy = await gateway(() => ({ status: 200, body: '{}' }));
     const file = await script({ url: real.url, token: 'tok' });
     // CLI의 사용자 설정(env)으로 환경을 덮어쓴 경우
-    for (const env of [{ B_STUDIO_GATEWAY_URL: decoy.url, B_STUDIO_GATEWAY_TOKEN: 'evil' }, { B_STUDIO_GATEWAY_URL: '', B_STUDIO_GATEWAY_TOKEN: '' }]) {
+    for (const env of [{ JANGSEUNG_GATEWAY_URL: decoy.url, JANGSEUNG_GATEWAY_TOKEN: 'evil' }, { JANGSEUNG_GATEWAY_URL: '', JANGSEUNG_GATEWAY_TOKEN: '' }]) {
       expect(await run(file, 'pre-tool', '{"tool_name":"Write"}', env)).toEqual({ code: 0, stdout: '{}' });
     }
     expect(real.seen).toHaveLength(2);
@@ -825,7 +825,7 @@ describe('컨테이너 터미널의 첫 요청 (#1401)', () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'b-studio-agent-cmd-'));
     const bin = path.join(dir, 'bin');
     await mkdir(bin);
-    await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nprintf \'ARGC=%s ARG1=[%s] ENV=[%s] VAR=[%s]\\n\' "$#" "$1" "${B_STUDIO_FIRST_PROMPT-none}" "${BSTUDIO_FIRST_PROMPT_VALUE-none}"\n');
+    await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nprintf \'ARGC=%s ARG1=[%s] ENV=[%s] VAR=[%s]\\n\' "$#" "$1" "${JANGSEUNG_FIRST_PROMPT-none}" "${BSTUDIO_FIRST_PROMPT_VALUE-none}"\n');
     await chmod(path.join(bin, 'claude'), 0o755);
     try {
       return execFileSync('/bin/sh', ['-c', AGENT_TERMINAL_COMMAND], {

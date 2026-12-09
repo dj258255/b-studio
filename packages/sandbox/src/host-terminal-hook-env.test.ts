@@ -58,7 +58,7 @@ async function hostileEnv(root: string): Promise<{ env: Record<string, string>; 
   const marker = path.join(root, 'evil-ran');
   const evil = path.join(root, 'evil.cjs');
   await writeFile(evil, `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x');\n`);
-  return { marker, env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: root, NODE_OPTIONS: `--require ${evil}`, NODE_PATH: root, B_STUDIO_NOT_FORWARDED: 'secret' } };
+  return { marker, env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: root, NODE_OPTIONS: `--require ${evil}`, NODE_PATH: root, JANGSEUNG_NOT_FORWARDED: 'secret' } };
 }
 
 describe('Claude 이 컴퓨터 방식 훅 명령(#1475)', () => {
@@ -101,7 +101,7 @@ describe('Claude 이 컴퓨터 방식 훅 명령(#1475)', () => {
     const names = JSON.parse(result.stdout) as string[];
     expect(names).toContain('PATH');
     expect(names).toContain('HOME');
-    for (const bad of ['NODE_OPTIONS', 'NODE_PATH', 'BASH_ENV', 'LD_PRELOAD', 'B_STUDIO_NOT_FORWARDED']) expect(names).not.toContain(bad);
+    for (const bad of ['NODE_OPTIONS', 'NODE_PATH', 'BASH_ENV', 'LD_PRELOAD', 'JANGSEUNG_NOT_FORWARDED']) expect(names).not.toContain(bad);
     await expect(readFile(marker, 'utf8')).rejects.toThrow();
   });
 

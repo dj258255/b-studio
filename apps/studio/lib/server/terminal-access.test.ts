@@ -44,12 +44,12 @@ describe('assertLocalRequest', () => {
 
 /** 인증을 켠 서버 방식의 환경. switchOn이 꺼져 있으면 운영자가 서버 방식 터미널을 켜지 않은 서버다 */
 function serverEnv(options: { switchOn: boolean; terminal?: string; experimental?: boolean; auth?: string } = { switchOn: true }): void {
-  vi.stubEnv('B_STUDIO_AUTH', options.auth ?? 'token');
-  vi.stubEnv('B_STUDIO_AUTH_SECRET', 's'.repeat(40));
-  vi.stubEnv('B_STUDIO_AUTH_TOKENS', `kim:${'k'.repeat(32)}`);
-  vi.stubEnv('B_STUDIO_SERVER_TERMINAL', options.switchOn ? '1' : '');
-  vi.stubEnv('B_STUDIO_TERMINAL', options.terminal ?? 'container');
-  vi.stubEnv('B_STUDIO_EXPERIMENTAL', options.experimental === false ? '' : '1');
+  vi.stubEnv('JANGSEUNG_AUTH', options.auth ?? 'token');
+  vi.stubEnv('JANGSEUNG_AUTH_SECRET', 's'.repeat(40));
+  vi.stubEnv('JANGSEUNG_AUTH_TOKENS', `kim:${'k'.repeat(32)}`);
+  vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', options.switchOn ? '1' : '');
+  vi.stubEnv('JANGSEUNG_TERMINAL', options.terminal ?? 'container');
+  vi.stubEnv('JANGSEUNG_EXPERIMENTAL', options.experimental === false ? '' : '1');
 }
 
 describe('assertLocalRequest: 인증을 켠 서버 방식', () => {
@@ -66,7 +66,7 @@ describe('assertLocalRequest: 인증을 켠 서버 방식', () => {
     try {
       assertLocalRequest(headers({ host: 'studio.example.com' }));
     } catch (error) {
-      expect((error as Error).message).toContain('B_STUDIO_SERVER_TERMINAL=1');
+      expect((error as Error).message).toContain('JANGSEUNG_SERVER_TERMINAL=1');
     }
     expect(() => assertLocalRequest(headers({ host: '127.0.0.1:3000' }))).not.toThrow();
   });
@@ -90,16 +90,16 @@ describe('assertLocalToken', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it('개인 PC 모드(인증 없음)에서는 맞는 로컬 토큰 쿠키가 있어야 지나간다', () => {
-    vi.stubEnv('B_STUDIO_AUTH', '');
+    vi.stubEnv('JANGSEUNG_AUTH', '');
     expect(status(() => assertLocalToken(headers()))).toBe(403);
     expect(status(() => assertLocalToken(headers({ cookie: 'b_studio_local=deadbeef' })))).toBe(403);
     expect(() => assertLocalToken(headers({ cookie: `b_studio_local=${mocks.token}` }))).not.toThrow();
   });
 
   it('인증을 켠 서버(token)에서는 이 쿠키를 요구하지 않는다(로그인으로 충분하다)', () => {
-    vi.stubEnv('B_STUDIO_AUTH', 'token');
-    vi.stubEnv('B_STUDIO_AUTH_SECRET', 's'.repeat(40));
-    vi.stubEnv('B_STUDIO_AUTH_TOKENS', `kim:${'k'.repeat(32)}`);
+    vi.stubEnv('JANGSEUNG_AUTH', 'token');
+    vi.stubEnv('JANGSEUNG_AUTH_SECRET', 's'.repeat(40));
+    vi.stubEnv('JANGSEUNG_AUTH_TOKENS', `kim:${'k'.repeat(32)}`);
     expect(() => assertLocalToken(headers())).not.toThrow();
   });
 });
@@ -108,14 +108,14 @@ describe('assertTerminalAccess', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it('주소·로컬 토큰·사용자를 차례로 확인하고 세션을 복구한 뒤 사용자를 돌려준다', async () => {
-    vi.stubEnv('B_STUDIO_AUTH', '');
+    vi.stubEnv('JANGSEUNG_AUTH', '');
     vi.mocked(recoverSessions).mockClear();
     expect(await assertTerminalAccess(headers({ host: '127.0.0.1:3000', cookie: `b_studio_local=${mocks.token}` }))).toBe('local');
     expect(recoverSessions).toHaveBeenCalledTimes(1);
   });
 
   it('앞의 검사가 실패하면 세션 복구 전에 403으로 막는다', async () => {
-    vi.stubEnv('B_STUDIO_AUTH', '');
+    vi.stubEnv('JANGSEUNG_AUTH', '');
     vi.mocked(recoverSessions).mockClear();
     // 이 컴퓨터 주소가 아니면 복구 전에 막는다
     await expect(assertTerminalAccess(headers({ host: 'evil.example' }))).rejects.toBeInstanceOf(StudioError);

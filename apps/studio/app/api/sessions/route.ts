@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     const requestedModel = body.model ?? body.modelId;
     if (requestedModel !== undefined && typeof requestedModel !== 'string') throw new StudioError(400, 'model은 문자열이어야 합니다');
     if (body.backend !== undefined && typeof body.backend !== 'string') throw new StudioError(400, 'backend는 문자열이어야 합니다');
-    // 고른 백엔드는 서버가 정한 허용 목록에서만 받는다(B_STUDIO_BACKENDS). 없으면 서버 모드라 지금과 같다
+    // 고른 백엔드는 서버가 정한 허용 목록에서만 받는다(JANGSEUNG_BACKENDS). 없으면 서버 모드라 지금과 같다
     const backend = resolveSessionBackend(body.backend);
     const { modelId, effort } = await newSessionModel(body.projectId, backend, requestedModel);
     // 사람이 만든 일반 세션은 샌드박스를 지연 기동한다(첫 만들기 요청·"지금 켜기" 때 켠다).

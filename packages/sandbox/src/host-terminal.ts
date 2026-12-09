@@ -28,6 +28,7 @@ import {
 } from './docker/agent-terminal';
 import { SandboxError } from './errors';
 import { execChecked } from './exec-checked';
+import { readEnv } from '@jangseung/spec/env';
 
 
 /**
@@ -55,7 +56,7 @@ const WRAPPER_DIR = 'bin';
 /** Codex 감싸개가 읽는 환경(세션의 관문 폴더, 도구 서버·텔레메트리 토큰). 토큰을 실행 인자에 넣지 않으려고 따로 둔다(#825) */
 const CODEX_ENV_FILE = 'codex.env';
 /** Codex 감싸개가 도구 서버(MCP) 토큰을 넘기는 환경 변수 */
-const CODEX_MCP_TOKEN_ENV = 'B_STUDIO_MCP_TOKEN';
+const CODEX_MCP_TOKEN_ENV = 'JANGSEUNG_MCP_TOKEN';
 /** Codex는 SessionEnd 훅을 3초까지만 기다린다(공식 문서) */
 const CODEX_SESSION_END_SECONDS = 3;
 /** 셸 시작 파일을 두는 폴더와 그 안의 파일들(폴더 기준). 사용자 셸을 열 때 ZDOTDIR/--rcfile로 이 자리를 가리킨다 */
@@ -76,7 +77,7 @@ export function shellQuote(value: string): string {
  * gemini는 `GEMINI_CLI_HOME`을 관문 폴더 안의 홈으로 바꿔 그 사용자 설정의 훅으로 붙인다
  */
 export type HostCliKind = 'claude' | 'codex' | 'commandcode' | 'opencode' | 'gemini';
-const CLI_BIN_ENV: Record<HostCliKind, string> = { claude: 'B_STUDIO_CLAUDE_BIN', codex: 'B_STUDIO_CODEX_BIN', commandcode: 'B_STUDIO_COMMANDCODE_BIN', opencode: 'B_STUDIO_OPENCODE_BIN', gemini: 'B_STUDIO_GEMINI_BIN' };
+const CLI_BIN_ENV: Record<HostCliKind, string> = { claude: 'JANGSEUNG_CLAUDE_BIN', codex: 'JANGSEUNG_CODEX_BIN', commandcode: 'JANGSEUNG_COMMANDCODE_BIN', opencode: 'JANGSEUNG_OPENCODE_BIN', gemini: 'JANGSEUNG_GEMINI_BIN' };
 
 export interface HostCli {
   kind: HostCliKind;
@@ -168,12 +169,12 @@ function accountExport(kind: HostCliKind, configDir: string | undefined): string
 }
 
 /**
- * 이 컴퓨터의 에이전트 CLI를 찾는다. `B_STUDIO_CLAUDE_BIN`(codex는 `B_STUDIO_CODEX_BIN`)이 있으면 그것을, 없으면 PATH에서 찾는다.
+ * 이 컴퓨터의 에이전트 CLI를 찾는다. `JANGSEUNG_CLAUDE_BIN`(codex는 `JANGSEUNG_CODEX_BIN`)이 있으면 그것을, 없으면 PATH에서 찾는다.
  * 찾지 못하면 던진다 — 터미널을 열어 놓고 "명령을 찾을 수 없음"을 보이는 것보다 먼저 알린다
  */
 export async function findHostCli(env: Record<string, string | undefined> = process.env, kind: HostCliKind = 'claude'): Promise<HostCli> {
   const variable = CLI_BIN_ENV[kind];
-  const configured = env[variable]?.trim();
+  const configured = readEnv(env, variable)?.trim();
   let cliPath = configured && path.isAbsolute(configured) ? configured : undefined;
   if (!cliPath) {
     // 셸의 내장 명령으로 찾는다. 이름은 고정이라 명령 글에 끼워 넣는 값이 없다
@@ -188,14 +189,14 @@ export async function findHostCli(env: Record<string, string | undefined> = proc
     throw new SandboxError(
       `이 컴퓨터에서 ${kind} CLI를 찾지 못했습니다`,
       kind === 'claude'
-        ? 'claude를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 B_STUDIO_CLAUDE_BIN에 절대 경로를 적습니다. B_STUDIO_TERMINAL=container로 띄우면 컨테이너 안에 설치해 씁니다'
+        ? 'claude를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 JANGSEUNG_CLAUDE_BIN에 절대 경로를 적습니다. JANGSEUNG_TERMINAL=container로 띄우면 컨테이너 안에 설치해 씁니다'
         : kind === 'commandcode'
-          ? 'commandcode를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 B_STUDIO_COMMANDCODE_BIN에 절대 경로를 적습니다'
+          ? 'commandcode를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 JANGSEUNG_COMMANDCODE_BIN에 절대 경로를 적습니다'
           : kind === 'opencode'
-            ? 'opencode를 설치하고 제공자에 로그인한 뒤 다시 여세요. 다른 자리에 있으면 B_STUDIO_OPENCODE_BIN에 절대 경로를 적습니다'
+            ? 'opencode를 설치하고 제공자에 로그인한 뒤 다시 여세요. 다른 자리에 있으면 JANGSEUNG_OPENCODE_BIN에 절대 경로를 적습니다'
             : kind === 'gemini'
-              ? 'gemini(0.71.1 이상)를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 B_STUDIO_GEMINI_BIN에 절대 경로를 적습니다'
-            : 'codex를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 B_STUDIO_CODEX_BIN에 절대 경로를 적습니다',
+              ? 'gemini(0.71.1 이상)를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 JANGSEUNG_GEMINI_BIN에 절대 경로를 적습니다'
+            : 'codex를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 JANGSEUNG_CODEX_BIN에 절대 경로를 적습니다',
     );
   }
   // commandcode는 링크를 푼 진짜 파일로 띄운다: 감시는 프로세스 인자에 설치된 패키지 자리(/command-code/dist/)가 있는 것을 그 CLI로 본다.
@@ -344,7 +345,7 @@ export function geminiHomePath(dir: string): string {
  * 사용자의 진짜 `~/.gemini`는 읽지 않는다(그 설정의 훅·확장이 붙지 않는다). 로그인 파일(`oauth_creds.json` 등 넷)만 링크로 이어 로그인이 따라오게 한다.
  * 홈 안에 확장·정책·`.env`가 있거나 홈이 링크이면 띄우지 않는다(훅을 더하거나 믿음 설정을 바꿀 수 있다). 시스템 설정 자리·믿음을 정하는 환경 변수와 샌드박스를 켜는 환경 변수는 지운다.
  * 사용자가 준 인자는 그대로 뒤에 붙인다. 모델 고르기(`-m`·`--model`)와 권한을 건너뛰는 인자(`--yolo`·`--approval-mode`)는 붙이지 않는다: 기본 모델로 뜨고, 권한 확인은 사람이 답한다.
- * `B_STUDIO_GEMINI_USER_HOME`은 진짜 홈을 기억한다(감싸개를 안쪽에서 다시 불러도 우리 홈을 진짜 홈으로 읽지 않게)
+ * `JANGSEUNG_GEMINI_USER_HOME`은 진짜 홈을 기억한다(감싸개를 안쪽에서 다시 불러도 우리 홈을 진짜 홈으로 읽지 않게)
  */
 export function hostGeminiWrapper(dir: string, cli: Pick<HostCli, 'cliPath' | 'nodePath'>): string {
   const q = shellQuote;
@@ -353,8 +354,8 @@ export function hostGeminiWrapper(dir: string, cli: Pick<HostCli, 'cliPath' | 'n
     '# jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
     `dir=${q(dir)}`,
     `home=${q(geminiHomePath(dir))}`,
-    'real="${B_STUDIO_GEMINI_USER_HOME:-${GEMINI_CLI_HOME:-$HOME}}"',
-    'export B_STUDIO_GEMINI_USER_HOME="$real"',
+    'real="${JANGSEUNG_GEMINI_USER_HOME:-${GEMINI_CLI_HOME:-$HOME}}"',
+    'export JANGSEUNG_GEMINI_USER_HOME="$real"',
     "refuse() { printf '%s\\n' \"[jangseung] $1\" >&2; exit 1; }",
     '[ -L "$home" ] || [ -L "$home/.gemini" ] && refuse "Gemini의 홈이 링크라 띄우지 않았습니다"',
     'mkdir -p -m 700 "$home" && mkdir -p -m 700 "$home/.gemini" || refuse "Gemini의 홈을 만들지 못했습니다"',
@@ -392,7 +393,7 @@ export function openCodeConfigPath(dir: string): string {
 }
 
 /**
- * 띄우기 직전의 환경 **이름** 목록을 환경 변수(`B_STUDIO_ENV_BASELINE`)에 담는다(값은 담지 않는다). CLI 프로세스 안(OpenCode의 플러그인, Gemini의 훅)이 "그 뒤에 새로 생긴" 위험 이름
+ * 띄우기 직전의 환경 **이름** 목록을 환경 변수(`JANGSEUNG_ENV_BASELINE`)에 담는다(값은 담지 않는다). CLI 프로세스 안(OpenCode의 플러그인, Gemini의 훅)이 "그 뒤에 새로 생긴" 위험 이름
  * (CLI가 시작할 때 작업 폴더의 `.env`에서 넣은 것)을 가리는 기준이다. 값에 줄바꿈이 있으면 `이름=` 꼴의 줄이 가짜 이름으로 들어갈 수 있으나, 그 값을 정하는 것은 이미 셸 환경을 쥔 쪽이다
  */
 function envBaselineLines(): string[] {
@@ -438,7 +439,7 @@ export function hostOpenCodeWrapper(dir: string, cli: Pick<HostCli, 'cliPath' | 
  * 글은 PTY의 환경 변수로만 받고(셸 글에 잇지 않는다), 셸이 시작 파일을 읽기 전에 셸 변수로 옮기고 환경에서 지운다.
  * 셸 변수는 내보내지 않으므로 사용자의 시작 파일이 띄우는 프로그램과 CLI에 내려가지 않는다. 첫 실행에서 한 번 쓰고 지운다
  */
-export const FIRST_PROMPT_ENV = 'B_STUDIO_FIRST_PROMPT';
+export const FIRST_PROMPT_ENV = 'JANGSEUNG_FIRST_PROMPT';
 
 /** 검증 함수의 `{ok,value|title,detail}` 봉투를 풀거나 `SandboxError`로 만든다 */
 function gatewayValue<T>(json: string): T {
@@ -459,7 +460,7 @@ export function firstPromptArg(text: string): string {
  * 이어 붙일 CLI 대화 id(#872). 스튜디오를 다시 띄운 뒤 터미널을 열 때, 훅으로 받아 세션 기록에 남긴 지난 대화를 첫 실행에서 이어 붙인다
  * (claude `--resume <id>`, codex `resume <id>`). 첫 요청과 같이 PTY 환경 변수로만 받고, 시작 파일보다 먼저 셸 변수로 옮겨 환경에서 지운다
  */
-export const RESUME_CONVERSATION_ENV = 'B_STUDIO_RESUME_ID';
+export const RESUME_CONVERSATION_ENV = 'JANGSEUNG_RESUME_ID';
 
 /** 이어 붙일 수 있는 꼴의 대화 id인가. 훅으로 온 값을 기억하기 전에 본다(꼴 판정은 Rust 코어가 한다) */
 export function isResumableConversation(id: unknown): id is string {
@@ -475,7 +476,7 @@ export function resumeConversationArg(id: string): string {
  * 라우팅이 고른 모델(#988). 세션에 모델이 있으면 CLI를 처음 띄울 때 `--model=<id>`로 넘긴다(claude·codex 모두 받는다).
  * 첫 요청과 같이 PTY 환경 변수로만 받고, 시작 파일보다 먼저 셸 변수로 옮겨 환경에서 지운다. 없으면 CLI 기본 모델이다
  */
-export const CLI_MODEL_ENV = 'B_STUDIO_CLI_MODEL';
+export const CLI_MODEL_ENV = 'JANGSEUNG_CLI_MODEL';
 
 /** CLI 실행 인자로 넘길 모델 id. 꼴이 맞지 않으면 던진다(꼴 판정은 Rust 코어가 한다) */
 export function cliModelArg(model: string): string {
@@ -805,7 +806,7 @@ export const HOST_TERMINAL_COMMAND = hostTerminalCommand('claude');
  * 터미널에 넘길 환경. 스튜디오 프로세스의 환경을 그대로 내려보내지 않고 **허용한 이름만** 넘긴다.
  * 스튜디오를 에이전트 CLI 안에서 띄우면 `CLAUDECODE`·`CLAUDE_CODE_*` 표식이 터미널의 CLI까지 내려가 안쪽 세션으로 오해되고
  * ("inherited CLAUDE_CODE_CHILD_SESSION marker"), pnpm이 끼운 PATH(`node_modules/.bin`)와 `NODE_ENV` 등도 함께 내려간다.
- * `B_STUDIO_`만 빼는 것으로는 부족하다. 나머지는 사용자의 로그인 셸이 시작 파일로 만든다 — 평소 터미널을 열 때와 같다
+ * `JANGSEUNG_`만 빼는 것으로는 부족하다. 나머지는 사용자의 로그인 셸이 시작 파일로 만든다 — 평소 터미널을 열 때와 같다
  */
 export function hostTerminalEnv(gatewayDir: string | undefined, env: Record<string, string | undefined> = process.env): Record<string, string> {
   const pairs = Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined);

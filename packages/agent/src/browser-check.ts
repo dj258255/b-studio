@@ -3,6 +3,7 @@ import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
 import type { WorkflowPageStep } from '@jangseung/spec';
 import { startOriginProxy, type OriginProxy } from './origin-proxy';
 import { trackPendingRequests } from './pending-requests';
+import { readEnv } from '@jangseung/spec/env';
 
 /** 화면 확인 단계 한 줄. capture가 켜져 있으면 그 시점의 뷰포트 스크린샷(PNG)을 담는다 */
 export interface BrowserPageStep {
@@ -254,11 +255,11 @@ export function describeStep(step: WorkflowPageStep): string {
 
 /**
  * Playwright가 내려받은 Chromium을 먼저 쓰고, 없으면 설치된 Chrome을 쓴다.
- * B_STUDIO_BROWSER_EXECUTABLE로 실행 파일을 지정할 수 있다. 어느 것도 없으면 검사를 통과시키지 않고 실패로 알린다
+ * JANGSEUNG_BROWSER_EXECUTABLE로 실행 파일을 지정할 수 있다. 어느 것도 없으면 검사를 통과시키지 않고 실패로 알린다
  */
 export async function launchBrowser(options: { proxyServer?: string } = {}): Promise<Browser> {
   const { chromium } = await import('playwright-core');
-  const executablePath = process.env.B_STUDIO_BROWSER_EXECUTABLE;
+  const executablePath = readEnv(process.env, 'JANGSEUNG_BROWSER_EXECUTABLE');
   const attempts = executablePath ? [{ executablePath }] : [{}, { channel: 'chrome' }];
   const failures: string[] = [];
   for (const attempt of attempts) {

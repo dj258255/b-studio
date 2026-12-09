@@ -127,9 +127,9 @@ pub struct ModelDefaults {
     pub effort: Option<String>,
 }
 
-/// `filePath()`: `path.resolve(B_STUDIO_MODEL_DEFAULTS_FILE ?? join(homedir(), '.cache', 'b-studio', 'model-defaults.json'))`
+/// `filePath()`: `path.resolve(JANGSEUNG_MODEL_DEFAULTS_FILE ?? join(homedir(), '.cache', 'b-studio', 'model-defaults.json'))`
 fn model_defaults_file(env: &Env) -> Result<String, ReadFailure> {
-    env_or_home(env, "B_STUDIO_MODEL_DEFAULTS_FILE", ".cache/b-studio/model-defaults.json")
+    env_or_home(env, "JANGSEUNG_MODEL_DEFAULTS_FILE", ".cache/b-studio/model-defaults.json")
 }
 
 /// `load()`: 문자열 값만 남긴다. 읽지 못하면(없음·폴더·권한·깨진 JSON·객체가 아님) 빈 표다(Node는 오류를 로그에 남기고 빈 표로 간다).
@@ -200,7 +200,7 @@ pub async fn resolve_service_selection(env: &Env, project: &JsValue, project_id:
         return unknown("프로젝트 값에서 managed·composeServices를 읽지 못했습니다");
     };
     let Some(JsValue::Obj(graph)) = project.prop("dependsOn") else { return unknown("프로젝트 값에서 dependsOn을 읽지 못했습니다") };
-    let dir = env_or_home(env, "B_STUDIO_PROJECTS_STATE_DIR", ".cache/b-studio/projects")?;
+    let dir = env_or_home(env, "JANGSEUNG_PROJECTS_STATE_DIR", ".cache/b-studio/projects")?;
     let file = format!("{dir}/{project_id}/services.json");
 
     // `readServiceSelection`: 못 읽거나 빈 파일이거나 깨졌거나 `selected`가 배열이 아니면 "저장한 선택 없음"
@@ -321,13 +321,13 @@ pub fn repository_view(env: &Env, info: &Value, source_dirty_files: usize) -> Re
         return unknown("저장소 정보에 remoteUrl·base·branch가 없습니다");
     };
     let (subdir, pushed_sha, pull_request_url, pull_request_base) = (info_str(info, "subdir")?, info_str(info, "pushedSha")?, info_str(info, "pullRequestUrl")?, info_str(info, "pullRequestBase")?);
-    let remote = remote_location(remote_url, env.get("B_STUDIO_GIT_PROVIDER"))?;
+    let remote = remote_location(remote_url, env.get("JANGSEUNG_GIT_PROVIDER"))?;
     check_text(&remote.display, "원격 표시")?;
     // `repositoryPullRequestToken`: github·gitea만 토큰을 찾는다. 환경 변수(앞뒤 공백을 뗀 값)가 있으면 그것, 없으면(github만) 개인 PC 모드에서 `gh` 로그인 토큰
     let token_env = |name: &str| env.get(name).map(auth::js_trim).filter(|value| !value.is_empty());
     let token: Option<String> = match remote.kind {
         "github" | "gitea" => {
-            let name = if remote.kind == "github" { "B_STUDIO_GITHUB_TOKEN" } else { "B_STUDIO_GITEA_TOKEN" };
+            let name = if remote.kind == "github" { "JANGSEUNG_GITHUB_TOKEN" } else { "JANGSEUNG_GITEA_TOKEN" };
             match token_env(name) {
                 Some(value) => Some(value.to_owned()),
                 None if remote.kind == "github" => match auth::auth_is_none(env) {
@@ -343,9 +343,9 @@ pub fn repository_view(env: &Env, info: &Value, source_dirty_files: usize) -> Re
     };
     // `canCreatePullRequest(remote, process.env, token)`: 환경 변수 값은 앞뒤 공백을 떼지 않은 그대로 다음 후보다
     let env_token = match remote.kind {
-        "github" => env.get("B_STUDIO_GITHUB_TOKEN"),
-        "gitlab" => env.get("B_STUDIO_GITLAB_TOKEN"),
-        "gitea" => env.get("B_STUDIO_GITEA_TOKEN"),
+        "github" => env.get("JANGSEUNG_GITHUB_TOKEN"),
+        "gitlab" => env.get("JANGSEUNG_GITLAB_TOKEN"),
+        "gitea" => env.get("JANGSEUNG_GITEA_TOKEN"),
         _ => None,
     };
     let can_create = can_create_pull_request(remote.kind, token.as_deref(), env_token);
@@ -437,12 +437,12 @@ pub struct SnapshotInput<'a> {
     /// 작업 복사본에서 읽은 `load_project`의 값
     pub project: &'a JsValue,
     pub work_dir: &'a str,
-    /// 서버 모드(`B_STUDIO_MODE`)
+    /// 서버 모드(`JANGSEUNG_MODE`)
     pub mode: &'a str,
     /// 이 세션이 쓰는 백엔드(`claude-code`만)
     pub backend: &'a str,
     pub model: &'a ModelDefaults,
-    /// `parseTokenLimit(B_STUDIO_SESSION_TOKEN_LIMIT)`: `token_limit(env)`가 읽는다
+    /// `parseTokenLimit(JANGSEUNG_SESSION_TOKEN_LIMIT)`: `token_limit(env)`가 읽는다
     pub token_limit: Option<f64>,
     pub owner: &'a str,
     /// `computeOffServices`의 결과(`ServiceSelection::off_services`)
@@ -453,16 +453,16 @@ pub struct SnapshotInput<'a> {
     pub repository: Option<&'a JsValue>,
 }
 
-/// `parseTokenLimit(process.env.B_STUDIO_SESSION_TOKEN_LIMIT)`. 값이 틀리면 Node가 500으로 거절한다(`create.rs`의 `check_token_limit`가 먼저 걸러 낸다): 여기서는 모른다.
+/// `parseTokenLimit(process.env.JANGSEUNG_SESSION_TOKEN_LIMIT)`. 값이 틀리면 Node가 500으로 거절한다(`create.rs`의 `check_token_limit`가 먼저 걸러 낸다): 여기서는 모른다.
 /// 2^53을 넘는 값은 JS의 수 글자와 같게 쓴다고 확신할 수 없어 모른다
 pub fn token_limit(env: &Env) -> Result<Option<f64>, ReadFailure> {
-    let Some(value) = env.get("B_STUDIO_SESSION_TOKEN_LIMIT") else { return Ok(None) };
+    let Some(value) = env.get("JANGSEUNG_SESSION_TOKEN_LIMIT") else { return Ok(None) };
     let text = auth::js_trim(value).replace('_', "");
     if text.is_empty() {
         return Ok(None);
     }
     if !text.bytes().all(|b| b.is_ascii_digit()) || text.bytes().all(|b| b == b'0') {
-        return unknown("B_STUDIO_SESSION_TOKEN_LIMIT가 양의 정수가 아닙니다(Node는 500으로 거절합니다)");
+        return unknown("JANGSEUNG_SESSION_TOKEN_LIMIT가 양의 정수가 아닙니다(Node는 500으로 거절합니다)");
     }
     let number: f64 = text.parse().map_err(|_| ReadFailure::Unknown("토큰 한도를 읽지 못했습니다".to_owned()))?;
     if number > 9_007_199_254_740_991.0 {
@@ -679,7 +679,7 @@ mod tests {
 
     #[test]
     fn 토큰_한도는_양의_정수만_읽는다() {
-        let env = |value: &str| Env::from_pairs([("B_STUDIO_SESSION_TOKEN_LIMIT", value)]);
+        let env = |value: &str| Env::from_pairs([("JANGSEUNG_SESSION_TOKEN_LIMIT", value)]);
         assert_eq!(token_limit(&Env::default()).unwrap(), None);
         assert_eq!(token_limit(&env("  ")).unwrap(), None);
         assert_eq!(token_limit(&env(" 1_000 ")).unwrap(), Some(1000.0));

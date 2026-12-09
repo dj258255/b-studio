@@ -251,12 +251,14 @@ describe('jangseung exec → desk의 셸 칸', () => {
   });
 
   it('셸을 띄울 때 b-studio 변수는 빼고, 표식과 임시 ZDOTDIR만 더하며 사용자의 ZDOTDIR는 따로 넘긴다', async () => {
-    const ctx = await start({ env: { SHELL: '/bin/zsh', HOME: '/home/me', PATH: '/usr/bin', ZDOTDIR: '/home/me/.config/zsh', B_STUDIO_GATE_TOKEN: 'secret' } });
+    const ctx = await start({ env: { SHELL: '/bin/zsh', HOME: '/home/me', PATH: '/usr/bin', ZDOTDIR: '/home/me/.config/zsh', JANGSEUNG_GATE_TOKEN: 'secret', B_STUDIO_GATE_TOKEN: 'legacy-secret' } });
     const { file, args, env } = ctx.spawns[0]!;
     expect([file, args]).toEqual(['/bin/zsh', ['-l']]);
     expect(env.JANGSEUNG_AID).toMatch(/^[0-9a-f]{32}$/);
     expect(env.JANGSEUNG_USER_ZDOTDIR).toBe('/home/me/.config/zsh');
     expect(env.ZDOTDIR).not.toBe('/home/me/.config/zsh');
+    // 셸 칸에 더한 표식(JANGSEUNG_AID·JANGSEUNG_USER_ZDOTDIR)만 남고, 넘겨받은 새 이름·옛 이름의 내부 변수는 없다
+    expect(Object.keys(env).filter((name) => name.startsWith('JANGSEUNG_') && name !== 'JANGSEUNG_AID' && name !== 'JANGSEUNG_USER_ZDOTDIR')).toEqual([]);
     expect(Object.keys(env).filter((name) => name.startsWith('B_STUDIO_'))).toEqual([]);
     expect(env.PATH).toBe('/usr/bin');
   });
