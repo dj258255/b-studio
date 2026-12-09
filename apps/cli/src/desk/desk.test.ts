@@ -1610,6 +1610,52 @@ describe('desk 작업대: 사용량(#889)', () => {
   });
 });
 
+describe('desk 작업대: 동시 세션의 한도 소진 알림(#1742)', () => {
+  const working = [item('a', { state: 'working' }), item('b', { state: 'working' })];
+  const limitsAt = (pct: number, resetsAt: string, kind: 'five_hour' | 'weekly' = 'five_hour'): DeskAccountLimits[] => [
+    { id: 'claude-code', backend: 'claude-code', status: 'warn', windows: [{ kind, usedPercent: pct, resetsAt }], source: 'statusline', fetchedAt: new Date().toISOString() },
+  ];
+  const inHours = (hours: number) => new Date(Math.floor(Date.now() / 1000) * 1000 + hours * 3_600_000).toISOString();
+  const told = (ctx: ReturnType<typeof setup>) => ctx.app.state.message ?? '';
+
+  it('같은 창에서는 한 번만 아래 줄에 알리고 벨을 울리며, 창이 바뀌면 다시 알린다', async () => {
+    const ctx = setup(working);
+    const firstWindow = inHours(1);
+    ctx.client.limitsResult = { accounts: limitsAt(85, firstWindow) };
+    await tick();
+    expect(told(ctx)).toContain('알림: 같은 계정에서 2개 세션이 동시에 도는 중이고 5시간 사용량이 85%입니다');
+    const bells = () => ctx.io.all.split('\x07').length - 1;
+    expect(bells()).toBe(1);
+    await tick(60_000);
+    expect(ctx.client.limitsCalls.length).toBeGreaterThan(1);
+    ctx.client.limitsResult = { accounts: limitsAt(90, firstWindow) };
+    await tick(60_000);
+    expect(bells()).toBe(1);
+    // 다음 5시간 창
+    ctx.client.limitsResult = { accounts: limitsAt(83, inHours(6)) };
+    await tick(60_000);
+    expect(bells()).toBe(2);
+  });
+
+  it('세션이 하나뿐이거나 사용량을 읽지 못한 계정이면 알리지 않는다', async () => {
+    const one = setup([item('a', { state: 'working' })]);
+    one.client.limitsResult = { accounts: limitsAt(95, inHours(1)) };
+    await tick();
+    expect(told(one)).not.toContain('동시에 도는 중');
+    const unknown = setup(working);
+    unknown.client.limitsResult = { accounts: [{ ...limitsAt(95, inHours(1))[0]!, status: 'unknown', windows: [] }] };
+    await tick();
+    expect(told(unknown)).not.toContain('동시에 도는 중');
+  });
+
+  it('주간 창도 알린다', async () => {
+    const ctx = setup(working);
+    ctx.client.limitsResult = { accounts: limitsAt(90, inHours(72), 'weekly') };
+    await tick();
+    expect(told(ctx)).toContain('주간 사용량이 90%');
+  });
+});
+
 describe('desk 작업대: 여러 AI 비교(#892)', () => {
   const member = (sessionId: string, patch: Partial<DeskFleetMember> = {}): DeskFleetMember => ({ sessionId, backend: 'claude-code', label: '계정 기본', provider: 'claude-code', status: 'done', ...patch });
   const fleetOf = (patch: Partial<DeskFleet> = {}): DeskFleet => ({

@@ -38,7 +38,8 @@ import { loaded, openRequirements, REQUIREMENTS_FILE, REQUIREMENTS_TEMPLATE, typ
 import { qrLines } from './qr';
 import { openSettings, type SettingsAccount, type SettingsEffect, type SettingsState } from './settings';
 import { DEFAULT_THEME, type ThemeName } from './theme';
-import type { DeskAccount, DeskItem, DeskLoginProgress, DeskTerminalMessage } from './types';
+import type { DeskAccount, DeskAccountLimits, DeskItem, DeskLoginProgress, DeskTerminalMessage } from './types';
+import { concurrentUsage, concurrentUsageText, freshConcurrentNotices } from './concurrent-usage';
 import { accountSprite, sessionLimits, usageAccounts, usageScreen, usageSpriteKey } from './usage';
 import { autoNotice, cachedNotice } from '../update-runtime';
 import { isOwnEnvName, readEnv } from '@jangseung/spec/env';
@@ -612,6 +613,8 @@ export class DeskApp {
   readonly #resuming = new Set<string>();
   /** 칸 안 CLI가 벨을 울린 세션(칸 머리에 보이고, 그 칸을 고르면 지운다) */
   readonly #bells = new Set<string>();
+  /** 이미 알린 동시 실행 한도 창(계정·창 종류·초기화 시각). 같은 창은 한 번만 알린다 */
+  readonly #concurrentSeen = new Set<string>();
   #restored = false;
   #finish: (code: number) => void = () => {};
   readonly #mouseOn: boolean;
@@ -2563,6 +2566,18 @@ export class DeskApp {
   }
 
   /**
+   * 같은 계정으로 둘 이상이 동시에 도는데 5시간·주간 한도가 문턱을 넘으면 아래 줄에 알린다(#1742). 막지 않고 알리기만 한다.
+   * 같은 창(초기화 시각이 같은 동안)은 한 번만 알린다. 사용량을 읽지 못한 계정은 알리지 않는다. 벨을 울리면 `알림` 줄과 같이 낸다
+   */
+  #concurrentMessage(items: readonly DeskItem[], accounts: readonly DeskAccountLimits[]): { message?: string } {
+    const at = Date.now();
+    const fresh = freshConcurrentNotices(this.#concurrentSeen, concurrentUsage(items, accounts, at), at);
+    if (fresh.length === 0) return {};
+    if (this.#notify) this.#io.write('\x07');
+    return { message: `알림: ${fresh.map((notice) => concurrentUsageText({ running: notice.running.length, usedPercent: notice.usedPercent, window: notice.window })).join(' / ')}` };
+  }
+
+  /**
    * 목록이 바뀐 것을 알린다(#864): 사람이 손댈 상태(권한·답·승인), 게이트 판정, 작업이 끝남.
    * 사이드바에 표시를 붙이고(본 뒤 지운다) 아래 줄에 알린다. 알림을 켰으면 벨을 울리고, 보고 있는 칸이 아닌 세션은 OS 알림(OSC 9)도 낸다
    */
@@ -3146,6 +3161,7 @@ export class DeskApp {
         ...this.#state,
         usage: { accounts, receivedAt: Date.now(), ...(warning ? { warning } : {}), ...(keptSpend ? { spend: keptSpend } : {}) },
         limits: sessionLimits(this.#state.items, read.accounts),
+        ...this.#concurrentMessage(this.#state.items, read.accounts),
         ...(this.#state.usageSelected !== undefined ? { usageSelected: reselected >= 0 ? reselected : Math.max(0, Math.min(count - 1, this.#state.usageSelected)) } : {}),
         ...(asked !== undefined && this.#state.message === asked ? { message: '사용량을 다시 읽었습니다(계정마다 최소 간격은 스튜디오가 지킵니다)' } : {}),
       };
@@ -3199,7 +3215,7 @@ export class DeskApp {
         this.#follow = undefined;
       }
     }
-    this.#state = { ...this.#state, items, selected, ...(usage?.accounts.length ? { limits: sessionLimits(items, usage.accounts) } : {}) };
+    this.#state = { ...this.#state, items, selected, ...(usage?.accounts.length ? { limits: sessionLimits(items, usage.accounts), ...this.#concurrentMessage(items, usage.accounts) } : {}) };
     this.#reopenResumed(items);
     this.#clearSeen();
     this.#scheduleRender();
