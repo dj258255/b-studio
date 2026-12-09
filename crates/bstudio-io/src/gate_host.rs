@@ -4,8 +4,10 @@
 //! 통과를 정하는 코드(`gate_check`·`gate_declared`·`gate_page`·`gate_auto`)는 고치지 않는다.
 //!
 //! 답하는 op: `outsideSync`·`recheckOutsideChanges`·`recheckEvaluationAssets`·`evaluationAssets`·`changedCount`·`markVersion`·`setState`·`emit`·`throwIfAborted`·
-//! `retrySleep`·`declaredBegin`(엄격한 빈 계획)(c-1a)과 판정 읽기 다섯 `reviewDeclared`·`requirementRecords`·`reviewChecks`·`missingStages`·`filesToVerify`(c-1b, `reads.rs`).
-//! **그 밖의 모든 op(c-1c·c-2·c-3의 것, 모르는 이름 포함)는 통과가 아니라 `{fatal:true}`(모름)로 닫는다.** 바뀐 파일이 있는 턴은 `strayProcesses`에서 닫힌다.
+//! `retrySleep`(c-1a)과 판정 읽기 다섯 `reviewDeclared`·`requirementRecords`·`reviewChecks`·`missingStages`·`filesToVerify`(c-1b, `reads.rs`).
+//! 서비스 확인 처리기(c-1c, `verify.rs`)와 선언한 시험 아홉 `declaredBegin`(tests만, 다른 선언은 fatal)·`declaredExec`·`declaredClearReports`·`declaredStats`·`declaredRestart`·
+//! `declaredRedact`·`declaredPageData`·`declaredThrowGraphError`·`declaredBaseline`(H6c-2a, `declared.rs`).
+//! **그 밖의 모든 op(c-2b·c-2c·c-3의 것, 모르는 이름 포함)는 통과가 아니라 `{fatal:true}`(모름)로 닫는다.**
 //!
 //! 닫는 규칙: 첫 오류만 기억하고 그 오류로 `check()`가 `Err`다. 패닉은 잡아 `Err`로 만든다. `check()` 입구는 `last_outcome`을 먼저 비우고 `Ok`일 때만 채운다.
 //! 세 신호(세션 중지·실행 취소·턴 끝 시간 상한) 가운데 하나라도 서면 `throwIfAborted`가 던지고 `retrySleep`이 끊긴다.
@@ -20,6 +22,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+mod declared;
+#[cfg(all(test, unix))]
+#[allow(non_snake_case)]
+mod declared_tests;
 mod reads;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
@@ -88,6 +94,8 @@ pub struct GateHostOptions {
     pub signals: GateSignals,
     /// 프로세스의 작업 폴더. `reviewChecks`의 덮이지 않은 변경 판정과 `filesToVerify`의 서비스 몫(compose 경로 상대화)이 **같은 값**을 쓴다. TS `process.cwd()`
     pub cwd: String,
+    /// 선언한 시험 하나가 기다릴 시간(ms). TS `TEST_TIMEOUT_MS`(10분). 넘기면 시험은 통과가 아니라 실패다
+    pub test_timeout_ms: f64,
     /// 시험이 콜백 요청·응답 글을 순서대로 받아 가는 자리(차등 시험). 쓰지 않으면 `None`
     #[doc(hidden)]
     pub trace: Option<Arc<Mutex<Vec<(String, String)>>>>,
@@ -95,7 +103,7 @@ pub struct GateHostOptions {
 
 impl Default for GateHostOptions {
     fn default() -> Self {
-        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), trace: None }
+        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), test_timeout_ms: 10.0 * 60_000.0, trace: None }
     }
 }
 
@@ -142,6 +150,14 @@ pub struct ServiceLogs {
     pub failure: Option<SandboxFailure>,
 }
 
+/// 컨테이너 안에서 명령을 한 번 돌린 결과(TS `ExecResult`). `exit_code`가 `None`이면 종료 코드를 읽지 못한 것이다(통과가 아니다)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExecOutput {
+    pub exit_code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
 /// 엔진이 꽂는 바깥 효과
 pub trait GateEffects: Send + Sync {
     /// 이벤트를 낸다(풀어 쓴 글). `Err`는 첫 오류가 되어 `check()`를 닫는다
@@ -184,6 +200,13 @@ pub trait GateEffects: Send + Sync {
     /// 서비스의 마지막 로그 60줄(TS `sandbox.logs({ tail: 60 })`)
     fn logs(&self, _service: String) -> Pin<Box<dyn Future<Output = ServiceLogs> + Send>> {
         Box::pin(async { ServiceLogs { lines: Vec::new(), failure: Some(SandboxFailure::missing("서비스 로그 읽기")) } })
+    }
+
+    /// 서비스 컨테이너 안에서 명령을 돌린다(TS `sandbox.exec`). 선언한 시험(H6c-2a)과 시험 보고서 비우기가 쓴다. 시간이 걸리는 일이다.
+    /// **돌려주는 글은 읽는 양에 상한을 두고 읽어 와야 한다**(상한을 넘기면 `Err`). 호스트는 가린 뒤 자른다. 호스트가 시간 상한·세 신호로 이 Future를 버리면
+    /// 효과는 컨테이너 안 프로세스를 끊어야 한다(버려지는 것이 곧 취소다). 기본 구현은 `missing`이다
+    fn exec(&self, _service: String, _command: Vec<String>) -> SandboxFuture<ExecOutput> {
+        Box::pin(async { Err(SandboxFailure::missing("컨테이너 안 명령 실행")) })
     }
 
     /// 바뀐 파일의 내용에 세션이 쥔 시크릿 값이 들어 있는지(TS `sandbox.findSecrets`). 찾은 시크릿의 이름을 돌려준다. 시크릿을 쥐지 않는 세션이면 빈 목록을 돌려준다.
@@ -341,48 +364,6 @@ fn read_patch(request: &JsValue) -> Result<StatePatch, GateRunError> {
     Ok(patch)
 }
 
-/// `declaredBegin`: 선언한 검사 다섯 종이 모두 비었을 때만 빈 계획이다. 하나라도 있거나 모양을 모르면 오류다(**여는 쪽**: 틀리면 선언한 검사가 조용히 빠진다)
-fn empty_plan(project: &JsValue) -> Result<JsValue, GateRunError> {
-    let Some(spec @ JsValue::Obj(_)) = project.prop("spec") else { return Err(hook_error("프로젝트의 studio.yaml 값 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")) };
-    match project.prop("managed") {
-        Some(JsValue::Arr(entries)) => {
-            for entry in entries {
-                match entry {
-                    // 계약 선언 서비스는 만들기가 거절한다(F1). 속성 시험 입력이 거기서 나오므로 여기서도 닫는다
-                    JsValue::Arr(pair) if pair.len() == 2 && matches!(pair[1], JsValue::Obj(_)) => {
-                        if pair[1].prop("contract").is_some_and(JsValue::truthy) {
-                            return Err(hook_error("계약을 선언한 서비스가 있어 선언한 검사를 읽지 못했습니다"));
-                        }
-                    }
-                    _ => return Err(hook_error("managed 항목의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
-                }
-            }
-        }
-        _ => return Err(hook_error("managed 서비스 목록의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
-    }
-    match spec.prop("workflow") {
-        None | Some(JsValue::Null) => {}
-        Some(workflow @ JsValue::Obj(_)) => {
-            for key in ["pageChecks", "tests", "concurrencyChecks", "loadChecks"] {
-                match workflow.prop(key) {
-                    None | Some(JsValue::Null) => {}
-                    Some(JsValue::Arr(items)) if items.is_empty() => {}
-                    Some(JsValue::Arr(_)) => return Err(hook_error(format!("선언한 검사({key})는 아직 이 엔진에서 돌리지 않습니다(c-2·c-3)"))),
-                    Some(_) => return Err(hook_error(format!("workflow.{key}의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다"))),
-                }
-            }
-            match workflow.prop("autoPageChecks") {
-                None | Some(JsValue::Null) => {}
-                Some(JsValue::Obj(_)) => return Err(hook_error("선언한 검사(autoPageChecks)는 아직 이 엔진에서 돌리지 않습니다(c-3)")),
-                Some(_) => return Err(hook_error("workflow.autoPageChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
-            }
-        }
-        Some(_) => return Err(hook_error("workflow 선언의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
-    }
-    let empty = || JsValue::Arr(Vec::new());
-    Ok(ok(vec![("pages", empty()), ("pageChecks", empty()), ("auto", JsValue::Null), ("tests", empty()), ("concurrency", empty()), ("loads", empty()), ("property", empty())]))
-}
-
 /// 평가 자산 선언이 있는가. 모르는 모양은 오류다(**여는 쪽**: 선언을 놓치면 지문 검사가 빠진다)
 fn has_evaluation_assets(project: &JsValue) -> Result<bool, GateRunError> {
     let Some(JsValue::Obj(_)) = project.prop("spec") else { return Err(hook_error("프로젝트의 studio.yaml 값 모양을 알 수 없어 평가 자산을 읽지 못했습니다")) };
@@ -496,10 +477,8 @@ impl Core {
                 }
                 Ok(ok(vec![]))
             }
-            "declaredBegin" => {
-                // 프로젝트 값은 부를 때의 상태에서 읽는다(`reviewDeclared`가 갈아 끼운 값을 따른다)
-                self.gate.with_state(|state| empty_plan(&state.project))
-            }
+            // 선언한 시험(H6c-2a). tests만 있을 때 답하고 다른 선언은 fatal이다. 모르는 `declared*` 이름은 안에서 fatal이 된다
+            "declaredBegin" | "declaredExec" | "declaredClearReports" | "declaredStats" | "declaredRestart" | "declaredRedact" | "declaredPageData" | "declaredThrowGraphError" | "declaredBaseline" => self.declared_op(op, request).await,
             "reviewDeclared" => self.review_declared().await,
             "requirementRecords" => self.requirement_records().await,
             "reviewChecks" => self.review_checks().await,
@@ -819,7 +798,7 @@ mod tests {
 
     #[tokio::test]
     async fn 선언한_검사가_하나라도_있으면_fatal이다() {
-        for key in ["pageChecks", "tests", "concurrencyChecks", "loadChecks"] {
+        for key in ["pageChecks", "concurrencyChecks", "loadChecks"] {
             let w = world_with(&format!(r#"{{"workflow":{{"{key}":[{{"name":"x"}}]}}}}"#), "[]", 3, false, false).await;
             let run = w.host.hook_run();
             assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "{key}");
@@ -856,7 +835,7 @@ mod tests {
         assert!(!is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await));
         w.gate.with_state(|state| {
             let root = state.project.prop("root").cloned().unwrap();
-            state.project = parse(&format!(r#"{{"root":{},"spec":{{"workflow":{{"tests":[{{"name":"t"}}]}}}},"managed":[]}}"#, js_json::stringify(&root)));
+            state.project = parse(&format!(r#"{{"root":{},"spec":{{"workflow":{{"pageChecks":[{{"service":"web","path":"/"}}]}}}},"managed":[]}}"#, js_json::stringify(&root)));
         });
         assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "생성 때의 값을 읽었다");
     }

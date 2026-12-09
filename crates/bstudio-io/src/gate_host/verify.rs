@@ -49,14 +49,14 @@ pub(super) struct VerifySet {
 }
 
 /// `{ ok: false, error: { message, platform?, aborted? }, ...extra }`
-fn failed(message: String, platform: bool, aborted: bool, extra: Vec<(&str, Option<JsValue>)>) -> JsValue {
+pub(super) fn failed(message: String, platform: bool, aborted: bool, extra: Vec<(&str, Option<JsValue>)>) -> JsValue {
     let error = js_json::object(vec![("message", Some(JsValue::Str(message))), ("platform", platform.then_some(JsValue::Bool(true))), ("aborted", aborted.then_some(JsValue::Bool(true)))]);
     let mut all: Vec<(&str, Option<JsValue>)> = vec![("ok", Some(JsValue::Bool(false))), ("error", Some(error))];
     all.extend(extra);
     js_json::object(all)
 }
 
-fn strings(items: &[String]) -> JsValue {
+pub(super) fn strings(items: &[String]) -> JsValue {
     JsValue::Arr(items.iter().map(JsValue::str).collect())
 }
 
@@ -90,12 +90,12 @@ fn spec_failure_text(failure: bstudio_guard::spec_load::SpecFailure) -> String {
 }
 
 impl Core {
-    fn redacted(&self, text: &str) -> String {
+    pub(super) fn redacted(&self, text: &str) -> String {
         self.effects.redact(text)
     }
 
     /// 효과를 시작하기 전에 이미 선 신호가 있으면 그 신호를, 없으면 효과를 시작해 끝나길 기다리되 서는 신호와 겨룬다. 신호가 이기면 효과 Future는 버려진다(따로 띄우지 않는다)
-    async fn guarded<T, F: Future<Output = T>>(&self, start: impl FnOnce() -> F) -> Result<T, AbortKind> {
+    pub(super) async fn guarded<T, F: Future<Output = T>>(&self, start: impl FnOnce() -> F) -> Result<T, AbortKind> {
         if let Some(kind) = self.options.signals.aborted() {
             return Err(kind);
         }
@@ -108,7 +108,7 @@ impl Core {
     }
 
     /// 효과의 실패에서 "이어져 있지 않음"은 모델에게 돌려보낼 실패가 아니라 호스트를 잘못 이은 것이므로 `check()`를 닫는다
-    fn sandbox_failure(&self, failure: SandboxFailure) -> Res<SandboxFailure> {
+    pub(super) fn sandbox_failure(&self, failure: SandboxFailure) -> Res<SandboxFailure> {
         if failure.missing {
             return Err(hook_error(failure.message));
         }
