@@ -111,7 +111,7 @@ vi.mock('./session-terminal', () => ({
 
 import { createSession, getSnapshot, sessionTerminalTarget, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR, experimental: process.env.JANGSEUNG_EXPERIMENTAL, usage: process.env.JANGSEUNG_USAGE_DIR };
 
 const STUDIO_YAML = `version: 1
 name: termusage
@@ -148,18 +148,18 @@ beforeEach(async () => {
   fake.inputState = 'empty';
   fake.writeFails = false;
   await serveContract();
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_EXPERIMENTAL = '1';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_EXPERIMENTAL = '1';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
@@ -190,11 +190,11 @@ afterEach(async () => {
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_AUTH', saved.auth],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_EXPERIMENTAL', saved.experimental],
-    ['B_STUDIO_USAGE_DIR', saved.usage],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_AUTH', saved.auth],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_EXPERIMENTAL', saved.experimental],
+    ['JANGSEUNG_USAGE_DIR', saved.usage],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -250,24 +250,24 @@ const rec = (id: string | undefined, { at = Date.now(), input = 10 }: { at?: num
 
 afterEach(() => {
   vi.useRealTimers();
-  delete process.env.B_STUDIO_USER_TOKEN_LIMIT;
-  delete process.env.B_STUDIO_SESSION_TOKEN_LIMIT;
-  delete process.env.B_STUDIO_TERMINAL_STALL_SECONDS;
-  delete process.env.B_STUDIO_TERMINAL_STALL_NUDGE;
-  delete process.env.B_STUDIO_TERMINAL_STALL_NUDGE_MAX;
+  delete process.env.JANGSEUNG_USER_TOKEN_LIMIT;
+  delete process.env.JANGSEUNG_SESSION_TOKEN_LIMIT;
+  delete process.env.JANGSEUNG_TERMINAL_STALL_SECONDS;
+  delete process.env.JANGSEUNG_TERMINAL_STALL_NUDGE;
+  delete process.env.JANGSEUNG_TERMINAL_STALL_NUDGE_MAX;
 });
 
 describe('U1: 사람 몫을 기록하지 못한 요청이 끝내 세지지 않는다', () => {
   it('기록 파일을 쓰지 못한 요청은 파일이 돌아온 뒤 다음 기록에 함께 더해지고, 같은 묶음을 다시 받아도 두 번 세지 않는다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '100000';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '100000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
-    const good = process.env.B_STUDIO_USAGE_DIR!;
+    const good = process.env.JANGSEUNG_USAGE_DIR!;
     await writeFile(path.join(path.dirname(good), 'blocker'), 'x');
     // 사용량 폴더가 파일 아래라 쓰지 못한다
-    process.env.B_STUDIO_USAGE_DIR = path.join(path.dirname(good), 'blocker', 'usage');
+    process.env.JANGSEUNG_USAGE_DIR = path.join(path.dirname(good), 'blocker', 'usage');
     await session.gateway.telemetry(otlp([rec('r1')]));
-    process.env.B_STUDIO_USAGE_DIR = good;
+    process.env.JANGSEUNG_USAGE_DIR = good;
     expect(userTokens('kim', 'day')).toBe(0);
     // 파일이 돌아왔다. 내보내기가 같은 묶음(r1)만 다시 보내도 쓰지 못한 몫이 이어서 쓰인다(이미 센 번호라 새로 더하지는 않는다)
     await session.gateway.telemetry(otlp([rec('r1')]));
@@ -281,14 +281,14 @@ describe('U1: 사람 몫을 기록하지 못한 요청이 끝내 세지지 않�
   }, 30_000);
 
   it('기록하지 못한 몫도 그 실행의 한도 판정은 센다(ADR-209): 못 쓴 채로 사람 한도를 넘으면 실행을 멈춘다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '20';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '20';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
-    const good = process.env.B_STUDIO_USAGE_DIR!;
+    const good = process.env.JANGSEUNG_USAGE_DIR!;
     await writeFile(path.join(path.dirname(good), 'blocker'), 'x');
-    process.env.B_STUDIO_USAGE_DIR = path.join(path.dirname(good), 'blocker', 'usage');
+    process.env.JANGSEUNG_USAGE_DIR = path.join(path.dirname(good), 'blocker', 'usage');
     await session.gateway.telemetry(otlp([rec('r1', { input: 30 })]));
-    process.env.B_STUDIO_USAGE_DIR = good;
+    process.env.JANGSEUNG_USAGE_DIR = good;
     // 사용량 파일을 읽을 수 없는 판정이거나 한도 판정이다. 어느 쪽이든 실행은 멈춘다
     expect(session.ofType('run_cancelling')).toMatchObject([{ reason: 'budget' }]);
   }, 30_000);
@@ -296,10 +296,10 @@ describe('U1: 사람 몫을 기록하지 못한 요청이 끝내 세지지 않�
 
 describe('U1: 다시 쓴 몫은 그 실행의 한도 판정을 두 번 세지 않는다', () => {
   it('쓰기만 막혔다 돌아온 뒤 다시 쓴 몫이 원장에서 저장을 마친 몫으로 옮겨 가 한도(50) 아래에 머문다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '50';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '50';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
-    const dir = process.env.B_STUDIO_USAGE_DIR!;
+    const dir = process.env.JANGSEUNG_USAGE_DIR!;
     await session.gateway.telemetry(otlp([rec('r1', { input: 29 })]));
     expect(userTokens('kim', 'day')).toBe(30);
     // 읽기는 되고 쓰기만 막힌다
@@ -409,7 +409,7 @@ describe('U2: 끊김으로 판정된 세션은 다음 실행에서도 소식이 
 
 describe('U3: 실행을 연 사람은 세션 주인이다', () => {
   it('터미널 실행의 by는 늘 세션 주인이라 사용량이 주인의 한도에 센다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '100000';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '100000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     expect(session.ofType('run_started')).toMatchObject([{ by: 'kim' }]);
@@ -459,7 +459,7 @@ describe('U5: 열린 실행 안의 요청이 시작 시각보다 조금 앞서 �
 
 describe('U6: 정체 알림이 정체 시간의 두 배까지 늦지 않는다', () => {
   it('마지막 움직임 뒤 정체 시간의 1.25배 안에 알린다', async () => {
-    process.env.B_STUDIO_TERMINAL_STALL_SECONDS = '8';
+    process.env.JANGSEUNG_TERMINAL_STALL_SECONDS = '8';
     const session = await open();
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     await session.gateway.prompt({ prompt: '[읽기만] 설명해줘' });
@@ -477,9 +477,9 @@ describe('정체 재촉(#1454)', () => {
   const warnings = (session: Opened) => session.events.filter((event) => event.type === 'agent' && event.event.type === 'warning');
   /** 정체 시간 8초, 켠 세션에서 요청을 열고 가짜 시계로 간다 */
   async function stalled(env: { nudge?: string; max?: string; idle?: boolean } = { nudge: '1' }): Promise<Opened> {
-    process.env.B_STUDIO_TERMINAL_STALL_SECONDS = '8';
-    if (env.nudge !== undefined) process.env.B_STUDIO_TERMINAL_STALL_NUDGE = env.nudge;
-    if (env.max !== undefined) process.env.B_STUDIO_TERMINAL_STALL_NUDGE_MAX = env.max;
+    process.env.JANGSEUNG_TERMINAL_STALL_SECONDS = '8';
+    if (env.nudge !== undefined) process.env.JANGSEUNG_TERMINAL_STALL_NUDGE = env.nudge;
+    if (env.max !== undefined) process.env.JANGSEUNG_TERMINAL_STALL_NUDGE_MAX = env.max;
     const session = await open();
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     await session.gateway.prompt({ prompt: '[읽기만] 설명해줘' });
@@ -706,11 +706,11 @@ describe('정체 재촉(#1454)', () => {
   }, 30_000);
 
   it('잘못된 값은 조용히 넘기지 않고 실행을 열 때 던진다', async () => {
-    process.env.B_STUDIO_TERMINAL_STALL_NUDGE = 'yes';
+    process.env.JANGSEUNG_TERMINAL_STALL_NUDGE = 'yes';
     const session = await open();
-    await expect(session.gateway.prompt({ prompt: '설명해줘' })).rejects.toThrow(/B_STUDIO_TERMINAL_STALL_NUDGE는 1/);
-    process.env.B_STUDIO_TERMINAL_STALL_NUDGE = '1';
-    process.env.B_STUDIO_TERMINAL_STALL_NUDGE_MAX = '0';
+    await expect(session.gateway.prompt({ prompt: '설명해줘' })).rejects.toThrow(/JANGSEUNG_TERMINAL_STALL_NUDGE는 1/);
+    process.env.JANGSEUNG_TERMINAL_STALL_NUDGE = '1';
+    process.env.JANGSEUNG_TERMINAL_STALL_NUDGE_MAX = '0';
     await expect(session.gateway.prompt({ prompt: '설명해줘' })).rejects.toThrow(/NUDGE_MAX/);
   }, 30_000);
 });
@@ -720,7 +720,7 @@ describe('토큰 한도 단계 알림(#1427)', () => {
   const stageNotices = (session: Opened) => session.ofType('notice').filter((event) => event.text.includes('토큰 한도의'));
 
   it('세션 한도의 50%·80%를 처음 넘을 때 한 번씩 알리고, 같은 단계는 다시 알리지 않는다', async () => {
-    process.env.B_STUDIO_SESSION_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_SESSION_TOKEN_LIMIT = '1000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry(otlp([rec('r1', { input: 99 })])); // 100 = 10%
@@ -737,7 +737,7 @@ describe('토큰 한도 단계 알림(#1427)', () => {
   }, 30_000);
 
   it('한 번에 두 단계를 넘으면 높은 단계만 알린다', async () => {
-    process.env.B_STUDIO_SESSION_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_SESSION_TOKEN_LIMIT = '1000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry(otlp([rec('r1', { input: 849 })]));
@@ -745,7 +745,7 @@ describe('토큰 한도 단계 알림(#1427)', () => {
   }, 30_000);
 
   it('한도를 넘는 요청은 알리지 않고 지금처럼 멈춘다(막는 판정은 그대로)', async () => {
-    process.env.B_STUDIO_SESSION_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_SESSION_TOKEN_LIMIT = '1000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry(otlp([rec('r1', { input: 1199 })]));
@@ -761,20 +761,20 @@ describe('토큰 한도 단계 알림(#1427)', () => {
   }, 30_000);
 
   it('사람 한도의 단계도 알린다. 사용량 파일을 읽지 못하면 알리지 않고, 막는 쪽은 그대로 멈춘다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '1000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry(otlp([rec('r1', { input: 599 })]));
     expect(stageNotices(session)).toHaveLength(1);
     expect(stageNotices(session)[0]?.text).toContain('50%');
     // 사용량 폴더를 읽을 수 없는 쪽으로 돌린다: 알림은 0%로 읽지 않고 조용하며, 한도 판정은 실행을 멈춘다
-    const good = process.env.B_STUDIO_USAGE_DIR!;
+    const good = process.env.JANGSEUNG_USAGE_DIR!;
     await writeFile(path.join(path.dirname(good), 'blocker2'), 'x');
-    process.env.B_STUDIO_USAGE_DIR = path.join(path.dirname(good), 'blocker2', 'usage');
+    process.env.JANGSEUNG_USAGE_DIR = path.join(path.dirname(good), 'blocker2', 'usage');
     try {
       await session.gateway.telemetry(otlp([rec('r2', { input: 299 })]));
     } finally {
-      process.env.B_STUDIO_USAGE_DIR = good;
+      process.env.JANGSEUNG_USAGE_DIR = good;
     }
     expect(stageNotices(session)).toHaveLength(1);
     expect(session.ofType('run_cancelling')).toMatchObject([{ reason: 'budget' }]);

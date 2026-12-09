@@ -21,14 +21,14 @@ export function totalTokens(usage: AgentUsage | undefined): number {
   return usage ? usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens : 0;
 }
 
-/** B_STUDIO_SESSION_TOKEN_LIMIT 값. 비우면 한도가 없고, 오타가 조용히 "한도 없음"이 되지 않도록 양의 정수가 아니면 던진다 */
+/** JANGSEUNG_SESSION_TOKEN_LIMIT 값. 비우면 한도가 없고, 오타가 조용히 "한도 없음"이 되지 않도록 양의 정수가 아니면 던진다 */
 export function parseTokenLimit(value: string | undefined): number | undefined {
-  return parsePositiveInteger(value, 'B_STUDIO_SESSION_TOKEN_LIMIT');
+  return parsePositiveInteger(value, 'JANGSEUNG_SESSION_TOKEN_LIMIT');
 }
 
-/** B_STUDIO_USER_TOKEN_LIMIT 값. 세션이 아니라 사람 한 명이 한 기간에 쓸 수 있는 양이다 */
+/** JANGSEUNG_USER_TOKEN_LIMIT 값. 세션이 아니라 사람 한 명이 한 기간에 쓸 수 있는 양이다 */
 export function parseUserTokenLimit(value: string | undefined): number | undefined {
-  return parsePositiveInteger(value, 'B_STUDIO_USER_TOKEN_LIMIT');
+  return parsePositiveInteger(value, 'JANGSEUNG_USER_TOKEN_LIMIT');
 }
 
 function parsePositiveInteger(value: string | undefined, name: string): number | undefined {
@@ -41,11 +41,11 @@ function parsePositiveInteger(value: string | undefined, name: string): number |
 /** 사람별 한도를 다시 세는 주기 */
 export type UsageWindow = 'day' | 'month';
 
-/** B_STUDIO_USER_TOKEN_WINDOW 값. 비우면 하루 단위로 다시 센다 */
+/** JANGSEUNG_USER_TOKEN_WINDOW 값. 비우면 하루 단위로 다시 센다 */
 export function parseUsageWindow(value: string | undefined): UsageWindow {
   const text = value?.trim().toLowerCase();
   if (!text) return 'day';
-  if (text !== 'day' && text !== 'month') throw new Error(`B_STUDIO_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: ${value})`);
+  if (text !== 'day' && text !== 'month') throw new Error(`JANGSEUNG_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: ${value})`);
   return text;
 }
 

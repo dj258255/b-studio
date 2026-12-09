@@ -72,6 +72,7 @@ import {
   type LoadCache,
 } from './lifecycle-run';
 import { captureSnapshot, ensureSharedVolumes, planSnapshots, readStats, seedSnapshot, type SnapshotContext } from './snapshot-run';
+import { readEnv } from '@jangseung/spec/env';
 
 /** 사용량 조회(ps·inspect·stats) 전체의 상한. 평소에는 2~3초 걸린다 */
 const STATS_TIMEOUT_MS = 15_000;
@@ -356,7 +357,7 @@ class LocalDockerSandbox implements Sandbox {
     for (const [name] of this.project.managed) options.onStatus?.(isSelected(name) ? { service: name, phase: 'starting' } : { service: name, phase: 'off' });
     await ensureSharedVolumes(this.#dockerBin, this.project.sharedVolumes);
 
-    // B_STUDIO_SANDBOX_BUILD_NO_CACHE=1이면 이 샌드박스 프로젝트의 이미지만 레이어 캐시 없이 빌드하고,
+    // JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1이면 이 샌드박스 프로젝트의 이미지만 레이어 캐시 없이 빌드하고,
     // 스냅샷 볼륨도 쓰지 않는다(다른 프로젝트의 빌드 캐시는 건드리지 않는다). 스냅샷 볼륨을 지우지는 않는다.
     const noCache = sandboxBuildNoCache();
     // 스냅샷 복사가 compose up을 늦추지 않도록 이미지 빌드와 동시에 한다. 꺼 둔 서비스는 스냅샷도 건드리지 않는다
@@ -841,9 +842,9 @@ export async function preallocatePublicUrlPorts(project: LoadedProject): Promise
 }
 
 /**
- * `B_STUDIO_SANDBOX_BUILD_NO_CACHE=1`이면 이 샌드박스 프로젝트의 이미지를 레이어 캐시 없이 빌드하고 스냅샷도 쓰지 않는다.
+ * `JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1`이면 이 샌드박스 프로젝트의 이미지를 레이어 캐시 없이 빌드하고 스냅샷도 쓰지 않는다.
  * `docker builder prune`처럼 다른 프로젝트의 빌드 캐시까지 지우지 않는다 — 이 샌드박스에만 적용된다.
  */
 export function sandboxBuildNoCache(env: NodeJS.ProcessEnv = process.env): boolean {
-  return native.sandboxBuildNoCache(env.B_STUDIO_SANDBOX_BUILD_NO_CACHE);
+  return native.sandboxBuildNoCache(readEnv(env, 'JANGSEUNG_SANDBOX_BUILD_NO_CACHE'));
 }

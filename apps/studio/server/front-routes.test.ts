@@ -24,17 +24,17 @@ async function startPair(extraEnv: Record<string, string>): Promise<Pair> {
     NODE_ENV: 'test',
     PATH: process.env.PATH,
     HOME: dir,
-    B_STUDIO_MODE: 'claude-code',
-    B_STUDIO_SESSIONS_DIR: path.join(dir, 'sessions'),
-    B_STUDIO_AUTH_STATE_DIR: path.join(dir, 'auth'),
+    JANGSEUNG_MODE: 'claude-code',
+    JANGSEUNG_SESSIONS_DIR: path.join(dir, 'sessions'),
+    JANGSEUNG_AUTH_STATE_DIR: path.join(dir, 'auth'),
     ...extraEnv,
   };
   // 서버마다 토큰 파일을 따로 둔다(같은 파일이면 나중에 뜬 서버가 덮어쓴다)
   const files = { direct: path.join(dir, 'local-token-direct'), front: path.join(dir, 'local-token-front') };
-  const direct = await startNodeDirect({ ...env, B_STUDIO_LOCAL_TOKEN_FILE: files.direct });
-  const front = await startFront(binary, ['--port', '0', '--hostname', '127.0.0.1', '--run-dir', path.join(dir, 'run'), '--', path.join(repoRoot, 'node_modules/.bin/tsx'), '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'], { ...env, B_STUDIO_LOCAL_TOKEN_FILE: files.front }, 120_000);
+  const direct = await startNodeDirect({ ...env, JANGSEUNG_LOCAL_TOKEN_FILE: files.direct });
+  const front = await startFront(binary, ['--port', '0', '--hostname', '127.0.0.1', '--run-dir', path.join(dir, 'run'), '--', path.join(repoRoot, 'node_modules/.bin/tsx'), '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'], { ...env, JANGSEUNG_LOCAL_TOKEN_FILE: files.front }, 120_000);
   const read = async (file: string) => (await readFile(file, 'utf8')).trim();
-  return { direct, front, dir, ...(extraEnv.B_STUDIO_AUTH ? {} : { tokens: { direct: await read(files.direct), front: await read(files.front) } }) };
+  return { direct, front, dir, ...(extraEnv.JANGSEUNG_AUTH ? {} : { tokens: { direct: await read(files.direct), front: await read(files.front) } }) };
 }
 
 async function stopPair(pair: Pair | undefined): Promise<void> {
@@ -70,7 +70,7 @@ const writeAccounts = async (pair: Pair, content: string | undefined) => {
 describe('인증 없음(개인 PC 모드)', () => {
   let pair: Pair | undefined;
   beforeAll(async () => {
-    pair = await startPair({ B_STUDIO_BACKENDS: 'codex, gemini ,,' });
+    pair = await startPair({ JANGSEUNG_BACKENDS: 'codex, gemini ,,' });
   }, 400_000);
   afterAll(() => stopPair(pair));
 
@@ -156,10 +156,10 @@ describe('인증 없음(개인 PC 모드)', () => {
   });
 });
 
-describe('B_STUDIO_BACKENDS가 틀린 설정', () => {
+describe('JANGSEUNG_BACKENDS가 틀린 설정', () => {
   let pair: Pair | undefined;
   beforeAll(async () => {
-    pair = await startPair({ B_STUDIO_BACKENDS: 'bogus' });
+    pair = await startPair({ JANGSEUNG_BACKENDS: 'bogus' });
   }, 400_000);
   afterAll(() => stopPair(pair));
 
@@ -171,7 +171,7 @@ describe('B_STUDIO_BACKENDS가 틀린 설정', () => {
 describe('데모 모드', () => {
   let pair: Pair | undefined;
   beforeAll(async () => {
-    pair = await startPair({ B_STUDIO_MODE: 'demo' });
+    pair = await startPair({ JANGSEUNG_MODE: 'demo' });
   }, 400_000);
   afterAll(() => stopPair(pair));
 
@@ -184,7 +184,7 @@ describe('token 설정', () => {
   const secret = 'S'.repeat(32);
   let pair: Pair | undefined;
   beforeAll(async () => {
-    pair = await startPair({ B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: secret, B_STUDIO_AUTH_TOKENS: `alice:${'a'.repeat(24)}` });
+    pair = await startPair({ JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: secret, JANGSEUNG_AUTH_TOKENS: `alice:${'a'.repeat(24)}` });
   }, 400_000);
   afterAll(() => stopPair(pair));
 
@@ -202,7 +202,7 @@ describe('proxy 설정', () => {
   const secret = 'P'.repeat(32);
   let pair: Pair | undefined;
   beforeAll(async () => {
-    pair = await startPair({ B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: secret });
+    pair = await startPair({ JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: secret });
   }, 400_000);
   afterAll(() => stopPair(pair));
 

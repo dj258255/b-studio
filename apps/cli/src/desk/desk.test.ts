@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StudioRequestError, type StartInput } from './client';
 import type { DeskLayout } from './config';
 import { createDraftStore, type DeskDraftStore } from './drafts';
-import { DeskApp, type DeskClient, type DeskIo, type DeskAppOptions, type DeskLayoutStore, type ShellPty, type SpawnShell, type SpriteCatalog } from './desk';
+import { DeskApp, shellEnvOf, type DeskClient, type DeskIo, type DeskAppOptions, type DeskLayoutStore, type ShellPty, type SpawnShell, type SpriteCatalog } from './desk';
 import { spaceScreen } from './cards';
 import { spaceRect } from './render';
 import { stringWidth, stripAnsi } from './screen';
@@ -1048,6 +1048,25 @@ describe('desk 작업대: 마우스, 배치 기억, 설정(#874)', () => {
   });
 });
 
+describe('셸 칸에 넘길 환경에서 내부 변수 걷기(이름 바꾸기 6단계)', () => {
+  it('새 이름(JANGSEUNG_*)과 옛 이름(B_STUDIO_*)을 모두 걷고, 다른 변수와 터미널 표식은 둔다', () => {
+    const out = shellEnvOf({
+      HOME: '/h',
+      PATH: '/usr/bin',
+      JANGSEUNG_AUTH_SECRET: 'new-secret',
+      JANGSEUNG_SECRET_X: 'new-x',
+      JANGSEUNG_MCP_TOKEN: 'new-token',
+      B_STUDIO_AUTH_SECRET: 'old-secret',
+      B_STUDIO_SECRET_X: 'old-x',
+      B_STUDIO_MCP_TOKEN: 'old-token',
+      B_STUDIO_GATEWAY_TOKEN: 'old-gateway',
+      JANGSEUNG_GATEWAY_TOKEN: 'new-gateway',
+      GATEWAY_TOKEN: 'keep',
+    });
+    expect(Object.keys(out).sort()).toEqual(['COLORTERM', 'GATEWAY_TOKEN', 'HOME', 'PATH', 'TERM']);
+  });
+});
+
 describe('desk 작업대: 그냥 셸 칸(#873)', () => {
   class FakeShell implements ShellPty {
     written: string[] = [];
@@ -1078,7 +1097,7 @@ describe('desk 작업대: 그냥 셸 칸(#873)', () => {
     }
   }
 
-  function withShell(env: Record<string, string | undefined> = { SHELL: '/bin/zsh', HOME: '/home/me', PATH: '/usr/bin', B_STUDIO_GATE_TOKEN: 'secret', B_STUDIO_LOCAL_TOKEN_FILE: '/x', B_STUDIO_EXPERIMENTAL: '1' }) {
+  function withShell(env: Record<string, string | undefined> = { SHELL: '/bin/zsh', HOME: '/home/me', PATH: '/usr/bin', JANGSEUNG_GATE_TOKEN: 'secret', JANGSEUNG_LOCAL_TOKEN_FILE: '/x', JANGSEUNG_EXPERIMENTAL: '1', B_STUDIO_GATE_TOKEN: 'legacy-secret', B_STUDIO_AUTH_TOKENS: 'a:b' }) {
     const shells: FakeShell[] = [];
     const spawns: Array<{ file: string; args: string[]; options: Parameters<SpawnShell>[2] }> = [];
     const spawnShell: SpawnShell = (file, args, options) => {
@@ -1104,6 +1123,7 @@ describe('desk 작업대: 그냥 셸 칸(#873)', () => {
     expect(options.env.COLORTERM).toBe('truecolor');
     expect(options.env.PATH).toBe('/usr/bin');
     // b-studio의 토큰·설정은 셸에 넘기지 않는다(관문 밖이다)
+    expect(Object.keys(options.env).filter((name) => name.startsWith('JANGSEUNG_') && name !== 'JANGSEUNG_AID' && name !== 'JANGSEUNG_USER_ZDOTDIR')).toEqual([]);
     expect(Object.keys(options.env).filter((name) => name.startsWith('B_STUDIO_'))).toEqual([]);
     expect(ctx.app.state.slots[0]).toMatch(/^shell:/);
     expect(ctx.io.all).toContain('셸 · 검증 밖');

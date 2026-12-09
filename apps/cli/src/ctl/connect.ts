@@ -5,6 +5,7 @@
 import { findStudio, StudioClient } from '../desk/client';
 import { loginRemote, normalizeOrigin, plainHttpWarning, RemoteLoginError } from '../desk/remote';
 import { EXIT } from './phase';
+import { readEnv } from '@jangseung/spec/env';
 
 export class CtlError extends Error {
   readonly code: number;
@@ -23,13 +24,13 @@ export interface ConnectOptions {
 }
 
 export async function connectStudio(env: Record<string, string | undefined>, options: ConnectOptions, fetchImpl: typeof fetch = fetch): Promise<StudioClient> {
-  const url = options.url ?? env.B_STUDIO_URL;
+  const url = options.url ?? readEnv(env, 'JANGSEUNG_URL');
   if (url) {
     const origin = normalizeOrigin(url);
-    if (!origin) throw new CtlError(`--url(B_STUDIO_URL)은 http://주소:포트 꼴이어야 합니다 (지금 값: ${url})`, EXIT.usage);
-    const user = options.user ?? env.B_STUDIO_USER;
-    const token = options.token ?? env.B_STUDIO_TOKEN;
-    if (!user || !token) throw new CtlError('인증을 켠 서버에는 이름과 접근 토큰이 필요합니다: B_STUDIO_USER·B_STUDIO_TOKEN 환경 변수(또는 --user·--token). 토큰은 `jangseung auth token <이름>`이 내줍니다', EXIT.usage);
+    if (!origin) throw new CtlError(`--url(JANGSEUNG_URL)은 http://주소:포트 꼴이어야 합니다 (지금 값: ${url})`, EXIT.usage);
+    const user = options.user ?? readEnv(env, 'JANGSEUNG_USER');
+    const token = options.token ?? readEnv(env, 'JANGSEUNG_TOKEN');
+    if (!user || !token) throw new CtlError('인증을 켠 서버에는 이름과 접근 토큰이 필요합니다: JANGSEUNG_USER·JANGSEUNG_TOKEN 환경 변수(또는 --user·--token). 토큰은 `jangseung auth token <이름>`이 내줍니다', EXIT.usage);
     // 로그인·쿠키 검사·리다이렉트 거절은 desk와 같은 코드다(desk/remote.ts)
     const warning = plainHttpWarning(origin);
     if (warning) console.error(warning);

@@ -219,6 +219,7 @@ import {
   type RememberedGit,
   type StoredSession,
 } from './session-store';
+import { readEnv } from '@jangseung/spec/env';
 
 type Listener = (event: StudioEvent) => void;
 
@@ -655,7 +656,7 @@ async function startSession({
   owner: string;
   workspace: WorkspaceKind;
   source: LoadedProject;
-  /** 세션을 만들 때의 서버 모드(B_STUDIO_MODE). 화면·레거시 호환용으로 남긴다 */
+  /** 세션을 만들 때의 서버 모드(JANGSEUNG_MODE). 화면·레거시 호환용으로 남긴다 */
   mode: SessionMode;
   /** 이 세션이 실제로 쓰는 백엔드. 실행 경로가 이 값을 본다 */
   backend: SessionMode;
@@ -1828,15 +1829,15 @@ function finishBoot(session: Session, generation: number, outcome: { ok: true } 
 }
 
 /**
- * 에이전트의 자가 확인 범위(B_STUDIO_SELF_CHECK=lean|full, 기본 lean — ADR-064).
+ * 에이전트의 자가 확인 범위(JANGSEUNG_SELF_CHECK=lean|full, 기본 lean — ADR-064).
  * lean은 게이트가 하는 전체 빌드·테스트와 끝난 변경의 재시작·HTTP 확인을 되풀이하지 말라고 안내하고, 성공한 명령 출력을 짧게 돌려준다.
  * E7에서 성공은 9/9로 같고 성공 1건당 토큰은 41% 적었다. full은 이전 동작이다
  */
 export function selfCheckMode(env: Record<string, string | undefined> = process.env): SelfCheckMode {
-  const raw = env.B_STUDIO_SELF_CHECK?.trim();
+  const raw = readEnv(env, 'JANGSEUNG_SELF_CHECK')?.trim();
   if (!raw || raw === 'lean') return 'lean';
   if (raw === 'full') return 'full';
-  throw new StudioError(500, `B_STUDIO_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: ${raw})`);
+  throw new StudioError(500, `JANGSEUNG_SELF_CHECK는 full 또는 lean이어야 합니다 (지금 값: ${raw})`);
 }
 
 /**
@@ -2625,7 +2626,7 @@ export { localFolderAllowed };
 
 function assertLocalFolderAllowed(): void {
   if (!localFolderAllowed()) {
-    throw new StudioError(403, '내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(B_STUDIO_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요');
+    throw new StudioError(403, '내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(JANGSEUNG_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요');
   }
 }
 
@@ -2989,7 +2990,7 @@ export function pullRequestTargetCheck(target: PullRequestTarget, targetError?: 
 /**
  * 미리보기가 연결할 이슈들의 열림·닫힘을 확인한다. GitHub·Gitea는 목록 조회 한 번으로 끝내고(저장소 탭이
  * 쓰는 토큰 캐시(cachedRepositoryToken, ADR-107)를 재사용 — 버그 리포트: fetchIssue가 토큰을 안 받아
- * B_STUDIO_GITHUB_TOKEN이 없으면 매번 실패했다), 그 목록에 없는 번호(여러 페이지에 걸치는 경우)나
+ * JANGSEUNG_GITHUB_TOKEN이 없으면 매번 실패했다), 그 목록에 없는 번호(여러 페이지에 걸치는 경우)나
  * GitLab은 이슈별로 따로 확인한다(그래도 병렬로, 순서대로 하나씩 묻지 않는다).
  */
 async function lookupIssues(remote: RemoteLocation, issues: readonly number[], token: string | undefined): Promise<Array<{ issue: number; lookup: IssueLookupResult }>> {
@@ -3275,13 +3276,13 @@ function reviewAsk(session: Session, reviewerModelId?: string): ModelAsk | undef
 export type ReviewerChoice = { via: 'registry'; model: string } | { via: 'claude-code'; model?: string } | { via: 'api-route' };
 
 /**
- * AI 리뷰를 어느 모델로 부를지(#1452). 리뷰마다 고른 리뷰어(레지스트리 id) → studio.yaml의 `models.review` → `B_STUDIO_REVIEW_MODEL`
+ * AI 리뷰를 어느 모델로 부를지(#1452). 리뷰마다 고른 리뷰어(레지스트리 id) → studio.yaml의 `models.review` → `JANGSEUNG_REVIEW_MODEL`
  * → 세션의 평소 경로 순서다. 설정 값의 뜻은 계획 모델(ADR-075)과 같다 — claude-code는 Claude Code에 넘기는 모델 이름, api는 레지스트리 id.
  * 한 번만 묻는 호출 경로가 claude-code·api에만 있어(계획 호출과 같은 제약) 그 밖의 백엔드는 설정이 있어도 undefined다(지금과 같음)
  */
 export function reviewerChoice(project: LoadedProject, backend: SessionMode, reviewerModelId?: string, env: Record<string, string | undefined> = process.env): ReviewerChoice | undefined {
   if (reviewerModelId) return { via: 'registry', model: reviewerModelId };
-  const configured = project.spec.models?.review?.trim() || env.B_STUDIO_REVIEW_MODEL?.trim() || undefined;
+  const configured = project.spec.models?.review?.trim() || readEnv(env, 'JANGSEUNG_REVIEW_MODEL')?.trim() || undefined;
   if (backend === 'claude-code') return configured ? { via: 'claude-code', model: configured } : { via: 'claude-code' };
   if (backend === 'api') return configured ? { via: 'registry', model: configured } : { via: 'api-route' };
   return undefined;
@@ -3813,8 +3814,8 @@ async function repositoryPullRequestToken(remote: RemoteLocation): Promise<strin
 
 /** 사내 저장소가 커밋 작성자를 검사하면 체크포인트 작성자를 실제 계정으로 바꿔야 한다 */
 function gitAuthor(): GitAuthor | undefined {
-  const name = process.env.B_STUDIO_GIT_AUTHOR_NAME?.trim();
-  const email = process.env.B_STUDIO_GIT_AUTHOR_EMAIL?.trim();
+  const name = readEnv(process.env, 'JANGSEUNG_GIT_AUTHOR_NAME')?.trim();
+  const email = readEnv(process.env, 'JANGSEUNG_GIT_AUTHOR_EMAIL')?.trim();
   return name && email ? { name, email } : undefined;
 }
 
@@ -5733,17 +5734,17 @@ interface PreviewConfig {
 }
 
 /**
- * B_STUDIO_PREVIEW_DOMAIN을 정하면 원격 미리보기 게이트웨이를 켠다.
- * 기본 바인드 주소는 루프백이라, 다른 PC에 공개하려면 운영자가 B_STUDIO_PREVIEW_BIND를 명시해야 한다
+ * JANGSEUNG_PREVIEW_DOMAIN을 정하면 원격 미리보기 게이트웨이를 켠다.
+ * 기본 바인드 주소는 루프백이라, 다른 PC에 공개하려면 운영자가 JANGSEUNG_PREVIEW_BIND를 명시해야 한다
  */
 function previewConfig(): PreviewConfig | undefined {
-  const domain = process.env.B_STUDIO_PREVIEW_DOMAIN?.trim().toLowerCase();
+  const domain = readEnv(process.env, 'JANGSEUNG_PREVIEW_DOMAIN')?.trim().toLowerCase();
   if (!domain) return undefined;
-  const port = Number(process.env.B_STUDIO_PREVIEW_PORT ?? 4100);
+  const port = Number(readEnv(process.env, 'JANGSEUNG_PREVIEW_PORT') ?? 4100);
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain) || !Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new StudioError(500, `B_STUDIO_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, B_STUDIO_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: ${domain}, ${process.env.B_STUDIO_PREVIEW_PORT ?? 4100})`);
+    throw new StudioError(500, `JANGSEUNG_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, JANGSEUNG_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: ${domain}, ${readEnv(process.env, 'JANGSEUNG_PREVIEW_PORT') ?? 4100})`);
   }
-  return { domain, port, bind: process.env.B_STUDIO_PREVIEW_BIND?.trim() || '127.0.0.1' };
+  return { domain, port, bind: readEnv(process.env, 'JANGSEUNG_PREVIEW_BIND')?.trim() || '127.0.0.1' };
 }
 
 /** HMR로 모듈이 다시 불러와져도 같은 포트를 두 번 열지 않도록 전역에 둔다 */
@@ -6253,7 +6254,7 @@ interface TerminalRunState {
   lastActivityMs: number;
   /** 이 실행에서 정체 경고를 이미 한 번 보냈는가. 움직임이 다시 생기면 거짓으로 돌려 다음 정체에 다시 알린다 */
   stallNotified: boolean;
-  /** 이 실행에 보낼 수 있는 정체 재촉의 상한(B_STUDIO_TERMINAL_STALL_NUDGE_MAX). 0이면 꺼짐(기본). 실행을 열 때 읽어 이 실행에만 적용한다 */
+  /** 이 실행에 보낼 수 있는 정체 재촉의 상한(JANGSEUNG_TERMINAL_STALL_NUDGE_MAX). 0이면 꺼짐(기본). 실행을 열 때 읽어 이 실행에만 적용한다 */
   stallNudgeMax: number;
   /** 이 실행에 이미 보낸 정체 재촉 수. 움직임이 다시 생겨도 되돌리지 않는다(상한은 실행마다 센다) */
   stallNudgesSent: number;
@@ -6475,28 +6476,28 @@ export function openTerminalRunId(id: string): string | undefined {
 }
 
 /**
- * B_STUDIO_TERMINAL_STALL_SECONDS(#B5). 터미널 실행에 이만큼(초) 움직임이 없으면 한 번 알린다. 비었으면 120초,
+ * JANGSEUNG_TERMINAL_STALL_SECONDS(#B5). 터미널 실행에 이만큼(초) 움직임이 없으면 한 번 알린다. 비었으면 120초,
  * 양의 정수가 아니면 던진다(오타가 조용히 다른 시간이 되지 않게, parseTokenLimit과 같은 태도)
  */
 function terminalStallMs(): number {
-  const value = process.env.B_STUDIO_TERMINAL_STALL_SECONDS?.trim();
+  const value = readEnv(process.env, 'JANGSEUNG_TERMINAL_STALL_SECONDS')?.trim();
   if (!value) return TERMINAL_STALL_DEFAULT_SECONDS * 1000;
-  if (!/^\d+$/.test(value) || Number(value) <= 0) throw new StudioError(500, `B_STUDIO_TERMINAL_STALL_SECONDS는 양의 정수여야 합니다 (지금 값: ${value})`);
+  if (!/^\d+$/.test(value) || Number(value) <= 0) throw new StudioError(500, `JANGSEUNG_TERMINAL_STALL_SECONDS는 양의 정수여야 합니다 (지금 값: ${value})`);
   return Number(value) * 1000;
 }
 
 /**
- * B_STUDIO_TERMINAL_STALL_NUDGE=1(기본 꺼짐)과 B_STUDIO_TERMINAL_STALL_NUDGE_MAX(기본 1). 켜면 정체가 이어질 때 CLI 입력창에 재촉 글을
+ * JANGSEUNG_TERMINAL_STALL_NUDGE=1(기본 꺼짐)과 JANGSEUNG_TERMINAL_STALL_NUDGE_MAX(기본 1). 켜면 정체가 이어질 때 CLI 입력창에 재촉 글을
  * 한 실행에 이 수만큼만 보낸다. 돌려주는 값이 0이면 꺼진 것이다. 모르는 값은 던진다(오타가 조용히 켜지거나 꺼지지 않게)
  */
 function terminalStallNudgeMax(): number {
-  const on = process.env.B_STUDIO_TERMINAL_STALL_NUDGE?.trim();
+  const on = readEnv(process.env, 'JANGSEUNG_TERMINAL_STALL_NUDGE')?.trim();
   if (!on || on === '0') return 0;
-  if (on !== '1') throw new StudioError(500, `B_STUDIO_TERMINAL_STALL_NUDGE는 1(켬) 또는 0(끔)이어야 합니다 (지금 값: ${on})`);
-  const max = process.env.B_STUDIO_TERMINAL_STALL_NUDGE_MAX?.trim();
+  if (on !== '1') throw new StudioError(500, `JANGSEUNG_TERMINAL_STALL_NUDGE는 1(켬) 또는 0(끔)이어야 합니다 (지금 값: ${on})`);
+  const max = readEnv(process.env, 'JANGSEUNG_TERMINAL_STALL_NUDGE_MAX')?.trim();
   if (!max) return TERMINAL_STALL_NUDGE_DEFAULT_MAX;
   if (!/^\d+$/.test(max) || Number(max) <= 0 || Number(max) > TERMINAL_STALL_NUDGE_LIMIT) {
-    throw new StudioError(500, `B_STUDIO_TERMINAL_STALL_NUDGE_MAX는 1 이상 ${TERMINAL_STALL_NUDGE_LIMIT} 이하의 정수여야 합니다 (지금 값: ${max})`);
+    throw new StudioError(500, `JANGSEUNG_TERMINAL_STALL_NUDGE_MAX는 1 이상 ${TERMINAL_STALL_NUDGE_LIMIT} 이하의 정수여야 합니다 (지금 값: ${max})`);
   }
   return Number(max);
 }
@@ -9118,17 +9119,17 @@ function requireSession(id: string): Session {
  * capabilities가 같은 값을 읽어 "지금 쓸 수 있는 방식"을 알린다 — 두 곳이 갈라지지 않게 한 곳에서 읽는다
  */
 export function sessionMode(env: Record<string, string | undefined> = process.env): SessionMode {
-  const value = env.B_STUDIO_MODE?.trim();
+  const value = readEnv(env, 'JANGSEUNG_MODE')?.trim();
   if (!value || value === 'api') return 'api';
   if (value === 'claude-code' || value === 'codex' || value === 'commandcode' || value === 'opencode' || value === 'gemini' || value === 'demo') return value;
-  throw new StudioError(500, `B_STUDIO_MODE는 api, claude-code, codex, commandcode, opencode, gemini, demo 중 하나여야 합니다 (지금 값: ${value})`);
+  throw new StudioError(500, `JANGSEUNG_MODE는 api, claude-code, codex, commandcode, opencode, gemini, demo 중 하나여야 합니다 (지금 값: ${value})`);
 }
 
-/** 세션 백엔드로 고를 수 있는 값(demo 제외). 서버 모드는 기본값이고 B_STUDIO_BACKENDS가 허용 목록을 넓힌다 */
+/** 세션 백엔드로 고를 수 있는 값(demo 제외). 서버 모드는 기본값이고 JANGSEUNG_BACKENDS가 허용 목록을 넓힌다 */
 export const SESSION_BACKENDS = ['api', 'claude-code', 'codex', 'commandcode', 'opencode', 'gemini'] as const;
 
 /**
- * 이 서버에서 쓸 수 있는 백엔드. 서버 모드는 언제나 포함하고(계획 기본·통합 세션) B_STUDIO_BACKENDS가 더한다.
+ * 이 서버에서 쓸 수 있는 백엔드. 서버 모드는 언제나 포함하고(계획 기본·통합 세션) JANGSEUNG_BACKENDS가 더한다.
  * 비우면 서버 모드 하나뿐이라 지금과 한 글자도 다르지 않다. demo면 고를 수 없다(데모는 섞지 않는다).
  */
 /**
@@ -9144,7 +9145,7 @@ export function assertResumableBackend(
   if (!allowedBackends(serverMode, env).has(backend)) {
     throw new StudioError(
       409,
-      `이 세션은 ${backend} 백엔드로 만들었는데, 지금 스튜디오는 이 백엔드를 허용하지 않습니다. B_STUDIO_MODE=${backend}로 실행하거나 B_STUDIO_BACKENDS에 ${backend}를 넣은 뒤 이어서 작업하세요`,
+      `이 세션은 ${backend} 백엔드로 만들었는데, 지금 스튜디오는 이 백엔드를 허용하지 않습니다. JANGSEUNG_MODE=${backend}로 실행하거나 JANGSEUNG_BACKENDS에 ${backend}를 넣은 뒤 이어서 작업하세요`,
     );
   }
   return backend;
@@ -9153,11 +9154,11 @@ export function assertResumableBackend(
 export function allowedBackends(serverMode: SessionMode = sessionMode(), env: Record<string, string | undefined> = process.env): Set<SessionMode> {
   if (serverMode === 'demo') return new Set<SessionMode>(['demo']);
   const allowed = new Set<SessionMode>([serverMode]);
-  for (const raw of (env.B_STUDIO_BACKENDS ?? '').split(',')) {
+  for (const raw of (readEnv(env, 'JANGSEUNG_BACKENDS') ?? '').split(',')) {
     const value = raw.trim();
     if (!value) continue;
     if (!(SESSION_BACKENDS as readonly string[]).includes(value)) {
-      throw new StudioError(500, `B_STUDIO_BACKENDS에 알 수 없는 백엔드가 있습니다: ${value} (api, claude-code, codex, commandcode, opencode, gemini)`);
+      throw new StudioError(500, `JANGSEUNG_BACKENDS에 알 수 없는 백엔드가 있습니다: ${value} (api, claude-code, codex, commandcode, opencode, gemini)`);
     }
     allowed.add(value as SessionMode);
   }
@@ -9241,14 +9242,14 @@ export async function assertBackendReady(backend: SessionMode, cwd: string, pref
 /** 운영자가 정한 세션 토큰 한도. 잘못 적은 값이 "한도 없음"으로 넘어가지 않도록 샌드박스를 만들기 전에 거부한다 */
 function sessionTokenLimit(): number | undefined {
   try {
-    return parseTokenLimit(process.env.B_STUDIO_SESSION_TOKEN_LIMIT);
+    return parseTokenLimit(readEnv(process.env, 'JANGSEUNG_SESSION_TOKEN_LIMIT'));
   } catch (error) {
     throw new StudioError(500, describe(error));
   }
 }
 
 function sessionsRoot(): string {
-  return path.resolve(process.env.B_STUDIO_SESSIONS_DIR ?? path.join(homedir(), '.cache/b-studio/sessions'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_SESSIONS_DIR') ?? path.join(homedir(), '.cache/b-studio/sessions'));
 }
 
 /**

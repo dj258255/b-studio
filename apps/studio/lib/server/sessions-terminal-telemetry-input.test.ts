@@ -98,7 +98,7 @@ vi.mock('./session-terminal', () => ({
 
 import { createSession, getSnapshot, sessionTerminalTarget, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR, experimental: process.env.JANGSEUNG_EXPERIMENTAL, usage: process.env.JANGSEUNG_USAGE_DIR };
 
 const STUDIO_YAML = `version: 1
 name: termtelin
@@ -131,18 +131,18 @@ beforeEach(async () => {
   fake.hold = undefined;
   fake.interrupts = [];
   await serveContract();
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_EXPERIMENTAL = '1';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_EXPERIMENTAL = '1';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
@@ -173,11 +173,11 @@ afterEach(async () => {
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_AUTH', saved.auth],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_EXPERIMENTAL', saved.experimental],
-    ['B_STUDIO_USAGE_DIR', saved.usage],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_AUTH', saved.auth],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_EXPERIMENTAL', saved.experimental],
+    ['JANGSEUNG_USAGE_DIR', saved.usage],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -233,8 +233,8 @@ const rec = (id: string | undefined, { at = Date.now(), input = 10 }: { at?: num
 
 afterEach(() => {
   vi.useRealTimers();
-  delete process.env.B_STUDIO_USER_TOKEN_LIMIT;
-  delete process.env.B_STUDIO_TERMINAL_STALL_SECONDS;
+  delete process.env.JANGSEUNG_USER_TOKEN_LIMIT;
+  delete process.env.JANGSEUNG_TERMINAL_STALL_SECONDS;
 });
 
 /** 속성 하나를 뺀 모델 요청 */
@@ -333,7 +333,7 @@ describe('N6a: 모양이 틀린 api_request도 모델 호출 하나로 센다', 
   }, 30_000);
 
   it('토큰을 읽지 못한 요청이 있으면 토큰 한도가 있는 세션은 쓰기를 막는다(확인할 수 없음)', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '100000';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '100000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry(otlp([recWithout('r1', 'cache_creation_tokens')]));
@@ -350,7 +350,7 @@ describe('N6a: 모양이 틀린 api_request도 모델 호출 하나로 센다', 
   }, 30_000);
 
   it('읽지 못한 요청의 표시는 그 실행에서만 선다(다음 실행에 남지 않는다)', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '100000';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '100000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry(otlp([recWithout('r1', 'cache_creation_tokens')]));
@@ -361,7 +361,7 @@ describe('N6a: 모양이 틀린 api_request도 모델 호출 하나로 센다', 
   }, 30_000);
 
   it('본문의 모양이 깨져 모델 호출이 있었는지 알 수 없으면 토큰 한도가 있는 세션은 쓰기를 막는다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '100000';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '100000';
     const session = await open();
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry({ resourceLogs: [{ scopeLogs: [{ logRecords: 'x' }] }] });
@@ -428,7 +428,7 @@ describe('N4: 턴 상한 전이', () => {
   }, 30_000);
 
   it('토큰 한도로 멈춘 실행(budget)은 턴을 더 세도 사유가 턴 상한으로 바뀌지 않는다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '20';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '20';
     const session = await open({ maxTurns: 2 });
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
     await session.gateway.telemetry(otlp([rec('r1', { input: 30 })]));

@@ -74,7 +74,7 @@ vi.mock('./session-terminal', async () => (await import('./test-support/session-
 import { createSession, getSnapshot, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
 let root: string;
-const saved = { mode: process.env.B_STUDIO_MODE, backend: process.env.B_STUDIO_BACKENDS, sessions: process.env.B_STUDIO_SESSIONS_DIR, usage: process.env.B_STUDIO_USAGE_DIR, limit: process.env.B_STUDIO_USER_TOKEN_LIMIT };
+const saved = { mode: process.env.JANGSEUNG_MODE, backend: process.env.JANGSEUNG_BACKENDS, sessions: process.env.JANGSEUNG_SESSIONS_DIR, usage: process.env.JANGSEUNG_USAGE_DIR, limit: process.env.JANGSEUNG_USER_TOKEN_LIMIT };
 const opened: Array<() => void> = [];
 const ids: string[] = [];
 
@@ -105,12 +105,12 @@ review:
   fake.root = path.join(root, 'project');
   fake.destroyCalls = 0;
   fake.destroyGate = undefined;
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_BACKENDS = 'claude-code';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
-  process.env.B_STUDIO_USER_TOKEN_LIMIT = '1000';
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_BACKENDS = 'claude-code';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
+  process.env.JANGSEUNG_USER_TOKEN_LIMIT = '1000';
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'busy', GIT_AUTHOR_EMAIL: 'busy@example.com', GIT_COMMITTER_NAME: 'busy', GIT_COMMITTER_EMAIL: 'busy@example.com' });
 });
 
@@ -120,7 +120,7 @@ afterEach(async () => {
 });
 
 afterAll(() => {
-  for (const [key, value] of [['B_STUDIO_MODE', saved.mode], ['B_STUDIO_BACKENDS', saved.backend], ['B_STUDIO_SESSIONS_DIR', saved.sessions], ['B_STUDIO_USAGE_DIR', saved.usage], ['B_STUDIO_USER_TOKEN_LIMIT', saved.limit]] as const) {
+  for (const [key, value] of [['JANGSEUNG_MODE', saved.mode], ['JANGSEUNG_BACKENDS', saved.backend], ['JANGSEUNG_SESSIONS_DIR', saved.sessions], ['JANGSEUNG_USAGE_DIR', saved.usage], ['JANGSEUNG_USER_TOKEN_LIMIT', saved.limit]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

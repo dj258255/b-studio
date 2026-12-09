@@ -16,6 +16,7 @@ import type { DeskAccount, DeskAccountLimits, DeskItem, DeskAccountStatus, DeskD
 import { isSessionCookiePair } from './remote';
 import type { RecordsReport, RecordsStats } from './records';
 import type { DetailExportPreview, DetailExportResult, DetailSnapshot } from './session-detail';
+import { readEnv } from '@jangseung/spec/env';
 
 const LOCAL_TOKEN_COOKIE = 'b_studio_local';
 /** 터미널 입력 한 번의 크기. 스튜디오의 상한(256KiB)보다 작게 나눠 보낸다 */
@@ -43,7 +44,7 @@ function launchDir(env: Record<string, string | undefined>): string {
   return path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'launch');
 }
 
-/** 띄워 둔 스튜디오를 찾는다: 포트는 인자 → launch의 PID 파일 → 3000, 토큰은 스튜디오와 같은 자리(B_STUDIO_LOCAL_TOKEN_FILE) */
+/** 띄워 둔 스튜디오를 찾는다: 포트는 인자 → launch의 PID 파일 → 3000, 토큰은 스튜디오와 같은 자리(JANGSEUNG_LOCAL_TOKEN_FILE) */
 export async function findStudio(env: Record<string, string | undefined>, options: { port?: number }): Promise<StudioConnection | { error: string }> {
   let port = options.port;
   if (port === undefined) {
@@ -55,7 +56,7 @@ export async function findStudio(env: Record<string, string | undefined>, option
       // 깨진 PID 파일이면 기본 포트
     }
   }
-  const tokenFile = env.B_STUDIO_LOCAL_TOKEN_FILE?.trim() || path.join(launchDir(env), 'local-token');
+  const tokenFile = readEnv(env, 'JANGSEUNG_LOCAL_TOKEN_FILE')?.trim() || path.join(launchDir(env), 'local-token');
   const token = (await readFile(tokenFile, 'utf8').catch(() => ''))?.trim();
   if (!token) return { error: '스튜디오의 로컬 토큰이 없습니다. 먼저 `jangseung launch`로 스튜디오를 띄우세요' };
   return { origin: `http://127.0.0.1:${port ?? 3000}`, token };

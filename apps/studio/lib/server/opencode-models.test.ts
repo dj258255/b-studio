@@ -18,12 +18,12 @@ const MODELS: OpenCodeModel[] = [
 ];
 
 describe('freeOnlyEnabled', () => {
-  it('B_STUDIO_OPENCODE_FREE_ONLY는 1 또는 true일 때만 켠다', () => {
+  it('JANGSEUNG_OPENCODE_FREE_ONLY는 1 또는 true일 때만 켠다', () => {
     expect(freeOnlyEnabled({})).toBe(false);
-    expect(freeOnlyEnabled({ B_STUDIO_OPENCODE_FREE_ONLY: '' })).toBe(false);
-    expect(freeOnlyEnabled({ B_STUDIO_OPENCODE_FREE_ONLY: '1' })).toBe(true);
-    expect(freeOnlyEnabled({ B_STUDIO_OPENCODE_FREE_ONLY: 'TRue' })).toBe(true);
-    expect(freeOnlyEnabled({ B_STUDIO_OPENCODE_FREE_ONLY: '0' })).toBe(false);
+    expect(freeOnlyEnabled({ JANGSEUNG_OPENCODE_FREE_ONLY: '' })).toBe(false);
+    expect(freeOnlyEnabled({ JANGSEUNG_OPENCODE_FREE_ONLY: '1' })).toBe(true);
+    expect(freeOnlyEnabled({ JANGSEUNG_OPENCODE_FREE_ONLY: 'TRue' })).toBe(true);
+    expect(freeOnlyEnabled({ JANGSEUNG_OPENCODE_FREE_ONLY: '0' })).toBe(false);
   });
 
 });

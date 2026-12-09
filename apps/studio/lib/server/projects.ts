@@ -7,6 +7,7 @@ import { readRegistry } from './project-registry';
 // sessions.ts가 findProject를 이 파일에서 가져오므로, 순환을 피해 localFolderAllowed·토큰 찾기는 sessions.ts가 아니라
 // repo-token.ts에서 바로 가져온다(ADR-107)
 import { cachedRepositoryToken, localFolderAllowed } from './repo-token';
+import { readEnv } from '@jangseung/spec/env';
 
 const PROJECT_ID = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -14,7 +15,7 @@ const PROJECT_ID = /^[a-z0-9][a-z0-9-]*$/;
  * 스튜디오가 여는 프로젝트들이 있는 폴더. 요청에서 임의의 경로를 받지 않고 이 폴더의 하위 폴더만 연다
  */
 export function projectsRoot(): string {
-  return path.resolve(process.env.B_STUDIO_PROJECTS_DIR ?? path.join(process.cwd(), '../../examples'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_PROJECTS_DIR') ?? path.join(process.cwd(), '../../examples'));
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {

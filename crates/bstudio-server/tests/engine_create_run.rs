@@ -66,13 +66,13 @@ impl World {
     fn env(&self, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut pairs = vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
         ];
         for (key, value) in extra {
             pairs.retain(|(existing, _)| existing != key);
@@ -91,8 +91,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.root.join("bin").display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 
@@ -408,7 +408,7 @@ async fn 이_엔진이_읽지_않는_값이_필요한_프로젝트와_설정은_
         assert_eq!(world.tree(), before, "{project}: 디스크가 바뀌었다");
     }
     // 미리보기 관문을 켜는 설정, 틀린 토큰 한도(이 엔진이 읽지 않는 2^53 초과)
-    for (name, extra) in [("미리보기", ("B_STUDIO_PREVIEW_DOMAIN", "preview.example.com")), ("토큰 한도가 2^53보다 큼", ("B_STUDIO_SESSION_TOKEN_LIMIT", "99999999999999999999"))] {
+    for (name, extra) in [("미리보기", ("JANGSEUNG_PREVIEW_DOMAIN", "preview.example.com")), ("토큰 한도가 2^53보다 큼", ("JANGSEUNG_SESSION_TOKEN_LIMIT", "99999999999999999999"))] {
         let engine = start(&world, &[extra]).await;
         let r = create(&engine, r#"{"projectId":"demo"}"#).await;
         assert_eq!(r.status(), 501, "{name}: {}", String::from_utf8_lossy(&r.body));
@@ -419,7 +419,7 @@ async fn 이_엔진이_읽지_않는_값이_필요한_프로젝트와_설정은_
     std::fs::create_dir_all(&state).unwrap();
     std::fs::write(state.join("services.json"), r#"{"selected":["app"],"known":[]}"#).unwrap();
     let before = world.tree();
-    let engine = start(&world, &[("B_STUDIO_PROJECTS_STATE_DIR", world.root.join("state").to_str().unwrap())]).await;
+    let engine = start(&world, &[("JANGSEUNG_PROJECTS_STATE_DIR", world.root.join("state").to_str().unwrap())]).await;
     let r = create(&engine, r#"{"projectId":"demo"}"#).await;
     assert_eq!(r.status(), 501, "{}", String::from_utf8_lossy(&r.body));
     assert_eq!(world.tree(), before, "서비스 선택: 디스크가 바뀌었다");
@@ -506,10 +506,10 @@ async fn compose_설정을_못_읽으면_500이고_샌드박스_작업_폴더와
 async fn 틀린_샌드박스_제공자_설정은_복사본을_만든_뒤_500이고_되돌린다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start(&world, &[("B_STUDIO_SANDBOX_PROVIDER", "k8s")]).await;
+    let engine = start(&world, &[("JANGSEUNG_SANDBOX_PROVIDER", "k8s")]).await;
     let r = create(&engine, r#"{"projectId":"demo"}"#).await;
     assert_eq!(r.status(), 500, "{}", String::from_utf8_lossy(&r.body));
-    assert!(error_of(&r).contains("B_STUDIO_SANDBOX_PROVIDER는 docker여야 합니다"), "{}", error_of(&r));
+    assert!(error_of(&r).contains("JANGSEUNG_SANDBOX_PROVIDER는 docker여야 합니다"), "{}", error_of(&r));
     assert_nothing_left(&world, &engine, "제공자 설정").await;
     assert_eq!(world.docker_calls(), "");
 }
@@ -676,7 +676,7 @@ async fn 세션_터미널을_열_수_없는_서버는_터미널_컨테이너를_
     let _serial = SERIAL.lock().await;
     let world = World::new();
     // 컨테이너 방식은 실험 기능이 꺼져 있으면 터미널을 열 수 없다
-    let engine = start(&world, &[("B_STUDIO_TERMINAL", "container")]).await;
+    let engine = start(&world, &[("JANGSEUNG_TERMINAL", "container")]).await;
     let snapshot = json(&create(&engine, r#"{"projectId":"demo"}"#).await);
     assert_eq!(snapshot["terminal"], false);
     let created_calls = world.docker_calls().lines().count();

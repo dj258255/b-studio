@@ -78,7 +78,7 @@ import { sessionFile, stateDirOf } from './session-store';
 import { StudioError } from './errors';
 
 let root: string;
-const saved = { mode: process.env.B_STUDIO_MODE, backend: process.env.B_STUDIO_BACKENDS, sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, backend: process.env.JANGSEUNG_BACKENDS, sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'b-studio-label-session-'));
@@ -93,18 +93,18 @@ services:
   );
   await writeFile(path.join(root, 'project', 'compose.yaml'), 'services:\n  api: { build: ./api }\n');
   fake.root = path.join(root, 'project');
-  process.env.B_STUDIO_MODE = 'claude-code';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  delete process.env.B_STUDIO_BACKENDS;
+  process.env.JANGSEUNG_MODE = 'claude-code';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  delete process.env.JANGSEUNG_BACKENDS;
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'label', GIT_AUTHOR_EMAIL: 'label@example.com', GIT_COMMITTER_NAME: 'label', GIT_COMMITTER_EMAIL: 'label@example.com' });
 });
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_BACKENDS', saved.backend],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_BACKENDS', saved.backend],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;

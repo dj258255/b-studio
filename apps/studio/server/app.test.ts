@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 async function serve(routes: RouteEntry[], options: Partial<StudioHandlerOptions> = {}): Promise<string> {
-  server = createServer(createStudioHandler({ routes, env: { B_STUDIO_AUTH: 'none' }, ...options }));
+  server = createServer(createStudioHandler({ routes, env: { JANGSEUNG_AUTH: 'none' }, ...options }));
   await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
@@ -156,7 +156,7 @@ describe('스튜디오 핸들러: 인증', () => {
   it('token 모드에서 로그인하지 않은 API 요청은 401', async () => {
     const GET = vi.fn(() => new Response('ok'));
     const origin = await serve([route('/api/x', { GET })], {
-      env: { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_TOKENS: 'kim:0123456789abcdef0123456789abcdef', B_STUDIO_AUTH_SECRET: '0123456789abcdef0123456789abcdef' },
+      env: { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_TOKENS: 'kim:0123456789abcdef0123456789abcdef', JANGSEUNG_AUTH_SECRET: '0123456789abcdef0123456789abcdef' },
     });
     const response = await fetch(`${origin}/api/x`);
     expect(response.status).toBe(401);

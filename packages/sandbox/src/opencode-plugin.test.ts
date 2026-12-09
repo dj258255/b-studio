@@ -16,22 +16,22 @@ import { OPENCODE_PLUGIN, OPENCODE_PLUGIN_NAME } from './opencode-plugin';
 const TOKEN = 'test-token-0123456789';
 const dirs: string[] = [];
 const servers: Server[] = [];
-const envBefore = { gateway: process.env.B_STUDIO_GATEWAY_DIR, timeout: process.env.B_STUDIO_MOD_TIMEOUT_MS, baseline: process.env.B_STUDIO_ENV_BASELINE };
+const envBefore = { gateway: process.env.JANGSEUNG_GATEWAY_DIR, timeout: process.env.JANGSEUNG_MOD_TIMEOUT_MS, baseline: process.env.JANGSEUNG_ENV_BASELINE };
 const injected: string[] = [];
 
 beforeEach(() => {
-  delete process.env.B_STUDIO_MOD_TIMEOUT_MS;
+  delete process.env.JANGSEUNG_MOD_TIMEOUT_MS;
   // 감싸개가 띄우기 전에 남기는 환경 이름 목록(시험의 환경 그대로를 기준으로 삼는다)
-  process.env.B_STUDIO_ENV_BASELINE = Object.keys(process.env).join(' ');
+  process.env.JANGSEUNG_ENV_BASELINE = Object.keys(process.env).join(' ');
 });
 afterEach(async () => {
   for (const server of servers.splice(0)) if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
   for (const name of injected.splice(0)) delete process.env[name];
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   for (const [key, value] of [
-    ['B_STUDIO_GATEWAY_DIR', envBefore.gateway],
-    ['B_STUDIO_MOD_TIMEOUT_MS', envBefore.timeout],
-    ['B_STUDIO_ENV_BASELINE', envBefore.baseline],
+    ['JANGSEUNG_GATEWAY_DIR', envBefore.gateway],
+    ['JANGSEUNG_MOD_TIMEOUT_MS', envBefore.timeout],
+    ['JANGSEUNG_ENV_BASELINE', envBefore.baseline],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -74,7 +74,7 @@ async function gatewayDir(address: { url: string; token?: string } | undefined):
   dirs.push(dir);
   await writeFile(path.join(dir, OPENCODE_PLUGIN_NAME), OPENCODE_PLUGIN);
   if (address) await writeFile(path.join(dir, 'b-studio-gateway.json'), `${JSON.stringify({ url: address.url, token: address.token ?? TOKEN })}\n`);
-  process.env.B_STUDIO_GATEWAY_DIR = dir;
+  process.env.JANGSEUNG_GATEWAY_DIR = dir;
   return dir;
 }
 
@@ -297,10 +297,27 @@ describe('쓰기 직전(tool.execute.before): 모든 실패는 던져서 막는�
     const server = await gateway({ 'pre-tool': { body: {} } });
     const plugin = await load(await gatewayDir(server));
     await plugin.configure();
-    delete process.env.B_STUDIO_GATEWAY_DIR;
+    delete process.env.JANGSEUNG_GATEWAY_DIR;
     await expect(plugin.hooks['tool.execute.before']!(...before('edit', { filePath: 'a' }))).rejects.toThrow();
-    process.env.B_STUDIO_GATEWAY_DIR = 'relative/dir';
+    process.env.JANGSEUNG_GATEWAY_DIR = 'relative/dir';
     await expect(plugin.hooks['tool.execute.before']!(...before('edit', { filePath: 'a' }))).rejects.toThrow();
+  });
+
+  it('옛 이름(B_STUDIO_GATEWAY_DIR)만 있어도 관문을 찾는다. 새 이름과 옛 이름이 모두 없으면 던진다', async () => {
+    const server = await gateway({ 'pre-tool': { body: {} } });
+    const dir = await gatewayDir(server);
+    const plugin = await load(dir);
+    await plugin.configure();
+    delete process.env.JANGSEUNG_GATEWAY_DIR;
+    process.env.B_STUDIO_GATEWAY_DIR = dir;
+    try {
+      await plugin.hooks['tool.execute.before']!(...before('edit', { filePath: 'a' }));
+      expect(server.seen.filter((request) => request.event === 'pre-tool')).toHaveLength(1);
+      delete process.env.B_STUDIO_GATEWAY_DIR;
+      await expect(plugin.hooks['tool.execute.before']!(...before('edit', { filePath: 'a' }))).rejects.toThrow();
+    } finally {
+      delete process.env.B_STUDIO_GATEWAY_DIR;
+    }
   });
 
   it('관문이 닫혀 연결하지 못하면 던진다', async () => {
@@ -321,7 +338,7 @@ describe('쓰기 직전(tool.execute.before): 모든 실패는 던져서 막는�
   it('답이 없어 시간이 지나면 던진다(시간 상한은 낮추기만 할 수 있다)', async () => {
     const server = await gateway({ 'pre-tool': { hang: true } });
     // 상한은 플러그인을 불러올 때 읽는다
-    process.env.B_STUDIO_MOD_TIMEOUT_MS = '150';
+    process.env.JANGSEUNG_MOD_TIMEOUT_MS = '150';
     const plugin = await load(await gatewayDir(server));
     await plugin.configure();
     const started = Date.now();
@@ -641,7 +658,7 @@ describe('CLI 프로세스 안에서 환경 다시 확인(#1475)', () => {
     for (const name of ['NODE_OPTIONS', 'OPENCODE_PERMISSION', 'OPENCODE_TEST_HOME', 'XDG_CONFIG_HOME', 'HTTPS_PROXY', 'GIT_SSH_COMMAND']) {
       // 시험 환경에 이미 있는 이름은 기준에 들어 있어 새로 생긴 것이 아니다. 기준에서 뺀 뒤 새로 넣는다
       delete process.env[name];
-      process.env.B_STUDIO_ENV_BASELINE = Object.keys(process.env).join(' ');
+      process.env.JANGSEUNG_ENV_BASELINE = Object.keys(process.env).join(' ');
       inject(name);
       const plugin = await load(dir);
       await plugin.configure();
@@ -665,10 +682,10 @@ describe('CLI 프로세스 안에서 환경 다시 확인(#1475)', () => {
   it('기준 목록이 없으면(감싸개를 거치지 않음) 모르는 것이라 막는다', async () => {
     const server = await gateway({ 'session-start': { body: {} } });
     const dir = await gatewayDir(server);
-    delete process.env.B_STUDIO_ENV_BASELINE;
+    delete process.env.JANGSEUNG_ENV_BASELINE;
     const plugin = await load(dir);
     await plugin.configure();
-    await expect(plugin.hooks['tool.execute.before']!(...before('read', { filePath: 'a' }))).rejects.toThrow(/B_STUDIO_ENV_BASELINE/);
+    await expect(plugin.hooks['tool.execute.before']!(...before('read', { filePath: 'a' }))).rejects.toThrow(/JANGSEUNG_ENV_BASELINE/);
     expect(server.seen.filter((request) => request.event === 'session-start')).toEqual([]);
   });
 });

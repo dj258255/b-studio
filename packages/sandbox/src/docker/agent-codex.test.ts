@@ -90,7 +90,7 @@ describe('훅은 codex가 늘 읽는 관리 요구사항으로 붙는다(직접 
     for (const arg of hostArgs) {
       const event = /^hooks\.(\w+)=/.exec(arg)![1]!;
       // 이 컴퓨터 방식의 명령은 세션의 관문 폴더 변수를 넘기고, 컨테이너의 명령은 옆의 주소 파일을 읽어 넘기지 않는다. 그 밖에는 같다
-      const command = (JSON.parse(/command=("(?:[^"\\]|\\.)*")/.exec(arg)![1]!) as string).replace('B_STUDIO_GATEWAY_DIR="$B_STUDIO_GATEWAY_DIR" ', '');
+      const command = (JSON.parse(/command=("(?:[^"\\]|\\.)*")/.exec(arg)![1]!) as string).replace('JANGSEUNG_GATEWAY_DIR="$JANGSEUNG_GATEWAY_DIR" ', '');
       const timeout = /timeout=(\d+)/.exec(arg)![1]!;
       expect(requirements, event).toContain(`[[hooks.${event}]]`);
       expect(requirements, event).toContain(`command = ${JSON.stringify(command)}\ntimeout = ${timeout}`);
@@ -161,7 +161,7 @@ describe('codex 터미널 명령', () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'b-studio-codexcmd-'));
     try {
       const fakeWrapper = path.join(dir, 'wrapper');
-      await writeFile(fakeWrapper, '#!/bin/sh\nprintf "ARGC=%s\\n" "$#"\nfor a in "$@"; do printf "ARG=%s\\n" "$a"; done\nprintf "ENV=%s\\n" "${B_STUDIO_FIRST_PROMPT-unset}"\n');
+      await writeFile(fakeWrapper, '#!/bin/sh\nprintf "ARGC=%s\\n" "$#"\nfor a in "$@"; do printf "ARG=%s\\n" "$a"; done\nprintf "ENV=%s\\n" "${JANGSEUNG_FIRST_PROMPT-unset}"\n');
       await chmod(fakeWrapper, 0o755);
       // exec bash --rcfile …은 끝에서 셸로 남는 줄이라 `true`로 바꾼다
       const command = AGENT_CODEX_TERMINAL_COMMAND.replaceAll(AGENT_CODEX_WRAPPER_PATH, fakeWrapper).replace(/exec bash --rcfile .*$/m, 'true');
@@ -174,7 +174,7 @@ describe('codex 터미널 명령', () => {
 
   it('첫 요청은 인자 하나로 한 번만 넘기고 환경에서 지운다(따옴표·$()·백틱이 셸에 해석되지 않는다)', async () => {
     const prompt = `요청 "큰따옴표" '작은따옴표' $(touch /tmp/x) \`id\` $HOME`;
-    const result = await run({ B_STUDIO_FIRST_PROMPT: prompt });
+    const result = await run({ JANGSEUNG_FIRST_PROMPT: prompt });
     expect(result.args).toEqual([prompt]);
     expect(result.stdout).toContain('ENV=unset');
   });

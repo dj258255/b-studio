@@ -262,9 +262,9 @@ export async function geminiVersionRefusal(cliPath: string, run: (file: string, 
   } catch (error) {
     return `gemini의 판을 확인하지 못해 터미널을 열지 않았습니다(${error instanceof Error ? error.message : String(error)}). 훅이 있는 판(${GEMINI_MIN_VERSION} 이상)이 필요합니다`;
   }
-  if (!version) return `gemini의 판을 읽지 못해 터미널을 열지 않았습니다. 훅이 있는 판(${GEMINI_MIN_VERSION} 이상)이 필요합니다. 다른 판이 있으면 B_STUDIO_GEMINI_BIN에 절대 경로를 적습니다`;
+  if (!version) return `gemini의 판을 읽지 못해 터미널을 열지 않았습니다. 훅이 있는 판(${GEMINI_MIN_VERSION} 이상)이 필요합니다. 다른 판이 있으면 JANGSEUNG_GEMINI_BIN에 절대 경로를 적습니다`;
   if (!atLeast(version, GEMINI_MIN_VERSION)) {
-    return `gemini ${version.join('.')}은(는) 설정 훅이 없거나 읽어 보지 않은 판이라 터미널을 열지 않았습니다. ${GEMINI_MIN_VERSION} 이상이 필요합니다. 다른 판이 있으면 B_STUDIO_GEMINI_BIN에 절대 경로를 적습니다`;
+    return `gemini ${version.join('.')}은(는) 설정 훅이 없거나 읽어 보지 않은 판이라 터미널을 열지 않았습니다. ${GEMINI_MIN_VERSION} 이상이 필요합니다. 다른 판이 있으면 JANGSEUNG_GEMINI_BIN에 절대 경로를 적습니다`;
   }
   return undefined;
 }

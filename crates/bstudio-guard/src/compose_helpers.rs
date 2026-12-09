@@ -54,7 +54,7 @@ pub fn split_up_args(args: &[String]) -> UpArgs {
     UpArgs { create, services, by_id }
 }
 
-/// `B_STUDIO_SANDBOX_BUILD_NO_CACHE`의 값이 `1`이나 `true`(대소문자 무관)이면 이 샌드박스 프로젝트의 이미지를 레이어 캐시 없이 빌드하고
+/// `JANGSEUNG_SANDBOX_BUILD_NO_CACHE`의 값이 `1`이나 `true`(대소문자 무관)이면 이 샌드박스 프로젝트의 이미지를 레이어 캐시 없이 빌드하고
 /// 스냅샷도 쓰지 않는다. `docker builder prune`처럼 다른 프로젝트의 빌드 캐시까지 지우지 않는다 — 이 샌드박스에만 적용된다.
 /// JS의 `toLowerCase`가 ASCII `1`·`true`로 접는 비ASCII 글자는 없으므로 ASCII 소문자화로 같다
 pub fn sandbox_build_no_cache(value: Option<&str>) -> bool {

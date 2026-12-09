@@ -81,7 +81,7 @@ const HOST_WATCH_DEBOUNCE_MS = 250;
 export type { TerminalMode };
 
 /**
- * 터미널을 여는 방식(B_STUDIO_TERMINAL): 컨테이너 안의 CLI를 붙이거나, 이 컴퓨터의 CLI를 세션의 작업 복사본에서 띄운다.
+ * 터미널을 여는 방식(JANGSEUNG_TERMINAL): 컨테이너 안의 CLI를 붙이거나, 이 컴퓨터의 CLI를 세션의 작업 복사본에서 띄운다.
  * 비었으면 host(이 컴퓨터 방식, ADR-173 덧붙임), container면 컨테이너, host면 이 컴퓨터, 그 밖은 던진다 — sessionMode와 같은 태도다:
  * 오타가 조용히 다른 방식으로 떨어지지 않는다
  */
@@ -115,7 +115,7 @@ export function reviewFixBlockReason(
   input: { allowed: boolean; backend: string; apiKeyReady: boolean; apiKeyError?: string },
   env: Record<string, string | undefined> = process.env,
 ): string | undefined {
-  if (!input.allowed) return '이 서버에서는 세션 터미널을 쓸 수 없어 AI 리뷰의 고침을 보낼 곳이 없습니다(개인 PC 모드가 필요하고, 컨테이너 방식이면 B_STUDIO_EXPERIMENTAL=1도 필요합니다)';
+  if (!input.allowed) return '이 서버에서는 세션 터미널을 쓸 수 없어 AI 리뷰의 고침을 보낼 곳이 없습니다(개인 PC 모드가 필요하고, 컨테이너 방식이면 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)';
   if (!isTerminalRunnableBackend(input.backend, env)) {
     if (input.backend === 'api') return '컨테이너 방식 터미널은 api 세션을 띄우지 못해 AI 리뷰의 고침을 보낼 수 없습니다';
     return `${input.backend} 세션은 이 서버의 터미널에서 띄울 수 없어 AI 리뷰의 고침을 보낼 수 없습니다`;
@@ -347,7 +347,7 @@ export async function containerPreflight(
 const DOCKER_BACKEND: TerminalBackend = {
   prepare: async (target, gateway) => {
     // 컨테이너의 CLI 로그인은 컨테이너 홈 볼륨에 있다. 이 컴퓨터의 계정 폴더를 붙이지 않는다
-    if (await target.accountDir?.()) throw new Error('컨테이너 방식 터미널은 기본 계정만 씁니다. 다른 계정은 이 컴퓨터 방식(B_STUDIO_TERMINAL=host)에서 씁니다');
+    if (await target.accountDir?.()) throw new Error('컨테이너 방식 터미널은 기본 계정만 씁니다. 다른 계정은 이 컴퓨터 방식(JANGSEUNG_TERMINAL=host)에서 씁니다');
     const codex = target.cli === 'codex';
     const self = target.backend === 'api';
     // codex의 훅·도구·텔레메트리는 관문 폴더의 감싸개가 붙인다. 관문 없이는 띄우지 않고 claude로 대신하지도 않는다

@@ -25,7 +25,7 @@ describe('시험 장치', () => {
       expect(await firstDirWith('claude', world.env.PATH)).toBe(world.binDir);
       // 서버는 호스트의 HOME·사용자 폴더를 보지 않는다
       expect(world.env.HOME).toBe(world.home);
-      expect(world.env.B_STUDIO_SESSIONS_DIR?.startsWith(world.root)).toBe(true);
+      expect(world.env.JANGSEUNG_SESSIONS_DIR?.startsWith(world.root)).toBe(true);
     } finally {
       await world.cleanup();
     }

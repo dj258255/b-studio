@@ -78,7 +78,7 @@ vi.mock('./projects', () => ({
 import { bootSession, createSession, getSnapshot, resumeSession, stopSession, subscribe } from './sessions';
 
 let root: string;
-const saved = { mode: process.env.B_STUDIO_MODE, backend: process.env.B_STUDIO_BACKENDS, sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, backend: process.env.JANGSEUNG_BACKENDS, sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 const opened: (() => void)[] = [];
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
@@ -115,10 +115,10 @@ services:
   fake.startFailure = undefined;
   fake.destroyCalls = 0;
   fake.destroyGate = undefined;
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  delete process.env.B_STUDIO_BACKENDS;
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  delete process.env.JANGSEUNG_BACKENDS;
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'conc', GIT_AUTHOR_EMAIL: 'conc@example.com', GIT_COMMITTER_NAME: 'conc', GIT_COMMITTER_EMAIL: 'conc@example.com' });
 });
 
@@ -127,7 +127,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  for (const [key, value] of [['B_STUDIO_MODE', saved.mode], ['B_STUDIO_BACKENDS', saved.backend], ['B_STUDIO_SESSIONS_DIR', saved.sessions]] as const) {
+  for (const [key, value] of [['JANGSEUNG_MODE', saved.mode], ['JANGSEUNG_BACKENDS', saved.backend], ['JANGSEUNG_SESSIONS_DIR', saved.sessions]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

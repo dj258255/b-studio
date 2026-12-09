@@ -4,6 +4,7 @@ import type { WorkflowStage } from '@jangseung/spec';
 import type { SessionCommit } from './checkpoints';
 import { assertAllowedRequirementEndpoint } from './requirement-issues';
 import { isDocCheckpointPath, VERIFICATION_STAGES } from './workflow';
+import { readEnv } from '@jangseung/spec/env';
 
 export type GitHostKind = 'github' | 'gitlab' | 'gitea' | 'other' | 'local';
 
@@ -244,9 +245,9 @@ type Fetch = typeof fetch;
 
 const PROVIDERS = ['github', 'gitlab', 'gitea'] as const;
 const TOKEN_ENV: Record<(typeof PROVIDERS)[number], string> = {
-  github: 'B_STUDIO_GITHUB_TOKEN',
-  gitlab: 'B_STUDIO_GITLAB_TOKEN',
-  gitea: 'B_STUDIO_GITEA_TOKEN',
+  github: 'JANGSEUNG_GITHUB_TOKEN',
+  gitlab: 'JANGSEUNG_GITLAB_TOKEN',
+  gitea: 'JANGSEUNG_GITEA_TOKEN',
 };
 const API_TIMEOUT_MS = 30_000;
 /** 저장소 화면 한 쪽에 보여 줄 최대 개수. 화면은 열림만 기본으로 보여 더 넘길 일이 드물다 */
@@ -256,7 +257,7 @@ const MAX_PR_DETAILS = 25;
 
 /**
  * git 원격 주소를 해석한다. https, ssh://, scp 형식(git@host:owner/repo), 로컬 경로를 지원한다.
- * 사내 호스트는 이름만으로 종류를 알 수 없으므로 B_STUDIO_GIT_PROVIDER로 정한다.
+ * 사내 호스트는 이름만으로 종류를 알 수 없으므로 JANGSEUNG_GIT_PROVIDER로 정한다.
  */
 export function parseRemote(url: string, env: Env = process.env): RemoteLocation {
   const trimmed = url.trim();
@@ -264,9 +265,9 @@ export function parseRemote(url: string, env: Env = process.env): RemoteLocation
   if (native.repoRemoteNeedsUrl(trimmed)) {
     const parsed = new URL(trimmed);
     const pathname = decodeURIComponent(parsed.pathname);
-    return decodeNative<RemoteLocation>(native.repoParseRemote(trimmed, parsed.protocol, parsed.host, parsed.hostname, pathname, env.B_STUDIO_GIT_PROVIDER));
+    return decodeNative<RemoteLocation>(native.repoParseRemote(trimmed, parsed.protocol, parsed.host, parsed.hostname, pathname, readEnv(env, 'JANGSEUNG_GIT_PROVIDER')));
   }
-  return decodeNative<RemoteLocation>(native.repoParseRemote(trimmed, null, null, null, null, env.B_STUDIO_GIT_PROVIDER));
+  return decodeNative<RemoteLocation>(native.repoParseRemote(trimmed, null, null, null, null, readEnv(env, 'JANGSEUNG_GIT_PROVIDER')));
 }
 
 /** 토큰이 없어도 사람이 직접 PR을 만들 수 있게 작성 페이지 주소를 만든다 */
@@ -279,7 +280,7 @@ export function compareUrl(remote: RemoteLocation, base: string, branch: string)
  * 주지 않으면 환경 변수만 본다(사내 서버 등 gh CLI를 쓰지 않는 경계에서는 호출하는 쪽이 token을 생략한다)
  */
 export function canCreatePullRequest(remote: RemoteLocation, env: Env = process.env, token?: string): boolean {
-  const envToken = remote.kind === 'github' || remote.kind === 'gitlab' || remote.kind === 'gitea' ? env[TOKEN_ENV[remote.kind]] : undefined;
+  const envToken = remote.kind === 'github' || remote.kind === 'gitlab' || remote.kind === 'gitea' ? readEnv(env, TOKEN_ENV[remote.kind]) : undefined;
   return native.repoCanCreatePullRequest(remote.kind, token, envToken);
 }
 
@@ -292,10 +293,10 @@ export async function createPullRequest(
   { env = process.env, fetch: fetchFn = fetch, token: tokenOverride }: { env?: Env; fetch?: Fetch; token?: string } = {},
 ): Promise<PullRequestResult> {
   if (remote.kind === 'other' || remote.kind === 'local' || !remote.host || !remote.path) {
-    throw new PullRequestError('PR을 만들 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 B_STUDIO_GIT_PROVIDER를 설정하세요');
+    throw new PullRequestError('PR을 만들 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 JANGSEUNG_GIT_PROVIDER를 설정하세요');
   }
   // 개인 PC 모드의 gh CLI 토큰 폴백을 쓸 수 있게(저장소 화면·이슈 발행기와 같은 경계), 넘겨받은 토큰을 env보다 앞세운다
-  const token = tokenOverride ?? env[TOKEN_ENV[remote.kind]];
+  const token = tokenOverride ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!token) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 PR을 만들 수 없습니다`);
 
   const body = capBody(input.body);
@@ -318,8 +319,8 @@ async function createGitHubStylePullRequest(
   const github = remote.kind === 'github';
   const origin = originOf(remote);
   const api = github
-    ? (env.B_STUDIO_GITHUB_API_URL ?? (remote.host === 'github.com' ? 'https://api.github.com' : `${origin}/api/v3`))
-    : (env.B_STUDIO_GITEA_API_URL ?? `${origin}/api/v1`);
+    ? (readEnv(env, 'JANGSEUNG_GITHUB_API_URL') ?? (remote.host === 'github.com' ? 'https://api.github.com' : `${origin}/api/v3`))
+    : (readEnv(env, 'JANGSEUNG_GITEA_API_URL') ?? `${origin}/api/v1`);
   const headers = {
     accept: github ? 'application/vnd.github+json' : 'application/json',
     authorization: github ? `Bearer ${token}` : `token ${token}`,
@@ -363,7 +364,7 @@ async function createMergeRequest(
   env: Env,
   fetchFn: Fetch,
 ): Promise<PullRequestResult> {
-  const api = env.B_STUDIO_GITLAB_API_URL ?? `${originOf(remote)}/api/v4`;
+  const api = readEnv(env, 'JANGSEUNG_GITLAB_API_URL') ?? `${originOf(remote)}/api/v4`;
   const headers = { 'private-token': token, 'content-type': 'application/json' };
   const mergeRequests = `${api}/projects/${encodeURIComponent(remote.path!)}/merge_requests`;
 
@@ -401,13 +402,13 @@ export async function updatePullRequestBody(
   { env = process.env, fetch: fetchFn = fetch, token: tokenOverride }: { env?: Env; fetch?: Fetch; token?: string } = {},
 ): Promise<{ body: string }> {
   if (remote.kind === 'other' || remote.kind === 'local' || !remote.host || !remote.path) {
-    throw new PullRequestError('PR을 고칠 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 B_STUDIO_GIT_PROVIDER를 설정하세요');
+    throw new PullRequestError('PR을 고칠 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 JANGSEUNG_GIT_PROVIDER를 설정하세요');
   }
-  const token = tokenOverride ?? env[TOKEN_ENV[remote.kind]];
+  const token = tokenOverride ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!token) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 PR을 고칠 수 없습니다`);
 
   if (remote.kind === 'gitlab') {
-    const api = env.B_STUDIO_GITLAB_API_URL ?? `${originOf(remote)}/api/v4`;
+    const api = readEnv(env, 'JANGSEUNG_GITLAB_API_URL') ?? `${originOf(remote)}/api/v4`;
     const headers = { 'private-token': token, 'content-type': 'application/json' };
     const url = `${api}/projects/${encodeURIComponent(remote.path)}/merge_requests/${number}`;
     const current = await fetchFn(url, { headers, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
@@ -444,14 +445,14 @@ export async function fetchIssue(
   { env = process.env, fetch: fetchFn = fetch, token }: { env?: Env; fetch?: Fetch; token?: string } = {},
 ): Promise<IssueLookup> {
   if (remote.kind === 'other' || remote.kind === 'local' || !remote.host || !remote.path) {
-    throw new PullRequestError('이슈를 조회할 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 B_STUDIO_GIT_PROVIDER를 설정하세요');
+    throw new PullRequestError('이슈를 조회할 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 JANGSEUNG_GIT_PROVIDER를 설정하세요');
   }
   // 주입한 토큰(세션이 이미 찾아 둔 gh CLI 폴백 등)을 먼저 쓰고, 없으면 환경 변수를 본다(postComment·listIssues와 같은 규칙)
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 이슈를 확인할 수 없습니다`);
 
   if (remote.kind === 'gitlab') {
-    const api = env.B_STUDIO_GITLAB_API_URL ?? `${originOf(remote)}/api/v4`;
+    const api = readEnv(env, 'JANGSEUNG_GITLAB_API_URL') ?? `${originOf(remote)}/api/v4`;
     const response = await fetchFn(`${api}/projects/${encodeURIComponent(remote.path)}/issues/${issue}`, {
       headers: { 'private-token': auth },
       signal: AbortSignal.timeout(API_TIMEOUT_MS),
@@ -466,8 +467,8 @@ export async function fetchIssue(
   const github = remote.kind === 'github';
   const origin = originOf(remote);
   const api = github
-    ? (env.B_STUDIO_GITHUB_API_URL ?? (remote.host === 'github.com' ? 'https://api.github.com' : `${origin}/api/v3`))
-    : (env.B_STUDIO_GITEA_API_URL ?? `${origin}/api/v1`);
+    ? (readEnv(env, 'JANGSEUNG_GITHUB_API_URL') ?? (remote.host === 'github.com' ? 'https://api.github.com' : `${origin}/api/v3`))
+    : (readEnv(env, 'JANGSEUNG_GITEA_API_URL') ?? `${origin}/api/v1`);
   const label = github ? 'GitHub' : 'Gitea';
   const response = await fetchFn(`${api}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issue}`, {
     headers: {
@@ -498,14 +499,14 @@ export async function postComment(
   { env = process.env, fetch: fetchFn = fetch, token }: { env?: Env; fetch?: Fetch; token?: string } = {},
 ): Promise<{ url?: string }> {
   if (remote.kind === 'other' || remote.kind === 'local' || !remote.host || !remote.path) {
-    throw new PullRequestError('댓글을 남길 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 B_STUDIO_GIT_PROVIDER를 설정하세요');
+    throw new PullRequestError('댓글을 남길 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 JANGSEUNG_GIT_PROVIDER를 설정하세요');
   }
   // 토큰을 직접 주면(개인 PC 모드의 gh CLI 폴백 등) 그것을 쓰고, 아니면 환경 변수를 본다
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 댓글을 남길 수 없습니다`);
 
   if (remote.kind === 'gitlab') {
-    const api = env.B_STUDIO_GITLAB_API_URL ?? `${originOf(remote)}/api/v4`;
+    const api = readEnv(env, 'JANGSEUNG_GITLAB_API_URL') ?? `${originOf(remote)}/api/v4`;
     const response = await fetchFn(`${api}/projects/${encodeURIComponent(remote.path)}/merge_requests/${number}/notes`, {
       method: 'POST',
       headers: { 'private-token': auth, 'content-type': 'application/json' },
@@ -590,7 +591,7 @@ export async function listIssues(
 ): Promise<IssueSummary[]> {
   if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('이슈 목록을 볼 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
   if (!remote.host || !remote.path) throw new PullRequestError('저장소 주소를 해석하지 못했습니다');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 이슈 목록을 볼 수 없습니다`);
 
   const { api, headers, label, owner, repo } = gitHubStyleApi(remote, auth, env);
@@ -637,7 +638,7 @@ export async function fetchIssueDetail(
 ): Promise<IssueDetail> {
   if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('이슈 상세를 볼 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
   if (!remote.host || !remote.path) throw new PullRequestError('저장소 주소를 해석하지 못했습니다');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 이슈 상세를 볼 수 없습니다`);
 
   const { api, headers, label, owner, repo } = gitHubStyleApi(remote, auth, env);
@@ -705,7 +706,7 @@ export async function listPullRequests(
 ): Promise<PullRequestSummary[]> {
   if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('PR 목록을 볼 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
   if (!remote.host || !remote.path) throw new PullRequestError('저장소 주소를 해석하지 못했습니다');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 PR 목록을 볼 수 없습니다`);
 
   const { api, headers, label, owner, repo } = gitHubStyleApi(remote, auth, env);
@@ -858,7 +859,7 @@ export async function fetchPullRequestDetail(
 ): Promise<PullDetail> {
   if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('PR 상세를 볼 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
   if (!remote.host || !remote.path) throw new PullRequestError('저장소 주소를 해석하지 못했습니다');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 PR 상세를 볼 수 없습니다`);
   const github = remote.kind === 'github';
 
@@ -974,14 +975,14 @@ export async function createIssue(
   { env = process.env, fetch: fetchFn = fetch, token: tokenOverride }: { env?: Env; fetch?: Fetch; token?: string } = {},
 ): Promise<IssueResult> {
   if (remote.kind === 'other' || remote.kind === 'local' || !remote.host || !remote.path) {
-    throw new PullRequestError('이슈를 만들 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 B_STUDIO_GIT_PROVIDER를 설정하세요');
+    throw new PullRequestError('이슈를 만들 수 있는 저장소 호스트가 아닙니다. 사내 호스트라면 JANGSEUNG_GIT_PROVIDER를 설정하세요');
   }
   // 개인 PC 모드의 gh CLI 토큰 폴백을 쓸 수 있게(저장소 화면·요구사항 발행기와 같은 경계), 넘겨받은 토큰을 env보다 앞세운다
-  const token = tokenOverride ?? env[TOKEN_ENV[remote.kind]];
+  const token = tokenOverride ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!token) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 이슈를 만들 수 없습니다`);
 
   if (remote.kind === 'gitlab') {
-    const api = env.B_STUDIO_GITLAB_API_URL ?? `${originOf(remote)}/api/v4`;
+    const api = readEnv(env, 'JANGSEUNG_GITLAB_API_URL') ?? `${originOf(remote)}/api/v4`;
     const response = await fetchFn(`${api}/projects/${encodeURIComponent(remote.path)}/issues`, {
       method: 'POST',
       headers: { 'private-token': token, 'content-type': 'application/json' },
@@ -1045,7 +1046,7 @@ export async function updateIssue(
   { env = process.env, fetch: fetchFn = fetch, token }: { env?: Env; fetch?: Fetch; token?: string } = {},
 ): Promise<void> {
   if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('이슈를 고칠 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 이슈를 고칠 수 없습니다`);
   const { api, headers, label, owner, repo } = gitHubStyleApi(remote, auth, env);
   const path = `/repos/${owner}/${repo}/issues/${number}`;
@@ -1079,7 +1080,7 @@ export async function listIssueComments(
   { env = process.env, fetch: fetchFn = fetch, token }: { env?: Env; fetch?: Fetch; token?: string } = {},
 ): Promise<IssueCommentRef[]> {
   if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('댓글을 볼 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 댓글을 볼 수 없습니다`);
   const { api, headers, label, owner, repo } = gitHubStyleApi(remote, auth, env);
   const path = `/repos/${owner}/${repo}/issues/${number}/comments`;
@@ -1098,7 +1099,7 @@ export async function updateComment(
   { env = process.env, fetch: fetchFn = fetch, token }: { env?: Env; fetch?: Fetch; token?: string } = {},
 ): Promise<void> {
   if (remote.kind !== 'github' && remote.kind !== 'gitea') throw new PullRequestError('댓글을 고칠 수 있는 저장소 호스트가 아닙니다(GitHub·Gitea만 지원합니다)');
-  const auth = token ?? env[TOKEN_ENV[remote.kind]];
+  const auth = token ?? readEnv(env, TOKEN_ENV[remote.kind]);
   if (!auth) throw new PullRequestError(`${TOKEN_ENV[remote.kind]} 토큰이 없어 댓글을 고칠 수 없습니다`);
   const { api, headers, label, owner, repo } = gitHubStyleApi(remote, auth, env);
   const path = `/repos/${owner}/${repo}/issues/comments/${commentId}`;
@@ -1249,8 +1250,8 @@ function gitHubStyleApi(
   const github = remote.kind === 'github';
   const origin = originOf(remote);
   const api = github
-    ? (env.B_STUDIO_GITHUB_API_URL ?? (remote.host === 'github.com' ? 'https://api.github.com' : `${origin}/api/v3`))
-    : (env.B_STUDIO_GITEA_API_URL ?? `${origin}/api/v1`);
+    ? (readEnv(env, 'JANGSEUNG_GITHUB_API_URL') ?? (remote.host === 'github.com' ? 'https://api.github.com' : `${origin}/api/v3`))
+    : (readEnv(env, 'JANGSEUNG_GITEA_API_URL') ?? `${origin}/api/v1`);
   return {
     api,
     headers: {

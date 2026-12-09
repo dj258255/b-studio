@@ -16,8 +16,8 @@ describe('parseRemote', () => {
     expect(parseRemote(url, {})).toMatchObject(expected);
   });
 
-  it('사내 호스트는 B_STUDIO_GIT_PROVIDER로 종류를 정하고, 결과에 자격 증명을 남기지 않는다', () => {
-    const remote = parseRemote('https://bot:secret-token@gitlab.corp.local/platform/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitlab' });
+  it('사내 호스트는 JANGSEUNG_GIT_PROVIDER로 종류를 정하고, 결과에 자격 증명을 남기지 않는다', () => {
+    const remote = parseRemote('https://bot:secret-token@gitlab.corp.local/platform/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitlab' });
     expect(remote).toMatchObject({ kind: 'gitlab', display: 'gitlab.corp.local/platform/orders', webUrl: 'https://gitlab.corp.local/platform/orders' });
     expect(JSON.stringify(remote)).not.toContain('secret-token');
   });
@@ -37,8 +37,8 @@ describe('compareUrl · canCreatePullRequest', () => {
   it('호스트에 맞는 토큰이 있을 때만 PR을 만들 수 있다', () => {
     const github = parseRemote('git@github.com:acme/orders.git', {});
     expect(canCreatePullRequest(github, {})).toBe(false);
-    expect(canCreatePullRequest(github, { B_STUDIO_GITLAB_TOKEN: 't' })).toBe(false);
-    expect(canCreatePullRequest(github, { B_STUDIO_GITHUB_TOKEN: 't' })).toBe(true);
+    expect(canCreatePullRequest(github, { JANGSEUNG_GITLAB_TOKEN: 't' })).toBe(false);
+    expect(canCreatePullRequest(github, { JANGSEUNG_GITHUB_TOKEN: 't' })).toBe(true);
   });
 
   it('토큰을 따로 주면(개인 PC 모드의 gh CLI 대체 등) 환경 변수가 없어도 PR을 만들 수 있다(57번 버그)', () => {
@@ -71,7 +71,7 @@ describe('createPullRequest', () => {
   it('GitHub에 PR을 만든다', async () => {
     const { fn, calls } = fakeFetch([{ status: 201, body: { html_url: 'https://github.com/acme/orders/pull/12', number: 12 } }]);
     const result = await createPullRequest(parseRemote('git@github.com:acme/orders.git', {}), input, {
-      env: { B_STUDIO_GITHUB_TOKEN: 'ghp_test' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 'ghp_test' },
       fetch: fn,
     });
 
@@ -90,7 +90,7 @@ describe('createPullRequest', () => {
       { status: 200, body: [{ html_url: 'https://github.com/acme/orders/pull/7', number: 7, head: { ref: 'b-studio/orders-s1' }, base: { ref: 'main' } }] },
     ]);
     const result = await createPullRequest(parseRemote('https://github.com/acme/orders', {}), input, {
-      env: { B_STUDIO_GITHUB_TOKEN: 't' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 't' },
       fetch: fn,
     });
 
@@ -105,7 +105,7 @@ describe('createPullRequest', () => {
       { status: 200, body: [] },
     ]);
     const error = await createPullRequest(parseRemote('https://github.com/acme/orders', {}), { ...input, base: 'feat/local-only' }, {
-      env: { B_STUDIO_GITHUB_TOKEN: 't' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 't' },
       fetch: fn,
     }).then(
       () => undefined,
@@ -123,15 +123,15 @@ describe('createPullRequest', () => {
       { status: 422, body: { message: 'Validation Failed', errors: [{ resource: 'PullRequest', code: 'custom', message: 'No commits between main and b-studio/orders-s1' }] } },
       { status: 200, body: [] },
     ]);
-    await expect(createPullRequest(parseRemote('https://github.com/acme/orders', {}), input, { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow(
+    await expect(createPullRequest(parseRemote('https://github.com/acme/orders', {}), input, { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow(
       /^GitHub API가 PR 생성을 거절했습니다 \(HTTP 422\): Validation Failed \(No commits between main and b-studio\/orders-s1\)$/,
     );
   });
 
   it('사내 GitLab에 MR을 만든다', async () => {
     const { fn, calls } = fakeFetch([{ status: 201, body: { web_url: 'https://gitlab.corp.local/platform/orders/-/merge_requests/3', iid: 3 } }]);
-    const remote = parseRemote('git@gitlab.corp.local:platform/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitlab' });
-    const result = await createPullRequest(remote, input, { env: { B_STUDIO_GITLAB_TOKEN: 'glpat' }, fetch: fn });
+    const remote = parseRemote('git@gitlab.corp.local:platform/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitlab' });
+    const result = await createPullRequest(remote, input, { env: { JANGSEUNG_GITLAB_TOKEN: 'glpat' }, fetch: fn });
 
     expect(result).toMatchObject({ number: 3, created: true });
     expect(calls[0]).toMatchObject({
@@ -144,7 +144,7 @@ describe('createPullRequest', () => {
   it('거절 사유를 알려 주되 토큰은 메시지에 넣지 않는다', async () => {
     const { fn } = fakeFetch([{ status: 401, body: { message: 'Bad credentials' } }]);
     const error = await createPullRequest(parseRemote('git@github.com:acme/orders.git', {}), input, {
-      env: { B_STUDIO_GITHUB_TOKEN: 'ghp_secret' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 'ghp_secret' },
       fetch: fn,
     }).catch((reason: unknown) => reason);
 
@@ -156,7 +156,7 @@ describe('createPullRequest', () => {
 
   it('토큰이 없거나 지원하지 않는 호스트면 요청하지 않는다', async () => {
     const { fn, calls } = fakeFetch([]);
-    await expect(createPullRequest(parseRemote('git@github.com:acme/orders.git', {}), input, { env: {}, fetch: fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(createPullRequest(parseRemote('git@github.com:acme/orders.git', {}), input, { env: {}, fetch: fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     await expect(createPullRequest(parseRemote('/Users/dev/orders', {}), input, { env: {}, fetch: fn })).rejects.toThrow(PullRequestError);
     expect(calls).toHaveLength(0);
   });
@@ -174,7 +174,7 @@ describe('postComment', () => {
   it('GitHub·Gitea는 이슈 댓글 API로 PR(MR)에 댓글을 단다', async () => {
     const { fn, calls } = fakeFetch([{ status: 201, body: { html_url: 'https://github.com/acme/orders/pull/12#issuecomment-1' } }]);
     const result = await postComment(parseRemote('git@github.com:acme/orders.git', {}), 12, '### AI 리뷰\n\n표', {
-      env: { B_STUDIO_GITHUB_TOKEN: 'ghp_test' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 'ghp_test' },
       fetch: fn,
     });
     expect(result.url).toBe('https://github.com/acme/orders/pull/12#issuecomment-1');
@@ -184,8 +184,8 @@ describe('postComment', () => {
 
   it('GitLab은 머지 리퀘스트 노트 API로 댓글을 달고, 응답의 id로 주소를 만든다', async () => {
     const { fn, calls } = fakeFetch([{ status: 201, body: { id: 9 } }]);
-    const remote = parseRemote('https://gitlab.corp.local/platform/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitlab' });
-    const result = await postComment(remote, 3, '표', { env: { B_STUDIO_GITLAB_TOKEN: 'glpat' }, fetch: fn });
+    const remote = parseRemote('https://gitlab.corp.local/platform/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitlab' });
+    const result = await postComment(remote, 3, '표', { env: { JANGSEUNG_GITLAB_TOKEN: 'glpat' }, fetch: fn });
     expect(result.url).toBe('https://gitlab.corp.local/platform/orders/-/merge_requests/3#note_9');
     expect(calls[0]!.url).toContain('/merge_requests/3/notes');
   });
@@ -198,14 +198,14 @@ describe('postComment', () => {
 
   it('토큰이 없거나 지원하지 않는 호스트면 요청하지 않는다', async () => {
     const { fn, calls } = fakeFetch([]);
-    await expect(postComment(parseRemote('git@github.com:acme/orders.git', {}), 12, '표', { env: {}, fetch: fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(postComment(parseRemote('git@github.com:acme/orders.git', {}), 12, '표', { env: {}, fetch: fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     await expect(postComment(parseRemote('/Users/dev/orders', {}), 12, '표', { env: {}, fetch: fn })).rejects.toThrow(PullRequestError);
     expect(calls).toHaveLength(0);
   });
 
   it('거절 사유를 알려 준다', async () => {
     const { fn } = fakeFetch([{ status: 404, body: { message: 'Not Found' } }]);
-    await expect(postComment(parseRemote('git@github.com:acme/orders.git', {}), 12, '표', { env: { B_STUDIO_GITHUB_TOKEN: 'ghp_test' }, fetch: fn })).rejects.toThrow('HTTP 404');
+    await expect(postComment(parseRemote('git@github.com:acme/orders.git', {}), 12, '표', { env: { JANGSEUNG_GITHUB_TOKEN: 'ghp_test' }, fetch: fn })).rejects.toThrow('HTTP 404');
   });
 });
 
@@ -477,22 +477,22 @@ describe('buildPullRequest', () => {
 describe('fetchIssue', () => {
   it('GitHub·Gitea는 issues API로, GitLab은 projects API로 조회하고 제목과 상태를 돌려준다', async () => {
     const github = await fetchIssue(parseRemote('git@github.com:acme/orders.git', {}), 57, {
-      env: { B_STUDIO_GITHUB_TOKEN: 't' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 't' },
       fetch: fakeFetch([{ status: 200, body: { state: 'open', title: 'PR 미리보기', html_url: 'https://github.com/acme/orders/issues/57' } }]).fn,
     });
     expect(github).toEqual({ state: 'open', title: 'PR 미리보기', url: 'https://github.com/acme/orders/issues/57' });
 
     const giteaCall = fakeFetch([{ status: 200, body: { state: 'closed', title: '닫힌 이슈', html_url: 'https://git.corp.local/dev/orders/issues/3' } }]);
-    const gitea = await fetchIssue(parseRemote('https://git.corp.local/dev/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitea' }), 3, {
-      env: { B_STUDIO_GITEA_TOKEN: 't' },
+    const gitea = await fetchIssue(parseRemote('https://git.corp.local/dev/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitea' }), 3, {
+      env: { JANGSEUNG_GITEA_TOKEN: 't' },
       fetch: giteaCall.fn,
     });
     expect(gitea).toEqual({ state: 'closed', title: '닫힌 이슈', url: 'https://git.corp.local/dev/orders/issues/3' });
     expect(giteaCall.calls[0]).toMatchObject({ url: 'https://git.corp.local/api/v1/repos/dev/orders/issues/3', headers: { authorization: 'token t' } });
 
     const gitlabCall = fakeFetch([{ status: 200, body: { state: 'opened', title: 'MR 미리보기', web_url: 'https://gitlab.corp.local/platform/orders/-/issues/3' } }]);
-    const gitlab = await fetchIssue(parseRemote('git@gitlab.corp.local:platform/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitlab' }), 3, {
-      env: { B_STUDIO_GITLAB_TOKEN: 't' },
+    const gitlab = await fetchIssue(parseRemote('git@gitlab.corp.local:platform/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitlab' }), 3, {
+      env: { JANGSEUNG_GITLAB_TOKEN: 't' },
       fetch: gitlabCall.fn,
     });
     // GitLab은 opened를 open으로 바꾼다
@@ -503,14 +503,14 @@ describe('fetchIssue', () => {
   it('조회가 실패하면 이유를 담아 던지고, 토큰이 없으면 요청하지 않는다', async () => {
     const failure = fakeFetch([{ status: 404, body: { message: 'Not Found' } }]);
     const error = await fetchIssue(parseRemote('git@github.com:acme/orders.git', {}), 999, {
-      env: { B_STUDIO_GITHUB_TOKEN: 't' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 't' },
       fetch: failure.fn,
     }).catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(PullRequestError);
     expect((error as Error).message).toContain('HTTP 404');
 
     const none = fakeFetch([]);
-    await expect(fetchIssue(parseRemote('git@github.com:acme/orders.git', {}), 57, { env: {}, fetch: none.fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(fetchIssue(parseRemote('git@github.com:acme/orders.git', {}), 57, { env: {}, fetch: none.fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     await expect(fetchIssue(parseRemote('/Users/dev/orders', {}), 57, { env: {}, fetch: none.fn })).rejects.toThrow(PullRequestError);
     expect(none.calls).toHaveLength(0);
   });
@@ -534,7 +534,7 @@ describe('listIssues', () => {
         ],
       },
     ]);
-    const issues = await listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: github.fn });
+    const issues = await listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: github.fn });
 
     expect(issues).toEqual([
       { number: 12, title: '로그인 오류', author: 'yuna', labels: ['bug', 'p1'], updatedAt: '2026-09-20T00:00:00Z', url: 'https://github.com/acme/orders/issues/12', state: 'open' },
@@ -547,9 +547,9 @@ describe('listIssues', () => {
         body: [{ number: 3, title: '닫힌 이슈', user: { login: 'dev' }, labels: [], updated_at: '2026-09-19T00:00:00Z', html_url: 'https://git.corp.local/dev/orders/issues/3', state: 'closed' }],
       },
     ]);
-    const gitea = await listIssues(parseRemote('https://git.corp.local/dev/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitea' }), {
+    const gitea = await listIssues(parseRemote('https://git.corp.local/dev/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitea' }), {
       state: 'closed',
-      env: { B_STUDIO_GITEA_TOKEN: 't' },
+      env: { JANGSEUNG_GITEA_TOKEN: 't' },
       fetch: giteaCall.fn,
     });
     expect(gitea).toEqual([{ number: 3, title: '닫힌 이슈', author: 'dev', labels: [], updatedAt: '2026-09-19T00:00:00Z', url: 'https://git.corp.local/dev/orders/issues/3', state: 'closed' }]);
@@ -566,28 +566,28 @@ describe('listIssues', () => {
         ],
       },
     ]);
-    const issues = await listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn });
+    const issues = await listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn });
     expect(issues[0]?.body).toBe('재현 방법...');
     expect(issues[1]?.body).toBeUndefined();
   });
 
   it('작성자가 없으면 "알 수 없음"으로 채운다', async () => {
     const { fn } = fakeFetch([{ status: 200, body: [{ number: 1, title: '작성자 없음', labels: [], updated_at: '2026-09-01T00:00:00Z', html_url: 'https://github.com/acme/orders/issues/1', state: 'open' }] }]);
-    const issues = await listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn });
+    const issues = await listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn });
     expect(issues[0]?.author).toBe('알 수 없음');
   });
 
   it('GitLab이나 사용량 한도, 토큰 없음은 명확한 오류로 알린다', async () => {
     const none = fakeFetch([]);
     await expect(listIssues(parseRemote('/Users/dev/orders', {}), { env: {}, fetch: none.fn })).rejects.toThrow(PullRequestError);
-    await expect(listIssues(parseRemote('git@gitlab.corp.local:platform/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitlab' }), { env: { B_STUDIO_GITLAB_TOKEN: 't' }, fetch: none.fn })).rejects.toThrow(
+    await expect(listIssues(parseRemote('git@gitlab.corp.local:platform/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitlab' }), { env: { JANGSEUNG_GITLAB_TOKEN: 't' }, fetch: none.fn })).rejects.toThrow(
       'GitHub·Gitea만 지원합니다',
     );
-    await expect(listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: {}, fetch: none.fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: {}, fetch: none.fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     expect(none.calls).toHaveLength(0);
 
     const limited = fakeFetch([{ status: 403, body: { message: 'API rate limit exceeded' }, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1780000000' } }]);
-    const error = await listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: limited.fn }).catch((reason: unknown) => reason);
+    const error = await listIssues(parseRemote('git@github.com:acme/orders.git', {}), { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: limited.fn }).catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(RepositoryRateLimitError);
     expect((error as RepositoryRateLimitError).retryAt).toBe(new Date(1_780_000_000 * 1000).toISOString());
   });
@@ -614,7 +614,7 @@ describe('listPullRequests', () => {
       { status: 200, body: [{ user: { login: 'reviewer' }, state: 'APPROVED', submitted_at: '2026-09-22T01:00:00Z' }] },
     ]);
     const pulls = await listPullRequests(parseRemote('git@github.com:acme/orders.git', {}), {
-      env: { B_STUDIO_GITHUB_TOKEN: 't' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 't' },
       fetch: fn,
       branchSessionId: (branch) => (branch === 'b-studio/orders-s1' ? 's1' : undefined),
     });
@@ -648,7 +648,7 @@ describe('listPullRequests', () => {
       { status: 200, body: [] },
     ]);
     const pulls = await listPullRequests(parseRemote('git@github.com:acme/orders.git', {}), {
-      env: { B_STUDIO_GITHUB_TOKEN: 't' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 't' },
       fetch: fn,
       branchSessionId: () => undefined,
     });
@@ -663,7 +663,7 @@ describe('listPullRequests', () => {
       { status: 200, body: { check_runs: [{ status: 'in_progress', conclusion: null }] } },
       { status: 200, body: [] },
     ]);
-    const pendingResult = await listPullRequests(parseRemote('git@github.com:acme/orders.git', {}), { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: pending.fn });
+    const pendingResult = await listPullRequests(parseRemote('git@github.com:acme/orders.git', {}), { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: pending.fn });
     expect(pendingResult[0]?.checkStatus).toBe('pending');
 
     const failed = fakeFetch([
@@ -671,7 +671,7 @@ describe('listPullRequests', () => {
       { status: 200, body: { check_runs: [{ status: 'completed', conclusion: 'failure' }] } },
       { status: 200, body: [{ user: { login: 'reviewer' }, state: 'CHANGES_REQUESTED', submitted_at: '2026-09-22T01:00:00Z' }] },
     ]);
-    const failedResult = await listPullRequests(parseRemote('git@github.com:acme/orders.git', {}), { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: failed.fn });
+    const failedResult = await listPullRequests(parseRemote('git@github.com:acme/orders.git', {}), { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: failed.fn });
     expect(failedResult[0]?.checkStatus).toBe('failure');
     expect(failedResult[0]?.reviewDecision).toBe('changes_requested');
   });
@@ -695,7 +695,7 @@ describe('listPullRequests', () => {
         ],
       },
     ]);
-    const pulls = await listPullRequests(parseRemote('https://git.corp.local/dev/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitea' }), { env: { B_STUDIO_GITEA_TOKEN: 't' }, fetch: fn });
+    const pulls = await listPullRequests(parseRemote('https://git.corp.local/dev/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitea' }), { env: { JANGSEUNG_GITEA_TOKEN: 't' }, fetch: fn });
     expect(pulls[0]?.checkStatus).toBeUndefined();
     expect(pulls[0]?.reviewDecision).toBeUndefined();
     expect(calls).toHaveLength(1);
@@ -703,7 +703,7 @@ describe('listPullRequests', () => {
 
   it('토큰이 없거나 지원하지 않는 호스트면 요청하지 않는다', async () => {
     const none = fakeFetch([]);
-    await expect(listPullRequests(parseRemote('git@github.com:acme/orders.git', {}), { env: {}, fetch: none.fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(listPullRequests(parseRemote('git@github.com:acme/orders.git', {}), { env: {}, fetch: none.fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     await expect(listPullRequests(parseRemote('/Users/dev/orders', {}), { env: {}, fetch: none.fn })).rejects.toThrow(PullRequestError);
     expect(none.calls).toHaveLength(0);
   });
@@ -714,7 +714,7 @@ describe('createIssue', () => {
 
   it('GitHub·Gitea는 issues API로, GitLab은 projects API로 이슈를 만들고 번호와 주소를 돌려준다', async () => {
     const github = fakeFetch([{ status: 201, body: { number: 66, html_url: 'https://github.com/acme/orders/issues/66' } }]);
-    const created = await createIssue(parseRemote('git@github.com:acme/orders.git', {}), issue, { env: { B_STUDIO_GITHUB_TOKEN: 'ghp' }, fetch: github.fn });
+    const created = await createIssue(parseRemote('git@github.com:acme/orders.git', {}), issue, { env: { JANGSEUNG_GITHUB_TOKEN: 'ghp' }, fetch: github.fn });
     expect(created).toEqual({ number: 66, url: 'https://github.com/acme/orders/issues/66' });
     expect(github.calls[0]).toMatchObject({
       url: 'https://api.github.com/repos/acme/orders/issues',
@@ -724,8 +724,8 @@ describe('createIssue', () => {
     });
 
     const gitea = fakeFetch([{ status: 201, body: { number: 3, html_url: 'https://git.corp.local/dev/orders/issues/3' } }]);
-    const giteaIssue = await createIssue(parseRemote('https://git.corp.local/dev/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitea' }), { title: 't', body: 'b' }, {
-      env: { B_STUDIO_GITEA_TOKEN: 't' },
+    const giteaIssue = await createIssue(parseRemote('https://git.corp.local/dev/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitea' }), { title: 't', body: 'b' }, {
+      env: { JANGSEUNG_GITEA_TOKEN: 't' },
       fetch: gitea.fn,
     });
     expect(giteaIssue).toEqual({ number: 3, url: 'https://git.corp.local/dev/orders/issues/3' });
@@ -734,8 +734,8 @@ describe('createIssue', () => {
     expect(gitea.calls[0]!.body).toEqual({ title: 't', body: 'b' });
 
     const gitlab = fakeFetch([{ status: 201, body: { iid: 7, web_url: 'https://gitlab.corp.local/platform/orders/-/issues/7' } }]);
-    const mr = await createIssue(parseRemote('git@gitlab.corp.local:platform/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitlab' }), issue, {
-      env: { B_STUDIO_GITLAB_TOKEN: 'glpat' },
+    const mr = await createIssue(parseRemote('git@gitlab.corp.local:platform/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitlab' }), issue, {
+      env: { JANGSEUNG_GITLAB_TOKEN: 'glpat' },
       fetch: gitlab.fn,
     });
     expect(mr).toEqual({ number: 7, url: 'https://gitlab.corp.local/platform/orders/-/issues/7' });
@@ -748,7 +748,7 @@ describe('createIssue', () => {
 
   it('거절 사유를 알려 주되 토큰은 메시지에 넣지 않고, 토큰이 없으면 요청하지 않는다', async () => {
     const failure = fakeFetch([{ status: 401, body: { message: 'Bad credentials' } }]);
-    const error = await createIssue(parseRemote('git@github.com:acme/orders.git', {}), issue, { env: { B_STUDIO_GITHUB_TOKEN: 'ghp_secret' }, fetch: failure.fn }).catch(
+    const error = await createIssue(parseRemote('git@github.com:acme/orders.git', {}), issue, { env: { JANGSEUNG_GITHUB_TOKEN: 'ghp_secret' }, fetch: failure.fn }).catch(
       (reason: unknown) => reason,
     );
     expect(error).toBeInstanceOf(PullRequestError);
@@ -756,7 +756,7 @@ describe('createIssue', () => {
     expect((error as Error).message).not.toContain('ghp_secret');
 
     const none = fakeFetch([]);
-    await expect(createIssue(parseRemote('git@github.com:acme/orders.git', {}), issue, { env: {}, fetch: none.fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(createIssue(parseRemote('git@github.com:acme/orders.git', {}), issue, { env: {}, fetch: none.fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     await expect(createIssue(parseRemote('/Users/dev/orders', {}), issue, { env: {}, fetch: none.fn })).rejects.toThrow(PullRequestError);
     expect(none.calls).toHaveLength(0);
   });
@@ -769,7 +769,7 @@ describe('addSubIssue', () => {
       { status: 200, body: { id: 90_005, number: 5 } },
       { status: 201, body: { number: 5 } },
     ]);
-    const result = await addSubIssue(parseRemote('git@github.com:acme/orders.git', {}), 7, 5, { env: { B_STUDIO_GITHUB_TOKEN: 'ghp' }, fetch: fn });
+    const result = await addSubIssue(parseRemote('git@github.com:acme/orders.git', {}), 7, 5, { env: { JANGSEUNG_GITHUB_TOKEN: 'ghp' }, fetch: fn });
 
     expect(result).toEqual({ supported: true });
     expect(calls[0]).toMatchObject({ url: 'https://api.github.com/repos/acme/orders/issues/5', method: 'GET' });
@@ -782,8 +782,8 @@ describe('addSubIssue', () => {
 
   it('Gitea·GitLab은 지원하지 않는다고 돌려주고 요청하지 않는다', async () => {
     const { fn, calls } = fakeFetch([]);
-    const gitea = await addSubIssue(parseRemote('https://git.corp.local/dev/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitea' }), 7, 5, { env: {}, fetch: fn });
-    const gitlab = await addSubIssue(parseRemote('git@gitlab.corp.local:platform/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitlab' }), 7, 5, { env: {}, fetch: fn });
+    const gitea = await addSubIssue(parseRemote('https://git.corp.local/dev/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitea' }), 7, 5, { env: {}, fetch: fn });
+    const gitlab = await addSubIssue(parseRemote('git@gitlab.corp.local:platform/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitlab' }), 7, 5, { env: {}, fetch: fn });
 
     expect(gitea).toEqual({ supported: false });
     expect(gitlab).toEqual({ supported: false });
@@ -792,14 +792,14 @@ describe('addSubIssue', () => {
 
   it('GitHub에서 토큰이 없으면 요청하지 않고, 연결 실패는 토큰을 넣지 않고 알린다', async () => {
     const none = fakeFetch([]);
-    await expect(addSubIssue(parseRemote('git@github.com:acme/orders.git', {}), 7, 5, { env: {}, fetch: none.fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(addSubIssue(parseRemote('git@github.com:acme/orders.git', {}), 7, 5, { env: {}, fetch: none.fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     expect(none.calls).toHaveLength(0);
 
     const failure = fakeFetch([
       { status: 200, body: { id: 90_005 } },
       { status: 410, body: { message: 'Gone' } },
     ]);
-    const error = await addSubIssue(parseRemote('git@github.com:acme/orders.git', {}), 7, 5, { env: { B_STUDIO_GITHUB_TOKEN: 'ghp_secret' }, fetch: failure.fn }).catch(
+    const error = await addSubIssue(parseRemote('git@github.com:acme/orders.git', {}), 7, 5, { env: { JANGSEUNG_GITHUB_TOKEN: 'ghp_secret' }, fetch: failure.fn }).catch(
       (reason: unknown) => reason,
     );
     expect((error as Error).message).toContain('HTTP 410');
@@ -863,7 +863,7 @@ describe('fetchIssueDetail', () => {
       },
     ]);
 
-    const issue = await fetchIssueDetail(parseRemote('git@github.com:acme/orders.git', {}), 57, { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn });
+    const issue = await fetchIssueDetail(parseRemote('git@github.com:acme/orders.git', {}), 57, { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn });
 
     expect(issue.assignees).toEqual(['kim', 'dev']);
     expect(issue.taskList).toEqual({ total: 2, checked: 1, items: [{ text: '인덱스 추가', checked: false }, { text: '쿼리 프로파일링', checked: true }] });
@@ -883,7 +883,7 @@ describe('fetchIssueDetail', () => {
       { status: 200, body: many },
       { status: 200, body: [] },
     ]);
-    const issue = await fetchIssueDetail(parseRemote('git@github.com:acme/orders.git', {}), 1, { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn });
+    const issue = await fetchIssueDetail(parseRemote('git@github.com:acme/orders.git', {}), 1, { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn });
     expect(issue.comments).toHaveLength(20);
     expect(issue.comments[0]?.body).toBe('댓글 5');
     expect(issue.totalComments).toBe(25);
@@ -892,7 +892,7 @@ describe('fetchIssueDetail', () => {
 
   it('토큰이 없거나 지원하지 않는 호스트면 요청하지 않는다', async () => {
     const none = fakeFetch([]);
-    await expect(fetchIssueDetail(parseRemote('git@github.com:acme/orders.git', {}), 1, { env: {}, fetch: none.fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(fetchIssueDetail(parseRemote('git@github.com:acme/orders.git', {}), 1, { env: {}, fetch: none.fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     await expect(fetchIssueDetail(parseRemote('/Users/dev/orders', {}), 1, { env: {}, fetch: none.fn })).rejects.toThrow(PullRequestError);
     expect(none.calls).toHaveLength(0);
   });
@@ -926,7 +926,7 @@ describe('fetchPullRequestDetail', () => {
     ]);
 
     const pull = await fetchPullRequestDetail(parseRemote('git@github.com:acme/orders.git', {}), 21, {
-      env: { B_STUDIO_GITHUB_TOKEN: 't' },
+      env: { JANGSEUNG_GITHUB_TOKEN: 't' },
       fetch: fn,
       branchSessionId: (branch) => (branch === 'b-studio/orders-s1' ? 's1' : undefined),
     });
@@ -964,7 +964,7 @@ describe('fetchPullRequestDetail', () => {
       { status: 200, body: [{ filename: 'big.ts', status: 'modified', additions: 1, deletions: 1, patch: bigPatch }] },
       { status: 200, body: [] },
     ]);
-    const pull = await fetchPullRequestDetail(parseRemote('git@github.com:acme/orders.git', {}), 1, { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn });
+    const pull = await fetchPullRequestDetail(parseRemote('git@github.com:acme/orders.git', {}), 1, { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn });
     expect(pull.files[0]?.truncated).toBe(true);
     expect(pull.files[0]?.patch?.length).toBeLessThan(bigPatch.length);
   });
@@ -989,7 +989,7 @@ describe('fetchPullRequestDetail', () => {
       },
       { status: 200, body: [{ user: { login: 'reviewer' }, state: 'APPROVED', submitted_at: '2026-09-18T01:00:00Z' }] },
     ]);
-    const pull = await fetchPullRequestDetail(parseRemote('https://git.corp.local/dev/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitea' }), 5, { env: { B_STUDIO_GITEA_TOKEN: 't' }, fetch: fn });
+    const pull = await fetchPullRequestDetail(parseRemote('https://git.corp.local/dev/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitea' }), 5, { env: { JANGSEUNG_GITEA_TOKEN: 't' }, fetch: fn });
 
     expect(pull.checkStatus).toBeUndefined();
     expect(pull.reviewDecision).toBeUndefined();
@@ -1003,7 +1003,7 @@ describe('fetchPullRequestDetail', () => {
 
   it('토큰이 없거나 지원하지 않는 호스트면 요청하지 않는다', async () => {
     const none = fakeFetch([]);
-    await expect(fetchPullRequestDetail(parseRemote('git@github.com:acme/orders.git', {}), 1, { env: {}, fetch: none.fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(fetchPullRequestDetail(parseRemote('git@github.com:acme/orders.git', {}), 1, { env: {}, fetch: none.fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     await expect(fetchPullRequestDetail(parseRemote('/Users/dev/orders', {}), 1, { env: {}, fetch: none.fn })).rejects.toThrow(PullRequestError);
     expect(none.calls).toHaveLength(0);
   });
@@ -1014,7 +1014,7 @@ const github = parseRemote('git@github.com:acme/orders.git', {});
 describe('updateIssue', () => {
   it('본문·라벨·상태를 PATCH로 고친다', async () => {
     const { fn, calls } = fakeFetch([{ status: 200, body: {} }]);
-    await updateIssue(github, 42, { body: '새 본문', labels: ['b-studio:req'], state: 'closed' }, { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn });
+    await updateIssue(github, 42, { body: '새 본문', labels: ['b-studio:req'], state: 'closed' }, { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn });
     expect(calls[0]).toMatchObject({
       url: 'https://api.github.com/repos/acme/orders/issues/42',
       method: 'PATCH',
@@ -1024,7 +1024,7 @@ describe('updateIssue', () => {
 
   it('거절되면 PullRequestError를 던진다', async () => {
     const { fn } = fakeFetch([{ status: 404, body: { message: 'Not Found' } }]);
-    await expect(updateIssue(github, 42, { body: 'x' }, { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow(PullRequestError);
+    await expect(updateIssue(github, 42, { body: 'x' }, { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow(PullRequestError);
   });
 });
 
@@ -1081,7 +1081,7 @@ describe('updatePullRequestBody', () => {
   it('지금 본문을 먼저 읽어(GET) 관리형 영역만 바꾸고 제목은 건드리지 않는다(GitHub)', async () => {
     const existing = `사람이 적은 메모\n\n${PR_MANAGED_BODY_BEGIN}\n옛 초안\n${PR_MANAGED_BODY_END}`;
     const { fn, calls } = fakeFetch([{ status: 200, body: { body: existing } }, { status: 200, body: {} }]);
-    const result = await updatePullRequestBody(github, 22, '새 초안', { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn });
+    const result = await updatePullRequestBody(github, 22, '새 초안', { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn });
 
     expect(calls[0]).toMatchObject({ url: 'https://api.github.com/repos/acme/orders/pulls/22', method: 'GET' });
     expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/acme/orders/pulls/22', method: 'PATCH' });
@@ -1092,17 +1092,17 @@ describe('updatePullRequestBody', () => {
 
   it('사람이 쓴 긴 본문 때문에 관리 영역이 들어갈 자리가 없으면 고치지 않고 알린다(갱신됐다고 하지 않는다)', async () => {
     const { fn, calls } = fakeFetch([{ status: 200, body: { body: '사람이 직접 쓴 아주 긴 설명 '.repeat(4000) } }]);
-    await expect(updatePullRequestBody(github, 22, '새 초안', { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow('PR 본문이 길이 한도에 가까워 jangseung 영역을 넣지 못했습니다');
+    await expect(updatePullRequestBody(github, 22, '새 초안', { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow('PR 본문이 길이 한도에 가까워 jangseung 영역을 넣지 못했습니다');
     expect(calls).toHaveLength(1);
   });
 
   it('GitLab은 MR을 GET한 뒤 description만 PUT한다', async () => {
-    const remote = parseRemote('git@gitlab.corp.local:platform/orders.git', { B_STUDIO_GIT_PROVIDER: 'gitlab' });
+    const remote = parseRemote('git@gitlab.corp.local:platform/orders.git', { JANGSEUNG_GIT_PROVIDER: 'gitlab' });
     const { fn, calls } = fakeFetch([
       { status: 200, body: { description: `${PR_MANAGED_BODY_BEGIN}\n옛 초안\n${PR_MANAGED_BODY_END}` } },
       { status: 200, body: {} },
     ]);
-    await updatePullRequestBody(remote, 3, '새 초안', { env: { B_STUDIO_GITLAB_TOKEN: 'glpat' }, fetch: fn });
+    await updatePullRequestBody(remote, 3, '새 초안', { env: { JANGSEUNG_GITLAB_TOKEN: 'glpat' }, fetch: fn });
 
     expect(calls[0]).toMatchObject({ url: 'https://gitlab.corp.local/api/v4/projects/platform%2Forders/merge_requests/3', method: 'GET' });
     expect(calls[1]).toMatchObject({ method: 'PUT' });
@@ -1111,12 +1111,12 @@ describe('updatePullRequestBody', () => {
 
   it('조회나 수정이 거절되면 PullRequestError를 던진다', async () => {
     const { fn } = fakeFetch([{ status: 404, body: { message: 'Not Found' } }]);
-    await expect(updatePullRequestBody(github, 22, '새 초안', { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow(PullRequestError);
+    await expect(updatePullRequestBody(github, 22, '새 초안', { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow(PullRequestError);
   });
 
   it('토큰이 없으면 요청하지 않는다', async () => {
     const { fn, calls } = fakeFetch([]);
-    await expect(updatePullRequestBody(github, 22, '새 초안', { env: {}, fetch: fn })).rejects.toThrow('B_STUDIO_GITHUB_TOKEN');
+    await expect(updatePullRequestBody(github, 22, '새 초안', { env: {}, fetch: fn })).rejects.toThrow('JANGSEUNG_GITHUB_TOKEN');
     expect(calls).toHaveLength(0);
   });
 });
@@ -1124,12 +1124,12 @@ describe('updatePullRequestBody', () => {
 describe('listIssueComments · updateComment', () => {
   it('댓글 목록을 읽고 하나를 고친다', async () => {
     const list = fakeFetch([{ status: 200, body: [{ id: 1, body: '첫 댓글', html_url: 'https://github.com/acme/orders/issues/1#issuecomment-1' }] }]);
-    const comments = await listIssueComments(github, 1, { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: list.fn });
+    const comments = await listIssueComments(github, 1, { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: list.fn });
     expect(comments).toEqual([{ id: 1, body: '첫 댓글', url: 'https://github.com/acme/orders/issues/1#issuecomment-1' }]);
     expect(list.calls[0]!.url).toBe('https://api.github.com/repos/acme/orders/issues/1/comments?per_page=100');
 
     const update = fakeFetch([{ status: 200, body: {} }]);
-    await updateComment(github, 1, '갱신된 상태', { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: update.fn });
+    await updateComment(github, 1, '갱신된 상태', { env: { JANGSEUNG_GITHUB_TOKEN: 't' }, fetch: update.fn });
     expect(update.calls[0]).toMatchObject({ url: 'https://api.github.com/repos/acme/orders/issues/comments/1', method: 'PATCH', body: { body: '갱신된 상태' } });
   });
 });

@@ -106,7 +106,7 @@ import { frozenModule, loadTable } from './frozen-vectors';
 const FROZEN = loadTable(new URL('./sessions-terminal-classify-vectors.json', import.meta.url));
 const { LEGACY_AGENT_READ_TOOLS, LEGACY_CODEX_READ_TOOLS, legacyIsReadTool, legacyServerPrompt, legacyServerReadOnly } = frozenModule(FROZEN, 'session-terminal-classify-legacy:');
 
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR, experimental: process.env.JANGSEUNG_EXPERIMENTAL, usage: process.env.JANGSEUNG_USAGE_DIR };
 
 const STUDIO_YAML = `version: 1
 name: termclassify
@@ -139,18 +139,18 @@ beforeEach(async () => {
   fake.hold = undefined;
   fake.interrupts = [];
   await serveContract();
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_EXPERIMENTAL = '1';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_EXPERIMENTAL = '1';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
@@ -181,11 +181,11 @@ afterEach(async () => {
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_AUTH', saved.auth],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_EXPERIMENTAL', saved.experimental],
-    ['B_STUDIO_USAGE_DIR', saved.usage],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_AUTH', saved.auth],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_EXPERIMENTAL', saved.experimental],
+    ['JANGSEUNG_USAGE_DIR', saved.usage],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;

@@ -11,6 +11,7 @@ import { isRepeatNote, type AgentEvent, type AgentUsage } from '@jangseung/agent
 import { analyzeContextGrowth } from '../context-growth';
 import type { StudioEvent } from '../studio-events';
 import { costForUsageByModel, estimateCostUsd, matchTokenPrices, parsePriceTable, type TokenBigResult, type TokenPrices, type TokenReport, type TokenTrimmed, type TokenTurn, type TokenToolTotal, type TokenWarning } from '../token-types';
+import { readEnv } from '@jangseung/spec/env';
 
 export { estimateCostUsd } from '../token-types';
 export type { TokenBigResult, TokenPrices, TokenReport, TokenToolTotal, TokenTrimmed, TokenTurn, TokenWarning, TokenWarningKind } from '../token-types';
@@ -68,7 +69,7 @@ interface DraftRun {
 export interface TokenPricing {
   /** 모든 모델에 같은 단가(기존 환경 변수 네 개) */
   single?: TokenPrices;
-  /** 모델 이름 일부 → 단가(B_STUDIO_TOKEN_PRICES_JSON) */
+  /** 모델 이름 일부 → 단가(JANGSEUNG_TOKEN_PRICES_JSON) */
   byModel?: Record<string, TokenPrices>;
   /** 단가 표를 읽지 못한 이유. 있으면 보고서에 경고로 남기고 단가 없음으로 취급한다 */
   error?: string;
@@ -409,27 +410,27 @@ function readsNodeModules(name: string, input: unknown): boolean {
  */
 export function pricesFromEnv(env: Record<string, string | undefined>): TokenPrices | undefined {
   const read = (name: string): number | undefined => {
-    const raw = env[name]?.trim();
+    const raw = readEnv(env, name)?.trim();
     if (!raw) return undefined;
     const value = Number(raw);
     return Number.isFinite(value) && value >= 0 ? value : undefined;
   };
-  const inputPerM = read('B_STUDIO_PRICE_INPUT_PER_M');
-  const outputPerM = read('B_STUDIO_PRICE_OUTPUT_PER_M');
-  const cacheReadPerM = read('B_STUDIO_PRICE_CACHE_READ_PER_M');
-  const cacheWritePerM = read('B_STUDIO_PRICE_CACHE_WRITE_PER_M');
+  const inputPerM = read('JANGSEUNG_PRICE_INPUT_PER_M');
+  const outputPerM = read('JANGSEUNG_PRICE_OUTPUT_PER_M');
+  const cacheReadPerM = read('JANGSEUNG_PRICE_CACHE_READ_PER_M');
+  const cacheWritePerM = read('JANGSEUNG_PRICE_CACHE_WRITE_PER_M');
   if (inputPerM === undefined || outputPerM === undefined || cacheReadPerM === undefined || cacheWritePerM === undefined) return undefined;
   return { inputPerM, outputPerM, cacheReadPerM, cacheWritePerM };
 }
 
 /**
- * 환경 변수에서 보고서용 단가를 모은다. 모델별 표(`B_STUDIO_TOKEN_PRICES_JSON`)가 잘못된 JSON이면
+ * 환경 변수에서 보고서용 단가를 모은다. 모델별 표(`JANGSEUNG_TOKEN_PRICES_JSON`)가 잘못된 JSON이면
  * 서버를 죽이지 않고 error에 이유를 담아 보고서 경고로 넘긴다(단가 없음으로 취급).
  */
 export function tokenPricing(env: Record<string, string | undefined>): TokenPricing {
   const single = pricesFromEnv(env);
   const base: TokenPricing = single ? { single } : {};
-  const raw = env.B_STUDIO_TOKEN_PRICES_JSON?.trim();
+  const raw = readEnv(env, 'JANGSEUNG_TOKEN_PRICES_JSON')?.trim();
   if (!raw) return base;
   try {
     return { ...base, byModel: parsePriceTable(JSON.parse(raw)) };

@@ -34,7 +34,7 @@ export interface TaskPlanMetrics {
   /** 만든 세션 수 (sessionId가 있는 레인 + 통합) */
   sessions: number;
   /**
-   * 계획 모델이 레인 사이 계약을 받은 호출(B_STUDIO_PLAN_CONTRACTS). 계획 호출 지표 옆에 따로 남긴다.
+   * 계획 모델이 레인 사이 계약을 받은 호출(JANGSEUNG_PLAN_CONTRACTS). 계획 호출 지표 옆에 따로 남긴다.
    * 이 호출의 usage·호출 수는 위 합계에도 들어간다 — 계약이 공짜처럼 보이면 안 된다
    */
   contracts?: TaskPlanContractsMetrics;

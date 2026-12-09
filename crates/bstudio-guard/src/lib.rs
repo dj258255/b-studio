@@ -25,6 +25,7 @@ pub mod doc_lint;
 pub mod docker_format;
 pub mod docs;
 pub mod edge_config;
+pub mod env_name;
 pub mod external_call;
 pub mod explore_qa;
 pub mod gate_assets;

@@ -185,7 +185,7 @@ export const mutateScenarios: MutateScenario[] = [
   {
     name: 'mutate-forbidden',
     covers: '인증(프록시)을 켜면 만든 사람과 관리자만 바꾼다: 남은 403(글에 만든 사람), 만든 사람이 없거나 빈 글자인 세션은 관리자만, 이름은 정확히 같아야 하고, 403 뒤 폴더는 그대로, 없는 세션은 권한을 지나 404',
-    options: { env: { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: SECRET, B_STUDIO_AUTH_ADMINS: 'root, boss' } },
+    options: { env: { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: SECRET, JANGSEUNG_AUTH_ADMINS: 'root, boss' } },
     fixtures: async (world) => {
       const pid = deadPid();
       await writeFixture(world, { dir: 'demo-alpha', id: 'alpha', owner: 'dev', savedAt: SAVED_AT }, pid);

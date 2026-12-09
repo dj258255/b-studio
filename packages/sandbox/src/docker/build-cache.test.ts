@@ -62,15 +62,15 @@ function buildLine(log: string): string {
 }
 
 beforeEach(() => {
-  delete process.env.B_STUDIO_SANDBOX_BUILD_NO_CACHE;
+  delete process.env.JANGSEUNG_SANDBOX_BUILD_NO_CACHE;
 });
 
 describe('샌드박스 빌드 캐시', () => {
   it('sandboxBuildNoCache는 1·true만 켠다', () => {
     expect(sandboxBuildNoCache({} as NodeJS.ProcessEnv)).toBe(false);
-    expect(sandboxBuildNoCache({ B_STUDIO_SANDBOX_BUILD_NO_CACHE: '1' } as NodeJS.ProcessEnv)).toBe(true);
-    expect(sandboxBuildNoCache({ B_STUDIO_SANDBOX_BUILD_NO_CACHE: 'true' } as NodeJS.ProcessEnv)).toBe(true);
-    expect(sandboxBuildNoCache({ B_STUDIO_SANDBOX_BUILD_NO_CACHE: '0' } as NodeJS.ProcessEnv)).toBe(false);
+    expect(sandboxBuildNoCache({ JANGSEUNG_SANDBOX_BUILD_NO_CACHE: '1' } as NodeJS.ProcessEnv)).toBe(true);
+    expect(sandboxBuildNoCache({ JANGSEUNG_SANDBOX_BUILD_NO_CACHE: 'true' } as NodeJS.ProcessEnv)).toBe(true);
+    expect(sandboxBuildNoCache({ JANGSEUNG_SANDBOX_BUILD_NO_CACHE: '0' } as NodeJS.ProcessEnv)).toBe(false);
   });
 
   it('기본은 --no-cache 없이 빌드하고 스냅샷 시드 복사를 한다', async () => {
@@ -87,8 +87,8 @@ describe('샌드박스 빌드 캐시', () => {
     expect(args).toContain('[ -f /from/');
   });
 
-  it('B_STUDIO_SANDBOX_BUILD_NO_CACHE=1이면 --no-cache로 빌드하고 스냅샷을 쓰지 않는다', async () => {
-    process.env.B_STUDIO_SANDBOX_BUILD_NO_CACHE = '1';
+  it('JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1이면 --no-cache로 빌드하고 스냅샷을 쓰지 않는다', async () => {
+    process.env.JANGSEUNG_SANDBOX_BUILD_NO_CACHE = '1';
     try {
       const dir = await mkdtemp(path.join(tmpdir(), 'build-cache-'));
       const { dockerBin, log } = await fakeDocker(dir);
@@ -101,7 +101,7 @@ describe('샌드박스 빌드 캐시', () => {
       // 스냅샷 시드 복사를 건너뛴다(볼륨을 지우지는 않는다)
       expect(args).not.toContain('[ -f /from/');
     } finally {
-      delete process.env.B_STUDIO_SANDBOX_BUILD_NO_CACHE;
+      delete process.env.JANGSEUNG_SANDBOX_BUILD_NO_CACHE;
     }
   });
 });

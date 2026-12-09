@@ -406,10 +406,10 @@ describe('세션 터미널 (이슈 #673)', () => {
 
   it('sessionTerminalMode: 없음·빈 값은 host(기본), container는 container, host는 host, 그 밖은 던진다', () => {
     expect(sessionTerminalMode({})).toBe('host');
-    expect(sessionTerminalMode({ B_STUDIO_TERMINAL: '' })).toBe('host');
-    expect(sessionTerminalMode({ B_STUDIO_TERMINAL: 'container' })).toBe('container');
-    expect(sessionTerminalMode({ B_STUDIO_TERMINAL: 'host' })).toBe('host');
-    expect(() => sessionTerminalMode({ B_STUDIO_TERMINAL: 'hosts' })).toThrow('B_STUDIO_TERMINAL은 container, host 중 하나여야 합니다');
+    expect(sessionTerminalMode({ JANGSEUNG_TERMINAL: '' })).toBe('host');
+    expect(sessionTerminalMode({ JANGSEUNG_TERMINAL: 'container' })).toBe('container');
+    expect(sessionTerminalMode({ JANGSEUNG_TERMINAL: 'host' })).toBe('host');
+    expect(() => sessionTerminalMode({ JANGSEUNG_TERMINAL: 'hosts' })).toThrow('JANGSEUNG_TERMINAL은 container, host 중 하나여야 합니다');
   });
 
   it('관문에 닿지 못하면 그 백엔드의 안내 글을 그대로 보인다(방식마다 다르다)', async () => {
@@ -605,16 +605,16 @@ describe('터미널 감시(백엔드의 watch, 이슈 #695)', () => {
 });
 
 describe('Command Code 터미널: mod가 불러와졌다는 신호를 기다린다(보안 검토, ADR-233)', () => {
-  const savedEnv = { timeout: process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS };
+  const savedEnv = { timeout: process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS };
   const ccTarget = { ...target, cli: 'commandcode' as const };
   afterEach(() => {
-    if (savedEnv.timeout === undefined) delete process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS;
-    else process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS = savedEnv.timeout;
+    if (savedEnv.timeout === undefined) delete process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS;
+    else process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS = savedEnv.timeout;
   });
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it('session-start가 시간 안에 오지 않으면 훅 없이 뜬 것으로 본다: 경고를 보내고, 위반으로 알리고, 터미널을 닫는다', async () => {
-    process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS = '40';
+    process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS = '40';
     const { backend, record } = fakeBackend();
     const messages: TerminalMessage[] = [];
     const violations: string[] = [];
@@ -631,7 +631,7 @@ describe('Command Code 터미널: mod가 불러와졌다는 신호를 기다린�
   });
 
   it('session-start가 시간 안에 오면 아무 일도 없다(대조). reload로 끝난 뒤 새 session-start가 오지 않으면 위반이고, 오면 아니다', async () => {
-    process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS = '60';
+    process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS = '60';
     const { backend, record } = fakeBackend();
     const violations: string[] = [];
     await openSessionTerminal(id, { ...ccTarget, onViolation: (reason) => violations.push(reason) }, {}, backend);
@@ -656,7 +656,7 @@ describe('Command Code 터미널: mod가 불러와졌다는 신호를 기다린�
   });
 
   it('터미널을 닫으면 시계가 선다. commandcode가 아닌 CLI에는 걸지 않는다', async () => {
-    process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS = '40';
+    process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS = '40';
     const { backend } = fakeBackend();
     const violations: string[] = [];
     await openSessionTerminal(id, { ...ccTarget, onViolation: (reason) => violations.push(reason) }, {}, backend);
@@ -727,16 +727,16 @@ describe('Command Code 터미널: 띄우기 전에 설정이 jangseung의 mod를
 });
 
 describe('Gemini 터미널: 훅이 불러와졌다는 신호를 기다린다(ADR-242)', () => {
-  const savedEnv = { timeout: process.env.B_STUDIO_GEMINI_MOD_TIMEOUT_MS };
+  const savedEnv = { timeout: process.env.JANGSEUNG_GEMINI_MOD_TIMEOUT_MS };
   const gmTarget = { ...target, cli: 'gemini' as const };
   afterEach(() => {
-    if (savedEnv.timeout === undefined) delete process.env.B_STUDIO_GEMINI_MOD_TIMEOUT_MS;
-    else process.env.B_STUDIO_GEMINI_MOD_TIMEOUT_MS = savedEnv.timeout;
+    if (savedEnv.timeout === undefined) delete process.env.JANGSEUNG_GEMINI_MOD_TIMEOUT_MS;
+    else process.env.JANGSEUNG_GEMINI_MOD_TIMEOUT_MS = savedEnv.timeout;
   });
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it('session-start가 시간 안에 오지 않으면 훅 없이 뜬 것으로 본다: Gemini의 환경 변수로 줄인 시간 뒤 경고·위반·터미널 닫기. 오면 아무 일도 없다(대조)', async () => {
-    process.env.B_STUDIO_GEMINI_MOD_TIMEOUT_MS = '40';
+    process.env.JANGSEUNG_GEMINI_MOD_TIMEOUT_MS = '40';
     const { backend, record } = fakeBackend();
     const messages: TerminalMessage[] = [];
     const violations: string[] = [];
@@ -763,10 +763,10 @@ describe('Gemini 터미널: 훅이 불러와졌다는 신호를 기다린다(ADR
 
 describe('Gemini 터미널: 띄우기 전에 판과 설정을 본다(ADR-242)', () => {
   const dirs: string[] = [];
-  const saved = { bin: process.env.B_STUDIO_GEMINI_BIN, home: process.env.HOME };
+  const saved = { bin: process.env.JANGSEUNG_GEMINI_BIN, home: process.env.HOME };
   afterEach(async () => {
     for (const [key, value] of [
-      ['B_STUDIO_GEMINI_BIN', saved.bin],
+      ['JANGSEUNG_GEMINI_BIN', saved.bin],
       ['HOME', saved.home],
     ] as const) {
       if (value === undefined) delete process.env[key];
@@ -787,7 +787,7 @@ describe('Gemini 터미널: 띄우기 전에 판과 설정을 본다(ADR-242)', 
     const bin = path.join(base, 'fake-gemini.sh');
     await writeFile(bin, `#!/bin/sh\nprintf '%s' "$GEMINI_CLI_HOME" > ${JSON.stringify(seen)}\nprintf '%s\\n' ${JSON.stringify(version)}\n`);
     await chmod(bin, 0o755);
-    process.env.B_STUDIO_GEMINI_BIN = bin;
+    process.env.JANGSEUNG_GEMINI_BIN = bin;
     process.env.HOME = home;
     return { work, home, seen };
   }
@@ -826,7 +826,7 @@ describe('Gemini 터미널: 띄우기 전에 판과 설정을 본다(ADR-242)', 
     const { work } = await fixture('판 모름');
     const host = terminalBackend('host');
     expect(await host.preflight!({ ...target, root: work, cli: 'gemini' })).toContain('읽지 못해');
-    process.env.B_STUDIO_GEMINI_BIN = '/nonexistent/gemini';
+    process.env.JANGSEUNG_GEMINI_BIN = '/nonexistent/gemini';
     expect(await host.preflight!({ ...target, root: work, cli: 'gemini' })).toBeDefined();
   });
 
@@ -843,13 +843,13 @@ describe('세션의 AI 계정으로 터미널 CLI를 띄운다(#885)', () => {
     const { tmpdir } = await import('node:os');
     const path = await import('node:path');
     const root = await mkdtemp(path.join(tmpdir(), 'b-studio-account-terminal-'));
-    const saved = { bin: process.env.B_STUDIO_CLAUDE_BIN, gateway: process.env.B_STUDIO_AGENT_GATEWAY_DIR };
+    const saved = { bin: process.env.JANGSEUNG_CLAUDE_BIN, gateway: process.env.JANGSEUNG_AGENT_GATEWAY_DIR };
     try {
       const fake = path.join(root, 'claude');
       await writeFile(fake, '#!/bin/sh\n');
       await chmod(fake, 0o755);
-      process.env.B_STUDIO_CLAUDE_BIN = fake;
-      process.env.B_STUDIO_AGENT_GATEWAY_DIR = path.join(root, 'gateway');
+      process.env.JANGSEUNG_CLAUDE_BIN = fake;
+      process.env.JANGSEUNG_AGENT_GATEWAY_DIR = path.join(root, 'gateway');
       const backend = terminalBackend('host');
       const configDir = path.join(root, '.claude-fio');
       const place = await backend.prepare({ ...target, sandboxId: 'studio-orders-acct', accountDir: async () => configDir }, address);
@@ -860,7 +860,7 @@ describe('세션의 AI 계정으로 터미널 CLI를 띄운다(#885)', () => {
       expect(await readFile(path.join(plain, 'bin', 'claude'), 'utf8')).not.toContain('CLAUDE_CONFIG_DIR');
       await backend.remove('studio-orders-plain');
     } finally {
-      for (const [key, value] of [['B_STUDIO_CLAUDE_BIN', saved.bin], ['B_STUDIO_AGENT_GATEWAY_DIR', saved.gateway]] as const) {
+      for (const [key, value] of [['JANGSEUNG_CLAUDE_BIN', saved.bin], ['JANGSEUNG_AGENT_GATEWAY_DIR', saved.gateway]] as const) {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
       }
@@ -879,8 +879,8 @@ describe('세션의 AI 계정으로 터미널 CLI를 띄운다(#885)', () => {
 });
 
 describe('터미널로 돌릴 수 있는 백엔드와 AI 리뷰 고침의 길', () => {
-  const host = { B_STUDIO_TERMINAL: 'host' };
-  const container = { B_STUDIO_TERMINAL: 'container' };
+  const host = { JANGSEUNG_TERMINAL: 'host' };
+  const container = { JANGSEUNG_TERMINAL: 'container' };
 
   it('api는 이 컴퓨터 방식에서만 터미널로 돌릴 수 있다(컨테이너 방식은 api를 띄우지 않는다). codex는 두 방식 모두 돌린다(ADR-245)', () => {
     expect(isTerminalRunnableBackend('api', host)).toBe(true);
@@ -893,21 +893,21 @@ describe('터미널로 돌릴 수 있는 백엔드와 AI 리뷰 고침의 길', 
   });
 
   it('commandcode는 이 컴퓨터 방식이고 실험 스위치가 켜졌을 때만 터미널로 돌릴 수 있다. 컨테이너 방식이면 스위치가 켜져도 거절한다', () => {
-    const on = { B_STUDIO_EXPERIMENTAL: '1' };
+    const on = { JANGSEUNG_EXPERIMENTAL: '1' };
     expect(isTerminalRunnableBackend('commandcode', { ...host, ...on })).toBe(true);
     expect(isTerminalRunnableBackend('commandcode', { ...container, ...on })).toBe(false);
-    expect(isTerminalRunnableBackend('commandcode', { B_STUDIO_EXPERIMENTAL: '1' })).toBe(true);
-    expect(isTerminalRunnableBackend('commandcode', { ...host, B_STUDIO_EXPERIMENTAL: '0' })).toBe(false);
+    expect(isTerminalRunnableBackend('commandcode', { JANGSEUNG_EXPERIMENTAL: '1' })).toBe(true);
+    expect(isTerminalRunnableBackend('commandcode', { ...host, JANGSEUNG_EXPERIMENTAL: '0' })).toBe(false);
     expect(reviewFixBlockReason({ allowed: true, backend: 'commandcode', apiKeyReady: true }, { ...host, ...on })).toBeUndefined();
     expect(reviewFixBlockReason({ allowed: true, backend: 'commandcode', apiKeyReady: true }, { ...container, ...on })).toContain('commandcode');
   });
 
   it('opencode도 이 컴퓨터 방식이고 실험 스위치가 켜졌을 때만 터미널로 돌릴 수 있다. 컨테이너 방식이면 스위치가 켜져도 거절한다(ADR-241)', () => {
-    const on = { B_STUDIO_EXPERIMENTAL: '1' };
+    const on = { JANGSEUNG_EXPERIMENTAL: '1' };
     expect(isTerminalRunnableBackend('opencode', host)).toBe(false);
     expect(isTerminalRunnableBackend('opencode', { ...host, ...on })).toBe(true);
     expect(isTerminalRunnableBackend('opencode', { ...container, ...on })).toBe(false);
-    expect(isTerminalRunnableBackend('opencode', { ...host, B_STUDIO_EXPERIMENTAL: '0' })).toBe(false);
+    expect(isTerminalRunnableBackend('opencode', { ...host, JANGSEUNG_EXPERIMENTAL: '0' })).toBe(false);
     expect(reviewFixBlockReason({ allowed: true, backend: 'opencode', apiKeyReady: true }, { ...host, ...on })).toBeUndefined();
     expect(reviewFixBlockReason({ allowed: true, backend: 'opencode', apiKeyReady: true }, { ...container, ...on })).toEqual(expect.any(String));
     expect(reviewFixBlockReason({ allowed: true, backend: 'opencode', apiKeyReady: true }, host)).toEqual(expect.any(String));
@@ -917,28 +917,28 @@ describe('터미널로 돌릴 수 있는 백엔드와 AI 리뷰 고침의 길', 
     const address2: AgentGatewayAddress = { hookUrl: 'http://127.0.0.1:41234', hookToken: 'hook-token', mcpUrl: 'http://127.0.0.1:41235/mcp', mcpToken: 'mcp-token' };
     // 거절하지 않고 준비까지 가더라도 관문 폴더는 임시 폴더에만 쓴다(이 시험은 PTY를 열지 않는다)
     const tmp = await mkdtemp(path.join(tmpdir(), 'b-studio-ocacct-'));
-    const saved = process.env.B_STUDIO_AGENT_GATEWAY_DIR;
-    process.env.B_STUDIO_AGENT_GATEWAY_DIR = tmp;
+    const saved = process.env.JANGSEUNG_AGENT_GATEWAY_DIR;
+    process.env.JANGSEUNG_AGENT_GATEWAY_DIR = tmp;
     try {
       await expect(terminalBackend('host').prepare({ ...target, cli: 'opencode', accountDir: async () => '/home/kim/.opencode-2' }, address2)).rejects.toThrow('기본 계정');
     } finally {
-      if (saved === undefined) delete process.env.B_STUDIO_AGENT_GATEWAY_DIR;
-      else process.env.B_STUDIO_AGENT_GATEWAY_DIR = saved;
+      if (saved === undefined) delete process.env.JANGSEUNG_AGENT_GATEWAY_DIR;
+      else process.env.JANGSEUNG_AGENT_GATEWAY_DIR = saved;
       await rm(tmp, { recursive: true, force: true });
     }
   });
 
   it('gemini도 같다(ADR-242): 이 컴퓨터 방식이고 실험 스위치가 켜졌을 때만 터미널로 돌릴 수 있다. 모르는 방식 값·컨테이너 방식·스위치 꺼짐은 거절한다', () => {
-    const on = { B_STUDIO_EXPERIMENTAL: '1' };
+    const on = { JANGSEUNG_EXPERIMENTAL: '1' };
     expect(isTerminalRunnableBackend('gemini', host)).toBe(false);
     expect(isTerminalRunnableBackend('gemini', { ...host, ...on })).toBe(true);
     expect(isTerminalRunnableBackend('gemini', { ...container, ...on })).toBe(false);
-    expect(isTerminalRunnableBackend('gemini', { ...host, B_STUDIO_EXPERIMENTAL: '0' })).toBe(false);
+    expect(isTerminalRunnableBackend('gemini', { ...host, JANGSEUNG_EXPERIMENTAL: '0' })).toBe(false);
     expect(reviewFixBlockReason({ allowed: true, backend: 'gemini', apiKeyReady: true }, { ...host, ...on })).toBeUndefined();
     expect(reviewFixBlockReason({ allowed: true, backend: 'gemini', apiKeyReady: true }, { ...container, ...on })).toEqual(expect.any(String));
     expect(reviewFixBlockReason({ allowed: true, backend: 'gemini', apiKeyReady: true }, host)).toEqual(expect.any(String));
     expect(geminiTerminalReason('container', on)).toContain('이 컴퓨터 방식');
-    expect(geminiTerminalReason('host', {})).toContain('B_STUDIO_EXPERIMENTAL=1');
+    expect(geminiTerminalReason('host', {})).toContain('JANGSEUNG_EXPERIMENTAL=1');
     expect(geminiTerminalReason('host', on)).toBeUndefined();
   });
 
@@ -997,16 +997,16 @@ describe('컨테이너 터미널의 첫 요청과 사용자별 홈 (#1401)', () 
 });
 
 describe('OpenCode 터미널: 플러그인이 불러와졌다는 신호를 기다린다(ADR-241)', () => {
-  const savedEnv = { timeout: process.env.B_STUDIO_OPENCODE_MOD_TIMEOUT_MS };
+  const savedEnv = { timeout: process.env.JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS };
   const ocTarget = { ...target, cli: 'opencode' as const };
   afterEach(() => {
-    if (savedEnv.timeout === undefined) delete process.env.B_STUDIO_OPENCODE_MOD_TIMEOUT_MS;
-    else process.env.B_STUDIO_OPENCODE_MOD_TIMEOUT_MS = savedEnv.timeout;
+    if (savedEnv.timeout === undefined) delete process.env.JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS;
+    else process.env.JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS = savedEnv.timeout;
   });
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it('session-start가 시간 안에 오지 않으면 플러그인 없이 뜬 것으로 본다: 경고를 보내고, 위반으로 알리고, 터미널을 닫는다. 사유는 OpenCode의 플러그인을 말한다', async () => {
-    process.env.B_STUDIO_OPENCODE_MOD_TIMEOUT_MS = '40';
+    process.env.JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS = '40';
     const { backend, record } = fakeBackend();
     const messages: TerminalMessage[] = [];
     const violations: string[] = [];
@@ -1025,9 +1025,9 @@ describe('OpenCode 터미널: 플러그인이 불러와졌다는 신호를 기�
   });
 
   it('session-start가 시간 안에 오면 아무 일도 없다(대조). Command Code의 시험 환경 변수는 OpenCode의 시계를 바꾸지 않는다', async () => {
-    process.env.B_STUDIO_OPENCODE_MOD_TIMEOUT_MS = '60';
-    const savedCc = process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS;
-    process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS = '1';
+    process.env.JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS = '60';
+    const savedCc = process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS;
+    process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS = '1';
     try {
       const { backend, record } = fakeBackend();
       const violations: string[] = [];
@@ -1039,8 +1039,8 @@ describe('OpenCode 터미널: 플러그인이 불러와졌다는 신호를 기�
       expect(record.terminals[0]!.closed).toBe(false);
       await disposeSessionTerminal(id, ocTarget.sandboxId, backend);
     } finally {
-      if (savedCc === undefined) delete process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS;
-      else process.env.B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS = savedCc;
+      if (savedCc === undefined) delete process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS;
+      else process.env.JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS = savedCc;
     }
   });
 });

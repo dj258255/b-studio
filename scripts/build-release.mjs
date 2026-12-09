@@ -179,7 +179,7 @@ async function main() {
 
     // 4. 운영 의존성만. 설치 스크립트는 돌리지 않는다(루트 postinstall은 cargo를 부른다. 네이티브는 아래에서 직접 둔다)
     log('pnpm install --prod --frozen-lockfile');
-    run('pnpm', ['install', '--prod', '--frozen-lockfile', '--ignore-scripts'], { cwd: app, env: { ...process.env, B_STUDIO_SKIP_NATIVE_BUILD: '1', CI: 'true' } });
+    run('pnpm', ['install', '--prod', '--frozen-lockfile', '--ignore-scripts'], { cwd: app, env: { ...process.env, JANGSEUNG_SKIP_NATIVE_BUILD: '1', CI: 'true' } });
 
     // 5. 네이티브 모듈과 앞단
     const nativeDir = path.join(app, 'packages', 'sandbox', 'native');

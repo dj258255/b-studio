@@ -6,18 +6,18 @@ import { authenticateModelProxyToken, issueModelProxyToken, resetModelProxyForTe
 import { closeSessionTerminal, disposeSessionTerminal, isTerminalRunnableBackend } from './session-terminal';
 
 const READY = {
-  B_STUDIO_MODEL_PROXY: '1',
-  B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
-  B_STUDIO_MODEL_PROXY_API_KEY: 'sk-ant-test-key-0123456789',
-  B_STUDIO_MODEL_PROXY_MODELS: 'claude-test-model',
+  JANGSEUNG_MODEL_PROXY: '1',
+  JANGSEUNG_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
+  JANGSEUNG_MODEL_PROXY_API_KEY: 'sk-ant-test-key-0123456789',
+  JANGSEUNG_MODEL_PROXY_MODELS: 'claude-test-model',
 };
-const SERVER = { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: 'x'.repeat(40), B_STUDIO_AUTH_TOKENS: `alice:${'t'.repeat(30)}`, B_STUDIO_SERVER_TERMINAL: '1', B_STUDIO_TERMINAL: 'container', B_STUDIO_EXPERIMENTAL: '1' };
+const SERVER = { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: 'x'.repeat(40), JANGSEUNG_AUTH_TOKENS: `alice:${'t'.repeat(30)}`, JANGSEUNG_SERVER_TERMINAL: '1', JANGSEUNG_TERMINAL: 'container', JANGSEUNG_EXPERIMENTAL: '1' };
 
 describe('컨테이너 터미널의 api(자체 CLI): 모델 프록시가 설정됐을 때만 연다', () => {
   it('설정이 없으면 지금처럼 거절하고, 까닭을 적는다', () => {
     expect(containerRunnableBackend('api', {})).toBe(false);
     expect(containerRunnableBackend('api')).toBe(false);
-    expect(containerApiRefusal({})).toContain('B_STUDIO_MODEL_PROXY=1');
+    expect(containerApiRefusal({})).toContain('JANGSEUNG_MODEL_PROXY=1');
   });
 
   it('설정이 모두 맞으면 api를 열고, 다른 백엔드의 판정은 그대로다', () => {
@@ -30,19 +30,19 @@ describe('컨테이너 터미널의 api(자체 CLI): 모델 프록시가 설정�
 
   it('설정이 하나라도 빠졌거나 틀리면 닫는다(허용 목록)', () => {
     const broken: Array<Record<string, string>> = [
-      { B_STUDIO_MODEL_PROXY: '' },
-      { B_STUDIO_MODEL_PROXY: 'true' },
-      { B_STUDIO_MODEL_PROXY: '0' },
-      { B_STUDIO_MODEL_PROXY_UPSTREAM: '' },
-      { B_STUDIO_MODEL_PROXY_UPSTREAM: 'not a url' },
-      { B_STUDIO_MODEL_PROXY_UPSTREAM: 'ftp://api.example.com' },
-      { B_STUDIO_MODEL_PROXY_UPSTREAM: 'http://api.example.com' },
-      { B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://user:pw@api.example.com' },
-      { B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.example.com/?x=1' },
-      { B_STUDIO_MODEL_PROXY_API_KEY: '' },
-      { B_STUDIO_MODEL_PROXY_API_KEY: '   ' },
-      { B_STUDIO_MODEL_PROXY_MODELS: '' },
-      { B_STUDIO_MODEL_PROXY_MODELS: ' , ' },
+      { JANGSEUNG_MODEL_PROXY: '' },
+      { JANGSEUNG_MODEL_PROXY: 'true' },
+      { JANGSEUNG_MODEL_PROXY: '0' },
+      { JANGSEUNG_MODEL_PROXY_UPSTREAM: '' },
+      { JANGSEUNG_MODEL_PROXY_UPSTREAM: 'not a url' },
+      { JANGSEUNG_MODEL_PROXY_UPSTREAM: 'ftp://api.example.com' },
+      { JANGSEUNG_MODEL_PROXY_UPSTREAM: 'http://api.example.com' },
+      { JANGSEUNG_MODEL_PROXY_UPSTREAM: 'https://user:pw@api.example.com' },
+      { JANGSEUNG_MODEL_PROXY_UPSTREAM: 'https://api.example.com/?x=1' },
+      { JANGSEUNG_MODEL_PROXY_API_KEY: '' },
+      { JANGSEUNG_MODEL_PROXY_API_KEY: '   ' },
+      { JANGSEUNG_MODEL_PROXY_MODELS: '' },
+      { JANGSEUNG_MODEL_PROXY_MODELS: ' , ' },
     ];
     for (const patch of broken) {
       expect(containerRunnableBackend('api', { ...READY, ...patch }), JSON.stringify(patch)).toBe(false);
@@ -53,22 +53,22 @@ describe('컨테이너 터미널의 api(자체 CLI): 모델 프록시가 설정�
   it('컨테이너 기준 주소는 전용 귀의 포트다(본 서버 PORT·옛 CONTAINER_URL 설정을 읽지 않는다). 키는 설정 결과에 실리지 않는다', () => {
     expect(modelProxyContainerUrl(41234)).toBe('http://host.docker.internal:41234/api/model-proxy');
     // 본 서버 PORT나 옛 주소 설정이 있어도 설정 판정은 그것에 기대지 않는다
-    expect(modelProxyReady({ ...READY, PORT: '9', B_STUDIO_MODEL_PROXY_CONTAINER_URL: 'ftp://x' })).toBe(true);
+    expect(modelProxyReady({ ...READY, PORT: '9', JANGSEUNG_MODEL_PROXY_CONTAINER_URL: 'ftp://x' })).toBe(true);
     const resolution = modelProxyResolution(READY);
-    expect(JSON.stringify(resolution)).not.toContain(READY.B_STUDIO_MODEL_PROXY_API_KEY);
+    expect(JSON.stringify(resolution)).not.toContain(READY.JANGSEUNG_MODEL_PROXY_API_KEY);
   });
 
   it('isTerminalRunnableBackend: 컨테이너 방식(서버 방식 포함)에서 api는 프록시 설정이 있을 때만이다', () => {
     const container = { ...SERVER };
     expect(isTerminalRunnableBackend('api', container)).toBe(false);
     expect(isTerminalRunnableBackend('api', { ...container, ...READY })).toBe(true);
-    expect(isTerminalRunnableBackend('api', { ...container, ...READY, B_STUDIO_MODEL_PROXY_API_KEY: '' })).toBe(false);
+    expect(isTerminalRunnableBackend('api', { ...container, ...READY, JANGSEUNG_MODEL_PROXY_API_KEY: '' })).toBe(false);
     // 개인 PC 컨테이너 방식(실험)에도 같은 규칙
-    const personal = { B_STUDIO_AUTH: 'none', B_STUDIO_TERMINAL: 'container', B_STUDIO_EXPERIMENTAL: '1' };
+    const personal = { JANGSEUNG_AUTH: 'none', JANGSEUNG_TERMINAL: 'container', JANGSEUNG_EXPERIMENTAL: '1' };
     expect(isTerminalRunnableBackend('api', personal)).toBe(false);
     expect(isTerminalRunnableBackend('api', { ...personal, ...READY })).toBe(true);
     // 이 컴퓨터 방식은 프록시와 무관하게 열려 있다
-    expect(isTerminalRunnableBackend('api', { B_STUDIO_AUTH: 'none', B_STUDIO_TERMINAL: 'host' })).toBe(true);
+    expect(isTerminalRunnableBackend('api', { JANGSEUNG_AUTH: 'none', JANGSEUNG_TERMINAL: 'host' })).toBe(true);
   });
 });
 

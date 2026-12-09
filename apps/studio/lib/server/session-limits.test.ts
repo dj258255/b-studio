@@ -7,25 +7,25 @@ import { userTokens } from './usage-state';
 
 /**
  * 토큰 한도 판정의 껍데기(ADR-209, 4f B3c): 원장(이 실행이 더하려 한 양·저장을 마친 몫)과 사람별 사용량 파일 읽기 실패의 처리.
- * 사용량 폴더는 임시 폴더(`B_STUDIO_USAGE_DIR`)만 쓴다.
+ * 사용량 폴더는 임시 폴더(`JANGSEUNG_USAGE_DIR`)만 쓴다.
  */
 let root: string;
 let usageDir: string;
-const saved = { dir: process.env.B_STUDIO_USAGE_DIR, limit: process.env.B_STUDIO_USER_TOKEN_LIMIT, window: process.env.B_STUDIO_USER_TOKEN_WINDOW };
+const saved = { dir: process.env.JANGSEUNG_USAGE_DIR, limit: process.env.JANGSEUNG_USER_TOKEN_LIMIT, window: process.env.JANGSEUNG_USER_TOKEN_WINDOW };
 const usage = (n: number) => ({ inputTokens: n, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 });
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'b-studio-session-limits-'));
   usageDir = path.join(root, 'usage');
-  process.env.B_STUDIO_USAGE_DIR = usageDir;
-  process.env.B_STUDIO_USER_TOKEN_LIMIT = '1000';
-  delete process.env.B_STUDIO_USER_TOKEN_WINDOW;
+  process.env.JANGSEUNG_USAGE_DIR = usageDir;
+  process.env.JANGSEUNG_USER_TOKEN_LIMIT = '1000';
+  delete process.env.JANGSEUNG_USER_TOKEN_WINDOW;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  for (const [key, value] of [['B_STUDIO_USAGE_DIR', saved.dir], ['B_STUDIO_USER_TOKEN_LIMIT', saved.limit], ['B_STUDIO_USER_TOKEN_WINDOW', saved.window]] as const) {
+  for (const [key, value] of [['JANGSEUNG_USAGE_DIR', saved.dir], ['JANGSEUNG_USER_TOKEN_LIMIT', saved.limit], ['JANGSEUNG_USER_TOKEN_WINDOW', saved.window]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -37,11 +37,11 @@ describe('사람 한도 설정', () => {
   it('보낸 사람을 모르거나 한도를 정하지 않았으면 없고, 잘못된 설정은 던진다', () => {
     expect(userLimitSetting(undefined)).toBeUndefined();
     expect(userLimitSetting('kim')).toEqual({ limit: 1000, window: 'day' });
-    process.env.B_STUDIO_USER_TOKEN_WINDOW = 'month';
+    process.env.JANGSEUNG_USER_TOKEN_WINDOW = 'month';
     expect(userLimitSetting('kim')).toEqual({ limit: 1000, window: 'month' });
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = 'abc';
-    expect(() => userLimitSetting('kim')).toThrow('B_STUDIO_USER_TOKEN_LIMIT');
-    delete process.env.B_STUDIO_USER_TOKEN_LIMIT;
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = 'abc';
+    expect(() => userLimitSetting('kim')).toThrow('JANGSEUNG_USER_TOKEN_LIMIT');
+    delete process.env.JANGSEUNG_USER_TOKEN_LIMIT;
     expect(userLimitSetting('kim')).toBeUndefined();
   });
 });
@@ -111,7 +111,7 @@ describe('판정', () => {
     expect(() => judgeLimits({ sessionTokens: 0, by: 'kim' })).toThrow('tokens.json');
     expect(judgeRunLimits({ sessionTokens: 0, by: 'kim', ledger: newLedger() })).toBe('usage_unreadable');
     // 사람 한도가 없으면 읽지 않으므로 영향이 없다
-    delete process.env.B_STUDIO_USER_TOKEN_LIMIT;
+    delete process.env.JANGSEUNG_USER_TOKEN_LIMIT;
     expect(judgeRunLimits({ sessionTokens: 0, by: 'kim' })).toBe('ok');
   });
 });

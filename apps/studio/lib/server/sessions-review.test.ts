@@ -132,10 +132,10 @@ import { completeTerminalRun, type TerminalStep } from './test-support/terminal-
 
 let root: string;
 const saved = {
-  mode: process.env.B_STUDIO_MODE,
-  sessions: process.env.B_STUDIO_SESSIONS_DIR,
-  gitName: process.env.B_STUDIO_GIT_AUTHOR_NAME,
-  gitEmail: process.env.B_STUDIO_GIT_AUTHOR_EMAIL,
+  mode: process.env.JANGSEUNG_MODE,
+  sessions: process.env.JANGSEUNG_SESSIONS_DIR,
+  gitName: process.env.JANGSEUNG_GIT_AUTHOR_NAME,
+  gitEmail: process.env.JANGSEUNG_GIT_AUTHOR_EMAIL,
 };
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
@@ -193,25 +193,25 @@ beforeEach(async () => {
   fake.root = source;
   fake.sourceRoot = source;
 
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
 afterAll(() => {
   const entries: Array<[string, string | undefined]> = [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_GIT_AUTHOR_NAME', saved.gitName],
-    ['B_STUDIO_GIT_AUTHOR_EMAIL', saved.gitEmail],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_GIT_AUTHOR_NAME', saved.gitName],
+    ['JANGSEUNG_GIT_AUTHOR_EMAIL', saved.gitEmail],
   ];
   for (const [key, value] of entries) {
     if (value === undefined) delete process.env[key];
@@ -385,14 +385,14 @@ describe('PR 자동 리뷰 라운드(ADR-074)', () => {
 
   it('PR 댓글 올리기가 실패해도 라운드는 멈추지 않고 commentError만 남긴다', async () => {
     const id = await setupSessionWithPullRequest();
-    fake.postComment.mockRejectedValueOnce(new Error('B_STUDIO_GITHUB_TOKEN 토큰이 없어 댓글을 남길 수 없습니다'));
+    fake.postComment.mockRejectedValueOnce(new Error('JANGSEUNG_GITHUB_TOKEN 토큰이 없어 댓글을 남길 수 없습니다'));
     fake.modelQueue.push(new ScriptedModelClient([{ text: noFindings() }]));
 
     await runReviewRound(id);
     await waitForEvent(id, () => getSnapshot(id)?.review?.state === 'passed');
 
     const review = getSnapshot(id)!.review!;
-    expect(review.rounds[0]).toMatchObject({ status: 'passed', commentError: 'B_STUDIO_GITHUB_TOKEN 토큰이 없어 댓글을 남길 수 없습니다' });
+    expect(review.rounds[0]).toMatchObject({ status: 'passed', commentError: 'JANGSEUNG_GITHUB_TOKEN 토큰이 없어 댓글을 남길 수 없습니다' });
     expect(review.rounds[0]!.commentUrl).toBeUndefined();
 
     await stopSession(id).catch(() => {});

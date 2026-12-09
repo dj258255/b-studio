@@ -676,18 +676,18 @@ mod tests {
         assert_eq!(target_refusal(&personal, &with_session("x", "claude-code", true), "x"), Err(Refusal::Unknown(CREATING.to_owned())), "만드는 중(켜기 값 없음)");
         for (backend, label) in [("commandcode", "Command Code"), ("opencode", "OpenCode"), ("gemini", "Gemini")] {
             let engine = with_session("x", backend, true);
-            assert_eq!(target_refusal(&personal, &engine, "x"), Err(Refusal::Deny(409, format!("{label} 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다"))), "{backend}");
+            assert_eq!(target_refusal(&personal, &engine, "x"), Err(Refusal::Deny(409, format!("{label} 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다"))), "{backend}");
             // 실험 스위치를 켜면 이 판정을 지나 다음(만드는 중)으로 간다
-            assert_eq!(target_refusal(&app(&[("B_STUDIO_EXPERIMENTAL", "1")]), &engine, "x"), Err(Refusal::Unknown(CREATING.to_owned())), "{backend}");
+            assert_eq!(target_refusal(&app(&[("JANGSEUNG_EXPERIMENTAL", "1")]), &engine, "x"), Err(Refusal::Unknown(CREATING.to_owned())), "{backend}");
         }
         // 컨테이너 방식(실험)에서는 이 CLI들이 컨테이너 방식 거절이다
-        let container = app(&[("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "1")]);
+        let container = app(&[("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "1")]);
         assert_eq!(
             target_refusal(&container, &with_session("x", "gemini", true), "x"),
-            Err(Refusal::Deny(409, "Gemini 세션은 이 컴퓨터 방식 터미널(B_STUDIO_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다".to_owned()))
+            Err(Refusal::Deny(409, "Gemini 세션은 이 컴퓨터 방식 터미널(JANGSEUNG_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다".to_owned()))
         );
         // 쓸 수 없는 서버는 세션이 없어도 403이다(없는 세션 404보다 앞)
-        let typo = app(&[("B_STUDIO_TERMINAL", "kontainer")]);
+        let typo = app(&[("JANGSEUNG_TERMINAL", "kontainer")]);
         assert_eq!(target_refusal(&typo, &Engine::new(), "x"), Err(Refusal::Deny(403, create::terminal_closed_message(typo.env()))));
         // 표에 있는 id가 `plain_id`가 아니면(같은 id를 PTY에 쓴다고 확신할 수 없다) 모른다
         assert!(matches!(target_refusal(&personal, &with_session("a/b", "claude-code", true), "a/b"), Err(Refusal::Unknown(_))));
@@ -697,7 +697,7 @@ mod tests {
     #[test]
     fn 만든_사람_검사는_이름이_정확히_같을_때만_연다() {
         let none = app(&[]);
-        let proxy = app(&[("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", "0123456789abcdef0123456789abcdef-secret"), ("B_STUDIO_AUTH_ADMINS", "root")]);
+        let proxy = app(&[("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", "0123456789abcdef0123456789abcdef-secret"), ("JANGSEUNG_AUTH_ADMINS", "root")]);
         let engine = with_session("x", "claude-code", true);
         // 인증을 끈 모드는 늘 통과(세션 존재 여부도 보지 않는다)
         assert_eq!(owner_refusal(&none, &Engine::new(), "x", "누구든"), Ok(()));
@@ -729,7 +729,7 @@ mod tests {
         );
         assert!(matches!(owner_refusal(&proxy, &odd, "z", "5"), Err(Refusal::Unknown(_))));
         // 인증 설정을 읽지 못하면(모르는 모드) 연다고 하지 않는다
-        let broken = app(&[("B_STUDIO_AUTH", "nope")]);
+        let broken = app(&[("JANGSEUNG_AUTH", "nope")]);
         assert!(matches!(owner_refusal(&broken, &engine, "x", "local"), Err(Refusal::Unknown(_))));
     }
 }

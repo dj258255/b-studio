@@ -3,11 +3,11 @@
  *
  * 이 프로세스는 실행을 직접 돌리지 않는다. run.ts가 하던 일(작업 하나: 과제 하나 · 전략 하나 · 반복 하나)을
  * 스스로(run.ts)를 자식 프로세스로 띄워 시키고, 최대 N개까지 동시에 돈다. 이렇게 하면
- *  - 자식마다 process.env가 따로라 B_STUDIO_SESSIONS_DIR·B_STUDIO_PROJECTS_DIR 같은 전역 환경 변수가 섞이지 않는다
+ *  - 자식마다 process.env가 따로라 JANGSEUNG_SESSIONS_DIR·JANGSEUNG_PROJECTS_DIR 같은 전역 환경 변수가 섞이지 않는다
  *    (sessions.ts·task-plans.ts가 이 값을 함수를 부를 때마다 process.env에서 읽어, 같은 프로세스에서 두 실행을
  *    동시에 돌리면 어느 쪽 값이 적용될지 경합이 생긴다 — 자식 프로세스로 쪼개면 이 문제 자체가 없다)
  *  - workRoot(mkdtemp)·프로젝트 복사본·프록시 포트(0으로 열어 OS가 빈 포트를 고른다)가 자식마다 이미 따로다
- *  - 샌드박스 compose 프로젝트 이름(studio-<PROJECT_ID>-<hex>)도 자식마다 B_STUDIO_BENCH_PROJECT_ID로 고유하다
+ *  - 샌드박스 compose 프로젝트 이름(studio-<PROJECT_ID>-<hex>)도 자식마다 JANGSEUNG_BENCH_PROJECT_ID로 고유하다
  *
  * 부모는 자식의 결과 폴더(results.jsonl 한 줄)를 읽어 모으고, order로 정렬해 summary.md·meta.json을 하나로 합친다.
  */
@@ -99,7 +99,7 @@ export function buildChildArgv(args: Args, unit: PlannedUnit, childOut: string, 
 /** 자식 프로세스에 줄 고유 환경. 프로젝트 이름(샌드박스·compose 프로젝트 이름의 바탕)만 겹치지 않게 하면 된다 —
  * workRoot·프록시 포트는 자식이 스스로 새로 고른다(run.ts의 기존 로직 그대로) */
 export function childEnv(base: NodeJS.ProcessEnv, projectId: string): NodeJS.ProcessEnv {
-  return { ...base, B_STUDIO_BENCH_PROJECT_ID: projectId };
+  return { ...base, JANGSEUNG_BENCH_PROJECT_ID: projectId };
 }
 
 /** 자식 프로세스가 결과 행을 하나도 남기지 못했을 때(설정 단계에서 죽음 등) 쓸 대체 행. 실험이 그 자리를 잃지 않게 한다 */

@@ -21,7 +21,7 @@
 //!
 //! 막는 쪽/여는 쪽: 이 모듈이 지우는 것(컨테이너·이미지·작업 폴더·복사본·관문 설정)은 모두 거부 목록처럼 동작한다. 지우는 함수가 샌드박스 id의 꼴(`is_sandbox_id`)을 스스로 다시 확인하고,
 //! 작업 폴더 이름이 `b-studio-<6자>`가 아니면 지우지 않으며, 링크는 링크 자리만 지운다(`bstudio_io::lifecycle_io::destroy_sandbox`, `cleanup`). 이 모듈은 `remove_dir_all`을 부르지 않는다.
-//! 설정을 읽지 못하거나(상대 경로·홈을 모름) 터미널 방식을 모르면(`B_STUDIO_TERMINAL` 오타) **아무것도 바꾸기 전에** 모른다(501)로 닫는다.
+//! 설정을 읽지 못하거나(상대 경로·홈을 모름) 터미널 방식을 모르면(`JANGSEUNG_TERMINAL` 오타) **아무것도 바꾸기 전에** 모른다(501)로 닫는다.
 //!
 //! 잠금 순서: 표 전체의 잠금(`locked(shared)`)은 짧게만 든다(파일·docker 일을 하는 동안 들지 않는다). 저장은 `LiveBoot`의 `persist_lock` → 표 잠금 순서다(`persist_now`). 표 잠금을 쥔 채 다른 잠금을 기다리지 않는다.
 //! 켜기 작업이 쥔 샌드박스 잠금(`created`)은 잡지 않는다(내리는 값은 `LiveBoot::base`가 따로 쥐고 있고 켜는 동안 바뀌지 않는다).
@@ -279,7 +279,7 @@ impl EngineApp {
             Err(reason) => return StopResult::Unknown(format!("샌드박스 설정을 Node와 같게 읽지 못해 멈추지 않았습니다: {reason}")),
         };
         if config.cleanup.terminal_mode.is_none() {
-            return StopResult::Unknown("B_STUDIO_TERMINAL이 container, host 중 하나가 아니라 세션 터미널을 정리하는 방식을 알 수 없어 멈추지 않았습니다".to_owned());
+            return StopResult::Unknown("JANGSEUNG_TERMINAL이 container, host 중 하나가 아니라 세션 터미널을 정리하는 방식을 알 수 없어 멈추지 않았습니다".to_owned());
         }
         let snapshot_text = || locked(shared).snapshot(id).map(super::json_out::stringify);
         match boot.state().begin_stop() {

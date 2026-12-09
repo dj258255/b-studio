@@ -6,13 +6,14 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { ensureExamples, readInstallMarker, type InstallMarker } from '../install-mode';
 import { autoNotice } from '../update-runtime';
+import { readEnv } from '@jangseung/spec/env';
 
-/** launch가 띄울 수 있는 모드. local은 개인 PC의 Claude Code 로그인(B_STUDIO_MODE=claude-code)을 쓴다 */
+/** launch가 띄울 수 있는 모드. local은 개인 PC의 Claude Code 로그인(JANGSEUNG_MODE=claude-code)을 쓴다 */
 export type LaunchMode = 'local' | 'commandcode' | 'codex';
 
 export const LAUNCH_MODES: readonly LaunchMode[] = ['local', 'commandcode', 'codex'];
 
-/** 모드 → B_STUDIO_MODE 값. local은 README의 studio:local과 같게 claude-code를 쓴다 */
+/** 모드 → JANGSEUNG_MODE 값. local은 README의 studio:local과 같게 claude-code를 쓴다 */
 export const MODE_ENV: Record<LaunchMode, string> = { local: 'claude-code', commandcode: 'commandcode', codex: 'codex' };
 
 /** 이미 떠 있는지 확인할 때 `/api/health` 본문의 `app`에 있어야 하는 b-studio 표지 */
@@ -296,17 +297,17 @@ export async function runLaunch(options: LaunchOptions, deps: LaunchDeps): Promi
 
   // 4. 띄우기 — 부모가 끝나도 살아 있게 분리하고, 로그·PID를 남긴다
   await mkdir(path.dirname(deps.paths.pid), { recursive: true });
-  const env: NodeJS.ProcessEnv = { ...withDefaults(deps.env, options.serverEnv), B_STUDIO_MODE: envMode };
-  if (installed && !env.B_STUDIO_PROJECTS_DIR?.trim()) {
+  const env: NodeJS.ProcessEnv = { ...withDefaults(deps.env, options.serverEnv), JANGSEUNG_MODE: envMode };
+  if (installed && !readEnv(env, 'JANGSEUNG_PROJECTS_DIR')?.trim()) {
     // 기본 예제 폴더(`<cwd>/../../examples`)는 설치 폴더 안이다. 예제에서 세션을 열면 그 폴더에 git init이 일어나므로 사용자 데이터 폴더로 옮겨 쓴다.
-    // 사용자가 폴더를 정했으면(B_STUDIO_PROJECTS_DIR) 그대로 쓰고 복사하지 않는다
+    // 사용자가 폴더를 정했으면(JANGSEUNG_PROJECTS_DIR) 그대로 쓰고 복사하지 않는다
     try {
       await (deps.prepareExamples ?? ((dest: string) => ensureExamples(path.join(deps.repoRoot, 'examples'), dest)))(installed.examplesDest);
     } catch (error) {
       console.error(`예제 폴더를 준비하지 못했습니다: ${error instanceof Error ? error.message : String(error)}. 서버를 띄우지 않고 멈춥니다.`);
       return 1;
     }
-    env.B_STUDIO_PROJECTS_DIR = installed.examplesDest;
+    env.JANGSEUNG_PROJECTS_DIR = installed.examplesDest;
   }
   const serverCommand = installed ? installedServerCommand(deps.repoRoot, installed.nodeBinary) : undefined;
   const child = deps.spawn(frontBinary, launchArgs(options.port, deps.paths.run, deps.paths.lock, serverCommand), { cwd: deps.repoRoot, env, logPath: deps.paths.log });
@@ -382,12 +383,13 @@ function finish(info: (text: string) => void): void {
 function withDefaults(base: NodeJS.ProcessEnv, defaults: Record<string, string> | undefined): NodeJS.ProcessEnv {
   const env = { ...base };
   for (const [key, value] of Object.entries(defaults ?? {})) {
-    if (!env[key]?.trim()) env[key] = value;
+    // 새 이름과 옛 이름을 모두 본다: 사용자가 옛 이름으로 정한 값 위에 새 이름의 기본값이 덮이지 않게 한다
+    if (!readEnv(env, key)?.trim()) env[key] = value;
   }
   return env;
 }
 
-/** PID 파일에서 pid와 CLI 모드를 읽는다. 없거나 깨졌으면 pid=null, mode=요청한 모드의 B_STUDIO_MODE 값 */
+/** PID 파일에서 pid와 CLI 모드를 읽는다. 없거나 깨졌으면 pid=null, mode=요청한 모드의 JANGSEUNG_MODE 값 */
 async function readPidFile(file: string, fallbackMode: string): Promise<{ pid: number | null; mode: string }> {
   const raw = await readFile(file, 'utf8').catch(() => undefined);
   if (raw === undefined) return { pid: null, mode: fallbackMode };

@@ -17,7 +17,7 @@ import { OPENCODE_ENV_BASELINE_ENV, OPENCODE_UNSET_ENVS } from './opencode-envs'
  * - 하위 에이전트(`task`)는 자기 세션(parentID가 있다)에서 같은 도구 훅을 거친다. 그 세션의 요청 받기·턴 끝은 사용자의 것이 아니라서 보내지 않는다.
  *
  * 응답은 **허용 목록**으로 읽는다: 관문이 실제로 내는 꼴(`{}`, `{systemMessage}`, 거절, 요청 막기, 맥락 글)만 알아보고 나머지는 이상한 응답이다.
- * 글 안에 의존성이 없다(관문 폴더에는 node_modules가 없다): node 내장만 가져온다. 토큰과 주소는 글에 박지 않고, 감싸개가 환경 변수(B_STUDIO_GATEWAY_DIR)로 알려 주는
+ * 글 안에 의존성이 없다(관문 폴더에는 node_modules가 없다): node 내장만 가져온다. 토큰과 주소는 글에 박지 않고, 감싸개가 환경 변수(JANGSEUNG_GATEWAY_DIR)로 알려 주는
  * 관문 폴더의 주소 파일에서 부를 때마다 읽는다. **내보내기는 기본 함수 하나뿐이다**(OpenCode는 함수가 아닌 내보내기가 있으면 플러그인을 불러오지 않는다).
  * 이 글에는 백틱과 `${`를 쓰지 않는다(템플릿 문자열로 담겨 있다).
  */
@@ -27,7 +27,7 @@ export const OPENCODE_PLUGIN_NAME = 'b-studio-opencode-plugin.js';
 /** 관문 폴더 안의 OpenCode 설정 파일 이름(`OPENCODE_CONFIG`가 가리킨다). Rust 관문 파일 목록과 같아야 한다 */
 export const OPENCODE_CONFIG_NAME = 'opencode.json';
 /** 감싸개가 플러그인에 세션의 관문 폴더를 알리는 환경 변수(Command Code·Codex 감싸개와 같은 방식) */
-export const OPENCODE_GATEWAY_DIR_ENV = 'B_STUDIO_GATEWAY_DIR';
+export const OPENCODE_GATEWAY_DIR_ENV = 'JANGSEUNG_GATEWAY_DIR';
 
 export const OPENCODE_PLUGIN = String.raw`// jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
 import http from 'node:http';
@@ -35,6 +35,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// 새 이름(JANGSEUNG_*)을 먼저 보고, 없으면 옛 이름(B_STUDIO_*)을 읽는다(이름 바꾸기 6단계)
+const envOf = (name) => process.env[name] ?? (name.startsWith('JANGSEUNG_') ? process.env['B_STUDIO_' + name.slice('JANGSEUNG_'.length)] : undefined);
 const TIMEOUT_SECONDS = __B_STUDIO_TIMEOUTS__;
 const ADDRESS_FILE = __B_STUDIO_ADDRESS_FILE__;
 const GATEWAY_DIR_ENV = __B_STUDIO_GATEWAY_DIR_ENV__;
@@ -42,7 +44,7 @@ const PLUGIN_FILE = __B_STUDIO_PLUGIN_FILE__;
 const ENV_RULES = __B_STUDIO_ENV_RULES__;
 const ENV_BASELINE_ENV = __B_STUDIO_ENV_BASELINE_ENV__;
 // 시간 상한은 낮추기만 할 수 있다(시험이 쓴다). 낮추면 더 막을 뿐이다
-const TIMEOUT_CAP_MS = Number(process.env.B_STUDIO_MOD_TIMEOUT_MS);
+const TIMEOUT_CAP_MS = Number(envOf('JANGSEUNG_MOD_TIMEOUT_MS'));
 // 게이트가 돌려보낸 뒤 이어서 받는 횟수. Claude Code·Command Code의 이어가기 상한과 같다
 const MAX_CONTINUES = 8;
 const MAX_LAST_TEXT = 20000;
@@ -66,7 +68,7 @@ const why = (error) => (error instanceof Error && error.message ? error.message 
 
 // 관문의 주소와 토큰. 부를 때마다 읽는다(글에 박지 않는다). 루프백 http가 아니면 받지 않는다
 function readAddress() {
-  const dir = process.env[GATEWAY_DIR_ENV];
+  const dir = envOf(GATEWAY_DIR_ENV);
   if (!nonEmpty(dir) || !path.isAbsolute(dir)) throw new Error('관문 폴더를 알 수 없습니다');
   const parsed = JSON.parse(readFileSync(path.join(dir, ADDRESS_FILE), 'utf8'));
   if (!isPlain(parsed) || !nonEmpty(parsed.url) || !nonEmpty(parsed.token)) throw new Error('주소 파일이 이상합니다');
@@ -77,7 +79,7 @@ function readAddress() {
 
 // 이 플러그인 파일이 설정에 적히는 꼴(file URL). 설정 확인이 이 글과 견준다
 function ownSpec() {
-  const dir = process.env[GATEWAY_DIR_ENV];
+  const dir = envOf(GATEWAY_DIR_ENV);
   if (!nonEmpty(dir) || !path.isAbsolute(dir)) return undefined;
   return pathToFileURL(path.join(dir, PLUGIN_FILE)).href;
 }
@@ -222,7 +224,7 @@ function riskyEnvName(name) {
 // CLI가 시작한 뒤 환경에 새로 생긴 위험 이름(Bun이 시작할 때 작업 폴더의 .env를 환경에 넣는다)을 찾는다. 기준은 감싸개가 띄우기 직전에 남긴 이름 목록이다(HOME·PATH 같은 원래 있던 것은 기준에 있다).
 // 이름만 본다(값은 보지 않는다). 기준이 없으면(감싸개를 거치지 않음) 모르는 것이라 기준 변수의 이름을 돌려준다
 function introducedRiskyEnv() {
-  const raw = process.env[ENV_BASELINE_ENV];
+  const raw = envOf(ENV_BASELINE_ENV);
   if (typeof raw !== 'string') return ENV_BASELINE_ENV;
   const baseline = new Set(raw.split(' ').filter((name) => name !== ''));
   for (const name of Object.keys(process.env)) if (!baseline.has(name) && riskyEnvName(name)) return name;

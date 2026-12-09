@@ -93,7 +93,7 @@ const fake = vi.hoisted(() => ({
   failIssue: false,
   /** 계획 모델을 부른 횟수. 고정 계획(presetPlan)은 0이어야 한다 */
   modelCalls: 0,
-  /** 그중 레인 사이 계약 호출 횟수(B_STUDIO_PLAN_CONTRACTS) */
+  /** 그중 레인 사이 계약 호출 횟수(JANGSEUNG_PLAN_CONTRACTS) */
   contractCalls: 0,
   /** 로컬 Claude Code 호출(계획·계약 공용)이 만든 ask의 옵션과, 실제로 불린 횟수 */
   claudeCodeAsks: [] as Array<{ cwd: string; model?: string; effort?: string }>,
@@ -191,7 +191,7 @@ vi.mock('@jangseung/agent', async (importOriginal) => {
 });
 
 // localFolderAllowed()가 실제 gh CLI를 부르지 않도록 꺼 둔다(gh CLI 대체는 repository-panel.test.ts가 따로 검증한다).
-// 이슈 올리기 테스트는 모두 환경 변수(B_STUDIO_GITHUB_TOKEN)만으로 토큰 유무를 가린다
+// 이슈 올리기 테스트는 모두 환경 변수(JANGSEUNG_GITHUB_TOKEN)만으로 토큰 유무를 가린다
 vi.mock('./repo-token', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./repo-token')>();
   return { ...actual, localFolderAllowed: () => false };
@@ -237,7 +237,7 @@ vi.mock('./projects', () => ({
 vi.mock('./sessions', () => ({
   allowedBackends: () => fake.allowedBackends,
   // 세션 만들기가 backend 없이 고르는 값(서버 모드). 실제 함수의 허용 목록 검사는 이 시험의 관심 밖이다
-  resolveSessionBackend: (requested?: string) => requested ?? process.env.B_STUDIO_MODE ?? 'api',
+  resolveSessionBackend: (requested?: string) => requested ?? process.env.JANGSEUNG_MODE ?? 'api',
   sessionTerminalAllowed: () => fake.terminalAllowed,
   setTerminalBoard: (sessionId: string, board: { specs: readonly { name: string }[]; access: () => { lane: string; task?: string; modelWrites?: boolean } | undefined } | undefined) => {
     if (board === undefined) {
@@ -415,18 +415,18 @@ import {
 
 const directory = mkdtempSync(path.join(tmpdir(), 'b-studio-task-plans-'));
 const saved = {
-  mode: process.env.B_STUDIO_MODE,
-  dir: process.env.B_STUDIO_TASK_PLANS_DIR,
-  token: process.env.B_STUDIO_GITHUB_TOKEN,
-  giteaToken: process.env.B_STUDIO_GITEA_TOKEN,
-  provider: process.env.B_STUDIO_GIT_PROVIDER,
-  contracts: process.env.B_STUDIO_PLAN_CONTRACTS,
+  mode: process.env.JANGSEUNG_MODE,
+  dir: process.env.JANGSEUNG_TASK_PLANS_DIR,
+  token: process.env.JANGSEUNG_GITHUB_TOKEN,
+  giteaToken: process.env.JANGSEUNG_GITEA_TOKEN,
+  provider: process.env.JANGSEUNG_GIT_PROVIDER,
+  contracts: process.env.JANGSEUNG_PLAN_CONTRACTS,
 };
 
 const task = (id: string, paths: string[], dependsOn: string[] = []) => ({ id, title: id, request: `[id:${id}] ${id} 작업`, paths, dependsOn });
 
 beforeEach(() => {
-  // cachedRepositoryToken의 캐시(ADR-107)가 앞 테스트의 B_STUDIO_GITHUB_TOKEN을 다음 테스트로 새게 하지 않는다
+  // cachedRepositoryToken의 캐시(ADR-107)가 앞 테스트의 JANGSEUNG_GITHUB_TOKEN을 다음 테스트로 새게 하지 않는다
   clearRepositoryTokenCache();
   fake.root = mkdtempSync(path.join(directory, 'work-'));
   fake.counter = 0;
@@ -473,25 +473,25 @@ beforeEach(() => {
   fake.terminalCostUsd = undefined;
   fake.relinkAfterLane = {};
   fake.linkFiles = {};
-  delete process.env.B_STUDIO_TERMINAL;
-  delete process.env.B_STUDIO_EXPERIMENTAL;
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_TASK_PLANS_DIR = path.join(directory, 'plans');
+  delete process.env.JANGSEUNG_TERMINAL;
+  delete process.env.JANGSEUNG_EXPERIMENTAL;
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_TASK_PLANS_DIR = path.join(directory, 'plans');
   // 계약 수신은 기본 꺼짐이다. 켜는 테스트만 직접 세운다
-  delete process.env.B_STUDIO_PLAN_CONTRACTS;
-  delete process.env.B_STUDIO_GITHUB_TOKEN;
-  delete process.env.B_STUDIO_GITEA_TOKEN;
-  delete process.env.B_STUDIO_GIT_PROVIDER;
+  delete process.env.JANGSEUNG_PLAN_CONTRACTS;
+  delete process.env.JANGSEUNG_GITHUB_TOKEN;
+  delete process.env.JANGSEUNG_GITEA_TOKEN;
+  delete process.env.JANGSEUNG_GIT_PROVIDER;
 });
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_TASK_PLANS_DIR', saved.dir],
-    ['B_STUDIO_PLAN_CONTRACTS', saved.contracts],
-    ['B_STUDIO_GITHUB_TOKEN', saved.token],
-    ['B_STUDIO_GITEA_TOKEN', saved.giteaToken],
-    ['B_STUDIO_GIT_PROVIDER', saved.provider],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_TASK_PLANS_DIR', saved.dir],
+    ['JANGSEUNG_PLAN_CONTRACTS', saved.contracts],
+    ['JANGSEUNG_GITHUB_TOKEN', saved.token],
+    ['JANGSEUNG_GITEA_TOKEN', saved.giteaToken],
+    ['JANGSEUNG_GIT_PROVIDER', saved.provider],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -796,8 +796,8 @@ describe('작업 분해 실행', () => {
 
   it('api 모드가 아니거나 모델이 등록되지 않았으면 시작하지 않는다', async () => {
     await expect(createTaskPlan({ projectId: 'orders', request: '요청', modelId: 'unknown', owner: 'kim' })).rejects.toThrow('등록되지 않은 모델');
-    process.env.B_STUDIO_MODE = 'demo';
-    await expect(createTaskPlan({ projectId: 'orders', request: '요청', modelId: 'model-a', owner: 'kim' })).rejects.toThrow('B_STUDIO_MODE=api');
+    process.env.JANGSEUNG_MODE = 'demo';
+    await expect(createTaskPlan({ projectId: 'orders', request: '요청', modelId: 'model-a', owner: 'kim' })).rejects.toThrow('JANGSEUNG_MODE=api');
   });
 
   // 계획은 메모리의 객체가 원본이고 persist는 그 객체 전체를 쓴다. 레인들이 동시에 끝나도 먼저 끝난 레인 결과가 저장에서 빠지면 안 된다
@@ -808,7 +808,7 @@ describe('작업 분해 실행', () => {
     const plan = await run({ projectId: 'orders', request: '동시 저장', modelId: 'model-a', owner: 'kim' });
 
     expect(plan.status).toBe('done');
-    const saved = JSON.parse(readFileSync(path.join(process.env.B_STUDIO_TASK_PLANS_DIR!, `${plan.id}.json`), 'utf8')) as TaskPlanView;
+    const saved = JSON.parse(readFileSync(path.join(process.env.JANGSEUNG_TASK_PLANS_DIR!, `${plan.id}.json`), 'utf8')) as TaskPlanView;
     expect(saved.lanes.map((lane) => lane.status)).toEqual(['done', 'done']);
     expect(saved.lanes.every((lane) => (lane.changedFiles?.length ?? 0) > 0)).toBe(true);
     expect(saved.integration?.status).toBe('done');
@@ -913,7 +913,7 @@ describe('통합이 가는 길: 서버가 쓰고 터미널 판정으로 닫는�
 describe('고정 계획(presetPlan)', () => {
   it('presetPlan이 있으면 모델을 부르지 않고 검증해 승인을 기다린다 (claude-code·codex 모드 포함)', async () => {
     for (const mode of ['claude-code', 'codex']) {
-      process.env.B_STUDIO_MODE = mode;
+      process.env.JANGSEUNG_MODE = mode;
       const created = await createTaskPlan({ projectId: 'orders', request: '고정 계획', modelId: mode, owner: 'kim', presetPlan: { tasks: [task('a1', ['web/a']), task('b', ['web/b'])] } });
       const waiting = await awaiting(created.id);
       expect(waiting.status, mode).toBe('awaiting_approval');
@@ -935,7 +935,7 @@ describe('고정 계획(presetPlan)', () => {
 
   it('레인을 터미널로 띄울 수 없는 모드(opencode, 스위치 없는 commandcode)의 고정 계획은 채팅식으로 돌아가지 않고 400으로 거절한다', async () => {
     for (const mode of ['commandcode', 'opencode']) {
-      process.env.B_STUDIO_MODE = mode;
+      process.env.JANGSEUNG_MODE = mode;
       await expect(
         createTaskPlan({ projectId: 'orders', request: '고정 계획', modelId: mode, owner: 'kim', presetPlan: { tasks: [task('a1', ['web/a'])] } }),
         mode,
@@ -945,7 +945,7 @@ describe('고정 계획(presetPlan)', () => {
   });
 
   it('presetPlan도 승인 뒤 레인·통합이 그대로 돈다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     fake.writes = { a1: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
 
     const plan = await run({
@@ -964,7 +964,7 @@ describe('고정 계획(presetPlan)', () => {
 
   it('presetPlan이 없으면 계획 호출 경로가 없는 모드(codex·commandcode·opencode·demo)에서 거부한다', async () => {
     for (const mode of ['codex', 'commandcode', 'opencode', 'demo']) {
-      process.env.B_STUDIO_MODE = mode;
+      process.env.JANGSEUNG_MODE = mode;
 
       // claude-code는 이제 허용된다(로컬 구독으로 계획을 받는다). 그 밖의 모드는 이유와 함께 거부한다
       await expect(createTaskPlan({ projectId: 'orders', request: '요청', modelId: 'model-a', owner: 'kim' })).rejects.toThrow(`(지금 모드: ${mode})`);
@@ -974,7 +974,7 @@ describe('고정 계획(presetPlan)', () => {
   });
 
   it('presetPlan이 있어도 demo 모드에서는 거부한다', async () => {
-    process.env.B_STUDIO_MODE = 'demo';
+    process.env.JANGSEUNG_MODE = 'demo';
     await expect(
       createTaskPlan({ projectId: 'orders', request: '요청', modelId: 'claude-code', owner: 'kim', presetPlan: { tasks: [task('a', ['web/a'])] } }),
     ).rejects.toThrow('api, claude-code, codex, commandcode 또는 opencode');
@@ -1468,7 +1468,7 @@ describe('레인 조율 전략', () => {
 
   it('S3에서 모델이 시크릿 값을 담아 게시하면 기록·화면에 남기 전에 가린다', async () => {
     const secret = 'sk_test_payment_secret';
-    process.env.B_STUDIO_SECRET_PAYMENT_API_KEY = secret;
+    process.env.JANGSEUNG_SECRET_PAYMENT_API_KEY = secret;
     fake.project = {
       spec: { name: 'orders' },
       managed: [['web', { template: 'nextjs', path: 'web' }]],
@@ -1495,12 +1495,12 @@ describe('레인 조율 전략', () => {
       // 계층 구조의 그룹 비교가 성립하도록 레인의 첫 쓰기 범위가 그룹으로 남는다
       expect(stored.group).toBe('web/a');
     } finally {
-      delete process.env.B_STUDIO_SECRET_PAYMENT_API_KEY;
+      delete process.env.JANGSEUNG_SECRET_PAYMENT_API_KEY;
     }
   });
 });
 
-describe('레인 사이 계약 (B_STUDIO_PLAN_CONTRACTS)', () => {
+describe('레인 사이 계약 (JANGSEUNG_PLAN_CONTRACTS)', () => {
   const contractBody = 'GET /api/orders → 200 JSON 배열. 항목: id(number), customerName(string)';
 
   it('기본은 꺼짐이다: 계약 호출도 게시판도 없다', async () => {
@@ -1519,7 +1519,7 @@ describe('레인 사이 계약 (B_STUDIO_PLAN_CONTRACTS)', () => {
   });
 
   it('켜면 레인을 돌리기 전에 계약을 받아 S2로 게시하고, 계약 호출 지표를 따로 남긴다', async () => {
-    process.env.B_STUDIO_PLAN_CONTRACTS = 'on';
+    process.env.JANGSEUNG_PLAN_CONTRACTS = 'on';
     fake.plan = { tasks: [task('a', ['web/a']), task('b', ['web/b'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
     fake.contractText = JSON.stringify({ contracts: [{ body: contractBody, refs: ['api'] }] });
@@ -1558,7 +1558,7 @@ describe('레인 사이 계약 (B_STUDIO_PLAN_CONTRACTS)', () => {
   });
 
   it('계약을 받지 못하면 계약 없이 진행하고 경고 한 줄을 남긴다', async () => {
-    process.env.B_STUDIO_PLAN_CONTRACTS = 'on';
+    process.env.JANGSEUNG_PLAN_CONTRACTS = 'on';
     fake.plan = { tasks: [task('a', ['web/a']), task('b', ['web/b'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
     // JSON이 없는 응답: 형식 오류로 계약을 못 받는다
@@ -1581,7 +1581,7 @@ describe('레인 사이 계약 (B_STUDIO_PLAN_CONTRACTS)', () => {
   });
 
   it('레인이 하나면 계약을 받지 않는다', async () => {
-    process.env.B_STUDIO_PLAN_CONTRACTS = 'on';
+    process.env.JANGSEUNG_PLAN_CONTRACTS = 'on';
     fake.plan = { tasks: [task('a', ['web/a'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' } };
 
@@ -1594,7 +1594,7 @@ describe('레인 사이 계약 (B_STUDIO_PLAN_CONTRACTS)', () => {
   });
 
   it('조율 입력이 있으면(벤치 고정 계약) 모델을 부르지 않고 그 계약을 쓴다', async () => {
-    process.env.B_STUDIO_PLAN_CONTRACTS = 'on';
+    process.env.JANGSEUNG_PLAN_CONTRACTS = 'on';
     fake.plan = { tasks: [task('a', ['web/a']), task('b', ['web/b'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
 
@@ -1620,8 +1620,8 @@ describe('레인 사이 계약 (B_STUDIO_PLAN_CONTRACTS)', () => {
 
   it('모델이 시크릿 값을 계약에 담으면 게시 전에 가린다', async () => {
     const secret = 'sk_test_contract_secret';
-    process.env.B_STUDIO_PLAN_CONTRACTS = 'on';
-    process.env.B_STUDIO_SECRET_PAYMENT_API_KEY = secret;
+    process.env.JANGSEUNG_PLAN_CONTRACTS = 'on';
+    process.env.JANGSEUNG_SECRET_PAYMENT_API_KEY = secret;
     fake.project = {
       spec: { name: 'orders' },
       managed: [['web', { template: 'nextjs', path: 'web' }]],
@@ -1642,14 +1642,14 @@ describe('레인 사이 계약 (B_STUDIO_PLAN_CONTRACTS)', () => {
       const plan = await finished(created.id);
       expect(plan.status).toBe('done');
     } finally {
-      delete process.env.B_STUDIO_SECRET_PAYMENT_API_KEY;
+      delete process.env.JANGSEUNG_SECRET_PAYMENT_API_KEY;
     }
   });
 });
 
 /** 계획 JSON을 기록 폴더에 직접 써, 서버가 다시 뜨며 기록을 읽는 상황을 만든다 */
 function writePlan(plan: Pick<TaskPlanView, 'id' | 'owner' | 'lanes'> & Partial<TaskPlanView>): void {
-  const file = path.join(process.env.B_STUDIO_TASK_PLANS_DIR!, `${plan.id}.json`);
+  const file = path.join(process.env.JANGSEUNG_TASK_PLANS_DIR!, `${plan.id}.json`);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify({ projectId: 'orders', request: '재시작', modelId: 'model-a', status: 'running', runner: 'terminal', createdAt: new Date().toISOString(), ...plan }));
 }
@@ -1691,7 +1691,7 @@ async function settled(read: () => TaskPlanView): Promise<TaskPlanView> {
 
 describe('승인 뒤 이슈로 올리기', () => {
   it('publishIssues를 고르면 작업별 하위 이슈를 먼저 만들고 추적 이슈를 만든 뒤 GitHub 하위 이슈로 연결한다', async () => {
-    process.env.B_STUDIO_GITHUB_TOKEN = 't';
+    process.env.JANGSEUNG_GITHUB_TOKEN = 't';
     fake.plan = { tasks: [task('a', ['web/a']), task('b', ['web/b'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
 
@@ -1713,8 +1713,8 @@ describe('승인 뒤 이슈로 올리기', () => {
   });
 
   it('GitHub가 아니면 하위 이슈 API 대신 추적 이슈 본문에 체크리스트를 넣는다', async () => {
-    process.env.B_STUDIO_GITEA_TOKEN = 't';
-    process.env.B_STUDIO_GIT_PROVIDER = 'gitea';
+    process.env.JANGSEUNG_GITEA_TOKEN = 't';
+    process.env.JANGSEUNG_GIT_PROVIDER = 'gitea';
     fake.source = { base: 'main', originUrl: 'https://git.corp.local/dev/orders.git', dirtyFiles: 0, subdir: '' };
     fake.plan = { tasks: [task('a', ['web/a']), task('b', ['web/b'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
@@ -1733,7 +1733,7 @@ describe('승인 뒤 이슈로 올리기', () => {
   });
 
   it('이슈 올리기가 실패해도 계획은 끝까지 돌고 이유만 남긴다', async () => {
-    process.env.B_STUDIO_GITHUB_TOKEN = 't';
+    process.env.JANGSEUNG_GITHUB_TOKEN = 't';
     fake.failIssue = true;
     fake.plan = { tasks: [task('a', ['web/a'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' } };
@@ -1754,7 +1754,7 @@ describe('승인 뒤 이슈로 올리기', () => {
     fake.writes = { a: { 'web/a/one.md': 'one' } };
 
     // 저장소가 원격이 아니다 (토큰은 있어도)
-    process.env.B_STUDIO_GITHUB_TOKEN = 't';
+    process.env.JANGSEUNG_GITHUB_TOKEN = 't';
     fake.source = undefined;
     const noRemote = await createTaskPlan({ projectId: 'orders', request: '원격 아님', modelId: 'model-a', owner: 'kim' });
     await awaiting(noRemote.id);
@@ -1763,14 +1763,14 @@ describe('승인 뒤 이슈로 올리기', () => {
 
     // 원격이지만 토큰이 없다
     fake.source = { base: 'main', originUrl: 'git@github.com:acme/orders.git', dirtyFiles: 0, subdir: '' };
-    delete process.env.B_STUDIO_GITHUB_TOKEN;
+    delete process.env.JANGSEUNG_GITHUB_TOKEN;
     const noToken = await createTaskPlan({ projectId: 'orders', request: '토큰 없음', modelId: 'model-a', owner: 'kim' });
     await awaiting(noToken.id);
     approveTaskPlan(noToken.id, 'kim', { publishIssues: true });
     await finished(noToken.id);
 
     // publishIssues를 고르지 않았다
-    process.env.B_STUDIO_GITHUB_TOKEN = 't';
+    process.env.JANGSEUNG_GITHUB_TOKEN = 't';
     const notAsked = await createTaskPlan({ projectId: 'orders', request: '고르지 않음', modelId: 'model-a', owner: 'kim' });
     await awaiting(notAsked.id);
     approveTaskPlan(notAsked.id, 'kim');
@@ -1782,7 +1782,7 @@ describe('승인 뒤 이슈로 올리기', () => {
   });
 
   it('이미 이슈를 만든 계획은 다시 만들지 않는다', async () => {
-    process.env.B_STUDIO_GITHUB_TOKEN = 't';
+    process.env.JANGSEUNG_GITHUB_TOKEN = 't';
     writePlan({
       id: 'plan-issues-done',
       owner: 'kim',
@@ -1803,7 +1803,7 @@ describe('승인 뒤 이슈로 올리기', () => {
 });
 
 describe('로컬 Claude Code로 계획 받기', () => {
-  const optionKeys = ['B_STUDIO_MODE', 'B_STUDIO_CLAUDE_CODE_MODEL'] as const;
+  const optionKeys = ['JANGSEUNG_MODE', 'JANGSEUNG_CLAUDE_CODE_MODEL'] as const;
   const before = Object.fromEntries(optionKeys.map((key) => [key, process.env[key]]));
 
   afterAll(() => {
@@ -1815,8 +1815,8 @@ describe('로컬 Claude Code로 계획 받기', () => {
   });
 
   it('API 키 없이 계획을 받고, 기록에는 그 CLI 모델 id를 남긴다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
-    process.env.B_STUDIO_CLAUDE_CODE_MODEL = ' sonnet ';
+    process.env.JANGSEUNG_MODE = 'claude-code';
+    process.env.JANGSEUNG_CLAUDE_CODE_MODEL = ' sonnet ';
     fake.plan = { tasks: [task('a', ['web/a']), task('b', ['web/b'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
 
@@ -1834,8 +1834,8 @@ describe('로컬 Claude Code로 계획 받기', () => {
   });
 
   it('모델을 정하지 않았으면 계정 기본 모델로 부르고 기록은 local-cli:default다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
-    delete process.env.B_STUDIO_CLAUDE_CODE_MODEL;
+    process.env.JANGSEUNG_MODE = 'claude-code';
+    delete process.env.JANGSEUNG_CLAUDE_CODE_MODEL;
     fake.plan = { tasks: [task('a', ['web/a'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' } };
 
@@ -1846,9 +1846,9 @@ describe('로컬 Claude Code로 계획 받기', () => {
   });
 
   it('세션에서 이어받은 모델을 계획 호출과 레인·통합 세션에 그대로 넘긴다(노력 단계는 터미널 레인이 CLI에 넘기지 못해 받지 않는다)', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     // 서버 기본 환경 변수는 다른 모델을 가리키지만, 넘긴 modelId가 이긴다(세션에서 이어받은 값이 우선이어야 한다)
-    process.env.B_STUDIO_CLAUDE_CODE_MODEL = 'haiku';
+    process.env.JANGSEUNG_CLAUDE_CODE_MODEL = 'haiku';
     fake.plan = { tasks: [task('a', ['web/a'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' } };
 
@@ -1872,8 +1872,8 @@ describe('로컬 Claude Code로 계획 받기', () => {
   });
 
   it('세션에서 "기본"을 이어받으면(빈 문자열) 레인·통합 세션에 모델을 강제하지 않는다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
-    delete process.env.B_STUDIO_CLAUDE_CODE_MODEL;
+    process.env.JANGSEUNG_MODE = 'claude-code';
+    delete process.env.JANGSEUNG_CLAUDE_CODE_MODEL;
     fake.plan = { tasks: [task('a', ['web/a'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' } };
 
@@ -1883,9 +1883,9 @@ describe('로컬 Claude Code로 계획 받기', () => {
     for (const options of fake.sessionOptions) expect(options.modelId).toBeUndefined();
   });
 
-  it('계약도 같은 호출로 받는다(B_STUDIO_PLAN_CONTRACTS=on)', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
-    process.env.B_STUDIO_PLAN_CONTRACTS = 'on';
+  it('계약도 같은 호출로 받는다(JANGSEUNG_PLAN_CONTRACTS=on)', async () => {
+    process.env.JANGSEUNG_MODE = 'claude-code';
+    process.env.JANGSEUNG_PLAN_CONTRACTS = 'on';
     fake.plan = { tasks: [task('a', ['web/a']), task('b', ['web/b'])] };
     fake.writes = { a: { 'web/a/one.md': 'one' }, b: { 'web/b/one.md': 'b' } };
 
@@ -1898,7 +1898,7 @@ describe('로컬 Claude Code로 계획 받기', () => {
       expect(plan.contracts).toMatchObject({ source: 'model', count: 1 });
       expect(plan.contracts?.usage).toEqual(fake.claudeCodeContractUsage);
     } finally {
-      delete process.env.B_STUDIO_PLAN_CONTRACTS;
+      delete process.env.JANGSEUNG_PLAN_CONTRACTS;
     }
   });
 
@@ -1926,7 +1926,7 @@ describe('deleteTaskPlan', () => {
 
     expect(fake.stopAndDeleted).toEqual([]);
     expect(() => getTaskPlan(created.id, 'kim')).toThrow('찾을 수 없습니다');
-    expect(() => readFileSync(path.join(process.env.B_STUDIO_TASK_PLANS_DIR!, `${created.id}.json`), 'utf8')).toThrow();
+    expect(() => readFileSync(path.join(process.env.JANGSEUNG_TASK_PLANS_DIR!, `${created.id}.json`), 'utf8')).toThrow();
   });
 
   it('내 계획이 아니면 지울 수 없다', async () => {
@@ -1950,7 +1950,7 @@ describe('deleteTaskPlan', () => {
 
     expect(fake.stopAndDeleted.sort()).toEqual([...laneSessionIds, integrationId].sort());
     expect(() => getTaskPlan(plan.id, 'kim')).toThrow('찾을 수 없습니다');
-    expect(() => readFileSync(path.join(process.env.B_STUDIO_TASK_PLANS_DIR!, `${plan.id}.json`), 'utf8')).toThrow();
+    expect(() => readFileSync(path.join(process.env.JANGSEUNG_TASK_PLANS_DIR!, `${plan.id}.json`), 'utf8')).toThrow();
   });
 
   it('없는 계획은 404로 알린다', async () => {
@@ -2184,7 +2184,7 @@ describe('게시판 외부 에이전트 토큰', () => {
     expect(minted.token).toMatch(/^[0-9a-f]{48}$/);
     expect(minted.plan.externalAgents).toEqual([{ id: minted.tokenId, lane: 'guest-codex', group: 'web/a', createdAt: expect.any(String) }]);
     // 디스크에 남긴 기록에도 비밀값은 없다
-    const saved = JSON.parse(readFileSync(path.join(process.env.B_STUDIO_TASK_PLANS_DIR!, `${created.id}.json`), 'utf8')) as TaskPlanView;
+    const saved = JSON.parse(readFileSync(path.join(process.env.JANGSEUNG_TASK_PLANS_DIR!, `${created.id}.json`), 'utf8')) as TaskPlanView;
     expect(JSON.stringify(saved)).not.toContain(minted.token);
   });
 
@@ -2495,7 +2495,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   const base = { projectId: 'orders', request: '요청', owner: 'kim', runner: 'terminal' as const };
 
   it('모델 계획(claude-code 모드)은 승인 뒤 레인 둘이 터미널에서 돌고 통합까지 가며, 채팅 실행은 레인에서 한 번도 불리지 않고 계획 별칭이 세션 모델로 간다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     twoLanes();
     const created = await createTaskPlan({ ...base, modelId: 'sonnet' });
     expect(created.runner).toBe('terminal');
@@ -2515,7 +2515,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('계획 모델이 계정 기본(별칭 없음)이면 모델을 넘기지 않는다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     twoLanes();
     const plan = await run({ ...base, modelId: '' });
     expect(plan.status).toBe('done');
@@ -2524,7 +2524,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
 
   it('고정 계획도 터미널에서 레인 둘을 돌리고 통합까지 간다(기록용 modelId는 세션에 넘기지 않는다)', async () => {
     twoLanes();
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     const plan = await run({ ...base, modelId: 'local-cli:preset', presetPlan: fake.plan });
     expect(plan.status).toBe('done');
     expect(plan.preset).toBe(true);
@@ -2534,7 +2534,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('고정 계획은 레인이 고른 backend·model을 세션에 넘긴다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     fake.writes = { a: { 'web/a/one.md': 'one' } };
     const plan = await run({ ...base, modelId: 'local-cli:preset', presetPlan: { tasks: [{ ...task('a', ['web/a']), backend: 'codex', model: 'gpt-x' }] } });
     expect(plan.status).toBe('done');
@@ -2550,7 +2550,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('runner: chat은 모델·고정·카드 계획 모두 세션도 계획도 만들기 전에 400이고, 모르는 runner 값도 400이다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     for (const input of [
       { ...base, runner: 'chat' as never },
       { ...base, runner: 'chat' as never, modelId: 'x', presetPlan: { tasks: [task('a', ['web/a'])] } },
@@ -2571,9 +2571,9 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('컨테이너 방식 터미널은 레인 결과를 합치는 통합을 아직 못 해서(채팅식 통합으로 돌아가지 않는다) 계획을 만들기 전에 409로 거절한다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
-    process.env.B_STUDIO_TERMINAL = 'container';
-    process.env.B_STUDIO_EXPERIMENTAL = '1';
+    process.env.JANGSEUNG_MODE = 'claude-code';
+    process.env.JANGSEUNG_TERMINAL = 'container';
+    process.env.JANGSEUNG_EXPERIMENTAL = '1';
     try {
       twoLanes();
       for (const input of [{ ...base, modelId: 'sonnet' }, { projectId: 'orders', owner: 'kim', cards: [{ title: 'a', request: 'a', paths: ['web/a'] }] }]) {
@@ -2583,7 +2583,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
       }
       nothingCreated();
     } finally {
-      delete process.env.B_STUDIO_EXPERIMENTAL;
+      delete process.env.JANGSEUNG_EXPERIMENTAL;
     }
   });
 
@@ -2616,7 +2616,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('세션 터미널을 쓸 수 없으면 409이고 만들지 않는다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     fake.terminalAllowed = false;
     expect((await statusOfError(base)).status).toBe(409);
     nothingCreated();
@@ -2626,14 +2626,14 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     ['verify light', { verify: 'light' as const }],
     ['effort', { effort: 'high' }],
   ])('%s를 함께 주면 400이고 조용히 빠뜨리지 않는다', async (_name, extra) => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     const error = await statusOfError({ ...base, ...extra });
     expect(error.status).toBe(400);
     nothingCreated();
   });
 
   it('고정 계획에도 같은 거절이 걸린다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     expect((await statusOfError({ ...base, modelId: 'x', presetPlan: { tasks: [task('a', ['web/a'])] }, verify: 'light' })).status).toBe(400);
     nothingCreated();
   });
@@ -2651,7 +2651,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('컨테이너 방식 터미널의 API 모델 계획은 레인이 api로 떠 400이다(컨테이너 터미널은 claude를 띄운다)', async () => {
-    process.env.B_STUDIO_TERMINAL = 'container';
+    process.env.JANGSEUNG_TERMINAL = 'container';
     const error = await statusOfError({ ...base, modelId: 'model-a' });
     expect(error.status).toBe(400);
     expect(error.message).toContain('아직 터미널에서 띄우지 못하는 백엔드입니다: api');
@@ -2659,10 +2659,10 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('고정 계획은 레인의 backend가 터미널로 못 띄우는 것이면 400이고, 컨테이너 방식 api도 400이다(codex는 띄운다, ADR-245)', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     const withBackend = (backend: string) => ({ ...base, modelId: 'local-cli:preset', presetPlan: { tasks: [{ ...task('a', ['web/a']), backend }] } });
     expect((await statusOfError(withBackend('commandcode'))).message).toContain('아직 터미널에서 띄우지 못하는 백엔드입니다: commandcode');
-    process.env.B_STUDIO_TERMINAL = 'container';
+    process.env.JANGSEUNG_TERMINAL = 'container';
     const api = await statusOfError(withBackend('api'));
     expect(api.status).toBe(400);
     expect(api.message).toContain('아직 터미널에서 띄우지 못하는 백엔드입니다: api');
@@ -2672,13 +2672,13 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('고정 계획의 형식 오류는 터미널 방식이어도 만들기 전에 400이다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     expect((await statusOfError({ ...base, modelId: 'local-cli:preset', presetPlan: { tasks: [task('a', ['../x'])] } })).status).toBe(400);
     nothingCreated();
   });
 
   it('승인 대기 중 터미널 계획에서 터미널로 못 띄우는 백엔드를 고르면 400이고, effort도 400이다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     twoLanes();
     const created = await createTaskPlan({ ...base, modelId: 'sonnet' });
     const waiting = await awaiting(created.id);
@@ -2697,7 +2697,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
 
 
   it.each(['S6'] as const)('%s 조율은 터미널 레인에 아직 못 붙여(트레이스가 모델 글·도구 결과·턴 경계로 만들어지는데 터미널 훅에 없다) 전략 이름을 담아 400이고 만들지 않는다', async (strategy) => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     const error = await statusOfError({ ...base, coordination: { strategy } });
     expect(error.status).toBe(400);
     expect(error.message).toContain(strategy);
@@ -2705,7 +2705,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
   });
 
   it('고정 계획 + 터미널 + S6도 400이다', async () => {
-    process.env.B_STUDIO_MODE = 'claude-code';
+    process.env.JANGSEUNG_MODE = 'claude-code';
     expect((await statusOfError({ ...base, modelId: 'x', presetPlan: { tasks: [task('a', ['web/a'])] }, coordination: { strategy: 'S6' } })).status).toBe(400);
     nothingCreated();
   });
@@ -2805,7 +2805,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     const contract = { body: 'GET /api/orders → 200 JSON 배열', refs: ['api'] };
 
     it('S2·S3 계획은 레인 둘을 끝까지 돌고, 터미널을 열기 전에 게시판 도구가 붙어 있으며, 작업 중에만 레인 신원의 접근이 있다', async () => {
-      process.env.B_STUDIO_MODE = 'claude-code';
+      process.env.JANGSEUNG_MODE = 'claude-code';
       const cases: Array<[Parameters<typeof createTaskPlan>[0]['coordination'] & { strategy: string }, string[], boolean]> = [
         [{ strategy: 'S2', contracts: [contract] }, ['read_notes'], false],
         [{ strategy: 'S3' }, ['post_note', 'read_notes'], true],
@@ -2837,7 +2837,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     });
 
     it('작업이 실패해도 access가 풀리고 게시판이 떼어진다. 한 레인에 작업이 둘이면 작업마다 그 작업 id로 바뀐다', async () => {
-      process.env.B_STUDIO_MODE = 'claude-code';
+      process.env.JANGSEUNG_MODE = 'claude-code';
       fake.plan = { tasks: [task('a', ['web/a']), { ...task('b', ['web/a']), dependsOn: ['a'] } as never] };
       fake.writes = { a: { 'web/a/one.md': 'one' }, b: 'fail' };
       fake.accessAtSnapshot = [];
@@ -2855,7 +2855,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     });
 
     it('터미널 실행이 결과 없이 던져도 access가 풀리고 게시판이 떼어진다', async () => {
-      process.env.B_STUDIO_MODE = 'claude-code';
+      process.env.JANGSEUNG_MODE = 'claude-code';
       fake.terminalThrows = true;
       twoLanes();
       const plan = await run({ ...base, modelId: 'sonnet', coordination: { strategy: 'S3' } });
@@ -2867,7 +2867,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     });
 
     it('S5는 터미널 레인에서도 받고, 터미널 게이트가 낸 검증 실패 서명을 플랫폼 이름으로 게시한다', async () => {
-      process.env.B_STUDIO_MODE = 'claude-code';
+      process.env.JANGSEUNG_MODE = 'claude-code';
       fake.plan = { tasks: [task('a', ['web/a'])] };
       fake.writes = { a: 'fail' };
       const plan = await run({ ...base, modelId: 'sonnet', coordination: { strategy: 'S5' } });
@@ -2877,7 +2877,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     });
 
     it('S1(조율 없음)은 게시판을 붙이지 않는다', async () => {
-      process.env.B_STUDIO_MODE = 'claude-code';
+      process.env.JANGSEUNG_MODE = 'claude-code';
       twoLanes();
       const plan = await run({ ...base, modelId: 'sonnet' });
       expect(plan.status).toBe('done');
@@ -2887,7 +2887,7 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     });
 
     it('게시판을 붙이지 못하면 터미널을 열지 않고 레인이 실패한다', async () => {
-      process.env.B_STUDIO_MODE = 'claude-code';
+      process.env.JANGSEUNG_MODE = 'claude-code';
       fake.boardAttachFails = true;
       twoLanes();
       const plan = await run({ ...base, modelId: 'sonnet', coordination: { strategy: 'S3' } });
@@ -2897,8 +2897,8 @@ describe('모델·고정 계획을 터미널에서 돌린다(#1337)', () => {
     });
 
     it('계약 설정이 켜지면 터미널 계획도 계약을 받아 S2 게시판으로 레인에 붙는다', async () => {
-      process.env.B_STUDIO_MODE = 'claude-code';
-      process.env.B_STUDIO_PLAN_CONTRACTS = 'on';
+      process.env.JANGSEUNG_MODE = 'claude-code';
+      process.env.JANGSEUNG_PLAN_CONTRACTS = 'on';
       twoLanes();
       const created = await createTaskPlan({ ...base, modelId: 'sonnet' });
       const waiting = await awaiting(created.id);

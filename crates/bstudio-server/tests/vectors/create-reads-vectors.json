@@ -604,8 +604,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -625,8 +625,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_GITHUB_TOKEN": " tok "
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_GITHUB_TOKEN": " tok "
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -646,8 +646,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -667,9 +667,9 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
-    "B_STUDIO_GITHUB_TOKEN": "   "
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "JANGSEUNG_GITHUB_TOKEN": "   "
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -689,7 +689,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "rustUnknown": true,
    "expected": {
@@ -710,8 +710,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_GITHUB_TOKEN": "  "
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_GITHUB_TOKEN": "  "
    },
    "rustUnknown": true,
    "expected": {
@@ -732,7 +732,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "bogus"
+    "JANGSEUNG_AUTH": "bogus"
    },
    "rustUnknown": true,
    "expected": {
@@ -753,9 +753,9 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
-    "B_STUDIO_GITLAB_TOKEN": "glpat"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "JANGSEUNG_GITLAB_TOKEN": "glpat"
    },
    "expected": {
     "remote": "gitlab.com/group/sub/demo",
@@ -775,7 +775,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "gitlab.com/group/demo",
@@ -795,9 +795,9 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_GIT_PROVIDER": "gitea",
-    "B_STUDIO_GITEA_TOKEN": "gt"
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_GIT_PROVIDER": "gitea",
+    "JANGSEUNG_GITEA_TOKEN": "gt"
    },
    "expected": {
     "remote": "git.corp.example/team/demo",
@@ -817,8 +817,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_GIT_PROVIDER": "gitea"
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_GIT_PROVIDER": "gitea"
    },
    "expected": {
     "remote": "git.corp.example/team/demo",
@@ -838,9 +838,9 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
-    "B_STUDIO_GIT_PROVIDER": "github"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "JANGSEUNG_GIT_PROVIDER": "github"
    },
    "expected": {
     "remote": "git.corp.example/team/demo",
@@ -860,8 +860,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_GIT_PROVIDER": " GitHub "
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_GIT_PROVIDER": " GitHub "
    },
    "expected": {
     "remote": "git.corp.example/team/demo",
@@ -880,7 +880,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "git.corp.example/team/demo",
@@ -899,9 +899,9 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
-    "B_STUDIO_GITHUB_TOKEN": "t"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "JANGSEUNG_GITHUB_TOKEN": "t"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -921,8 +921,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_GIT_PROVIDER": "gitea"
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_GIT_PROVIDER": "gitea"
    },
    "expected": {
     "remote": "git.corp.example/team/demo",
@@ -942,9 +942,9 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
-    "B_STUDIO_GITHUB_TOKEN": "t"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "JANGSEUNG_GITHUB_TOKEN": "t"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -964,7 +964,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "gitlab.com/team/demo",
@@ -984,8 +984,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -1005,8 +1005,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -1026,8 +1026,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -1047,8 +1047,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com:8443/team/demo",
@@ -1068,7 +1068,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "gitlab.com/team/demo",
@@ -1088,8 +1088,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/Team/Demo",
@@ -1109,8 +1109,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team//demo",
@@ -1130,8 +1130,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team/a b/한글",
@@ -1151,8 +1151,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "rustUnknown": true,
    "expected": {
@@ -1167,8 +1167,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "rustUnknown": true,
    "expected": {
@@ -1183,8 +1183,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "rustUnknown": true,
    "expected": {
@@ -1205,8 +1205,8 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -1226,7 +1226,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "[::1]:8443/team/demo",
@@ -1245,7 +1245,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "/srv/git/demo.git",
@@ -1264,7 +1264,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "/srv/git/demo.git",
@@ -1283,7 +1283,7 @@
     "branch": "b-studio/demo-abc12345"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "C:\\repo\\demo",
@@ -1308,8 +1308,8 @@
    },
    "dirty": 3,
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "expected": {
     "remote": "github.com/team/demo",
@@ -1333,7 +1333,7 @@
     "pullRequestBase": "main#1"
    },
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "expected": {
     "remote": "gitlab.com/team/demo",
@@ -1353,8 +1353,8 @@
     "branch": "feat/a b"
    },
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_GIT_PROVIDER": "gitea"
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_GIT_PROVIDER": "gitea"
    },
    "expected": {
     "remote": "git.corp.example/team/demo",
@@ -1386,8 +1386,8 @@
      "origin": "https://github.com/team/demo.git"
     },
     "env": {
-     "B_STUDIO_AUTH": "proxy",
-     "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+     "JANGSEUNG_AUTH": "proxy",
+     "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
     }
    },
    "expected": {
@@ -1425,9 +1425,9 @@
      "origin": "https://github.com/team/demo.git"
     },
     "env": {
-     "B_STUDIO_AUTH": "proxy",
-     "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
-     "B_STUDIO_GITHUB_TOKEN": "tok"
+     "JANGSEUNG_AUTH": "proxy",
+     "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+     "JANGSEUNG_GITHUB_TOKEN": "tok"
     }
    },
    "expected": {
@@ -1466,7 +1466,7 @@
      "branch": "trunk"
     },
     "env": {
-     "B_STUDIO_AUTH": "none"
+     "JANGSEUNG_AUTH": "none"
     }
    },
    "expected": {
@@ -1504,9 +1504,9 @@
      "origin": "ssh://git@git.corp.example:2222/team/demo.git"
     },
     "env": {
-     "B_STUDIO_AUTH": "none",
-     "B_STUDIO_GIT_PROVIDER": "gitea",
-     "B_STUDIO_GITEA_TOKEN": "g"
+     "JANGSEUNG_AUTH": "none",
+     "JANGSEUNG_GIT_PROVIDER": "gitea",
+     "JANGSEUNG_GITEA_TOKEN": "g"
     }
    },
    "expected": {
@@ -1544,7 +1544,7 @@
      "origin": "/srv/git/demo.git"
     },
     "env": {
-     "B_STUDIO_AUTH": "none"
+     "JANGSEUNG_AUTH": "none"
     }
    },
    "expected": {
@@ -1580,7 +1580,7 @@
      "commit": true
     },
     "env": {
-     "B_STUDIO_AUTH": "none"
+     "JANGSEUNG_AUTH": "none"
     }
    },
    "expected": {
@@ -1627,8 +1627,8 @@
      }
     ],
     "env": {
-     "B_STUDIO_AUTH": "proxy",
-     "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+     "JANGSEUNG_AUTH": "proxy",
+     "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
     }
    },
    "expected": {
@@ -1662,7 +1662,7 @@
      }
     ],
     "env": {
-     "B_STUDIO_AUTH": "none"
+     "JANGSEUNG_AUTH": "none"
     }
    },
    "expected": {
@@ -1678,7 +1678,7 @@
   {
    "name": "개인 PC 기본",
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -1890,8 +1890,8 @@
   {
    "name": "실험 기능을 켠 개인 PC",
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_EXPERIMENTAL": "1"
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_EXPERIMENTAL": "1"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -2103,8 +2103,8 @@
   {
    "name": "컨테이너 방식 터미널(실험 기능 없음: 닫힘)",
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_TERMINAL": "container"
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_TERMINAL": "container"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -2313,9 +2313,9 @@
   {
    "name": "컨테이너 방식 터미널(실험 기능 켬)",
    "env": {
-    "B_STUDIO_AUTH": "none",
-    "B_STUDIO_TERMINAL": "container",
-    "B_STUDIO_EXPERIMENTAL": "1"
+    "JANGSEUNG_AUTH": "none",
+    "JANGSEUNG_TERMINAL": "container",
+    "JANGSEUNG_EXPERIMENTAL": "1"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -2527,8 +2527,8 @@
   {
    "name": "인증 서버 방식: 터미널 닫힘",
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -2737,11 +2737,11 @@
   {
    "name": "인증 서버 방식: 컨테이너 터미널 열림",
    "env": {
-    "B_STUDIO_AUTH": "proxy",
-    "B_STUDIO_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
-    "B_STUDIO_SERVER_TERMINAL": "1",
-    "B_STUDIO_TERMINAL": "container",
-    "B_STUDIO_EXPERIMENTAL": "1"
+    "JANGSEUNG_AUTH": "proxy",
+    "JANGSEUNG_AUTH_PROXY_SECRET": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "JANGSEUNG_SERVER_TERMINAL": "1",
+    "JANGSEUNG_TERMINAL": "container",
+    "JANGSEUNG_EXPERIMENTAL": "1"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -2953,7 +2953,7 @@
   {
    "name": "서버 모드와 백엔드가 다르다",
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "mode": "api",
    "backend": "claude-code",
@@ -3163,7 +3163,7 @@
   {
    "name": "모델·노력·토큰 한도",
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -3387,7 +3387,7 @@
   {
    "name": "꺼 둔 관리형 서비스는 off",
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -3600,7 +3600,7 @@
   {
    "name": "저장소와 git 기억",
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -3851,7 +3851,7 @@
   {
    "name": "git 기억에 원격이 없다",
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -4070,7 +4070,7 @@
   {
    "name": "외부 서비스: 허용 규칙·인증·마스크 없이",
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "mode": "claude-code",
    "backend": "claude-code",
@@ -4311,7 +4311,7 @@
   {
    "name": "한글·공백이 든 작업 폴더·소유자",
    "env": {
-    "B_STUDIO_AUTH": "none"
+    "JANGSEUNG_AUTH": "none"
    },
    "mode": "claude-code",
    "backend": "claude-code",

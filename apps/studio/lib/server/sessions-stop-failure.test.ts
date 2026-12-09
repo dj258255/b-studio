@@ -93,7 +93,7 @@ interface Internals {
 }
 
 let root: string;
-const saved = { mode: process.env.B_STUDIO_MODE, backend: process.env.B_STUDIO_BACKENDS, sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, backend: process.env.JANGSEUNG_BACKENDS, sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 const opened: (() => void)[] = [];
 
 function internals(id: string): Internals {
@@ -126,10 +126,10 @@ services:
   fake.destroyFails = false;
   fake.disposeFails = false;
   fake.disposeCalls = 0;
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  delete process.env.B_STUDIO_BACKENDS;
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  delete process.env.JANGSEUNG_BACKENDS;
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'fail', GIT_AUTHOR_EMAIL: 'fail@example.com', GIT_COMMITTER_NAME: 'fail', GIT_COMMITTER_EMAIL: 'fail@example.com' });
 });
 
@@ -138,7 +138,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  for (const [key, value] of [['B_STUDIO_MODE', saved.mode], ['B_STUDIO_BACKENDS', saved.backend], ['B_STUDIO_SESSIONS_DIR', saved.sessions]] as const) {
+  for (const [key, value] of [['JANGSEUNG_MODE', saved.mode], ['JANGSEUNG_BACKENDS', saved.backend], ['JANGSEUNG_SESSIONS_DIR', saved.sessions]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

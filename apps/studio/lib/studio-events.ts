@@ -105,7 +105,7 @@ export interface SessionSnapshot {
   error?: string;
   mode: SessionMode;
   /**
-   * 이 세션이 실제로 쓰는 백엔드(B_STUDIO_BACKENDS로 고른 값). 없으면 mode를 쓴다(이 필드가 생기기 전 기록).
+   * 이 세션이 실제로 쓰는 백엔드(JANGSEUNG_BACKENDS로 고른 값). 없으면 mode를 쓴다(이 필드가 생기기 전 기록).
    * mode는 세션을 만들 때의 서버 모드라, 레인이 백엔드를 고르면 backend가 그 값이고 mode와 다를 수 있다
    */
   backend?: SessionMode;
@@ -133,16 +133,16 @@ export interface SessionSnapshot {
   cancelling?: 'user' | 'budget';
   /** 이 세션의 요청들이 쓴 모델 토큰 합계. 취소하거나 실패한 요청도 그때까지 쓴 양을 더한다 */
   tokens?: AgentUsage;
-  /** 운영자가 정한 세션 토큰 한도(B_STUDIO_SESSION_TOKEN_LIMIT). 없으면 한도가 없다 */
+  /** 운영자가 정한 세션 토큰 한도(JANGSEUNG_SESSION_TOKEN_LIMIT). 없으면 한도가 없다 */
   tokenLimit?: number;
   services: ServiceView[];
   /** 등록한 사내 API */
   externals?: ExternalApiView[];
-  /** 실험 기능을 화면에 보인다(B_STUDIO_EXPERIMENTAL, ADR-166). 없거나 false면 나란히 보기를 숨긴다 */
+  /** 실험 기능을 화면에 보인다(JANGSEUNG_EXPERIMENTAL, ADR-166). 없거나 false면 나란히 보기를 숨긴다 */
   experimental?: boolean;
   /** 세션 터미널을 쓸 수 있다(개인 PC 모드, 컨테이너 방식이면 실험 기능도 — 이슈 #673, ADR-200). 없거나 false면 대화 패널만 보인다 */
   terminal?: boolean;
-  /** 터미널을 여는 방식(B_STUDIO_TERMINAL): container는 에이전트 컨테이너 안의 CLI, host는 이 컴퓨터의 CLI. terminal을 쓸 수 있을 때만 있다 */
+  /** 터미널을 여는 방식(JANGSEUNG_TERMINAL): container는 에이전트 컨테이너 안의 CLI, host는 이 컴퓨터의 CLI. terminal을 쓸 수 있을 때만 있다 */
   terminalMode?: 'container' | 'host';
   /**
    * 터미널의 CLI가 사람을 기다린다(B7): 권한 확인 창·되묻기·입력 대기에서 멈춰 있다. 없으면 기다리는 중이 아니다.

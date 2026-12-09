@@ -155,12 +155,12 @@ describe('listFolder', () => {
 
 /** 레지스트리 파일 경로를 바꿔서 listFolder를 부른다(project-registry의 registryPath는 env로만 바뀐다) */
 async function listFolderWithRegistry(root: string, registryFile: string) {
-  const previous = process.env.B_STUDIO_PROJECT_REGISTRY;
-  process.env.B_STUDIO_PROJECT_REGISTRY = registryFile;
+  const previous = process.env.JANGSEUNG_PROJECT_REGISTRY;
+  process.env.JANGSEUNG_PROJECT_REGISTRY = registryFile;
   try {
     return await listFolder({ path: root });
   } finally {
-    if (previous === undefined) delete process.env.B_STUDIO_PROJECT_REGISTRY;
-    else process.env.B_STUDIO_PROJECT_REGISTRY = previous;
+    if (previous === undefined) delete process.env.JANGSEUNG_PROJECT_REGISTRY;
+    else process.env.JANGSEUNG_PROJECT_REGISTRY = previous;
   }
 }

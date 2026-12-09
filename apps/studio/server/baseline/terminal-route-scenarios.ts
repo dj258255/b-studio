@@ -25,7 +25,7 @@ export interface TerminalRouteScenario {
 
 const PROXY_SECRET = 'terminal-route-proxy-secret-0123456789abcdef';
 /** 서버 방식(프록시 인증)에서 세션 터미널을 쓸 수 있게 하는 환경: 운영자 스위치 + 컨테이너 방식 + 실험 기능 */
-const SERVER_TERMINAL_ENV = { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: PROXY_SECRET, B_STUDIO_AUTH_ADMINS: 'root', B_STUDIO_SERVER_TERMINAL: '1', B_STUDIO_TERMINAL: 'container', B_STUDIO_EXPERIMENTAL: '1' };
+const SERVER_TERMINAL_ENV = { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: PROXY_SECRET, JANGSEUNG_AUTH_ADMINS: 'root', JANGSEUNG_SERVER_TERMINAL: '1', JANGSEUNG_TERMINAL: 'container', JANGSEUNG_EXPERIMENTAL: '1' };
 const as = (user: string) => ({ 'x-b-studio-proxy-secret': PROXY_SECRET, 'x-forwarded-user': user });
 
 interface CallInit {
@@ -260,8 +260,8 @@ export const terminalRouteScenarios: TerminalRouteScenario[] = [
   },
   {
     name: 'terminal-route-closed',
-    covers: '터미널을 쓸 수 없는 서버(B_STUDIO_TERMINAL 글자가 틀림): 세션이 없어도 403과 까닭(없는 세션 404보다 앞), 묶음 통로는 id마다 닫힘 조각으로 같은 까닭',
-    options: { env: { B_STUDIO_TERMINAL: 'kontainer', B_STUDIO_EXPERIMENTAL: '1' } },
+    covers: '터미널을 쓸 수 없는 서버(JANGSEUNG_TERMINAL 글자가 틀림): 세션이 없어도 403과 까닭(없는 세션 404보다 앞), 묶음 통로는 id마다 닫힘 조각으로 같은 까닭',
+    options: { env: { JANGSEUNG_TERMINAL: 'kontainer', JANGSEUNG_EXPERIMENTAL: '1' } },
     run: async (driver) => {
       await driver.mark();
       await driver.call('구독', 'GET', '/api/sessions/no-such/terminal');
@@ -272,8 +272,8 @@ export const terminalRouteScenarios: TerminalRouteScenario[] = [
   },
   {
     name: 'terminal-route-access',
-    covers: '터미널 접근 검사: 앞단이 받아 주는 다른 이름(B_STUDIO_ALLOWED_HOSTS)으로 온 요청은 이 컴퓨터의 주소가 아니라서 403(세션·본문을 보기 전), 로컬 토큰이 없으면 403',
-    options: { env: { B_STUDIO_ALLOWED_HOSTS: 'remote.test' } },
+    covers: '터미널 접근 검사: 앞단이 받아 주는 다른 이름(JANGSEUNG_ALLOWED_HOSTS)으로 온 요청은 이 컴퓨터의 주소가 아니라서 403(세션·본문을 보기 전), 로컬 토큰이 없으면 403',
+    options: { env: { JANGSEUNG_ALLOWED_HOSTS: 'remote.test' } },
     run: async (driver) => {
       await driver.make('s');
       await driver.mark();

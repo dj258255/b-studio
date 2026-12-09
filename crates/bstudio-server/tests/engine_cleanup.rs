@@ -99,10 +99,10 @@ impl World {
     fn env(&self, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut pairs = vec![
             ("HOME".to_owned(), self.root.join("home").to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.gateway.to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.gateway.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.tmp.to_string_lossy().into_owned()),
             // 인증 없는 서버는 모든 요청에 로컬 토큰 쿠키를 요구한다(ADR-252). 토큰 파일은 임시 폴더에 둔다
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
         ];
         pairs.extend(extra.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
         pairs
@@ -382,9 +382,9 @@ async fn 저장한_제공자가_지금_제공자와_다르면_내리지_않는�
 async fn 지금_제공자_설정이_틀리면_node가_던지는_글로_실패하고_내리지_않는다() {
     let _serial = SERIAL.lock().await;
     for (env, expected) in [
-        (("B_STUDIO_SANDBOX_PROVIDER", "podman"), "B_STUDIO_SANDBOX_PROVIDER는 docker여야 합니다 (지금 값: podman)"),
-        (("B_STUDIO_SANDBOX_PROVIDER", "Kubernetes"), "더는 지원하지 않습니다: Kubernetes 제공자(B_STUDIO_SANDBOX_PROVIDER=kubernetes)는 지웠습니다. 이 값을 지우면 로컬 Docker로 시작합니다"),
-        (("B_STUDIO_CONTAINER_RUNTIME", "runsc"), "`B_STUDIO_CONTAINER_RUNTIME`은 더는 지원하지 않습니다. 이 환경 변수를 지우세요"),
+        (("JANGSEUNG_SANDBOX_PROVIDER", "podman"), "JANGSEUNG_SANDBOX_PROVIDER는 docker여야 합니다 (지금 값: podman)"),
+        (("JANGSEUNG_SANDBOX_PROVIDER", "Kubernetes"), "더는 지원하지 않습니다: Kubernetes 제공자(JANGSEUNG_SANDBOX_PROVIDER=kubernetes)는 지웠습니다. 이 값을 지우면 로컬 Docker로 시작합니다"),
+        (("JANGSEUNG_CONTAINER_RUNTIME", "runsc"), "`JANGSEUNG_CONTAINER_RUNTIME`은 더는 지원하지 않습니다. 이 환경 변수를 지우세요"),
     ] {
         let world = World::new();
         let original = stored("a", "ready", dead_pid(), Path::new("/w/a"), SANDBOX);
@@ -410,7 +410,7 @@ async fn 컨테이너_방식이면_지우기가_두_번_불리고_링크_너머�
         std::fs::write(outside.join(name), "남의 파일").unwrap();
     }
     std::os::unix::fs::symlink(&outside, world.gateway.join("studio-p1-abc123")).unwrap();
-    let engine = start(&world, &[("B_STUDIO_TERMINAL", "container")]).await;
+    let engine = start(&world, &[("JANGSEUNG_TERMINAL", "container")]).await;
     assert_eq!(get(&engine, "/api/sessions/a").await.status(), 200);
     engine.app.wait_cleanups().await;
     // `disposeSessionTerminal`(지금 방식 = 컨테이너)과 `removeTerminalLeftovers`(둘 다)가 컨테이너를 지운다
@@ -427,8 +427,8 @@ async fn 터미널_방식을_읽지_못하면_지금_방식_지우기만_건너�
     let world = World::new();
     put(&world.sessions, "p1-a", &stored("a", "idle", dead_pid(), Path::new("/w/a"), SANDBOX));
     plant_gateway(&world, "studio-p1-abc123");
-    // B_STUDIO_TERMINAL 오타: Node의 `disposeSessionTerminal`은 방식을 읽다 던져 첫 단계를 건너뛰고, `removeTerminalLeftovers`는 두 방식을 모두 치운다(컨테이너는 한 번만 지운다)
-    let engine = start(&world, &[("B_STUDIO_TERMINAL", "kontainer")]).await;
+    // JANGSEUNG_TERMINAL 오타: Node의 `disposeSessionTerminal`은 방식을 읽다 던져 첫 단계를 건너뛰고, `removeTerminalLeftovers`는 두 방식을 모두 치운다(컨테이너는 한 번만 지운다)
+    let engine = start(&world, &[("JANGSEUNG_TERMINAL", "kontainer")]).await;
     assert_eq!(get(&engine, "/api/sessions/a").await.status(), 200);
     engine.app.wait_cleanups().await;
     assert_eq!(world.args(), ["rm --force studio-p1-abc123-agent"]);

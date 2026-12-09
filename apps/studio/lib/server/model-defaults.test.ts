@@ -14,12 +14,12 @@ let dir: string;
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'b-studio-model-defaults-'));
-  process.env.B_STUDIO_MODEL_DEFAULTS_FILE = path.join(dir, 'model-defaults.json');
+  process.env.JANGSEUNG_MODEL_DEFAULTS_FILE = path.join(dir, 'model-defaults.json');
   resetProjectModelDefaultsCache();
 });
 
 afterEach(() => {
-  delete process.env.B_STUDIO_MODEL_DEFAULTS_FILE;
+  delete process.env.JANGSEUNG_MODEL_DEFAULTS_FILE;
   resetProjectModelDefaultsCache();
   rmSync(dir, { recursive: true, force: true });
 });

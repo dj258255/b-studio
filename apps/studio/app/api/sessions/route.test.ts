@@ -42,7 +42,7 @@ function get(query = ''): Promise<Response> {
   return GET(new Request(`http://localhost/api/sessions${query}`));
 }
 
-const saved = { mode: process.env.B_STUDIO_MODE, backends: process.env.B_STUDIO_BACKENDS };
+const saved = { mode: process.env.JANGSEUNG_MODE, backends: process.env.JANGSEUNG_BACKENDS };
 
 beforeEach(() => {
   mocks.createSession.mockClear();
@@ -56,12 +56,12 @@ beforeEach(() => {
   mocks.projectModelDefault.mockReturnValue(undefined);
   mocks.projectEffortDefault.mockClear();
   mocks.projectEffortDefault.mockReturnValue(undefined);
-  process.env.B_STUDIO_MODE = 'api';
-  delete process.env.B_STUDIO_BACKENDS;
+  process.env.JANGSEUNG_MODE = 'api';
+  delete process.env.JANGSEUNG_BACKENDS;
 });
 
 afterEach(() => {
-  for (const [key, value] of [['B_STUDIO_MODE', saved.mode], ['B_STUDIO_BACKENDS', saved.backends]] as const) {
+  for (const [key, value] of [['JANGSEUNG_MODE', saved.mode], ['JANGSEUNG_BACKENDS', saved.backends]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -145,7 +145,7 @@ describe('POST /api/sessions — 규칙으로 고르기(#822)', () => {
 
 describe('POST /api/sessions — 계정 고르기(#885)', () => {
   it('직접 고를 때와 백엔드를 고를 때 계정 id를 넘긴다. 규칙으로 고를 때는 받지 않는다(규칙이 고른다)', async () => {
-    process.env.B_STUDIO_BACKENDS = 'codex';
+    process.env.JANGSEUNG_BACKENDS = 'codex';
     expect((await post({ projectId: 'orders', route: 'direct', backend: 'codex', accountId: 'acct-1a2b3c4d', request: '고쳐 줘' })).status).toBe(201);
     expect(mocks.startRoutedSession).toHaveBeenLastCalledWith(expect.objectContaining({ direct: { backend: 'codex', accountId: 'acct-1a2b3c4d' } }));
     expect((await post({ projectId: 'orders', backend: 'codex', accountId: 'acct-1a2b3c4d' })).status).toBe(201);
@@ -157,7 +157,7 @@ describe('POST /api/sessions — 계정 고르기(#885)', () => {
 
 describe('POST /api/sessions', () => {
   it('backend를 넘기면 허용 목록을 확인해 createSession에 그대로 넘긴다', async () => {
-    process.env.B_STUDIO_BACKENDS = 'claude-code,commandcode';
+    process.env.JANGSEUNG_BACKENDS = 'claude-code,commandcode';
     const response = await post({ projectId: 'orders', backend: 'commandcode', modelId: 'free-1' });
 
     expect(response.status).toBe(201);
@@ -167,7 +167,7 @@ describe('POST /api/sessions', () => {
   });
 
   it('opencode 백엔드도 이 세션의 백엔드를 보고 OpenCode 모델 목록으로 검증한다', async () => {
-    process.env.B_STUDIO_BACKENDS = 'opencode';
+    process.env.JANGSEUNG_BACKENDS = 'opencode';
     const response = await post({ projectId: 'orders', backend: 'opencode', model: 'opencode/mimo-v2.6-flash-free' });
 
     expect(response.status).toBe(201);
@@ -201,7 +201,7 @@ describe('POST /api/sessions', () => {
 
   it('모델을 따로 고르지 않으면 이 프로젝트·백엔드에서 대화로 마지막에 고른 모델(model-defaults)을 새 세션 기본값으로 쓴다', async () => {
     mocks.projectModelDefault.mockReturnValue('haiku');
-    process.env.B_STUDIO_BACKENDS = 'claude-code';
+    process.env.JANGSEUNG_BACKENDS = 'claude-code';
 
     const response = await post({ projectId: 'orders', backend: 'claude-code' });
 
@@ -221,7 +221,7 @@ describe('POST /api/sessions', () => {
 
   it('기억한 노력 단계 기본값(model-defaults)도 새 세션 기본값으로 쓴다', async () => {
     mocks.projectEffortDefault.mockReturnValue('high');
-    process.env.B_STUDIO_BACKENDS = 'claude-code';
+    process.env.JANGSEUNG_BACKENDS = 'claude-code';
 
     const response = await post({ projectId: 'orders', backend: 'claude-code' });
 

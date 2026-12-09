@@ -61,11 +61,11 @@ describe('GET /api/projects/[id]/repository/issues', () => {
   });
 
   it('원격 저장소가 없거나 토큰이 없어도 200과 이유를 돌려준다(오류로 만들지 않는다)', async () => {
-    spies.projectRepositoryIssues.mockResolvedValue({ ok: false, reason: 'no_token', detail: 'B_STUDIO_GITHUB_TOKEN을 설정하거나 gh auth login으로 로그인하세요' });
+    spies.projectRepositoryIssues.mockResolvedValue({ ok: false, reason: 'no_token', detail: 'JANGSEUNG_GITHUB_TOKEN을 설정하거나 gh auth login으로 로그인하세요' });
     const response = await GET(request(), context);
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ ok: false, reason: 'no_token', detail: 'B_STUDIO_GITHUB_TOKEN을 설정하거나 gh auth login으로 로그인하세요' });
+    expect(body).toEqual({ ok: false, reason: 'no_token', detail: 'JANGSEUNG_GITHUB_TOKEN을 설정하거나 gh auth login으로 로그인하세요' });
   });
 });

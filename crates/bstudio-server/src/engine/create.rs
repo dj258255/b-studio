@@ -144,29 +144,29 @@ const SESSION_BACKENDS: [&str; 6] = ["api", "claude-code", "codex", "commandcode
 
 /// `sessionMode()`: 모르는 값은 500(오타가 조용히 다른 모드로 떨어지지 않게)
 fn session_mode(env: &Env) -> Check<&'static str> {
-    let value = env.get("B_STUDIO_MODE").map(auth::js_trim).unwrap_or("");
+    let value = env.get("JANGSEUNG_MODE").map(auth::js_trim).unwrap_or("");
     if value.is_empty() {
         return Ok("api");
     }
     match SESSION_MODES.iter().find(|known| **known == value) {
         Some(mode) => Ok(mode),
-        None => Err(bad(500, &format!("B_STUDIO_MODE는 api, claude-code, codex, commandcode, opencode, gemini, demo 중 하나여야 합니다 (지금 값: {value})"))),
+        None => Err(bad(500, &format!("JANGSEUNG_MODE는 api, claude-code, codex, commandcode, opencode, gemini, demo 중 하나여야 합니다 (지금 값: {value})"))),
     }
 }
 
-/// `allowedBackends(serverMode)`: 서버 모드가 먼저, `B_STUDIO_BACKENDS`(쉼표, 앞뒤 공백, 빈 항목 뺌)가 그 뒤에 들어간 순서. demo는 demo뿐
+/// `allowedBackends(serverMode)`: 서버 모드가 먼저, `JANGSEUNG_BACKENDS`(쉼표, 앞뒤 공백, 빈 항목 뺌)가 그 뒤에 들어간 순서. demo는 demo뿐
 fn allowed_backends(env: &Env, server_mode: &'static str) -> Check<Vec<&'static str>> {
     if server_mode == "demo" {
         return Ok(vec!["demo"]);
     }
     let mut allowed = vec![server_mode];
-    for raw in env.get("B_STUDIO_BACKENDS").unwrap_or("").split(',') {
+    for raw in env.get("JANGSEUNG_BACKENDS").unwrap_or("").split(',') {
         let value = auth::js_trim(raw);
         if value.is_empty() {
             continue;
         }
         let Some(known) = SESSION_BACKENDS.iter().find(|known| **known == value) else {
-            return Err(bad(500, &format!("B_STUDIO_BACKENDS에 알 수 없는 백엔드가 있습니다: {value} (api, claude-code, codex, commandcode, opencode, gemini)")));
+            return Err(bad(500, &format!("JANGSEUNG_BACKENDS에 알 수 없는 백엔드가 있습니다: {value} (api, claude-code, codex, commandcode, opencode, gemini)")));
         };
         if !allowed.contains(known) {
             allowed.push(known);
@@ -192,29 +192,29 @@ fn resolve_backend(env: &Env, requested: Option<&str>) -> Check<&'static str> {
     }
 }
 
-/// `sessionTokenLimit()`: `B_STUDIO_SESSION_TOKEN_LIMIT`는 비었거나 양의 정수여야 한다(밑줄은 무시). 아니면 500
+/// `sessionTokenLimit()`: `JANGSEUNG_SESSION_TOKEN_LIMIT`는 비었거나 양의 정수여야 한다(밑줄은 무시). 아니면 500
 fn check_token_limit(env: &Env) -> Check<()> {
-    let Some(value) = env.get("B_STUDIO_SESSION_TOKEN_LIMIT") else { return Ok(()) };
+    let Some(value) = env.get("JANGSEUNG_SESSION_TOKEN_LIMIT") else { return Ok(()) };
     let text = auth::js_trim(value).replace('_', "");
     if text.is_empty() {
         return Ok(());
     }
     // `/^\d+$/`(ASCII 숫자)이고 `Number(text) > 0`: 0만으로 된 글은 거절한다
     if !text.bytes().all(|b| b.is_ascii_digit()) || text.bytes().all(|b| b == b'0') {
-        return Err(bad(500, &format!("B_STUDIO_SESSION_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: {value})")));
+        return Err(bad(500, &format!("JANGSEUNG_SESSION_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: {value})")));
     }
     Ok(())
 }
 
-/// `previewConfig()`: `B_STUDIO_PREVIEW_DOMAIN`을 정했으면 점이 들어간 호스트 이름이어야 하고 `B_STUDIO_PREVIEW_PORT`(기본 4100)는 1~65535의 정수여야 한다. 아니면 500
+/// `previewConfig()`: `JANGSEUNG_PREVIEW_DOMAIN`을 정했으면 점이 들어간 호스트 이름이어야 하고 `JANGSEUNG_PREVIEW_PORT`(기본 4100)는 1~65535의 정수여야 한다. 아니면 500
 fn check_preview(env: &Env) -> Check<()> {
-    let Some(domain) = env.get("B_STUDIO_PREVIEW_DOMAIN").map(auth::js_trim).filter(|value| !value.is_empty()) else { return Ok(()) };
+    let Some(domain) = env.get("JANGSEUNG_PREVIEW_DOMAIN").map(auth::js_trim).filter(|value| !value.is_empty()) else { return Ok(()) };
     // 소문자로 바꾼 글을 오류 글에 싣는다: ASCII가 아니면 JS와 같은 글이 되는지 확신할 수 없다
     if !domain.is_ascii() {
         return Err(unknown("미리보기 도메인에 ASCII가 아닌 글자가 있습니다"));
     }
     let domain = domain.to_ascii_lowercase();
-    let port_text = env.get("B_STUDIO_PREVIEW_PORT");
+    let port_text = env.get("JANGSEUNG_PREVIEW_PORT");
     let port = match port_text {
         None => 4100.0,
         Some(text) => auth::js_number(text).unwrap_or(f64::NAN),
@@ -231,7 +231,7 @@ fn check_preview(env: &Env) -> Check<()> {
     if valid_domain && port.is_finite() && port.fract() == 0.0 && (1.0..=65535.0).contains(&port) {
         return Ok(());
     }
-    Err(bad(500, &format!("B_STUDIO_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, B_STUDIO_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: {domain}, {})", port_text.unwrap_or("4100"))))
+    Err(bad(500, &format!("JANGSEUNG_PREVIEW_DOMAIN은 점이 들어간 호스트 이름, JANGSEUNG_PREVIEW_PORT는 포트 번호여야 합니다 (지금 값: {domain}, {})", port_text.unwrap_or("4100"))))
 }
 
 // ───────────────────────── 세션 터미널 판정 ─────────────────────────
@@ -253,31 +253,31 @@ pub(super) struct Terminal {
 
 /// `resolveTerminalMode(env)`(`lib/server/terminal-allowed.ts`)를 같은 순서로 옮겼다. 허용 목록이다: 아래에 적은 조합만 열고 모르는 값·틀린 설정은 닫는다
 pub(super) fn resolve_terminal(env: &Env) -> Terminal {
-    let value = env.get("B_STUDIO_TERMINAL").map(auth::js_trim).unwrap_or("");
+    let value = env.get("JANGSEUNG_TERMINAL").map(auth::js_trim).unwrap_or("");
     let mode = match value {
         "" | "host" => TerminalMode::Host,
         "container" => TerminalMode::Container,
         other => {
-            return Terminal { allowed: false, mode: None, reason: format!("B_STUDIO_TERMINAL은 container, host 중 하나여야 합니다 (지금 값: {other})"), server: false };
+            return Terminal { allowed: false, mode: None, reason: format!("JANGSEUNG_TERMINAL은 container, host 중 하나여야 합니다 (지금 값: {other})"), server: false };
         }
     };
     let closed = |reason: &str, server: bool| Terminal { allowed: false, mode: Some(mode), reason: reason.to_string(), server };
     match auth::auth_mode_name(env) {
         Some("none") => {
             if mode == TerminalMode::Container && !experimental_enabled(env) {
-                return closed("컨테이너 방식 세션 터미널은 B_STUDIO_EXPERIMENTAL=1이 필요합니다", false);
+                return closed("컨테이너 방식 세션 터미널은 JANGSEUNG_EXPERIMENTAL=1이 필요합니다", false);
             }
             Terminal { allowed: true, mode: Some(mode), reason: String::new(), server: false }
         }
         Some("token" | "proxy") => {
-            if env.get("B_STUDIO_SERVER_TERMINAL").map(auth::js_trim) != Some("1") {
-                return closed("세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 B_STUDIO_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, B_STUDIO_TERMINAL=container, B_STUDIO_EXPERIMENTAL=1도 필요합니다)", true);
+            if env.get("JANGSEUNG_SERVER_TERMINAL").map(auth::js_trim) != Some("1") {
+                return closed("세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 JANGSEUNG_SERVER_TERMINAL=1로 켜야 합니다(컨테이너 방식, JANGSEUNG_TERMINAL=container, JANGSEUNG_EXPERIMENTAL=1도 필요합니다)", true);
             }
             if value != "container" {
-                return closed("인증을 켠 서버 방식의 세션 터미널은 컨테이너 안에서만 돕니다. B_STUDIO_TERMINAL=container를 적으세요(이 컴퓨터 방식은 서버 방식에서 쓰지 않습니다)", true);
+                return closed("인증을 켠 서버 방식의 세션 터미널은 컨테이너 안에서만 돕니다. JANGSEUNG_TERMINAL=container를 적으세요(이 컴퓨터 방식은 서버 방식에서 쓰지 않습니다)", true);
             }
             if !experimental_enabled(env) {
-                return closed("서버 방식의 컨테이너 세션 터미널은 B_STUDIO_EXPERIMENTAL=1이 필요합니다", true);
+                return closed("서버 방식의 컨테이너 세션 터미널은 JANGSEUNG_EXPERIMENTAL=1이 필요합니다", true);
             }
             Terminal { allowed: true, mode: Some(TerminalMode::Container), reason: String::new(), server: false }
         }
@@ -291,11 +291,11 @@ pub(super) fn terminal_closed_message(env: &Env) -> String {
     if !resolved.allowed && resolved.server {
         return resolved.reason;
     }
-    "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)".to_string()
+    "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)".to_string()
 }
 
 /// `assertLocalRequest(headers)`: 인증을 켠 서버 방식(token·proxy)이면 운영자가 서버 방식 터미널을 켰을 때(`resolved.allowed`)는 어느 주소든, 아니면 이 컴퓨터 주소만 받는다.
-/// 인증을 끈 개인 PC(설정을 읽지 못한 경우 포함)는 이 컴퓨터의 주소만 받는다. `B_STUDIO_ALLOWED_HOSTS`의 이름은 앞단(`decide`)은 받지만 이 검사는 받지 않는다.
+/// 인증을 끈 개인 PC(설정을 읽지 못한 경우 포함)는 이 컴퓨터의 주소만 받는다. `JANGSEUNG_ALLOWED_HOSTS`의 이름은 앞단(`decide`)은 받지만 이 검사는 받지 않는다.
 /// **막는 쪽**: 주소를 모르면(Host 없음·모르는 꼴) 이 컴퓨터 주소가 아니다
 pub(super) fn assert_local_request(env: &Env, headers: &HeaderMap) -> Check<()> {
     let host: Vec<(String, String)> = headers.get_all("host").iter().map(|value| ("host".to_string(), auth::latin1(value.as_bytes()))).collect();
@@ -317,10 +317,10 @@ pub(super) fn assert_local_request(env: &Env, headers: &HeaderMap) -> Check<()> 
 pub(super) fn terminal_backend_reason(env: &Env, mode: TerminalMode, backend: &str) -> Option<String> {
     let experimental_cli = |name: &str, label: &str| -> Option<String> {
         if mode != TerminalMode::Host {
-            return Some(format!("{name} 세션은 이 컴퓨터 방식 터미널(B_STUDIO_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다"));
+            return Some(format!("{name} 세션은 이 컴퓨터 방식 터미널(JANGSEUNG_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다"));
         }
         if !experimental_enabled(env) {
-            return Some(format!("{label} 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다"));
+            return Some(format!("{label} 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다"));
         }
         None
     };
@@ -398,7 +398,7 @@ async fn check_plain(app: &EngineApp, body: &JsValue, project_id: &str, account_
     check_token_limit(env)?;
     check_preview(env)?;
     if local && !matches!(auth::auth_is_none(env), Some(true)) {
-        return Err(bad(403, "내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(B_STUDIO_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요"));
+        return Err(bad(403, "내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(JANGSEUNG_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요"));
     }
     let found = require_project(env, project_id).await?;
     // 13) 여기부터 `recoverSessions`·폴더 점유(`claimFolder`)·`startSession`(폴더 만들기, 작업 복사본, 샌드박스)이다.
@@ -472,7 +472,7 @@ async fn check_routed(env: &Env, body: &JsValue, route: &JsValue, project_id: &s
     // `chooseDirect`: 허용 목록(400) → 터미널로 띄울 수 있는가(400) → CLI 로그인 확인(옮기지 않는다)
     let allowed = allowed_backends(env, session_mode(env)?)?;
     if !allowed.contains(&backend) {
-        return Err(bad(400, &format!("이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): {}", echoable(backend)?)));
+        return Err(bad(400, &format!("이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): {}", echoable(backend)?)));
     }
     let mode = terminal.mode.unwrap_or(TerminalMode::Host);
     if let Some(reason) = terminal_backend_reason(env, mode, backend) {
@@ -499,23 +499,23 @@ mod tests {
     #[test]
     fn 서버_모드와_허용_백엔드는_node와_같은_순서다() {
         assert_eq!(session_mode(&env(&[])).unwrap(), "api");
-        assert_eq!(session_mode(&env(&[("B_STUDIO_MODE", "  codex ")])).unwrap(), "codex");
-        assert_eq!(status_of(session_mode(&env(&[("B_STUDIO_MODE", "Codex")])).map(|_| ())), 500);
-        let e = env(&[("B_STUDIO_MODE", "claude-code"), ("B_STUDIO_BACKENDS", " codex ,, gemini,codex, claude-code")]);
+        assert_eq!(session_mode(&env(&[("JANGSEUNG_MODE", "  codex ")])).unwrap(), "codex");
+        assert_eq!(status_of(session_mode(&env(&[("JANGSEUNG_MODE", "Codex")])).map(|_| ())), 500);
+        let e = env(&[("JANGSEUNG_MODE", "claude-code"), ("JANGSEUNG_BACKENDS", " codex ,, gemini,codex, claude-code")]);
         assert_eq!(allowed_backends(&e, "claude-code").unwrap(), ["claude-code", "codex", "gemini"]);
-        assert_eq!(status_of(allowed_backends(&env(&[("B_STUDIO_BACKENDS", "nope")]), "api").map(|_| ())), 500);
-        // demo는 B_STUDIO_BACKENDS를 읽지 않는다
-        assert_eq!(allowed_backends(&env(&[("B_STUDIO_BACKENDS", "nope")]), "demo").unwrap(), ["demo"]);
+        assert_eq!(status_of(allowed_backends(&env(&[("JANGSEUNG_BACKENDS", "nope")]), "api").map(|_| ())), 500);
+        // demo는 JANGSEUNG_BACKENDS를 읽지 않는다
+        assert_eq!(allowed_backends(&env(&[("JANGSEUNG_BACKENDS", "nope")]), "demo").unwrap(), ["demo"]);
     }
 
     #[test]
     fn 백엔드_해석은_빈_글자를_없는_것으로_본다() {
-        let e = env(&[("B_STUDIO_MODE", "claude-code"), ("B_STUDIO_BACKENDS", "codex")]);
+        let e = env(&[("JANGSEUNG_MODE", "claude-code"), ("JANGSEUNG_BACKENDS", "codex")]);
         assert_eq!(resolve_backend(&e, None).unwrap(), "claude-code");
         assert_eq!(resolve_backend(&e, Some("")).unwrap(), "claude-code");
         assert_eq!(resolve_backend(&e, Some("codex")).unwrap(), "codex");
         assert_eq!(status_of(resolve_backend(&e, Some("gemini")).map(|_| ())), 400);
-        let demo = env(&[("B_STUDIO_MODE", "demo")]);
+        let demo = env(&[("JANGSEUNG_MODE", "demo")]);
         assert_eq!(resolve_backend(&demo, Some("demo")).unwrap(), "demo");
         assert_eq!(resolve_backend(&demo, Some("")).unwrap(), "demo");
         assert_eq!(status_of(resolve_backend(&demo, Some("codex")).map(|_| ())), 400);
@@ -524,45 +524,45 @@ mod tests {
     #[test]
     fn 토큰_한도와_미리보기_설정의_거절() {
         for ok in ["", "  ", "_", "100", " 1_000 ", "0001"] {
-            assert_eq!(status_of(check_token_limit(&env(&[("B_STUDIO_SESSION_TOKEN_LIMIT", ok)]))), 0, "{ok:?}");
+            assert_eq!(status_of(check_token_limit(&env(&[("JANGSEUNG_SESSION_TOKEN_LIMIT", ok)]))), 0, "{ok:?}");
         }
         for bad in ["0", "00", "-1", "1.5", "abc", "1e3", "０１"] {
-            assert_eq!(status_of(check_token_limit(&env(&[("B_STUDIO_SESSION_TOKEN_LIMIT", bad)]))), 500, "{bad:?}");
+            assert_eq!(status_of(check_token_limit(&env(&[("JANGSEUNG_SESSION_TOKEN_LIMIT", bad)]))), 500, "{bad:?}");
         }
         assert_eq!(status_of(check_preview(&env(&[]))), 0);
-        assert_eq!(status_of(check_preview(&env(&[("B_STUDIO_PREVIEW_DOMAIN", "preview.example.com")]))), 0);
-        assert_eq!(status_of(check_preview(&env(&[("B_STUDIO_PREVIEW_DOMAIN", "Preview.Example.com"), ("B_STUDIO_PREVIEW_PORT", "0x1000")]))), 0);
+        assert_eq!(status_of(check_preview(&env(&[("JANGSEUNG_PREVIEW_DOMAIN", "preview.example.com")]))), 0);
+        assert_eq!(status_of(check_preview(&env(&[("JANGSEUNG_PREVIEW_DOMAIN", "Preview.Example.com"), ("JANGSEUNG_PREVIEW_PORT", "0x1000")]))), 0);
         for bad in [("localhost", "4100"), ("a..b", "4100"), ("-a.b", "4100"), ("a.b-", "4100"), ("a.b", "0"), ("a.b", "65536"), ("a.b", "1.5"), ("a.b", ""), ("a.b", "abc")] {
-            assert_eq!(status_of(check_preview(&env(&[("B_STUDIO_PREVIEW_DOMAIN", bad.0), ("B_STUDIO_PREVIEW_PORT", bad.1)]))), 500, "{bad:?}");
+            assert_eq!(status_of(check_preview(&env(&[("JANGSEUNG_PREVIEW_DOMAIN", bad.0), ("JANGSEUNG_PREVIEW_PORT", bad.1)]))), 500, "{bad:?}");
         }
         // 비 ASCII 도메인은 오류 글을 확신할 수 없어 501
-        assert_eq!(status_of(check_preview(&env(&[("B_STUDIO_PREVIEW_DOMAIN", "예제.com")]))), 501);
+        assert_eq!(status_of(check_preview(&env(&[("JANGSEUNG_PREVIEW_DOMAIN", "예제.com")]))), 501);
     }
 
     #[test]
     fn 세션_터미널_판정은_허용_목록이다() {
         let none = |extra: &[(&str, &str)]| {
-            let mut pairs = vec![("B_STUDIO_AUTH", "none")];
+            let mut pairs = vec![("JANGSEUNG_AUTH", "none")];
             pairs.extend_from_slice(extra);
             resolve_terminal(&env(&pairs))
         };
         assert!(none(&[]).allowed);
-        assert!(none(&[("B_STUDIO_TERMINAL", "host")]).allowed);
-        assert!(!none(&[("B_STUDIO_TERMINAL", "container")]).allowed);
-        assert!(none(&[("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "1")]).allowed);
-        let typo = none(&[("B_STUDIO_TERMINAL", "kontainer"), ("B_STUDIO_EXPERIMENTAL", "1")]);
+        assert!(none(&[("JANGSEUNG_TERMINAL", "host")]).allowed);
+        assert!(!none(&[("JANGSEUNG_TERMINAL", "container")]).allowed);
+        assert!(none(&[("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "1")]).allowed);
+        let typo = none(&[("JANGSEUNG_TERMINAL", "kontainer"), ("JANGSEUNG_EXPERIMENTAL", "1")]);
         assert!(!typo.allowed && typo.mode.is_none());
         let proxy = |extra: &[(&str, &str)]| {
-            let mut pairs = vec![("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", "P".repeat(32).leak() as &str)];
+            let mut pairs = vec![("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", "P".repeat(32).leak() as &str)];
             pairs.extend_from_slice(extra);
             resolve_terminal(&env(&pairs))
         };
         assert!(!proxy(&[]).allowed && proxy(&[]).server);
-        assert!(!proxy(&[("B_STUDIO_SERVER_TERMINAL", "1")]).allowed);
-        assert!(!proxy(&[("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_TERMINAL", "container")]).allowed);
-        assert!(proxy(&[("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "1")]).allowed);
+        assert!(!proxy(&[("JANGSEUNG_SERVER_TERMINAL", "1")]).allowed);
+        assert!(!proxy(&[("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_TERMINAL", "container")]).allowed);
+        assert!(proxy(&[("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "1")]).allowed);
         // 이 컴퓨터 방식은 서버 방식에서 어떤 경우에도 닫는다
-        assert!(!proxy(&[("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_TERMINAL", "host"), ("B_STUDIO_EXPERIMENTAL", "1")]).allowed);
+        assert!(!proxy(&[("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_TERMINAL", "host"), ("JANGSEUNG_EXPERIMENTAL", "1")]).allowed);
     }
 
     #[test]

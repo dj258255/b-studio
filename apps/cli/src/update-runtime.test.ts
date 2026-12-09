@@ -70,7 +70,7 @@ describe('자동 확인(launch·desk가 쓰는 길)', () => {
   it('환경 변수로 끈다(설정이 켜도 앞선다)', async () => {
     await install();
     await config({ updateCheck: true });
-    for (const name of ['B_STUDIO_NO_UPDATE_CHECK', 'JANGSEUNG_NO_UPDATE_CHECK']) {
+    for (const name of ['JANGSEUNG_NO_UPDATE_CHECK', 'JANGSEUNG_NO_UPDATE_CHECK']) {
       const f = fake({ ok: true, version: '0.2.0' });
       expect(await autoNotice(env({ [name]: '1' }), app, f.over)).toBeUndefined();
       expect(f.calls.n).toBe(0);

@@ -106,9 +106,9 @@ describe('관문 글: 옛 TS가 낸 값과 바이트까지 같다', () => {
   });
 
   it('환경 변수 이름 상수', () => {
-    expect(FIRST_PROMPT_ENV).toBe('B_STUDIO_FIRST_PROMPT');
-    expect(RESUME_CONVERSATION_ENV).toBe('B_STUDIO_RESUME_ID');
-    expect(CLI_MODEL_ENV).toBe('B_STUDIO_CLI_MODEL');
+    expect(FIRST_PROMPT_ENV).toBe('JANGSEUNG_FIRST_PROMPT');
+    expect(RESUME_CONVERSATION_ENV).toBe('JANGSEUNG_RESUME_ID');
+    expect(CLI_MODEL_ENV).toBe('JANGSEUNG_CLI_MODEL');
   });
 });
 

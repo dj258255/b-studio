@@ -47,9 +47,9 @@ impl World {
     fn env(&self, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut pairs = vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
         ];
         pairs.extend(extra.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
         pairs
@@ -116,7 +116,7 @@ async fn start(world: &World) -> Engine {
 
 /// 인증을 프록시 방식으로 켠 엔진. 관리자는 `root`
 async fn start_proxy(world: &World) -> Engine {
-    start_with(world, &[("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", SECRET), ("B_STUDIO_AUTH_ADMINS", "root, boss")], None).await
+    start_with(world, &[("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", SECRET), ("JANGSEUNG_AUTH_ADMINS", "root, boss")], None).await
 }
 
 async fn send(engine: &Engine, method: &str, target: &str, headers: &[(&str, &str)], body: Option<&str>) -> RawResponse {
@@ -463,7 +463,7 @@ async fn ai_계정_세션이거나_설정_폴더가_상대_경로면_모르므�
     assert!(world.dir("p1-aaaa").exists());
     assert_eq!(send(&engine, "POST", "/api/sessions/cccc/delete", &[], None).await.status(), 200);
     drop(engine);
-    let relative = start_with(&world, &[("B_STUDIO_CLAUDE_CONFIG_DIR", "relative/dir")], None).await;
+    let relative = start_with(&world, &[("JANGSEUNG_CLAUDE_CONFIG_DIR", "relative/dir")], None).await;
     let r = send(&relative, "POST", "/api/sessions/bbbb/delete", &[], None).await;
     assert_eq!(r.status(), 501);
     assert!(!String::from_utf8_lossy(&r.body).contains("relative/dir"), "{}", String::from_utf8_lossy(&r.body));

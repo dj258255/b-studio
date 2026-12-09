@@ -317,7 +317,7 @@ export async function listSelectableModels(backend: SessionMode, current?: strin
       backend,
       current,
       options: [{ id: '', label: DEFAULT_LABEL, hint: 'Codex에 로그인한 계정의 기본 모델을 그대로 씁니다' }],
-      note: 'Codex는 스튜디오가 미리 아는 모델 목록이 없어 기본만 고를 수 있습니다. 서버 환경 변수(B_STUDIO_CODEX_MODEL)로 다른 모델을 고정할 수 있습니다',
+      note: 'Codex는 스튜디오가 미리 아는 모델 목록이 없어 기본만 고를 수 있습니다. 서버 환경 변수(JANGSEUNG_CODEX_MODEL)로 다른 모델을 고정할 수 있습니다',
       effort: await effortPickerFor(backend, current, currentEffort),
     };
   }
@@ -354,7 +354,7 @@ export async function listSelectableModels(backend: SessionMode, current?: strin
       backend,
       current,
       options: [{ id: '', label: DEFAULT_LABEL, hint: 'Gemini CLI 로그인 계정의 기본 모델을 그대로 씁니다' }],
-      note: 'Gemini CLI는 스튜디오가 미리 아는 모델 목록이 없어 기본만 고를 수 있습니다. 서버 환경 변수(B_STUDIO_GEMINI_MODEL)로 다른 모델을 고정할 수 있습니다(예: gemini-2.5-pro)',
+      note: 'Gemini CLI는 스튜디오가 미리 아는 모델 목록이 없어 기본만 고를 수 있습니다. 서버 환경 변수(JANGSEUNG_GEMINI_MODEL)로 다른 모델을 고정할 수 있습니다(예: gemini-2.5-pro)',
       effort: await effortPickerFor(backend, current, currentEffort),
     };
   }

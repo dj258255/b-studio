@@ -10,6 +10,7 @@
  */
 import { listOpenCodeModels, type OpenCodeModel } from '@jangseung/agent';
 import { StudioError } from './errors';
+import { readEnv } from '@jangseung/spec/env';
 
 /** 목록을 다시 불러오기까지의 간격 */
 export const OPENCODE_MODELS_TTL_MS = 10 * 60_000;
@@ -43,11 +44,11 @@ export interface OpenCodeModels {
 }
 
 /**
- * 무료만 모드 여부. 기본은 꺼짐이고 `B_STUDIO_OPENCODE_FREE_ONLY=1`(또는 `true`)이면 켠다.
+ * 무료만 모드 여부. 기본은 꺼짐이고 `JANGSEUNG_OPENCODE_FREE_ONLY=1`(또는 `true`)이면 켠다.
  * 무료 Zen 모델은 쓸 수 없으므로(usable=false) 이 필터는 다른 제공자의 무료 모델을 고를 때만 쓴다.
  */
 export function freeOnlyEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return FREE_ONLY_ON.has(env.B_STUDIO_OPENCODE_FREE_ONLY?.trim().toLowerCase() ?? '');
+  return FREE_ONLY_ON.has(readEnv(env, 'JANGSEUNG_OPENCODE_FREE_ONLY')?.trim().toLowerCase() ?? '');
 }
 
 /** 러너 모델을 화면 모델로 바꾼다. opencode에는 기본 표시가 없어 isDefault는 항상 false다 */

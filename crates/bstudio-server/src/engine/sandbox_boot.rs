@@ -963,8 +963,8 @@ impl<'a> Run<'a> {
             self.status(&service.name, if is_selected(&service.name) { ServicePhase::Starting } else { ServicePhase::Off });
         }
 
-        // B_STUDIO_SANDBOX_BUILD_NO_CACHE=1이면 이 프로젝트의 이미지만 레이어 캐시 없이 빌드한다
-        let env_value = self.config.base_env().iter().find(|(key, _)| key == "B_STUDIO_SANDBOX_BUILD_NO_CACHE").map(|(_, value)| value.as_str());
+        // JANGSEUNG_SANDBOX_BUILD_NO_CACHE=1이면 이 프로젝트의 이미지만 레이어 캐시 없이 빌드한다
+        let env_value = bstudio_guard::env_name::lookup_env_pairs(self.config.base_env(), "JANGSEUNG_SANDBOX_BUILD_NO_CACHE");
         // 선택이 있는데 띄울 게 없으면(전부 꺼 둠) build를 부르지 않는다 — 인자 없는 build는 "전부 빌드"라는 뜻이라서다
         if let Some(args) = sandbox_build_args(sandbox_build_no_cache(env_value), selected.clone()) {
             self.compose_or_throw(&args, Scope::Main).await?;

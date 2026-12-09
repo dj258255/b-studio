@@ -6,7 +6,7 @@
  *
  * 비용은 두 가지를 가른다.
  *  - CLI가 알린 비용(Claude Code의 cost_usd): 그 모델 줄의 호출 전부에 실려 왔을 때만 그대로 쓴다.
- *  - 단가 표로 낸 추정(Codex처럼 비용을 알리지 않는 CLI): 단가(B_STUDIO_TOKEN_PRICES_JSON 등)가 있을 때만 내고 추정이라고 표시한다.
+ *  - 단가 표로 낸 추정(Codex처럼 비용을 알리지 않는 CLI): 단가(JANGSEUNG_TOKEN_PRICES_JSON 등)가 있을 때만 내고 추정이라고 표시한다.
  *    단가가 없으면 비용을 지어내지 않고 "단가 없음"으로 둔다. 그런 줄이 하나라도 있으면 합계 비용도 내지 않는다.
  */
 import { copyFileSync, readFileSync } from 'node:fs';

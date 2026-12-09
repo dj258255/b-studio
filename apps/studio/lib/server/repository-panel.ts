@@ -2,7 +2,7 @@
  * 개발 화면의 "저장소" 탭이 쓰는 이슈·PR 목록과 상세(ADR-081).
  *
  * 프로젝트 폴더의 origin 원격 주소로 호스트를 찾아(`canPublishIssues`와 같은 방식), GitHub·Gitea REST API를 부른다.
- * 토큰은 `B_STUDIO_GITHUB_TOKEN`·`B_STUDIO_GITEA_TOKEN`을 먼저 보고, 개인 PC 모드(인증 없음)에서 GitHub 토큰이 없으면
+ * 토큰은 `JANGSEUNG_GITHUB_TOKEN`·`JANGSEUNG_GITEA_TOKEN`을 먼저 보고, 개인 PC 모드(인증 없음)에서 GitHub 토큰이 없으면
  * `gh auth token`으로 로그인한 CLI 토큰을 대신 쓴다(여러 사람이 쓰는 서버에서는 쓰지 않는다. 로컬 폴더 세션과 같은 경계).
  * 토큰을 찾는 부분은 repo-token.ts에 따로 둬 PR 자동 리뷰(sessions.ts, ADR-074)와 함께 쓰면서도 순환 참조를 만들지 않는다.
  * 목록은 30초, 상세(이슈·PR 하나: 파일·체크·리뷰까지 더 불러온다)는 20초 캐시해 화면을 자주 열어도 API 사용량 한도에 잘 걸리지 않게 한다.

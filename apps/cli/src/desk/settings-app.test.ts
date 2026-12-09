@@ -500,7 +500,7 @@ describe('휴대폰 탭: 연결 켜기, QR로 짝 맺기, 기기 끊기', () => 
     ctx.io.type('\r');
     await tick();
     expect(ctx.client.calls.some((call) => call.startsWith('phone-enabled'))).toBe(false);
-    expect(ctx.app.state.settings?.note).toContain('B_STUDIO_PHONE=1');
+    expect(ctx.app.state.settings?.note).toContain('JANGSEUNG_PHONE=1');
   });
 
   it('상태를 받지 못하면 까닭이 보이고 r로 다시 받는다', async () => {

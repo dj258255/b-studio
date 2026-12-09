@@ -121,13 +121,13 @@ impl World {
     fn env(&self) -> Vec<(String, String)> {
         vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
         ]
     }
 
@@ -141,8 +141,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 
@@ -505,7 +505,7 @@ async fn 켠_뒤_멈추면_서비스와_상태가_stopped이고_이벤트_스냅
 async fn 컨테이너_방식_터미널_서버는_샌드박스를_내리기_전에_터미널_컨테이너를_지운다() {
     let _serial = SERIAL.lock().await;
     let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
-    let engine = start_with(&world, Opts { extra_env: vec![("B_STUDIO_TERMINAL", "container")], ..Opts::default() }).await;
+    let engine = start_with(&world, Opts { extra_env: vec![("JANGSEUNG_TERMINAL", "container")], ..Opts::default() }).await;
     let session = ready_session(&world, &engine).await;
     assert_eq!(stop(&engine, &session.id).await.status(), 200);
     let calls = world.calls();
@@ -518,8 +518,8 @@ async fn 컨테이너_방식_터미널_서버는_샌드박스를_내리기_전�
 async fn 터미널_방식을_모르면_아무것도_바꾸기_전에_501이다() {
     let _serial = SERIAL.lock().await;
     let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
-    // 오타(`B_STUDIO_TERMINAL`): 만들기는 되고(Node가 던지지 않는 자리) 멈추기는 어떻게 정리할지 모른다
-    let engine = start_with(&world, Opts { extra_env: vec![("B_STUDIO_TERMINAL", "hots")], ..Opts::default() }).await;
+    // 오타(`JANGSEUNG_TERMINAL`): 만들기는 되고(Node가 던지지 않는 자리) 멈추기는 어떻게 정리할지 모른다
+    let engine = start_with(&world, Opts { extra_env: vec![("JANGSEUNG_TERMINAL", "hots")], ..Opts::default() }).await;
     let session = make_session(&world, &engine, &config_answer(false), success_answers()).await;
     let before = world.calls().len();
     let response = stop(&engine, &session.id).await;
@@ -737,7 +737,7 @@ async fn 내리는_호출과_터미널_정리가_끝나지_않아도_상한에�
     let _serial = SERIAL.lock().await;
     let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
     let limits = StopLimits { boot_grace: Duration::from_millis(300), destroy_limit: Duration::from_secs(1) };
-    let engine = start_with(&world, Opts { extra_env: vec![("B_STUDIO_TERMINAL", "container")], limits: Some(limits), ..Opts::default() }).await;
+    let engine = start_with(&world, Opts { extra_env: vec![("JANGSEUNG_TERMINAL", "container")], limits: Some(limits), ..Opts::default() }).await;
     // 터미널 컨테이너 지우기(`rm`)와 샌드박스 내리기(`down`)가 모두 끝나지 않는다
     let session = make_session(&world, &engine, &config_answer(false), with(success_answers(), &[("rm.hang", "x"), ("down.hang", "x")])).await;
     let started = std::time::Instant::now();
@@ -1208,7 +1208,7 @@ async fn 남의_세션은_이름_바꾸기_멈추기_지우기가_403이고_만�
     let _serial = SERIAL.lock().await;
     const SECRET: &str = "0123456789abcdef0123456789abcdef-secret";
     let world = World::new(STUDIO_YAML, COMPOSE_YAML).await;
-    let engine = start_with(&world, Opts { extra_env: vec![("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", SECRET), ("B_STUDIO_AUTH_ADMINS", "root")], ..Opts::default() }).await;
+    let engine = start_with(&world, Opts { extra_env: vec![("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", SECRET), ("JANGSEUNG_AUTH_ADMINS", "root")], ..Opts::default() }).await;
     let as_user = |user: &'static str| -> Vec<(&'static str, &'static str)> { vec![("x-b-studio-proxy-secret", SECRET), ("x-forwarded-user", user)] };
     world.answers(&[("config.out".to_owned(), config_answer(false))]);
     let made = send_as(&engine, "POST", "/api/sessions", &as_user("dev"), Some(r#"{"projectId":"demo"}"#)).await;

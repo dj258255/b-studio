@@ -21,6 +21,7 @@ import { type FileHandle, lstat, open, rename, rm, stat } from 'node:fs/promises
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { readEnv } from '@jangseung/spec/env';
 
 export type TrustResult = { ok: true; changed: boolean } | { ok: false; reason: string; /** 설정 파일이 없어서 못 쓴 경우 */ missing?: true };
 
@@ -93,15 +94,15 @@ const DEFAULT_ATTEMPTS = 5;
 const realpathNative = promisify(realpathCallback.native);
 
 /**
- * claude가 읽는 설정 파일. 계정 폴더(감싸개가 CLAUDE_CONFIG_DIR로 넘긴다) → `B_STUDIO_CLAUDE_CONFIG_DIR` → 홈 순서다.
- * 터미널에는 정해 둔 이름만 넘어가므로(host-terminal의 허용 이름) 서버 프로세스의 CLAUDE_CONFIG_DIR은 `B_STUDIO_TERMINAL_ENV`에 적었을 때만 따른다.
- * 사용자의 셸 시작 파일이 따로 CLAUDE_CONFIG_DIR을 내보내는 환경이면 b-studio는 알 수 없으니, 기본 계정의 설정 폴더를 `B_STUDIO_CLAUDE_CONFIG_DIR`로 알려 준다
+ * claude가 읽는 설정 파일. 계정 폴더(감싸개가 CLAUDE_CONFIG_DIR로 넘긴다) → `JANGSEUNG_CLAUDE_CONFIG_DIR` → 홈 순서다.
+ * 터미널에는 정해 둔 이름만 넘어가므로(host-terminal의 허용 이름) 서버 프로세스의 CLAUDE_CONFIG_DIR은 `JANGSEUNG_TERMINAL_ENV`에 적었을 때만 따른다.
+ * 사용자의 셸 시작 파일이 따로 CLAUDE_CONFIG_DIR을 내보내는 환경이면 b-studio는 알 수 없으니, 기본 계정의 설정 폴더를 `JANGSEUNG_CLAUDE_CONFIG_DIR`로 알려 준다
  * (시험도 이 변수를 빈 임시 폴더로 돌려 사용자의 실제 `~/.claude.json`을 건드리지 않는다)
  */
 export function claudeConfigFile(configDir: string | undefined, env: Record<string, string | undefined> = process.env, home: string = homedir()): string {
-  const passed = (env.B_STUDIO_TERMINAL_ENV ?? '').split(',').some((name) => name.trim() === 'CLAUDE_CONFIG_DIR');
+  const passed = (readEnv(env, 'JANGSEUNG_TERMINAL_ENV') ?? '').split(',').some((name) => name.trim() === 'CLAUDE_CONFIG_DIR');
   const fromEnv = passed ? env.CLAUDE_CONFIG_DIR?.trim() : undefined;
-  return path.join(configDir || env.B_STUDIO_CLAUDE_CONFIG_DIR?.trim() || fromEnv || home, '.claude.json');
+  return path.join(configDir || readEnv(env, 'JANGSEUNG_CLAUDE_CONFIG_DIR')?.trim() || fromEnv || home, '.claude.json');
 }
 
 /** 어떤 오류든 던지지 않고 사유로 바꾼다. 사유는 사람에게 보인다 */

@@ -84,16 +84,16 @@ type TaskPlansModule = typeof import('../../lib/server/task-plans');
 type SessionsModule = typeof import('../../lib/server/sessions');
 
 /**
- * 벤치 프로젝트 이름. 동시 실행(--concurrency)일 때는 부모가 자식마다 B_STUDIO_BENCH_PROJECT_ID로
+ * 벤치 프로젝트 이름. 동시 실행(--concurrency)일 때는 부모가 자식마다 JANGSEUNG_BENCH_PROJECT_ID로
  * 고유한 이름을 준다(예: bench-orders-3) — 샌드박스 id·compose 프로젝트 이름(studio-<이름>-<hex>)이 겹치지 않게 한다.
  * 값은 샌드박스 id 정규식(SANDBOX_ID)과 같은 글자만 허용한다: 소문자로 시작하고 소문자·숫자·하이픈만.
  */
-const PROJECT_ID = resolveProjectId(process.env.B_STUDIO_BENCH_PROJECT_ID);
+const PROJECT_ID = resolveProjectId(process.env.JANGSEUNG_BENCH_PROJECT_ID);
 
 function resolveProjectId(value: string | undefined): string {
   const trimmed = value?.trim();
   if (!trimmed) return 'bench-orders';
-  if (!/^[a-z][a-z0-9-]*$/.test(trimmed)) throw new Error(`B_STUDIO_BENCH_PROJECT_ID는 소문자로 시작하고 소문자·숫자·하이픈만 쓸 수 있습니다 (지금 값: ${trimmed})`);
+  if (!/^[a-z][a-z0-9-]*$/.test(trimmed)) throw new Error(`JANGSEUNG_BENCH_PROJECT_ID는 소문자로 시작하고 소문자·숫자·하이픈만 쓸 수 있습니다 (지금 값: ${trimmed})`);
   return trimmed;
 }
 
@@ -275,7 +275,7 @@ interface RunContext {
   integrationChecks: boolean;
   /** 검증 범위(--verify). 'light'면 레인·통합 실행에 가볍게 확인을 넘긴다. 기본 full */
   verify: BenchVerify;
-  /** 자가 확인 범위(--self-check). lean이면 B_STUDIO_SELF_CHECK=lean으로 모든 b-studio 세션에 적용한다. P0는 영향 없음 */
+  /** 자가 확인 범위(--self-check). lean이면 JANGSEUNG_SELF_CHECK=lean으로 모든 b-studio 세션에 적용한다. P0는 영향 없음 */
   selfCheck: SelfCheckMode;
   /** 레인 사이 계약의 출처(--contracts). S2에서만 뜻이 있다 */
   contractsSource: ContractsSource;
@@ -602,7 +602,7 @@ async function observeHandoff(
  * 실패(형식 오류·사용 한도·연결 실패)는 삼키지 않는다: 계약 없이 돌리면 그 행은 S1을 S2라고 적는 것이 된다.
  */
 async function askModelContracts(context: RunContext, task: BenchTask, planJson: PlannedPlan, name: string): Promise<LaneContractsResult> {
-  // 계획 상한도 제품과 같은 설정을 본다(B_STUDIO_MAX_LANES). 레인을 늘리는 실험에서 벤치가 먼저 막지 않게
+  // 계획 상한도 제품과 같은 설정을 본다(JANGSEUNG_MAX_LANES). 레인을 늘리는 실험에서 벤치가 먼저 막지 않게
   const lanes = planLanes(planJson, planLimitsFromEnv());
   const project = await loadProject(context.projectDir);
   const asked = await requestLaneContracts(await contractAskFor(context), project, task.request, lanes);
@@ -919,7 +919,7 @@ async function main(): Promise<void> {
   const verify = resolveVerify(args.verify);
   // 자가 확인 범위(--self-check). 스튜디오 서버 코드가 같은 프로세스에서 돌므로 환경 변수로 모든 세션에 적용한다
   const selfCheck = resolveSelfCheck(args.selfCheck);
-  process.env.B_STUDIO_SELF_CHECK = selfCheck;
+  process.env.JANGSEUNG_SELF_CHECK = selfCheck;
   // 레인 백엔드(--lane-backend)도 시작 전에 확정한다. 모르는 레인 그룹·백엔드는 여기서 오류를 낸다
   const laneBackendChoices = parseLaneBackends(args.laneBackends);
   const laneBackends: LaneBackends = new Map(
@@ -1066,14 +1066,14 @@ async function main(): Promise<void> {
 
     await mkdir(path.join(workRoot, 'sessions'), { recursive: true });
     const benchEnv: Record<string, string> = {
-      B_STUDIO_AUTH: 'none',
-      B_STUDIO_PROJECTS_DIR: projectsDir,
-      B_STUDIO_SESSIONS_DIR: path.join(workRoot, 'sessions'),
-      B_STUDIO_TASK_PLANS_DIR: path.join(workRoot, 'task-plans'),
-      B_STUDIO_MODEL_OBSERVATIONS_FILE: path.join(workRoot, 'model-observations.json'),
+      JANGSEUNG_AUTH: 'none',
+      JANGSEUNG_PROJECTS_DIR: projectsDir,
+      JANGSEUNG_SESSIONS_DIR: path.join(workRoot, 'sessions'),
+      JANGSEUNG_TASK_PLANS_DIR: path.join(workRoot, 'task-plans'),
+      JANGSEUNG_MODEL_OBSERVATIONS_FILE: path.join(workRoot, 'model-observations.json'),
       // 레인은 이 컴퓨터 방식 세션 터미널에서 돈다. Command Code 터미널은 실험 스위치가 필요하다
-      B_STUDIO_TERMINAL: 'host',
-      ...(backend === 'commandcode' || [...laneBackendChoices.values()].some((lane) => lane.backend === 'commandcode') ? { B_STUDIO_EXPERIMENTAL: '1' } : {}),
+      JANGSEUNG_TERMINAL: 'host',
+      ...(backend === 'commandcode' || [...laneBackendChoices.values()].some((lane) => lane.backend === 'commandcode') ? { JANGSEUNG_EXPERIMENTAL: '1' } : {}),
     };
     if (backend === 'openai') {
       const registryFile = path.join(workRoot, 'models.json');
@@ -1091,31 +1091,31 @@ async function main(): Promise<void> {
             baselineQuality: 0.8,
             baselineLatencyMs: 100,
             baseUrl: proxy!.baseUrl,
-            apiKeyEnv: 'B_STUDIO_BENCH_PROXY_KEY',
+            apiKeyEnv: 'JANGSEUNG_BENCH_PROXY_KEY',
           },
         ]),
         { mode: 0o600 },
       );
-      Object.assign(benchEnv, { B_STUDIO_MODE: 'api', B_STUDIO_MODEL_REGISTRY: registryFile, B_STUDIO_BENCH_PROXY_KEY: 'local' });
+      Object.assign(benchEnv, { JANGSEUNG_MODE: 'api', JANGSEUNG_MODEL_REGISTRY: registryFile, JANGSEUNG_BENCH_PROXY_KEY: 'local' });
     } else if (backend === 'claude-code') {
       // claude-code는 모델 레지스트리를 쓰지 않는다. 세션 생성도 고정 계획도 레지스트리를 요구하지 않는다
-      Object.assign(benchEnv, { B_STUDIO_MODE: 'claude-code', B_STUDIO_CLAUDE_CODE_MODEL: requestedModel });
+      Object.assign(benchEnv, { JANGSEUNG_MODE: 'claude-code', JANGSEUNG_CLAUDE_CODE_MODEL: requestedModel });
     } else if (backend === 'codex') {
       // codex도 모델 레지스트리를 쓰지 않는다. 모델을 주지 않으면 로그인 계정의 기본 모델을 쓴다
-      Object.assign(benchEnv, { B_STUDIO_MODE: 'codex' });
-      if (choice.model) benchEnv.B_STUDIO_CODEX_MODEL = choice.model;
+      Object.assign(benchEnv, { JANGSEUNG_MODE: 'codex' });
+      if (choice.model) benchEnv.JANGSEUNG_CODEX_MODEL = choice.model;
     } else if (backend === 'opencode') {
       // opencode도 모델 레지스트리를 쓰지 않는다. 모델을 주지 않으면 러너의 무료 기본 모델을 쓴다
-      Object.assign(benchEnv, { B_STUDIO_MODE: 'opencode' });
-      if (choice.model) benchEnv.B_STUDIO_OPENCODE_MODEL = choice.model;
+      Object.assign(benchEnv, { JANGSEUNG_MODE: 'opencode' });
+      if (choice.model) benchEnv.JANGSEUNG_OPENCODE_MODEL = choice.model;
     } else {
       // commandcode도 모델 레지스트리를 쓰지 않는다. 모델을 주지 않으면 로그인 계정의 기본 모델을 쓴다
-      Object.assign(benchEnv, { B_STUDIO_MODE: 'commandcode' });
-      if (choice.model) benchEnv.B_STUDIO_CMD_MODEL = choice.model;
+      Object.assign(benchEnv, { JANGSEUNG_MODE: 'commandcode' });
+      if (choice.model) benchEnv.JANGSEUNG_CMD_MODEL = choice.model;
     }
     // 레인이 서버 모드와 다른 백엔드를 고르면 스튜디오가 세션별로 허용해야 한다(허용 목록은 서버가 정한다)
     const laneSessionBackends = [...new Set([...laneBackendChoices.values()].map((lane) => sessionBackendOf(lane.backend)))];
-    if (laneSessionBackends.length > 0) benchEnv.B_STUDIO_BACKENDS = laneSessionBackends.join(',');
+    if (laneSessionBackends.length > 0) benchEnv.JANGSEUNG_BACKENDS = laneSessionBackends.join(',');
     Object.assign(process.env, benchEnv);
 
     // 4. 로컬 CLI 로그인 확인. 쓰는 CLI마다 한 번씩(계획 기본 + 레인 백엔드). 프롬프트를 보내지 않으므로 모델 사용량을 쓰지 않는다

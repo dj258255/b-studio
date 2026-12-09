@@ -16,7 +16,7 @@ describe('compose CLI에 넘기는 환경', () => {
         ANTHROPIC_API_KEY: 'sk-ant-xxx',
         GITHUB_TOKEN: 'ghp_xxx',
         AWS_SECRET_ACCESS_KEY: 'aws',
-        B_STUDIO_GATE_TOKEN: 'gate',
+        JANGSEUNG_GATE_TOKEN: 'gate',
       },
     );
     expect(env).toEqual({

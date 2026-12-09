@@ -16,7 +16,7 @@ import { deleteSession, getSnapshot, recoverSessions } from './sessions';
 
 let tmp: string;
 let sessions: string;
-const saved = { sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 const deadPid = spawnSync('true').pid;
 
 function forged(id: string, workDir: string, extra: { workspace?: 'local'; stateDir?: string; ownerPid?: number } = {}): string {
@@ -65,7 +65,7 @@ let userFolder: string;
 beforeAll(async () => {
   tmp = await mkdtemp(path.join(tmpdir(), 'b-studio-home-guard-'));
   sessions = path.join(tmp, 'sessions');
-  process.env.B_STUDIO_SESSIONS_DIR = sessions;
+  process.env.JANGSEUNG_SESSIONS_DIR = sessions;
   await mkdir(sessions, { recursive: true });
 
   // 1. 세션 폴더 안의 링크가 저장소 밖을 가리킨다(작업 복사본 세션)
@@ -109,8 +109,8 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  if (saved.sessions === undefined) delete process.env.B_STUDIO_SESSIONS_DIR;
-  else process.env.B_STUDIO_SESSIONS_DIR = saved.sessions;
+  if (saved.sessions === undefined) delete process.env.JANGSEUNG_SESSIONS_DIR;
+  else process.env.JANGSEUNG_SESSIONS_DIR = saved.sessions;
 });
 
 describe('세션 지우기는 저장 파일의 경로가 아니라 세션을 읽어 온 폴더만 지운다', () => {

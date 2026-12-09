@@ -57,10 +57,10 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const { port } = upstream.address() as AddressInfo;
   env = {
-    B_STUDIO_MODEL_PROXY: '1',
-    B_STUDIO_MODEL_PROXY_UPSTREAM: `http://127.0.0.1:${port}`,
-    B_STUDIO_MODEL_PROXY_API_KEY: KEY,
-    B_STUDIO_MODEL_PROXY_MODELS: `${MODEL},other-model`,
+    JANGSEUNG_MODEL_PROXY: '1',
+    JANGSEUNG_MODEL_PROXY_UPSTREAM: `http://127.0.0.1:${port}`,
+    JANGSEUNG_MODEL_PROXY_API_KEY: KEY,
+    JANGSEUNG_MODEL_PROXY_MODELS: `${MODEL},other-model`,
   };
 });
 
@@ -261,7 +261,7 @@ describe('모델 프록시: 상류 고정(SSRF)', () => {
 
   it('설정이 불완전하면(스위치·키·모델 목록·상류) 503이고 토큰이 맞아도 상류로 가지 않는다', async () => {
     const token = grantFor('s1');
-    for (const broken of [{ B_STUDIO_MODEL_PROXY: '' }, { B_STUDIO_MODEL_PROXY_API_KEY: '' }, { B_STUDIO_MODEL_PROXY_MODELS: '' }, { B_STUDIO_MODEL_PROXY_UPSTREAM: 'http://api.example.com' }, { B_STUDIO_MODEL_PROXY_UPSTREAM: '' }]) {
+    for (const broken of [{ JANGSEUNG_MODEL_PROXY: '' }, { JANGSEUNG_MODEL_PROXY_API_KEY: '' }, { JANGSEUNG_MODEL_PROXY_MODELS: '' }, { JANGSEUNG_MODEL_PROXY_UPSTREAM: 'http://api.example.com' }, { JANGSEUNG_MODEL_PROXY_UPSTREAM: '' }]) {
       const response = await handleModelProxy(
         new Request(URL_PATH, { method: 'POST', headers: { 'x-api-key': token }, body: JSON.stringify({ model: MODEL }) }),
         { env: { ...env, ...broken }, log },

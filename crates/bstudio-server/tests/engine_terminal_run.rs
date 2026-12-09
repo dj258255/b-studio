@@ -465,9 +465,9 @@ async fn 던지는_자리는_점유를_풀고_실패로_돌려준다() {
     // 정체 감시 주기 오타(열기 전에 던진다)
     let host = FakeHost::new();
     let effects = FakeEffects::new(&host);
-    host.set_env("B_STUDIO_TERMINAL_STALL_SECONDS", "abc");
+    host.set_env("JANGSEUNG_TERMINAL_STALL_SECONDS", "abc");
     let result = begin(&host, &effects, "고쳐 주세요", prompt_options()).await;
-    assert_eq!(result.unwrap_err(), RunError::Failed("B_STUDIO_TERMINAL_STALL_SECONDS는 양의 정수여야 합니다 (지금 값: abc)".to_owned()));
+    assert_eq!(result.unwrap_err(), RunError::Failed("JANGSEUNG_TERMINAL_STALL_SECONDS는 양의 정수여야 합니다 (지금 값: abc)".to_owned()));
     assert_clean(&host);
     assert!(!host.log().iter().any(|line| line == "watch" || line.starts_with("emit")), "던진 뒤 단계가 돌았다: {:?}", host.log());
     // 읽기만 지문 읽기 실패
@@ -663,22 +663,22 @@ fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
 
 #[test]
 fn 정체_감시_환경_값은_node와_같게_읽고_오타는_던진다() {
-    let stall = |value: Option<&str>| terminal_stall_ms(&env_of(&value.map(|v| vec![("B_STUDIO_TERMINAL_STALL_SECONDS", v)]).unwrap_or_default()));
+    let stall = |value: Option<&str>| terminal_stall_ms(&env_of(&value.map(|v| vec![("JANGSEUNG_TERMINAL_STALL_SECONDS", v)]).unwrap_or_default()));
     assert_eq!(stall(None), Ok(120_000));
     assert_eq!(stall(Some("")), Ok(120_000));
     assert_eq!(stall(Some("   ")), Ok(120_000));
     assert_eq!(stall(Some("30")), Ok(30_000));
     assert_eq!(stall(Some(" 30 ")), Ok(30_000));
     for bad in ["0", "00", "-1", "1.5", "abc", "1e3", "+5", "٣"] {
-        assert_eq!(stall(Some(bad)), Err(format!("B_STUDIO_TERMINAL_STALL_SECONDS는 양의 정수여야 합니다 (지금 값: {bad})")), "{bad}");
+        assert_eq!(stall(Some(bad)), Err(format!("JANGSEUNG_TERMINAL_STALL_SECONDS는 양의 정수여야 합니다 (지금 값: {bad})")), "{bad}");
     }
     let nudge = |on: Option<&str>, max: Option<&str>| {
         let mut pairs = Vec::new();
         if let Some(on) = on {
-            pairs.push(("B_STUDIO_TERMINAL_STALL_NUDGE", on));
+            pairs.push(("JANGSEUNG_TERMINAL_STALL_NUDGE", on));
         }
         if let Some(max) = max {
-            pairs.push(("B_STUDIO_TERMINAL_STALL_NUDGE_MAX", max));
+            pairs.push(("JANGSEUNG_TERMINAL_STALL_NUDGE_MAX", max));
         }
         terminal_stall_nudge_max(&env_of(&pairs))
     };
@@ -688,9 +688,9 @@ fn 정체_감시_환경_값은_node와_같게_읽고_오타는_던진다() {
     assert_eq!(nudge(Some("1"), None), Ok(1));
     assert_eq!(nudge(Some("1"), Some("")), Ok(1));
     assert_eq!(nudge(Some("1"), Some("5")), Ok(5));
-    assert_eq!(nudge(Some("on"), None), Err("B_STUDIO_TERMINAL_STALL_NUDGE는 1(켬) 또는 0(끔)이어야 합니다 (지금 값: on)".to_owned()));
+    assert_eq!(nudge(Some("on"), None), Err("JANGSEUNG_TERMINAL_STALL_NUDGE는 1(켬) 또는 0(끔)이어야 합니다 (지금 값: on)".to_owned()));
     for bad in ["0", "6", "x", "2.5", "-1"] {
-        assert_eq!(nudge(Some("1"), Some(bad)), Err(format!("B_STUDIO_TERMINAL_STALL_NUDGE_MAX는 1 이상 5 이하의 정수여야 합니다 (지금 값: {bad})")), "{bad}");
+        assert_eq!(nudge(Some("1"), Some(bad)), Err(format!("JANGSEUNG_TERMINAL_STALL_NUDGE_MAX는 1 이상 5 이하의 정수여야 합니다 (지금 값: {bad})")), "{bad}");
     }
 }
 

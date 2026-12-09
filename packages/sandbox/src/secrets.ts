@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import type { LoadedProject } from '@jangseung/spec';
 import { native, type NativeRedactor } from './native';
+import { readEnv } from '@jangseung/spec/env';
 
 /** 이보다 짧은 값은 로그의 평범한 단어와 겹쳐, 가림이 확실하지 않거나 출력을 망가뜨린다 */
 export const MIN_SECRET_LENGTH = 8;
-/** 스튜디오 서버 환경 변수 `B_STUDIO_SECRET_<이름>`으로 값을 넣는다 */
-export const SECRET_ENV_PREFIX = 'B_STUDIO_SECRET_';
+/** 스튜디오 서버 환경 변수 `JANGSEUNG_SECRET_<이름>`으로 값을 넣는다 */
+export const SECRET_ENV_PREFIX = 'JANGSEUNG_SECRET_';
 
 export class SecretError extends Error {
   readonly issues: string[];
@@ -19,7 +20,7 @@ export class SecretError extends Error {
 
 export interface ResolveSecretsOptions {
   env?: NodeJS.ProcessEnv;
-  /** KEY=VALUE 형식 파일. 기본은 B_STUDIO_SECRETS_FILE */
+  /** KEY=VALUE 형식 파일. 기본은 JANGSEUNG_SECRETS_FILE */
   file?: string;
 }
 
@@ -30,7 +31,7 @@ export interface ResolveSecretsOptions {
  */
 export async function resolveSecrets(
   project: LoadedProject,
-  { env = process.env, file = env.B_STUDIO_SECRETS_FILE }: ResolveSecretsOptions = {},
+  { env = process.env, file = readEnv(env, 'JANGSEUNG_SECRETS_FILE') }: ResolveSecretsOptions = {},
 ): Promise<Record<string, string>> {
   const declared = project.secrets ?? [];
   if (declared.length === 0) return {};
@@ -47,9 +48,9 @@ export async function resolveSecrets(
   const values: Record<string, string> = {};
   const issues: string[] = [];
   for (const [name] of declared) {
-    const value = env[`${SECRET_ENV_PREFIX}${name}`] || fromFile[name];
+    const value = readEnv(env, `${SECRET_ENV_PREFIX}${name}`) || fromFile[name];
     if (!value) {
-      issues.push(`${name}: 값이 없습니다. ${SECRET_ENV_PREFIX}${name} 환경 변수나 B_STUDIO_SECRETS_FILE 파일에 넣으세요`);
+      issues.push(`${name}: 값이 없습니다. ${SECRET_ENV_PREFIX}${name} 환경 변수나 JANGSEUNG_SECRETS_FILE 파일에 넣으세요`);
     } else if (value.length < MIN_SECRET_LENGTH) {
       issues.push(`${name}: ${MIN_SECRET_LENGTH}자보다 짧은 값은 출력에서 확실히 가릴 수 없어 받지 않습니다`);
     } else {

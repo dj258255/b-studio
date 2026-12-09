@@ -40,11 +40,11 @@ async function main(): Promise<void> {
     });
     await mkdir(path.join(root, 'sessions'), { recursive: true });
     Object.assign(process.env, {
-      B_STUDIO_MODE: 'api',
-      B_STUDIO_AUTH: 'none',
-      B_STUDIO_PROJECTS_DIR: projects,
-      B_STUDIO_SESSIONS_DIR: path.join(root, 'sessions'),
-      B_STUDIO_MODEL_OBSERVATIONS_FILE: path.join(root, 'model-observations.json'),
+      JANGSEUNG_MODE: 'api',
+      JANGSEUNG_AUTH: 'none',
+      JANGSEUNG_PROJECTS_DIR: projects,
+      JANGSEUNG_SESSIONS_DIR: path.join(root, 'sessions'),
+      JANGSEUNG_MODEL_OBSERVATIONS_FILE: path.join(root, 'model-observations.json'),
     });
 
     const sessions = await import('../lib/server/sessions');

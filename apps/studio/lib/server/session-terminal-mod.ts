@@ -11,6 +11,8 @@
  * - `noteModReloading`: 막는 쪽이다. reload 뒤 새 신호가 오지 않으면 위반이다
  */
 
+import { readEnv } from '@jangseung/spec/env';
+
 /** 기본 상한(밀리초). 폴더 신뢰 창에서 사람이 답하는 시간을 포함한다: 그 창이 떠 있는 동안에는 mod가 불러와지지 않는다(2026-11-27 실측) */
 const DEFAULT_TIMEOUT_MS = 90_000;
 
@@ -21,19 +23,19 @@ const DEFAULT_TIMEOUT_MS = 90_000;
 export type ModClockCli = 'commandcode' | 'opencode' | 'gemini';
 const LABELS: Record<ModClockCli, { timeoutEnv: string; subject: string; loaded: string; failure: string }> = {
   commandcode: {
-    timeoutEnv: 'B_STUDIO_COMMANDCODE_MOD_TIMEOUT_MS',
+    timeoutEnv: 'JANGSEUNG_COMMANDCODE_MOD_TIMEOUT_MS',
     subject: 'Command Code가',
     loaded: 'jangseung의 mod가 불러와졌다는',
     failure: '설정이 mod를 껐거나 mod를 읽지 못해',
   },
   opencode: {
-    timeoutEnv: 'B_STUDIO_OPENCODE_MOD_TIMEOUT_MS',
+    timeoutEnv: 'JANGSEUNG_OPENCODE_MOD_TIMEOUT_MS',
     subject: 'OpenCode가',
     loaded: 'jangseung의 플러그인이 불러와졌다는',
     failure: '설정이 플러그인을 껐거나 플러그인을 읽지 못하거나 다른 플러그인이 있어',
   },
   gemini: {
-    timeoutEnv: 'B_STUDIO_GEMINI_MOD_TIMEOUT_MS',
+    timeoutEnv: 'JANGSEUNG_GEMINI_MOD_TIMEOUT_MS',
     subject: 'Gemini가',
     loaded: 'jangseung의 훅이 불러와졌다는',
     failure: '믿지 않는 폴더라서 설정의 훅이 하나도 등록되지 않았거나 설정이 훅을 껐거나 훅 명령이 실행되지 못해',
@@ -42,7 +44,7 @@ const LABELS: Record<ModClockCli, { timeoutEnv: string; subject: string; loaded:
 
 /** 상한. 환경 변수는 낮추기만 한다(높이면 더 늦게 막을 뿐이라 받지 않는다). 양수가 아닌 값·글자·무한대는 무시한다 */
 export function modLoadTimeoutMs(env: Record<string, string | undefined> = process.env, cli: ModClockCli = 'commandcode'): number {
-  const wanted = Number(env[LABELS[cli].timeoutEnv]);
+  const wanted = Number(readEnv(env, LABELS[cli].timeoutEnv));
   return Number.isFinite(wanted) && wanted > 0 && wanted < DEFAULT_TIMEOUT_MS ? wanted : DEFAULT_TIMEOUT_MS;
 }
 

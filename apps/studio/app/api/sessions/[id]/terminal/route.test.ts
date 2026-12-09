@@ -114,7 +114,7 @@ describe('POST /api/sessions/[id]/terminal (이슈 #673)', () => {
 
   it('쓸 수 없는 서버(개인 PC 모드가 아니거나 실험 기능 없는 컨테이너 방식)에서는 열지도 입력하지도 못한다', async () => {
     mocks.sessionTerminalTarget.mockImplementation(() => {
-      throw new StudioError(403, '세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)');
+      throw new StudioError(403, '세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)');
     });
     for (const body of [{ action: 'open', cols: 80, rows: 24 }, { action: 'input', data: 'ls\r' }]) {
       const response = await post(body);
@@ -190,9 +190,9 @@ describe('터미널 통로의 로컬 토큰(개인 PC 모드, ADR-173 덧붙임)
   });
 
   it('인증을 켠 서버(token)에서는 이 쿠키를 요구하지 않는다(로그인으로 충분하다)', async () => {
-    vi.stubEnv('B_STUDIO_AUTH', 'token');
-    vi.stubEnv('B_STUDIO_AUTH_SECRET', 's'.repeat(40));
-    vi.stubEnv('B_STUDIO_AUTH_TOKENS', `kim:${'k'.repeat(32)}`);
+    vi.stubEnv('JANGSEUNG_AUTH', 'token');
+    vi.stubEnv('JANGSEUNG_AUTH_SECRET', 's'.repeat(40));
+    vi.stubEnv('JANGSEUNG_AUTH_TOKENS', `kim:${'k'.repeat(32)}`);
     expect((await post({ action: 'open', cols: 80, rows: 24 }, '127.0.0.1:3000', null)).status).toBe(200);
     expect(mocks.openSessionTerminal).toHaveBeenCalledTimes(1);
   });

@@ -978,7 +978,7 @@ describe('실험 기능을 끈 스튜디오의 desk(ADR-200)', () => {
     expect(plans.state.plans).toBeUndefined();
     expect(plans.effects).toEqual([]);
     expect(plans.state.message).toContain('실험 기능');
-    expect(plans.state.message).toContain('B_STUDIO_EXPERIMENTAL=1');
+    expect(plans.state.message).toContain('JANGSEUNG_EXPERIMENTAL=1');
     const fleets = handleInput(off, '\x02f');
     expect(fleets.state.fleets).toBeUndefined();
     expect(fleets.effects).toEqual([]);

@@ -115,10 +115,10 @@ pub struct EngineApp {
     terminal_queue: usize,
 }
 
-/// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(B_STUDIO_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
+/// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(JANGSEUNG_SESSIONS_DIR ?? join(homedir(), '.cache/b-studio/sessions'))`.
 /// Node는 상대 경로를 자기 작업 폴더(`apps/studio`) 기준으로 읽으므로, 상대 경로는 같은 폴더를 가리킨다고 확신할 수 없다. 거절한다
 pub fn sessions_root(env: &Env) -> Result<PathBuf, String> {
-    let raw = match env.get("B_STUDIO_SESSIONS_DIR") {
+    let raw = match env.get("JANGSEUNG_SESSIONS_DIR") {
         Some(dir) => dir.to_string(),
         None => {
             let home = crate::auth::home_dir(env).ok_or("세션 폴더를 정할 수 없습니다: 홈 폴더를 알 수 없습니다")?;
@@ -754,15 +754,15 @@ impl HttpBody for EventStream {
 
 // ───────────────────────── /api/health의 terminal·experimental ─────────────────────────
 
-/// `experimentalEnabled(env)`: `B_STUDIO_EXPERIMENTAL`을 자르고 소문자로 바꿔 1·true·on이면 켠다
+/// `experimentalEnabled(env)`: `JANGSEUNG_EXPERIMENTAL`을 자르고 소문자로 바꿔 1·true·on이면 켠다
 pub(super) fn experimental_enabled(env: &Env) -> bool {
-    matches!(env.get("B_STUDIO_EXPERIMENTAL").map(|v| auth::js_trim(v).to_lowercase()).as_deref(), Some("1" | "true" | "on"))
+    matches!(env.get("JANGSEUNG_EXPERIMENTAL").map(|v| auth::js_trim(v).to_lowercase()).as_deref(), Some("1" | "true" | "on"))
 }
 
 /// `sessionTerminalAllowed(env)` = `resolveTerminalMode(env).allowed`(`lib/server/terminal-allowed.ts`). 허용 목록이다: 아래에 적은 조합만 열고 모르는 값·틀린 설정은 닫는다.
 /// 이 엔진은 터미널을 열지 못한다. 이 값은 `/api/health`가 Node와 같은 글자를 내기 위한 표시일 뿐이다
 fn session_terminal_allowed(env: &Env) -> bool {
-    let value = env.get("B_STUDIO_TERMINAL").map(|v| auth::js_trim(v)).unwrap_or("");
+    let value = env.get("JANGSEUNG_TERMINAL").map(|v| auth::js_trim(v)).unwrap_or("");
     let container = match value {
         "" | "host" => false,
         "container" => true,
@@ -773,7 +773,7 @@ fn session_terminal_allowed(env: &Env) -> bool {
         Some("none") => !container || experimental_enabled(env),
         Some("token" | "proxy") => {
             // 서버 방식: 운영자 스위치(정확히 `1`)·컨테이너를 적었음·실험 기능이 모두 맞을 때만
-            let switch = env.get("B_STUDIO_SERVER_TERMINAL").map(|v| auth::js_trim(v)) == Some("1");
+            let switch = env.get("JANGSEUNG_SERVER_TERMINAL").map(|v| auth::js_trim(v)) == Some("1");
             switch && container && experimental_enabled(env)
         }
         _ => false,
@@ -808,13 +808,13 @@ mod tests {
     #[test]
     fn 세션_폴더는_node와_같은_규칙으로_정한다() {
         let env = |pairs: &[(&str, &str)]| Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())));
-        assert_eq!(sessions_root(&env(&[("B_STUDIO_SESSIONS_DIR", "/a//b/./c/../d/")])).unwrap(), PathBuf::from("/a/b/d"));
+        assert_eq!(sessions_root(&env(&[("JANGSEUNG_SESSIONS_DIR", "/a//b/./c/../d/")])).unwrap(), PathBuf::from("/a/b/d"));
         assert_eq!(sessions_root(&env(&[("HOME", "/home/u")])).unwrap(), PathBuf::from("/home/u/.cache/b-studio/sessions"));
         // 값이 있으면 HOME보다 앞선다. 빈 글자도 값이다(`??`는 null·undefined만 건너뛴다) — 상대 경로라 거절한다
-        assert_eq!(sessions_root(&env(&[("HOME", "/h"), ("B_STUDIO_SESSIONS_DIR", "/x")])).unwrap(), PathBuf::from("/x"));
-        assert!(sessions_root(&env(&[("HOME", "/h"), ("B_STUDIO_SESSIONS_DIR", "")])).is_err());
+        assert_eq!(sessions_root(&env(&[("HOME", "/h"), ("JANGSEUNG_SESSIONS_DIR", "/x")])).unwrap(), PathBuf::from("/x"));
+        assert!(sessions_root(&env(&[("HOME", "/h"), ("JANGSEUNG_SESSIONS_DIR", "")])).is_err());
         // 상대 경로는 Node의 작업 폴더에 달려 있어 거절한다. 빈 HOME도 상대 경로가 된다
-        assert!(sessions_root(&env(&[("B_STUDIO_SESSIONS_DIR", "rel/x")])).is_err());
+        assert!(sessions_root(&env(&[("JANGSEUNG_SESSIONS_DIR", "rel/x")])).is_err());
         assert!(sessions_root(&env(&[("HOME", "")])).is_err());
     }
 

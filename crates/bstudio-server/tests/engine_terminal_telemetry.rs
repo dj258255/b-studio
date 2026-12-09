@@ -367,7 +367,7 @@ impl Rig {
     }
 
     fn limit_user(&self, limit: u64) {
-        self.set_env("B_STUDIO_USER_TOKEN_LIMIT", &limit.to_string());
+        self.set_env("JANGSEUNG_USER_TOKEN_LIMIT", &limit.to_string());
     }
 }
 
@@ -618,7 +618,7 @@ async fn 사용량_파일을_읽지_못하거나_설정이_틀리면_한도를_�
     assert_eq!(rig_read.effects.interrupts.load(Ordering::SeqCst), 1);
     // 설정 오류: 합계는 세고 훅은 실패로 답하되 실행은 멈춘다
     let rig_bad = rig();
-    rig_bad.set_env("B_STUDIO_USER_TOKEN_LIMIT", "열 개");
+    rig_bad.set_env("JANGSEUNG_USER_TOKEN_LIMIT", "열 개");
     let run = rig_bad.open().await;
     let result = rig_bad.one(Some("a"), 7, 0).await;
     assert!(result.is_err(), "{result:?}");
@@ -738,7 +738,7 @@ struct World {
     projects: PathBuf,
     bin: PathBuf,
     http_port: u16,
-    /// 사람 토큰 한도(`B_STUDIO_USER_TOKEN_LIMIT`). 기본은 넘을 수 없는 값이고, 한도를 보는 시험이 낮춘다
+    /// 사람 토큰 한도(`JANGSEUNG_USER_TOKEN_LIMIT`). 기본은 넘을 수 없는 값이고, 한도를 보는 시험이 낮춘다
     user_limit: String,
 }
 
@@ -787,15 +787,15 @@ impl World {
     fn env(&self) -> Vec<(String, String)> {
         vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
-            ("B_STUDIO_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
-            ("B_STUDIO_USER_TOKEN_LIMIT".to_owned(), self.user_limit.clone()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
+            ("JANGSEUNG_USER_TOKEN_LIMIT".to_owned(), self.user_limit.clone()),
         ]
     }
 
@@ -808,8 +808,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 

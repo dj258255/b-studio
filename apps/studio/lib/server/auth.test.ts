@@ -22,9 +22,9 @@ import { LOCAL_TOKEN_COOKIE } from './local-token';
 const SECRET = 's'.repeat(40);
 const ALICE = 'a'.repeat(30);
 const BOB = 'b'.repeat(30);
-const TOKEN_ENV = { B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: SECRET, B_STUDIO_AUTH_TOKENS: `alice:${ALICE}, bob:sha256:${hashToken(BOB)}`, B_STUDIO_AUTH_ADMINS: 'bob' };
+const TOKEN_ENV = { JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: SECRET, JANGSEUNG_AUTH_TOKENS: `alice:${ALICE}, bob:sha256:${hashToken(BOB)}`, JANGSEUNG_AUTH_ADMINS: 'bob' };
 const PROXY_SECRET = 'p'.repeat(40);
-const PROXY_ENV = { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: PROXY_SECRET, B_STUDIO_AUTH_USER_HEADER: 'X-Forwarded-Email' };
+const PROXY_ENV = { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: PROXY_SECRET, JANGSEUNG_AUTH_USER_HEADER: 'X-Forwarded-Email' };
 const NOW = 1_800_000_000_000;
 
 /** 이 서버의 로컬 토큰(시험은 프로세스에 정해 둔 값을 쓴다. 파일을 만들지 않는다) */
@@ -54,17 +54,17 @@ const LOCAL = { host: '127.0.0.1:3000' };
 describe('authConfig', () => {
   it('설정하지 않으면 인증 없이 동작하고, 모르는 값과 약한 설정은 거부한다', () => {
     expect(authConfig({}).mode).toBe('none');
-    expect(() => authConfig({ B_STUDIO_AUTH: 'sso' })).toThrow('none, token, proxy');
-    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_SECRET: 'short' })).toThrow('32자 이상');
-    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_TOKENS: '' })).toThrow('하나 이상');
-    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_TOKENS: 'alice:short' })).toThrow('24자 이상');
-    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_TOKENS: 'alice:sha256:abc' })).toThrow('24자 이상');
-    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_TOKENS: `김철수:${ALICE}` })).toThrow('쓸 수 없는 글자');
-    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_TOKENS: `alice:${ALICE},carol:${ALICE}` })).toThrow('같은 토큰');
+    expect(() => authConfig({ JANGSEUNG_AUTH: 'sso' })).toThrow('none, token, proxy');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_SECRET: 'short' })).toThrow('32자 이상');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_TOKENS: '' })).toThrow('하나 이상');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_TOKENS: 'alice:short' })).toThrow('24자 이상');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_TOKENS: 'alice:sha256:abc' })).toThrow('24자 이상');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_TOKENS: `김철수:${ALICE}` })).toThrow('쓸 수 없는 글자');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_TOKENS: `alice:${ALICE},carol:${ALICE}` })).toThrow('같은 토큰');
     // 한쪽은 평문, 한쪽은 해시로 적어도 같은 토큰이면 거부한다
-    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_TOKENS: `alice:${ALICE},carol:sha256:${hashToken(ALICE)}` })).toThrow('같은 토큰');
-    expect(() => authConfig({ ...PROXY_ENV, B_STUDIO_AUTH_PROXY_SECRET: '' })).toThrow('32자 이상');
-    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_SESSION_HOURS: '0' })).toThrow('SESSION_HOURS');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_TOKENS: `alice:${ALICE},carol:sha256:${hashToken(ALICE)}` })).toThrow('같은 토큰');
+    expect(() => authConfig({ ...PROXY_ENV, JANGSEUNG_AUTH_PROXY_SECRET: '' })).toThrow('32자 이상');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_SESSION_HOURS: '0' })).toThrow('SESSION_HOURS');
 
     const token = authConfig(TOKEN_ENV);
     expect([...token.tokens.keys()]).toEqual(['alice', 'bob']);
@@ -196,7 +196,7 @@ describe('decideRequest', () => {
   it('인증이 없는 모드는 이 컴퓨터의 주소로 온 요청만 받는다. 다른 사이트가 자기 이름을 이 컴퓨터로 풀리게 해도(DNS 리바인딩) 읽지도 쓰지도 못한다 (#675)', () => {
     // 리바인딩된 요청: 브라우저가 그 사이트의 이름을 Host와 Origin 양쪽에 넣는다. 같은 출처 검사는 둘이 같아 지나간다
     const rebound = { host: 'evil.example:3000', origin: 'http://evil.example:3000' };
-    expect(decideRequest(request('/api/sessions', { headers: rebound }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403, message: expect.stringContaining('B_STUDIO_ALLOWED_HOSTS') });
+    expect(decideRequest(request('/api/sessions', { headers: rebound }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403, message: expect.stringContaining('JANGSEUNG_ALLOWED_HOSTS') });
     expect(decideRequest(request('/api/sessions/abc/model', { method: 'POST', headers: rebound }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403 });
     // 화면도 내주지 않는다(세션 내용이 화면에 실린다)
     expect(decideRequest(request('/sessions/abc', { headers: rebound }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403 });
@@ -238,17 +238,17 @@ describe('decideRequest', () => {
     for (const path of ['/api/health', '/api/health/routes']) expect(none(path), path).toEqual({ kind: 'pass' });
     // 게시판 MCP는 따로 로그인 없이 열린다: 라우트가 자기 토큰으로 인증한다. 모델 프록시는 전용 귀가 받으므로 본 서버에는 예외가 없다(스위치를 켜도 토큰이 필요하다)
     expect(decideRequest(request('/api/task-plans/p1/board/mcp', { method: 'POST', headers: { ...LOCAL, cookie: '' } }), {}, NOW)).toEqual({ kind: 'pass' });
-    expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST', headers: { ...LOCAL, cookie: '' } }), { B_STUDIO_MODEL_PROXY: '1' }, NOW)).toMatchObject({ kind: 'reject', status: 403 });
+    expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST', headers: { ...LOCAL, cookie: '' } }), { JANGSEUNG_MODEL_PROXY: '1' }, NOW)).toMatchObject({ kind: 'reject', status: 403 });
     expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST', headers: { ...LOCAL, cookie: '' } }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403 });
     // 다른 Host는 토큰이 맞아도 Host 쪽 거절이 먼저다
-    expect(decideRequest(request('/api/sessions', { headers: { host: 'evil.example' } }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403, message: expect.stringContaining('B_STUDIO_ALLOWED_HOSTS') });
+    expect(decideRequest(request('/api/sessions', { headers: { host: 'evil.example' } }), {}, NOW)).toMatchObject({ kind: 'reject', status: 403, message: expect.stringContaining('JANGSEUNG_ALLOWED_HOSTS') });
     // 토큰을 확인하는 함수를 주입할 수 있다(앞단 시험·벡터가 쓴다). 인증을 켠 모드는 이 확인을 하지 않는다
     expect(decideRequest(request('/api/sessions', { headers: { ...LOCAL, cookie: '' } }), {}, NOW, undefined, () => true)).toEqual({ kind: 'allow', user: LOCAL_USER });
     expect(decideRequest(request('/api/projects', { cookie: signSession('alice', SECRET, NOW, 1), headers: { host: 'studio.internal', cookie: '' } }), TOKEN_ENV, NOW, undefined, () => false)).toEqual({ kind: 'allow', user: 'alice' });
   });
 
   it('인증 없이 다른 이름으로 띄운 구성은 그 이름을 적어야 받는다. 적은 이름만 받는다', () => {
-    const env = { B_STUDIO_ALLOWED_HOSTS: ' Studio.Internal , build-box ' };
+    const env = { JANGSEUNG_ALLOWED_HOSTS: ' Studio.Internal , build-box ' };
     expect(decideRequest(request('/api/sessions'), env, NOW)).toEqual({ kind: 'allow', user: LOCAL_USER });
     expect(decideRequest(request('/api/sessions', { headers: { host: 'build-box:8080' } }), env, NOW)).toEqual({ kind: 'allow', user: LOCAL_USER });
     expect(decideRequest(request('/api/sessions', { headers: LOCAL }), env, NOW)).toEqual({ kind: 'allow', user: LOCAL_USER });
@@ -257,7 +257,7 @@ describe('decideRequest', () => {
     // 적어 둔 이름으로 와도 다른 사이트의 화면이 보낸 쓰기 요청은 막는다
     expect(decideRequest(request('/api/sessions', { method: 'POST', headers: { origin: 'https://evil.example' } }), env, NOW)).toMatchObject({ kind: 'reject', status: 403 });
     // 빈 값과 쉼표만 있는 값은 아무 이름도 허용하지 않는다
-    expect(decideRequest(request('/api/sessions'), { B_STUDIO_ALLOWED_HOSTS: ' , ' }, NOW)).toMatchObject({ kind: 'reject', status: 403 });
+    expect(decideRequest(request('/api/sessions'), { JANGSEUNG_ALLOWED_HOSTS: ' , ' }, NOW)).toMatchObject({ kind: 'reject', status: 403 });
   });
 
   it('인증을 켠 모드는 Host로 거르지 않는다(누구인지는 쿠키와 프록시가 가린다)', () => {
@@ -274,7 +274,7 @@ describe('decideRequest', () => {
   });
 
   it('모델 프록시 경로에는 앞단 예외가 없다 — 스위치를 켜도 로그인이 필요하다(프록시는 전용 귀가 받는다)', () => {
-    for (const env of [{ ...TOKEN_ENV, B_STUDIO_MODEL_PROXY: '1' }, { ...PROXY_ENV, B_STUDIO_MODEL_PROXY: '1' }, TOKEN_ENV]) {
+    for (const env of [{ ...TOKEN_ENV, JANGSEUNG_MODEL_PROXY: '1' }, { ...PROXY_ENV, JANGSEUNG_MODEL_PROXY: '1' }, TOKEN_ENV]) {
       expect(decideRequest(request('/api/model-proxy/v1/messages', { method: 'POST' }), env, NOW)).toMatchObject({ kind: 'reject', status: 401 });
     }
   });
@@ -285,7 +285,7 @@ describe('decideRequest', () => {
       kind: 'allow',
       user: 'alice@corp.example',
     });
-    expect(decideRequest(request('/'), { B_STUDIO_AUTH: 'token' }, NOW)).toMatchObject({ kind: 'reject', status: 500 });
+    expect(decideRequest(request('/'), { JANGSEUNG_AUTH: 'token' }, NOW)).toMatchObject({ kind: 'reject', status: 500 });
   });
 });
 
@@ -311,7 +311,7 @@ describe('미리보기 접근 티켓과 쿠키', () => {
     expect(verifyPreviewGrant(cookie, 'cookie', HOST, config, NOW)).toBeDefined();
     expect(verifyPreviewGrant(cookie, 'cookie', HOST, config, NOW, { sessions: { [sid]: NOW + 1 }, users: {} })).toBeUndefined();
     expect(verifyPreviewGrant(cookie, 'cookie', HOST, config, NOW, { sessions: {}, users: { alice: NOW } })).toBeUndefined();
-    expect(verifyPreviewGrant(cookie, 'cookie', HOST, authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH_TOKENS: `bob:${BOB}` }), NOW)).toBeUndefined();
+    expect(verifyPreviewGrant(cookie, 'cookie', HOST, authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH_TOKENS: `bob:${BOB}` }), NOW)).toBeUndefined();
     expect(verifyPreviewGrant(signPreviewGrant('cookie', { ...grant, sid: undefined }, config), 'cookie', HOST, config, NOW)).toBeUndefined();
   });
 

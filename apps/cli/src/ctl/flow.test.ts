@@ -572,15 +572,15 @@ describe('붙기와 인증', () => {
   it('인증을 켠 서버: 이름과 토큰으로 로그인해 받은 쿠키로 요청한다', async () => {
     studio.options.requireCookie = 'b_studio_session=signed.value';
     studio.addSession();
-    const client = await connectStudio({ B_STUDIO_URL: `http://127.0.0.1:${studio.port}`, B_STUDIO_USER: 'beomsu', B_STUDIO_TOKEN: 'secret-token' }, {});
+    const client = await connectStudio({ JANGSEUNG_URL: `http://127.0.0.1:${studio.port}`, JANGSEUNG_USER: 'beomsu', JANGSEUNG_TOKEN: 'secret-token' }, {});
     expect((await client.agents()).items).toHaveLength(1);
     expect(studio.calls[0]).toBe('POST /api/auth/login');
   });
 
   it('인증을 켠 서버: 토큰이 틀리면 7, 이름·토큰이 없으면 2', async () => {
     const url = `http://127.0.0.1:${studio.port}`;
-    await expect(connectStudio({ B_STUDIO_URL: url, B_STUDIO_USER: 'beomsu', B_STUDIO_TOKEN: 'wrong' }, {})).rejects.toMatchObject({ code: EXIT.unreachable });
-    await expect(connectStudio({ B_STUDIO_URL: url }, {})).rejects.toMatchObject({ code: EXIT.usage });
+    await expect(connectStudio({ JANGSEUNG_URL: url, JANGSEUNG_USER: 'beomsu', JANGSEUNG_TOKEN: 'wrong' }, {})).rejects.toMatchObject({ code: EXIT.unreachable });
+    await expect(connectStudio({ JANGSEUNG_URL: url }, {})).rejects.toMatchObject({ code: EXIT.usage });
     await expect(connectStudio({}, { url: 'ftp://x' })).rejects.toMatchObject({ code: EXIT.usage });
     await expect(connectStudio({}, { url: 'http://x/api?a=1' })).rejects.toMatchObject({ code: EXIT.usage });
   });
@@ -589,7 +589,7 @@ describe('붙기와 인증', () => {
 describe('스크립트 제어도 desk와 같은 로그인 코드를 쓴다', () => {
   it('로그인 요청이 302로 다른 곳을 가리키면 따라가지 않고 7로 실패한다', async () => {
     studio.options.redirectTo = 'http://127.0.0.1:9/steal';
-    const error = await connectStudio({ B_STUDIO_URL: `http://127.0.0.1:${studio.port}`, B_STUDIO_USER: 'beomsu', B_STUDIO_TOKEN: 'secret-token' }, {}).catch((caught: unknown) => caught as { code: number; message: string });
+    const error = await connectStudio({ JANGSEUNG_URL: `http://127.0.0.1:${studio.port}`, JANGSEUNG_USER: 'beomsu', JANGSEUNG_TOKEN: 'secret-token' }, {}).catch((caught: unknown) => caught as { code: number; message: string });
     expect(error).toMatchObject({ code: EXIT.unreachable });
     expect(String((error as { message: string }).message)).toContain('다른 주소');
   });
@@ -597,7 +597,7 @@ describe('스크립트 제어도 desk와 같은 로그인 코드를 쓴다', () 
   it('서버가 이름이 다른 쿠키를 주면 쓰지 않고 7로 실패한다', async () => {
     studio.options.auth = { users: { beomsu: 'secret-token' } };
     studio.options.loginSetCookie = ['other=abc; Path=/'];
-    await expect(connectStudio({ B_STUDIO_URL: `http://127.0.0.1:${studio.port}`, B_STUDIO_USER: 'beomsu', B_STUDIO_TOKEN: 'secret-token' }, {})).rejects.toMatchObject({ code: EXIT.unreachable });
+    await expect(connectStudio({ JANGSEUNG_URL: `http://127.0.0.1:${studio.port}`, JANGSEUNG_USER: 'beomsu', JANGSEUNG_TOKEN: 'secret-token' }, {})).rejects.toMatchObject({ code: EXIT.unreachable });
   });
 });
 

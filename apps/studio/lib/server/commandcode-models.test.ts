@@ -18,10 +18,10 @@ const MODELS: CommandCodeModel[] = [
 ];
 
 describe('freeOnlyEnabled', () => {
-  it('B_STUDIO_CMD_FREE_ONLY는 1 또는 true일 때만 켠다', () => {
-    expect(freeOnlyEnabled({ B_STUDIO_CMD_FREE_ONLY: '1' })).toBe(true);
-    expect(freeOnlyEnabled({ B_STUDIO_CMD_FREE_ONLY: 'TRue' })).toBe(true);
-    expect(freeOnlyEnabled({ B_STUDIO_CMD_FREE_ONLY: 'yes' })).toBe(false);
+  it('JANGSEUNG_CMD_FREE_ONLY는 1 또는 true일 때만 켠다', () => {
+    expect(freeOnlyEnabled({ JANGSEUNG_CMD_FREE_ONLY: '1' })).toBe(true);
+    expect(freeOnlyEnabled({ JANGSEUNG_CMD_FREE_ONLY: 'TRue' })).toBe(true);
+    expect(freeOnlyEnabled({ JANGSEUNG_CMD_FREE_ONLY: 'yes' })).toBe(false);
     expect(freeOnlyEnabled({})).toBe(false);
   });
 

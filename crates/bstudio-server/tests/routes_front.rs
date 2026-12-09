@@ -28,7 +28,7 @@ fn token_file() -> &'static str {
 
 fn env(pairs: &[(&str, &str)]) -> Env {
     let mut vars: Vec<(String, String)> = pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    vars.push(("B_STUDIO_LOCAL_TOKEN_FILE".to_string(), token_file().to_string()));
+    vars.push(("JANGSEUNG_LOCAL_TOKEN_FILE".to_string(), token_file().to_string()));
     Env::from_pairs(vars)
 }
 
@@ -41,7 +41,7 @@ fn get(target: &str, extra: &str) -> String {
 #[tokio::test]
 async fn 계정_목록은_앞단이_직접_답하고_node에_닿지_않는다() {
     let home = short_dir();
-    let e = env(&[("HOME", home.path().to_str().unwrap()), ("B_STUDIO_MODE", "claude-code")]);
+    let e = env(&[("HOME", home.path().to_str().unwrap()), ("JANGSEUNG_MODE", "claude-code")]);
     for target in ["/api/ai-accounts", "/api/ai-accounts?x=1&y=%7B"] {
         let (response, heads) = run_with(AuthGate::with_env(e.clone()), &get(target, "")).await;
         assert_eq!(response.status(), 200);
@@ -54,7 +54,7 @@ async fn 계정_목록은_앞단이_직접_답하고_node에_닿지_않는다() 
 #[tokio::test]
 async fn 인증을_켜면_사용자_확인_뒤_403을_직접_준다() {
     let secret = "P".repeat(32);
-    let e = env(&[("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", &secret)]);
+    let e = env(&[("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", &secret)]);
     let request = get("/api/ai-accounts", &format!("X-B-Studio-Proxy-Secret: {secret}\r\nX-Forwarded-User: alice\r\n"));
     let (response, heads) = run_with(AuthGate::with_env(e.clone()), &request).await;
     assert_eq!(response.status(), 403);
@@ -89,7 +89,7 @@ async fn forwarded(gate: AuthGate, request: &str) -> usize {
 #[tokio::test]
 async fn 조건이_어긋나면_그대로_넘긴다() {
     let home = short_dir();
-    let e = || env(&[("HOME", home.path().to_str().unwrap()), ("B_STUDIO_MODE", "claude-code")]);
+    let e = || env(&[("HOME", home.path().to_str().unwrap()), ("JANGSEUNG_MODE", "claude-code")]);
     let cases = [
         // 경로: 정규화가 필요하거나 끝 슬래시, 퍼센트 인코딩, 대소문자, 역슬래시, 겹친 슬래시, 하위 경로
         get("/api/ai-accounts/", ""),
@@ -119,7 +119,7 @@ async fn 조건이_어긋나면_그대로_넘긴다() {
     // 판단하지 못하는 요청(Defer): Host 없음, 주소에 사용자 정보
     assert_eq!(forwarded(AuthGate::with_env(e()), "GET /api/ai-accounts HTTP/1.1\r\nConnection: close\r\n\r\n").await, 1);
     // 직접 답할 수 없는 설정: 홈이 없다·모드가 틀림·허용 목록이 틀림
-    for broken in [env(&[]), env(&[("HOME", "/tmp"), ("B_STUDIO_MODE", "bogus")]), env(&[("HOME", "/tmp"), ("B_STUDIO_BACKENDS", "bogus")])] {
+    for broken in [env(&[]), env(&[("HOME", "/tmp"), ("JANGSEUNG_MODE", "bogus")]), env(&[("HOME", "/tmp"), ("JANGSEUNG_BACKENDS", "bogus")])] {
         assert_eq!(forwarded(AuthGate::with_env(broken), &get("/api/ai-accounts", "")).await, 1);
     }
     // 거절은 직접 답하는 경로여도 인증 거절이다(다른 Host)

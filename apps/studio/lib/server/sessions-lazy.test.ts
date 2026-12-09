@@ -71,7 +71,7 @@ vi.mock('./projects', () => ({
 import { bootSession, createSession, getSnapshot, stopSession, subscribe } from './sessions';
 
 let root: string;
-const saved = { mode: process.env.B_STUDIO_MODE, backend: process.env.B_STUDIO_BACKENDS, sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, backend: process.env.JANGSEUNG_BACKENDS, sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'b-studio-lazy-session-'));
@@ -90,16 +90,16 @@ services:
   fake.startError = undefined;
   fake.logLines = [];
   fake.logCalls = [];
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  delete process.env.B_STUDIO_BACKENDS;
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  delete process.env.JANGSEUNG_BACKENDS;
   // 체크포인트를 남기는 git 커밋이 서명 없이도 되게 한다
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'lazy', GIT_AUTHOR_EMAIL: 'lazy@example.com', GIT_COMMITTER_NAME: 'lazy', GIT_COMMITTER_EMAIL: 'lazy@example.com' });
 });
 
 afterAll(() => {
-  for (const [key, value] of [['B_STUDIO_MODE', saved.mode], ['B_STUDIO_BACKENDS', saved.backend], ['B_STUDIO_SESSIONS_DIR', saved.sessions]] as const) {
+  for (const [key, value] of [['JANGSEUNG_MODE', saved.mode], ['JANGSEUNG_BACKENDS', saved.backend], ['JANGSEUNG_SESSIONS_DIR', saved.sessions]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

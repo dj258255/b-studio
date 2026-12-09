@@ -63,7 +63,7 @@ function harness(
   const execQueue = [...(options.exec ?? [])];
   const deps: LaunchDeps = {
     platform: options.platform ?? 'darwin',
-    env: { PATH: '/usr/bin:/bin', HOME: dir, B_STUDIO_BACKENDS: 'kept', ...options.env },
+    env: { PATH: '/usr/bin:/bin', HOME: dir, JANGSEUNG_BACKENDS: 'kept', ...options.env },
     repoRoot: '/repo',
     paths: { log: path.join(dir, 'studio.log'), pid: path.join(dir, 'studio.pid'), lock: path.join(dir, 'studio.lock'), run: path.join(dir, 'run') },
     probeLock: async (binary, file) => {
@@ -262,9 +262,9 @@ describe('runLaunch', () => {
     expect(spawn.args).toEqual(launchArgs(3123, path.join(dir, 'run'), path.join(dir, 'studio.lock')));
     expect(spawn.cwd).toBe('/repo');
     expect(spawn.logPath).toBe(path.join(dir, 'studio.log'));
-    // 모드는 B_STUDIO_MODE로, 사용자 환경 변수는 그대로 넘긴다
-    expect(spawn.env.B_STUDIO_MODE).toBe('claude-code');
-    expect(spawn.env.B_STUDIO_BACKENDS).toBe('kept');
+    // 모드는 JANGSEUNG_MODE로, 사용자 환경 변수는 그대로 넘긴다
+    expect(spawn.env.JANGSEUNG_MODE).toBe('claude-code');
+    expect(spawn.env.JANGSEUNG_BACKENDS).toBe('kept');
     // PID 파일에 pid·포트·모드를 남긴다
     expect(JSON.parse(await readFile(path.join(dir, 'studio.pid'), 'utf8'))).toEqual({ pid: 4242, port: 3123, mode: 'local' });
   });
@@ -275,7 +275,7 @@ describe('runLaunch', () => {
 
     expect(await runLaunch({ mode: 'commandcode', port: 3000 }, h.deps)).toBe(0);
     expect(h.execs.map((entry) => entry.command)).toEqual(['docker', 'cargo']);
-    expect(h.spawns[0]!.env.B_STUDIO_MODE).toBe('commandcode');
+    expect(h.spawns[0]!.env.JANGSEUNG_MODE).toBe('commandcode');
   });
 
   it('준비되지 않으면 로그 끝을 보여 주고 종료 코드 1', async () => {
@@ -435,10 +435,10 @@ describe('runLaunch: 브라우저를 열지 않는다(화면은 터미널 작업
     const h = harness({ probe: [down, health], exec: [OK] });
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    expect(await runLaunch({ mode: 'local', port: 3000, serverEnv: { B_STUDIO_EXPERIMENTAL: '1', B_STUDIO_BACKENDS: 'codex' } }, h.deps)).toBe(0);
-    expect(h.spawns[0]!.env.B_STUDIO_EXPERIMENTAL).toBe('1');
-    // harness의 사용자 환경에 B_STUDIO_BACKENDS=kept가 있다
-    expect(h.spawns[0]!.env.B_STUDIO_BACKENDS).toBe('kept');
+    expect(await runLaunch({ mode: 'local', port: 3000, serverEnv: { JANGSEUNG_EXPERIMENTAL: '1', JANGSEUNG_BACKENDS: 'codex' } }, h.deps)).toBe(0);
+    expect(h.spawns[0]!.env.JANGSEUNG_EXPERIMENTAL).toBe('1');
+    // harness의 사용자 환경에 JANGSEUNG_BACKENDS=kept가 있다
+    expect(h.spawns[0]!.env.JANGSEUNG_BACKENDS).toBe('kept');
   });
 });
 
@@ -517,16 +517,16 @@ describe('runLaunch 설치본 모드(묶음에서 실행)', () => {
     expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
     const expected = path.join(dir, 'data', 'examples');
     expect(h.examplesPrepared).toEqual([expected]);
-    expect(h.spawns[0]!.env.B_STUDIO_PROJECTS_DIR).toBe(expected);
+    expect(h.spawns[0]!.env.JANGSEUNG_PROJECTS_DIR).toBe(expected);
   });
 
-  it('사용자가 B_STUDIO_PROJECTS_DIR를 정했으면 그대로 두고 예제를 복사하지 않는다', async () => {
-    const h = harness({ probe: [down, health], installed: true, env: { B_STUDIO_PROJECTS_DIR: '/mine/projects' } });
+  it('사용자가 JANGSEUNG_PROJECTS_DIR를 정했으면 그대로 두고 예제를 복사하지 않는다', async () => {
+    const h = harness({ probe: [down, health], installed: true, env: { JANGSEUNG_PROJECTS_DIR: '/mine/projects' } });
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
     expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
     expect(h.examplesPrepared).toEqual([]);
-    expect(h.spawns[0]!.env.B_STUDIO_PROJECTS_DIR).toBe('/mine/projects');
+    expect(h.spawns[0]!.env.JANGSEUNG_PROJECTS_DIR).toBe('/mine/projects');
   });
 
   it('예제를 준비하지 못하면 서버를 띄우지 않고 종료 코드 1', async () => {
@@ -563,7 +563,7 @@ describe('runLaunch 설치본 모드(묶음에서 실행)', () => {
     expect(await runLaunch({ mode: 'local', port: 3000 }, h.deps)).toBe(0);
     expect(h.spawns[0]!.args).toEqual(launchArgs(3000, path.join(dir, 'run'), h.deps.paths.lock));
     expect(h.spawns[0]!.args).toContain('pnpm');
-    expect(h.spawns[0]!.env.B_STUDIO_PROJECTS_DIR).toBeUndefined();
+    expect(h.spawns[0]!.env.JANGSEUNG_PROJECTS_DIR).toBeUndefined();
   });
 });
 

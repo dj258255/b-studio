@@ -532,15 +532,15 @@ describe('compose 파일로 바꾼 컨테이너 권한과 환경(이슈 #701)', 
 
   it('compose를 부를 때 studio의 환경 변수를 넘기지 않는다(compose 파일의 ${VAR}로 꺼낼 수 없다)', async () => {
     const { project, dockerBin, dir, inspectFile, root } = await setup();
-    const previous = process.env.B_STUDIO_LEAK_PROBE;
-    process.env.B_STUDIO_LEAK_PROBE = 'studio-only-value-701';
+    const previous = process.env.JANGSEUNG_LEAK_PROBE;
+    process.env.JANGSEUNG_LEAK_PROBE = 'studio-only-value-701';
     try {
       const sandbox = await new LocalDockerProvider({ dockerBin }).create(project);
       await writeFile(inspectFile, JSON.stringify(ESCALATED(root).map((container) => ({ ...container, HostConfig: {}, Mounts: container.Mounts.slice(1) }))));
       await sandbox.setServiceRunning!('api', true);
     } finally {
-      if (previous === undefined) delete process.env.B_STUDIO_LEAK_PROBE;
-      else process.env.B_STUDIO_LEAK_PROBE = previous;
+      if (previous === undefined) delete process.env.JANGSEUNG_LEAK_PROBE;
+      else process.env.JANGSEUNG_LEAK_PROBE = previous;
     }
     const env = await readFile(path.join(dir, 'docker.env'), 'utf8');
     expect(env).toMatch(/^PATH=/m);

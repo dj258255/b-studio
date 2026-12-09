@@ -15,6 +15,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { defaultServiceSelection, newlyAddedServices, type LoadedProject } from '@jangseung/spec';
+import { readEnv } from '@jangseung/spec/env';
 
 export interface ServiceSelectionFile {
   version: 1;
@@ -32,7 +33,7 @@ export interface ServiceSelectionFile {
 }
 
 export function serviceSelectionStateDir(env: Record<string, string | undefined> = process.env): string {
-  return path.resolve(env.B_STUDIO_PROJECTS_STATE_DIR ?? path.join(homedir(), '.cache/b-studio/projects'));
+  return path.resolve(readEnv(env, 'JANGSEUNG_PROJECTS_STATE_DIR') ?? path.join(homedir(), '.cache/b-studio/projects'));
 }
 
 function fileFor(projectId: string, dir: string): string {

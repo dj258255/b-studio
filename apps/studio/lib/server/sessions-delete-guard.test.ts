@@ -13,16 +13,16 @@ import { deleteSession, getSnapshot, recoverSessions } from './sessions';
  */
 
 let root: string;
-const saved = { sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'b-studio-delete-guard-'));
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
 });
 
 afterAll(() => {
-  if (saved.sessions === undefined) delete process.env.B_STUDIO_SESSIONS_DIR;
-  else process.env.B_STUDIO_SESSIONS_DIR = saved.sessions;
+  if (saved.sessions === undefined) delete process.env.JANGSEUNG_SESSIONS_DIR;
+  else process.env.JANGSEUNG_SESSIONS_DIR = saved.sessions;
 });
 
 describe('세션 지우기의 경로 조작 방어', () => {
@@ -33,7 +33,7 @@ describe('세션 지우기의 경로 조작 방어', () => {
 
     // recover()가 "다른(이미 끝난) 프로세스가 남긴 세션"으로 보게, 이미 끝난 프로세스의 pid를 쓴다
     const dead = spawnSync('true');
-    const evilDir = path.join(process.env.B_STUDIO_SESSIONS_DIR!, 'evil-abc123', '.git', 'b-studio');
+    const evilDir = path.join(process.env.JANGSEUNG_SESSIONS_DIR!, 'evil-abc123', '.git', 'b-studio');
     await mkdir(evilDir, { recursive: true });
     await writeFile(
       path.join(evilDir, 'session.json'),

@@ -55,7 +55,7 @@ describe('작업 계획 벡터', () => {
     const original = console.warn;
     console.warn = (message: unknown) => void warnings.push(String(message));
     try {
-      expect(JSON.stringify({ limits: impl.planLimitsFromEnv({ B_STUDIO_MAX_LANES: lanes, B_STUDIO_MAX_PLAN_TASKS: tasks }), warnings })).toBe(expected);
+      expect(JSON.stringify({ limits: impl.planLimitsFromEnv({ JANGSEUNG_MAX_LANES: lanes, JANGSEUNG_MAX_PLAN_TASKS: tasks }), warnings })).toBe(expected);
     } finally {
       console.warn = original;
     }

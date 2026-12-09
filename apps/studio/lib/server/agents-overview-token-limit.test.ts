@@ -13,14 +13,14 @@ function snapshot(overrides: Partial<SessionSnapshot> = {}): SessionSnapshot {
   return { id: 's1', projectId: 'orders', projectName: 'orders', workDir: '/tmp/orders', status: 'ready', mode: 'claude-code', running: false, services: [], checkpoints: [], owner: 'kim', ...overrides };
 }
 
-const saved = { usage: process.env.B_STUDIO_USAGE_DIR };
+const saved = { usage: process.env.JANGSEUNG_USAGE_DIR };
 beforeEach(async () => {
-  process.env.B_STUDIO_USAGE_DIR = await mkdtemp(path.join(tmpdir(), 'b-studio-agents-limit-'));
+  process.env.JANGSEUNG_USAGE_DIR = await mkdtemp(path.join(tmpdir(), 'b-studio-agents-limit-'));
 });
 afterEach(() => {
-  delete process.env.B_STUDIO_USER_TOKEN_LIMIT;
-  if (saved.usage === undefined) delete process.env.B_STUDIO_USAGE_DIR;
-  else process.env.B_STUDIO_USAGE_DIR = saved.usage;
+  delete process.env.JANGSEUNG_USER_TOKEN_LIMIT;
+  if (saved.usage === undefined) delete process.env.JANGSEUNG_USAGE_DIR;
+  else process.env.JANGSEUNG_USAGE_DIR = saved.usage;
 });
 
 describe('sessionTokenLimitView', () => {
@@ -31,18 +31,18 @@ describe('sessionTokenLimitView', () => {
     expect(sessionTokenLimitView(snapshot({ tokenLimit: 1000, tokens: usage(850) }))).toEqual({ kind: 'session', limit: 1000, used: 850, percent: 85 });
   });
   it('사람 한도는 세션 주인의 사용량 파일로 센다. 더 빠듯한 쪽을 싣는다', () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '100';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '100';
     addUserUsageSync('kim', usage(90), 'day');
     expect(sessionTokenLimitView(snapshot({ tokenLimit: 1000, tokens: usage(100) }))).toMatchObject({ kind: 'user', limit: 100, used: 90, percent: 90 });
   });
   it('사람 사용량 파일을 읽지 못하면 %를 싣지 않는다(0%가 아니다)', () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '100';
-    process.env.B_STUDIO_USAGE_DIR = '/dev/null/없는-폴더';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '100';
+    process.env.JANGSEUNG_USAGE_DIR = '/dev/null/없는-폴더';
     const view = sessionTokenLimitView(snapshot());
     expect(view).toEqual({ kind: 'user', limit: 100 });
   });
   it('세션 주인을 모르면 사람 한도는 보지 않는다', () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '100';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '100';
     expect(sessionTokenLimitView(snapshot({ owner: undefined }))).toBeUndefined();
   });
 });

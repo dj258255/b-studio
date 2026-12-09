@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, lstatSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 이 서버의 로컬 토큰(ADR-173 덧붙임). 개인 PC 모드에는 로그인이 없어서, 같은 컴퓨터의 다른 프로세스가 스튜디오 포트로
@@ -16,9 +17,9 @@ const TOKEN_BYTES = 32;
 
 const store = globalThis as typeof globalThis & { __bStudioLocalToken?: string };
 
-/** 토큰 파일의 자리. 테스트는 B_STUDIO_LOCAL_TOKEN_FILE로 임시 폴더를 가리킨다 */
+/** 토큰 파일의 자리. 테스트는 JANGSEUNG_LOCAL_TOKEN_FILE로 임시 폴더를 가리킨다 */
 export function localTokenPath(env: Record<string, string | undefined> = process.env): string {
-  const configured = env.B_STUDIO_LOCAL_TOKEN_FILE?.trim();
+  const configured = readEnv(env, 'JANGSEUNG_LOCAL_TOKEN_FILE')?.trim();
   if (configured) return configured;
   return path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'launch', 'local-token');
 }
