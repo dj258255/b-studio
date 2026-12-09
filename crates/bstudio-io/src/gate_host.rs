@@ -3,9 +3,9 @@
 //! 순서 기계(`gate_check::run`)는 콜백(`Hook`)으로 값을 물어 가며 통과를 정한다. 이 모듈은 그 콜백을 엔진 값(`Gate` 상태·`Workspace`)으로 답하는 호스트다.
 //! 통과를 정하는 코드(`gate_check`·`gate_declared`·`gate_page`·`gate_auto`)는 고치지 않는다.
 //!
-//! 이 조각이 답하는 op: `outsideSync`·`recheckOutsideChanges`·`recheckEvaluationAssets`·`evaluationAssets`·`changedCount`·`markVersion`·`setState`·`emit`·`throwIfAborted`·
-//! `retrySleep`·`declaredBegin`(엄격한 빈 계획). `reviewDeclared`·`requirementRecords`는 효과 trait로 위임하고 기본 구현은 오류다(c-1b가 호스트로 옮긴다).
-//! **그 밖의 모든 op(c-1b·c-1c·c-2·c-3의 것, 모르는 이름 포함)는 통과가 아니라 `{fatal:true}`(모름)로 닫는다.**
+//! 답하는 op: `outsideSync`·`recheckOutsideChanges`·`recheckEvaluationAssets`·`evaluationAssets`·`changedCount`·`markVersion`·`setState`·`emit`·`throwIfAborted`·
+//! `retrySleep`·`declaredBegin`(엄격한 빈 계획)(c-1a)과 판정 읽기 다섯 `reviewDeclared`·`requirementRecords`·`reviewChecks`·`missingStages`·`filesToVerify`(c-1b, `reads.rs`).
+//! **그 밖의 모든 op(c-1c·c-2·c-3의 것, 모르는 이름 포함)는 통과가 아니라 `{fatal:true}`(모름)로 닫는다.** 바뀐 파일이 있는 턴은 `strayProcesses`에서 닫힌다.
 //!
 //! 닫는 규칙: 첫 오류만 기억하고 그 오류로 `check()`가 `Err`다. 패닉은 잡아 `Err`로 만든다. `check()` 입구는 `last_outcome`을 먼저 비우고 `Ok`일 때만 채운다.
 //! 세 신호(세션 중지·실행 취소·턴 끝 시간 상한) 가운데 하나라도 서면 `throwIfAborted`가 던지고 `retrySleep`이 끊긴다.
@@ -20,11 +20,17 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+mod reads;
+#[cfg(all(test, unix))]
+#[allow(non_snake_case)]
+mod reads_tests;
+
 use bstudio_guard::checkpoint_git::encode_reserved;
 use bstudio_guard::js::well_formed_from_encoded;
 use bstudio_guard::js_json::{self, JsValue};
 use bstudio_guard::requirement_integrity::MANUAL_VERIFICATION_CHECK;
 use bstudio_guard::spec_load::SPEC_FILE;
+use bstudio_guard::test_weakening::Change;
 
 use crate::checkpoint_remote::Hook;
 use crate::container_verify::Cancel;
@@ -76,6 +82,8 @@ pub struct GateHostOptions {
     /// 플랫폼 실패 뒤 다시 하기 전에 기다리는 시간(ms). TS `platformRetryDelayMs ?? 1500`
     pub retry_delay_ms: f64,
     pub signals: GateSignals,
+    /// 프로세스의 작업 폴더. `reviewChecks`의 덮이지 않은 변경 판정과 `filesToVerify`의 서비스 몫(compose 경로 상대화)이 **같은 값**을 쓴다. TS `process.cwd()`
+    pub cwd: String,
     /// 시험이 콜백 요청·응답 글을 순서대로 받아 가는 자리(차등 시험). 쓰지 않으면 `None`
     #[doc(hidden)]
     pub trace: Option<Arc<Mutex<Vec<(String, String)>>>>,
@@ -83,30 +91,24 @@ pub struct GateHostOptions {
 
 impl Default for GateHostOptions {
     fn default() -> Self {
-        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), trace: None }
+        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), trace: None }
     }
 }
 
 pub type EffectFuture<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
-
-pub struct DeclaredReview {
-    pub checks: Vec<JsValue>,
-    pub unadopted_change: Option<String>,
-}
 
 /// 엔진이 꽂는 바깥 효과
 pub trait GateEffects: Send + Sync {
     /// 이벤트를 낸다(풀어 쓴 글). `Err`는 첫 오류가 되어 `check()`를 닫는다
     fn emit(&self, event: &JsValue) -> Result<(), String>;
 
-    /// c-1b가 호스트로 옮긴다. 기본은 오류(모름)다
-    fn review_declared(&self) -> EffectFuture<DeclaredReview> {
-        Box::pin(async { Err("reviewDeclared는 아직 이 엔진에 없습니다(c-1b)".to_owned()) })
-    }
+    /// 비밀 값을 가린다(TS `sandbox.redact`). 선언 변경 요약·실패 사유 글이 모델에게 가기 전에 지난다. 기본 구현을 두지 않는다(가리지 않는 구현은 쓰는 쪽이 일부러 고른다)
+    fn redact(&self, text: &str) -> String;
 
-    /// c-1b가 호스트로 옮긴다. 기본은 오류(모름)다
-    fn requirement_records(&self) -> EffectFuture<Vec<JsValue>> {
-        Box::pin(async { Err("requirementRecords는 아직 이 엔진에 없습니다(c-1b)".to_owned()) })
+    /// 마지막 체크포인트와 지금 작업 복사본의 차이에서 읽은 시험 변경(`checkpoint_changes::pending_test_changes`). 체크포인트가 커밋할 대상과 같은 저장소·규칙으로 읽어야 한다.
+    /// 읽지 못하면 `Err`이고 호스트는 빈 목록이 아니라 "끝까지 읽지 못함"으로 닫는다. 기본 구현은 읽는 곳이 없다는 `Err`다(TS는 읽는 곳이 없으면 검사를 건너뛴다. 여기서는 건너뛰지 않는다)
+    fn test_changes(&self) -> EffectFuture<Vec<Change>> {
+        Box::pin(async { Err("시험 변경을 읽는 곳이 없습니다".to_owned()) })
     }
 }
 
@@ -415,16 +417,12 @@ impl Core {
                 // 프로젝트 값은 부를 때의 상태에서 읽는다(`reviewDeclared`가 갈아 끼운 값을 따른다)
                 self.gate.with_state(|state| empty_plan(&state.project))
             }
-            "reviewDeclared" => {
-                let review = self.effects.review_declared().await.map_err(GateRunError::Hook)?;
-                let change = review.unadopted_change.map_or(JsValue::Null, JsValue::Str);
-                Ok(ok(vec![("checks", JsValue::Arr(review.checks)), ("unadoptedChange", change)]))
-            }
-            "requirementRecords" => {
-                let checks = self.effects.requirement_records().await.map_err(GateRunError::Hook)?;
-                Ok(ok(vec![("checks", JsValue::Arr(checks))]))
-            }
-            // 나머지는 모두 모름이다: 통과로 열지 않는다(c-1b·c-1c·c-2·c-3의 op와 모르는 이름)
+            "reviewDeclared" => self.review_declared().await,
+            "requirementRecords" => self.requirement_records().await,
+            "reviewChecks" => self.review_checks().await,
+            "missingStages" => self.missing_stages(request),
+            "filesToVerify" => self.files_to_verify(),
+            // 나머지는 모두 모름이다: 통과로 열지 않는다(c-1c·c-2·c-3의 op와 모르는 이름)
             other => {
                 let _ = run;
                 Err(hook_error(format!("이 엔진이 아직 구현하지 않은 게이트 콜백입니다: {other}")))
@@ -562,10 +560,8 @@ mod tests {
     #[derive(Default)]
     struct Fake {
         events: Mutex<Vec<JsValue>>,
-        records: Mutex<Vec<JsValue>>,
         panic_emit: AtomicBool,
-        panic_records: AtomicBool,
-        implement_review: AtomicBool,
+        panic_test_changes: AtomicBool,
     }
 
     impl GateEffects for Fake {
@@ -576,23 +572,14 @@ mod tests {
             lock(&self.events).push(event.clone());
             Ok(())
         }
-        fn review_declared(&self) -> EffectFuture<DeclaredReview> {
-            if self.implement_review.load(Ordering::SeqCst) {
-                Box::pin(async { Ok(DeclaredReview { checks: vec![], unadopted_change: None }) })
-            } else {
-                Box::pin(async { Err("c-1b".to_owned()) })
-            }
+        fn redact(&self, text: &str) -> String {
+            text.to_owned()
         }
-        fn requirement_records(&self) -> EffectFuture<Vec<JsValue>> {
-            if self.panic_records.load(Ordering::SeqCst) {
-                panic!("records 패닉");
+        fn test_changes(&self) -> EffectFuture<Vec<Change>> {
+            if self.panic_test_changes.load(Ordering::SeqCst) {
+                panic!("test_changes 패닉");
             }
-            let records = lock(&self.records).clone();
-            if self.implement_review.load(Ordering::SeqCst) {
-                Box::pin(async move { Ok(records) })
-            } else {
-                Box::pin(async { Err("c-1b".to_owned()) })
-            }
+            Box::pin(async { Ok(Vec::new()) })
         }
     }
 
@@ -615,9 +602,8 @@ mod tests {
         let workspace = Arc::new(Workspace::new(&root));
         let gate = Arc::new(Gate::create(GateOptions { project, workspace, allow_breaking: false, max_verify_attempts: max, allow_check_changes: false, light, recheck }).await.unwrap());
         let fake = Arc::new(Fake::default());
-        fake.implement_review.store(true, Ordering::SeqCst);
         let signals = GateSignals::default();
-        let host = GateHost::new(gate.clone(), fake.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: None });
+        let host = GateHost::new(gate.clone(), fake.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), ..GateHostOptions::default() });
         World { _tmp: tmp, gate, fake, host, signals }
     }
 
@@ -634,8 +620,11 @@ mod tests {
         matches!(value.prop("fatal"), Some(JsValue::Bool(true)))
     }
 
-    fn failing(name: &str) -> JsValue {
-        parse(&format!(r#"{{"stage":"review","name":"{name}","ok":false,"attempts":1,"detail":"실패"}}"#))
+    /// 요구사항 문서에 사람 확인 기록을 새로 적는다(실행이 위조한 것). `requirementRecords`가 실패 검사를 낸다
+    fn forge(w: &World) {
+        let file = w.gate.workspace().root().join("docs/requirements.md");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "## R1. 제목\n- 종류: api · 우선순위: must\n- 인수 조건:\n  - 하면 한다\n- 확인: 범수 · 2026-10-01 · 체크포인트 abc1234 · 메모 눈으로 봄\n").unwrap();
     }
 
     fn track(w: &World, file: &str) {
@@ -655,7 +644,7 @@ mod tests {
     #[tokio::test]
     async fn 기록이_실패하면_재시도이고_상태와_이벤트가_남는다() {
         let w = world().await;
-        lock(&w.fake.records).push(failing("manual-verification"));
+        forge(&w);
         let outcome = w.host.check().await.unwrap();
         assert!(matches!(outcome, GateOutcome::Retry { .. }), "{outcome:?}");
         assert_eq!(w.gate.last_outcome(), Some(Outcome::Retry));
@@ -668,7 +657,7 @@ mod tests {
     async fn 시도_횟수는_부를_때의_상태에서_읽고_상한이면_exhausted다() {
         let w = world().await;
         w.gate.with_state(|state| state.attempts = 2);
-        lock(&w.fake.records).push(failing("x"));
+        forge(&w);
         match w.host.check().await.unwrap() {
             GateOutcome::Exhausted { summary } => assert!(summary.contains("3번"), "{summary}"),
             other => panic!("{other:?}"),
@@ -679,15 +668,17 @@ mod tests {
     // ── 구현하지 않은 op는 통과가 아니라 fatal ───────────────────────────
 
     #[tokio::test]
-    async fn 바뀐_파일이_있으면_구현하지_않은_filesToVerify에서_Err로_닫힌다() {
+    async fn 바뀐_파일이_있으면_구현하지_않은_strayProcesses에서_Err로_닫힌다() {
         let w = world().await;
         track(&w, "a.txt");
         let result = w.host.check().await;
         match result {
-            Err(GateRunError::Hook(message)) => assert!(message.contains("filesToVerify"), "{message}"),
+            Err(GateRunError::Hook(message)) => assert!(message.contains("strayProcesses"), "{message}"),
             other => panic!("{other:?}"),
         }
         assert_eq!(w.gate.last_outcome(), None);
+        // 앞의 판정 읽기 콜백은 답했고, 확인 시작 전에 `verified`를 올리지 않았다
+        assert!(!w.gate.verified());
     }
 
     #[tokio::test]
@@ -704,7 +695,7 @@ mod tests {
     async fn 구현하지_않은_op와_모르는_op는_모두_fatal이다() {
         let w = world().await;
         for op in [
-            "filesToVerify", "strayProcesses", "verifyBegin", "reviewChecks", "missingStages", "findSecrets", "sync", "restart", "loadProject", "servicesForFiles", "syncSystemPackages", "stats", "logs", "egressDenials",
+            "strayProcesses", "verifyBegin", "findSecrets", "sync", "restart", "loadProject", "servicesForFiles", "syncSystemPackages", "stats", "logs", "egressDenials",
             "sleep", "composeInfo", "ensureInfra", "contract", "declaredExec", "declaredBaseline", "declaredBrowserRun", "declaredRunLoad", "autoLatest", "nope", "",
         ] {
             let run = w.host.hook_run();
@@ -722,10 +713,10 @@ mod tests {
     async fn 첫_오류만_기억한다() {
         let w = world().await;
         let run = w.host.hook_run();
-        ask(&run, r#"{"op":"filesToVerify"}"#).await;
+        ask(&run, r#"{"op":"strayProcesses"}"#).await;
         ask(&run, r#"{"op":"verifyBegin"}"#).await;
         match run.first_error() {
-            Some(GateRunError::Hook(message)) => assert!(message.contains("filesToVerify")),
+            Some(GateRunError::Hook(message)) => assert!(message.contains("strayProcesses")),
             other => panic!("{other:?}"),
         }
     }
@@ -944,7 +935,7 @@ mod tests {
     #[tokio::test]
     async fn 효과가_패닉해도_통과가_아니라_Err다() {
         let w = world().await;
-        lock(&w.fake.records).push(failing("x"));
+        forge(&w);
         w.fake.panic_emit.store(true, Ordering::SeqCst);
         match w.host.check().await {
             Err(GateRunError::Hook(message)) => assert!(message.contains("콜백이 패닉했습니다") && message.contains("emit 패닉"), "{message}"),
@@ -952,12 +943,11 @@ mod tests {
         }
         assert_eq!(w.gate.last_outcome(), None);
         let w = world().await;
-        w.fake.panic_records.store(true, Ordering::SeqCst);
-        match w.host.check().await {
-            Err(GateRunError::Hook(message)) => assert!(message.contains("콜백이 패닉했습니다") && message.contains("records 패닉"), "{message}"),
-            other => panic!("{other:?}"),
-        }
-        assert_eq!(w.gate.last_outcome(), None);
+        w.fake.panic_test_changes.store(true, Ordering::SeqCst);
+        track(&w, "a.txt");
+        let run = w.host.hook_run();
+        assert!(is_fatal(&ask(&run, r#"{"op":"reviewChecks"}"#).await));
+        assert!(matches!(run.first_error(), Some(GateRunError::Hook(m)) if m.contains("콜백이 패닉했습니다") && m.contains("test_changes 패닉")));
     }
 
     #[tokio::test]
@@ -980,12 +970,11 @@ mod tests {
         let w = world().await;
         assert_eq!(w.host.check().await, Ok(GateOutcome::Pass));
         assert_eq!(w.gate.last_outcome(), Some(Outcome::Pass));
-        w.fake.implement_review.store(false, Ordering::SeqCst);
+        // 바뀐 파일이 생기면 구현하지 않은 콜백에서 닫힌다
+        track(&w, "a.txt");
         assert!(w.host.check().await.is_err());
         assert_eq!(w.gate.last_outcome(), None, "앞 검증의 통과가 남았다");
         // 버려진 Future도 앞 결과를 남기지 않는다
-        w.fake.implement_review.store(true, Ordering::SeqCst);
-        assert_eq!(w.host.check().await, Ok(GateOutcome::Pass));
         w.gate.with_state(|state| state.last_outcome = Some(Outcome::Pass));
         let dropped = w.host.check();
         drop(dropped);

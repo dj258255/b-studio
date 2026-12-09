@@ -17139,3 +17139,37 @@ Claude Code 훅 문서의 Stop 절은 "Runs when the main Claude Code agent has 
 - 진짜 docker·모델로 돌리지 않았다. `bstudio-server`는 건드리지 않아 그 크레이트의 시험은 돌리지 않았다. 실험 경로는 확인하지 않았다.
 - `check()` 입구 둘레의 두 번째 패닉 그물은 훅 안의 그물과 겹쳐 단독으로는 변이로 잡히지 않는다(`gate_check::run` 자체를 패닉시킬 입력이 없다).
 - Rust 호스트가 `check()` 동안 `with_state`로 쓰는 필드는 TS 처리기의 느슨한 읽기와 달리 엄격해서, c-1b·c-1c에서 새 필드를 보내면 호스트가 먼저 거절한다.
+
+
+## ADR-311 Rust 엔진이 턴 끝 게이트의 판정 읽기 다섯 콜백(reviewDeclared·requirementRecords·reviewChecks·missingStages·filesToVerify)을 호스트가 엔진 값으로 답하되 읽지 못한 것과 확인하지 못한 요구사항 id는 통과가 아니라 닫고 바뀐 파일이 있는 턴은 서비스 확인 콜백에서 모름으로 닫는다
+
+상태: 채택([H6c-1 조사](https://github.com/dj258255/b-studio/issues/1300)의 둘째 조각 H6c-1b, 이슈 #1725, 추적 #1722). **어디에도 잇지 않았다**(시험이 부른다. 라우트·Node 쪽은 그대로다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-310(호스트 뼈대), ADR-286(게이트 상태), ADR-289(체크포인트 변경 셋), ADR-310의 남긴 것(c-1b), 트러블슈팅 597~600, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
+
+### 맥락
+c-1a는 `reviewDeclared`·`requirementRecords`를 효과 trait에 맡겼고 `reviewChecks`·`missingStages`·`filesToVerify`는 fatal로 닫았다. 이 조각은 다섯을 호스트(`gate_host/reads.rs`)가 같은 입력에 TS와 같은 응답으로 답하게 한다. 통과를 정하는 순서 기계(`gate_check`)는 한 줄도 고치지 않는다.
+
+### 결정
+1. **다섯 콜백은 호스트가 답한다.** `reviewDeclared`·`requirementRecords` 위임과 `DeclaredReview`를 지웠다. 효과 trait는 `emit`·`redact`(필수)·`test_changes`(기본은 오류)만 남는다. 시험 변경을 읽으려면 저장소가 필요해 엔진이 효과로 준다.
+2. **읽는 곳은 부를 때의 `state.project`다**(생성 때의 값이 아니다). `reviewDeclared`가 허용하면 확인 선언만 갈아 끼우고 `unadopted_change`를 먼저 비운다. `missingStages`·`reviewChecks`·`filesToVerify`는 갈아 끼운 값을 읽는다.
+3. **바뀐 파일은 한 곳(`Workspace` 표)에서 읽고 `cwd`는 호스트 옵션 하나다.** `filesToVerify`의 서비스 대응과 `reviewChecks`의 입력이 같은 값을 쓴다. 경계는 들어올 때 `well_formed_from_encoded`, 나갈 때 `encode_response`로 같은 규칙이다.
+4. **읽지 못한 것은 닫는다.** 시험 변경을 읽지 못하면 검사를 건너뛰지 않고 `incomplete` 실패 검사를 낸다(TS는 읽는 곳이 없으면 건너뛴다). 확인 선언을 읽지 못하면 옛 선언으로 통과시키지 않고 실패 검사로 알린다. 모르는 모양·패닉은 fatal이다.
+5. **요구사항 id는 엄격하게 확인한다.** Rust에는 zod가 없어 `RequirementSchema`·JSON 블록 모양을 따로 엄격하게 옮겼다(`valid_requirement`). 스키마를 통과했다고 확인하지 못한 초안·블록은 TS처럼 JSON 블록이나 빈 목록으로 되돌아가지 않고 fatal로 닫는다.
+6. **바뀐 파일이 있는 턴은 `strayProcesses`(c-1c)에서 닫힌다.** `markVersion` 바로 뒤에 불리는 첫 서비스 확인 콜백이다. 시험이 이 자리에서 `Err`이고 통과가 아님을 고정한다.
+
+### Node와 다른 점
+1. 요구사항 스키마를 통과하지 못한 초안·JSON 블록은 Node가 되돌아가지만 이 엔진은 fatal이다(닫는 쪽으로만 다르다).
+2. 시험 변경을 읽는 곳이 없거나 읽지 못하면 Node는 그 검사를 건너뛰고 이 엔진은 닫는다.
+3. 바뀐 파일은 `Workspace` 표에서 읽고 체크포인트 커밋은 git에서 읽는다. 둘을 맞추는 일은 턴 끝 동기화(H6d·H6e)의 몫이다.
+
+### c-1c로 넘긴 것
+`verifyBegin`·`strayProcesses`·`findSecrets`·서비스 확인 처리기·끝-끝. 호스트를 연결하는 쪽은 `GateHostOptions.cwd`와 체크포인트 쪽 `process_cwd`에 **같은 값**을 주고, `redact`에 엔진의 가림 함수를 줘야 한다(비어 있는 가림은 c-1 가정이다).
+
+### 검증
+- 단위 시험 `gate_host::reads_tests` 25개와 호스트 시험, 합쳐 `gate_` 142개 통과.
+- 차등 시험은 진짜 TS `VerificationGate.check()`의 콜백 대본 72사례(e2e 17·probe 55)이다. Rust는 TS 응답을 돌려주지 않고 모든 op를 자기 값으로 답해 요청 열·응답·결과·이벤트가 같아야 한다. 바뀐 파일이 있는 e2e 7사례는 `strayProcesses`에서 TS와 Rust 둘 다 끊는다.
+- 변이 25개를 파일 복사본으로 되돌리며 확인했다(트러블슈팅 597~600).
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker·모델로 돌리지 않았다. 실험 경로는 확인하지 않았다. `declarationBaseline` 카드 맥락은 열지 않았다.
+- 시험 변경 읽기(`test_changes`)는 효과로 받는다. 진짜 저장소에서 읽는 구현은 연결 조각(H6d·H6e)에서 둔다.
