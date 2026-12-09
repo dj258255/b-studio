@@ -1,5 +1,5 @@
 /**
- * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315, H6c-3a 화면 확인 ADR-317) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
+ * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315, H6c-3a 화면 확인 ADR-317, H6c-3b 자동 화면 확인 ADR-318) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
  *
  * 순서 기계(`gate_check.rs`)는 TS 쪽과 Rust 쪽이 같은 코드이므로 달라질 수 있는 곳은 콜백(op → 응답)뿐이다. 그래서 `native.gateCheckRun`을 감싸 콜백 대본을 뽑는다.
  *  - `e2e`: 진짜 `gateCheckRun`을 부르되 훅을 감싸 `{op, 요청, 응답}`을 모두 적는다. 바뀐 파일이 있는 경로도 끝까지 돈다(서비스 확인 콜백, H6c-1c).
@@ -8,7 +8,7 @@
  *  - `probe`: 감싼 함수가 `gateCheckRun`을 부르지 않고 받은 훅에 요청을 직접 넣어 응답을 적는다. 순서 기계가 한 경로에서 부르지 않는 모양(`setState`의 여러 필드, `retrySleep`,
  *    `declaredBegin`의 선언 모양 등)을 TS와 견주려는 것이다. 끝에 게이트의 공개 필드와 이벤트도 적는다.
  * `before`는 게이트를 만들기 전에, `after`는 만든 뒤(실행 중)에 프로젝트 폴더에 쓰는 파일이다(`null`은 지운다). 요구사항 문서의 "실행 전 모습"은 만들 때 고정된다.
- * `rustFatal`이 참인 probe는 **Node와 일부러 다르다**: TS는 답하지만 이 엔진은 `{fatal:true}`(모름)로 닫는다(부하·자동 선언이 있는 프로젝트(c-3b·c-3c 전), 발급·승인하지 않은 주소(H6c-2c·H6c-3a)).
+ * `rustFatal`이 참인 probe는 **Node와 일부러 다르다**: TS는 답하지만 이 엔진은 `{fatal:true}`(모름)로 닫는다(부하 선언이 있는 프로젝트(c-3c 전), 발급·승인하지 않은 주소(H6c-2c·H6c-3a), 자동 화면 확인을 선언하지 않았거나 `declaredBegin` 앞에 부른 자동 콜백·선언하지 않은 서비스 경로(H6c-3b)).
  *
  * 기계에 달린 값을 벡터에 넣지 않는다: 임시 경로·시각·inode가 없고, 대소문자만 다른 이름과 NFC/NFD가 섞인 이름은 쓰지 않는다.
  *
@@ -16,7 +16,7 @@
  * 임시 폴더만 쓴다. docker·git·모델·네트워크를 쓰지 않는다.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -114,6 +114,10 @@ interface Scenario {
   managed?: unknown[];
   /** 게이트를 만들기 전에 쓰는 파일 */
   before?: Record<string, string>;
+  /** `before` 다음에 만드는 심볼릭 링크(경로 → 상대 경로의 대상). 대상은 기계에 달린 값이 아니다 */
+  links?: Record<string, string>;
+  /** `before` 다음에 만드는 큰 파일(경로 → 바이트 수, 내용은 `a`). 벡터에 내용을 싣지 않으려는 것이다 */
+  bigFiles?: Record<string, number>;
   /** 게이트를 만든 뒤에 쓰는 파일(null이면 지운다) */
   after?: Record<string, string | null>;
   /** `allowCheckChanges` */
@@ -178,6 +182,18 @@ const PAGE = { service: 'web', path: '/', mode: 'http', expectStatus: 200 };
 const PAGE_B = { ...PAGE, mode: 'browser' };
 const ROOT_URL = 'GET http://127.0.0.1:1/';
 const STEP_OK: StepSpec = { label: 'open /', ok: true, shot: 'png0' };
+/** 자동 화면 확인 사례(H6c-3b)의 바탕: web 서비스 하나(자동으로 여는 화면은 http 방식이라 브라우저를 쓰지 않는다) */
+const AUTO_BASE = { managed: [['web', { path: 'web', template: 'nextjs' }]] };
+const AUTO_WEB_API = { managed: [['api', { path: 'api', template: 'fastapi' }], ['web', { path: 'web', template: 'nextjs' }]] };
+const AUTO_CFG = { service: 'web', mode: 'http', expectStatus: 200 };
+const AUTO_SRC = 'export default function Page() { return null; }\n';
+const AUTO_LIST_PAGE = "import { List } from '../../components/List';\nexport default function P() { return List; }\n";
+/** studio.yaml(web 서비스 하나). `auto`는 `autoPageChecks`의 YAML 값이다 */
+const yamlAuto = (auto: string | null): string => `version: 1\nname: demo\n${auto === null ? '' : `workflow:\n  autoPageChecks: ${auto}\n`}services:\n  web:\n    source: managed\n    template: nextjs\n    path: web\n    port: 3000\n    preview: browser\n    ready: { path: /, timeoutSeconds: 20 }\n`;
+const COMPOSE_WEB = 'services:\n  web:\n    image: busybox:1.37\n    command: ["sleep", "3600"]\n';
+const AUTO_YAML_FILES = (auto: string | null): Record<string, string> => ({ 'studio.yaml': yamlAuto(auto), 'compose.yaml': COMPOSE_WEB });
+const AUTO_PAGE_DYN = 'web/app/orders/[id]/page.tsx';
+const AUTO_BEGIN = { op: 'declaredBegin' };
 /** 변경 전 기준 사례(H6c-2b)의 바탕: 바뀐 파일 셋(고친 파일·새로 만든 파일·실행 파일)의 기준 재료와, 실패하는 시험 */
 const OK_BASELINE: BaselineSpec = { snapshot: { kind: 'ok', files: [{ path: 'api/a.py', content: 'print(0)\n', executable: false }, { path: 'api/new.py', content: null, executable: false }, { path: 'api/run.sh', content: '#!/bin/sh\n', executable: true }] } };
 const FAILING_UNIT: SandboxScript = { exec: { 'api npm test': { exitCode: 1, stderr: 'expected 1 got 2' } } };
@@ -467,7 +483,7 @@ const scenarios: Scenario[] = [
   { name: 'probe-declared-begin-tests-and-pages', kind: 'probe', workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-tests-and-concurrency', kind: 'probe', workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-tests-and-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
-  { name: 'probe-declared-begin-tests-and-auto-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-tests-and-auto', kind: 'probe', workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
   // 선언하지 않은 시험·서비스를 돌리라는 요청: TS는 그대로 돌리지만 이 엔진은 선언에서 읽은 것만 돌린다
   { name: 'probe-declared-exec-undeclared-command-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredExec', service: 'api', command: ['rm', '-rf', '/'] }] },
   { name: 'probe-declared-exec-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredExec', service: 'web', command: ['npm', 'test'] }] },
@@ -477,7 +493,7 @@ const scenarios: Scenario[] = [
   { name: 'probe-declared-begin-pages', kind: 'probe', workflow: { pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-concurrency', kind: 'probe', workflow: { concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
-  { name: 'probe-declared-begin-auto-rust-fatal', kind: 'probe', rustFatal: true, workflow: { autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-auto', kind: 'probe', workflow: { autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
 
   // ── 변경 전 기준 라벨(H6c-2b, ADR-315): 선언한 시험이 실패했을 때 `declaredBaseline`을 묻는다 ──
   { name: 'e2e-baseline-before', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
@@ -607,10 +623,47 @@ const scenarios: Scenario[] = [
   { name: 'probe-declared-browser-run-unavailable', kind: 'probe', managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, sandbox: { browser: { 'http://127.0.0.1:1/': { unavailable: '헤드리스 브라우저를 실행할 수 없습니다: 없음' } } }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/' }, { op: 'declaredBrowserRun', auto: false, index: 0, name: 'p', href: 'http://127.0.0.1:1/' }] },
   { name: 'probe-declared-browser-run-unapproved-href-rust-fatal', kind: 'probe', rustFatalFrom: 1, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredBrowserRun', auto: false, index: 0, name: 'p', href: 'http://127.0.0.1:1/' }] },
   { name: 'probe-declared-browser-run-other-origin-rust-fatal', kind: 'probe', rustFatalFrom: 2, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredBrowserRun', auto: false, index: 0, name: 'p', href: 'http://evil.example/' }] },
-  { name: 'probe-declared-browser-run-auto-rust-fatal', kind: 'probe', rustFatalFrom: 3, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/' }, { op: 'declaredBrowserRun', auto: true, index: 0, name: 'p', href: 'http://127.0.0.1:1/' }] },
+  { name: 'probe-declared-browser-run-auto-before-ready-rust-fatal', kind: 'probe', rustFatalFrom: 3, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/' }, { op: 'declaredBrowserRun', auto: true, index: 0, name: 'p', href: 'http://127.0.0.1:1/' }] },
   { name: 'probe-declared-browser-run-index-out-of-range-rust-fatal', kind: 'probe', rustFatalFrom: 3, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/' }, { op: 'declaredBrowserRun', auto: false, index: 5, name: 'p', href: 'http://127.0.0.1:1/' }] },
   { name: 'probe-declared-warn-and-page-data', kind: 'probe', workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredWarn', name: 'a', message: '[참고] 첫째' }, { op: 'declaredWarn', name: 'a', message: '[참고] 둘째 ' }, { op: 'declaredWarn', name: 'b', message: '[참고] 다른 이름' }, { op: 'declaredPageData', names: ['a', 'b', 'c'] }] },
   { name: 'probe-declared-begin-clears-maps', kind: 'probe', workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredWarn', name: 'a', message: '앞' }, { op: 'declaredBegin' }, { op: 'declaredPageData', names: ['a'] }] },
+
+  // ── 자동 화면 확인(H6c-3b, ADR-318) ──
+  { name: 'e2e-auto-changed-page', kind: 'e2e', ...AUTO_BASE, before: { 'web/app/orders/page.tsx': AUTO_SRC }, tracked: ['web/app/orders/page.tsx'], workflow: { autoPageChecks: AUTO_CFG } },
+  { name: 'e2e-auto-followed-import', kind: 'e2e', ...AUTO_BASE, before: { 'web/app/orders/page.tsx': AUTO_LIST_PAGE, 'web/components/List.tsx': 'export const List = 1;\n' }, tracked: ['web/components/List.tsx'], workflow: { autoPageChecks: AUTO_CFG } },
+  { name: 'e2e-auto-follow-imports-off', kind: 'e2e', ...AUTO_BASE, before: { 'web/app/orders/page.tsx': AUTO_LIST_PAGE, 'web/components/List.tsx': 'export const List = 1;\n' }, tracked: ['web/components/List.tsx'], workflow: { autoPageChecks: { ...AUTO_CFG, followImports: false } } },
+  { name: 'e2e-auto-dynamic-route-fallback', kind: 'e2e', ...AUTO_BASE, before: { [AUTO_PAGE_DYN]: AUTO_SRC }, tracked: [AUTO_PAGE_DYN], workflow: { autoPageChecks: AUTO_CFG } },
+  { name: 'e2e-auto-sample-params-in-spec', kind: 'e2e', ...AUTO_BASE, before: { [AUTO_PAGE_DYN]: AUTO_SRC }, tracked: [AUTO_PAGE_DYN], workflow: { autoPageChecks: { ...AUTO_CFG, sampleParams: { id: '555' } } } },
+  { name: 'e2e-auto-sample-id-from-api', kind: 'e2e', ...AUTO_WEB_API, before: { [AUTO_PAGE_DYN]: AUTO_SRC }, tracked: [AUTO_PAGE_DYN], workflow: { autoPageChecks: { ...AUTO_CFG, sampleIdFrom: { service: 'api', path: '/orders', jsonPath: '0.id' } } }, sandbox: { http: { 'GET http://127.0.0.1:1/orders': { status: 200, text: '[{"id":"42"}]' } } } },
+  { name: 'e2e-auto-sample-id-from-api-unusable-value', kind: 'e2e', ...AUTO_WEB_API, before: { [AUTO_PAGE_DYN]: AUTO_SRC }, tracked: [AUTO_PAGE_DYN], workflow: { autoPageChecks: { ...AUTO_CFG, sampleIdFrom: { service: 'api', path: '/orders', jsonPath: '0.id' } } }, sandbox: { http: { 'GET http://127.0.0.1:1/orders': { status: 200, text: '[{"id":"../x"}]' } } } },
+  { name: 'e2e-auto-in-run-sample-params-accepted', kind: 'e2e', unordered: true, ...AUTO_BASE, allow: true, before: { ...AUTO_YAML_FILES('{ service: web, mode: http, expectStatus: 200 }'), [AUTO_PAGE_DYN]: AUTO_SRC }, after: AUTO_YAML_FILES('{ service: web, mode: http, expectStatus: 200, sampleParams: { id: "555" } }'), tracked: ['studio.yaml', AUTO_PAGE_DYN], workflow: { autoPageChecks: AUTO_CFG } },
+  { name: 'e2e-auto-in-run-sample-params-shadowed', kind: 'e2e', unordered: true, ...AUTO_BASE, allow: true, before: { ...AUTO_YAML_FILES('{ service: web, mode: http, expectStatus: 200 }'), [AUTO_PAGE_DYN]: AUTO_SRC, 'web/app/orders/new/page.tsx': AUTO_SRC }, after: AUTO_YAML_FILES('{ service: web, mode: http, expectStatus: 200, sampleParams: { id: new } }'), tracked: ['studio.yaml', AUTO_PAGE_DYN], workflow: { autoPageChecks: AUTO_CFG } },
+  { name: 'e2e-auto-in-run-sample-params-rejected-segment', kind: 'e2e', unordered: true, ...AUTO_BASE, allow: true, before: { ...AUTO_YAML_FILES('{ service: web, mode: http, expectStatus: 200 }'), [AUTO_PAGE_DYN]: AUTO_SRC }, after: AUTO_YAML_FILES('{ service: web, mode: http, expectStatus: 200, sampleParams: { id: "a.b" } }'), tracked: ['studio.yaml', AUTO_PAGE_DYN], workflow: { autoPageChecks: AUTO_CFG } },
+  { name: 'e2e-auto-declared-overlap-skipped', kind: 'e2e', ...AUTO_BASE, before: { 'web/app/orders/page.tsx': AUTO_SRC }, tracked: ['web/app/orders/page.tsx'], workflow: { pageChecks: [{ service: 'web', path: '/orders', mode: 'http', expectStatus: 200 }], autoPageChecks: AUTO_CFG } },
+  { name: 'e2e-auto-page-fails', kind: 'e2e', ...AUTO_BASE, before: { 'web/app/orders/page.tsx': AUTO_SRC }, tracked: ['web/app/orders/page.tsx'], workflow: { autoPageChecks: AUTO_CFG }, sandbox: { http: { 'GET http://127.0.0.1:1/orders': { status: 500, text: 'boom' } } } },
+  // 그래프가 일부만 만들어진 사례는 e2e로 두지 않는다: 건너뜀 check의 글에 걸린 시간(ms)이 들어가 실행마다 다르다. 응답은 probe가 견준다(`probe-auto-import-graph-unreadable-big-file`)
+  { name: 'e2e-auto-no-changed-files', kind: 'e2e', ...AUTO_BASE, before: { 'web/app/orders/page.tsx': AUTO_SRC }, workflow: { autoPageChecks: AUTO_CFG } },
+
+  { name: 'probe-auto-declared-begin-config', kind: 'probe', ...AUTO_WEB_API, workflow: { autoPageChecks: { service: 'web', mode: 'browser', expectStatus: 200, maxPages: 7, viewport: { width: 390, height: 844 }, sampleParams: { slug: 'a-b', '7': 'x', id: '555' }, sampleIdFrom: { service: 'api', path: '/o', jsonPath: '0.id' }, dynamicRouteProbe: false, followImports: false } }, requests: [AUTO_BEGIN] },
+  { name: 'probe-auto-declared-begin-minimal-config', kind: 'probe', ...AUTO_BASE, workflow: { autoPageChecks: { service: 'web' } }, requests: [AUTO_BEGIN] },
+  { name: 'probe-auto-changed-files', kind: 'probe', ...AUTO_BASE, tracked: ['web/b.ts', 'web/a.ts', 'studio.yaml'], workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoChangedFiles' }] },
+  { name: 'probe-auto-latest-unchanged', kind: 'probe', ...AUTO_BASE, tracked: ['web/a.ts'], workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoLatest' }] },
+  { name: 'probe-auto-latest-spec-missing', kind: 'probe', ...AUTO_BASE, tracked: ['studio.yaml'], workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoLatest' }] },
+  { name: 'probe-auto-latest-loaded-with-values', kind: 'probe', ...AUTO_BASE, before: AUTO_YAML_FILES('{ service: web, mode: http, sampleParams: { id: "555", slug: a-b }, sampleIdFrom: { service: web, path: /o, jsonPath: "0.id" } }'), tracked: ['studio.yaml'], workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoLatest' }] },
+  { name: 'probe-auto-latest-loaded-without-auto', kind: 'probe', ...AUTO_BASE, before: AUTO_YAML_FILES(null), tracked: ['studio.yaml'], workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoLatest' }] },
+  { name: 'probe-auto-latest-loaded-without-values', kind: 'probe', ...AUTO_BASE, before: AUTO_YAML_FILES('{ service: web, mode: http }'), tracked: ['studio.yaml'], workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoLatest' }] },
+  { name: 'probe-auto-latest-failed-broken-spec', kind: 'probe', ...AUTO_BASE, before: { 'studio.yaml': YAML_BROKEN, 'compose.yaml': COMPOSE_WEB }, tracked: ['studio.yaml'], workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoLatest' }] },
+  { name: 'probe-auto-shadows-found-and-none', kind: 'probe', ...AUTO_BASE, before: { [AUTO_PAGE_DYN]: AUTO_SRC, 'web/app/orders/new/page.tsx': AUTO_SRC, 'web/public/orders/hello': 'x' }, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoShadows', servicePath: 'web', pageFile: AUTO_PAGE_DYN, values: [['id', 'new']], check: ['id'] }, { op: 'autoShadows', servicePath: 'web', pageFile: AUTO_PAGE_DYN, values: [['id', 'hello']], check: ['id'] }, { op: 'autoShadows', servicePath: 'web', pageFile: AUTO_PAGE_DYN, values: [['id', '555']], check: ['id'] }] },
+  { name: 'probe-auto-shadows-route-group-and-pages-router', kind: 'probe', ...AUTO_BASE, before: { 'web/app/(shop)/orders/[id]/page.tsx': AUTO_SRC, 'web/app/(other)/orders/new/page.tsx': AUTO_SRC, 'web/pages/orders/old.tsx': AUTO_SRC }, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoShadows', servicePath: 'web', pageFile: 'web/app/(shop)/orders/[id]/page.tsx', values: [['id', 'new']], check: ['id'] }, { op: 'autoShadows', servicePath: 'web', pageFile: 'web/app/(shop)/orders/[id]/page.tsx', values: [['id', 'old']], check: ['id'] }] },
+  { name: 'probe-auto-shadows-link-on-the-way-is-unknown', kind: 'probe', ...AUTO_BASE, before: { [AUTO_PAGE_DYN]: AUTO_SRC, 'outside/x.txt': 'x' }, links: { 'web/pages': '../outside' }, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoShadows', servicePath: 'web', pageFile: AUTO_PAGE_DYN, values: [['id', 'new']], check: ['id'] }] },
+  { name: 'probe-auto-import-graph-basic-and-alias', kind: 'probe', ...AUTO_BASE, before: { 'web/tsconfig.json': '{"compilerOptions":{"baseUrl":".","paths":{"@/*":["src/*"]}}}', 'web/app/page.tsx': "import { x } from '@/lib/x';\nimport { y } from './y';\nexport default x + y;\n", 'web/app/y.ts': 'export const y = 1;\n', 'web/src/lib/x.ts': 'export const x = 1;\n', 'web/styles.css': 'a{}\n', 'web/README.md': 'x\n' }, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoImportGraph', servicePath: 'web' }] },
+  { name: 'probe-auto-import-graph-hidden-names-and-skipped-dirs', kind: 'probe', ...AUTO_BASE, before: { 'web/app/page.tsx': AUTO_SRC, 'web/.env.ts': "export const KEY = 'SECRET';\n", 'web/node_modules/pkg/index.ts': 'export const x = 1;\n', 'web/.next/server/page.ts': 'export const y = 1;\n', 'web/dist/out.ts': 'export const z = 1;\n', 'web/__tests__/a.ts': 'export const t = 1;\n', 'web/components/a.test.ts': 'export const t = 1;\n' }, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoImportGraph', servicePath: 'web' }] },
+  { name: 'probe-auto-import-graph-unreadable-big-file', kind: 'probe', ...AUTO_BASE, before: { 'web/app/page.tsx': AUTO_SRC }, bigFiles: { 'web/big.ts': 300 * 1024, 'web/b2.ts': 262145 }, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoImportGraph', servicePath: 'web' }] },
+  { name: 'probe-auto-import-graph-service-missing-dir', kind: 'probe', ...AUTO_BASE, before: { 'other/a.ts': 'export const a = 1;\n' }, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoImportGraph', servicePath: 'web' }] },
+  { name: 'probe-auto-ready-and-browser-run-auto', kind: 'probe', ...WEB_BASE, workflow: { autoPageChecks: AUTO_CFG }, sandbox: { browser: { 'http://127.0.0.1:1/orders': { loadMs: 12 } } }, requests: [AUTO_BEGIN, { op: 'declaredAutoReady', pages: [{ service: 'web', path: '/orders', mode: 'browser', expectStatus: 200, allowConsoleErrors: false, noHorizontalScroll: false, viewport: null }] }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/orders' }, { op: 'declaredBrowserRun', auto: true, index: 0, name: 'web /orders (자동)', href: 'http://127.0.0.1:1/orders' }, { op: 'declaredPageData', names: ['web /orders (자동)'] }] },
+  { name: 'probe-auto-ready-clears-page-data', kind: 'probe', ...WEB_BASE, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'declaredWarn', name: 'a', message: '앞' }, { op: 'declaredAutoReady', pages: [] }, { op: 'declaredPageData', names: ['a'] }] },
+  { name: 'probe-auto-ops-before-begin-rust-fatal', kind: 'probe', rustFatal: true, ...AUTO_BASE, workflow: { autoPageChecks: AUTO_CFG }, requests: [{ op: 'autoChangedFiles' }] },
+  { name: 'probe-auto-import-graph-undeclared-path-rust-fatal', kind: 'probe', rustFatalFrom: 1, ...AUTO_BASE, before: { 'other/a.ts': 'export const a = 1;\n' }, workflow: { autoPageChecks: AUTO_CFG }, requests: [AUTO_BEGIN, { op: 'autoImportGraph', servicePath: 'other' }] },
 ];
 
 function put(root: string, file: string, text: string | null): void {
@@ -796,6 +849,11 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   mkdirSync(root, { recursive: true });
   const project = { root, spec: scenario.workflow ? { workflow: scenario.workflow } : {}, managed: scenario.managed ?? [] } as unknown as LoadedProject;
   for (const [file, text] of Object.entries(scenario.before ?? {})) put(root, file, text);
+  for (const [file, bytes] of Object.entries(scenario.bigFiles ?? {})) put(root, file, 'a'.repeat(bytes));
+  for (const [file, target] of Object.entries(scenario.links ?? {})) {
+    mkdirSync(dirname(path.join(root, file)), { recursive: true });
+    symlinkSync(target, path.join(root, file));
+  }
   const workspace = new Workspace(root);
   const events: AgentEvent[] = [];
   const execLog: Json[] = [];
@@ -846,7 +904,12 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
       probes = [];
       for (const request of scenario.requests ?? []) {
         const wire = JSON.stringify(encodeStrings(request));
-        const response = JSON.parse(await hook(wire)) as unknown;
+        const response = JSON.parse(await hook(wire)) as Json;
+        // `autoImportGraph`의 `elapsedMs`는 걸린 시간이라 실행마다 다르다. 수인지만 확인하고 0으로 바꿔 적는다(Rust 시험도 같은 바꿈을 한다)
+        if (request.op === 'autoImportGraph' && response.ok === true) {
+          if (typeof response.elapsedMs !== 'number') throw new Error('elapsedMs가 수가 아닙니다');
+          response.elapsedMs = 0;
+        }
         probes.push({ wire, response });
       }
       return JSON.stringify({ ok: false, kind: 'input', message: 'probe' });
@@ -860,7 +923,12 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
         if (typeof recorded.sinceMs !== 'number') throw new Error('egressDenials의 sinceMs가 수가 아닙니다');
         recorded.sinceMs = 0;
       }
-      ops.push({ op: request.op, request: recorded, response: JSON.parse(response) });
+      const recordedResponse = JSON.parse(response) as Json;
+      if (request.op === 'autoImportGraph' && recordedResponse.ok === true) {
+        if (typeof recordedResponse.elapsedMs !== 'number') throw new Error('elapsedMs가 수가 아닙니다');
+        recordedResponse.elapsedMs = 0;
+      }
+      ops.push({ op: request.op, request: recorded, response: recordedResponse });
       return response;
     };
     return original(input, wrapped);

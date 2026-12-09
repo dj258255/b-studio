@@ -9,7 +9,7 @@
 //!   `href`를 돌려주고 요청해도 되는 주소로 올린다. 아니면 `ok:false`다(TS `serviceUrl`이 던지는 것). 불투명 출처(`file:`·`data:`)는 서로 같지 않다.
 //! - `declaredPageFetch`: **여는 쪽**. `href`는 이번 `check()`에서 `declaredResolveUrl`(sameOrigin 참)이나 `declaredServiceUrl`이 승인한 값과 **글자까지 같을 때만** 받는다(아니면 fatal).
 //!   TS는 아무 주소나 받는다: 확인한 값과 받는 값이 같은 값이게 한 것이 다르다. 리다이렉트는 따라가지 않는다(3xx를 그대로 돌려준다). 시간 초과(30초)·상한(`PAGE_BODY_CAP`) 초과·효과 오류는 `ok:false`다.
-//! - `declaredBrowserRun`: **여는 쪽**(러너가 그 주소를 열고 `allowedOrigins` 안에서만 요청하게 한다). `href`는 위와 같은 승인 주소여야 하고, `auto`는 거짓이고 `index`는 선언한 화면 안이어야 한다(아니면 fatal: 자동 화면은 c-3b).
+//! - `declaredBrowserRun`: **여는 쪽**(러너가 그 주소를 열고 `allowedOrigins` 안에서만 요청하게 한다). `href`는 위와 같은 승인 주소여야 하고, `index`는 선언한 화면(`auto:false`)이나 `declaredAutoReady`로 고른 자동 화면(`auto:true`) 안이어야 한다(아니면 fatal).
 //!   허용 출처는 **호스트가** 세션의 managed 서비스(`offServices` 제외)마다 효과 `endpoint`로 풀어 http(s)·호스트 있음·사용자 정보 없음인 것의 출처만 모은다(풀지 못한 서비스는 건너뛴다: 허용이 줄어드는 쪽이다).
 //!   러너 오류는 `ok:false`이고 못 띄운 오류만 `kind:"unavailable"`이다. 결과의 단계는 `{label, ok}`로 줄이고 스크린샷은 저장할 곳이 있을 때만 찍어 저장한다(저장 실패는 단계에 식별자가 없을 뿐 결과를 바꾸지 않는다).
 //!   러너 전체에 시간 상한(`browser_timeout_ms`)을 둔다(TS는 없다).
@@ -111,7 +111,7 @@ fn step_value(label: &str, ok: bool, detail: Option<&str>, artifact: Option<Stri
 
 impl Core {
     /// 화면 확인 콜백. `pages`는 부를 때의 선언의 `pageChecks`다
-    pub(super) async fn page_op(&self, run: &HookRun, op: &str, request: &JsValue, pages: &[JsValue]) -> Res<JsValue> {
+    pub(super) async fn page_op(&self, run: &HookRun, op: &str, request: &JsValue, pages: &[JsValue], auto_pages: &[JsValue]) -> Res<JsValue> {
         match op {
             "declaredServiceUrl" => {
                 let base = text_of(request.prop("base"), "declaredServiceUrl의 base")?;
@@ -148,7 +148,7 @@ impl Core {
                 list.push(message);
                 Ok(ok(vec![]))
             }
-            "declaredBrowserRun" => self.browser_run(run, request, pages).await,
+            "declaredBrowserRun" => self.browser_run(run, request, pages, auto_pages).await,
             other => Err(hook_error(format!("이 엔진이 아직 구현하지 않은 게이트 콜백입니다: {other}"))),
         }
     }
@@ -205,14 +205,13 @@ impl Core {
         Ok(Ok(saved))
     }
 
-    async fn browser_run(&self, run: &HookRun, request: &JsValue, pages: &[JsValue]) -> Res<JsValue> {
+    async fn browser_run(&self, run: &HookRun, request: &JsValue, pages: &[JsValue], auto_pages: &[JsValue]) -> Res<JsValue> {
         let auto = match request.prop("auto") {
             Some(JsValue::Bool(auto)) => *auto,
             _ => return Err(hook_error("declaredBrowserRun의 auto가 불리언이 아닙니다")),
         };
-        if auto {
-            return Err(hook_error("자동 화면 확인은 아직 이 엔진에서 돌리지 않습니다(c-3b)"));
-        }
+        // 자동 화면은 `declaredAutoReady`로 고른 목록의 번호로만 연다(고르지 않았으면 목록이 비어 어떤 번호도 밖이다)
+        let pages = if auto { auto_pages } else { pages };
         let index = match request.prop("index") {
             Some(JsValue::Num(n)) if n.is_finite() && *n >= 0.0 && n.fract() == 0.0 && (*n as usize) < pages.len() => *n as usize,
             _ => return Err(hook_error("declaredBrowserRun의 index가 선언한 화면 밖입니다")),

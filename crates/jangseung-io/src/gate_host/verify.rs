@@ -76,12 +76,12 @@ pub(super) fn off_services(project: &JsValue) -> Res<Option<Vec<String>>> {
     }
 }
 
-fn root_of(project: &JsValue) -> Res<String> {
+pub(super) fn root_of(project: &JsValue) -> Res<String> {
     project.prop("root").and_then(JsValue::as_str).map(str::to_owned).ok_or_else(|| hook_error("프로젝트 값의 root를 읽지 못했습니다"))
 }
 
 /// `SpecError.message`: 글 + (항목이 있으면) 줄마다 `  - 항목`
-fn spec_failure_text(failure: jangseung_guard::spec_load::SpecFailure) -> String {
+pub(super) fn spec_failure_text(failure: jangseung_guard::spec_load::SpecFailure) -> String {
     let mut text = failure.message;
     if !failure.issues.is_empty() {
         text = format!("{text}\n{}", failure.issues.iter().map(|issue| format!("  - {issue}")).collect::<Vec<_>>().join("\n"));

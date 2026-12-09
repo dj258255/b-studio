@@ -1,4 +1,4 @@
-//! 게이트 호스트(`jangseung_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315, H6c-3a 화면 확인 ADR-317)의 차등 시험.
+//! 게이트 호스트(`jangseung_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315, H6c-3a 화면 확인 ADR-317, H6c-3b 자동 화면 확인 ADR-318)의 차등 시험.
 //! 기대값은 진짜 TS `VerificationGate.check()`가 낸 콜백 대본이다(`vectors/gate-host-vectors.json`, 생성기 `vectors/gen-gate-host-vectors.ts`).
 //!
 //! `e2e`: 같은 프로젝트·같은 파일·같은 작업 공간으로 Rust 호스트의 `check()`를 돌리고, 순서 기계가 부른 op의 열·요청·응답과 결과·게이트 필드·이벤트가 TS와 같아야 한다.
@@ -17,7 +17,7 @@ use jangseung_guard::js_json::{self, JsValue};
 use sha2::{Digest, Sha256};
 use jangseung_guard::test_weakening::Change;
 use jangseung_io::checkpoint_changes::{BaselineFile, BaselineReason, BaselineSnapshot, MAX_BASELINE_BYTES, MAX_BASELINE_FILES};
-use jangseung_io::gate_host::{BASELINE_READY_MARK, BASELINE_SCRIPT, BrowserFailure, BrowserFuture, BrowserRunOutput, BrowserRunRequest, BrowserStep, EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
+use jangseung_io::gate_host::{AutoDirEntry, AutoFileRead, AutoNode, BASELINE_READY_MARK, BASELINE_SCRIPT, BrowserFailure, BrowserFuture, BrowserRunOutput, BrowserRunRequest, BrowserStep, EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
 use jangseung_io::readiness_io::StrayReport;
 use jangseung_io::gate_state::{Gate, GateOptions, Outcome};
 use jangseung_io::workspace_state::Workspace;
@@ -46,6 +46,8 @@ struct Replay {
     /// 변경 전 기준(H6c-2b): 사례의 재료 명세(없으면 효과를 꽂지 않은 것과 같다)와 부른 `{service, command, input}` 기록
     baseline: Option<Value>,
     baseline_calls: Mutex<Vec<Value>>,
+    /// 자동 화면 확인(H6c-3b): 프로젝트 폴더. 폴더·파일 효과는 이 임시 폴더를 읽는다(경로의 중간 조각이 링크이면 `Err`)
+    root: std::path::PathBuf,
     /// 화면 확인(H6c-3a): 브라우저 러너를 부른 기록과 스크린샷 저장을 부른 기록
     browser_calls: Mutex<Vec<Value>>,
     save_calls: Mutex<Vec<Value>>,
@@ -278,9 +280,87 @@ impl GateEffects for Replay {
         };
         Box::pin(async move { result })
     }
+    fn auto_lstat(&self, path: String) -> SandboxFuture<AutoNode> {
+        let result = resolve_in(&self.root, &path).and_then(|full| match std::fs::symlink_metadata(&full) {
+            Ok(meta) => Ok(node_of(&meta)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AutoNode::Missing),
+            Err(error) => Err(SandboxFailure::new(error.to_string())),
+        });
+        Box::pin(async move { result })
+    }
+    fn auto_read_dir(&self, path: String, limit: usize) -> SandboxFuture<Vec<AutoDirEntry>> {
+        let result = resolve_in(&self.root, &path).and_then(|full| {
+            let mut out = Vec::new();
+            for entry in std::fs::read_dir(&full).map_err(|error| SandboxFailure::new(error.to_string()))? {
+                let entry = entry.map_err(|error| SandboxFailure::new(error.to_string()))?;
+                let meta = entry.metadata().map_err(|error| SandboxFailure::new(error.to_string()))?;
+                out.push(AutoDirEntry { name: entry.file_name().to_string_lossy().into_owned(), kind: node_of(&meta) });
+                if out.len() > limit {
+                    return Err(SandboxFailure::new(format!("{path}: 항목이 {limit}개를 넘습니다")));
+                }
+            }
+            Ok(out)
+        });
+        Box::pin(async move { result })
+    }
+    fn auto_read_file(&self, path: String, max_bytes: usize) -> SandboxFuture<AutoFileRead> {
+        let result = resolve_in(&self.root, &path).and_then(|full| match std::fs::symlink_metadata(&full) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AutoFileRead::Missing),
+            Err(error) => Err(SandboxFailure::new(error.to_string())),
+            Ok(meta) if !meta.is_file() => Ok(AutoFileRead::Irregular("일반 파일이 아닙니다".to_owned())),
+            Ok(meta) if meta.len() as usize > max_bytes => Ok(AutoFileRead::Irregular(format!("너무 큽니다({}바이트)", meta.len()))),
+            Ok(_) => std::fs::read(&full).map(AutoFileRead::Bytes).map_err(|error| SandboxFailure::new(error.to_string())),
+        });
+        Box::pin(async move { result })
+    }
     fn find_secrets(&self, _content: &str) -> Result<Vec<String>, SandboxFailure> {
         Ok(self.script.get("secrets").and_then(Value::as_array).map(|list| list.iter().map(|s| s.as_str().unwrap().to_owned()).collect()).unwrap_or_default())
     }
+}
+
+fn node_of(meta: &std::fs::Metadata) -> AutoNode {
+    let kind = meta.file_type();
+    if kind.is_symlink() {
+        AutoNode::Link
+    } else if kind.is_dir() {
+        AutoNode::Dir
+    } else if kind.is_file() {
+        AutoNode::File
+    } else {
+        AutoNode::Other
+    }
+}
+
+/// 프로젝트 기준 경로를 실제 경로로. 마지막 조각을 뺀 중간 조각이 링크이면 `Err`다(효과의 약속: 링크를 따라가지 않는다)
+fn resolve_in(root: &std::path::Path, path: &str) -> Result<std::path::PathBuf, SandboxFailure> {
+    let mut current = root.to_path_buf();
+    let parts: Vec<&str> = if path == "." { Vec::new() } else { path.split('/').collect() };
+    for (index, part) in parts.iter().enumerate() {
+        current.push(part);
+        if index + 1 < parts.len() {
+            match std::fs::symlink_metadata(&current) {
+                Ok(meta) if meta.file_type().is_symlink() => return Err(SandboxFailure::new(format!("{path}: 중간 조각이 링크입니다"))),
+                Ok(_) => {}
+                Err(_) => return Err(SandboxFailure::new(format!("{path}: 앞 조각을 읽지 못했습니다"))),
+            }
+        }
+    }
+    Ok(current)
+}
+
+/// 자동 화면 확인의 `autoImportGraph` 응답의 `elapsedMs`는 걸린 시간이라 실행마다 다르다: 수인지만 보고 0으로 바꾼다(생성기도 같다)
+fn normalized_pair(request: &str, response: &str, root: &str) -> (Value, Value) {
+    let request = norm(&serde_json::from_str(request).unwrap(), root);
+    let response = zero_elapsed(&request, norm(&serde_json::from_str(response).unwrap(), root));
+    (request, response)
+}
+
+fn zero_elapsed(request: &Value, mut response: Value) -> Value {
+    if request["op"] == "autoImportGraph" && response["ok"] == true {
+        assert!(response["elapsedMs"].is_number(), "elapsedMs가 수가 아니다");
+        response["elapsedMs"] = json!(0);
+    }
+    response
 }
 
 /// TS `TestChangeEntry`(JSON) → `Change`
@@ -342,6 +422,14 @@ async fn build(case: &Value) -> Built {
     for (file, text) in files_of(case, "before") {
         put(&root, &file, text.as_deref());
     }
+    for (file, bytes) in case.get("bigFiles").and_then(Value::as_object).into_iter().flatten() {
+        put(&root, file, Some(&"a".repeat(bytes.as_u64().unwrap() as usize)));
+    }
+    for (file, target) in case.get("links").and_then(Value::as_object).into_iter().flatten() {
+        let link = root.join(file);
+        fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(target.as_str().unwrap(), link).unwrap();
+    }
     let mut spec = json!({});
     if let Some(workflow) = case.get("workflow") {
         spec = json!({ "workflow": workflow });
@@ -376,7 +464,7 @@ async fn build(case: &Value) -> Built {
         // TS는 읽는 곳이 없으면 검사를 건너뛴다. 이 엔진은 건너뛰지 않으므로 벡터에서는 "변경 없음"을 읽은 것으로 답한다
         (None, None) => Ok(Vec::new()),
     };
-    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()), baseline: case.get("baseline").cloned(), baseline_calls: Mutex::new(Vec::new()), browser_calls: Mutex::new(Vec::new()), save_calls: Mutex::new(Vec::new()) });
+    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()), baseline: case.get("baseline").cloned(), baseline_calls: Mutex::new(Vec::new()), root: root.clone(), browser_calls: Mutex::new(Vec::new()), save_calls: Mutex::new(Vec::new()) });
     let signals = GateSignals::default();
     let trace = Arc::new(Mutex::new(Vec::new()));
     let host = GateHost::new(gate.clone(), replay.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: Some(trace.clone()), test_timeout_ms: case.get("shortTimeoutMs").and_then(Value::as_f64).unwrap_or(GateHostOptions::default().test_timeout_ms), ..GateHostOptions::default() });
@@ -436,7 +524,7 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
                 other => panic!("{name}: 모름으로 닫혀야 한다 {other:?}"),
             }
             assert_eq!(built.gate.last_outcome(), None, "{name}");
-            let trace: Vec<(Value, Value)> = built.trace.lock().unwrap().iter().map(|(request, response)| (norm(&serde_json::from_str(request).unwrap(), &built.root), norm(&serde_json::from_str(response).unwrap(), &built.root))).collect();
+            let trace: Vec<(Value, Value)> = built.trace.lock().unwrap().iter().map(|(request, response)| normalized_pair(request, response, &built.root)).collect();
             let (last, before_stop) = trace.split_last().expect("op가 있다");
             assert_eq!(last.0["op"], stop, "{name}");
             assert_eq!(last.1, json!({ "fatal": true }), "{name}");
@@ -455,7 +543,7 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
             Err(error) => json!({ "threw": format!("{error:?}") }),
         };
         assert_eq!(norm(&outcome, &built.root), case["outcome"], "{name}: 결과");
-        let mut trace: Vec<(Value, Value)> = built.trace.lock().unwrap().iter().map(|(request, response)| (norm(&serde_json::from_str(request).unwrap(), &built.root), norm(&serde_json::from_str(response).unwrap(), &built.root))).collect();
+        let mut trace: Vec<(Value, Value)> = built.trace.lock().unwrap().iter().map(|(request, response)| normalized_pair(request, response, &built.root)).collect();
         let mut ts_ops: Vec<(Value, Value)> = ops.iter().map(|op| (op["request"].clone(), op["response"].clone())).collect();
         if case["unordered"] == true {
             // 서비스 여럿이 동시에 도는 호출은 순서가 실행기마다 다르다: 짝을 정렬해 견준다
@@ -498,7 +586,7 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         assert_eq!(Value::Array(save_calls), case["saveCalls"], "{name}: 스크린샷 저장 호출");
         count += 1;
     }
-    assert_eq!(count, 151, "e2e 사례 수");
+    assert_eq!(count, 164, "e2e 사례 수");
 }
 
 #[tokio::test]
@@ -522,7 +610,9 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
             // `rustFatal`은 모든 요청이, `rustFatalFrom`은 그 번호부터의 요청이 Node와 일부러 다르게 fatal이다
             let fatal_from = if case["rustFatal"] == true { Some(0) } else { case.get("rustFatalFrom").and_then(Value::as_u64).map(|from| from as usize) };
             for (index, probe) in case["probes"].as_array().unwrap().iter().enumerate() {
-                let answer: Value = norm(&serde_json::from_str(&hook(probe["wire"].as_str().unwrap().to_owned()).await.unwrap()).unwrap(), &built.root);
+                let wire = probe["wire"].as_str().unwrap();
+                let answer: Value = norm(&serde_json::from_str(&hook(wire.to_owned()).await.unwrap()).unwrap(), &built.root);
+                let answer = zero_elapsed(&serde_json::from_str(wire).unwrap(), answer);
                 if fatal_from.is_some_and(|from| index >= from) {
                     assert_eq!(answer, json!({ "fatal": true }), "{name}: Rust는 닫아야 한다");
                     assert!(probe["response"].get("ok").is_some() && probe["response"].get("fatal").is_none(), "{name}: TS는 답한다(일부러 다른 자리)");
@@ -545,7 +635,7 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
         }
         count += 1;
     }
-    assert_eq!(count, 130, "probe 사례 수");
+    assert_eq!(count, 150, "probe 사례 수");
 }
 
 #[test]

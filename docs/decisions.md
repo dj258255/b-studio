@@ -17426,3 +17426,42 @@ ADR-315까지 `pageChecks`가 선언된 프로젝트는 `declaredBegin`에서 fa
 - 진짜 브라우저·docker·네트워크·모델로 돌리지 않았다. `fetch_page`·`run_browser`·`save_artifact` 효과의 진짜 구현(Rust CDP 러너를 효과 경계에 감싸는 일)은 없고 H6d·H6e가 한다.
 - 자동 화면(c-3b)·부하(c-3c)·연결은 옮기지 않았다. 실험 경로(다른 러너·Kubernetes 제공자)는 확인하지 않았다.
 - `PAGE_BODY_CAP`(4MiB)·러너 시간 상한(5분)은 재서 정한 값이 아니라 정한 값이다.
+
+## ADR-318 Rust 엔진이 턴 끝 게이트의 자동 화면 확인(workflow.autoPageChecks) 콜백에 답하되 폴더·파일 읽기는 효과가 하고 상한·숨긴 이름·링크를 따라가지 않기는 호스트가 하며, 훑다 만 것은 통과가 아니라 건너뜀 기록이나 오류로 닫고 바뀐 파일 목록은 선언을 읽은 때의 작업 복사본과 같을 때만 쓴다
+
+상태: 채택([H6c-1 조사](https://github.com/dj258255/b-studio/issues/1300)의 H6c-3b, 이슈 #1757, 추적 #1754). **어디에도 잇지 않았다**(시험이 부른다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-310(호스트 뼈대), ADR-317(화면 확인: 주소 발급·승인과 `page_op`를 이어받는다), ADR-199(화면 확인 러너), 트러블슈팅 619~622, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
+
+### 맥락
+ADR-317까지 `autoPageChecks`가 선언된 프로젝트는 `declaredBegin`에서 fatal로 닫혔다. 자동 화면 확인의 판정(`gate_auto`·`gate_declared`·`gate_page`)은 이미 Rust이고 바깥 일만 콜백이다: 바뀐 파일 목록(`autoChangedFiles`), studio.yaml 다시 읽기(`autoLatest`), 고정 경로 겹침 확인(`autoShadows`), import 그래프(`autoImportGraph`), 고른 화면 알리기(`declaredAutoReady`). 옛 TS의 그래프 수집은 링크·개수 상한을 **말없이** 건너뛰어 "바뀐 화면 없음"으로 통과할 수 있었다. 바뀐 목록은 고르는 쪽(`autoChangedFiles`)과 검증 완료로 표시하는 쪽(`markVersion`)이 서로 다른 시점에 읽는다.
+
+### 결정
+1. **`declaredBegin`이 `autoPageChecks`를 받는다.** 선언이 객체이고 `service`가 글일 때만 `auto` 입력(`config`·`managed`·`specFile`·`maxPagesDefault`·`maxPagesCap`·`defaultFallback`·`traceDepth`)을 담는다(`sampleParams`는 `Object.entries` 순서의 `[키, 값]` 쌍). 다른 모양은 빈 계획이 아니라 fatal이다. `loadChecks`는 여전히 fatal이다(c-3c).
+2. **효과 trait에 읽기 셋만 더한다**: `auto_lstat`·`auto_read_dir`·`auto_read_file`(기본 구현은 `Err`, 호스트는 이를 fatal로 닫는다). 효과는 프로젝트 기준 상대 경로를 읽기만 하고 **링크를 어느 조각에서도 따라가지 않으며**(중간 조각이 링크면 `Err`), 폴더는 상한을 넘으면 `Err`, 파일은 읽기 전에 크기를 본다. **상한·숨긴 이름·알림은 호스트가 정한다**: 효과가 상한보다 많이 돌려줘도 쓰지 않는다.
+3. **자동 콜백은 이번 `declaredBegin`이 자동 선언을 읽었을 때만 답한다**(아니면 fatal, 효과는 부르지 않는다). 그때의 작업 복사본 버전을 기억하고, 바뀐 파일 목록을 읽는 콜백(`autoChangedFiles`·`autoLatest`)과 `markVersion`은 버전이 그대로일 때만 답한다(막는 쪽/여는 쪽: 여는 쪽 — 목록이 비면 통과). 목록은 게이트가 보는 표(`Workspace.changed_files`) 그대로다.
+4. **`autoImportGraph`는 조용히 건너뛰지 않는다**(여는 쪽). 링크·특수 파일("링크나 특수 파일 N개는 따라가지 않아 훑지 못했습니다"), 읽지 못한 폴더·파일, 폴더 항목 500개 초과로 잘린 폴더, 파일 800개·폴더 400개·시간 10초 상한, 256KiB 초과 파일은 모두 `incomplete`의 이유가 되어 판정이 건너뜀 check로 남긴다. 숨긴 이름(`.env` 계열·생성물 폴더)은 목록에서 빼고 읽지도 않으며 내용이 응답에 실리지 않는다. `SKIPPED_DIRS`의 이름은 어차피 읽지 않으므로 링크여도 알리지 않는다. 취소는 통과가 아니라 취소로 닫는다.
+5. **`servicePath`는 선언한 서비스의 경로와 글자까지 같아야 한다**(`autoImportGraph`·`autoShadows`). 아니면 fatal이다(절대 경로·프로젝트 밖·NUL 포함). 임의 폴더를 훑게 하지 않는다.
+6. **`autoShadows`는 막는 쪽**이다. 판정은 `static_shadow::step`, 읽기는 효과이고 되묻기는 2만 번까지다. 링크가 낀 길·못 읽은 폴더·종류를 모르는 경로는 "겹침 없음"이 아니라 "모름"(`unknown`)이다.
+7. **`autoLatest`**: 설정 파일이 일반 파일인지 효과로 먼저 보고(링크이면 그 너머를 읽지 않고 `irregular`), 읽는 오류는 가려서 `failed`로 알린다. 받아들인 `sampleIdFrom`의 서비스가 관리형일 때만 주소를 묻는 서비스로 올린다(시작 때의 값도 같다).
+8. **`declaredAutoReady`**는 고른 화면을 기억하고(1024개 상한, 모르는 모양은 fatal) 화면별 부산물을 비운다. `declaredBrowserRun`의 `auto:true`는 그 목록의 번호로만 연다(밖이면 fatal).
+
+### Node와 다른 점
+1. 링크·특수 파일·잘린 폴더를 말없이 건너뛰지 않고 `incomplete`에 남긴다(Node는 조용히 건너뛴다).
+2. 선언하지 않은 `servicePath`는 fatal이다(Node는 `?? ''`로 받는다).
+3. 파일은 16개씩 차례로 읽고 시간 상한은 묶음마다 본다(Node는 한꺼번에 읽는다). 정렬은 UTF-16 코드 단위 순서다(`localeCompare` 아님).
+4. `autoLatest`에는 `reloadProject` 선택이 없다(Rust 불러오기를 쓴다). 그래서 `sampleIdFrom` 안의 키 순서는 TS가 불러온 것과 다를 수 있다.
+5. 바뀐 목록·검증 완료 표시 사이에 작업 복사본이 바뀌면 fatal이다(Node는 따로 읽는다).
+
+### 연결 조각이 지킬 것
+- `auto_*` 효과의 진짜 구현은 링크를 따라가지 않는 읽기(`workspace_io`)여야 하고, 중간 조각이 링크이면 `Err`, 폴더·파일 상한을 읽기 전에 둔다. 이 구현은 H6e가 한다. 시험은 임시 폴더를 읽는 가짜를 쓴다.
+
+### 검증
+- 고치기 전: 새 단위 시험 29개 가운데 25개 실패(자동 콜백이 모두 "이 엔진이 아직 구현하지 않은 콜백"이거나 `declaredBegin`이 fatal).
+- 차등 시험은 진짜 TS `VerificationGate.check()`의 콜백 대본 314사례(e2e 164·probe 150)다. 새 사례: 바뀐 화면·import 따라가기·꺼 둠·동적 경로 대체·`sampleParams`·`sampleIdFrom`(api)·값 거절·실행 중 studio.yaml 받아들임·겹침·거절 조각·선언한 화면과 겹침·화면 실패, 각 콜백 probe(`declaredBegin` 입력 모양, 바뀐 목록, `autoLatest` 다섯 상태, `autoShadows`(링크 낀 길 포함), `autoImportGraph`(별칭·숨긴 이름·큰 파일·없는 폴더), 자동 화면 열기). `elapsedMs`는 0으로 바꿔 견준다. 선언 앞 호출·선언하지 않은 경로는 `rustFatal`이다.
+- 단위 시험 `gate_host::auto_tests` 29개와 기존 829개가 통과한다.
+- 변이 확인: 변이 14개를 파일 복사본으로 되돌리며 돌렸다. 처음에 13개가 잡혔고 1개(선언한 서비스 경로 확인 제거)는 통과해 시험을 더한 뒤 잡힌다. 14개 모두 잡힌다.
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 파일 시스템 효과(`workspace_io`로 감싼 구현)·docker·브라우저·모델로 돌리지 않았다. 효과 쪽의 링크 거부는 가짜로만 확인했다.
+- 부하(c-3c)·연결은 옮기지 않았다. 실험 경로는 확인하지 않았다.
+- 상한(폴더 항목 500개·파일 800개·폴더 400개·10초·256KiB)은 Node 값을 그대로 쓴 것이고 다시 재지 않았다.
