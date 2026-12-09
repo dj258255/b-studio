@@ -17330,3 +17330,47 @@ ADR-313까지는 `declaredBaseline`에 늘 `{label:"unknown", reason:"no-baselin
 ### 남은 한계·돌리지 않은 검증
 - 진짜 docker·git·모델·네트워크로 돌리지 않았다. 스크립트가 컨테이너에서 실제로 되돌리고 복사하는 동작은 이번 조각에서 확인하지 않았고(Node의 `test-baseline.test.ts`·`gate.test.ts`가 가짜 샌드박스로 본다), 효과를 진짜로 잇는 조각(H6d·H6e)이 해야 한다.
 - 호스트의 `baseline_snapshot`·`exec_with_input` 효과 구현은 아직 없다. 화면·자동 화면·부하(c-3)와 연결은 옮기지 않았다. 실험 경로(다른 러너·Kubernetes 제공자)는 확인하지 않았다.
+
+## ADR-316 관문이 CLI에 붙이는 도구 목록과 세션 시작 글은 같은 프로젝트의 세션끼리 바이트까지 같게 둔다: 세션 id·경로·시각·무작위 값을 싣지 않고, 보게 되는 차이는 프로젝트 설정과 게시판 도구 둘뿐이며, 세션 중 모델은 jangseung이 바꾸지 않는다
+
+상태: 채택(이슈 #1747, 추적 #1317). 코드는 바꾸지 않았다: 변동 요인을 찾아봤지만 **세션마다 달라지는 값은 없었고**, 지금 같다는 것을 시험으로 고정했다. 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(실제 CLI·모델로 캐시 적중을 재지 않았다).
+관련: ADR-176(캐시 토큰을 받아 센다), 조사 `local-notes/조사/2026-12-10 다른 CLI 사용량 값 출처.md`
+
+### 맥락
+터미널 방식에서는 CLI가 API를 부르므로 jangseung이 `cache_control`을 달 수 없다. 공식 문서는 캐시 접두사가 `tools` → `system` → `messages` 순이고 "Changes at each level invalidate that level and all subsequent levels", 도구 정의의 이름·설명·매개변수를 바꾸면 전체 캐시가 무효라고 한다(platform.claude.com/docs/en/build-with-claude/prompt-caching, 2026-12-10에 읽음). 관문이 붙이는 MCP 도구 목록은 이 접두사의 맨 앞에 들어가고, 훅의 `additionalContext`는 대화(`messages`)에 들어간다. 그래서 같은 프로젝트의 세션 둘이 다른 도구 목록을 받으면 둘의 캐시는 처음부터 겹치지 않는다.
+
+### 조사한 변동 요인
+도구 목록(`apps/studio/lib/server/sessions.ts`의 `toolSpecs` = `gatewayToolSpecs(session.project)` + `terminalBoard.specs`)과 세션 시작 글(`terminalGatewayNote`)을 만드는 코드를 모두 읽었다. 도구 서버는 목록을 요청마다 다시 만든다(`specs`가 함수).
+
+| 요인 | 결과 |
+|---|---|
+| 세션 id·작업 복사본 경로·시각·무작위 값 | 도구의 이름·설명·스키마와 시작 글 어디에도 들어가지 않는다. 포트와 토큰은 CLI의 MCP 설정(주소)에만 있고 `tools`·메시지에는 없다 |
+| 도구 순서 | `buildTools`에 적힌 고정 순서에서 `SANDBOX_TOOLS`만 걸러 낸다(`run_in_service`·`restart_service`·`service_logs`·`service_stats`·`http_request`, 외부 API가 있으면 `call_external_api`, 계약 서비스가 있으면 `get_contract`). 맵·집합 순회에 기대지 않는다 |
+| 서비스 이름 열거(`enum`) | `studio.yaml`·compose 파일의 선언 순서다(Rust 스펙 로더가 JS 객체 순서를 그대로 보낸다). 정렬하지 않는다. 같은 파일이면 같은 순서이고, 두 세션이 다른 순서를 받는 길은 파일을 고쳐 쓴 경우뿐이다. 정렬하면 이 목록을 글자로 견주는 Rust 엔진의 벡터(`crates/jangseung-server/tests/vectors`)와 갈라져 Rust를 고쳐야 하는데, 같은 파일의 세션끼리는 얻는 것이 없다 |
+| 서비스 선택(`offServices`) | 열거에 반영되지 않는다(전체 managed 목록을 쓴다). 사람이 서비스를 꺼도 목록은 그대로다 |
+| 방식(컨테이너·이 컴퓨터) | 시작 글이 두 갈래다. 갈래는 서버 프로세스의 설정(`sessionTerminalMode`)이라 한 서버의 세션끼리는 같다 |
+| 붙었다 떨어지는 게시판 | 작업 분해의 터미널 레인에만 붙는다. 붙은 세션의 목록은 붙지 않은 세션의 목록 **뒤에** `post_note`·`read_notes`(읽기 전용 전략이면 `read_notes`만)를 더한 것이다. 앞부분은 바이트까지 같다. 붙이는 때는 CLI가 목록을 읽기 전(터미널을 열기 전)이고, 레인이 끝날 때 떼는 것은 세션이 끝나는 때다 |
+| 프로젝트 설정을 세션 중에 고침 | `studio.yaml`·compose를 고쳐 프로젝트를 다시 읽으면 목록이 바뀐다. 기능상 필요하고(없는 서비스를 가리키는 도구를 두지 않는다) 사람이 한 일이라 막지 않는다 |
+
+### 결정
+1. **같은 프로젝트·같은 설정의 두 세션이 받는 도구 목록(이름·설명·입력 스키마·순서)과 세션 시작 글은 바이트까지 같다.** 이것을 시험으로 고정한다. 값이 세션마다 달라야 하면 목록 밖(도구를 부른 결과, 요청 훅의 글)으로 옮긴다.
+2. **허용하는 차이는 둘뿐이다**: 프로젝트 설정(서비스·외부 API·계약의 선언)과 게시판 도구. 게시판 도구는 목록 **끝**에만 더하고, 앞부분을 바꾸지 않는다. 캐시에 주는 영향: 게시판이 붙은 레인은 붙지 않은 세션과 `tools` 전체가 달라 캐시를 나누지 못하지만, 레인 안에서는 처음부터 끝까지 같다. 레인마다 읽기 전용 전략이 다르면(`modelWrites`) 목록이 둘로 갈린다. 기능상 필요한 차이라 두고, 같은 전략의 레인끼리는 같다.
+3. **훅의 글은 대화 뒤에 붙는 값으로만 바뀐다.** 공식 문서(code.claude.com/docs/en/hooks, 2026-12-10에 읽음): `additionalContext`는 "Claude Code wraps the string in a system reminder and inserts it into the conversation at the point where the hook fired". SessionStart는 "at the start of the conversation, before the first prompt", UserPromptSubmit은 "alongside the submitted prompt". 주입한 글은 대화 기록에 저장되고, 이어 열 때 지난 턴의 글은 훅을 다시 돌리지 않고 저장된 글을 다시 보여 준다("replays the saved text rather than re-running the hook for past turns"). 그래서
+   - **세션 시작 글**은 `messages`의 첫머리다. 세션끼리 다르면 `messages` 전체의 캐시가 갈리므로 같게 둔다(경로·id·시각 없음, 방식별 두 갈래만).
+   - **요청마다 붙는 글**(`terminalNotes`: 되돌림 알림, 읽기만 안내, 확인 선언 변경 허용)은 그 턴의 요청 곁에 붙고 지난 턴의 글은 그대로 남으므로 앞쪽 캐시를 깨지 않는다. 이 글들은 사건이 있을 때만, 한 번만 붙는다(`splice(0)`). 되돌림 알림은 요청 글(200자까지)과 파일 이름을 싣는다 — 그 턴에 새로 생긴 값이라 맞는 자리다.
+   - 이 판단은 문서의 서술에서 이끌어 낸 것이다. 실제 CLI의 요청 본문으로 접두사가 늘 같음을 확인하지는 못했다(실제 모델을 부르지 않았다).
+4. **세션 중에 jangseung이 모델을 바꾸지 않는다.** 모델은 CLI를 띄울 때 한 번 `--model`로 넘긴다(`terminalModel`, 자체 CLI는 `routingDecision`). 다음은 세션 도중 모델이 바뀔 수 있는 길이다.
+   - **사람이 터미널에서 `/model`**: CLI 안의 일이라 jangseung은 막지 않고 알 수도 없다(요청 글이 `/`로 시작하면 "열지 않음"으로 둔다). 사람의 선택이라 허용한다.
+   - **화면의 모델 선택(`PATCH /api/sessions/{id}/model`, `setSessionModel`)**: 요청을 처리하는 중에는 거절한다(`rejectBusy`). 이미 떠 있는 터미널 CLI의 모델은 바꾸지 못하고, 값은 다음에 CLI를 다시 띄울 때(터미널을 닫았다 열기·`--resume`) 넘긴다. 사람이 한 일이라 허용한다.
+   - **jangseung이 스스로 바꾸는 길은 찾지 못했다**: 라우팅(`routingDecision`)은 CLI를 띄울 때와 AI 리뷰·계획 같은 별도 호출에서만 부르고, 돌고 있는 터미널 세션의 모델을 갈아 끼우는 코드는 없다. 프롬프트 캐시는 모델마다 따로이므로(ADR 기록의 기존 서술, 2509행 근처) 이 원칙을 깨는 길을 새로 만들 때는 이 ADR을 먼저 고친다. 공식 문서의 모델 전환 줄은 이번에 읽은 발췌에 없어 확인하지 못했다.
+
+### 검증
+- 고치기 전: **실패하는 시험이 없었다**. 변동 요인이 하나도 없어 새 시험은 처음부터 통과한다(시험 4개: `packages/agent/src/gateway-tools.test.ts` 2개, `apps/studio/lib/server/sessions-terminal-gateway.test.ts` 2개). 지금 같다는 것을 고정하는 시험이다.
+- 변이 6개를 파일 복사본으로 넣고 되돌리며 돌렸고 모두 잡혔다: 서비스 설명에 작업 폴더 경로 넣기, 시작 글에 경로 넣기, 서비스 열거 뒤집기, 관문 처리기의 도구 설명에 세션 id 넣기, 게시판 도구를 앞에 두기, 시작 글에 세션 id 붙이기.
+- `git stash`는 쓰지 않았다.
+
+### 남은 한계·돌리지 않은 검증
+- 캐시 적중률 실측, 병렬 시작 순서 실측(실제 모델이 필요하다)은 이 이슈의 범위 밖이다.
+- CLI가 받은 도구 목록을 정렬하거나 다시 쓰는지(주요 불확실성)는 확인하지 못했다. jangseung이 내주는 쪽이 같아야 한다는 필요조건만 지켰다.
+- 컨테이너 방식의 실제 컨테이너 CLI, 다른 CLI(Codex·Gemini·OpenCode·Command Code)의 도구 목록 처리는 확인하지 않았다. 도구 목록은 CLI 종류와 상관없이 같은 코드가 만든다.
+- Rust 엔진의 도구 목록(`terminal_tools.rs`)은 이 변경에서 바꾸지 않았고 어디에도 이어지지 않아 확인하지 않았다(Node 쪽 목록과 글자로 견주는 기존 벡터가 있다).
