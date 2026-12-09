@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { runStop, type StopDeps } from './stop';
+import { isFrontCommand, runStop, type StopDeps } from './stop';
 
 let dir: string;
 let pidPath: string;
@@ -75,6 +75,15 @@ describe('runStop', () => {
     expect(await runStop(deps)).toBe(0);
     expect(killed).toEqual([]);
     await expect(readFile(pidPath, 'utf8')).rejects.toThrow();
+  });
+
+  it('업그레이드 전에 띄운 옛 이름의 앞단(bstudio-server)도 같은 꼴일 때만 알아본다', () => {
+    // 이름 바꾸기 4단계 전에 띄운 서버가 응답하지 않으면, 옛 이름을 모르는 stop은 그 서버를 남긴다
+    expect(isFrontCommand('/opt/homebrew/Caskroom/jangseung/0.5.0/jangseung/bin/bstudio-server --hostname 127.0.0.1 --port 3000')).toBe(true);
+    expect(isFrontCommand('/repo/target/release/jangseung-server --port 3000')).toBe(true);
+    for (const command of ['vim /repo/target/release/bstudio-server', 'python bstudio-server', '/usr/bin/not-bstudio-server --port 1', '/usr/bin/bstudio-server-old --port 1', 'b-studio-server --port 1']) {
+      expect(isFrontCommand(command), command).toBe(false);
+    }
   });
 
   it('옛 판정(next)이나 이름만 비슷한 프로세스는 스튜디오로 치지 않는다', async () => {

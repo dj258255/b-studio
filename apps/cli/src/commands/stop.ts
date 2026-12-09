@@ -27,7 +27,8 @@ interface PidInfo {
  * `vim .../jangseung-server`나 `not-jangseung-server`는 아니다. 경로에 공백이 있으면 맞지 않는 쪽(죽이지 않는 쪽)으로 틀린다
  */
 export function isFrontCommand(command: string): boolean {
-  return /^\s*(?:\S*\/)?jangseung-server(?:\s|$)/.test(command);
+  // 옛 이름(bstudio-server)은 이름 바꾸기 4단계 전에 띄운 서버다: 업그레이드 뒤에도 멈출 수 있게 같은 꼴로만 받는다
+  return /^\s*(?:\S*\/)?(?:jangseung|bstudio)-server(?:\s|$)/.test(command);
 }
 
 /**
