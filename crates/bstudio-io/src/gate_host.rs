@@ -23,6 +23,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 mod declared;
+mod service_http;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
 mod declared_tests;
@@ -30,6 +31,9 @@ mod reads;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
 mod reads_tests;
+#[cfg(all(test, unix))]
+#[allow(non_snake_case)]
+mod service_http_tests;
 mod verify;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
@@ -41,6 +45,8 @@ use bstudio_guard::js_json::{self, JsValue};
 use bstudio_guard::requirement_integrity::MANUAL_VERIFICATION_CHECK;
 use bstudio_guard::spec_load::SPEC_FILE;
 use bstudio_guard::test_weakening::Change;
+
+pub use service_http::{ServiceRequest, ServiceResponse, SERVICE_BODY_CAP};
 
 use crate::checkpoint_remote::Hook;
 use crate::container_verify::Cancel;
@@ -96,6 +102,8 @@ pub struct GateHostOptions {
     pub cwd: String,
     /// 선언한 시험 하나가 기다릴 시간(ms). TS `TEST_TIMEOUT_MS`(10분). 넘기면 시험은 통과가 아니라 실패다
     pub test_timeout_ms: f64,
+    /// 동시 요청 확인의 요청 하나가 기다릴 시간(ms). TS `REQUEST_TIMEOUT_MS`(15초). 넘기면 통과가 아니라 실패다
+    pub request_timeout_ms: f64,
     /// 시험이 콜백 요청·응답 글을 순서대로 받아 가는 자리(차등 시험). 쓰지 않으면 `None`
     #[doc(hidden)]
     pub trace: Option<Arc<Mutex<Vec<(String, String)>>>>,
@@ -103,7 +111,7 @@ pub struct GateHostOptions {
 
 impl Default for GateHostOptions {
     fn default() -> Self {
-        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), test_timeout_ms: 10.0 * 60_000.0, trace: None }
+        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), test_timeout_ms: 10.0 * 60_000.0, request_timeout_ms: 15_000.0, trace: None }
     }
 }
 
@@ -209,6 +217,20 @@ pub trait GateEffects: Send + Sync {
         Box::pin(async { Err(SandboxFailure::missing("컨테이너 안 명령 실행")) })
     }
 
+    // ── 동시 요청 확인(H6c-2c) ──
+    // 호스트는 부르기 전에 세 신호를 보고 기다리는 동안에도 세 신호와 겨룬다. 요청은 호스트가 `request_timeout_ms`로도 끊는다(Future를 버리는 것이 곧 취소다).
+
+    /// 서비스의 주소(TS `sandbox.endpoint(service).url`). 호스트는 http(s)·호스트 있음·사용자 정보 없음일 때만 쓴다. 기본 구현은 `missing`이다
+    fn endpoint(&self, _service: String) -> SandboxFuture<String> {
+        Box::pin(async { Err(SandboxFailure::missing("서비스 주소 풀기")) })
+    }
+
+    /// 서비스에 HTTP 요청을 한 번 보낸다(TS `requestService`). 리다이렉트를 따라가지 않고(3xx를 그대로 돌려준다) 본문은 **읽기 전에** 상한(`SERVICE_BODY_CAP`)을 두고 읽는다:
+    /// 넘기거나 끝까지 읽지 못하면 잘라서 돌려주지 말고 `Err`로 돌려준다. 요청 주소는 호스트가 출처를 확인한 값이다. 기본 구현은 `missing`이다
+    fn request_service(&self, _request: ServiceRequest) -> SandboxFuture<ServiceResponse> {
+        Box::pin(async { Err(SandboxFailure::missing("서비스 HTTP 요청")) })
+    }
+
     /// 바뀐 파일의 내용에 세션이 쥔 시크릿 값이 들어 있는지(TS `sandbox.findSecrets`). 찾은 시크릿의 이름을 돌려준다. 시크릿을 쥐지 않는 세션이면 빈 목록을 돌려준다.
     /// **기본 구현은 `Err`다**: 시크릿을 쥔 세션인지 모르면 "없음"으로 답하지 않는다(빈 답은 여는 쪽이다). 같은 규칙: `checkpoint_hooks`의 `findSecrets`
     fn find_secrets(&self, _content: &str) -> Result<Vec<String>, SandboxFailure> {
@@ -247,6 +269,8 @@ pub struct HookRun {
     thrown: Mutex<Option<GateRunError>>,
     /// 이번 `verifyBegin`이 만든 서비스 확인 처리기 세트(TS `verifyHandlers`). `check()`마다·`verifyBegin`마다 새로 만든다
     verify: Mutex<Option<Arc<verify::VerifySet>>>,
+    /// 이번 `check()`가 발급한 서비스 주소와 출처를 확인한 요청 주소(동시 요청 확인, H6c-2c). `check()`마다 새로 만든다
+    service_http: Mutex<service_http::IssuedUrls>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -478,7 +502,7 @@ impl Core {
                 Ok(ok(vec![]))
             }
             // 선언한 시험(H6c-2a). tests만 있을 때 답하고 다른 선언은 fatal이다. 모르는 `declared*` 이름은 안에서 fatal이 된다
-            "declaredBegin" | "declaredExec" | "declaredClearReports" | "declaredStats" | "declaredRestart" | "declaredRedact" | "declaredPageData" | "declaredThrowGraphError" | "declaredBaseline" => self.declared_op(op, request).await,
+            "declaredBegin" | "declaredExec" | "declaredClearReports" | "declaredStats" | "declaredRestart" | "declaredRedact" | "declaredPageData" | "declaredThrowGraphError" | "declaredBaseline" | "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" => self.declared_op(run, op, request).await,
             "reviewDeclared" => self.review_declared().await,
             "requirementRecords" => self.requirement_records().await,
             "reviewChecks" => self.review_checks().await,
@@ -567,7 +591,7 @@ impl GateHost {
 
     #[doc(hidden)]
     pub fn hook_run(&self) -> Arc<HookRun> {
-        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None) })
+        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None), service_http: Mutex::new(service_http::IssuedUrls::default()) })
     }
 
     /// 모델이 턴을 끝낼 때마다 부른다. **입구에서 앞 결과를 먼저 비우고**, `Ok`로 끝날 때만 채운다(`Err`·패닉·버림이면 `None`으로 남는다)
@@ -798,7 +822,7 @@ mod tests {
 
     #[tokio::test]
     async fn 선언한_검사가_하나라도_있으면_fatal이다() {
-        for key in ["pageChecks", "concurrencyChecks", "loadChecks"] {
+        for key in ["pageChecks", "loadChecks"] {
             let w = world_with(&format!(r#"{{"workflow":{{"{key}":[{{"name":"x"}}]}}}}"#), "[]", 3, false, false).await;
             let run = w.host.hook_run();
             assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "{key}");

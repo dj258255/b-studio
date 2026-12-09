@@ -1,4 +1,4 @@
-//! 게이트 호스트(`bstudio_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313)의 차등 시험.
+//! 게이트 호스트(`bstudio_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314)의 차등 시험.
 //! 기대값은 진짜 TS `VerificationGate.check()`가 낸 콜백 대본이다(`vectors/gate-host-vectors.json`, 생성기 `vectors/gen-gate-host-vectors.ts`).
 //!
 //! `e2e`: 같은 프로젝트·같은 파일·같은 작업 공간으로 Rust 호스트의 `check()`를 돌리고, 순서 기계가 부른 op의 열·요청·응답과 결과·게이트 필드·이벤트가 TS와 같아야 한다.
@@ -9,11 +9,12 @@
 #![allow(non_snake_case)]
 
 use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bstudio_guard::js_json::{self, JsValue};
 use bstudio_guard::test_weakening::Change;
-use bstudio_io::gate_host::{EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceUsage};
+use bstudio_io::gate_host::{EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
 use bstudio_io::readiness_io::StrayReport;
 use bstudio_io::gate_state::{Gate, GateOptions, Outcome};
 use bstudio_io::workspace_state::Workspace;
@@ -36,6 +37,9 @@ struct Replay {
     script: Value,
     /// 부른 `exec`의 `{service, command}` 기록(TS 가짜 샌드박스의 기록과 견준다)
     exec_calls: Mutex<Vec<Value>>,
+    /// 서비스 요청을 받은 순서의 번호(`httpSeq`가 쓴다)와 기록(TS 가짜 `requestService`의 기록과 견준다)
+    http_index: AtomicUsize,
+    http_calls: Mutex<Vec<Value>>,
 }
 
 fn failure_of(entry: &Value) -> SandboxFailure {
@@ -115,6 +119,26 @@ impl GateEffects for Replay {
             Some(entry) if entry.get("error").is_some() => Err(failure_of(&entry["error"])),
             Some(entry) => Ok(ExecOutput { exit_code: Some(entry.get("exitCode").and_then(Value::as_i64).unwrap_or(0) as i32), stdout: entry.get("stdout").and_then(Value::as_str).unwrap_or("").to_owned(), stderr: entry.get("stderr").and_then(Value::as_str).unwrap_or("").to_owned() }),
             None => Ok(ExecOutput { exit_code: Some(0), stdout: String::new(), stderr: String::new() }),
+        };
+        Box::pin(async move { result })
+    }
+    fn endpoint(&self, _service: String) -> SandboxFuture<String> {
+        let entry = self.script.get("endpoint");
+        let result = match entry.and_then(|entry| entry.get("error")) {
+            Some(error) => Err(failure_of(error)),
+            None => Ok(entry.and_then(|entry| entry.get("url")).and_then(Value::as_str).unwrap_or("http://127.0.0.1:1").to_owned()),
+        };
+        Box::pin(async move { result })
+    }
+    fn request_service(&self, request: ServiceRequest) -> SandboxFuture<ServiceResponse> {
+        let index = self.http_index.fetch_add(1, Ordering::SeqCst);
+        let headers = if request.headers.is_empty() { Value::Null } else { Value::Object(request.headers.iter().map(|(name, value)| (name.clone(), json!(value))).collect()) };
+        self.http_calls.lock().unwrap().push(json!({ "href": request.href, "method": request.method, "headers": headers, "body": request.body }));
+        let entry = self.script.get("httpSeq").and_then(|seq| seq.get(index)).or_else(|| self.script.get("http").and_then(|map| map.get(format!("{} {}", request.method, request.href))));
+        let result = match entry {
+            Some(entry) if entry.get("error").is_some() => Err(failure_of(&entry["error"])),
+            Some(entry) => Ok(ServiceResponse { status: entry.get("status").and_then(Value::as_u64).unwrap_or(200) as u16, text: entry.get("text").and_then(Value::as_str).unwrap_or("{}").to_owned() }),
+            None => Ok(ServiceResponse { status: 200, text: "{}".to_owned() }),
         };
         Box::pin(async move { result })
     }
@@ -216,7 +240,7 @@ async fn build(case: &Value) -> Built {
         // TS는 읽는 곳이 없으면 검사를 건너뛴다. 이 엔진은 건너뛰지 않으므로 벡터에서는 "변경 없음"을 읽은 것으로 답한다
         (None, None) => Ok(Vec::new()),
     };
-    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()) });
+    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()) });
     let signals = GateSignals::default();
     let trace = Arc::new(Mutex::new(Vec::new()));
     let host = GateHost::new(gate.clone(), replay.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: Some(trace.clone()), ..GateHostOptions::default() });
@@ -262,6 +286,8 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         }
         built.replay.events.lock().unwrap().clear();
         built.replay.exec_calls.lock().unwrap().clear();
+        built.replay.http_calls.lock().unwrap().clear();
+        built.replay.http_index.store(0, Ordering::SeqCst);
         built.trace.lock().unwrap().clear();
         let outcome = built.host.check().await;
         if let Some(stop) = case.get("rustStopsAt").and_then(Value::as_str) {
@@ -313,9 +339,14 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
             exec_calls.sort_by_key(Value::to_string);
         }
         assert_eq!(Value::Array(exec_calls), case["execCalls"], "{name}: 컨테이너 안 명령 호출");
+        let mut http_calls = built.replay.http_calls.lock().unwrap().clone();
+        if case["unordered"] == true {
+            http_calls.sort_by_key(Value::to_string);
+        }
+        assert_eq!(Value::Array(http_calls), case["httpCalls"], "{name}: 서비스 요청 호출");
         count += 1;
     }
-    assert_eq!(count, 55, "e2e 사례 수");
+    assert_eq!(count, 79, "e2e 사례 수");
 }
 
 #[tokio::test]
@@ -352,9 +383,10 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
                 let events: Vec<Value> = built.replay.events.lock().unwrap().iter().map(to_value).collect();
                 assert_eq!(norm(&Value::Array(events), &built.root), case["events"], "{name}: 이벤트");
                 assert_eq!(Value::Array(built.replay.exec_calls.lock().unwrap().clone()), case["execCalls"], "{name}: 컨테이너 안 명령 호출");
+                assert_eq!(Value::Array(built.replay.http_calls.lock().unwrap().clone()), case["httpCalls"], "{name}: 서비스 요청 호출");
             }
         }
         count += 1;
     }
-    assert_eq!(count, 98, "probe 사례 수");
+    assert_eq!(count, 107, "probe 사례 수");
 }

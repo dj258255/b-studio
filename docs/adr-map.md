@@ -1,14 +1,14 @@
 # ADR 지도
 
-[설계 결정 기록](decisions.md)에는 ADR이 312개 있습니다. 이 문서는 그중 **무엇이 지금도 유효하고, 무엇을 먼저 읽으면 되는지**를 보여 줍니다. 결정의 내용과 근거는 원문에 있고, 여기는 길잡이만 둡니다.
+[설계 결정 기록](decisions.md)에는 ADR이 313개 있습니다. 이 문서는 그중 **무엇이 지금도 유효하고, 무엇을 먼저 읽으면 되는지**를 보여 줍니다. 결정의 내용과 근거는 원문에 있고, 여기는 길잡이만 둡니다.
 
 [문서 홈](README.md) · [핵심 결정 요약](key-decisions.md) · [설계 결정 기록](decisions.md)
 
 ## 읽는 법
 
-- **조사 기준**: 2026-11-15의 `main`(ADR-199까지)입니다. ADR-200~313은 그 뒤에 더했습니다(246번은 없습니다). ADR 원문, 그 뒤 ADR의 덧붙임, 지금 코드(파일이 있는지, 호출하는 곳이 있는지)를 대조해 상태를 정했습니다. 새 ADR이 들어오면 이 지도에도 한 줄을 더합니다.
+- **조사 기준**: 2026-11-15의 `main`(ADR-199까지)입니다. ADR-200~314는 그 뒤에 더했습니다(246번은 없습니다). ADR 원문, 그 뒤 ADR의 덧붙임, 지금 코드(파일이 있는지, 호출하는 곳이 있는지)를 대조해 상태를 정했습니다. 새 ADR이 들어오면 이 지도에도 한 줄을 더합니다.
 - **상태**
-  - **유효**(172개): 지금 코드와 제품에 그대로 적용됩니다.
+  - **유효**(173개): 지금 코드와 제품에 그대로 적용됩니다.
   - **유효·덧붙임**(66개): 유효합니다. 다만 원문 끝의 덧붙임이나 뒤 ADR이 내용을 넓히거나 고쳤으니 원문을 끝까지 읽습니다.
   - **일부 바뀜**(30개): 일부가 뒤 결정으로 바뀌었거나, 그 결정의 일부 대상(주로 웹 화면 시절의 HTTP 경로)이 지워졌습니다. 남은 부분은 유효합니다.
   - **대체됨**(3개): 뒤 ADR이 결정을 바꿨습니다. 화살표의 ADR을 읽습니다.
@@ -317,7 +317,7 @@
 
 ### Rust 이전
 
-백엔드를 Rust로 옮기는 단계. 71개
+백엔드를 Rust로 옮기는 단계. 72개
 
 | ADR | 무엇을 정했나 | 상태 |
 |---|---|---|
@@ -392,6 +392,7 @@
 | [ADR-311](decisions.md#adr-311-rust-엔진이-턴-끝-게이트의-판정-읽기-다섯-콜백reviewdeclaredrequirementrecordsreviewchecksmissingstagesfilestoverify을-호스트가-엔진-값으로-답하되-읽지-못한-것과-확인하지-못한-요구사항-id는-통과가-아니라-닫고-바뀐-파일이-있는-턴은-서비스-확인-콜백에서-모름으로-닫는다) | Rust 엔진이 턴 끝 게이트의 판정 읽기 다섯 콜백(`reviewDeclared`·`requirementRecords`·`reviewChecks`·`missingStages`·`filesToVerify`, `gate_host/reads.rs`, H6c-1b)을 엔진 값으로 답한다. 어디에도 잇지 않았다. 읽지 못한 시험 변경·확인 선언·확인하지 못한 요구사항 id는 통과가 아니라 닫고, 바뀐 파일이 있는 턴은 서비스 확인 콜백(`strayProcesses`, c-1c)에서 모름으로 닫는다. 진짜 TS 대본 72사례로 견주고 변이 25개로 확인(트러블슈팅 597~600) | 유효 |
 | [ADR-312](decisions.md#adr-312-rust-엔진이-턴-끝-게이트의-서비스-확인-콜백strayprocessesverifybegin처리기-세트에-답하되-docker가-필요한-일은-효과로-받고-끝까지-확인하지-못한-것은-통과가-아니라-실패나-모름으로-닫으며-계약-선언이-있는-서비스는-닫는다) | Rust 엔진이 턴 끝 게이트의 서비스 확인 콜백(`strayProcesses`·`verifyBegin`·처리기 세트, `gate_host/verify.rs`, H6c-1c)에 답한다. 어디에도 잇지 않았다. docker가 필요한 일은 효과로 받고, 끝까지 확인하지 못한 것과 계약 선언이 있는 서비스는 닫는다. 진짜 TS 대본 116사례로 견주고 변이 33개로 확인(트러블슈팅 601~603) | 유효 |
 | [ADR-313](decisions.md#adr-313-rust-엔진이-턴-끝-게이트의-선언한-시험workflowtests-콜백에-답하되-선언에-없는-시험서비스는-돌리지-않고-시간-초과취소효과-오류종료-코드를-읽지-못한-것은-통과가-아니라-실패로-닫으며-다른-선언이-섞이면-계속-닫는다) | Rust 엔진이 턴 끝 게이트의 선언한 시험(`workflow.tests`) 콜백(`declaredBegin`·`declaredExec`·`declaredClearReports`·`declaredStats`·`declaredRestart`·`declaredRedact`·`declaredPageData`·`declaredThrowGraphError`·`declaredBaseline`, `gate_host/declared.rs`, H6c-2a)에 답한다. 어디에도 잇지 않았다. 선언에 없는 시험·서비스는 돌리지 않고, 시간 초과·취소·효과 오류·종료 코드를 읽지 못한 것은 통과가 아니라 실패로 닫으며, 출력은 가린 뒤 자르고, 다른 선언이 섞이면 계속 닫는다. 기준 라벨은 모름으로 답한다(c-2b). 진짜 TS 대본 153사례로 견주고 변이 23개로 확인(트러블슈팅 604~607) | 유효 |
+| [ADR-314](decisions.md#adr-314-rust-엔진이-턴-끝-게이트의-동시-요청-확인workflowconcurrencychecks-콜백에-답하되-요청-주소는-선언한-서비스에서-발급받아-출처를-확인한-값과-글자까지-같을-때만-보내고-요청-실패시간-초과취소상한을-넘은-응답은-통과가-아니라-실패로-닫는다) | Rust 엔진이 턴 끝 게이트의 동시 요청 확인(`workflow.concurrencyChecks`) 콜백(`declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`, `gate_host/service_http.rs`, H6c-2c)에 답한다. 어디에도 잇지 않았다. 요청 주소는 선언한 서비스에서 발급받아 출처를 확인한 값과 글자까지 같을 때만 보내고, 요청 실패·시간 초과·취소·일부만 응답·상한을 넘은 본문은 통과가 아니라 실패로 닫으며, 화면·부하·자동 선언이 섞이면 계속 닫는다. 진짜 TS 대본 186사례로 견주고 변이 26개가 모두 잡힌다(트러블슈팅 609~612) | 유효 |
 
 ### 문서·작업 방식
 
@@ -812,3 +813,4 @@
 | [ADR-311](decisions.md#adr-311-rust-엔진이-턴-끝-게이트의-판정-읽기-다섯-콜백reviewdeclaredrequirementrecordsreviewchecksmissingstagesfilestoverify을-호스트가-엔진-값으로-답하되-읽지-못한-것과-확인하지-못한-요구사항-id는-통과가-아니라-닫고-바뀐-파일이-있는-턴은-서비스-확인-콜백에서-모름으로-닫는다) | Rust 엔진이 턴 끝 게이트의 판정 읽기 다섯 콜백(`reviewDeclared`·`requirementRecords`·`reviewChecks`·`missingStages`·`filesToVerify`, `gate_host/reads.rs`, H6c-1b)을 엔진 값으로 답한다. 어디에도 잇지 않았다. 읽지 못한 시험 변경·확인 선언·확인하지 못한 요구사항 id는 통과가 아니라 닫고, 바뀐 파일이 있는 턴은 서비스 확인 콜백(`strayProcesses`, c-1c)에서 모름으로 닫는다. 진짜 TS 대본 72사례로 견주고 변이 25개로 확인(트러블슈팅 597~600) | 유효 | Rust 이전 |
 | [ADR-312](decisions.md#adr-312-rust-엔진이-턴-끝-게이트의-서비스-확인-콜백strayprocessesverifybegin처리기-세트에-답하되-docker가-필요한-일은-효과로-받고-끝까지-확인하지-못한-것은-통과가-아니라-실패나-모름으로-닫으며-계약-선언이-있는-서비스는-닫는다) | Rust 엔진이 턴 끝 게이트의 서비스 확인 콜백(`strayProcesses`·`verifyBegin`·처리기 세트, `gate_host/verify.rs`, H6c-1c)에 답한다. 어디에도 잇지 않았다. docker가 필요한 일은 효과로 받고, 끝까지 확인하지 못한 것과 계약 선언이 있는 서비스는 닫는다. 진짜 TS 대본 116사례로 견주고 변이 33개로 확인(트러블슈팅 601~603) | 유효 | Rust 이전 |
 | [ADR-313](decisions.md#adr-313-rust-엔진이-턴-끝-게이트의-선언한-시험workflowtests-콜백에-답하되-선언에-없는-시험서비스는-돌리지-않고-시간-초과취소효과-오류종료-코드를-읽지-못한-것은-통과가-아니라-실패로-닫으며-다른-선언이-섞이면-계속-닫는다) | Rust 엔진이 턴 끝 게이트의 선언한 시험(`workflow.tests`) 콜백(`declaredBegin`·`declaredExec`·`declaredClearReports`·`declaredStats`·`declaredRestart`·`declaredRedact`·`declaredPageData`·`declaredThrowGraphError`·`declaredBaseline`, `gate_host/declared.rs`, H6c-2a)에 답한다. 어디에도 잇지 않았다. 선언에 없는 시험·서비스는 돌리지 않고, 시간 초과·취소·효과 오류·종료 코드를 읽지 못한 것은 통과가 아니라 실패로 닫으며, 출력은 가린 뒤 자르고, 다른 선언이 섞이면 계속 닫는다. 기준 라벨은 모름으로 답한다(c-2b). 진짜 TS 대본 153사례로 견주고 변이 23개로 확인(트러블슈팅 604~607) | 유효 | Rust 이전 |
+| [ADR-314](decisions.md#adr-314-rust-엔진이-턴-끝-게이트의-동시-요청-확인workflowconcurrencychecks-콜백에-답하되-요청-주소는-선언한-서비스에서-발급받아-출처를-확인한-값과-글자까지-같을-때만-보내고-요청-실패시간-초과취소상한을-넘은-응답은-통과가-아니라-실패로-닫는다) | Rust 엔진이 턴 끝 게이트의 동시 요청 확인(`workflow.concurrencyChecks`) 콜백(`declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`, `gate_host/service_http.rs`, H6c-2c)에 답한다. 어디에도 잇지 않았다. 요청 주소는 선언한 서비스에서 발급받아 출처를 확인한 값과 글자까지 같을 때만 보내고, 요청 실패·시간 초과·취소·일부만 응답·상한을 넘은 본문은 통과가 아니라 실패로 닫으며, 화면·부하·자동 선언이 섞이면 계속 닫는다. 진짜 TS 대본 186사례로 견주고 변이 26개가 모두 잡힌다(트러블슈팅 609~612) | 유효 | Rust 이전 |

@@ -17252,3 +17252,42 @@ c-1c 뒤에도 `workflow.tests`가 하나라도 있으면 `declaredBegin`에서 
 ### 남은 한계·돌리지 않은 검증
 - 시험 시간 초과(10분)는 TS 생성기에서 만들 수 없어 단위 시험(짧은 상한)만 본다. 진짜 docker·모델로 돌리지 않았다. 실험 경로는 확인하지 않았다.
 - 다른 선언(동시 요청 c-2c, 화면·자동 화면·부하 c-3)과 기준 라벨(c-2b)은 옮기지 않았다.
+
+## ADR-314 Rust 엔진이 턴 끝 게이트의 동시 요청 확인(workflow.concurrencyChecks) 콜백에 답하되 요청 주소는 선언한 서비스에서 발급받아 출처를 확인한 값과 글자까지 같을 때만 보내고 요청 실패·시간 초과·취소·상한을 넘은 응답은 통과가 아니라 실패로 닫는다
+
+상태: 채택([H6c-1 조사](https://github.com/dj258255/b-studio/issues/1300)의 H6c-2c, 이슈 #1737, 추적 #1733). **어디에도 잇지 않았다**(시험이 부른다. 라우트·Node 쪽은 그대로다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-310(호스트 뼈대), ADR-312(서비스 확인), ADR-313(선언한 시험), 트러블슈팅 609~612, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
+
+### 맥락
+ADR-313까지는 `concurrencyChecks`를 선언하면 `declaredBegin`에서 닫혔다. 판정(`gate_declared::run_concurrency`)은 이미 Rust에 있고 TS에 세 콜백(`declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`)으로 서비스 주소·URL 풀기·HTTP 요청을 묻는다. 이번 조각은 그 세 콜백에 호스트가 답한다. 통과를 정하는 코드는 고치지 않는다. 요청 여럿 가운데 일부만 응답하거나 하나라도 `ok:false`이면 `all_requests`가 전체를 실패로 올린다(확인한 사실: 이 판정은 일부 응답을 통과로 세지 않는다).
+
+### 결정
+1. **`declaredBegin`은 `tests`와 `concurrencyChecks`를 계획에 담아 답한다.** 동시 요청 확인은 TS가 담는 모양 그대로(`concurrency`) 담는다. 항목이 객체가 아니거나 `name`·`service`가 글이 아니면 fatal이다. `pageChecks`·`loadChecks`·`autoPageChecks`는 계속 fatal이다(c-3). 선언은 부를 때의 게이트 상태에서 읽는다.
+2. **`declaredEndpoint`**는 부를 때의 선언의 `concurrencyChecks`에 있는 서비스만 효과(`GateEffects::endpoint`)로 푼다(아니면 fatal, 효과는 부르지 않는다). 효과가 돌려준 주소가 http(s)가 아니거나 호스트가 없거나 사용자 정보가 있으면 `ok:false`이고, 맞으면 돌려준 글 그대로를 이번 `check()`가 발급한 주소로 기억한다.
+3. **`declaredResolveUrl`**의 `base`는 발급한 주소여야 한다(아니면 fatal). 풀기는 WHATWG 파싱(`url` crate)이고 `sameOrigin`은 출처(scheme·host·port)가 같고 http(s)이며 사용자 정보가 없을 때만 참이다. 참인 `href`만 승인 목록에 올린다.
+4. **`declaredRequest`**의 `href`는 승인 목록에 있는 값과 **글자까지 같을 때만** 효과(`GateEffects::request_service`)로 보낸다(아니면 fatal). 확인하는 쪽(풀기)과 요청하는 쪽이 같은 값을 읽는다. 메서드는 GET·POST·PUT·PATCH·DELETE만, 머리는 32개 이하의 글 객체, 본문은 글이다(틀리면 fatal). 머리 이름·값이 올바르지 않으면(`fetch`가 던지던 것) `ok:false`다. GET에는 본문을 보내지 않는다(TS와 같다).
+5. **끝까지 확인하지 못한 것은 통과가 아니다.** 효과 오류·취소·시간 초과(`GateHostOptions.request_timeout_ms`, 기본 15초 = TS `REQUEST_TIMEOUT_MS`)·알아볼 수 없는 상태 코드·상한(`SERVICE_BODY_CAP` 1MiB)을 넘은 본문은 `ok:false`다. 효과를 꽂지 않았으면(`missing`) 실패가 아니라 `check()`의 `Err`다. 세 신호는 시작 전과 기다리는 동안 효과 Future와 겨루고 이기면 Future를 버린다. 효과의 오류 글은 `redact`를 거친다.
+6. **본문은 자르지 않는다.** 효과가 읽기 전에 상한을 두고 넘으면 `Err`로 돌려준다(trait 문서). 호스트는 한 번 더 확인해 넘으면 실패로 닫는다(잘린 값이 `then` 판정에 쓰이지 않게). 응답 본문은 가리지 않는다(TS와 같다: 판정이 `equals`와 견주고, 실패 글은 판정 쪽이 가린다).
+7. **효과 trait에 `endpoint(service) -> 주소`와 `request_service(ServiceRequest) -> ServiceResponse`를 더했다**(기본 구현은 `missing`). 리다이렉트는 따라가지 않고 3xx를 그대로 돌려줘야 한다(`redirect: manual`).
+8. **발급·승인 기록은 `check()`(훅)마다 새로 만든다.** 앞 `check()`가 승인한 주소는 다음에 쓰지 않는다.
+
+### Node와 다른 점
+1. 발급하지 않은 주소를 기준으로 풀라는 요청, 승인하지 않은 주소로 보내라는 요청은 Node가 따르고 이 엔진은 fatal이다.
+2. 사용자 정보(`user:pw@`)가 든 주소는 Node에서 `sameOrigin:true`이고 요청에서 `fetch`가 던진다. 여기서는 `sameOrigin:false`다(같은 길이 "path must stay on the service host" 실패로 닫힌다). 불투명 출처(`data:` 등)는 JS가 둘 다 `"null"`이라 같다고 읽지만 여기서는 다르다.
+3. 허용 메서드가 다섯으로 좁고(스키마와 같다), 요청 머리는 32개, 본문은 1MiB를 넘으면 fatal이다.
+4. 응답 본문이 1MiB를 넘으면 실패다(Node는 상한이 없다).
+5. 시간 초과·취소의 오류 글은 이 엔진의 글이다(판정은 같다: 실패). 서비스 주소 풀기에는 시간 상한이 없고 세 신호만 건다.
+6. 화면·부하·자동 선언이 섞이면 계속 닫는다.
+
+### 연결 조각이 지킬 것
+- `request_service` 효과는 리다이렉트를 따라가지 않고, 본문을 읽기 전에 `SERVICE_BODY_CAP`을 두고 읽으며, 버려지면 요청을 끊는다. 요청 주소는 호스트가 확인했지만 효과도 http(s) 밖의 주소를 보내지 않는다.
+- `endpoint` 효과는 선언한 서비스의 호스트 접속 주소만 돌려준다.
+
+### 검증
+- 고치기 전: 새 단위 시험 26개 가운데 23개 실패(나머지 3개는 닫는 쪽이라 이미 통과). 차등 벡터는 `e2e-concurrency-pass`가 "선언한 검사(concurrencyChecks)는 아직 이 엔진에서 돌리지 않습니다"로 닫히고, `probe-declared-endpoint`가 fatal로 닫혔다.
+- 단위 시험 `gate_host::service_http_tests` 26개 통과. 차등 시험은 진짜 TS `VerificationGate.check()`의 콜백 대본 186사례(e2e 79·probe 107)이고, 동시 요청 사례(모두 통과, 일부 응답·효과 오류, 전부 실패, 상태 코드 위반, 리다이렉트, 서비스 주소 풀기 실패(플랫폼 표지 포함), 선언한 서비스 밖으로 나가는 경로 셋, 읽을 값 확인의 일치·불일치·예약 글자·실패·밖으로 나가는 경로, 시험과 함께, 확인 둘 가운데 하나만 실패, 화면 선언이 섞여 닫힘)와 `declaredEndpoint`·`declaredResolveUrl`(경로 19개)·`declaredRequest` probe를 요청 열·응답·결과·이벤트·컨테이너 명령 호출·서비스 요청 호출까지 TS와 견준다. Node와 일부러 다른 자리는 `rustFatal` probe 셋이다.
+- 변이 확인: 변이 26개를 파일 복사본으로 되돌리며 돌렸고 26개 모두 잡힌다. 시간 상한을 지운 변이는 시험이 끝나지 않는 꼴로 드러나 제한 시간을 넘기면 잡힘으로 센다. 처음 돌릴 때 이 기계에서 새 실행 파일이 뜨지 않아 미뤘다가(트러블슈팅 612) 풀린 뒤 돌렸다. 처음 통과한 하나(발급 주소 상한 제거)는 시험을 더해 잡았고, 같은 꼴인 승인 주소 상한 제거 변이도 더해 확인했다.
+
+### 남은 한계·돌리지 않은 검증
+- 요청 시간 초과(15초)는 TS 생성기에서 만들 수 없어 단위 시험(짧은 상한)만 본다. 진짜 docker·네트워크·모델로 돌리지 않았다. 실험 경로(다른 러너·Kubernetes 제공자)는 확인하지 않았다.
+- 화면·자동 화면·부하(c-3), 기준 라벨(c-2b), 연결은 옮기지 않았다.
