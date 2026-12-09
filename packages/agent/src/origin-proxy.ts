@@ -143,7 +143,7 @@ export async function startOriginProxy({ isAllowed, onBlocked }: OriginProxyOpti
       if (clientResponse.headersSent) clientResponse.destroy();
       else {
         clientResponse.writeHead(502, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' });
-        clientResponse.end('b-studio 출처 제한 프록시: 업스트림에 접속하지 못했습니다');
+        clientResponse.end('jangseung 출처 제한 프록시: 업스트림에 접속하지 못했습니다');
       }
     });
     clientResponse.on('close', () => {

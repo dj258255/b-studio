@@ -234,7 +234,7 @@ async fn 대화_id는_TS와_같은_훅에서만_알리고_기록이_멈춰도_�
 
 // ───────────────────────── 막는 쪽: 처리기가 없거나 실패하면 허용이 되지 않는다 ─────────────────────────
 
-const BLOCK_ANSWER: &str = r#"{"decision":"block","reason":"[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요."}"#;
+const BLOCK_ANSWER: &str = r#"{"decision":"block","reason":"[jangseung] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요."}"#;
 
 fn deny_answer(reason: &str) -> String {
     json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}).to_string()

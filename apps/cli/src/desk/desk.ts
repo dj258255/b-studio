@@ -2601,7 +2601,7 @@ export class DeskApp {
     const loud = away.filter((notice) => !notice.quiet && (notice.kind === 'done' ? this.#notifyDone : notice.kind === 'input' ? this.#notifyInput : true));
     if (loud.length === 0) return;
     let out = '\x07';
-    for (const notice of loud.slice(0, MAX_OS_NOTICES)) out += `\x1b]9;${oscText(`b-studio: ${notice.text}`)}\x07`;
+    for (const notice of loud.slice(0, MAX_OS_NOTICES)) out += `\x1b]9;${oscText(`jangseung: ${notice.text}`)}\x07`;
     this.#io.write(out);
   }
 

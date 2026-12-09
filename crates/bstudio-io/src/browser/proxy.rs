@@ -302,7 +302,7 @@ async fn handle_forward(mut client: TcpStream, context: &Context, method: &str, 
 }
 
 async fn bad_gateway(client: &mut TcpStream) {
-    let body = "b-studio 출처 제한 프록시: 업스트림에 접속하지 못했습니다";
+    let body = "jangseung 출처 제한 프록시: 업스트림에 접속하지 못했습니다";
     let response = format!("HTTP/1.1 502 Bad Gateway\r\ncontent-type: text/plain; charset=utf-8\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}", body.len());
     let _ = client.write_all(response.as_bytes()).await;
     let _ = client.shutdown().await;

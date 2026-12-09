@@ -231,7 +231,7 @@ const MOCKITO_AGENT_INIT_CONFIG_NAME = 'b_studio_mockito_agent_init';
  * 이 스크립트 없이 `./gradlew test`는 "Could not initialize inline Byte Buddy mock maker"로 실패하고,
  * 있으면 "added -javaagent:mockito-core-*.jar" 로그와 함께 통과한다.
  */
-const MOCKITO_AGENT_INIT_SCRIPT = `// b-studio가 넣은 설정. 샌드박스 컨테이너는 colima 공유 폴더(sshfs) 안에서 도는데,
+const MOCKITO_AGENT_INIT_SCRIPT = `// jangseung이 넣은 설정. 샌드박스 컨테이너는 colima 공유 폴더(sshfs) 안에서 도는데,
 // 공유 폴더 안 파일은 소유자가 호스트 uid로 보여 HotSpot의 Attach Listener가 cwd의 .attach_pid<pid> 트리거 파일을
 // 무시하고(소유자가 안 맞음) /tmp로 넘어가지도 않는다 — Mockito inline mock maker가 쓰는 JVM self-attach가
 // 항상 실패한다. Mockito 공식 권장대로 mockito-core를 -javaagent로 붙여 attach 자체를 건너뛴다.
@@ -243,7 +243,7 @@ allprojects {
       def jar = t.classpath.files.find { it.name ==~ /mockito-core-.*\\.jar/ }
       if (jar != null) {
         t.jvmArgs(["-javaagent:\${jar.absolutePath}"])
-        logger.lifecycle("b-studio: added -javaagent:\${jar.name} to \${t.path} (JVM self-attach is blocked in the sandbox's shared-folder mount)")
+        logger.lifecycle("jangseung: added -javaagent:\${jar.name} to \${t.path} (JVM self-attach is blocked in the sandbox's shared-folder mount)")
       }
     }
   }
@@ -263,7 +263,7 @@ const TEST_MEMORY_INIT_CONFIG_NAME = 'b_studio_test_memory_init';
  * 커널 OOM killer가 컨테이너를 통째로 종료시킨다. 사용자가 이미 maxHeapSize·메타스페이스 크기를 정했으면
  * 덮어쓰지 않는다(Mockito 스크립트와 같은 원칙). 사용자 프로젝트 파일은 건드리지 않는다.
  */
-const TEST_MEMORY_INIT_SCRIPT = `// b-studio가 넣은 설정. 테스트 워커 JVM의 기본 힙·메타스페이스 크기는 JVM 에르고노믹스가
+const TEST_MEMORY_INIT_SCRIPT = `// jangseung이 넣은 설정. 테스트 워커 JVM의 기본 힙·메타스페이스 크기는 JVM 에르고노믹스가
 // "보이는 메모리"(이 컨테이너는 메모리 한도를 걸지 않아 colima VM 전체 메모리)를 기준으로 자동으로 잡는다.
 // 같은 컨테이너에서 개발 서버(bootRun)가 이미 돌고 있으면 두 JVM의 메모리 합이 VM의 남은 메모리를 넘어
 // 커널이 컨테이너를 통째로 종료시킨다. 사용자가 이미 정한 값은 덮어쓰지 않는다.
@@ -435,7 +435,7 @@ async function suggestWorkspace(root: string): Promise<WorkspaceSuggestion> {
   if (candidates.length === 0) notes.push('테스트 명령을 찾지 못했습니다. 이 폴더에서 테스트를 돌리는 명령을 직접 쓰세요');
 
   const dockerfile = [
-    '# b-studio가 만든 개발용 이미지. 지원 스택이 아니어서 코드·테스트만 다룬다: 소스는 compose에서 마운트하고, 컨테이너는 아무것도 띄우지 않고 기다린다',
+    '# jangseung이 만든 개발용 이미지. 지원 스택이 아니어서 코드·테스트만 다룬다: 소스는 compose에서 마운트하고, 컨테이너는 아무것도 띄우지 않고 기다린다',
     `FROM ${image}`,
     '',
     `WORKDIR ${CONTAINER_WORKSPACE_ROOT}`,
@@ -644,7 +644,7 @@ async function disableSpringDockerCompose(root: string, services: DetectedServic
     const dependencyText = await appDependencyText(path.join(root, service.path), 'spring-boot');
     if (!/spring-boot-docker-compose/.test(dependencyText)) continue;
     service.environment = { ...service.environment, SPRING_DOCKER_COMPOSE_ENABLED: 'false' };
-    service.notes.push('spring-boot-docker-compose가 있어 샌드박스에서는 끕니다(SPRING_DOCKER_COMPOSE_ENABLED=false). 부가 서비스는 b-studio가 띄웁니다');
+    service.notes.push('spring-boot-docker-compose가 있어 샌드박스에서는 끕니다(SPRING_DOCKER_COMPOSE_ENABLED=false). 부가 서비스는 jangseung이 띄웁니다');
   }
 }
 
@@ -924,7 +924,7 @@ async function detectNode(root: string, dir: string, relative: string): Promise<
     preview: 'browser',
     ready: { path: '/' },
     dockerfile: [
-      '# b-studio가 만든 개발용 이미지. 소스는 compose에서 마운트하고 의존성은 컨테이너 안에서 설치한다',
+      '# jangseung이 만든 개발용 이미지. 소스는 compose에서 마운트하고 의존성은 컨테이너 안에서 설치한다',
       'FROM node:22-bookworm-slim',
       '',
       'RUN corepack enable',
@@ -1054,7 +1054,7 @@ async function detectSpring(root: string, dir: string, relative: string): Promis
     ready: { ...ready },
     ...(springdoc ? { contract: '/v3/api-docs' } : {}),
     dockerfile: [
-      '# b-studio가 만든 개발용 이미지. 소스는 compose에서 마운트하고, 의존성은 첫 기동 때 받는다(프록시 설정은 샌드박스가 넣는다)',
+      '# jangseung이 만든 개발용 이미지. 소스는 compose에서 마운트하고, 의존성은 첫 기동 때 받는다(프록시 설정은 샌드박스가 넣는다)',
       `FROM ${image}`,
       '',
       `WORKDIR ${CONTAINER_WORKSPACE_ROOT}`,
@@ -1248,7 +1248,7 @@ async function detectFastApi(dir: string, relative: string): Promise<Omit<Detect
     ready: { path: '/openapi.json' },
     contract: '/openapi.json',
     dockerfile: [
-      '# b-studio가 만든 개발용 이미지. 소스는 compose에서 마운트하고 의존성은 컨테이너 안에서 설치한다',
+      '# jangseung이 만든 개발용 이미지. 소스는 compose에서 마운트하고 의존성은 컨테이너 안에서 설치한다',
       'FROM python:3.12-slim',
       '',
       `WORKDIR ${CONTAINER_WORKSPACE_ROOT}`,
@@ -1298,7 +1298,7 @@ export function generateFiles(detection: ProjectDetection, options: { systemPack
 
 function specYaml(detection: ProjectDetection): string {
   const lines = [
-    '# b-studio가 폴더를 보고 만든 설정. 이 파일과 compose.b-studio.yaml·Dockerfile.b-studio는 git 추적에서 빼 두었습니다.',
+    '# jangseung이 폴더를 보고 만든 설정. 이 파일과 compose.b-studio.yaml·Dockerfile.b-studio는 git 추적에서 빼 두었습니다.',
     '# 틀린 추측이 있으면 고쳐도 됩니다. 팀과 나누려면 .git/info/exclude에서 빼고 커밋하세요',
     'version: 1',
     `name: ${sanitize(detection.name) || 'project'}`,
@@ -1377,7 +1377,7 @@ function databasesYaml(infra: readonly InfraService[]): string[] {
 }
 
 function composeYaml(services: readonly DetectedService[], infra: readonly InfraService[]): string {
-  const lines = ['# b-studio가 만든 개발용 compose. 샌드박스가 이 파일로 서비스를 띄운다', 'services:'];
+  const lines = ['# jangseung이 만든 개발용 compose. 샌드박스가 이 파일로 서비스를 띄운다', 'services:'];
   const volumes: string[] = [];
   let usesMockitoAgentInit = false;
   let usesTestMemoryInit = false;

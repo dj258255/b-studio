@@ -238,7 +238,7 @@ describe('샌드박스·도커 쪽 문제로 검증하지 못한 변경은 되�
     fake.restartFails = undefined;
 
     expect(first.finished.status).toBe('failed');
-    expect(first.finished.summary).toContain('b-studio 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다');
+    expect(first.finished.summary).toContain('jangseung 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다');
     expect(first.finished.summary).not.toContain('번 통과하지 못했습니다');
     // 되돌리지 않았다: 파일이 그대로 있고, 되돌림 이벤트가 없고, 체크포인트도 늘지 않았다
     expect(await readFile(path.join(workDir, 'api/src/Order.java'), 'utf8')).toBe('class Order { String memo; }\n');

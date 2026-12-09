@@ -16,7 +16,7 @@ async function main(): Promise<number> {
   const args = process.argv.slice(2);
   if (args.includes('--version')) {
     const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
-    process.stdout.write(`${version} (b-studio agent)\n`);
+    process.stdout.write(`${version} (jangseung agent)\n`);
     return 0;
   }
   // 컨테이너 번들(관리 모드): 설정·도구 설정은 늘 관리 폴더(읽기 전용 마운트)의 것이다. 모델 키는 없고, 서버 프록시 주소와 세션 토큰만 있다

@@ -90,7 +90,7 @@ describe('Claude 이 컴퓨터 방식 훅 명령(#1475)', () => {
     await expect(readFile(marker, 'utf8')).rejects.toThrow();
   });
 
-  it('상태 줄만 PATH·HOME 같은 평범한 변수를 넘겨 사용자의 원래 상태 줄이 돌 수 있고, 코드 적재 변수와 b-studio 변수는 넘기지 않는다', async () => {
+  it('상태 줄만 PATH·HOME 같은 평범한 변수를 넘겨 사용자의 원래 상태 줄이 돌 수 있고, 코드 적재 변수와 jangseung 변수는 넘기지 않는다', async () => {
     const root = await tempDir('b-studio-hookenv-');
     const { env, marker } = await hostileEnv(root);
     const script = path.join(root, HOOK_SCRIPT_NAME);

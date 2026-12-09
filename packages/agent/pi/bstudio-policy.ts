@@ -80,15 +80,15 @@ export function evaluatePiToolCall(call: PiToolCall, config: PiPolicyConfig): { 
 }
 
 export function workflowGuidance(config: PiPolicyConfig): string {
-  return `\n\n[b-studio] 이 작업은 플랫폼 검증 대상입니다.
+  return `\n\n[jangseung] 이 작업은 플랫폼 검증 대상입니다.
 워크플로: ${config.workflow}
-완료 선언은 완료 판정이 아닙니다. 서비스 재시작·API 계약·테스트·리뷰는 b-studio가 직접 실행합니다.
+완료 선언은 완료 판정이 아닙니다. 서비스 재시작·API 계약·테스트·리뷰는 jangseung이 직접 실행합니다.
 보호 경로: ${config.protectedPaths.join(', ') || '없음'}
 차단되면 우회하지 말고 사람 승인이 필요한 변경으로 보고하세요.\n`;
 }
 
 function block(reason: string): { block: true; reason: string } {
-  return { block: true, reason: `b-studio policy: ${reason}` };
+  return { block: true, reason: `jangseung policy: ${reason}` };
 }
 
 export default function bstudioPolicy(pi: PiExtensionApi, config: PiPolicyConfig = configFromEnvironment()): void {

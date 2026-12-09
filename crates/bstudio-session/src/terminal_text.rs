@@ -26,36 +26,36 @@ pub const SPEC_FILE: &str = "studio.yaml";
 pub const DECLARED_CHECKS_CHECK: &str = "declared-checks";
 
 /// 도구를 기다리는 사이 그 실행이 닫혔을 때(위반·취소·CLI 종료·세션 멈춤) 거절하는 말
-pub const TERMINAL_RUN_CLOSED_DENY: &str = "[b-studio] 요청을 닫아 도구를 쓰지 않았습니다.";
+pub const TERMINAL_RUN_CLOSED_DENY: &str = "[jangseung] 요청을 닫아 도구를 쓰지 않았습니다.";
 /// 판정이 거절했지만 글을 알아보지 못할 때(막는 쪽으로 틀린다)
-pub const TERMINAL_UNDECIDED_DENY: &str = "[b-studio] 요청을 받을 수 있는지 판정하지 못해 시작하지 않았습니다. 잠시 뒤 다시 시도하세요.";
+pub const TERMINAL_UNDECIDED_DENY: &str = "[jangseung] 요청을 받을 수 있는지 판정하지 못해 시작하지 않았습니다. 잠시 뒤 다시 시도하세요.";
 /// 쓰기 직전 훅이 이 도구를 쓸 수 있는지 판정하지 못해 막는 글
-pub const TERMINAL_UNDECIDED_TOOL_DENY: &str = "[b-studio] 이 도구를 쓸 수 있는지 판정하지 못해 막았습니다. 잠시 뒤 다시 시도하세요.";
+pub const TERMINAL_UNDECIDED_TOOL_DENY: &str = "[jangseung] 이 도구를 쓸 수 있는지 판정하지 못해 막았습니다. 잠시 뒤 다시 시도하세요.";
 /// 사용량 소식이 끊겨 한도를 볼 수 없어 막는 글(ADR-213, U2)
 pub const TERMINAL_USAGE_SILENT_DENY: &str =
-    "[b-studio] 터미널의 사용량(텔레메트리)이 오지 않아 턴·토큰 한도를 확인할 수 없어 파일을 바꾸거나 명령을 돌리는 도구를 막았습니다. CLI의 텔레메트리 설정을 확인하세요. 사용량이 다시 오면 풀립니다.";
+    "[jangseung] 터미널의 사용량(텔레메트리)이 오지 않아 턴·토큰 한도를 확인할 수 없어 파일을 바꾸거나 명령을 돌리는 도구를 막았습니다. CLI의 텔레메트리 설정을 확인하세요. 사용량이 다시 오면 풀립니다.";
 /// 읽지 못한 사용량 기록이 있어 토큰 한도를 확인할 수 없어 막는 글(ADR-216)
 pub const TERMINAL_USAGE_UNREADABLE_DENY: &str =
-    "[b-studio] 터미널이 보낸 사용량 기록 일부를 읽지 못해 토큰 한도를 확인할 수 없어 파일을 바꾸거나 명령을 돌리는 도구를 막았습니다. 지금 하던 일을 정리하고 턴을 끝내세요.";
+    "[jangseung] 터미널이 보낸 사용량 기록 일부를 읽지 못해 토큰 한도를 확인할 수 없어 파일을 바꾸거나 명령을 돌리는 도구를 막았습니다. 지금 하던 일을 정리하고 턴을 끝내세요.";
 /// 읽기만 요청에서 에이전트에게 덧붙이는 말. 도구가 거절되는 까닭을 미리 알려 헛돌지 않게 한다
 pub const TERMINAL_READ_ONLY_NOTE: &str =
-    "[b-studio] 이 요청은 읽기만입니다. 파일을 바꾸거나 명령을 돌리는 도구(Write·Edit·Bash·b-studio 도구)는 거절됩니다. Read·Glob·Grep으로 읽고 답만 하세요.";
+    "[jangseung] 이 요청은 읽기만입니다. 파일을 바꾸거나 명령을 돌리는 도구(Write·Edit·Bash·jangseung 도구)는 거절됩니다. Read·Glob·Grep으로 읽고 답만 하세요.";
 
 /// `reconcileTerminalGit`이 기억이 없을 때 실행을 닫는 사유(이슈 #699)
 pub const GIT_MEMORY_MISSING_REASON: &str =
-    "[b-studio] 작업 복사본의 Git 상태를 기억하지 못해 확인하지 못했습니다. 작업 복사본의 git 저장소를 확인한 뒤 다시 요청하세요";
+    "[jangseung] 작업 복사본의 Git 상태를 기억하지 못해 확인하지 못했습니다. 작업 복사본의 git 저장소를 확인한 뒤 다시 요청하세요";
 
 /// 확인 선언 변경 허용을 가져간 실행의 CLI에 알리는 글. 모르면 "허용을 켜고 다시 요청해 달라"고 되묻는다
 pub fn terminal_check_changes_note(spec_file: &str) -> String {
     format!(
-        "[b-studio] 사용자가 이 요청에 '확인 선언 변경 허용'을 켰습니다. 이번 실행의 검증은 {spec_file}의 지금 확인 선언(tests·pageChecks·concurrencyChecks·loadChecks·autoPageChecks·required)으로 돕니다. 사용자가 요청한 선언만 바꾸고, 바꾼 것은 검증 결과의 declared-checks 줄에 남습니다."
+        "[jangseung] 사용자가 이 요청에 '확인 선언 변경 허용'을 켰습니다. 이번 실행의 검증은 {spec_file}의 지금 확인 선언(tests·pageChecks·concurrencyChecks·loadChecks·autoPageChecks·required)으로 돕니다. 사용자가 요청한 선언만 바꾸고, 바꾼 것은 검증 결과의 declared-checks 줄에 남습니다."
     )
 }
 
 /// 읽기만 실행에서 쓰기 도구를 거절하는 말. `agent_read_only_mark`는 읽기만 요청 표시(`[읽기만]`)
 pub fn terminal_read_only_deny(agent_read_only_mark: &str) -> String {
     format!(
-        "[b-studio] 읽기만 요청이라 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 바꾸려면 이 요청이 끝난 뒤 \"{agent_read_only_mark}\" 없이 새로 요청하세요."
+        "[jangseung] 읽기만 요청이라 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 바꾸려면 이 요청이 끝난 뒤 \"{agent_read_only_mark}\" 없이 새로 요청하세요."
     )
 }
 
@@ -250,7 +250,7 @@ pub fn terminal_result(input_json: &str) -> Result<String, String> {
     Ok(js_json::to_native(&result))
 }
 
-/// 훅 답의 한 줄 알림. 사유 글이 이미 `[b-studio]`로 시작하면 다시 붙이지 않는다
+/// 훅 답의 한 줄 알림. 사유 글이 이미 `[jangseung]`(옛 기록의 `[b-studio]`도)로 시작하면 다시 붙이지 않는다
 pub fn hook_message(summary: &str) -> String {
     let mut line = String::with_capacity(summary.len());
     let mut after_newline = false;
@@ -265,10 +265,10 @@ pub fn hook_message(summary: &str) -> String {
             after_newline = false;
         }
     }
-    if line.starts_with("[b-studio]") {
+    if line.starts_with("[jangseung]") || line.starts_with("[b-studio]") {
         line
     } else {
-        format!("[b-studio] {line}")
+        format!("[jangseung] {line}")
     }
 }
 
@@ -283,7 +283,7 @@ pub fn done_tests_feedback(failures_json: &str) -> Result<String, String> {
         lines.push(format!("- {name}\n{detail}"));
     }
     Ok(format!(
-        "[b-studio 검증 게이트] 완료 조건이 통과하지 못했습니다. 고친 뒤 턴을 끝내세요.\n\n{}",
+        "[jangseung 검증 게이트] 완료 조건이 통과하지 못했습니다. 고친 뒤 턴을 끝내세요.\n\n{}",
         lines.join("\n")
     ))
 }
@@ -354,13 +354,13 @@ pub fn restore_backup_note(files_len: f64, backup_id: Option<&str>) -> String {
 
 /// 기억한 체크포인트로 되돌리지 못했다(요청 사이 Git 검사)
 pub fn git_realign_unrestorable_message(which: &str, error_text: &str) -> String {
-    format!("작업 복사본의 Git 기록이 b-studio가 남긴 체크포인트와 달라({which}) 되돌리려 했지만 되돌리지 못했습니다: {error_text}")
+    format!("작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라({which}) 되돌리려 했지만 되돌리지 못했습니다: {error_text}")
 }
 
 /// 되돌렸다는 알림(요청 사이 Git 검사)
 pub fn git_realign_notice(which: &str, files_len: f64, backup_id: Option<&str>) -> String {
     format!(
-        "[b-studio] 요청 사이에 작업 복사본의 Git 기록이 b-studio가 남긴 체크포인트와 달라져({which}) 마지막 체크포인트로 되돌렸습니다.{}",
+        "[jangseung] 요청 사이에 작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라져({which}) 마지막 체크포인트로 되돌렸습니다.{}",
         restore_backup_note(files_len, backup_id)
     )
 }
@@ -368,14 +368,14 @@ pub fn git_realign_notice(which: &str, files_len: f64, backup_id: Option<&str>) 
 /// 턴 끝 Git 검사에서 되돌리지 못해 실행을 실패로 닫는 사유
 pub fn git_realign_failure_reason(which: &str, error_text: &str) -> String {
     format!(
-        "[b-studio] 작업 복사본의 Git 기록이 b-studio가 남긴 체크포인트와 달라({which}) 마지막 체크포인트로 되돌리려 했지만 되돌리지 못했습니다: {error_text}"
+        "[jangseung] 작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라({which}) 마지막 체크포인트로 되돌리려 했지만 되돌리지 못했습니다: {error_text}"
     )
 }
 
 /// 턴 끝 Git 검사에서 되돌려 실행을 실패로 닫는 사유
 pub fn git_realign_restored_reason(which: &str, files_len: f64, backup_id: Option<&str>) -> String {
     format!(
-        "[b-studio] 작업 복사본의 Git 기록이 b-studio가 남긴 체크포인트와 달라({which}) 마지막 체크포인트로 되돌렸습니다.{}",
+        "[jangseung] 작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라({which}) 마지막 체크포인트로 되돌렸습니다.{}",
         restore_backup_note(files_len, backup_id)
     )
 }
@@ -501,25 +501,26 @@ mod tests {
     fn 거절_글의_갈래() {
         assert_eq!(pretool_deny_text("read_only", "{}", "[읽기만]").unwrap(), terminal_read_only_deny("[읽기만]"));
         assert_eq!(pretool_deny_text("closed", "{}", "x").unwrap(), TERMINAL_RUN_CLOSED_DENY);
-        assert_eq!(pretool_deny_text("budget", &native(r#"{"budget":"[b-studio] 한도"}"#), "x").unwrap(), "[b-studio] 한도");
+        assert_eq!(pretool_deny_text("budget", &native(r#"{"budget":"[jangseung] 한도"}"#), "x").unwrap(), "[jangseung] 한도");
         assert_eq!(pretool_deny_text("busy", "{}", "x").unwrap(), TERMINAL_UNDECIDED_TOOL_DENY);
         assert_eq!(pretool_deny_text("알수없음", "{}", "x").unwrap(), TERMINAL_UNDECIDED_TOOL_DENY);
     }
 
     #[test]
     fn 한줄_알림과_완료_검사_피드백() {
+        assert_eq!(hook_message("[jangseung] 검증 통과"), "[jangseung] 검증 통과");
         assert_eq!(hook_message("[b-studio] 검증 통과"), "[b-studio] 검증 통과");
-        assert_eq!(hook_message("검증 통과"), "[b-studio] 검증 통과");
-        assert_eq!(hook_message("a\n\nb\nc"), "[b-studio] a b c");
-        assert_eq!(hook_message("a\r\nb"), "[b-studio] a\r b");
+        assert_eq!(hook_message("검증 통과"), "[jangseung] 검증 통과");
+        assert_eq!(hook_message("a\n\nb\nc"), "[jangseung] a b c");
+        assert_eq!(hook_message("a\r\nb"), "[jangseung] a\r b");
         let failures = native(r#"[{"name":"t1","detail":"실패\n자세히"},{"name":"t2","detail":"x"}]"#);
         assert_eq!(
             done_tests_feedback(&failures).unwrap(),
-            "[b-studio 검증 게이트] 완료 조건이 통과하지 못했습니다. 고친 뒤 턴을 끝내세요.\n\n- t1\n실패\n자세히\n- t2\nx"
+            "[jangseung 검증 게이트] 완료 조건이 통과하지 못했습니다. 고친 뒤 턴을 끝내세요.\n\n- t1\n실패\n자세히\n- t2\nx"
         );
         assert_eq!(
             done_tests_feedback("[]").unwrap(),
-            "[b-studio 검증 게이트] 완료 조건이 통과하지 못했습니다. 고친 뒤 턴을 끝내세요.\n\n"
+            "[jangseung 검증 게이트] 완료 조건이 통과하지 못했습니다. 고친 뒤 턴을 끝내세요.\n\n"
         );
     }
 
@@ -555,19 +556,19 @@ mod tests {
         assert_eq!(restore_backup_note(2.0, Some("b1")), " 바뀐 파일 2개는 보관본으로 남겼습니다(id: b1).");
         assert_eq!(
             git_realign_unrestorable_message("branch_changed", "오류"),
-            "작업 복사본의 Git 기록이 b-studio가 남긴 체크포인트와 달라(branch_changed) 되돌리려 했지만 되돌리지 못했습니다: 오류"
+            "작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라(branch_changed) 되돌리려 했지만 되돌리지 못했습니다: 오류"
         );
         assert_eq!(
             git_realign_notice("rewound", 1.0, None),
-            "[b-studio] 요청 사이에 작업 복사본의 Git 기록이 b-studio가 남긴 체크포인트와 달라져(rewound) 마지막 체크포인트로 되돌렸습니다. 바뀐 파일 1개는 보관본으로 남겼습니다."
+            "[jangseung] 요청 사이에 작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라져(rewound) 마지막 체크포인트로 되돌렸습니다. 바뀐 파일 1개는 보관본으로 남겼습니다."
         );
         assert_eq!(
             git_realign_failure_reason("detached", "오류"),
-            "[b-studio] 작업 복사본의 Git 기록이 b-studio가 남긴 체크포인트와 달라(detached) 마지막 체크포인트로 되돌리려 했지만 되돌리지 못했습니다: 오류"
+            "[jangseung] 작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라(detached) 마지막 체크포인트로 되돌리려 했지만 되돌리지 못했습니다: 오류"
         );
         assert_eq!(
             git_realign_restored_reason("detached", 0.0, None),
-            "[b-studio] 작업 복사본의 Git 기록이 b-studio가 남긴 체크포인트와 달라(detached) 마지막 체크포인트로 되돌렸습니다."
+            "[jangseung] 작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라(detached) 마지막 체크포인트로 되돌렸습니다."
         );
     }
 

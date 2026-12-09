@@ -99,7 +99,7 @@ async function refusalVia(cli: 'opencode' | 'gemini'): Promise<string | undefine
   const result = await script(cli, work);
   if (result.code === 0) return undefined;
   expect(result.code, result.stderr).toBe(2);
-  return result.stderr.trim().replace(/^\[b-studio\] /u, '');
+  return result.stderr.trim().replace(/^\[jangseung\] /u, '');
 }
 
 /** 설정 자리·홈·셸·플러그인·통신 경로를 바꾸는 변수(커밋 보안 검토): 각각 거절이어야 한다 */

@@ -230,7 +230,7 @@ describe('PR 초안의 요구사항 범위(ADR-115)', () => {
     expect(new Set(defaultIssues)).toEqual(new Set([101, 102, 103]));
 
     const preview = await previewExport(id, { issues: defaultIssues, planRequirementIds });
-    expect(preview.title).toBe('[b-studio] feat: 요구사항 3개 구현과 검증 (R2~R17)');
+    expect(preview.title).toBe('[jangseung] feat: 요구사항 3개 구현과 검증 (R2~R17)');
     expect(preview.body).toContain('Implements: R2@rev1');
     expect(preview.body).toContain('Implements: R5@rev1');
     expect(preview.body).toContain('Implements: R17@rev1');
@@ -292,7 +292,7 @@ describe('PR 초안의 요구사항 범위(ADR-115)', () => {
     expect(preview.body).toContain('Implements: R17@rev1');
     expect(preview.body).not.toContain('R5@rev');
     // 커밋이 둘이라 "요구사항 2개 구현과 검증"으로 요약한다(한 커밋 재사용 규칙은 요구사항·커밋이 하나일 때만 쓴다)
-    expect(preview.title).toBe('[b-studio] feat: 요구사항 2개 구현과 검증 (R2~R17)');
+    expect(preview.title).toBe('[jangseung] feat: 요구사항 2개 구현과 검증 (R2~R17)');
 
     await stopSession(id).catch(() => {});
   }, 20_000);

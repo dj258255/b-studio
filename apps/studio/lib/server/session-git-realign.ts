@@ -57,11 +57,11 @@ export function describeRestoreReason(reason: RestoreReason, branch: string | un
     case 'branch_changed':
       return `브랜치가 ${branch ?? ''}(으)로 바뀜`;
     case 'foreign_commits':
-      return '기록에 b-studio가 만들지 않은 커밋이 있음';
+      return '기록에 jangseung이 만들지 않은 커밋이 있음';
     case 'moved_during_action':
       return '맞추는 동안 작업 복사본의 Git 기록이 또 바뀜';
     default:
-      return '기록이 b-studio의 체크포인트보다 뒤로 되감기거나 고쳐짐';
+      return '기록이 jangseung의 체크포인트보다 뒤로 되감기거나 고쳐짐';
   }
 }
 

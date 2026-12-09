@@ -8,7 +8,7 @@ export const STARTUP_CHECK_NAME = 'b-studio-startup-check.mjs';
  * `/usr/bin/env -i <node 절대 경로> <이 파일> <opencode|gemini> <작업 폴더>`로 부른다. 종료 코드: 0 = 열어도 됨, 2 = 거절(이유를 표준 오류에), 3 = 물어보지 못함·이상한 답.
  * 답이 없거나 오류거나 모르는 모양이면 띄우지 않는다(열린 쪽은 `{ok:true}` 하나뿐). 주소·토큰은 자기 옆의 주소 파일에서 읽고 루프백 IP(`127.0.0.1`)의 http만 받는다
  */
-export const STARTUP_CHECK = `// b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
+export const STARTUP_CHECK = `// jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 
@@ -16,7 +16,7 @@ const TIMEOUT_MS = 20000;
 const [cli, cwd] = process.argv.slice(2);
 
 function stop(code, message) {
-  process.stderr.write('[b-studio] ' + message + '\\n');
+  process.stderr.write('[jangseung] ' + message + '\\n');
   process.exit(code);
 }
 

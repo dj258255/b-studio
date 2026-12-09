@@ -39,7 +39,7 @@ impl Front {
         let out = self.child.stdout.take().unwrap();
         let deadline = Instant::now() + Duration::from_secs(20);
         for line in BufReader::new(out).lines().map_while(Result::ok) {
-            if line.starts_with("b-studio 서버가 떴습니다") {
+            if line.starts_with("jangseung 서버가 떴습니다") {
                 return;
             }
             assert!(Instant::now() < deadline, "시간 초과");

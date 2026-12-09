@@ -7,7 +7,7 @@ function model(id: string, overrides: Partial<OpenCodeModel> = {}): OpenCodeMode
   const free = /free/i.test(name);
   // 러너 파서와 같은 규칙: opencode 제공자의 무료 모델은 쓸 수 없다
   const gated = id.startsWith('opencode/') && free;
-  return { id, name, provider: id.slice(0, id.indexOf('/')), free, usable: !gated, ...(gated ? { reason: '무료 Zen 티어는 b-studio 구성(내장 도구 끔)을 거절합니다' } : {}), ...overrides };
+  return { id, name, provider: id.slice(0, id.indexOf('/')), free, usable: !gated, ...(gated ? { reason: '무료 Zen 티어는 jangseung 구성(내장 도구 끔)을 거절합니다' } : {}), ...overrides };
 }
 
 const MODELS: OpenCodeModel[] = [
@@ -37,7 +37,7 @@ describe('toStudioModel / filterFreeModels', () => {
       free: true,
       isDefault: false,
       usable: false,
-      reason: '무료 Zen 티어는 b-studio 구성(내장 도구 끔)을 거절합니다',
+      reason: '무료 Zen 티어는 jangseung 구성(내장 도구 끔)을 거절합니다',
     });
     expect(toStudioModel(model('opencode/big-pickle'))).toEqual({ id: 'opencode/big-pickle', description: 'big-pickle', group: 'opencode', free: false, isDefault: false, usable: true });
   });

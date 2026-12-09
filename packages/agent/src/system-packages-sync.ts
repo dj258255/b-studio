@@ -32,7 +32,7 @@ export async function syncSystemPackages(project: LoadedProject, services: reado
     const relative = service.path === '.' ? GENERATED_DOCKERFILE : `${service.path}/${GENERATED_DOCKERFILE}`;
     const dockerfilePath = path.join(project.root, relative);
     const current = await readFile(dockerfilePath, 'utf8').catch(() => undefined);
-    if (current === undefined) continue; // b-studio가 만든 Dockerfile이 아니면 건드리지 않는다
+    if (current === undefined) continue; // jangseung이 만든 Dockerfile이 아니면 건드리지 않는다
     const next = applySystemPackages(current, service.systemPackages ?? []);
     if (next !== current) {
       await writeFile(dockerfilePath, next);

@@ -31,7 +31,7 @@ import { geminiTerminalReason, terminalHomeUser } from './terminal-allowed';
 
 /** 도커 없이 도는 가짜. 자리를 준비한 횟수, 연 터미널, 쓴 입력, 지운 것을 기록한다 */
 const address: AgentGatewayAddress = { hookUrl: 'http://host.docker.internal:41001', hookToken: 'hook-token', mcpUrl: 'http://host.docker.internal:41002/mcp', mcpToken: 'mcp-token' };
-const CONTAINER_UNREACHABLE = '컨테이너에서 b-studio에 닿지 못합니다. 이 도커 환경에서는 컨테이너가 이 컴퓨터의 루프백 주소(host.docker.internal)에 닿아야 세션 터미널을 쓸 수 있습니다';
+const CONTAINER_UNREACHABLE = '컨테이너에서 jangseung에 닿지 못합니다. 이 도커 환경에서는 컨테이너가 이 컴퓨터의 루프백 주소(host.docker.internal)에 닿아야 세션 터미널을 쓸 수 있습니다';
 
 function fakeBackend(options: { failPrepare?: string; unreachable?: boolean } = {}) {
   const record = { ensured: [] as string[], removed: [] as string[], terminals: [] as Array<FakeTerminal>, gateways: [] as Array<AgentGatewayAddress | undefined>, probed: [] as string[], targets: [] as TerminalTarget[], prompts: [] as Array<string | undefined>, resumes: [] as Array<string | undefined> };
@@ -384,7 +384,7 @@ describe('세션 터미널 (이슈 #673)', () => {
     const { backend, record } = fakeBackend({ unreachable: true });
     const messages: TerminalMessage[] = [];
     subscribeSessionTerminal(id, (message) => messages.push(message));
-    await expect(openSessionTerminal(id, { ...target, gateway: async () => address }, { cols: 80, rows: 24 }, backend)).rejects.toThrow('컨테이너에서 b-studio에 닿지 못합니다');
+    await expect(openSessionTerminal(id, { ...target, gateway: async () => address }, { cols: 80, rows: 24 }, backend)).rejects.toThrow('컨테이너에서 jangseung에 닿지 못합니다');
     expect(record.terminals).toEqual([]);
     expect(messages.at(-1)).toMatchObject({ kind: 'status', state: 'closed', message: expect.stringContaining('host.docker.internal') });
 
@@ -414,11 +414,11 @@ describe('세션 터미널 (이슈 #673)', () => {
 
   it('관문에 닿지 못하면 그 백엔드의 안내 글을 그대로 보인다(방식마다 다르다)', async () => {
     const { backend } = fakeBackend({ unreachable: true });
-    const host: TerminalBackend = { ...backend, unreachable: '이 컴퓨터에서 b-studio의 관문에 닿지 못합니다' };
+    const host: TerminalBackend = { ...backend, unreachable: '이 컴퓨터에서 jangseung의 관문에 닿지 못합니다' };
     const messages: TerminalMessage[] = [];
     subscribeSessionTerminal(id, (message) => messages.push(message));
-    await expect(openSessionTerminal(id, { ...target, gateway: async () => address }, {}, host)).rejects.toThrow('이 컴퓨터에서 b-studio의 관문에 닿지 못합니다');
-    expect(messages.at(-1)).toMatchObject({ kind: 'status', state: 'closed', message: '이 컴퓨터에서 b-studio의 관문에 닿지 못합니다' });
+    await expect(openSessionTerminal(id, { ...target, gateway: async () => address }, {}, host)).rejects.toThrow('이 컴퓨터에서 jangseung의 관문에 닿지 못합니다');
+    expect(messages.at(-1)).toMatchObject({ kind: 'status', state: 'closed', message: '이 컴퓨터에서 jangseung의 관문에 닿지 못합니다' });
   });
 
   it('첫 요청(#836): 받는 백엔드면 새로 열 때만 넘기고 넘겼다고 알린다. 이미 열렸거나 남이 여는 중이거나 받지 않는 백엔드면 넘기지 않는다', async () => {
@@ -670,7 +670,7 @@ describe('Command Code 터미널: mod가 불러와졌다는 신호를 기다린�
   });
 });
 
-describe('Command Code 터미널: 띄우기 전에 설정이 b-studio의 mod를 끄는지 본다(보안 검토, ADR-233)', () => {
+describe('Command Code 터미널: 띄우기 전에 설정이 jangseung의 mod를 끄는지 본다(보안 검토, ADR-233)', () => {
   const dirs: string[] = [];
   const savedHome = process.env.HOME;
   afterEach(async () => {

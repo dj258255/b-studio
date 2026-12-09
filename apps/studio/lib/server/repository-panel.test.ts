@@ -174,7 +174,7 @@ describe('projectRepositoryIssues', () => {
 });
 
 describe('projectRepositoryPulls', () => {
-  it('헤드 브랜치가 이 프로젝트의 b-studio 세션 브랜치면 세션 id를 채운다', async () => {
+  it('헤드 브랜치가 이 프로젝트의 jangseung 세션 브랜치면 세션 id를 채운다', async () => {
     process.env.B_STUDIO_GITHUB_TOKEN = 'ghp_test';
     spies.listPullRequests.mockImplementation((async (_remote: unknown, options: { branchSessionId?: (branch: string) => string | undefined }) => [
       {

@@ -171,7 +171,7 @@ impl StopCtx {
     async fn destroy_once(&self) -> Result<(), String> {
         match tokio::time::timeout(self.limits.destroy_limit, destroy_created(&self.config, self.boot.base())).await {
             Err(_) => Err(format!("샌드박스를 {}초 안에 내리지 못했습니다", self.limits.destroy_limit.as_secs())),
-            Ok(DestroyOutcome::InvalidId) => Err(format!("b-studio가 만든 샌드박스 id가 아닙니다: {}", self.boot.base().id)),
+            Ok(DestroyOutcome::InvalidId) => Err(format!("jangseung이 만든 샌드박스 id가 아닙니다: {}", self.boot.base().id)),
             Ok(DestroyOutcome::Done { down, images, work_dir, assets }) => {
                 let mut failed: Vec<&str> = Vec::new();
                 if down.is_some() {

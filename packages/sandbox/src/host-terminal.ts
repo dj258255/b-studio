@@ -36,7 +36,7 @@ import { execChecked } from './exec-checked';
  * 컨테이너 방식(docker/agent-terminal.ts)과 견주면:
  *  - 설치·로그인·플러그인·설정이 그대로 따라온다(프로젝트마다 다시 하지 않는다)
  *  - 격리가 없다. CLI는 이 컴퓨터의 다른 파일에도 닿을 수 있다. 평소 터미널에서 CLI를 쓰는 것과 같은 신뢰 수준이다
- *  - 훅과 b-studio 도구는 관리 설정 자리가 아니라 실행 인자(`--settings`, `--mcp-config`)로 붙인다.
+ *  - 훅과 jangseung 도구는 관리 설정 자리가 아니라 실행 인자(`--settings`, `--mcp-config`)로 붙인다.
  *    인자로 준 설정은 프로젝트·사용자 설정보다 앞선다. 다만 CLI를 인자 없이 직접 띄우면 붙지 않는다 —
  *    그래서 사용자의 로그인 셸 시작 파일 끝에 `claude`를 감싸개를 부르는 **함수**로 정의한다(함수는 PATH 순서와 무관하다).
  *    터미널에서는 사용자의 셸이 그대로 열리고, 시작 파일이 PATH 앞에 진짜 `claude`를 두어도 이 함수가 이긴다
@@ -44,7 +44,7 @@ import { execChecked } from './exec-checked';
  * 훅은 여기서도 판정이 아니라 통로다. 훅이 불리지 않으면 검증이 돌지 않고, 검증이 돌지 않으면 체크포인트가 생기지 않는다
  */
 
-/** 이 컴퓨터의 CLI가 b-studio의 훅 서버·도구 서버를 부르는 주소의 호스트 */
+/** 이 컴퓨터의 CLI가 jangseung의 훅 서버·도구 서버를 부르는 주소의 호스트 */
 export const HOST_GATEWAY_HOST = '127.0.0.1';
 export { STATUSLINE_FILE };
 /** 훅 명령을 빈 환경으로 띄우는 `env`의 절대 경로(macOS·Linux 공통. 이 컴퓨터 방식 터미널은 Windows를 지원하지 않는다) */
@@ -90,7 +90,7 @@ export interface HostCli {
    */
   configDir?: string;
   /**
-   * 사용자가 쓰던 Claude 상태 줄 명령(#920). b-studio의 상태 줄이 문맥 창을 관문에 알린 뒤 이 명령을 이어 부른다.
+   * 사용자가 쓰던 Claude 상태 줄 명령(#920). jangseung의 상태 줄이 문맥 창을 관문에 알린 뒤 이 명령을 이어 부른다.
    * 실행 인자의 설정이 사용자 설정의 상태 줄을 덮으므로, 이어 부르지 않으면 사용자의 상태 줄이 사라진다
    */
   statusLine?: string;
@@ -134,8 +134,8 @@ export function selfAgentLauncher(dir: string, nodePath: string, agent: Pick<Sel
 /**
  * 사용자가 쓰던 Claude 상태 줄 명령을 읽기만 한다(#920). 계정 폴더(없으면 ~/.claude)의 settings.json에서만 읽는다.
  * 작업 폴더의 `.claude/settings.local.json`·`settings.json`은 읽지 않는다(#1595): 에이전트가 쓸 수 있는 폴더라, 세션 중에 거기 써 둔 명령이
- * 다음 터미널을 열 때 b-studio 상태 줄을 거쳐 게이트(pre-tool 훅) 없이 호스트에서 실행된다.
- * 터미널을 열 때 한 번만 읽는다. 없거나 꼴이 틀리거나, b-studio 훅 스크립트를 부르는 명령이면(자기 자신을 다시 부르게 된다) undefined
+ * 다음 터미널을 열 때 jangseung 상태 줄을 거쳐 게이트(pre-tool 훅) 없이 호스트에서 실행된다.
+ * 터미널을 열 때 한 번만 읽는다. 없거나 꼴이 틀리거나, jangseung 훅 스크립트를 부르는 명령이면(자기 자신을 다시 부르게 된다) undefined
  */
 export async function userStatusLineCommand(configDir: string | undefined, home: string = homedir()): Promise<string | undefined> {
   return statusLineIn(path.join(configDir ?? path.join(home, '.claude'), 'settings.json'));
@@ -212,7 +212,7 @@ export function hostGatewaySettings(address: Pick<AgentGatewayAddress, 'hookUrl'
 
 /**
  * 인자를 붙여 CLI를 부르는 감싸개. 터미널의 PATH 맨 앞에 놓여, 터미널에서 `claude`를 어떻게 띄우든(다시 띄우거나 `--resume`을 주거나)
- * 훅과 b-studio 도구가 붙는다. 사용자가 준 인자는 그대로 넘긴다.
+ * 훅과 jangseung 도구가 붙는다. 사용자가 준 인자는 그대로 넘긴다.
  * `--mcp-config`는 값을 여러 개 받으므로 첫 낱말(요청 글)을 설정 파일로 먹지 않게 `--settings`를 뒤에 둔다(#836).
  * 감시가 이 정확한 자리(`<cli> --mcp-config M --settings S`)로 붙었는지 판정한다(ADR-219). 순서는 Rust 코어가 지킨다
  */
@@ -259,7 +259,7 @@ export function codexGatewayArgs(address: Pick<AgentGatewayAddress, 'hookUrl' | 
     `mcp_servers.b-studio={url=${tomlString(address.mcpUrl)},bearer_token_env_var=${tomlString(CODEX_MCP_TOKEN_ENV)}}`,
     `otel.exporter={otlp-http={endpoint=${tomlString(`${address.hookUrl}/v1/logs`)},protocol="json"}}`,
     'otel.log_user_prompt=false',
-    // b-studio 터미널의 CLI가 시작할 때 업데이트를 묻거나 스스로 깔지 않게 한다(#836). 그 창이 뜨면 터미널에 보낸 글과 Enter가 답이 될 수 있다
+    // jangseung 터미널의 CLI가 시작할 때 업데이트를 묻거나 스스로 깔지 않게 한다(#836). 그 창이 뜨면 터미널에 보낸 글과 Enter가 답이 될 수 있다
     'check_for_update_on_startup=false',
   ];
   return overrides.flatMap((value) => ['-c', value]);
@@ -268,7 +268,7 @@ export function codexGatewayArgs(address: Pick<AgentGatewayAddress, 'hookUrl' | 
 /** Codex 감싸개가 읽는 환경 파일. 토큰이 들어 있어 600으로 둔다 */
 export function codexEnvFile(address: Pick<AgentGatewayAddress, 'hookToken' | 'mcpToken'>, dir: string): string {
   return [
-    '# b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
+    '# jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
     `export ${CODEX_GATEWAY_DIR_ENV}=${shellQuote(dir)}`,
     `export ${CODEX_MCP_TOKEN_ENV}=${shellQuote(address.mcpToken)}`,
     // 텔레메트리도 관문의 토큰으로 받는다(Claude와 같다). OTLP 머리글 값의 빈칸은 %20으로 적는다
@@ -290,7 +290,7 @@ export function hostCodexWrapper(address: Pick<AgentGatewayAddress, 'hookUrl' | 
   const codex = shellQuote(cli.cliPath);
   return [
     '#!/bin/sh',
-    '# b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
+    '# jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
     `. ${shellQuote(path.join(dir, CODEX_ENV_FILE))}`,
     // 세션의 계정(#885). 훅 신뢰도 계정 폴더마다 따로 기억하므로 새 계정에서는 처음 한 번 묻는다
     ...accountExport('codex', cli.configDir),
@@ -326,7 +326,7 @@ export function commandCodeModPath(dir: string): string {
 export function hostCommandCodeWrapper(dir: string, cli: Pick<HostCli, 'cliPath'>): string {
   return [
     '#!/bin/sh',
-    '# b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
+    '# jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
     `export ${COMMAND_CODE_GATEWAY_DIR_ENV}=${shellQuote(dir)}`,
     `exec ${shellQuote(cli.cliPath)} --mod ${shellQuote(commandCodeModPath(dir))} "$@"`,
     '',
@@ -350,12 +350,12 @@ export function hostGeminiWrapper(dir: string, cli: Pick<HostCli, 'cliPath' | 'n
   const q = shellQuote;
   return [
     '#!/bin/sh',
-    '# b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
+    '# jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
     `dir=${q(dir)}`,
     `home=${q(geminiHomePath(dir))}`,
     'real="${B_STUDIO_GEMINI_USER_HOME:-${GEMINI_CLI_HOME:-$HOME}}"',
     'export B_STUDIO_GEMINI_USER_HOME="$real"',
-    "refuse() { printf '%s\\n' \"[b-studio] $1\" >&2; exit 1; }",
+    "refuse() { printf '%s\\n' \"[jangseung] $1\" >&2; exit 1; }",
     '[ -L "$home" ] || [ -L "$home/.gemini" ] && refuse "Gemini의 홈이 링크라 띄우지 않았습니다"',
     'mkdir -p -m 700 "$home" && mkdir -p -m 700 "$home/.gemini" || refuse "Gemini의 홈을 만들지 못했습니다"',
     'for name in extensions policies .env; do',
@@ -411,7 +411,7 @@ function startupCheckLines(dir: string, nodePath: string, cli: 'opencode' | 'gem
   const q = shellQuote;
   return [
     `${q(HOOK_ENV_BIN)} -i ${q(nodePath)} ${q(path.join(dir, STARTUP_CHECK_NAME))} ${cli} "$(pwd -P)" || {`,
-    `  [ "$?" -eq 2 ] || printf '%s\\n' '[b-studio] 시작 파일 검사를 하지 못해 ${cli}을(를) 띄우지 않았습니다' >&2`,
+    `  [ "$?" -eq 2 ] || printf '%s\\n' '[jangseung] 시작 파일 검사를 하지 못해 ${cli}을(를) 띄우지 않았습니다' >&2`,
     '  exit 1',
     '}',
   ];
@@ -421,7 +421,7 @@ export { OPENCODE_UNSET_ENVS };
 export function hostOpenCodeWrapper(dir: string, cli: Pick<HostCli, 'cliPath' | 'nodePath'>): string {
   return [
     '#!/bin/sh',
-    '# b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
+    '# jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.',
     `export ${OPENCODE_GATEWAY_DIR_ENV}=${shellQuote(dir)}`,
     `unset ${OPENCODE_UNSET_ENVS.join(' ')}`,
     `export OPENCODE_CONFIG=${shellQuote(openCodeConfigPath(dir))}`,

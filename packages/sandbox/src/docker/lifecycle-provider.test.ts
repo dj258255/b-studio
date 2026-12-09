@@ -214,7 +214,7 @@ describe('destroy·cleanup', () => {
     const provider = new LocalDockerProvider({ dockerBin: fake.bin, evaluationAssetRoot: path.join(fake.dir, 'assets') });
     await provider.cleanup('studio-shop-a1b2c3');
     expect((await fake.calls())[0]).toEqual(['compose', '--project-name', 'studio-shop-a1b2c3', 'down', '--volumes', '--remove-orphans', '--rmi', 'local']);
-    await expect(provider.cleanup('studio-x')).rejects.toThrow('b-studio가 만든 샌드박스 id가 아닙니다: studio-x');
+    await expect(provider.cleanup('studio-x')).rejects.toThrow('jangseung이 만든 샌드박스 id가 아닙니다: studio-x');
   });
 });
 

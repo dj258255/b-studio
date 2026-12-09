@@ -45,7 +45,7 @@ describe('남은 샌드박스 정리', () => {
     });
   });
 
-  it('b-studio가 만든 id 형식이 아니면 명령을 실행하지 않고 거부한다', async () => {
+  it('jangseung이 만든 id 형식이 아니면 명령을 실행하지 않고 거부한다', async () => {
     const { bin, calls } = await recordingBin();
     const docker = new LocalDockerProvider({ dockerBin: bin });
     for (const id of ['dbtower', 'studio-orders', 'studio-orders-1a2b3c --volumes', 'kube-system', 'studio-Orders-1a2b3c']) {

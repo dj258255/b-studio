@@ -893,7 +893,7 @@ describe('Codex 터미널(#825)', () => {
     const zshrc = await readFile(path.join(one, 'shell', 'zsh', '.zshrc'), 'utf8');
     expect(zshrc).toContain(`unalias codex 2>/dev/null\nfunction codex { ${shellQuote(path.join(one, 'bin', 'codex'))} "$@"; }`);
     expect(await readFile(path.join(one, 'shell', 'zsh', '.zlogin'), 'utf8')).toContain('  codex ${BSTUDIO_CLI_MODEL_VALUE:+"--model=$BSTUDIO_CLI_MODEL_VALUE"}\n');
-    expect(await readFile(path.join(one, 'shell', 'bashrc'), 'utf8')).toContain('[b-studio] codex에서 나왔습니다');
+    expect(await readFile(path.join(one, 'shell', 'bashrc'), 'utf8')).toContain('[jangseung] codex에서 나왔습니다');
 
     // 기대 파일 검사가 갓 쓴 폴더를 통과시키고, 공용 훅 스크립트가 바뀌면 잡는다
     const expected = expectedHostGatewayFiles(address, one, codex);
@@ -1414,7 +1414,7 @@ describe('사용자의 상태 줄을 이어 부른다(#920)', () => {
     expect(await userStatusLineCommand(undefined, home)).toBe('user-line');
   });
 
-  it('모양이 틀리거나 비었거나 b-studio의 훅 스크립트를 부르는 명령이면 없다(자기 자신을 다시 부르지 않는다)', async () => {
+  it('모양이 틀리거나 비었거나 jangseung의 훅 스크립트를 부르는 명령이면 없다(자기 자신을 다시 부르지 않는다)', async () => {
     const home = await tempDir('b-studio-statusline-bad-');
     await mkdir(path.join(home, '.claude'));
     const file = path.join(home, '.claude', 'settings.json');

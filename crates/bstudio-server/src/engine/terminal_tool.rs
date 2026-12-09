@@ -92,7 +92,7 @@ pub struct NotRunningYet;
 
 impl ToolBody for NotRunningYet {
     fn run<'a>(&'a self, name: &'a str, _args: &'a JsValue, _ctx: &'a ToolCtx<'a>) -> BoxFut<'a, Result<BodyOutcome, String>> {
-        Box::pin(async move { Ok(BodyOutcome { ok: false, content: format!("[b-studio] {name}: {NOT_RUNNING_YET}"), raw_chars: None }) })
+        Box::pin(async move { Ok(BodyOutcome { ok: false, content: format!("[jangseung] {name}: {NOT_RUNNING_YET}"), raw_chars: None }) })
     }
 }
 
@@ -240,7 +240,7 @@ pub fn judge_call(project: &JsValue, name: &str, input: &JsValue) -> Judged {
     let reject = |message: String| Judged { events: Vec::new(), verdict: Verdict::Reject(message) };
     let policy = match policy_of(project) {
         Ok(policy) => policy,
-        Err(reason) => return reject(format!("[b-studio] {name}: 정책 선언을 읽지 못해 도구를 실행하지 않았습니다: {reason}")),
+        Err(reason) => return reject(format!("[jangseung] {name}: 정책 선언을 읽지 못해 도구를 실행하지 않았습니다: {reason}")),
     };
     let file = file_of(name, input);
     let denied: Vec<String> = DEFAULT_DENIED_COMMANDS.iter().map(|rule| (*rule).to_owned()).collect();
@@ -256,11 +256,11 @@ pub fn judge_call(project: &JsValue, name: &str, input: &JsValue) -> Judged {
         }
         let managed = match terminal_tools::service_names(project) {
             Ok(managed) => managed,
-            Err(reason) => return Verdict::Reject(format!("[b-studio] {name}: {reason}")),
+            Err(reason) => return Verdict::Reject(format!("[jangseung] {name}: {reason}")),
         };
         let compose = match compose_of(project) {
             Ok(compose) => compose,
-            Err(reason) => return Verdict::Reject(format!("[b-studio] {name}: {reason}")),
+            Err(reason) => return Verdict::Reject(format!("[jangseung] {name}: {reason}")),
         };
         match precheck(name, input, &managed, compose.as_deref()) {
             Ok(()) => Verdict::Run(input.clone()),
@@ -307,14 +307,14 @@ pub async fn run_terminal_tool(deps: ToolDeps, name: String, args: String) -> Re
     }
     let kind = host.cli_kind();
     if kind != "claude" {
-        return refuse(format!("[b-studio] {name}: {kind} CLI의 도구는 이 엔진이 옮기지 않았습니다"));
+        return refuse(format!("[jangseung] {name}: {kind} CLI의 도구는 이 엔진이 옮기지 않았습니다"));
     }
     let input = js_json::parse(&args).map_err(|reason| format!("도구 입력을 읽지 못했습니다: {reason}"))?;
     // 4) 토큰 한도를 이미 넘었으면 새 실행을 열지 않고 막는다. 실행을 열기 전이라 한도 말고는 모르는 사실이 없다(나머지는 허용 쪽 값)
     let budget = budget_message(host, usage)?;
     let early = PreToolFacts { read_tool: false, budget: budget.is_some(), access: RunAccess::Got, read_only: false, limit: Limit::None, out_of_scope: false, closed: false };
     if let PreToolDecision::Deny(deny) = decide_pre_tool(&early) {
-        let texts: Vec<(&'static str, String)> = budget.iter().map(|text| ("budget", format!("[b-studio] {text}"))).collect();
+        let texts: Vec<(&'static str, String)> = budget.iter().map(|text| ("budget", format!("[jangseung] {text}"))).collect();
         return refuse(deny_text(deny, &texts)?);
     }
     // 5) 실행 얻기. 실행이 있으면 활동을 갱신하고 쓰기 훅을 센다(ADR-213, U2)
@@ -347,7 +347,7 @@ pub async fn run_terminal_tool(deps: ToolDeps, name: String, args: String) -> Re
             if aborted() || error.aborted {
                 return refuse(TERMINAL_RUN_CLOSED_DENY);
             }
-            return refuse(format!("[b-studio] 샌드박스를 쓸 수 없습니다: {}", error.message));
+            return refuse(format!("[jangseung] 샌드박스를 쓸 수 없습니다: {}", error.message));
         }
     };
     // 8) 줄을 선다. 기다리는 동안 신호가 서면 줄에서 빠진다
@@ -376,7 +376,7 @@ pub async fn run_terminal_tool(deps: ToolDeps, name: String, args: String) -> Re
         Verdict::Run(args) => match CatchPanic::new(body.run(&name, args, &ctx)).await {
             Ok(Ok(outcome)) => (outcome.ok, outcome.content, outcome.raw_chars, true),
             Ok(Err(message)) => (false, message, None, false),
-            Err(()) => (false, format!("[b-studio] {name}: 도구 실행이 비정상으로 끝났습니다"), None, false),
+            Err(()) => (false, format!("[jangseung] {name}: 도구 실행이 비정상으로 끝났습니다"), None, false),
         },
     };
     let content = if dedupe { run.tool_results().dedupe(&name, &input, &content) } else { content };

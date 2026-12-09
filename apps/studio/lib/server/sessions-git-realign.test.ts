@@ -459,12 +459,12 @@ describe('#1303: 브랜치를 바꾼 뒤 되돌림 알림', () => {
     expect(message).toContain('마지막 체크포인트로 되돌렸습니다');
     expect(message).toContain('보관본으로 남겼습니다');
     // (1) 앞머리는 한 번만
-    expect(message.match(/\[b-studio\]/g) ?? []).toHaveLength(1);
+    expect(message.match(/\[jangseung\]/g) ?? []).toHaveLength(1);
     // (2) 보관본으로 남긴 파일이 있으면 "바뀐 파일은 없었습니다"를 덧붙이지 않는다
     expect(message).not.toContain('바뀐 파일은 없었습니다');
     // 화면·기록에 남는 끝 글도 같은 글이다
     const finished = session.ofType('run_finished').at(-1)!;
-    expect(finished.summary.match(/\[b-studio\]/g) ?? []).toHaveLength(1);
+    expect(finished.summary.match(/\[jangseung\]/g) ?? []).toHaveLength(1);
     expect(finished.summary).not.toContain('바뀐 파일은 없었습니다');
     // 판정은 그대로: 기억한 브랜치로 돌아오고 작업 복사본도 마지막 체크포인트와 같다
     expect(await branchOf(session)).toBe(rememberedGitForTest(session.id)!.branch);

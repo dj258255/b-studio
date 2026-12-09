@@ -106,7 +106,7 @@ async fn run() -> Result<ExitCode, String> {
     };
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     // launch는 /api/health로 따로 보지만, main.ts처럼 주소 한 줄을 찍는다
-    println!("b-studio 서버가 떴습니다: http://{}:{}", config.hostname, port);
+    println!("jangseung 서버가 떴습니다: http://{}:{}", config.hostname, port);
 
     let (stop_serving, stopped) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(proxy::serve(listener, proxy::router(socket.clone(), proxy::AuthGate::from_process_env()), async {
@@ -167,7 +167,7 @@ async fn run_rust(config: &cli::Config) -> Result<ExitCode, String> {
     let listener = TcpListener::bind((config.hostname.as_str(), config.port)).await.map_err(|error| format!("공개 포트를 열지 못했습니다({}:{}): {error}", config.hostname, config.port))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     log(&format!("Rust 엔진으로 답합니다(Node 없음). 세션 폴더: {}, 로컬 토큰 파일: {}", sessions_dir.display(), token_file.display()));
-    println!("b-studio 서버가 떴습니다: http://{}:{}", config.hostname, port);
+    println!("jangseung 서버가 떴습니다: http://{}:{}", config.hostname, port);
     let app = std::sync::Arc::new(bstudio_server::engine::serve::EngineApp::new(sessions_dir, env));
     let (stop_serving, stopped) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(proxy::serve(listener, proxy::engine_router(app.clone(), proxy::AuthGate::from_process_env()), async {

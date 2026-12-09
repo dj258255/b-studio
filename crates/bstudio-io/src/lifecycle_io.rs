@@ -172,7 +172,7 @@ pub async fn cleanup_sandbox(docker_bin: &str, id: &str, asset_root: &str, cwd: 
         Ok(_) => match remove_sandbox_images(docker_bin, id, cwd).await {
             Ok(()) => {}
             Err(RemoveImagesError::Exec(error)) => failure = Some(error.message),
-            Err(RemoveImagesError::InvalidId) => failure = Some(format!("b-studio가 만든 샌드박스 id가 아닙니다: {id}")),
+            Err(RemoveImagesError::InvalidId) => failure = Some(format!("jangseung이 만든 샌드박스 id가 아닙니다: {id}")),
         },
     }
     // 평가 자산 복사본은 샌드박스와 함께 지운다. 그 샌드박스 id의 폴더만, 링크를 따라가지 않고 지운다
@@ -276,7 +276,7 @@ pub async fn make_work_dir() -> Result<String, String> {
 /// 지우기 실패가 원래 오류(만들기를 거절한 이유)를 가리지 않도록 실패는 글로 돌려주고 부르는 쪽이 던지지 않는다
 pub async fn abort_create(work_dir: &str, asset_root: &str, id: &str) -> Vec<String> {
     if !is_sandbox_id(id) {
-        return vec![format!("b-studio가 만든 샌드박스 id가 아닙니다: {id}")];
+        return vec![format!("jangseung이 만든 샌드박스 id가 아닙니다: {id}")];
     }
     let mut failures = Vec::new();
     if let Err(error) = remove_work_dir(work_dir).await {

@@ -59,6 +59,6 @@ export const AGENT_SELF_TERMINAL_COMMAND = [
   AGENT_FUNCTION,
   `if [ -n "\${${AGENT_FIRST_PROMPT_VAR}+x}" ]; then agent "\$${AGENT_FIRST_PROMPT_VAR}"; else agent; fi`,
   `unset ${AGENT_FIRST_PROMPT_VAR}`,
-  'printf "%s\\n" "[b-studio] 자체 CLI에서 나왔습니다. 다시 띄우려면 agent 를 입력하세요."',
+  'printf "%s\\n" "[jangseung] 자체 CLI에서 나왔습니다. 다시 띄우려면 agent 를 입력하세요."',
   `exec bash --rcfile ${shellQuote(RC_PATH)}`,
 ].join('\n');

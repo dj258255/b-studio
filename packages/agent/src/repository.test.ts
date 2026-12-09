@@ -65,7 +65,7 @@ function fakeFetch(responses: Array<{ status: number; body: unknown; headers?: R
   return { fn, calls };
 }
 
-const input = { title: '[b-studio] 메모 추가', body: '본문', base: 'main', branch: 'b-studio/orders-s1' };
+const input = { title: '[jangseung] 메모 추가', body: '본문', base: 'main', branch: 'b-studio/orders-s1' };
 
 describe('createPullRequest', () => {
   it('GitHub에 PR을 만든다', async () => {
@@ -280,7 +280,7 @@ describe('buildPullRequest', () => {
     });
 
     // 두 번째 커밋이 파일을 더 많이 바꿔(2개 > 1개) 제목의 기본값이 된다
-    expect(title).toBe('[b-studio] 주문에 배송 메모 필드 추가해줘');
+    expect(title).toBe('[jangseung] 주문에 배송 메모 필드 추가해줘');
     expect(body).toContain('- 기준 브랜치: `main`');
     expect(body).toContain('### 1. 주문 목록 API와 화면을 만들어줘');
     expect(body).toContain('~~~text\n검증 통과\n- api: 재시작 후 준비 완료\n~~~');
@@ -296,7 +296,7 @@ describe('buildPullRequest', () => {
       commits: [{ sha: 'a'.repeat(40), shortSha: 'aaaaaaa', subject: '요청: 작업 분해 통합: 다음 필수(must) 요구사항을 모두 구현', body: '', files: Array.from({ length: 30 }, (_, i) => `api/f${i}.java`) }],
     });
 
-    expect(title).toBe('[b-studio] feat: 요구사항 3개 구현과 검증 (R2~R23)');
+    expect(title).toBe('[jangseung] feat: 요구사항 3개 구현과 검증 (R2~R23)');
   });
 
   it('요구사항이 하나이고 커밋도 하나면 "N개 구현과 검증"으로 뭉뚱그리지 않고 그 커밋 제목을 그대로 요약한다(ADR-115)', () => {
@@ -308,7 +308,7 @@ describe('buildPullRequest', () => {
       commits: [{ sha: 'a'.repeat(40), shortSha: 'aaaaaaa', subject: '요청: feat: [R17] 상세 화면 댓글 입력칸에 남은 글자 수를 보여 준다', body: '', files: ['web/comment-form.tsx'] }],
     });
 
-    expect(title).toBe('[b-studio] feat: [R17] 상세 화면 댓글 입력칸에 남은 글자 수를 보여 준다');
+    expect(title).toBe('[jangseung] feat: [R17] 상세 화면 댓글 입력칸에 남은 글자 수를 보여 준다');
   });
 
   it('요구사항이 하나여도 커밋이 여러 개면(병합 커밋 등) 수·범위 요약으로 되돌아간다', () => {
@@ -323,7 +323,7 @@ describe('buildPullRequest', () => {
       ],
     });
 
-    expect(title).toBe('[b-studio] feat: 요구사항 1개 구현과 검증 (R17)');
+    expect(title).toBe('[jangseung] feat: 요구사항 1개 구현과 검증 (R17)');
   });
 
   it('제목은 접두어를 포함해 72자 안팎을 넘지 않는다', () => {
@@ -343,7 +343,7 @@ describe('buildPullRequest', () => {
     });
 
     expect(title.length).toBeLessThanOrEqual(72);
-    expect(title.startsWith('[b-studio] ')).toBe(true);
+    expect(title.startsWith('[jangseung] ')).toBe(true);
   });
 
   it('이슈 번호가 있으면 본문 첫 줄에 Closes #N을 넣는다', () => {
@@ -641,7 +641,7 @@ describe('listPullRequests', () => {
     expect(calls[2]?.url).toBe('https://api.github.com/repos/acme/orders/pulls/21/reviews?per_page=100');
   });
 
-  it('b-studio가 만든 브랜치가 아니면 세션 id를 채우지 않는다', async () => {
+  it('jangseung이 만든 브랜치가 아니면 세션 id를 채우지 않는다', async () => {
     const { fn } = fakeFetch([
       { status: 200, body: [pull({ head: { ref: 'feature/manual', sha: 'def456' } })] },
       { status: 200, body: { check_runs: [] } },
@@ -1040,14 +1040,14 @@ describe('mergeManagedPullRequestBody', () => {
     expect(merged).toBe(`사람이 위에 적은 메모\n\n${PR_MANAGED_BODY_BEGIN}\n새 초안\n${PR_MANAGED_BODY_END}\n\n사람이 아래에 적은 메모`);
   });
 
-  it('마커가 없지만 b-studio가 만든 옛 본문(## 요청·## 검증 절이 있다)이면 통째로 마커로 감싸 바꾼다(버그 리포트 85, PR #22)', () => {
-    const legacy = ['Closes #16', '', '`orders` 프로젝트의 b-studio 세션에서 처리한 요청 1건입니다.', '', '## 요청', '', '### 1. 메모 추가', '', '## 검증', '', '- 통과'].join('\n');
+  it('마커가 없지만 jangseung이 만든 옛 본문(## 요청·## 검증 절이 있다)이면 통째로 마커로 감싸 바꾼다(버그 리포트 85, PR #22)', () => {
+    const legacy = ['Closes #16', '', '`orders` 프로젝트의 jangseung 세션에서 처리한 요청 1건입니다.', '', '## 요청', '', '### 1. 메모 추가', '', '## 검증', '', '- 통과'].join('\n');
     const merged = mergeManagedPullRequestBody(legacy, '새 초안');
     expect(merged).toBe(`${PR_MANAGED_BODY_BEGIN}\n새 초안\n${PR_MANAGED_BODY_END}`);
   });
 
-  it('상한에서 잘린 옛 본문(## 요청은 있고 ## 검증은 잘려 없다)도 b-studio의 것으로 보고 통째로 바꾼다(이슈 #663, 실측: BE-commerce PR #470)', () => {
-    const truncated = ['`be-commerce` 프로젝트의 b-studio 세션에서 처리한 요청 47건입니다.', '', '## 요청', '', '### 1. 요구사항을 정리한다', '', '상세 '.repeat(2000), '', '(본문이 길어 뒷부분을 생략했습니다)'].join('\n');
+  it('상한에서 잘린 옛 본문(## 요청은 있고 ## 검증은 잘려 없다)도 jangseung의 것으로 보고 통째로 바꾼다(이슈 #663, 실측: BE-commerce PR #470)', () => {
+    const truncated = ['`be-commerce` 프로젝트의 jangseung 세션에서 처리한 요청 47건입니다.', '', '## 요청', '', '### 1. 요구사항을 정리한다', '', '상세 '.repeat(2000), '', '(본문이 길어 뒷부분을 생략했습니다)'].join('\n');
     expect(truncated).not.toContain('## 검증');
     const merged = mergeManagedPullRequestBody(truncated, '새 초안');
     // 예전에는 옛 본문 뒤에 새 영역을 붙였고, 합친 것이 다시 잘려 새 초안이 사라졌다
@@ -1070,7 +1070,7 @@ describe('mergeManagedPullRequestBody', () => {
     expect(mergeManagedPullRequestBody(merged, '다음 초안')).toBe(`사람이 위에 적은 메모\n\n${PR_MANAGED_BODY_BEGIN}\n다음 초안\n${PR_MANAGED_BODY_END}\n\n사람이 아래에 적은 메모`);
   });
 
-  it('마커도 없고 b-studio 본문 같지도 않으면(사람이 통째로 새로 쓴 설명) 지우지 않고 아래에 마커 영역을 덧붙인다', () => {
+  it('마커도 없고 jangseung 본문 같지도 않으면(사람이 통째로 새로 쓴 설명) 지우지 않고 아래에 마커 영역을 덧붙인다', () => {
     const humanWritten = '이 PR은 결제 재시도 로직을 담당 팀과 상의해 직접 작성했습니다.';
     const merged = mergeManagedPullRequestBody(humanWritten, '새 초안');
     expect(merged).toBe(`${humanWritten}\n\n${PR_MANAGED_BODY_BEGIN}\n새 초안\n${PR_MANAGED_BODY_END}`);
@@ -1092,7 +1092,7 @@ describe('updatePullRequestBody', () => {
 
   it('사람이 쓴 긴 본문 때문에 관리 영역이 들어갈 자리가 없으면 고치지 않고 알린다(갱신됐다고 하지 않는다)', async () => {
     const { fn, calls } = fakeFetch([{ status: 200, body: { body: '사람이 직접 쓴 아주 긴 설명 '.repeat(4000) } }]);
-    await expect(updatePullRequestBody(github, 22, '새 초안', { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow('PR 본문이 길이 한도에 가까워 b-studio 영역을 넣지 못했습니다');
+    await expect(updatePullRequestBody(github, 22, '새 초안', { env: { B_STUDIO_GITHUB_TOKEN: 't' }, fetch: fn })).rejects.toThrow('PR 본문이 길이 한도에 가까워 jangseung 영역을 넣지 못했습니다');
     expect(calls).toHaveLength(1);
   });
 

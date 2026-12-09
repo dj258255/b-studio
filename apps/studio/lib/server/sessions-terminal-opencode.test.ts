@@ -407,7 +407,7 @@ describe('OpenCode 터미널: 진짜 플러그인 → 진짜 훅 서버 → 진�
     fake.failCommands = ['test'];
     await endTurn(cli, '추가했습니다.');
     expect(cli.prompted).toHaveLength(1);
-    expect(cli.prompted[0]).toContain('[b-studio 검증 게이트]');
+    expect(cli.prompted[0]).toContain('[jangseung 검증 게이트]');
     expect(cli.prompted[0]).toContain('unit');
     expect(getSnapshot(session.id)!.checkpoints).toHaveLength(before);
     expect(getSnapshot(session.id)!.running).toBe(true);
@@ -436,10 +436,10 @@ describe('OpenCode 터미널: 진짜 플러그인 → 진짜 훅 서버 → 진�
 
     await gateway.close();
     const denied = await writeTool(session, cli, 'api/src/Second.java', 'class Second {}\n');
-    expect(denied.blocked).toContain('[b-studio] 관문에 닿지 못해');
+    expect(denied.blocked).toContain('[jangseung] 관문에 닿지 못해');
     await expect(fileOf(session, 'api/src/Second.java')).rejects.toThrow();
     // 읽기 도구도 관문에 묻는다(읽기 표는 서버에 한 곳이다): 닿지 못하면 막힌다
-    expect((await toolCall(cli, 'read', { filePath: 'a' })).blocked).toContain('[b-studio] 관문에 닿지 못해');
+    expect((await toolCall(cli, 'read', { filePath: 'a' })).blocked).toContain('[jangseung] 관문에 닿지 못해');
     // 요청 받기도 막는다
     expect((await userPrompt(cli, '다음')).error).toContain('요청을 보내지 않았습니다');
     // 턴 끝은 통과로 읽지 않는다: 체크포인트가 없고, 검증하지 못했다는 글이 다음 요청으로 간다
@@ -459,7 +459,7 @@ describe('OpenCode 터미널: 진짜 플러그인 → 진짜 훅 서버 → 진�
     await expect(fileOf(session, 'api/src/A.java')).rejects.toThrow();
     const dead = await launchCli(session, () => ({ url: 'http://127.0.0.1:1', token: 'x' }));
     await dead.cli.configure();
-    expect((await writeTool(session, dead.cli, 'api/src/B.java', 'class B {}\n')).blocked).toContain('[b-studio] 관문에 닿지 못해');
+    expect((await writeTool(session, dead.cli, 'api/src/B.java', 'class B {}\n')).blocked).toContain('[jangseung] 관문에 닿지 못해');
     await expect(fileOf(session, 'api/src/B.java')).rejects.toThrow();
     await stopSession(session.id);
   }, 30_000);

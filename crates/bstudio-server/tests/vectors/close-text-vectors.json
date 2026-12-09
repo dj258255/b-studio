@@ -1635,7 +1635,7 @@
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -1643,11 +1643,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -1655,11 +1655,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -1669,11 +1669,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -1686,11 +1686,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -1705,11 +1705,11 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -1717,11 +1717,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -1729,11 +1729,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -1743,11 +1743,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -1760,11 +1760,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -1779,7 +1779,7 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "stopped",
@@ -2079,7 +2079,7 @@
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -2087,11 +2087,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -2099,11 +2099,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -2113,11 +2113,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -2130,11 +2130,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -2149,11 +2149,11 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2161,11 +2161,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2173,11 +2173,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2187,11 +2187,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2204,11 +2204,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2223,7 +2223,7 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유\n\n변경은 되돌리지 않았습니다."
+   "out": "[jangseung] 사유\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "platform_kept",
@@ -2284,80 +2284,6 @@
    "text": "platform_kept",
    "summary": "  앞뒤 공백 \n",
    "outcomeKnown": false,
-   "run": {
-    "env": {}
-   },
-   "reverted": [],
-   "revertError": "",
-   "keptDocs": [
-    "docs/a.md",
-    "docs/b.md",
-    "docs/c.md",
-    "docs/d.md",
-    "docs/e.md",
-    "docs/f.md"
-   ],
-   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
-  },
-  {
-   "text": "platform_kept",
-   "summary": "  앞뒤 공백 \n",
-   "outcomeKnown": true,
-   "run": {
-    "env": {}
-   },
-   "reverted": null,
-   "revertError": "git 오류: lock",
-   "keptDocs": [],
-   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
-  },
-  {
-   "text": "platform_kept",
-   "summary": "  앞뒤 공백 \n",
-   "outcomeKnown": true,
-   "run": {
-    "env": {}
-   },
-   "reverted": [],
-   "revertError": "",
-   "keptDocs": [],
-   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
-  },
-  {
-   "text": "platform_kept",
-   "summary": "  앞뒤 공백 \n",
-   "outcomeKnown": true,
-   "run": {
-    "env": {}
-   },
-   "reverted": [
-    "a.ts"
-   ],
-   "revertError": "",
-   "keptDocs": [],
-   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
-  },
-  {
-   "text": "platform_kept",
-   "summary": "  앞뒤 공백 \n",
-   "outcomeKnown": true,
-   "run": {
-    "env": {}
-   },
-   "reverted": [
-    "a.ts",
-    "b.ts"
-   ],
-   "revertError": "",
-   "keptDocs": [
-    "docs/a.md"
-   ],
-   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
-  },
-  {
-   "text": "platform_kept",
-   "summary": "  앞뒤 공백 \n",
-   "outcomeKnown": true,
    "run": {
     "env": {}
    },
@@ -2374,33 +2300,33 @@
    "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
   },
   {
-   "text": "kept",
-   "summary": "",
-   "outcomeKnown": false,
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
    "run": {
     "env": {}
    },
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
   },
   {
-   "text": "kept",
-   "summary": "",
-   "outcomeKnown": false,
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
    "run": {
     "env": {}
    },
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
   },
   {
-   "text": "kept",
-   "summary": "",
-   "outcomeKnown": false,
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
    "run": {
     "env": {}
    },
@@ -2409,12 +2335,12 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
   },
   {
-   "text": "kept",
-   "summary": "",
-   "outcomeKnown": false,
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
    "run": {
     "env": {}
    },
@@ -2426,12 +2352,12 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
   },
   {
-   "text": "kept",
-   "summary": "",
-   "outcomeKnown": false,
+   "text": "platform_kept",
+   "summary": "  앞뒤 공백 \n",
+   "outcomeKnown": true,
    "run": {
     "env": {}
    },
@@ -2445,12 +2371,12 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "앞뒤 공백 \n\n\n변경은 되돌리지 않았습니다."
   },
   {
    "text": "kept",
    "summary": "",
-   "outcomeKnown": true,
+   "outcomeKnown": false,
    "run": {
     "env": {}
    },
@@ -2462,7 +2388,7 @@
   {
    "text": "kept",
    "summary": "",
-   "outcomeKnown": true,
+   "outcomeKnown": false,
    "run": {
     "env": {}
    },
@@ -2474,7 +2400,7 @@
   {
    "text": "kept",
    "summary": "",
-   "outcomeKnown": true,
+   "outcomeKnown": false,
    "run": {
     "env": {}
    },
@@ -2488,7 +2414,7 @@
   {
    "text": "kept",
    "summary": "",
-   "outcomeKnown": true,
+   "outcomeKnown": false,
    "run": {
     "env": {}
    },
@@ -2505,7 +2431,7 @@
   {
    "text": "kept",
    "summary": "",
-   "outcomeKnown": true,
+   "outcomeKnown": false,
    "run": {
     "env": {}
    },
@@ -2523,81 +2449,7 @@
   },
   {
    "text": "kept",
-   "summary": "[b-studio] 사유",
-   "outcomeKnown": false,
-   "run": {
-    "env": {}
-   },
-   "reverted": null,
-   "revertError": "git 오류: lock",
-   "keptDocs": [],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
-  },
-  {
-   "text": "kept",
-   "summary": "[b-studio] 사유",
-   "outcomeKnown": false,
-   "run": {
-    "env": {}
-   },
-   "reverted": [],
-   "revertError": "",
-   "keptDocs": [],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
-  },
-  {
-   "text": "kept",
-   "summary": "[b-studio] 사유",
-   "outcomeKnown": false,
-   "run": {
-    "env": {}
-   },
-   "reverted": [
-    "a.ts"
-   ],
-   "revertError": "",
-   "keptDocs": [],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
-  },
-  {
-   "text": "kept",
-   "summary": "[b-studio] 사유",
-   "outcomeKnown": false,
-   "run": {
-    "env": {}
-   },
-   "reverted": [
-    "a.ts",
-    "b.ts"
-   ],
-   "revertError": "",
-   "keptDocs": [
-    "docs/a.md"
-   ],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
-  },
-  {
-   "text": "kept",
-   "summary": "[b-studio] 사유",
-   "outcomeKnown": false,
-   "run": {
-    "env": {}
-   },
-   "reverted": [],
-   "revertError": "",
-   "keptDocs": [
-    "docs/a.md",
-    "docs/b.md",
-    "docs/c.md",
-    "docs/d.md",
-    "docs/e.md",
-    "docs/f.md"
-   ],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
-  },
-  {
-   "text": "kept",
-   "summary": "[b-studio] 사유",
+   "summary": "",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2605,11 +2457,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
   },
   {
    "text": "kept",
-   "summary": "[b-studio] 사유",
+   "summary": "",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2617,11 +2469,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
   },
   {
    "text": "kept",
-   "summary": "[b-studio] 사유",
+   "summary": "",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2631,11 +2483,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
   },
   {
    "text": "kept",
-   "summary": "[b-studio] 사유",
+   "summary": "",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2648,11 +2500,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
   },
   {
    "text": "kept",
-   "summary": "[b-studio] 사유",
+   "summary": "",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -2667,7 +2519,155 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+   "out": "샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": false,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": null,
+   "revertError": "git 오류: lock",
+   "keptDocs": [],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [
+    "a.ts",
+    "b.ts"
+   ],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md"
+   ],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
+  },
+  {
+   "text": "kept",
+   "summary": "[jangseung] 사유",
+   "outcomeKnown": true,
+   "run": {
+    "env": {}
+   },
+   "reverted": [],
+   "revertError": "",
+   "keptDocs": [
+    "docs/a.md",
+    "docs/b.md",
+    "docs/c.md",
+    "docs/d.md",
+    "docs/e.md",
+    "docs/f.md"
+   ],
+   "out": "[jangseung] 사유\n\n샌드박스가 켜지는 중이거나 켜지지 못해 변경을 되돌리지 못했습니다. 바뀐 파일은 작업 복사본에 그대로 남아 있습니다."
   },
   {
    "text": "kept",
@@ -2967,7 +2967,7 @@
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -2975,11 +2975,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n변경을 되돌리지 못했습니다: git 오류: lock."
+   "out": "[jangseung] 사유\n\n변경을 되돌리지 못했습니다: git 오류: lock."
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -2987,11 +2987,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n바뀐 파일은 없었습니다."
+   "out": "[jangseung] 사유\n\n바뀐 파일은 없었습니다."
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -3001,11 +3001,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+   "out": "[jangseung] 사유\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -3018,11 +3018,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
+   "out": "[jangseung] 사유\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -3037,11 +3037,11 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유\n\n되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
+   "out": "[jangseung] 사유\n\n되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -3049,11 +3049,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n변경을 되돌리지 못했습니다: git 오류: lock."
+   "out": "[jangseung] 사유\n\n변경을 되돌리지 못했습니다: git 오류: lock."
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -3061,11 +3061,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -3075,11 +3075,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
+   "out": "[jangseung] 사유\n\n바뀐 파일 1개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다)."
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -3092,11 +3092,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
+   "out": "[jangseung] 사유\n\n바뀐 파일 2개를 되돌렸습니다(대화 탭에서 되살릴 수 있습니다). 문서 1개(docs/a.md)는 되돌리지 않고 체크포인트로 남겼습니다."
   },
   {
    "text": "reverted",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -3111,7 +3111,7 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유\n\n되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
+   "out": "[jangseung] 사유\n\n되돌릴 변경은 없었고 문서 6개(docs/a.md, docs/b.md, docs/c.md, docs/d.md, docs/e.md 외 1개)는 되돌리지 않고 체크포인트로 남겼습니다."
   },
   {
    "text": "reverted",
@@ -3787,7 +3787,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -3799,7 +3799,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -3814,7 +3814,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -3831,7 +3831,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -3843,7 +3843,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -3858,7 +3858,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -3875,7 +3875,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -3889,7 +3889,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -3906,7 +3906,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -3925,7 +3925,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -3942,7 +3942,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -3962,7 +3962,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -3984,7 +3984,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -4003,7 +4003,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -4025,7 +4025,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "stopReason": "budget",
@@ -4049,7 +4049,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -4061,7 +4061,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4076,7 +4076,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4093,7 +4093,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -4101,11 +4101,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4116,11 +4116,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4133,11 +4133,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -4151,7 +4151,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4168,7 +4168,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4187,7 +4187,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -4204,7 +4204,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4224,7 +4224,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4246,7 +4246,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -4265,7 +4265,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4287,7 +4287,7 @@
   },
   {
    "text": "cancelled_report",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "stopReason": "budget",
@@ -4983,7 +4983,7 @@
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -4991,11 +4991,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -5003,11 +5003,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -5017,11 +5017,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -5034,11 +5034,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": false,
    "run": {
     "env": {}
@@ -5053,11 +5053,11 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -5065,11 +5065,11 @@
    "reverted": null,
    "revertError": "git 오류: lock",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -5077,11 +5077,11 @@
    "reverted": [],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -5091,11 +5091,11 @@
    ],
    "revertError": "",
    "keptDocs": [],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -5108,11 +5108,11 @@
    "keptDocs": [
     "docs/a.md"
    ],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
-   "summary": "[b-studio] 사유",
+   "summary": "[jangseung] 사유",
    "outcomeKnown": true,
    "run": {
     "env": {}
@@ -5127,7 +5127,7 @@
     "docs/e.md",
     "docs/f.md"
    ],
-   "out": "[b-studio] 사유"
+   "out": "[jangseung] 사유"
   },
   {
    "text": "settled",
@@ -5284,7 +5284,7 @@
    "reverted": [
     "a.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "메모 필드 추가",
@@ -5310,7 +5310,7 @@
     "src/file18.ts",
     "src/file19.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "메모 필드 추가",
@@ -5337,7 +5337,7 @@
     "src/file19.ts",
     "src/file20.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "메모 필드 추가",
@@ -5365,14 +5365,14 @@
     "src/file20.ts",
     "src/file21.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"메모 필드 추가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
    "reverted": [
     "a.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
@@ -5398,7 +5398,7 @@
     "src/file18.ts",
     "src/file19.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
@@ -5425,7 +5425,7 @@
     "src/file19.ts",
     "src/file20.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
@@ -5453,14 +5453,14 @@
     "src/file20.ts",
     "src/file21.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
    "reverted": [
     "a.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
@@ -5486,7 +5486,7 @@
     "src/file18.ts",
     "src/file19.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
@@ -5513,7 +5513,7 @@
     "src/file19.ts",
     "src/file20.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
@@ -5541,14 +5541,14 @@
     "src/file20.ts",
     "src/file21.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가… (1자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다끝",
    "reverted": [
     "a.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다끝",
@@ -5574,7 +5574,7 @@
     "src/file18.ts",
     "src/file19.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다끝",
@@ -5601,7 +5601,7 @@
     "src/file19.ts",
     "src/file20.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나다끝",
@@ -5629,14 +5629,14 @@
     "src/file20.ts",
     "src/file21.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가나… (2자 줄임)\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "a\nb \"따옴표\"",
    "reverted": [
     "a.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 1개: a.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "a\nb \"따옴표\"",
@@ -5662,7 +5662,7 @@
     "src/file18.ts",
     "src/file19.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 20개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "a\nb \"따옴표\"",
@@ -5689,7 +5689,7 @@
     "src/file19.ts",
     "src/file20.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 21개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   },
   {
    "request": "a\nb \"따옴표\"",
@@ -5717,21 +5717,21 @@
     "src/file20.ts",
     "src/file21.ts"
    ],
-   "out": "[b-studio] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다."
+   "out": "[jangseung] 앞 요청(\"a\nb \"따옴표\"\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 22개: src/file0.ts, src/file1.ts, src/file2.ts, src/file3.ts, src/file4.ts, src/file5.ts, src/file6.ts, src/file7.ts, src/file8.ts, src/file9.ts, src/file10.ts, src/file11.ts, src/file12.ts, src/file13.ts, src/file14.ts, src/file15.ts, src/file16.ts, src/file17.ts, src/file18.ts, src/file19.ts 외. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다."
   }
  ],
  "platformNotice": [
   {
    "failure": "docker 응답 없음",
-   "out": "b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: docker 응답 없음"
+   "out": "jangseung 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: docker 응답 없음"
   },
   {
    "failure": "",
-   "out": "b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: "
+   "out": "jangseung 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: "
   },
   {
    "failure": "a\n\"b\"",
-   "out": "b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: a\n\"b\""
+   "out": "jangseung 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: a\n\"b\""
   }
  ],
  "runFinished": [

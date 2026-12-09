@@ -5,7 +5,7 @@ import { cliPreflightFailure, type CliPreflightFailure } from './cli-failure';
 export const COMMAND = 'opencode';
 
 /** `listOpenCodeModels`가 무료 Zen 모델에 붙이는 쓸 수 없음 이유 */
-export const OPENCODE_FREE_UNUSABLE_REASON = '무료 Zen 티어는 b-studio 구성(내장 도구 끔)을 거절합니다';
+export const OPENCODE_FREE_UNUSABLE_REASON = '무료 Zen 티어는 jangseung 구성(내장 도구 끔)을 거절합니다';
 
 /**
  * 샌드박스를 띄우기 전에 이 PC의 OpenCode CLI가 있는지 확인한다.

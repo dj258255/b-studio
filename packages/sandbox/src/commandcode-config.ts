@@ -108,7 +108,7 @@ export async function commandCodeModLoadRefusal(check: CommandCodeModLoadCheck):
   return undefined;
 }
 
-const OTHER_SOURCES_HINT = 'b-studio의 터미널은 b-studio의 mod 하나만 불러와야 합니다. 그 설정을 지운 뒤 다시 여세요';
+const OTHER_SOURCES_HINT = 'jangseung의 터미널은 jangseung의 mod 하나만 불러와야 합니다. 그 설정을 지운 뒤 다시 여세요';
 
 async function settingsRefusal(file: string): Promise<Refusal> {
   let text: string;
@@ -116,26 +116,26 @@ async function settingsRefusal(file: string): Promise<Refusal> {
     text = await readFile(file, 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    return `Command Code 설정 파일 ${file}을(를) 읽지 못해 터미널을 열지 않았습니다(${(error as Error).message}). 설정이 b-studio의 mod를 끄는지 알 수 없습니다`;
+    return `Command Code 설정 파일 ${file}을(를) 읽지 못해 터미널을 열지 않았습니다(${(error as Error).message}). 설정이 jangseung의 mod를 끄는지 알 수 없습니다`;
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return `Command Code 설정 파일 ${file}을(를) JSON으로 읽지 못해 터미널을 열지 않았습니다. 설정이 b-studio의 mod를 끄는지 알 수 없습니다. 고치거나 지운 뒤 다시 여세요`;
+    return `Command Code 설정 파일 ${file}을(를) JSON으로 읽지 못해 터미널을 열지 않았습니다. 설정이 jangseung의 mod를 끄는지 알 수 없습니다. 고치거나 지운 뒤 다시 여세요`;
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
   const mods = (parsed as Record<string, unknown>).mods;
   if (typeof mods !== 'object' || mods === null || Array.isArray(mods)) return undefined;
   const record = mods as Record<string, unknown>;
-  if (record.disableAll === true) return `Command Code 설정 ${file}의 mods.disableAll이 켜져 있어 b-studio의 mod가 불러와지지 않습니다. 이 값을 지운 뒤 다시 여세요`;
+  if (record.disableAll === true) return `Command Code 설정 ${file}의 mods.disableAll이 켜져 있어 jangseung의 mod가 불러와지지 않습니다. 이 값을 지운 뒤 다시 여세요`;
   if (Array.isArray(record.disabled)) {
     const ours = fold(OUR_MOD_NAME);
     for (const entry of record.disabled) {
       if (typeof entry !== 'string') continue;
       // 이름 그대로이거나 파일 이름 꼴(확장자가 붙은 것)이어도 같은 mod로 읽는다. 넓게 맞춰 더 막는다
       if (fold(entry) === ours || fold(entry.replace(MOD_EXTENSION_ANY_CASE, '')) === ours) {
-        return `Command Code 설정 ${file}의 mods.disabled에 b-studio의 mod(${OUR_MOD_NAME})가 들어 있어 불러와지지 않습니다. 그 이름을 지운 뒤 다시 여세요`;
+        return `Command Code 설정 ${file}의 mods.disabled에 jangseung의 mod(${OUR_MOD_NAME})가 들어 있어 불러와지지 않습니다. 그 이름을 지운 뒤 다시 여세요`;
       }
     }
   }

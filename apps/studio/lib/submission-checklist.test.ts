@@ -439,7 +439,7 @@ describe('checkRequirements — 명세 탭 상태', () => {
 
 describe('matchAcceptanceAgainstDocs — kind: docs 요구사항의 문서 증거(ADR-103)', () => {
   const README = [
-    '# b-studio',
+    '# jangseung',
     '',
     '## 개요',
     '팀 과제 관리 앱입니다.',

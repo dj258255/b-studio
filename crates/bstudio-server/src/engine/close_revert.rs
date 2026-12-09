@@ -190,7 +190,7 @@ async fn realign_git(fx: &dyn RevertEffects, remembered: &GitMemory) -> Result<R
             if after == bstudio_session::git_realign::After::Aligned {
                 Ok(Realignment::Restored(restored))
             } else {
-                Ok(Realignment::Unrestorable("되돌린 뒤에도 HEAD·브랜치가 b-studio가 기억한 것과 다릅니다".to_owned()))
+                Ok(Realignment::Unrestorable("되돌린 뒤에도 HEAD·브랜치가 jangseung이 기억한 것과 다릅니다".to_owned()))
             }
         }
         // 풀기는 `allow_unwind:false`에서 나오지 않는다. 알아보지 못한 결정은 되돌리지 못한 것이다

@@ -102,7 +102,7 @@ describe('실패 원인 분류', () => {
 
   it('OpenCode 무료 Zen 거절은 provider_gate로, 한도와 구분한다', () => {
     // 러너가 한국어 요약으로 알린다
-    const summary = plan({ status: 'failed', error: 'OpenCode 무료(Zen) 모델은 내장 도구를 끈 b-studio 구성에서 거절됩니다. `opencode auth login`으로 제공자에 로그인하고 그 제공자의 모델을 고르세요' });
+    const summary = plan({ status: 'failed', error: 'OpenCode 무료(Zen) 모델은 내장 도구를 끈 jangseung 구성에서 거절됩니다. `opencode auth login`으로 제공자에 로그인하고 그 제공자의 모델을 고르세요' });
     const result = classify(summary, undefined);
     expect(result.category).toBe('provider_gate');
     expect(result.detail).toContain('무료(Zen)');

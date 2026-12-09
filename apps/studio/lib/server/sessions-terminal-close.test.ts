@@ -371,7 +371,7 @@ describe('닫는 도중 던져도 점유는 풀린다 (의심 3)', () => {
     const session = await open({ lazy: true });
     // 알림(notice)을 받는 쪽(구독자)이 던진다. 닫기가 이 알림을 내는 도중이다
     subscribe(session.id, (event) => {
-      if (event.type === 'notice' && event.text.includes('b-studio 쪽(샌드박스·도커) 문제')) throw new Error('구독자가 던졌습니다');
+      if (event.type === 'notice' && event.text.includes('jangseung 쪽(샌드박스·도커) 문제')) throw new Error('구독자가 던졌습니다');
     });
     fake.startFails = true;
     await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });

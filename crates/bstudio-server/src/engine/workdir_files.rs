@@ -173,7 +173,7 @@ fn exclude_from_git(root: &str, files: &[String]) -> Result<bool, FileFailure> {
     }
     fs::create_dir_all(git_dir.join("info")).map_err(|error| failed("폴더를 만들지 못했습니다", error))?;
     let prefix = if !current.is_empty() && !current.ends_with('\n') { "\n" } else { "" };
-    let text = format!("{prefix}# b-studio가 만든 파일\n{}\n", missing.iter().map(|line| line.as_str()).collect::<Vec<_>>().join("\n"));
+    let text = format!("{prefix}# jangseung이 만든 파일\n{}\n", missing.iter().map(|line| line.as_str()).collect::<Vec<_>>().join("\n"));
     use std::io::Write;
     let mut handle = fs::OpenOptions::new().append(true).create(true).open(&exclude).map_err(|error| failed("무시 목록을 열지 못했습니다", error))?;
     handle.write_all(text.as_bytes()).map_err(|error| failed("무시 목록을 쓰지 못했습니다", error))?;

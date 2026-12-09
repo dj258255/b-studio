@@ -40,7 +40,7 @@ export function geminiHookSeconds(event: GeminiHookEvent): number {
   }
 }
 
-export const GEMINI_HOOK = String.raw`// b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
+export const GEMINI_HOOK = String.raw`// jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -54,7 +54,7 @@ const ENV_NAMES_ENV = __B_STUDIO_ENV_NAMES_ENV__;
 // 시간 상한은 낮추기만 할 수 있다(시험이 쓴다). 낮추면 더 막을 뿐이다
 const TIMEOUT_CAP_MS = Number(process.env.B_STUDIO_HOOK_TIMEOUT_MS);
 const event = process.argv[2] ?? '';
-const REASON_HEAD = '[b-studio] 관문에 닿지 못해(';
+const REASON_HEAD = '[jangseung] 관문에 닿지 못해(';
 
 const isPlain = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const nonEmpty = (value) => typeof value === 'string' && value.trim() !== '';
@@ -204,7 +204,7 @@ function introducedRiskyEnv() {
   for (const name of names.split(/\s+/)) if (name !== '' && !known.has(name) && riskyEnvName(name)) return name;
   return undefined;
 }
-const ENV_REASON_HEAD = '[b-studio] Gemini의 환경에 시작한 뒤 새로 생긴 설정·샌드박스 변수(';
+const ENV_REASON_HEAD = '[jangseung] Gemini의 환경에 시작한 뒤 새로 생긴 설정·샌드박스 변수(';
 
 async function main() {
   const chunks = [];
@@ -225,7 +225,7 @@ async function main() {
 
   if (event === 'pre-tool') {
     // 본문을 읽지 못하면 도구 이름 없이 판정하게 되므로 막는다
-    if (!readable || !nonEmpty(input.tool_name)) return deny('[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.');
+    if (!readable || !nonEmpty(input.tool_name)) return deny('[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.');
     try {
       const answer = readPreTool(await post('pre-tool', { hook_event_name: 'PreToolUse', tool_name: input.tool_name, tool_input: input.tool_input, ...cwdOf(input) }));
       if (answer.deny) return deny(answer.deny);
@@ -236,7 +236,7 @@ async function main() {
   }
 
   if (event === 'prompt') {
-    if (!readable || typeof input.prompt !== 'string') return deny('[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.');
+    if (!readable || typeof input.prompt !== 'string') return deny('[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.');
     try {
       const answer = readPrompt(await post('prompt', { hook_event_name: 'UserPromptSubmit', prompt: input.prompt, ...cwdOf(input) }));
       if (answer.blocked) return deny(answer.blocked);

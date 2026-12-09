@@ -49,7 +49,7 @@ function runHookCommand(command: string, timeoutSeconds: number | undefined, inp
  * 다른 이벤트의 실패는 CLI 규약대로 막지 않는다(Stop을 실패로 막으면 턴이 끝나지 않는다)
  */
 function answerOf(event: string, run: HookRun): HookAnswer {
-  const reason = run.blocked ?? (run.failed ? '[b-studio 에이전트] 훅의 답을 끝까지 받지 못해 이 도구를 막았습니다' : undefined);
+  const reason = run.blocked ?? (run.failed ? '[jangseung 에이전트] 훅의 답을 끝까지 받지 못해 이 도구를 막았습니다' : undefined);
   if (reason === undefined || (run.blocked === undefined && event !== 'PreToolUse')) return run.answer;
   if (event === 'PreToolUse') return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
   return { decision: 'block', reason };

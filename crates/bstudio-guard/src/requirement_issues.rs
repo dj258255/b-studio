@@ -188,7 +188,7 @@ pub fn build_status_comment(
     ];
     lines.extend(body);
     lines.push(String::new());
-    lines.push("이 댓글은 b-studio가 자동으로 갱신합니다(새 댓글을 남기지 않고 이 댓글만 고칩니다). 직접 고치지 마세요.".to_owned());
+    lines.push("이 댓글은 jangseung이 자동으로 갱신합니다(새 댓글을 남기지 않고 이 댓글만 고칩니다). 직접 고치지 마세요.".to_owned());
     lines.push("<!-- /b-studio:req-status -->".to_owned());
     Ok(lines.join("\n"))
 }

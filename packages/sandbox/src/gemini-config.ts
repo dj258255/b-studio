@@ -39,7 +39,7 @@ function quote(value: string): string {
 const ENV_BIN = '/usr/bin/env';
 
 /** 막는 훅이 실행되지 못했을 때(노드 없음·스크립트 죽음) 거절이 되게 하는 꼬리. 표준 오류의 글이 있어야 거절로 읽힌다 */
-const FAIL_CLOSED = `|| { echo '[b-studio] 훅 명령이 실행되지 못해 막았습니다' >&2; exit 2; }`;
+const FAIL_CLOSED = `|| { echo '[jangseung] 훅 명령이 실행되지 못해 막았습니다' >&2; exit 2; }`;
 
 const HOOKS: ReadonlyArray<{ gemini: string; event: GeminiHookEvent; name: string; blocking: boolean }> = [
   { gemini: 'SessionStart', event: 'session-start', name: 'b-studio-session-start', blocking: false },
@@ -113,7 +113,7 @@ export interface GeminiLoadCheck {
 }
 
 type Refusal = string | undefined;
-const HINT = 'b-studio의 터미널은 b-studio의 훅 하나만 불러와야 합니다. 그 설정을 지운 뒤 다시 여세요';
+const HINT = 'jangseung의 터미널은 jangseung의 훅 하나만 불러와야 합니다. 그 설정을 지운 뒤 다시 여세요';
 
 function systemSettingsDir(): string {
   return process.platform === 'darwin' ? '/Library/Application Support/GeminiCli' : '/etc/gemini-cli';

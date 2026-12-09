@@ -155,17 +155,17 @@ describe('beforeToolCall: 쓰기 직전 (닫힘으로 실패한다)', () => {
   });
 
   it('관문이 거절하면 도구를 막고 까닭을 additionalContext로 돌려준다', async () => {
-    const reason = '[b-studio] 이 카드가 쓸 수 있는 경로는 api/src입니다.';
+    const reason = '[jangseung] 이 카드가 쓸 수 있는 경로는 api/src입니다.';
     const server = await gateway({ 'pre-tool': { body: { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } } } });
     const { hooks } = await loadMod(await gatewayDir({ url: server.url }));
     expect(await hooks.beforeToolCall!(toolCall('write_file', { file_path: '/work/web/x.txt' }))).toEqual({ block: true, additionalContext: reason });
   });
 
   it('사용자에게만 알리는 글(systemMessage)이 오면 막지 않고 알림 한 줄을 낸다', async () => {
-    const server = await gateway({ 'pre-tool': { body: { systemMessage: '[b-studio] 알림' } } });
+    const server = await gateway({ 'pre-tool': { body: { systemMessage: '[jangseung] 알림' } } });
     const { hooks, notices } = await loadMod(await gatewayDir({ url: server.url }));
     expect(await hooks.beforeToolCall!(toolCall('edit_file', { file_path: '/work/a.ts' }))).toBeUndefined();
-    expect(notices).toEqual(['[b-studio] 알림']);
+    expect(notices).toEqual(['[jangseung] 알림']);
   });
 
   it('서버에 닿지 못하면 막는다(포트가 닫혀 있다)', async () => {
@@ -175,7 +175,7 @@ describe('beforeToolCall: 쓰기 직전 (닫힘으로 실패한다)', () => {
     const { hooks } = await loadMod(dir);
     const answer = (await hooks.beforeToolCall!(toolCall('write_file', { file_path: '/work/a.ts' }))) as { block?: boolean; additionalContext?: string };
     expect(answer.block).toBe(true);
-    expect(answer.additionalContext).toContain('[b-studio] 관문에 닿지 못해');
+    expect(answer.additionalContext).toContain('[jangseung] 관문에 닿지 못해');
   });
 
   it('주소 파일이 없거나 환경 변수가 없으면 막는다', async () => {
@@ -250,9 +250,9 @@ describe('transformInput: 요청 받기', () => {
   });
 
   it('관문이 막으면 요청을 삼키고(handled) 까닭을 보인다', async () => {
-    const server = await gateway({ prompt: { body: { decision: 'block', reason: '[b-studio] 앞 요청이 아직 끝나지 않았습니다' } } });
+    const server = await gateway({ prompt: { body: { decision: 'block', reason: '[jangseung] 앞 요청이 아직 끝나지 않았습니다' } } });
     const { hooks } = await loadMod(await gatewayDir({ url: server.url }));
-    expect(await hooks.transformInput!({ text: '다음 요청' })).toEqual({ action: 'handled', message: '[b-studio] 앞 요청이 아직 끝나지 않았습니다' });
+    expect(await hooks.transformInput!({ text: '다음 요청' })).toEqual({ action: 'handled', message: '[jangseung] 앞 요청이 아직 끝나지 않았습니다' });
   });
 
   it('관문이 맥락 글을 주면 요청 글 뒤에 덧붙여 에이전트에게 알린다', async () => {
@@ -264,7 +264,7 @@ describe('transformInput: 요청 받기', () => {
   it('서버에 닿지 못하거나 응답이 이상하면 요청을 보내지 않는다(handled). 던지면 CLI가 훅을 건너뛰고 요청이 간다', async () => {
     const server = await gateway({ prompt: { status: 500 } });
     const { hooks } = await loadMod(await gatewayDir({ url: server.url }));
-    expect(await hooks.transformInput!({ text: '요청' })).toMatchObject({ action: 'handled', message: expect.stringContaining('[b-studio] 관문에 닿지 못해') });
+    expect(await hooks.transformInput!({ text: '요청' })).toMatchObject({ action: 'handled', message: expect.stringContaining('[jangseung] 관문에 닿지 못해') });
     const odd = await gateway({ prompt: { body: { decision: 'allow' } } });
     const second = await loadMod(await gatewayDir({ url: odd.url }));
     expect(await second.hooks.transformInput!({ text: '요청' })).toMatchObject({ action: 'handled' });
@@ -274,15 +274,15 @@ describe('transformInput: 요청 받기', () => {
 
 describe('onStop: 턴 끝 게이트', () => {
   it('통과하면 더 이어가지 않는다. 사용자에게 보이는 글은 알림으로 낸다', async () => {
-    const server = await gateway({ stop: { body: { systemMessage: '[b-studio] 검증 통과 — 체크포인트 abc1234' } } });
+    const server = await gateway({ stop: { body: { systemMessage: '[jangseung] 검증 통과 — 체크포인트 abc1234' } } });
     const { hooks, notices } = await loadMod(await gatewayDir({ url: server.url }));
     expect(await hooks.onStop!({ state: {}, stopReason: 'end_turn', turnNumber: 2, lastAssistantText: '추가했습니다.' })).toEqual({ continue: false });
     expect(server.seen[0]!.body).toMatchObject({ hook_event_name: 'Stop', last_assistant_message: '추가했습니다.' });
-    expect(notices).toEqual(['[b-studio] 검증 통과 — 체크포인트 abc1234']);
+    expect(notices).toEqual(['[jangseung] 검증 통과 — 체크포인트 abc1234']);
   });
 
   it('게이트가 실패하면 사유를 reason으로 돌려주며 이어가게 한다', async () => {
-    const feedback = '[b-studio 검증 게이트] unit 실패: FAILED: OrderTest';
+    const feedback = '[jangseung 검증 게이트] unit 실패: FAILED: OrderTest';
     const server = await gateway({ stop: { body: { decision: 'block', reason: feedback } } });
     const { hooks } = await loadMod(await gatewayDir({ url: server.url }));
     expect(await hooks.onStop!({ state: {}, stopReason: 'end_turn', turnNumber: 2, lastAssistantText: '' })).toEqual({ continue: true, reason: feedback });

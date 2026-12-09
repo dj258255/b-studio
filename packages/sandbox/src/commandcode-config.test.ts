@@ -38,7 +38,7 @@ describe('mod 이름 규칙(cli.mjs의 modNameFromPath)', () => {
   });
 });
 
-describe('띄우기 전 검사: 설정이 b-studio의 mod를 끄거나 다른 mod를 붙이면 열지 않는다', () => {
+describe('띄우기 전 검사: 설정이 jangseung의 mod를 끄거나 다른 mod를 붙이면 열지 않는다', () => {
   it('아무 설정도 없으면 열린다(대조)', async () => {
     const { home, cwd } = await sandbox();
     expect(await commandCodeModLoadRefusal({ cwd, home })).toBeUndefined();

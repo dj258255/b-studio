@@ -49,7 +49,7 @@ export interface OpenCodeLoadCheck {
 }
 
 type Refusal = string | undefined;
-const HINT = 'b-studio의 터미널은 b-studio의 플러그인 하나만 불러와야 합니다. 그 설정을 지운 뒤 다시 여세요';
+const HINT = 'jangseung의 터미널은 jangseung의 플러그인 하나만 불러와야 합니다. 그 설정을 지운 뒤 다시 여세요';
 
 /** 파일에 쓰인 JSONC(주석·끝의 쉼표)를 JSON으로 읽는다. 글자열 안의 `//`·`/*`는 그대로 둔다. 읽지 못하면 던진다 */
 export function parseJsonc(text: string): unknown {
@@ -211,7 +211,7 @@ async function startupFilesRefusal(cwd: string): Promise<Refusal> {
     const isBunfig = BUNFIG_NAMES.has(folded);
     if (!isEnv && !isBunfig) continue;
     const file = path.join(cwd, name);
-    if (isBunfig) return `${file}이(가) 있습니다. OpenCode는 시작할 때 작업 폴더의 bunfig.toml을 읽고 그 preload가 코드를 실행해 b-studio의 플러그인이 붙었는지 알 수 없어 터미널을 열지 않았습니다. 그 파일을 지우거나 옮긴 뒤 다시 여세요`;
+    if (isBunfig) return `${file}이(가) 있습니다. OpenCode는 시작할 때 작업 폴더의 bunfig.toml을 읽고 그 preload가 코드를 실행해 jangseung의 플러그인이 붙었는지 알 수 없어 터미널을 열지 않았습니다. 그 파일을 지우거나 옮긴 뒤 다시 여세요`;
     let text: string;
     try {
       const link = await lstat(file);

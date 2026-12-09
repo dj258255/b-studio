@@ -60,7 +60,7 @@ const METHODS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 /// 본문이 상한에서 끊겼을 때 본문 뒤에 붙이는 글(`ok`는 그대로다)
 pub fn truncated_note(limit: usize) -> String {
-    format!("[b-studio] 응답 본문이 {limit}바이트를 넘어 읽는 중에 끊었습니다. 위 본문은 앞부분만입니다")
+    format!("[jangseung] 응답 본문이 {limit}바이트를 넘어 읽는 중에 끊었습니다. 위 본문은 앞부분만입니다")
 }
 
 /// 풀린 요청: 요청 줄의 대상(origin-form)과 `Host` 머리글. 둘 다 같은 풀린 주소에서 나온다

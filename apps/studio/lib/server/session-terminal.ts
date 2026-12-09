@@ -376,7 +376,7 @@ const DOCKER_BACKEND: TerminalBackend = {
   acceptsInitialPrompt: true,
   remove: (sandboxId) => removeContainerAndConfig(sandboxId),
   reachable: (place) => probeAgentGateway(place),
-  unreachable: '컨테이너에서 b-studio에 닿지 못합니다. 이 도커 환경에서는 컨테이너가 이 컴퓨터의 루프백 주소(host.docker.internal)에 닿아야 세션 터미널을 쓸 수 있습니다',
+  unreachable: '컨테이너에서 jangseung에 닿지 못합니다. 이 도커 환경에서는 컨테이너가 이 컴퓨터의 루프백 주소(host.docker.internal)에 닿아야 세션 터미널을 쓸 수 있습니다',
   pause: (sandboxId) => pauseAgentContainer(sandboxId),
   unpause: (sandboxId) => unpauseAgentContainer(sandboxId),
 };
@@ -412,7 +412,7 @@ export function resolveSelfAgentPaths(repoRoot: string = path.join(process.cwd()
     } catch {
       // 없다
     }
-    if (!isFile) throw new StudioError(409, `이 컴퓨터에서 b-studio 자체 CLI를 찾지 못했습니다. 저장소 체크아웃에서 스튜디오를 띄웠는지 확인하세요 (찾은 자리: ${file})`);
+    if (!isFile) throw new StudioError(409, `이 컴퓨터에서 jangseung 자체 CLI를 찾지 못했습니다. 저장소 체크아웃에서 스튜디오를 띄웠는지 확인하세요 (찾은 자리: ${file})`);
   }
   return { entry, loader };
 }
@@ -507,7 +507,7 @@ const HOST_BACKEND: TerminalBackend = {
     const saved = hostGateways.get(place);
     return probeHostGateway(place, saved?.expected, process.execPath, saved?.cli.kind ?? 'claude');
   },
-  unreachable: '이 컴퓨터에서 b-studio의 관문에 닿지 못합니다. 스튜디오를 다시 띄운 뒤 터미널을 다시 여세요',
+  unreachable: '이 컴퓨터에서 jangseung의 관문에 닿지 못합니다. 스튜디오를 다시 띄운 뒤 터미널을 다시 여세요',
   /**
    * 이 컴퓨터 방식에서는 CLI가 관문 파일을 고칠 수 있고, 셸에서 훅 없이 CLI를 직접 띄울 수 있다.
    * 미리 막을 수 없으니 관문 파일이 쓴 그대로인지 계속 보고, 훅 없이 뜬 CLI가 있으면 알린다(감지·복구)

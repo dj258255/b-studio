@@ -1263,9 +1263,9 @@ async fn 진짜_세션에서_쓰기_직전은_한도_종류로_거절_글을_만
     let run = open_terminal_run(&host).expect("열린 실행");
     // 텔레메트리 처리기가 세우는 상태를 열린 실행에 직접 놓는다(실제로는 같은 때 취소 중으로 바뀌어 이 글에 닿는 것은 경합뿐이다)
     let cases: [(Option<&'static str>, &str); 4] = [
-        (Some("user"), "[b-studio] 오늘 쓸 수 있는 토큰 한도(100)에 도달해 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요"),
-        (Some("session"), "[b-studio] 세션 토큰 한도(0)에 도달해 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요"),
-        (Some("usage_unreadable"), "[b-studio] 사람별 토큰 사용량 기록을 읽지 못해 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요"),
+        (Some("user"), "[jangseung] 오늘 쓸 수 있는 토큰 한도(100)에 도달해 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요"),
+        (Some("session"), "[jangseung] 세션 토큰 한도(0)에 도달해 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요"),
+        (Some("usage_unreadable"), "[jangseung] 사람별 토큰 사용량 기록을 읽지 못해 파일을 바꾸거나 명령을 돌리는 도구를 쓰지 않았습니다. 턴을 끝내세요"),
         (None, TERMINAL_UNDECIDED_TOOL_DENY),
     ];
     for (kind, text) in cases {

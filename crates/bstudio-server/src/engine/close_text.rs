@@ -145,7 +145,7 @@ pub fn reverted_terminal_note(request: &str, reverted: &[String]) -> Option<Stri
     let shown = reverted.iter().take(NOTE_FILES).map(String::as_str).collect::<Vec<_>>().join(", ");
     let more = if reverted.len() > NOTE_FILES { " 외" } else { "" };
     Some(format!(
-        "[b-studio] 앞 요청(\"{}\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 {}개: {shown}{more}. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 b-studio 화면에서 되살릴 수 있습니다.",
+        "[jangseung] 앞 요청(\"{}\")의 변경은 검증을 통과하지 못했거나 닫혀서 마지막 체크포인트로 되돌렸습니다. 되돌린 파일 {}개: {shown}{more}. 이 파일을 다루기 전에 다시 읽으세요. 보관본은 jangseung 화면에서 되살릴 수 있습니다.",
         clip_text(request, NOTE_REQUEST_CHARS),
         reverted.len()
     ))
@@ -153,7 +153,7 @@ pub fn reverted_terminal_note(request: &str, reverted: &[String]) -> Option<Stri
 
 /// `notice_platform`의 글(`platformNoticeText`): 샌드박스·도커 쪽 문제로 검증하지 못해 되돌리지 않았다. 사유는 판정이 `NoticePlatform`일 때 늘 있다(`platform_failure`가 참일 때만 그 갈래다)
 pub fn platform_notice_text(platform_failure: &str) -> String {
-    format!("b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: {platform_failure}")
+    format!("jangseung 쪽(샌드박스·도커) 문제로 검증하지 못했습니다. 바꾼 코드의 문제가 아니라서 변경을 되돌리지 않고 작업 복사본에 그대로 뒀습니다(체크포인트는 남기지 않았습니다). 문제를 해결한 뒤 다음 요청을 보내면 그때 이 변경을 다시 검증합니다: {platform_failure}")
 }
 
 // ───────────────────────── 모델 이름 ─────────────────────────

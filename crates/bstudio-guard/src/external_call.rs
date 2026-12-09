@@ -20,7 +20,7 @@ const studioExternal = parseExternals(process.env.EDGE_EXTERNALS).find((item) =>
 const studioEntry = { caller: STUDIO_CALLER, via: studioRequest.via, target: studioRequest.name, method: studioMethod, path: studioTarget.pathname };
 const refuse = (status, reason) => {
   writeAudit({ ...studioEntry, decision: 'deny', status, reason });
-  printResult({ decision: 'deny', status, body: 'b-studio: ' + reason, masked: 0, reason });
+  printResult({ decision: 'deny', status, body: 'jangseung: ' + reason, masked: 0, reason });
 };
 
 if (!studioExternal) {

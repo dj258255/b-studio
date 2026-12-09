@@ -214,7 +214,7 @@ export const recoverScenarios: RecoverScenario[] = [
   },
   {
     name: 'recover-foreign-sandbox-id',
-    covers: '저장된 샌드박스 id가 b-studio가 만든 꼴이 아니다: docker를 하나도 부르지 않고 관문 설정도 지우지 않는다, 스냅샷 error에 거절 글, 저장 파일은 그대로',
+    covers: '저장된 샌드박스 id가 jangseung이 만든 꼴이 아니다: docker를 하나도 부르지 않고 관문 설정도 지우지 않는다, 스냅샷 error에 거절 글, 저장 파일은 그대로',
     expect: { rewrites: [], callsDocker: false },
     fixtures: async (world) => {
       const pid = deadPid();

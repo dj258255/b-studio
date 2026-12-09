@@ -381,7 +381,7 @@ export function noteToolDenied(state: TerminalActivity, input: Input, reason: st
   state.turnDenied = (state.turnDenied ?? 0) + 1;
   state.lastAt = new Date(at).toISOString();
   if (!state.now || !endsNow(state, input)) return;
-  const why = errorLine(reason.replace(/^\[b-studio\]\s*/, ''));
+  const why = errorLine(reason.replace(/^\[(?:jangseung|b-studio)\]\s*/, ''));
   state.now = { ...state.now, running: false, ...(why ? { error: `거절됨: ${why}` } : {}) };
   state.lastAt = new Date(at).toISOString();
 }
@@ -1213,7 +1213,7 @@ function recordDenied(state: TerminalActivity, input: Input, reason: string, at:
   slot.entry.state = 'denied';
   slot.entry.endedAt = at;
   try {
-    const why = clean(firstLine(scrub(reason.replace(/^\[b-studio\]\s*/, ''), undefined)), TARGET_CHARS);
+    const why = clean(firstLine(scrub(reason.replace(/^\[(?:jangseung|b-studio)\]\s*/, ''), undefined)), TARGET_CHARS);
     if (why) slot.entry.error = `거절됨: ${why}`;
   } catch {
     // 까닭을 못 가리면 까닭 없이 거절됨만 남긴다

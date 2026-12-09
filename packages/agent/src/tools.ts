@@ -211,7 +211,7 @@ export function buildTools(project: LoadedProject, options: ToolBuildOptions = {
     }),
     tool(
       'restart_service',
-      "Rebuild and restart a service, then wait until it is ready. Also works for this project's supporting (addon) services declared in its own compose file (for example a media server) — there is no readiness wait for those, since b-studio does not know their health-check contract. An addon database or a service the user turned off is refused; ask the user instead.",
+      "Rebuild and restart a service, then wait until it is ready. Also works for this project's supporting (addon) services declared in its own compose file (for example a media server) — there is no readiness wait for those, since jangseung does not know their health-check contract. An addon database or a service the user turned off is refused; ask the user instead.",
       { service: serviceOrAddon },
     ),
     tool(
@@ -237,7 +237,7 @@ export function buildTools(project: LoadedProject, options: ToolBuildOptions = {
     tools.push(
       tool(
         'call_external_api',
-        'Call a registered internal API through the b-studio policy proxy. The same access rules, authentication, and response masking apply as when service code calls http://<api>/.',
+        'Call a registered internal API through the jangseung policy proxy. The same access rules, authentication, and response masking apply as when service code calls http://<api>/.',
         {
           api: { type: 'string', enum: apis, description: 'Registered API name' },
           method: { type: 'string', enum: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] },
@@ -349,10 +349,10 @@ async function describeSandboxFailure(error: unknown, context: ToolContext): Pro
     (healError: unknown): InfraCheckResult => ({ ok: false, recovered: [], reason: describe(healError) }),
   );
   if (healed.ok) {
-    return failure(`${message}\n[b-studio] 컨테이너가 없어 다시 올렸습니다(${healed.recovered.join(', ') || '이미 떠 있었습니다'}). 같은 도구를 다시 불러 보세요.`);
+    return failure(`${message}\n[jangseung] 컨테이너가 없어 다시 올렸습니다(${healed.recovered.join(', ') || '이미 떠 있었습니다'}). 같은 도구를 다시 불러 보세요.`);
   }
   return failure(
-    `${message}\n[b-studio] 샌드박스 인프라 문제라 코드로 고칠 수 없습니다 — 컨테이너를 다시 올리지 못했습니다: ${healed.reason ?? '알 수 없는 이유'}. ` +
+    `${message}\n[jangseung] 샌드박스 인프라 문제라 코드로 고칠 수 없습니다 — 컨테이너를 다시 올리지 못했습니다: ${healed.reason ?? '알 수 없는 이유'}. ` +
       `재시작·로그 확인을 반복하지 말고 이 사실을 요약에 남기세요.`,
   );
 }
@@ -455,9 +455,9 @@ async function runTool(name: string, args: Record<string, unknown>, context: Too
       );
       const policy =
         result.decision === 'deny'
-          ? `blocked by b-studio policy: ${result.reason}`
+          ? `blocked by jangseung policy: ${result.reason}`
           : result.masked > 0
-            ? `${result.masked} field value(s) masked by b-studio policy`
+            ? `${result.masked} field value(s) masked by jangseung policy`
             : 'allowed, nothing masked';
       const raw = context.sandbox.redact(result.body);
       return {

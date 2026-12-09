@@ -575,7 +575,7 @@ fn unrestored_text(names: &[String], error: &str) -> String {
 }
 
 fn unhooked_text(pid: i64, kind: CliKind) -> String {
-    format!("검증이 붙지 않은 CLI가 터미널에서 돌고 있습니다(pid {pid}). 이 터미널의 {}는 b-studio가 붙여 주는 설정으로 띄워야 합니다", kind.as_str())
+    format!("검증이 붙지 않은 CLI가 터미널에서 돌고 있습니다(pid {pid}). 이 터미널의 {}는 jangseung이 붙여 주는 설정으로 띄워야 합니다", kind.as_str())
 }
 
 /// 한 번의 검사 결과를 상태에 넣는다. 돌려주는 것은 새 상태와 알릴 글(순서대로: 관문 파일, 프로세스)이다
