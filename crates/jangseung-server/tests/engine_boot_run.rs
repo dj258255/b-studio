@@ -949,6 +949,12 @@ fn is_log_follow(args: &[String]) -> bool {
     args.iter().any(|arg| arg == "logs") && args.iter().any(|arg| arg == "--follow")
 }
 
+/// ready 뒤 사용량 감시(5초마다, ADR-272)가 부르는 컨테이너 목록 `compose … ps --all --quiet`인가(`snapshot_io::read_stats`).
+/// 검증 만들기가 부를 수 있는 인프라 확인은 `ps --all --format json`이라 걸러지지 않는다. CI가 느리면 감시의 다음 차례가 시험 창 안에 든다(#1759)
+fn is_usage_list(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "ps") && args.iter().any(|arg| arg == "--quiet") && !args.iter().any(|arg| arg == "--format")
+}
+
 // ───────────────────────── 세션이 쥔 값 ─────────────────────────
 
 #[tokio::test]
@@ -1314,8 +1320,8 @@ async fn 세션에_걸린_실행이_아니면_만들지_않는다() {
     world.reset_docker();
     let error = make_verification(&engine, &session.id, &run).await.unwrap_err();
     assert!(error.message.contains("걸린 실행이 아니라"), "{}", error.message);
-    // ready 세션이라 로그 감시가 뒤에서 `logs --follow`를 다시 부를 수 있다(리눅스 CI에서 한 번 걸림). 그 밖의 호출은 없어야 한다
-    let calls: Vec<Vec<String>> = world.calls().into_iter().filter(|args| !is_log_follow(args)).collect();
+    // ready 세션이라 로그 감시가 `logs --follow`를, 사용량 감시가 `ps --all --quiet`를 뒤에서 다시 부를 수 있다(리눅스 CI에서 한 번씩 걸림, #1759). 그 밖의 호출은 없어야 한다
+    let calls: Vec<Vec<String>> = world.calls().into_iter().filter(|args| !is_log_follow(args) && !is_usage_list(args)).collect();
     assert!(calls.is_empty(), "{calls:?}");
     assert!(!run.verification_started());
     // 모르는 세션도 거절한다
@@ -1341,4 +1347,13 @@ async fn 읽개는_프로젝트_루트가_작업_복사본과_다른_폴더면_�
     assert!(deps.outside_readers(&parse_native("{}").unwrap()).await.is_err());
     // 모르는 세션은 거절한다
     assert!(engine.app.terminal_verification_deps("nosuch01").await.is_err());
+}
+
+#[test]
+fn 사용량_감시의_목록만_거르고_인프라_확인은_거르지_않는다() {
+    let args = |list: &[&str]| list.iter().map(|arg| (*arg).to_owned()).collect::<Vec<String>>();
+    assert!(is_usage_list(&args(&["compose", "--project-name", "p", "ps", "--all", "--quiet"])));
+    // 검증 만들기가 부를 수 있는 인프라 확인은 걸러지면 안 된다
+    assert!(!is_usage_list(&args(&["compose", "--project-name", "p", "ps", "--all", "--format", "json"])));
+    assert!(!is_usage_list(&args(&["compose", "up", "--quiet-pull"])));
 }
