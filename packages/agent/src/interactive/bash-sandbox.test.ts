@@ -3,8 +3,9 @@ import { existsSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import { createServer, type Server } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildBwrapArgs, bwrapPlan, buildSeatbeltProfile, planSandbox, removeEmptyPlaceholders, sbplString, UNSANDBOXED_NOTICE, type BashSandboxOptions } from './bash-sandbox';
+import { buildBwrapArgs, bwrapPlan, buildSeatbeltProfile, DESK_EXEC_RELATIVE_DIR, planSandbox, removeEmptyPlaceholders, sbplString, UNSANDBOXED_NOTICE, type BashSandboxOptions } from './bash-sandbox';
 import { createTools } from './tools';
 
 const mac = process.platform === 'darwin';
@@ -182,6 +183,42 @@ sandboxedOnly('Bash 쓰기 샌드박스(macOS sandbox-exec, Linux bwrap)', () =>
     }
   }, 30_000);
 
+  it('desk의 셸 칸 소켓(홈의 desk-exec 폴더)에는 붙지 못한다: 붙으면 사람의 셸 칸에 명령을 넣어 샌드박스 밖에서 돌릴 수 있다', async () => {
+    // 홈을 임시 폴더로 바꿔 desk-exec 폴더에 진짜 유닉스 소켓을 연다. 같은 폴더 밖의 소켓에는 붙는다(대조군)
+    const home = path.join(base, 'home');
+    const deskDir = path.join(home, DESK_EXEC_RELATIVE_DIR);
+    await mkdir(deskDir, { recursive: true });
+    const servers: Server[] = [];
+    const listen = (file: string) =>
+      new Promise<void>((resolve) => {
+        const server = createServer((socket) => socket.end('HELLO\n'));
+        servers.push(server);
+        server.listen(file, () => resolve());
+      });
+    // 유닉스 소켓 경로 길이 한도(macOS 104바이트) 안에 들게 짧은 이름을 쓴다
+    const deskSock = path.join(deskDir, 'exec-1.sock');
+    const otherSock = path.join(outside, 'o.sock');
+    try {
+      await listen(deskSock);
+      await listen(otherSock);
+      const connect = (file: string) => `node -e 'const s=require("net").connect(process.argv[1]);s.on("data",d=>{process.stdout.write("CONNECTED "+d);process.exit(0)});s.on("error",e=>{console.log("REFUSED "+e.code);process.exit(0)})' ${JSON.stringify(file)}`;
+      const blocked = await bash(connect(deskSock), { home });
+      expect(blocked.text).not.toContain('CONNECTED');
+      expect(blocked.text).toContain('REFUSED');
+      const control = await bash(connect(otherSock), { home });
+      expect(control.text).toContain('CONNECTED HELLO');
+      // 경로 규칙을 비켜 가는 길: 쓸 수 있는 곳에 링크를 만들어 그 이름으로 붙는다. 심링크는 링크를 푼 경로로 판정되고, 하드 링크는 원본 쪽 쓰기 거부로 만들지 못한다
+      if (mac) {
+        const viaSymlink = await bash(`ln -s ${JSON.stringify(deskSock)} s.sock && ${connect(path.join(work, 's.sock'))}`, { home });
+        expect(viaSymlink.text).not.toContain('CONNECTED');
+        const viaHardlink = await bash(`ln ${JSON.stringify(deskSock)} h.sock; ${connect(path.join(work, 'h.sock'))}`, { home });
+        expect(viaHardlink.text).not.toContain('CONNECTED');
+      }
+    } finally {
+      for (const server of servers) server.close();
+    }
+  }, 30_000);
+
   it('쓸 수 있는 구역 안의 작업 폴더·관문 폴더의 위쪽 폴더는 옮기거나 지우지 못한다(옮긴 자리에 새 .git을 만들어 거부를 비켜 가는 길)', async () => {
     const nested = path.join(tmp, 'a', 'work');
     const nestedGateway = path.join(tmp, 'sub', 'gw');
@@ -249,7 +286,9 @@ sandboxedOnly('Bash 쓰기 샌드박스(macOS sandbox-exec, Linux bwrap)', () =>
 
   it('홈의 허용 목록 밖(.ssh·.cargo/bin·.gradle/init.d)과 홈 직하에는 쓰지 못하고, npm 캐시 폴더는 허용 목록에 있다', () => {
     const profile = buildSeatbeltProfile(work, sandbox());
-    for (const forbidden of ['.ssh', '.cargo/bin', '.gradle/init.d', '.zshrc', '.cache/b-studio']) expect(profile).not.toContain(path.join(homedir(), forbidden));
+    // 쓰기 허용 줄만 본다(desk 소켓 폴더는 거부 줄에 나온다)
+    const allowLines = profile.split('\n').filter((line) => line.startsWith('(allow file-write*')).join('\n');
+    for (const forbidden of ['.ssh', '.cargo/bin', '.gradle/init.d', '.zshrc', '.cache/b-studio']) expect(allowLines).not.toContain(path.join(homedir(), forbidden));
     expect(profile).toContain(`(subpath ${sbplString(path.join(homedir(), '.npm'))})`);
   });
 });
@@ -282,6 +321,31 @@ describe('프로필·인자 만들기(어느 플랫폼에서나)', () => {
     expect(args).toContain(path.join(realWork, '.git'));
   });
 
+
+  it('Linux: desk의 셸 칸 소켓 폴더는 빈 읽기 전용 tmpfs로 덮어 소켓이 보이지 않게 하고, 없으면 먼저 만들어 덮는다(덮은 뒤 desk가 만들 소켓도 가린다)', async () => {
+    const home = path.join(base, 'home');
+    await mkdir(home);
+    const deskDir = path.join(await realpath(home), DESK_EXEC_RELATIVE_DIR);
+    expect(existsSync(deskDir)).toBe(false);
+    const { args, placeholders } = bwrapPlan(work, sandbox({ home }));
+    expect(existsSync(deskDir)).toBe(true);
+    const at = args.findIndex((arg, i) => arg === '--tmpfs' && args[i + 1] === deskDir);
+    expect(at).toBeGreaterThan(0);
+    expect(args.slice(at, at + 4)).toEqual(['--tmpfs', deskDir, '--remount-ro', deskDir]);
+    // 새 PID 이름 공간: 없으면 /proc/<desk pid>/root/... 로 덮지 않은 호스트 경로를 거쳐 소켓에 닿는다
+    expect(args).toContain('--unshare-pid');
+    // 이 폴더는 desk가 쓰는 자리라 명령이 끝나도 치우지 않는다
+    expect(placeholders).not.toContain(deskDir);
+  });
+
+  it('macOS 프로필은 desk의 셸 칸 소켓 폴더로 가는 유닉스 소켓 연결을 막는다(링크를 푼 경로도)', async () => {
+    const home = path.join(base, 'home');
+    await mkdir(home);
+    const profile = buildSeatbeltProfile(work, sandbox({ home }));
+    for (const dir of new Set([path.join(home, DESK_EXEC_RELATIVE_DIR), path.join(await realpath(home), DESK_EXEC_RELATIVE_DIR)])) {
+      expect(profile).toContain(`(deny network-outbound (remote unix-socket (subpath ${sbplString(dir)})))`);
+    }
+  });
 
   it('Linux: 아직 없는 거부 경로(.git·관문 폴더)는 읽기 전용 tmpfs로 막아 새로 만들지 못하게 하고, 위쪽 폴더도 없으면 실행하지 않는다', async () => {
     const realWork = await realpath(work);

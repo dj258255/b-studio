@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, realpathSync, rmdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmdirSync } from 'node:fs';
 import { homedir, platform as osPlatform, tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -69,6 +69,14 @@ export const HOME_CACHE_WRITE_PATHS = [
 
 /** 프로그램이 /tmp를 직접 쓰는 경우(하드코딩된 경로)를 위해 연다. macOS에서 /tmp·/var는 /private 아래로 풀린다 */
 const SHARED_TMP = ['/tmp', '/var/tmp'];
+
+/**
+ * desk가 셸 칸 소켓(`jangseung exec`가 붙는 곳)을 여는 홈 아래 폴더. 샌드박스 안의 명령이 이 소켓에 붙으면 사람의 셸 칸에 명령을 넣어
+ * 샌드박스 밖에서 돌릴 수 있다(launchd·Apple Events와 같은 "밖에 일을 시키는 길"). 그래서 이 폴더로 가는 유닉스 소켓 연결을 막는다.
+ * desk(apps/cli)도 이 값을 써서 같은 자리를 본다
+ */
+export const DESK_EXEC_RELATIVE_DIR = '.cache/b-studio/desk-exec';
+
 /** 그 폴더 안의 관문 폴더는 세션마다 만들어지는 이름이라 이름 꼴로 막는다(다른 세션의 관문 폴더를 고치지 못하게) */
 export const GATEWAY_DIR_PREFIX = 'b-studio-gateway-';
 
@@ -126,6 +134,8 @@ interface ResolvedPlan {
   gatewayParents: string[];
   /** 이름을 바꿀 수 있는 위쪽 폴더(작업 폴더 자신 포함). 폴더 자체의 이름·삭제·권한만 막고 안의 쓰기는 막지 않는다 */
   pinned: string[];
+  /** 유닉스 소켓 연결을 막을 폴더(desk의 셸 칸 소켓) */
+  socketDeny: string[];
 }
 
 function resolvePlan(cwd: string, options: BashSandboxOptions): ResolvedPlan {
@@ -151,7 +161,8 @@ function resolvePlan(cwd: string, options: BashSandboxOptions): ResolvedPlan {
   const denied = [...new Set(deny)];
   // 작업 폴더 자신도 옮길 수 없게 한다(옮기면 그 자리에 새 .git을 만들 수 있다)
   const pinned = [...new Set([...work.filter((entry) => writableRoots.some((root) => inside(entry, root))), ...renamableAncestors([...denied, ...work], writableRoots)])];
-  return { work, tmp, caches, deny: denied, gatewayParents: tmp, pinned };
+  const socketDeny = variants(path.join(home, DESK_EXEC_RELATIVE_DIR));
+  return { work, tmp, caches, deny: denied, gatewayParents: tmp, pinned, socketDeny };
 }
 
 /**
@@ -186,6 +197,8 @@ export function buildSeatbeltProfile(cwd: string, options: BashSandboxOptions = 
   if (plan.pinned.length > 0) lines.push(`(deny file-write* ${plan.pinned.map((entry) => `(literal ${sbplString(entry)})`).join(' ')})`);
   // 프로필을 쓴 프로세스가 launchd·LaunchServices·Apple Events로 샌드박스 밖에서 일을 시키는 길(open, osascript, launchctl, at 등)
   lines.push(...IPC_ESCAPE_DENIES);
+  // desk의 셸 칸 소켓: 붙으면 사람의 셸 칸에서 명령이 돈다(실측: `(allow default)`만으로는 유닉스 소켓에 붙는다)
+  for (const dir of plan.socketDeny) lines.push(`(deny network-outbound (remote unix-socket (subpath ${sbplString(dir)})))`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -198,7 +211,9 @@ export function buildBwrapArgs(cwd: string, options: BashSandboxOptions = {}): s
 export function bwrapPlan(cwd: string, options: BashSandboxOptions = {}): { args: string[]; placeholders: string[] } {
   const plan = resolvePlan(cwd, options);
   const placeholders: string[] = [];
-  const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--die-with-parent', '--new-session'];
+  // --unshare-pid: 새 PID 이름 공간에서 새 /proc을 붙인다. 호스트 프로세스가 보이면 /proc/<pid>/root·cwd로 덮어 둔 경로(desk의 셸 칸 소켓 등)를
+  // 마운트 밖의 호스트 경로로 다시 열 수 있다
+  const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--die-with-parent', '--new-session'];
   const writableRoots = [...new Set([...plan.work, ...plan.tmp, ...plan.caches].map((entry) => realOf(entry)))].filter((dir) => existsSync(dir));
   // 쓸 곳 사이의 위쪽 폴더(옮겨지면 거부가 비켜 가는 폴더)도 마운트 지점으로 만든다. 마운트 지점은 이름을 바꾸거나 지울 수 없다(EBUSY). 얕은 것부터 연결한다
   const pinned = [...new Set(plan.pinned.map((entry) => realOf(entry)))].filter((dir) => existsSync(dir) && !writableRoots.includes(dir));
@@ -222,6 +237,17 @@ export function bwrapPlan(cwd: string, options: BashSandboxOptions = {}): { args
       args.push('--tmpfs', dir, '--remount-ro', dir);
       placeholders.push(dir);
     }
+  }
+  // desk의 셸 칸 소켓 폴더: bwrap은 유닉스 소켓 연결을 막지 못하고(읽기 전용 마운트여도 소켓에는 붙는다) 빈 tmpfs로 덮어 소켓을 가린다.
+  // 없으면 먼저 만들어 덮는다(덮지 않으면 명령이 도는 동안 desk가 만든 소켓이 보인다). desk가 쓰는 자리라 명령 뒤에 치우지 않는다
+  for (const dir of [...new Set(plan.socketDeny.map((entry) => realOf(entry)))]) {
+    try {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+    } catch (error) {
+      throw new SandboxError(`desk의 셸 칸 소켓 폴더(${dir})를 만들지 못해 가릴 수 없습니다: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!lstatSync(dir).isDirectory()) throw new SandboxError(`desk의 셸 칸 소켓 자리(${dir})가 폴더가 아니어서 가릴 수 없습니다`);
+    args.push('--tmpfs', dir, '--remount-ro', dir);
   }
   return { args, placeholders };
 }
@@ -254,7 +280,7 @@ function probeSeatbelt(): string | null {
 
 function probeBwrap(): boolean {
   if (bwrapProbe !== undefined) return bwrapProbe;
-  const result = spawnSync('bwrap', ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '/bin/true'], { encoding: 'utf8', timeout: 10_000 });
+  const result = spawnSync('bwrap', ['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '/bin/true'], { encoding: 'utf8', timeout: 10_000 });
   bwrapProbe = !result.error && result.status === 0;
   return bwrapProbe;
 }

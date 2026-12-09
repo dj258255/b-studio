@@ -551,4 +551,4 @@ export { gatewayToolSpecs, terminalGatewayNote } from './gateway-tools';
 export { serialQueue } from './tool-schema';
 export { parseArgs as parseInteractiveArgs } from './interactive/settings';
 export { runInteractiveSession, defaultSystemPrompt, MAX_MODEL_CALLS_PER_REQUEST, type InteractiveSessionOptions } from './interactive/session';
-export { planSandbox, buildSeatbeltProfile, type BashSandboxOptions } from './interactive/bash-sandbox';
+export { planSandbox, buildSeatbeltProfile, DESK_EXEC_RELATIVE_DIR, type BashSandboxOptions } from './interactive/bash-sandbox';
