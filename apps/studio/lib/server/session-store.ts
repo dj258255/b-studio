@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import type { SessionSnapshot, StudioEvent } from '../studio-events';
 import { SessionRecord } from './session-record';
 

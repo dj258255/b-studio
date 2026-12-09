@@ -1,4 +1,4 @@
-import type { AgentGatewayAddress, AgentTerminal, TerminalSize } from '@b-studio/sandbox';
+import type { AgentGatewayAddress, AgentTerminal, TerminalSize } from '@jangseung/sandbox';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   closeSessionTerminal,

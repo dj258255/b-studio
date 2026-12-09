@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { normalizedDumpHash } from './database-branches';
 import { Gen } from './differential-kit';

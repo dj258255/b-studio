@@ -2,8 +2,8 @@
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { LocalDockerProvider } from '@b-studio/sandbox';
-import { loadProject } from '@b-studio/spec';
+import { LocalDockerProvider } from '@jangseung/sandbox';
+import { loadProject } from '@jangseung/spec';
 
 const EXAMPLE = path.resolve(import.meta.dirname, '../../../examples/orders');
 const WORK = path.join(homedir(), '.cache/b-studio/e2e', `orders-765c-${Date.now()}`);

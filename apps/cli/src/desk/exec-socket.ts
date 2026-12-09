@@ -13,7 +13,7 @@ import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:f
 import { homedir } from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
-import { DESK_EXEC_RELATIVE_DIR } from '@b-studio/agent';
+import { DESK_EXEC_RELATIVE_DIR } from '@jangseung/agent';
 import type { ExecOutcome, ExecRequest, ShellPhase } from './shell-exec';
 
 export const EXEC_PROTOCOL = 1;

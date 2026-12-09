@@ -14,7 +14,7 @@
  * `parseRequirementsMarkdown`(zod 스키마로 읽는 요구사항 목록)은 TS에 남아서, 그 결과가 필요한 자리(사람 확인이 있는 요구사항 id, 요구사항 id)만 여기서 읽어 Rust로 넘긴다.
  * 위조를 찾는 막는 판정이라 글은 `encodeLoneSurrogates`해서 보내고 결과는 `decodeLoneSurrogates`로 푼다(짝 없는 서로게이트가 U+FFFD로 합쳐져 다른 기록이 같아지는 것을 막는다).
  */
-import { encodeLoneSurrogates, native } from '@b-studio/sandbox';
+import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
 import { decodeLoneSurrogates } from './lone-surrogates';
 import { parseRequirementsMarkdown } from './requirements';
 import type { WorkflowCheck } from './workflow';

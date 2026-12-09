@@ -1,6 +1,6 @@
 import { styleText } from 'node:util';
-import { describeSnapshotEvent, providerFromEnv, resolveSecrets, type BootNetwork, type Sandbox, type ServiceEndpoint } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import { describeSnapshotEvent, providerFromEnv, resolveSecrets, type BootNetwork, type Sandbox, type ServiceEndpoint } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import { createLabeler, describe, once, pipeLogs, print, printEndpoints, reportStatus, type Label } from './ui';
 
 export interface SessionContext {

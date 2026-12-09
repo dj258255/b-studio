@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { AGENT_GATEWAY_HOST } from '@b-studio/sandbox';
+import { AGENT_GATEWAY_HOST } from '@jangseung/sandbox';
 import { BodyTooLargeError, toWebRequest, writeWebResponse } from '../../server/http';
 import { handleModelProxy } from './model-proxy';
 import { MODEL_PROXY_MAX_REQUEST_BYTES, MODEL_PROXY_PATH } from './model-proxy-config';

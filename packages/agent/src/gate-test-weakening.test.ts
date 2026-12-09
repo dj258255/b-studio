@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { VerificationGate, type GateOptions } from './gate';
 import { createOrdersProject, fakeSandbox, ORDERS_CONTRACT } from './test-helpers';

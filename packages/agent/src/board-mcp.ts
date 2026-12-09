@@ -4,7 +4,7 @@
  * 외부 토큰이든 같은 도구로 보인다. 신원(BoardAccess.lane)은 토큰을 내준 쪽이 정하고, 모델도 이 파일도
  * 바꾸지 않는다 — tools.ts의 laneBoard()와 같은 원칙이다.
  */
-import { encodeNative, native } from '@b-studio/sandbox';
+import { encodeNative, native } from '@jangseung/sandbox';
 import type { Board, NoteKind } from './coordination';
 import type { BoardAccess, ToolOutcome } from './tools';
 

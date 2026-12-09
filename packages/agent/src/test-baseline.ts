@@ -1,4 +1,4 @@
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import type { CheckpointStore } from './checkpoints';
 
 /**

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  */
 const BANNED = ['../workspace', '../sandbox', '../checkpoints', '../repository', 'node:child_process'];
 /**
- * `@b-studio/sandbox`에서는 Rust 판정 로더(ADR-191 3단계 3i)만 가져온다. 판정은 순수 Rust 크레이트가 하고 이 이름들은 그 판정을 부르는
+ * `@jangseung/sandbox`에서는 Rust 판정 로더(ADR-191 3단계 3i)만 가져온다. 판정은 순수 Rust 크레이트가 하고 이 이름들은 그 판정을 부르는
  * 통로일 뿐이라 Git·샌드박스·작업 공간을 아는 것이 아니다. 샌드박스의 다른 기능을 가져오면 막는다
  */
 const SANDBOX_NATIVE_NAMES = new Set(['native', 'encodeNative', 'decodeNative']);
@@ -33,11 +33,11 @@ describe('import 경계', () => {
       }
       for (const match of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@b-studio\/sandbox['"]/g)) {
         for (const name of match[1]!.split(',').map((item) => item.trim()).filter(Boolean)) {
-          expect(SANDBOX_NATIVE_NAMES.has(name), `${path.basename(file)}은(는) @b-studio/sandbox에서 ${name}을(를) 가져오지 않는다`).toBe(true);
+          expect(SANDBOX_NATIVE_NAMES.has(name), `${path.basename(file)}은(는) @jangseung/sandbox에서 ${name}을(를) 가져오지 않는다`).toBe(true);
         }
       }
       // 이름 없는 import(`import * as`, 기본 import)로 통째로 가져오는 것도 막는다
-      expect(source, `${path.basename(file)}은(는) @b-studio/sandbox를 통째로 가져오지 않는다`).not.toMatch(/import\s+(?:\*\s+as\s+\w+|\w+)\s+from\s+['"]@b-studio\/sandbox['"]/);
+      expect(source, `${path.basename(file)}은(는) @jangseung/sandbox를 통째로 가져오지 않는다`).not.toMatch(/import\s+(?:\*\s+as\s+\w+|\w+)\s+from\s+['"]@b-studio\/sandbox['"]/);
     }
   });
 });

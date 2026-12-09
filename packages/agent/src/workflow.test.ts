@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WorkflowLoadCheckSchema, WorkflowPageCheckSchema, WorkflowSchema, type LoadedProject, type WorkflowSpec } from '@b-studio/spec';
+import { WorkflowLoadCheckSchema, WorkflowPageCheckSchema, WorkflowSchema, type LoadedProject, type WorkflowSpec } from '@jangseung/spec';
 import { checkToolPolicy } from './policy';
 import {
   COVERAGE_GAP_PREFIX,

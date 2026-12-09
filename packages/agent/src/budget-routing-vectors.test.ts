@@ -1,4 +1,4 @@
-import { decodeNative, encodeNative } from '@b-studio/sandbox';
+import { decodeNative, encodeNative } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { routeCliTier } from './cli-router';
 import { aggregateModelStats, classifyComplexity, classifyRisk, classifyTask, estimateCost, estimateTokens, routeModel, validateModelProfiles, type ModelProfile } from './model-router';

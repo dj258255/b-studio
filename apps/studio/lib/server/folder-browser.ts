@@ -7,7 +7,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { COMPOSE_FILE_CANDIDATES } from '@b-studio/spec';
+import { COMPOSE_FILE_CANDIDATES } from '@jangseung/spec';
 import { SPEC_FILE } from './project-detect';
 import { readRegistry, type RegisteredProject } from './project-registry';
 import { StudioError } from './errors';

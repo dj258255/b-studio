@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { isAllowedRequest } from './browser-check';
 
 /**

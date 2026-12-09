@@ -1,8 +1,8 @@
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Sandbox } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import type { Sandbox } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Board } from './coordination';
 import { buildTools, executeTool, LOCAL_TOOLS, SANDBOX_TOOLS, type BoardAccess, type ToolContext } from './tools';
@@ -416,7 +416,7 @@ describe('도구 결과 예산', () => {
 
 describe('HTML 응답의 시크릿 가림 (#751)', () => {
   it('엔티티로 인코딩된 시크릿도 푼 뒤에 다시 가려 모델에게 원래 값이 가지 않는다', async () => {
-    const { Redactor } = await import('@b-studio/sandbox');
+    const { Redactor } = await import('@jangseung/sandbox');
     const secret = 'pa<ss&wo"rd-1234';
     const redactor = new Redactor({ DB_PASSWORD: secret });
     const sandbox = { ...context.sandbox, redact: (text: string) => redactor.redact(text) } as unknown as Sandbox;

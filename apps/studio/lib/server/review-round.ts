@@ -28,8 +28,8 @@ import {
   type PrReviewCommitRange,
   type PrReviewFinding,
   type PrReviewResolvedFinding,
-} from '@b-studio/agent';
-import type { AgentUsage } from '@b-studio/agent';
+} from '@jangseung/agent';
+import type { AgentUsage } from '@jangseung/agent';
 import type { ReviewRoundView, ReviewStateView } from '../studio-events';
 
 /**

@@ -1,5 +1,5 @@
-import type { LoadedProject } from '@b-studio/spec';
-import { STUDIO_CALLER } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
+import { STUDIO_CALLER } from '@jangseung/spec';
 import { nativeProject } from '../edge-config';
 import { SandboxError } from '../errors';
 import { encodeNative, native, type NativeUpInput, type NativeUpResult } from '../native';

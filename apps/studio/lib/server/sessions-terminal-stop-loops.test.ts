@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { Sandbox } from "@b-studio/sandbox";
+import type { Sandbox } from "@jangseung/sandbox";
 import {
   afterAll,
   afterEach,
@@ -43,8 +43,8 @@ const fake = vi.hoisted(() => ({
   serviceUrl: "http://127.0.0.1:1",
 }));
 
-vi.mock("@b-studio/sandbox", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@b-studio/sandbox")>();
+vi.mock("@jangseung/sandbox", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@jangseung/sandbox")>();
   const sandbox = {
     id: "studio-stoploops-fake",
     name: "fake",
@@ -112,10 +112,10 @@ vi.mock("@b-studio/sandbox", async (importOriginal) => {
 
 vi.mock("./projects", () => ({
   findProject: async () =>
-    (await import("@b-studio/spec")).loadProject(fake.root),
+    (await import("@jangseung/spec")).loadProject(fake.root),
 }));
-vi.mock("@b-studio/agent", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@b-studio/agent")>()),
+vi.mock("@jangseung/agent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@jangseung/agent")>()),
   preflightCodex: async () => ({ ok: true as const }),
 }));
 vi.mock("./session-terminal", () => ({

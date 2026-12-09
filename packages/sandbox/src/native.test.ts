@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildOverride } from './docker/format';
 import { edgeEnvironment } from './edge-config';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { decodeNative, encodeNative } from './native';
 
 describe('Rust 경계의 JSON(encodeNative·decodeNative)', () => {

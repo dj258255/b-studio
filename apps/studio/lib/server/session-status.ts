@@ -1,4 +1,4 @@
-import { native, type NativeSessionRegistry, type NativeSessionState } from '@b-studio/sandbox';
+import { native, type NativeSessionRegistry, type NativeSessionState } from '@jangseung/sandbox';
 import type { SessionStatus } from '../studio-events';
 import { StudioError } from './errors';
 import { SessionClaims } from './session-claim';

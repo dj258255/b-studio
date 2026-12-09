@@ -1,5 +1,5 @@
 {
-  "name": "@b-studio/cli",
+  "name": "@jangseung/cli",
   "version": "0.5.0",
   "license": "MIT",
   "private": true,
@@ -8,10 +8,10 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@b-studio/agent": "workspace:*",
-    "@b-studio/phone-client": "workspace:*",
-    "@b-studio/sandbox": "workspace:*",
-    "@b-studio/spec": "workspace:*",
+    "@jangseung/agent": "workspace:*",
+    "@jangseung/phone-client": "workspace:*",
+    "@jangseung/sandbox": "workspace:*",
+    "@jangseung/spec": "workspace:*",
     "@lydell/node-pty": "1.1.0",
     "@xterm/addon-unicode11": "0.9.0",
     "@xterm/headless": "^6.0.0",

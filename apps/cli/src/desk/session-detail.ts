@@ -7,7 +7,7 @@
  *  - 올리기: 올리기 전 점검과 이미 열린 PR. p로 PR까지, b로 브랜치만 올린다(묻는다). 결과 주소는 링크(OSC 8)로 보인다.
  * D는 세션 기록을 지운다(두 번 묻는다, 되돌릴 수 없다). 키는 순수 함수(detailKey)이고 서버 호출은 desk가 한다(action)
  */
-import { describeLocationCheck, summarizeAddressRate, type FindingAddressStatus, type FindingLocationCheck } from '@b-studio/agent';
+import { describeLocationCheck, summarizeAddressRate, type FindingAddressStatus, type FindingLocationCheck } from '@jangseung/agent';
 import { fitHint } from './hints';
 import { backendLabel } from './sidebar';
 import { cleanText, fit, fitAnsi, osc8 } from './screen';

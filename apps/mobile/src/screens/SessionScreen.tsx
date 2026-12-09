@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../text';
 import * as Haptics from 'expo-haptics';
-import { phaseOf, PHASE_LABEL, ScreenText, type AgentItem } from '@b-studio/phone-client';
+import { phaseOf, PHASE_LABEL, ScreenText, type AgentItem } from '@jangseung/phone-client';
 import { messageOf, usePhone } from '../phone';
 import { color, PHASE_COLOR, font } from '../theme';
 import { Button, Header } from './ui';

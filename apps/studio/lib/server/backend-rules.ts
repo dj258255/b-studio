@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { classifyTask } from '@b-studio/agent';
+import { classifyTask } from '@jangseung/agent';
 import { describeWhen, matchCandidates, parseBackendRules, type BackendRules, type RuleCandidate, type RuleIntent } from '../backend-rules';
 import type { TaskKind } from '../routing-types';
 import type { SessionMode } from '../studio-events';

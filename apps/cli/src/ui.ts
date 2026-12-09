@@ -1,6 +1,6 @@
 import { styleText } from 'node:util';
-import type { Sandbox, ServiceEndpoint, ServiceStatusEvent } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import type { Sandbox, ServiceEndpoint, ServiceStatusEvent } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 
 const COLORS = ['cyan', 'magenta', 'yellow', 'green', 'blue'] as const;
 

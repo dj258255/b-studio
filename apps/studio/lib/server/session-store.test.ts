@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Checkpoint } from '@b-studio/agent';
+import type { Checkpoint } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import type { SessionSnapshot, StudioEvent } from '../studio-events';
 import {

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, stat, symlink, writeFile } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const run = promisify(execFile);
@@ -50,8 +50,8 @@ vi.mock('node:crypto', async (importOriginal) => {
   };
 });
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-create-fake-abcdef',
     name: 'fake',
@@ -113,8 +113,8 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
   };
 });
 
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return { ...actual, preflightClaudeCode: async () => (fake.preflightFails ? { ok: false as const, reason: '로그인되어 있지 않습니다(가짜)' } : { ok: true as const }) };
 });
 
@@ -136,7 +136,7 @@ vi.mock('./projects', () => ({
   findProject: async (projectId: string) => {
     const dir = fake.roots[projectId];
     if (!dir) return undefined;
-    const loaded = await (await import('@b-studio/spec')).loadProject(dir);
+    const loaded = await (await import('@jangseung/spec')).loadProject(dir);
     if (fake.corruptSpecAfterFind) await (await import('node:fs/promises')).writeFile(path.join(dir, 'studio.yaml'), 'version: 1\nname: [깨진 형식\n  services: : :\n');
     return loaded;
   },

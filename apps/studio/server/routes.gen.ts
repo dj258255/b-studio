@@ -1,4 +1,4 @@
-// 이 파일은 server/gen-routes.ts가 만든다. 손으로 고치지 말고 `pnpm --filter @b-studio/studio routes`로 다시 만든다
+// 이 파일은 server/gen-routes.ts가 만든다. 손으로 고치지 말고 `pnpm --filter @jangseung/studio routes`로 다시 만든다
 import type { RouteEntry } from './router';
 
 export const routes: RouteEntry[] = [

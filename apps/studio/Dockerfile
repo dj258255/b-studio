@@ -27,12 +27,12 @@ COPY packages/agent/package.json packages/agent/
 COPY packages/sandbox/package.json packages/sandbox/
 COPY packages/spec/package.json packages/spec/
 # --filter로 스튜디오에 필요한 것만 설치한다(터미널 작업대 CLI는 이미지에 들어가지 않는다)
-RUN --mount=type=cache,id=b-studio-pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter "@b-studio/studio..."
+RUN --mount=type=cache,id=b-studio-pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter "@jangseung/studio..."
 COPY packages ./packages
 COPY --from=native /bstudio_node.node packages/sandbox/native/bstudio_node.node
 COPY apps/studio ./apps/studio
 # 서버는 빌드 결과물 없이 tsx로 TypeScript를 바로 돌린다(ADR-188). build는 라우트 표가 app 폴더와 같은지만 본다
-RUN pnpm --filter @b-studio/studio build
+RUN pnpm --filter @jangseung/studio build
 
 # 정적 링크된 docker CLI와 compose·buildx 플러그인만 가져온다. 운영 배포 빌드는 BuildKit 캐시 마운트를 쓰므로 buildx가 필요하다
 FROM docker:28-cli AS docker-cli

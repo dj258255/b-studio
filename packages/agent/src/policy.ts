@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { encodeLoneSurrogates, native } from '@b-studio/sandbox';
+import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
 
 /** 도구 호출 전에 실행기에서 판단하는 정책. 모델 프롬프트의 지침과 달리 우회할 수 없다. */
 export interface ExecutionPolicy {

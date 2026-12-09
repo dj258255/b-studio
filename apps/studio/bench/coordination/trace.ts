@@ -5,11 +5,11 @@
  * 운영 코드를 바꾸지 않고 세션 이벤트 기록만으로 계산한다. 실패 서명은 **검증기가 낸 실패만** 쓴다 —
  * 모델 텍스트는 실패의 근거가 아니다(모델은 실패를 다르게 서술할 뿐이다).
  *
- * 서명 정규화와 보고서→서명 변환은 조율 런타임과 같은 규칙을 쓰도록 @b-studio/agent의
+ * 서명 정규화와 보고서→서명 변환은 조율 런타임과 같은 규칙을 쓰도록 @jangseung/agent의
  * coordination/signature.ts로 옮겼다. 여기서는 그 함수를 그대로 쓴다(동작 동일).
  */
-import { normalizeMessage, signatureKey, signaturesFromReport } from '@b-studio/agent';
-import type { AgentUsage, FailureSignature } from '@b-studio/agent';
+import { normalizeMessage, signatureKey, signaturesFromReport } from '@jangseung/agent';
+import type { AgentUsage, FailureSignature } from '@jangseung/agent';
 import type { StudioEvent } from '../../lib/studio-events';
 import { turnsFromEvents, type TurnRecord } from './turns';
 

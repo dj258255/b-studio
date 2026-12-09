@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { decodeNative, encodeLoneSurrogates, execBytes, native } from '@b-studio/sandbox';
-import type { WorkflowStage } from '@b-studio/spec';
+import { decodeNative, encodeLoneSurrogates, execBytes, native } from '@jangseung/sandbox';
+import type { WorkflowStage } from '@jangseung/spec';
 import { decodeLoneSurrogates } from './lone-surrogates';
 import {
   isDocCheckpointPath,

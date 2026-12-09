@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Requirement } from '@b-studio/agent';
+import type { Requirement } from '@jangseung/agent';
 import { evaluateRequirement } from './sessions';
 
 /** 요구사항 린트 결과와 Ready 여부를 화면이 그대로 쓰도록 서버가 요구사항마다 붙인다(#819). 가짜 값만 쓴다 */

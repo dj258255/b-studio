@@ -7,7 +7,7 @@
  *
  * 토큰을 글자 수에서 추정하지 않는다. 언어·토크나이저마다 달라 틀린 숫자를 만들기 때문이다. 그래서 경고 규칙도 글자 수로만 판단한다.
  */
-import { isRepeatNote, type AgentEvent, type AgentUsage } from '@b-studio/agent';
+import { isRepeatNote, type AgentEvent, type AgentUsage } from '@jangseung/agent';
 import { analyzeContextGrowth } from '../context-growth';
 import type { StudioEvent } from '../studio-events';
 import { costForUsageByModel, estimateCostUsd, matchTokenPrices, parsePriceTable, type TokenBigResult, type TokenPrices, type TokenReport, type TokenTrimmed, type TokenTurn, type TokenToolTotal, type TokenWarning } from '../token-types';

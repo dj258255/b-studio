@@ -1,4 +1,4 @@
-import type { AgentResult, AgentUsage, VerificationReport, WorkflowCheck } from '@b-studio/agent';
+import type { AgentResult, AgentUsage, VerificationReport, WorkflowCheck } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import { decodeValue, digestOf, frozenModule, loadTable } from './frozen-vectors';
 import * as now from './session-text';

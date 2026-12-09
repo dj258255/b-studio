@@ -1,7 +1,7 @@
 /**
  * 요구사항(docs/requirements.md) → GitHub 이슈 상태 동기화 orchestrator(ADR-092).
  *
- * 순수 계산(본문·고정 댓글·라벨)은 `@b-studio/agent`의 `requirement-issues.ts`가 맡는다. 이 파일은 그 계산을 원격에 실제로 쓰고
+ * 순수 계산(본문·고정 댓글·라벨)은 `@jangseung/agent`의 `requirement-issues.ts`가 맡는다. 이 파일은 그 계산을 원격에 실제로 쓰고
  * (`updateIssue`·`postComment`·`updateComment`), 발행 기록(어떤 요구사항이 몇 번 이슈인지)을 세션 작업 복사본의 사이드카 파일에서 읽는다.
  * 이슈를 새로 만들어 발행하던 코드는 웹 화면과 함께 쓸 곳이 없어 지웠다(#1560). 사이드카는 옛 버전이 남긴 파일을 읽기만 한다.
  *
@@ -11,7 +11,7 @@
  *
  * **`docs/requirements.md`를 고치지 않는다.** 발행 기록(이슈 번호·rev·발행 해시)은 별도 파일 `docs/requirements.issues.json`에 있다.
  */
-import { buildStatusComment, buildTrackingIssueBody, findPinnedStatusComment, listIssueComments, postComment, REQUIREMENT_LABEL, requirementLabelSet, updateComment, updateIssue, Workspace, type GateCheckResult, type Requirement, type RemoteLocation, type RequirementStatus, type TestMatch } from '@b-studio/agent';
+import { buildStatusComment, buildTrackingIssueBody, findPinnedStatusComment, listIssueComments, postComment, REQUIREMENT_LABEL, requirementLabelSet, updateComment, updateIssue, Workspace, type GateCheckResult, type Requirement, type RemoteLocation, type RequirementStatus, type TestMatch } from '@jangseung/agent';
 
 export const REQUIREMENT_ISSUES_FILE = 'docs/requirements.issues.json';
 

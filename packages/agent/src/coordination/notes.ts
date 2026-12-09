@@ -7,7 +7,7 @@
  *  - failure 메모는 플랫폼(검증기)만 쓴다. 모델의 추측은 실패로 넘기지 않는다
  *  - 조율 모듈은 Git·샌드박스·작업 공간을 모른다(coordination/boundary.test.ts가 강제)
  */
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 export type NoteKind = 'contract' | 'failure' | 'fact';
 

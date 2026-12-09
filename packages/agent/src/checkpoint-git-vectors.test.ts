@@ -1,4 +1,4 @@
-import { decodeNative, encodeLoneSurrogates, native } from '@b-studio/sandbox';
+import { decodeNative, encodeLoneSurrogates, native } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { gitEnvFrom, isIndexLockFailure, redactCredentials, stagedMismatchOf } from './checkpoints';
 

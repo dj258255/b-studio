@@ -1,5 +1,5 @@
-import { findUnhookedCliOrUnknown, type HostCliKind, type ProcessEntry } from '@b-studio/sandbox';
-import { readHookBody } from '@b-studio/agent';
+import { findUnhookedCliOrUnknown, type HostCliKind, type ProcessEntry } from '@jangseung/sandbox';
+import { readHookBody } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import { book, frozenModule, loadTable } from './frozen-vectors';
 import { newWatchState, watchRound, watchView, type WatchFileCheck, type WatchPsCheck } from './session-terminal-watch';

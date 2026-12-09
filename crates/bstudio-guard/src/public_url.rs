@@ -1,6 +1,6 @@
-//! 런타임 공개 URL 자리 표시자(ADR-191 2단계 2b-2a). `@b-studio/spec`의 `public-url.ts`와 같은 규칙을 한 벌 더 둔다.
+//! 런타임 공개 URL 자리 표시자(ADR-191 2단계 2b-2a). `@jangseung/spec`의 `public-url.ts`와 같은 규칙을 한 벌 더 둔다.
 //!
-//! `@b-studio/spec`은 sandbox의 네이티브 모듈을 부를 수 없다(sandbox가 spec에 의존한다). 그래서 compose override를 만드는 쪽(Rust)이
+//! `@jangseung/spec`은 sandbox의 네이티브 모듈을 부를 수 없다(sandbox가 spec에 의존한다). 그래서 compose override를 만드는 쪽(Rust)이
 //! 같은 문법을 직접 읽는다. 두 구현이 같은 입력을 같게 읽는지는 `packages/sandbox/src/docker/public-url-differential.test.ts`가
 //! 무작위 입력으로 묶는다. 문법: `${b-studio:services.<서비스>.publicUrl}`, 서비스 이름은 `[a-z][a-z0-9-]*`(ASCII만).
 

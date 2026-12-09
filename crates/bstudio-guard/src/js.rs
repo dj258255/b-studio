@@ -403,7 +403,7 @@ pub fn json_quote(s: &str) -> String {
     out
 }
 
-// ── 짝 없는 서로게이트의 단사 인코딩(`@b-studio/sandbox`의 `encodeLoneSurrogates`)을 읽고 쓰는 도우미 ──
+// ── 짝 없는 서로게이트의 단사 인코딩(`@jangseung/sandbox`의 `encodeLoneSurrogates`)을 읽고 쓰는 도우미 ──
 // 짝 없는 서로게이트 단위 u는 U+E010 + 니블 셋(u>>8·u>>4·u 각 하위 4비트를 U+E000+n으로), 글자 그대로의 예약 글자(U+E000..U+E01F) r은
 // U+E011 + 니블 둘(r-0xE000의 상·하위 4비트)로 쓴다.
 

@@ -1,6 +1,6 @@
 import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 
 /**
  * 동적 경로(`app/orders/[id]/page.tsx`)를 어떤 값으로 채워 열 때, 라우터가 그 주소를 **다른 고정 경로**로 먼저 보내는지 본다(ADR-159 결정 11).

@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import type { PhoneStore, StoredPairing } from '@b-studio/phone-client';
+import type { PhoneStore, StoredPairing } from '@jangseung/phone-client';
 
 const KEY = 'b-studio-pairing-v1';
 

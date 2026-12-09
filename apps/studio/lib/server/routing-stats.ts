@@ -13,7 +13,7 @@
  * 터미널 CLI가 알린 값), 없으면 "(모름)"이다. 이 줄에서는 모델 사용량(usageByModel)으로 모델을 짐작하지 않는다 — 서브에이전트가 쓴 모델이 섞인다.
  * 노력은 그 실행의 session 이벤트에서 읽고, 알리지 않았으면 없다. 읽기만 하는 집계라 판정·게이트는 바뀌지 않는다.
  */
-import type { AgentUsage } from '@b-studio/agent';
+import type { AgentUsage } from '@jangseung/agent';
 import { UNKNOWN_KIND, UNKNOWN_MODEL_LABEL, type RoutingAccountRow, type RoutingFailure, type RoutingModelRow, type RoutingStats, type RoutingStatsRow, type TaskKindKey } from '../routing-types';
 import type { StudioEvent } from '../studio-events';
 import { listSessions, sessionHistory } from './sessions';

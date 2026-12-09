@@ -1,4 +1,4 @@
-import type { ModelInfo } from '@b-studio/agent';
+import type { ModelInfo } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import { createClaudeCodeModelsCache } from './claude-code-models';
 

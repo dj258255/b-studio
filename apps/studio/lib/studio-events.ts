@@ -1,7 +1,7 @@
 import type { SandboxLink } from './sandbox-link';
-import type { AgentEvent, AgentUsage, Checkpoint, DatabaseState, DiscardBackup, Effort, FindingAddressStatus, FindingLocationCheck, GitHostKind, PrReviewFinding, RequestMismatch, RunMetrics, ServiceCheck, VerificationReport } from '@b-studio/agent';
-import type { WorkflowStage } from '@b-studio/spec';
-import type { BootNetwork, ServiceUsage } from '@b-studio/sandbox';
+import type { AgentEvent, AgentUsage, Checkpoint, DatabaseState, DiscardBackup, Effort, FindingAddressStatus, FindingLocationCheck, GitHostKind, PrReviewFinding, RequestMismatch, RunMetrics, ServiceCheck, VerificationReport } from '@jangseung/agent';
+import type { WorkflowStage } from '@jangseung/spec';
+import type { BootNetwork, ServiceUsage } from '@jangseung/sandbox';
 import type { TaskKind } from './routing-types';
 
 /** 세션에 남기는 다시 검증 기록 수 */

@@ -16,7 +16,7 @@
  */
 
 
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 
 /** 읽지 않는 디렉터리. node_modules·.next·build 같은 것은 Workspace도 막지만 여기서도 걸러 호출 수를 아낀다 */
 const SKIPPED_DIRS = new Set([

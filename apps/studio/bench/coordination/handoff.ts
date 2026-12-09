@@ -10,8 +10,8 @@
  */
 import { mkdir, lstat, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { CheckpointStore } from '@b-studio/agent';
-import { loadProject, parseSpec } from '@b-studio/spec';
+import { CheckpointStore } from '@jangseung/agent';
+import { loadProject, parseSpec } from '@jangseung/spec';
 import type { StudioEvent } from '../../lib/studio-events';
 import type { BenchHandoffRow } from './summary';
 import type { PlannedPlan } from './tasks';

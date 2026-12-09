@@ -1,5 +1,5 @@
-import { decodeNative, native } from '@b-studio/sandbox';
-import type { NativeCliProcess } from '@b-studio/sandbox';
+import { decodeNative, native } from '@jangseung/sandbox';
+import type { NativeCliProcess } from '@jangseung/sandbox';
 
 /**
  * `claude` CLI 자식 프로세스를 공개 입출력(`-p --input-format stream-json --output-format stream-json`)으로 다루는 얇은 층.

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';
-import { native } from '@b-studio/sandbox';
-import type { WorkflowPageStep } from '@b-studio/spec';
+import { native } from '@jangseung/sandbox';
+import type { WorkflowPageStep } from '@jangseung/spec';
 import { BrowserUnavailableError, MEDIA_ERROR_INIT_SCRIPT, StepFailedError, StepWithoutActionError, VIEWPORT_MEASURE_SCRIPT, describeStep, type BrowserPageResult, type BrowserPageStep, type BrowserRunner, type ViewportTextReport } from './browser-check';
 
 /**

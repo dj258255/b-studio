@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseInteractiveArgs } from '@b-studio/agent';
+import { parseInteractiveArgs } from '@jangseung/agent';
 import { forceManagedArgs, managedDir } from './managed';
 
 const DIR = '/etc/claude-code';

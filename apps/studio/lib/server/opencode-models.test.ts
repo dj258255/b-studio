@@ -1,4 +1,4 @@
-import type { OpenCodeModel } from '@b-studio/agent';
+import type { OpenCodeModel } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import { checkOpenCodeModelId, createOpenCodeModelsCache, filterFreeModels, freeOnlyEnabled, toStudioModel } from './opencode-models';
 

@@ -17,8 +17,8 @@
  *
  * 프롬프트의 예시는 벤치 과제(주문)와 무관한 영역(책)으로 둡니다. 예시가 과제의 필드 이름을 담으면 모델 계약이 답을 베낀 셈이 됩니다.
  */
-import { encodeNative, native } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import { encodeNative, native } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import { z } from 'zod';
 import type { AgentUsage, ModelClient } from './agent-types';
 import { parsePlannerReply, TaskPlanError, usageFromMessage, type ModelAsk, type TaskLane } from './task-plan';

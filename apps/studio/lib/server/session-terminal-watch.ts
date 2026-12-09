@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * 세션 터미널 감시(관문 파일 변조, 훅 없이 뜬 CLI)의 판정과, 감시가 실행의 열기·턴 끝에 닿는 자리(ADR-219, 4f B5e).

@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * 로컬 CLI 확인 명령(`codex login status`·`cmd status` 등)이 실패했을 때의 결과.

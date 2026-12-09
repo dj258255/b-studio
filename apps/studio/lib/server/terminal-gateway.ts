@@ -1,5 +1,5 @@
-import { startHookServer, startToolServer, type HookInput, type HookMeta, type HookServer, type ToolOutcome, type ToolServer, type ToolServerOptions } from '@b-studio/agent';
-import { AGENT_GATEWAY_HOST, HOST_GATEWAY_HOST, native, type AgentGatewayAddress, type AgentHookEvent } from '@b-studio/sandbox';
+import { startHookServer, startToolServer, type HookInput, type HookMeta, type HookServer, type ToolOutcome, type ToolServer, type ToolServerOptions } from '@jangseung/agent';
+import { AGENT_GATEWAY_HOST, HOST_GATEWAY_HOST, native, type AgentGatewayAddress, type AgentHookEvent } from '@jangseung/sandbox';
 import { sessionTerminalMode } from './session-terminal';
 
 /**

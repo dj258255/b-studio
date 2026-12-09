@@ -3,9 +3,9 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { ModelClient } from '@b-studio/agent';
-import { ScriptedModelClient } from '@b-studio/agent';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { ModelClient } from '@jangseung/agent';
+import { ScriptedModelClient } from '@jangseung/agent';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const execFileAsync = promisify(execFile);
@@ -31,8 +31,8 @@ const fake = vi.hoisted(() => ({
   postComment: vi.fn(async (): Promise<{ url?: string }> => ({ url: 'https://github.com/acme/verifyproj/pull/1#issuecomment-1' })),
 }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-review-fake',
     name: 'fake',
@@ -78,11 +78,11 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
 });
 
 vi.mock('./projects', () => ({
-  findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
+  findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root),
 }));
 
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return {
     ...actual,
     createPullRequest: (...args: unknown[]) => (fake.createPullRequest as (...a: unknown[]) => unknown)(...args),

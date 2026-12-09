@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioEvent } from '../studio-events';
 
@@ -41,8 +41,8 @@ const fake = vi.hoisted(() => ({
   argv: new Map<number, string[] | null | Error>(),
 }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-termwatch-fake',
     name: 'fake',
@@ -105,8 +105,8 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
   }, writeHostGatewayConfig: async () => '', providerFromEnv: () => ({ name: 'fake', isolation: undefined, create: async () => sandbox }) };
 });
 
-vi.mock('./projects', () => ({ findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root) }));
-vi.mock('@b-studio/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@b-studio/agent')>()), preflightCodex: async () => ({ ok: true as const }) }));
+vi.mock('./projects', () => ({ findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root) }));
+vi.mock('@jangseung/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@jangseung/agent')>()), preflightCodex: async () => ({ ok: true as const }) }));
 // 감시(`HOST_BACKEND.watch`)와 터미널 상태는 진짜 코드가 돈다. 가짜는 프로세스 목록과 관문 파일 검사, 그리고 도커·홈 폴더에 닿는 정리뿐이다
 vi.mock('./session-terminal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./session-terminal')>();

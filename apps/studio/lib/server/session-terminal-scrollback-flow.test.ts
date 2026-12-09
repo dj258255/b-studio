@@ -1,4 +1,4 @@
-import type { AgentTerminal } from '@b-studio/sandbox';
+import type { AgentTerminal } from '@jangseung/sandbox';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

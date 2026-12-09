@@ -1,4 +1,4 @@
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 
 /**
  * 두 OpenAPI 문서를 견주는 판정은 Rust(crates/bstudio-guard/src/contract_diff.rs, ADR-191 3단계 3e)가 한다.

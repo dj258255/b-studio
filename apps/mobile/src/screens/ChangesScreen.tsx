@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../text';
-import type { LiveChanges } from '@b-studio/phone-client';
+import type { LiveChanges } from '@jangseung/phone-client';
 import { messageOf, usePhone } from '../phone';
 import { color, font } from '../theme';
 import { Button, Header } from './ui';

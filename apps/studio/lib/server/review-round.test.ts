@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AgentUsage } from '@b-studio/agent';
+import type { AgentUsage } from '@jangseung/agent';
 import type { ReviewStateView } from '../studio-events';
 import { collectHumanResolvedFindings, REVIEW_UNSUPPORTED_BACKEND, runReviewRounds, type ReviewFixResult, type ReviewRoundDeps } from './review-round';
 

@@ -1,6 +1,6 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { SERVER } from './claude-code-shared';
 import { buildTools, SANDBOX_TOOLS } from './tools';
 import { Workspace, WorkspaceError } from './workspace';

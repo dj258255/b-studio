@@ -1,4 +1,4 @@
-import { experimentalEnabled } from '@b-studio/agent';
+import { experimentalEnabled } from '@jangseung/agent';
 import { sessionTerminalAllowed } from '@/lib/server/terminal-allowed';
 
 /**

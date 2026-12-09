@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ModelAsk } from '@b-studio/agent';
+import type { ModelAsk } from '@jangseung/agent';
 import { EVAL_CASES } from './cases';
 import { parseArgs } from './args';
 import { compareResults, formatComparison } from './compare';

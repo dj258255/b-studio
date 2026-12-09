@@ -36,7 +36,7 @@ pub struct PolicyOptions<'a> {
     pub sandbox_network: &'a str,
     pub egress_network: &'a str,
     pub edge_service: &'a str,
-    /// `@b-studio/spec`의 `STUDIO_CALLER`. 값을 여기 박지 않고 부르는 쪽에서 받는다
+    /// `@jangseung/spec`의 `STUDIO_CALLER`. 값을 여기 박지 않고 부르는 쪽에서 받는다
     pub studio_caller: &'a str,
 }
 

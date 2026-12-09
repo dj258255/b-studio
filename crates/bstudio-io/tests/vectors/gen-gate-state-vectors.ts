@@ -17,7 +17,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { VerificationGate } from '../../../../packages/agent/src/gate';
 import { REQUIREMENTS_FILE } from '../../../../packages/agent/src/requirements';
 import { Workspace } from '../../../../packages/agent/src/workspace';

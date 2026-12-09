@@ -1,6 +1,6 @@
 import { stringify } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { buildOverride, composeUpArgs, DEFAULT_EGRESS_ALLOW, EDGE_PROXY_PORT, EDGE_SERVICE, edgePortFor, EGRESS_NETWORK, SANDBOX_NETWORK } from './format';
 import { directHosts, EDGE_IMAGE, edgeEnvironment, proxyEnvironment } from '../edge-config';
 import { native } from '../native';

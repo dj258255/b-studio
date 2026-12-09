@@ -14,8 +14,8 @@ const spies = vi.hoisted(() => ({
 }));
 
 vi.mock('./projects', () => ({ findProject: spies.findProject }));
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return {
     ...actual,
     CheckpointStore: { inspectSource: spies.inspectSource },
@@ -35,7 +35,7 @@ vi.mock('./sessions', () => ({
   },
 }));
 
-import { RepositoryRateLimitError } from '@b-studio/agent';
+import { RepositoryRateLimitError } from '@jangseung/agent';
 import { createRepositoryListCache, projectRepositoryIssues, projectRepositoryPulls, resolveRepositoryToken } from './repository-panel';
 
 const project = { root: '/tmp/orders', spec: { name: 'orders' } };

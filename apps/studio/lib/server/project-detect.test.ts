@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { loadProject } from '@b-studio/spec';
-import { CONTAINER_PROJECT_ROOT, workflowStages } from '@b-studio/agent';
+import { loadProject } from '@jangseung/spec';
+import { CONTAINER_PROJECT_ROOT, workflowStages } from '@jangseung/agent';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CONTAINER_WORKSPACE_ROOT, detectProject, GENERATED_COMPOSE, GENERATED_DOCKERFILE, generateFiles, sanitize, withWorkspace } from './project-detect';
 import { excludeFromGit, projectIdFor, readRegistry, registerFolder, unregisterProject } from './project-registry';

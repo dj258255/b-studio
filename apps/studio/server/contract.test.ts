@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -42,8 +42,8 @@ const fake = vi.hoisted(() => ({
   limitReads: [] as boolean[],
 }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-contract-fake',
     name: 'fake',
@@ -94,8 +94,8 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
 });
 
 // 진짜 CLI 로그인 확인을 부르지 않는다
-vi.mock('@b-studio/agent', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@b-studio/agent')>()),
+vi.mock('@jangseung/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jangseung/agent')>()),
   preflightClaudeCode: async () => ({ ok: true as const }),
   preflightCodex: async () => ({ ok: true as const }),
   fetchClaudeCodeModels: async () => {

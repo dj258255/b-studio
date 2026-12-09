@@ -6,7 +6,7 @@
  * 판정은 Rust(crates/bstudio-guard/src/test_run.rs, ADR-191 3단계 3d)가 한다. 이 파일은 같은 이름·시그니처의 껍데기와 타입 선언이다.
  */
 
-import { encodeNative, native } from '@b-studio/sandbox';
+import { encodeNative, native } from '@jangseung/sandbox';
 
 export type Runner = 'gradle' | 'maven' | 'vitest' | 'jest' | 'pytest';
 

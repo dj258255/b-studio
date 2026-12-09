@@ -1,6 +1,6 @@
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
-import type { LoadRequest, LoadResult } from '@b-studio/sandbox';
-import type { LoadExpect, WorkflowLoadCheck } from '@b-studio/spec';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
+import type { LoadRequest, LoadResult } from '@jangseung/sandbox';
+import type { LoadExpect, WorkflowLoadCheck } from '@jangseung/spec';
 
 /**
  * 부하 확인의 통과 판정은 Rust(crates/bstudio-guard/src/load_check.rs, ADR-191 3단계 3e)가 한다. 여기는 값을 JSON으로 건네고 받는 껍데기다.

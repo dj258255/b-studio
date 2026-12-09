@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /** Windows면 역슬래시도 구분자다. 판정은 Rust가 하고 플랫폼 값만 여기서 넘긴다 */
 const BACKSLASH_SEP = path.sep === '\\';

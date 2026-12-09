@@ -8,7 +8,7 @@
  * 예산 상수는 이 파일이 정한다(러너·tools.ts가 읽는다). 결과 캐시(Map)는 JS 객체라 TS에 둔다.
  */
 
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * 명령 출력(stdout+stderr 합) 예산. 가장 큰 누수원(run_in_service)이라 가장 작게 둔다.

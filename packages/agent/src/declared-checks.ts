@@ -1,5 +1,5 @@
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
-import type { WorkflowSpec } from '@b-studio/spec';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
+import type { WorkflowSpec } from '@jangseung/spec';
 
 /**
  * 확인 선언이 바뀌었는지 보는 판정은 Rust(crates/bstudio-guard/src/declared_checks.rs, ADR-191 3단계 3e)가 한다.

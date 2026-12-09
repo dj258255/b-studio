@@ -15,7 +15,7 @@
  *
  * 단계 선택의 판정은 Rust(crates/bstudio-guard/src/cli_router.rs, ADR-191 3단계 3f)가 한다. 이 파일은 타입과 같은 이름·시그니처의 껍데기다.
  */
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import type { RouteIntent, RoutingDecision } from './model-router';
 
 /** 자동 선택이 고를 수 있는 단계. 낮은 인덱스가 더 싸고 빠르다. fable은 단가를 몰라 여기 없다(명시적으로 고를 때만 쓴다) */

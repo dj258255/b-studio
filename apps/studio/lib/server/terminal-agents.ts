@@ -11,7 +11,7 @@
  * (그래서 행의 합 = 그동안 받은 터미널 사용량). 세션 기록(session.json)에 함께 저장해, 스튜디오를 다시 띄워도 되살린다(#849).
  * 이 파일은 순수 함수만 둔다.
  */
-import type { AgentUsage } from '@b-studio/agent';
+import type { AgentUsage } from '@jangseung/agent';
 import { costForUsageByModel, estimateCostUsd } from '../token-types';
 import type { ApiRequestUsage, AgentSignal } from './terminal-telemetry';
 import type { TokenPricing } from './token-report';

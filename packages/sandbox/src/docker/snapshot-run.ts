@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { EDGE_SERVICE } from '../edge-config';
 import { SandboxError } from '../errors';
 import { ExecCheckedError } from '../exec-checked';

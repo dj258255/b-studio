@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, SafeAreaView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import type { AgentItem, WaitMemory } from '@b-studio/phone-client';
+import type { AgentItem, WaitMemory } from '@jangseung/phone-client';
 import { ensureNotificationPermission, notifyChanges } from './notifications';
 import { PhoneProvider, usePhone } from './phone';
 import { ChangesScreen } from './screens/ChangesScreen';

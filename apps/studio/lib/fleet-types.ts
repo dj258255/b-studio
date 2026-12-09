@@ -1,4 +1,4 @@
-import type { AgentUsage } from '@b-studio/agent';
+import type { AgentUsage } from '@jangseung/agent';
 import type { SessionMode } from './studio-events';
 
 export type FleetMemberStatus = 'booting' | 'running' | 'done' | 'failed' | 'error' | 'cancelled' | 'awaiting_input';

@@ -1,4 +1,4 @@
-import { encodeLoneSurrogates, native } from '@b-studio/sandbox';
+import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
 import { decodeLoneSurrogates } from './lone-surrogates';
 
 /**

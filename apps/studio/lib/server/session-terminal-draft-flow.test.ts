@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AgentTerminal, TerminalSize } from '@b-studio/sandbox';
+import type { AgentTerminal, TerminalSize } from '@jangseung/sandbox';
 import { settleDraftStops } from './session-terminal-draft';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {

@@ -1,4 +1,4 @@
-import type { ScriptedTurn } from '@b-studio/agent';
+import type { ScriptedTurn } from '@jangseung/agent';
 
 /**
  * examples/orders 프로젝트용 스크립트 시나리오.

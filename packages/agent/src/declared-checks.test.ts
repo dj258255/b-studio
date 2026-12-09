@@ -1,4 +1,4 @@
-import type { WorkflowSpec } from '@b-studio/spec';
+import type { WorkflowSpec } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { describeDeclaredCheckChange, diffDeclaredChecks, hasDeclaredCheckChange, weakenedDeclarations, withDeclaredChecks } from './declared-checks';
 

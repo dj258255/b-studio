@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { canCreatePullRequest, CheckpointStore, parseRemote } from '@b-studio/agent';
-import { loadProject, SpecError, type LoadedProject } from '@b-studio/spec';
+import { canCreatePullRequest, CheckpointStore, parseRemote } from '@jangseung/agent';
+import { loadProject, SpecError, type LoadedProject } from '@jangseung/spec';
 import type { ProjectSummary } from '@/lib/studio-events';
 import { readRegistry } from './project-registry';
 // sessions.ts가 findProject를 이 파일에서 가져오므로, 순환을 피해 localFolderAllowed·토큰 찾기는 sessions.ts가 아니라

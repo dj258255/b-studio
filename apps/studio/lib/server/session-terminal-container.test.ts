@@ -2,13 +2,13 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { AGENT_CODEX_IMAGE, AGENT_CODEX_TERMINAL_COMMAND, AGENT_SELF_TERMINAL_COMMAND, firstPromptArg } from '@b-studio/sandbox';
+import { AGENT_CODEX_IMAGE, AGENT_CODEX_TERMINAL_COMMAND, AGENT_SELF_TERMINAL_COMMAND, firstPromptArg } from '@jangseung/sandbox';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const captured = vi.hoisted(() => ({ calls: [] as Array<{ sandboxId: string; root: string; options: Record<string, unknown> }> }));
 // 진짜 도커를 부르지 않는다: 컨테이너를 띄우는 함수만 가짜로 바꿔 넘긴 옵션(이미지·홈 사용자·관문 폴더)을 본다
-vi.mock('@b-studio/sandbox', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@b-studio/sandbox')>()),
+vi.mock('@jangseung/sandbox', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jangseung/sandbox')>()),
   ensureAgentContainer: async (sandboxId: string, root: string, options: Record<string, unknown>) => {
     captured.calls.push({ sandboxId, root, options });
     return 'fake-container';

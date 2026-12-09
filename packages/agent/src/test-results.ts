@@ -7,7 +7,7 @@
  *
  * 판정은 Rust(crates/bstudio-guard/src/test_results.rs, ADR-191 3단계 3d)가 한다. 이 파일은 같은 이름·시그니처의 껍데기와 타입 선언이다.
  */
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 import type { Requirement } from './requirements';
 import type { FlatDiscoveredTest } from './test-discovery';
 

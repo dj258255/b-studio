@@ -1,4 +1,4 @@
-import { AGENT_HOOK_EVENTS } from '@b-studio/sandbox';
+import { AGENT_HOOK_EVENTS } from '@jangseung/sandbox';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   decideGateStage,

@@ -1,4 +1,4 @@
-import type { NativeSessionState } from '@b-studio/sandbox';
+import type { NativeSessionState } from '@jangseung/sandbox';
 import { StudioError } from './errors';
 
 /**

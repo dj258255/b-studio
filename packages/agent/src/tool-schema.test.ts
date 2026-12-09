@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createOrdersProject } from './test-helpers';

@@ -5,7 +5,7 @@
  * 실행 없이 테스트할 수 있게 한다.
  */
 import { STRATEGIES, type Strategy } from './tasks';
-import type { Topology } from '@b-studio/agent';
+import type { Topology } from '@jangseung/agent';
 
 export interface Args {
   dry: boolean;

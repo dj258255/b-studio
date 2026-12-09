@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { LoadedProject, WorkflowPageCheck } from '@b-studio/spec';
+import type { LoadedProject, WorkflowPageCheck } from '@jangseung/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { VerificationGate } from './gate';
 import { createOrdersProject, fakeSandbox, ORDERS_CONTRACT } from './test-helpers';

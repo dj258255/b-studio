@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { nativeProject } from '../edge-config';
 import { decodeNative, encodeNative, native } from '../native';
 import type { ContainerState, EgressDenial, LogLine } from '../types';

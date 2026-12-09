@@ -18,7 +18,7 @@ import {
   type IssueSummary,
   type PullRequestSummary,
   type RepositoryListState,
-} from '@b-studio/agent';
+} from '@jangseung/agent';
 import { findProject } from './projects';
 import { ghCliToken, REPOSITORY_TOKEN_ENV as TOKEN_ENV, resolveRepositoryToken as resolveToken } from './repo-token';
 import { localFolderAllowed, sessionIdFromBranch } from './sessions';

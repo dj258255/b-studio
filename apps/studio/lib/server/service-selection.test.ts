@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { afterEach, describe, expect, it } from 'vitest';
 import { computeOffServices, readServiceSelection, serviceSelectionFor, writeServiceSelection } from './service-selection';
 

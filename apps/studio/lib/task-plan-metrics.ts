@@ -1,4 +1,4 @@
-import type { AgentUsage, BoardStats, Topology } from '@b-studio/agent';
+import type { AgentUsage, BoardStats, Topology } from '@jangseung/agent';
 import type { TaskPlanStrategy, TaskPlanView } from './task-plan-types';
 
 /**

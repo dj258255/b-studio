@@ -21,7 +21,7 @@ import {
   extractRequirementIds,
   Workspace,
   type DesignDocRecord,
-} from '@b-studio/agent';
+} from '@jangseung/agent';
 import { getSnapshot } from './sessions';
 import { StudioError } from './errors';
 

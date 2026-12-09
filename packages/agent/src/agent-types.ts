@@ -83,7 +83,7 @@ export interface AgentResult {
   /** 마지막 검증에서 플랫폼이 실행한 화면 확인·테스트·리뷰 */
   checks?: WorkflowCheck[];
   /** 마지막 검증에서 통과한 워크플로 검증 단계 */
-  passedStages?: import('@b-studio/spec').WorkflowStage[];
+  passedStages?: import('@jangseung/spec').WorkflowStage[];
   /**
    * 게이트가 검증한, 도구를 거치지 않고 바뀐 파일의 지문(프로젝트 기준 경로 → 지문). 게이트를 통과한 결과에만 싣는다.
    * 세션이 체크포인트를 남기기 전에 스테이징될 내용이 검증한 내용과 같은지 견주는 데 쓴다(StagedMismatchError).
@@ -93,7 +93,7 @@ export interface AgentResult {
   /** 'light'(가볍게 확인)면 테스트·화면 확인·동시 요청·리뷰를 건너뛰었다. full이면 없다 */
   verify?: VerifyMode;
   /** light에서 건너뛴 검증 단계(workflow.required 대조에서 실패로 보지 않음) */
-  skippedStages?: import('@b-studio/spec').WorkflowStage[];
+  skippedStages?: import('@jangseung/spec').WorkflowStage[];
   verifyAttempts: number;
   turns: number;
   usage: AgentUsage;
@@ -157,7 +157,7 @@ export type AgentEvent =
   /** chars: 모델에 간 글자 수(자르기·반복 대체 뒤). rawChars: 자르기 전 원래 글자 수. 토큰 탭이 이 둘로 낭비를 찾는다 */
   | { type: 'tool_result'; name: string; ok: boolean; content: string; chars?: number; rawChars?: number }
   | { type: 'policy'; tool: string; decision: 'allow' | 'deny'; reason?: string }
-  | { type: 'stage'; stage: import('@b-studio/spec').WorkflowStage; source: 'platform' | 'agent' }
+  | { type: 'stage'; stage: import('@jangseung/spec').WorkflowStage; source: 'platform' | 'agent' }
   /** 게이트의 실패 서명이 같은 값으로 반복돼 더 비싼 모델로 올렸다 */
   | { type: 'model_escalated'; from: string; to: string; attempt: number; signature: string; sameSignatureTimes: number }
   /**
