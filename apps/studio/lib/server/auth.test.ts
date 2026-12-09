@@ -62,8 +62,7 @@ describe('authConfig', () => {
     expect(authConfig({ JANGSEUNG_AUTH: '', B_STUDIO_AUTH: 'none' }).mode).toBe('none');
     expect(authConfig({ B_STUDIO_AUTH: '' }).mode).toBe('none');
     // 옛 이름만 있으면 지금처럼 읽는다
-    const { JANGSEUNG_AUTH: _mode, ...rest } = TOKEN_ENV;
-    expect(authConfig({ ...rest, B_STUDIO_AUTH: 'token' }).mode).toBe('token');
+    expect(authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH: undefined, B_STUDIO_AUTH: 'token' }).mode).toBe('token');
   });
 
   it('설정하지 않으면 인증 없이 동작하고, 모르는 값과 약한 설정은 거부한다', () => {
