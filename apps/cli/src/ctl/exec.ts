@@ -81,7 +81,7 @@ export async function execCommand(options: ExecOptions): Promise<number> {
 
   if (result.status === 'not-shell') throw new CtlError(result.message, EXIT.notShell);
   if (result.status === 'refused') {
-    const code = result.reason === 'no-integration' ? EXIT.noIntegration : result.reason === 'invalid' || result.reason === 'too-long' ? EXIT.usage : EXIT.shellBusy;
+    const code = result.reason === 'closed' ? EXIT.paneClosed : result.reason === 'no-integration' ? EXIT.noIntegration : result.reason === 'invalid' || result.reason === 'too-long' ? EXIT.usage : EXIT.shellBusy;
     throw new CtlError(result.message, code);
   }
   const bytes = { truncated: result.truncated, outputBytes: result.outputBytes };

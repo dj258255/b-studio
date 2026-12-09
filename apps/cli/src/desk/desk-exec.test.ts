@@ -109,7 +109,7 @@ afterEach(async () => {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function start(options: { shell?: (aid: string | undefined) => MarkedShell; env?: Record<string, string> } = {}) {
+async function start(options: { shell?: (aid: string | undefined) => MarkedShell; env?: Record<string, string>; open?: boolean } = {}) {
   const execDir = path.join(temp('dx-'), 'sock');
   const shellTmp = temp('dxs-');
   const client = new FakeClient([session('abc123')]);
@@ -132,6 +132,11 @@ async function start(options: { shell?: (aid: string | undefined) => MarkedShell
   await wait(100);
   io.type('\x02c');
   await wait(150);
+  // 칸은 기본으로 닫혀 있다. 사람이 Ctrl-b k를 눌러야 스크립트에 열린다
+  if (options.open !== false) {
+    io.type('\x02k');
+    await wait(50);
+  }
   const exec = async (args: string[]) => {
     const out: string[] = [];
     const err: string[] = [];
@@ -254,5 +259,73 @@ describe('jangseung exec → desk의 셸 칸', () => {
     expect(env.ZDOTDIR).not.toBe('/home/me/.config/zsh');
     expect(Object.keys(env).filter((name) => name.startsWith('B_STUDIO_'))).toEqual([]);
     expect(env.PATH).toBe('/usr/bin');
+  });
+
+  it('칸은 기본으로 닫혀 있어 exec를 거절하고(16) 셸에 아무것도 쓰지 않는다', async () => {
+    const ctx = await start({ open: false });
+    ctx.shells[0]!.prompt();
+    const result = await ctx.exec(['--', 'echo', 'x']);
+    expect(result.code).toBe(EXIT.paneClosed);
+    expect(result.err.join('\n')).toContain('Ctrl-b k');
+    expect(ctx.shells[0]!.written).toEqual([]);
+  });
+
+  it('사람이 Ctrl-b k로 열면 되고, 다시 누르면 닫혀 거절한다', async () => {
+    const ctx = await start({ open: false });
+    ctx.shells[0]!.prompt();
+    ctx.io.type('\x02k');
+    await wait(50);
+    expect((await ctx.exec(['--', 'echo', 'a'])).code).toBe(EXIT.ok);
+    ctx.io.type('\x02k');
+    await wait(50);
+    expect((await ctx.exec(['--', 'echo', 'b'])).code).toBe(EXIT.paneClosed);
+    expect(ctx.shells[0]!.written).toEqual(['echo a\r']);
+  });
+
+  it('list는 칸마다 열림 여부를 돌려준다', async () => {
+    const ctx = await start({ open: false });
+    const sockFile = path.join(ctx.execDir, `exec-${process.pid}.sock`);
+    const { callDesk } = await import('./exec-socket');
+    expect(await callDesk(sockFile, { op: 'list' }, 2000)).toMatchObject({ shells: [{ id: 'shell:1', open: false }] });
+    ctx.io.type('\x02k');
+    await wait(50);
+    expect(await callDesk(sockFile, { op: 'list' }, 2000)).toMatchObject({ shells: [{ id: 'shell:1', open: true }] });
+  });
+
+  it('소켓 요청·셸 출력(이스케이프 시퀀스 포함)으로는 열리지 않는다', async () => {
+    const ctx = await start({ open: false });
+    const shell = ctx.shells[0]!;
+    shell.prompt();
+    const sockFile = path.join(ctx.execDir, `exec-${process.pid}.sock`);
+    const { callDesk } = await import('./exec-socket');
+    for (const body of [{ op: 'open', pane: 'shell:1' }, { op: 'exec', pane: 'shell:1', open: true, argv: ['x'], timeoutMs: 1000, maxBytes: 10 }, { op: 'list', open: true }]) {
+      await callDesk(sockFile, body, 2000);
+    }
+    // 셸이 낸 출력: 그 키 시퀀스와 우리 표지 모양의 글, 열림을 뜻하는 말
+    shell.emit('\x02k\x1b]133;K;open\x07open script\r\n');
+    await wait(50);
+    expect((await ctx.exec(['--', 'echo', 'x'])).code).toBe(EXIT.paneClosed);
+    expect(shell.written).toEqual([]);
+  });
+
+  it('셸이 끝나면 열림도 없어지고 desk를 다시 켜면 닫힘이다(디스크에 남기지 않는다)', async () => {
+    const ctx = await start();
+    ctx.shells[0]!.prompt();
+    ctx.shells[0]!.end(0);
+    const ended = await ctx.exec(['--pane', 'shell:1', '--', 'echo', 'x']);
+    expect(ended.code).toBe(EXIT.notShell);
+    const again = await start({ open: false });
+    again.shells[0]!.prompt();
+    expect((await again.exec(['--', 'echo', 'x'])).code).toBe(EXIT.paneClosed);
+  });
+
+  it('에이전트 칸에서 Ctrl-b k는 셸 칸이 아니라는 안내만 낸다', async () => {
+    const ctx = await start({ open: false });
+    ctx.io.type('\x02x');
+    ctx.io.type('y');
+    await wait(50);
+    ctx.io.type('\x02k');
+    await wait(50);
+    expect(ctx.shells[0]!.written).toEqual([]);
   });
 });

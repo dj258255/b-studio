@@ -29,6 +29,8 @@ export function deskExecDir(env: Record<string, string | undefined>): string {
 export interface ShellInfo {
   id: string;
   dir: string;
+  /** 사람이 Ctrl-b k로 스크립트에 열어 둔 칸인가 */
+  open: boolean;
   state: 'ready' | 'busy' | 'no-integration' | 'ended';
 }
 

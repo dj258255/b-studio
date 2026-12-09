@@ -39,6 +39,8 @@ export const EXIT = {
   notShell: 14,
   /** exec: 넣었지만 끝·종료 코드를 확인하지 못했다(셸이 끝남, 표지가 어긋남) */
   execLost: 15,
+  /** exec: 거절했다 — 그 셸 칸을 사람이 스크립트에 열지 않았다(desk에서 Ctrl-b k). 아무것도 넣지 않았다 */
+  paneClosed: 16,
 } as const;
 
 // 상태 판정은 휴대폰 앱과 같은 규칙을 쓴다(packages/phone-client/src/phase.ts)

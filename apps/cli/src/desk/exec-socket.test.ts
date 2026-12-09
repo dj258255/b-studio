@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 const host = (calls: unknown[] = []): ExecHost => ({
-  list: () => [{ id: 'shell:1', dir: '/w', state: 'ready' }],
+  list: () => [{ id: 'shell:1', dir: '/w', open: true, state: 'ready' }],
   exec: async (pane, request) => {
     calls.push({ pane, request });
     return { status: 'done', exitCode: 0, output: 'ok\n', truncated: false, outputBytes: 3 };
@@ -65,7 +65,7 @@ describe('소켓', () => {
     expect(statSync(dir).mode & 0o777).toBe(0o700);
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(findDeskSockets(dir)).toEqual([{ pid: 4242, file }]);
-    expect(await callDesk(file, { op: 'list' }, 2000)).toEqual({ ok: true, shells: [{ id: 'shell:1', dir: '/w', state: 'ready' }] });
+    expect(await callDesk(file, { op: 'list' }, 2000)).toEqual({ ok: true, shells: [{ id: 'shell:1', dir: '/w', open: true, state: 'ready' }] });
     const reply = await callDesk(file, { op: 'exec', pane: 'shell:1', argv: ['echo'], timeoutMs: 1000, maxBytes: 10 }, 2000);
     expect(reply).toMatchObject({ ok: true, result: { status: 'done', exitCode: 0 } });
     expect(calls).toHaveLength(1);

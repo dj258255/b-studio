@@ -557,6 +557,8 @@ interface ShellEntry {
   ended: boolean;
   dir: string;
   exec?: ShellExec;
+  /** 사람이 스크립트에 열어 둔 칸인가. 오직 desk의 키 처리(scriptOpen)만 바꾼다. 디스크에 남기지 않고 셸이 끝나면 닫힌다 */
+  scriptOpen?: boolean;
   /** 셸 통합용 임시 파일을 지운다 */
   cleanup?: () => void;
 }
@@ -640,6 +642,8 @@ export class DeskApp {
   readonly #execDir: string | undefined;
   readonly #shellTmp: string | undefined;
   #execServer: ExecServer | undefined;
+  /** 열기 안내를 이미 냈다(desk를 띄운 동안 한 번) */
+  #scriptNoticed = false;
   #shellSeq = 0;
   readonly #spawnShell: SpawnShell;
   readonly #catalog: SpriteCatalog | undefined;
@@ -831,6 +835,7 @@ export class DeskApp {
     return [...this.#shells.entries()].map(([id, shell]) => ({
       id,
       dir: shell.dir,
+      open: shell.scriptOpen === true && !shell.ended,
       state: shell.ended ? 'ended' : !shell.exec ? 'no-integration' : shell.exec.phase === 'input' ? 'ready' : shell.exec.phase === 'unknown' ? 'no-integration' : 'busy',
     }));
   }
@@ -844,6 +849,7 @@ export class DeskApp {
     const shell = this.#shells.get(pane);
     if (!shell) return { status: 'not-shell' as const, message: `${pane}은(는) desk의 셸 칸이 아닙니다. 에이전트 세션 칸에는 명령을 넣지 않습니다` };
     if (shell.ended || !shell.pty) return { status: 'not-shell' as const, message: '그 셸은 끝났거나 아직 뜨지 않았습니다' };
+    if (shell.scriptOpen !== true) return { status: 'refused' as const, reason: 'closed' as const, message: `${pane} 칸은 스크립트에 열려 있지 않습니다. 사람이 desk에서 그 칸을 골라 Ctrl-b k로 열어야 합니다. 아무것도 넣지 않았습니다` };
     if (!shell.exec) return { status: 'refused' as const, reason: 'no-integration' as const, message: '이 셸 칸은 셸 통합이 없는 셸입니다(지원: zsh, bash 4.4 이상). 아무것도 넣지 않았습니다' };
     return shell.exec.run(request);
   }
@@ -1006,6 +1012,19 @@ export class DeskApp {
       case 'shell':
         void this.#openShell(effect.slot);
         return;
+      case 'scriptOpen': {
+        const shell = this.#shells.get(effect.id);
+        if (!shell || shell.ended || this.#state.slots[effect.slot] !== effect.id) return;
+        shell.scriptOpen = !shell.scriptOpen;
+        if (!shell.scriptOpen) this.#say('이 셸 칸을 스크립트에서 닫았습니다');
+        else if (!this.#scriptNoticed) {
+          this.#scriptNoticed = true;
+          this.#say('이 셸 칸을 스크립트에 열었습니다. 열어 둔 칸은 같은 사용자의 어느 프로세스든(이 컴퓨터 방식 세션의 에이전트 포함) jangseung exec로 명령을 넣을 수 있습니다. 다시 Ctrl-b k로 닫습니다');
+        } else this.#say('이 셸 칸을 스크립트에 열었습니다(다시 Ctrl-b k로 닫습니다)');
+        this.#prevFrame = [];
+        this.#scheduleRender();
+        return;
+      }
       case 'prompt':
         void this.#openPrompt();
         return;
@@ -2872,6 +2891,7 @@ export class DeskApp {
       });
       pty.onExit(({ exitCode }) => {
         entry.ended = true;
+        entry.scriptOpen = false;
         entry.exec?.end();
         entry.cleanup?.();
         this.#notes.set(id, `셸이 끝났습니다(${exitCode}) · Ctrl-b x로 칸을 비웁니다`);
@@ -3551,7 +3571,7 @@ export class DeskApp {
       const mode = copy ? { mode: `복사 모드 ${copy.line}/${copy.total}줄` } : {};
       const bell = id && this.#bells.has(id) ? { bell: true } : {};
       const shell = id && isShellId(id) ? this.#shells.get(id) : undefined;
-      const title = shell ? { title: `셸 · 검증 밖 · ${basename(shell.dir) || shell.dir}` } : {};
+      const title = shell ? { title: `셸 · 검증 밖${shell.scriptOpen ? ' · 스크립트에 열림' : ''} · ${basename(shell.dir) || shell.dir}` } : {};
       if (id && isPinId(id)) {
         // 활동 기록 칸(#1411): 터미널 대신 그 에이전트의 활동 기록을 칸 크기에 맞춰 그린다
         const rect = placed.find((entry) => entry.slot === slot)?.rect;

@@ -124,8 +124,8 @@ describe('명령 표의 jangseung exec', () => {
 
   it('종료 코드 표의 exec 행(11~15)이 실제 종료 코드와 같은 뜻의 이름이다', () => {
     const table = new Map([...markdown.matchAll(/^\| (\d+) \| `exec`[^|]*\|$/gm)].map((match) => [Number(match[1]), match[0]]));
-    expect([...table.keys()]).toEqual([EXIT.commandFailed, EXIT.shellBusy, EXIT.noIntegration, EXIT.notShell, EXIT.execLost]);
-    expect(EXIT).toMatchObject({ commandFailed: 11, shellBusy: 12, noIntegration: 13, notShell: 14, execLost: 15 });
+    expect([...table.keys()]).toEqual([EXIT.commandFailed, EXIT.shellBusy, EXIT.noIntegration, EXIT.notShell, EXIT.execLost, EXIT.paneClosed]);
+    expect(EXIT).toMatchObject({ commandFailed: 11, shellBusy: 12, noIntegration: 13, notShell: 14, execLost: 15, paneClosed: 16 });
   });
 
   it('문서의 exec 예시가 진짜 인자 검사를 통과한다(desk에는 붙지 않는다)', async () => {

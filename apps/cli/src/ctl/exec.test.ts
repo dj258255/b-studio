@@ -32,7 +32,7 @@ async function fakeDesk(panes: Record<string, ExecOutcome>, options: { dir?: str
   const dir = options.dir ?? sockDir();
   const calls: FakeDesk['calls'] = [];
   const host: ExecHost = {
-    list: () => Object.keys(panes).map((id) => ({ id, dir: '/w', state: 'ready' as const })),
+    list: () => Object.keys(panes).map((id) => ({ id, dir: '/w', open: true, state: 'ready' as const })),
     exec: async (pane, request) => {
       calls.push({ pane, request });
       return panes[pane] ?? { status: 'not-shell', message: `${pane}은(는) desk의 셸 칸이 아닙니다` };
@@ -96,6 +96,7 @@ describe('jangseung exec (CLI 쪽)', () => {
       [{ status: 'refused', reason: 'dirty-line', message: '입력줄에 글' }, EXIT.shellBusy],
       [{ status: 'refused', reason: 'in-flight', message: '다른 exec' }, EXIT.shellBusy],
       [{ status: 'refused', reason: 'no-integration', message: '통합 없음' }, EXIT.noIntegration],
+      [{ status: 'refused', reason: 'closed', message: '열려 있지 않음' }, EXIT.paneClosed],
       [{ status: 'refused', reason: 'invalid', message: '제어 문자' }, EXIT.usage],
       [{ status: 'timeout', output: 'part', truncated: false, outputBytes: 4 }, EXIT.timeout],
       [{ status: 'lost', message: '끝을 못 봄', output: '', truncated: false, outputBytes: 0 }, EXIT.execLost],

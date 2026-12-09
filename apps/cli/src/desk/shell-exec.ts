@@ -16,7 +16,7 @@ export type ShellPhase =
   /** 명령이 돈다(C를 받았다). D를 받기 전까지 */
   | 'busy';
 
-export type RefuseReason = 'no-integration' | 'busy' | 'dirty-line' | 'invalid' | 'too-long' | 'in-flight';
+export type RefuseReason = 'closed' | 'no-integration' | 'busy' | 'dirty-line' | 'invalid' | 'too-long' | 'in-flight';
 
 export type ExecOutcome =
   | { status: 'done'; exitCode: number; output: string; truncated: boolean; outputBytes: number }
