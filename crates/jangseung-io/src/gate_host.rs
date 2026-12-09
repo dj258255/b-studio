@@ -5,9 +5,10 @@
 //!
 //! 답하는 op: `outsideSync`·`recheckOutsideChanges`·`recheckEvaluationAssets`·`evaluationAssets`·`changedCount`·`markVersion`·`setState`·`emit`·`throwIfAborted`·
 //! `retrySleep`(c-1a)과 판정 읽기 다섯 `reviewDeclared`·`requirementRecords`·`reviewChecks`·`missingStages`·`filesToVerify`(c-1b, `reads.rs`).
-//! 서비스 확인 처리기(c-1c, `verify.rs`)와 선언한 시험 아홉 `declaredBegin`(tests만, 다른 선언은 fatal)·`declaredExec`·`declaredClearReports`·`declaredStats`·`declaredRestart`·
+//! 서비스 확인 처리기(c-1c, `verify.rs`)와 선언한 시험 아홉 `declaredBegin`(tests·동시 요청 확인·화면 확인만, 부하·자동 화면은 fatal)·`declaredExec`·`declaredClearReports`·`declaredStats`·`declaredRestart`·
 //! `declaredRedact`·`declaredPageData`·`declaredThrowGraphError`·`declaredBaseline`(H6c-2a, `declared.rs`).
-//! **그 밖의 모든 op(c-2b·c-2c·c-3의 것, 모르는 이름 포함)는 통과가 아니라 `{fatal:true}`(모름)로 닫는다.**
+//! 동시 요청 확인 `declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`(c-2c, `service_http.rs`), 화면 확인 `declaredPageFetch`·`declaredServiceUrl`·`declaredBrowserRun`·`declaredWarn`(c-3a, `page.rs`).
+//! **그 밖의 모든 op(c-3b·c-3c의 것, 모르는 이름 포함)는 통과가 아니라 `{fatal:true}`(모름)로 닫는다.**
 //!
 //! 닫는 규칙: 첫 오류만 기억하고 그 오류로 `check()`가 `Err`다. 패닉은 잡아 `Err`로 만든다. `check()` 입구는 `last_outcome`을 먼저 비우고 `Ok`일 때만 채운다.
 //! 세 신호(세션 중지·실행 취소·턴 끝 시간 상한) 가운데 하나라도 서면 `throwIfAborted`가 던지고 `retrySleep`이 끊긴다.
@@ -27,11 +28,16 @@ mod baseline;
 #[allow(non_snake_case)]
 mod baseline_tests;
 mod declared;
+mod page;
+mod page_types;
 mod service_http;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
 mod declared_tests;
 mod reads;
+#[cfg(all(test, unix))]
+#[allow(non_snake_case)]
+mod page_tests;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
 mod reads_tests;
@@ -51,7 +57,8 @@ use jangseung_guard::spec_load::SPEC_FILE;
 use jangseung_guard::test_weakening::Change;
 
 pub use baseline::{baseline_input, BASELINE_READY_MARK, BASELINE_SCRIPT};
-pub use service_http::{ServiceRequest, ServiceResponse, SERVICE_BODY_CAP};
+pub use page_types::{BrowserFailure, BrowserFuture, BrowserRunOutput, BrowserRunRequest, BrowserStep};
+pub use service_http::{ServiceRequest, ServiceResponse, PAGE_BODY_CAP, SERVICE_BODY_CAP};
 
 use crate::checkpoint_remote::Hook;
 use crate::container_verify::Cancel;
@@ -109,6 +116,10 @@ pub struct GateHostOptions {
     pub test_timeout_ms: f64,
     /// 동시 요청 확인의 요청 하나가 기다릴 시간(ms). TS `REQUEST_TIMEOUT_MS`(15초). 넘기면 통과가 아니라 실패다
     pub request_timeout_ms: f64,
+    /// 화면 확인의 페이지 요청 하나가 기다릴 시간(ms). TS `PAGE_TIMEOUT_MS`(30초). 넘기면 통과가 아니라 실패다
+    pub page_timeout_ms: f64,
+    /// 브라우저 러너 한 번이 기다릴 시간(ms). TS는 러너 안의 이동·단계 시간 상한만 있고 전체 상한은 없다: 이 엔진은 러너가 끝나지 않는 것을 막으려고 전체 상한(기본 5분)을 더 둔다. 넘기면 통과가 아니라 실패다
+    pub browser_timeout_ms: f64,
     /// 시험이 콜백 요청·응답 글을 순서대로 받아 가는 자리(차등 시험). 쓰지 않으면 `None`
     #[doc(hidden)]
     pub trace: Option<Arc<Mutex<Vec<(String, String)>>>>,
@@ -116,7 +127,7 @@ pub struct GateHostOptions {
 
 impl Default for GateHostOptions {
     fn default() -> Self {
-        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), test_timeout_ms: 10.0 * 60_000.0, request_timeout_ms: 15_000.0, trace: None }
+        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), test_timeout_ms: 10.0 * 60_000.0, request_timeout_ms: 15_000.0, page_timeout_ms: 30_000.0, browser_timeout_ms: 300_000.0, trace: None }
     }
 }
 
@@ -252,6 +263,31 @@ pub trait GateEffects: Send + Sync {
         Box::pin(async { Err(SandboxFailure::missing("서비스 HTTP 요청")) })
     }
 
+    // ── 화면 확인(H6c-3a) ──
+    // 호스트는 부르기 전에 세 신호를 보고 기다리는 동안에도 세 신호와 겨룬다(이기면 효과 Future는 버려진다: 버려지는 것이 곧 취소다). 요청 주소는 호스트가 출처를 확인한 값이다.
+
+    /// 페이지 하나를 GET으로 받는다(TS `fetchPage`): 리다이렉트를 따라가지 않고(3xx를 그대로 돌려준다) 본문은 **읽기 전에** 상한(`PAGE_BODY_CAP`)을 두고 읽는다:
+    /// 넘기거나 끝까지 읽지 못하면 잘라서 돌려주지 말고 `Err`로 돌려준다. 호스트는 `page_timeout_ms`로도 끊고 돌려받은 본문 길이를 한 번 더 본다.
+    /// 기본 구현은 동시 요청 확인의 `request_service`(GET, 머리·본문 없음)로 받는다(그 상한은 `SERVICE_BODY_CAP`이다. 더 큰 페이지를 받으려면 이 메서드를 덮어쓴다)
+    fn fetch_page(&self, href: String) -> SandboxFuture<ServiceResponse> {
+        self.request_service(ServiceRequest { href, method: "GET".to_owned(), headers: Vec::new(), body: None })
+    }
+
+    /// 헤드리스 브라우저로 화면을 한 번 연다(TS `BrowserRunner`). 기본 구현은 `missing`이다. 못 띄운 것은 `BrowserFailure::Unavailable`로 알린다(그것만 `fallbackProbe`로 간다)
+    fn run_browser(&self, _request: BrowserRunRequest) -> BrowserFuture {
+        Box::pin(async { Err(BrowserFailure::missing()) })
+    }
+
+    /// 스크린샷을 저장할 곳이 이어져 있는가(TS `saveArtifact !== undefined`). 참이면 호스트가 러너에 `capture`를 켠다
+    fn saves_artifacts(&self) -> bool {
+        false
+    }
+
+    /// 단계 스크린샷(PNG)을 저장하고 식별자를 돌려준다(TS `saveArtifact`). 저장은 관측용이라 실패해도 확인 결과를 바꾸지 않는다(호스트가 삼키고 그 단계는 식별자 없이 둔다). 기본 구현은 `missing`이다
+    fn save_artifact(&self, _name: String, _data: Vec<u8>) -> SandboxFuture<String> {
+        Box::pin(async { Err(SandboxFailure::missing("스크린샷 저장")) })
+    }
+
     /// 바뀐 파일의 내용에 세션이 쥔 시크릿 값이 들어 있는지(TS `sandbox.findSecrets`). 찾은 시크릿의 이름을 돌려준다. 시크릿을 쥐지 않는 세션이면 빈 목록을 돌려준다.
     /// **기본 구현은 `Err`다**: 시크릿을 쥔 세션인지 모르면 "없음"으로 답하지 않는다(빈 답은 여는 쪽이다). 같은 규칙: `checkpoint_hooks`의 `findSecrets`
     fn find_secrets(&self, _content: &str) -> Result<Vec<String>, SandboxFailure> {
@@ -292,6 +328,8 @@ pub struct HookRun {
     verify: Mutex<Option<Arc<verify::VerifySet>>>,
     /// 이번 `check()`가 발급한 서비스 주소와 출처를 확인한 요청 주소(동시 요청 확인, H6c-2c). `check()`마다 새로 만든다
     service_http: Mutex<service_http::IssuedUrls>,
+    /// 이번 `check()`의 화면별 부산물(단계·막은 요청·로드 시간·경고, H6c-3a). `check()`마다 새로 만든다
+    pages: Mutex<page::PageMaps>,
     /// 이번 `check()`가 이미 정한 변경 전 기준 라벨(시험 하나 = 서비스와 명령). `before`·`now`만 담는다(TS `baselineLabels`). `check()`마다 새로 만든다
     baselines: Mutex<std::collections::HashMap<(String, Vec<String>), baseline::BaselineLabel>>,
 }
@@ -524,8 +562,8 @@ impl Core {
                 }
                 Ok(ok(vec![]))
             }
-            // 선언한 시험(H6c-2a). tests만 있을 때 답하고 다른 선언은 fatal이다. 모르는 `declared*` 이름은 안에서 fatal이 된다
-            "declaredBegin" | "declaredExec" | "declaredClearReports" | "declaredStats" | "declaredRestart" | "declaredRedact" | "declaredPageData" | "declaredThrowGraphError" | "declaredBaseline" | "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" => self.declared_op(run, op, request).await,
+            // 선언한 시험(H6c-2a)·동시 요청 확인(H6c-2c)·화면 확인(H6c-3a). 부하·자동 화면 선언은 fatal이다. 모르는 `declared*` 이름은 안에서 fatal이 된다
+            "declaredBegin" | "declaredExec" | "declaredClearReports" | "declaredStats" | "declaredRestart" | "declaredRedact" | "declaredPageData" | "declaredThrowGraphError" | "declaredBaseline" | "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" | "declaredPageFetch" | "declaredServiceUrl" | "declaredBrowserRun" | "declaredWarn" => self.declared_op(run, op, request).await,
             "reviewDeclared" => self.review_declared().await,
             "requirementRecords" => self.requirement_records().await,
             "reviewChecks" => self.review_checks().await,
@@ -614,7 +652,7 @@ impl GateHost {
 
     #[doc(hidden)]
     pub fn hook_run(&self) -> Arc<HookRun> {
-        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None), service_http: Mutex::new(service_http::IssuedUrls::default()), baselines: Mutex::new(std::collections::HashMap::new()) })
+        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None), service_http: Mutex::new(service_http::IssuedUrls::default()), pages: Mutex::new(page::PageMaps::default()), baselines: Mutex::new(std::collections::HashMap::new()) })
     }
 
     /// 모델이 턴을 끝낼 때마다 부른다. **입구에서 앞 결과를 먼저 비우고**, `Ok`로 끝날 때만 채운다(`Err`·패닉·버림이면 `None`으로 남는다)
@@ -845,7 +883,7 @@ mod tests {
 
     #[tokio::test]
     async fn 선언한_검사가_하나라도_있으면_fatal이다() {
-        for key in ["pageChecks", "loadChecks"] {
+        for key in ["loadChecks"] {
             let w = world_with(&format!(r#"{{"workflow":{{"{key}":[{{"name":"x"}}]}}}}"#), "[]", 3, false, false).await;
             let run = w.host.hook_run();
             assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "{key}");
@@ -882,7 +920,7 @@ mod tests {
         assert!(!is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await));
         w.gate.with_state(|state| {
             let root = state.project.prop("root").cloned().unwrap();
-            state.project = parse(&format!(r#"{{"root":{},"spec":{{"workflow":{{"pageChecks":[{{"service":"web","path":"/"}}]}}}},"managed":[]}}"#, js_json::stringify(&root)));
+            state.project = parse(&format!(r#"{{"root":{},"spec":{{"workflow":{{"loadChecks":[{{"name":"l"}}]}}}},"managed":[]}}"#, js_json::stringify(&root)));
         });
         assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "생성 때의 값을 읽었다");
     }

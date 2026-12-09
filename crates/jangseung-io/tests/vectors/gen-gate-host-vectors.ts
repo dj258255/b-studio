@@ -1,5 +1,5 @@
 /**
- * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
+ * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315, H6c-3a 화면 확인 ADR-317) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
  *
  * 순서 기계(`gate_check.rs`)는 TS 쪽과 Rust 쪽이 같은 코드이므로 달라질 수 있는 곳은 콜백(op → 응답)뿐이다. 그래서 `native.gateCheckRun`을 감싸 콜백 대본을 뽑는다.
  *  - `e2e`: 진짜 `gateCheckRun`을 부르되 훅을 감싸 `{op, 요청, 응답}`을 모두 적는다. 바뀐 파일이 있는 경로도 끝까지 돈다(서비스 확인 콜백, H6c-1c).
@@ -8,7 +8,7 @@
  *  - `probe`: 감싼 함수가 `gateCheckRun`을 부르지 않고 받은 훅에 요청을 직접 넣어 응답을 적는다. 순서 기계가 한 경로에서 부르지 않는 모양(`setState`의 여러 필드, `retrySleep`,
  *    `declaredBegin`의 선언 모양 등)을 TS와 견주려는 것이다. 끝에 게이트의 공개 필드와 이벤트도 적는다.
  * `before`는 게이트를 만들기 전에, `after`는 만든 뒤(실행 중)에 프로젝트 폴더에 쓰는 파일이다(`null`은 지운다). 요구사항 문서의 "실행 전 모습"은 만들 때 고정된다.
- * `rustFatal`이 참인 probe는 **Node와 일부러 다르다**: TS는 답하지만 이 엔진은 `{fatal:true}`(모름)로 닫는다(화면·부하·자동 선언이 있는 프로젝트(c-3 전), 발급·승인하지 않은 주소(H6c-2c)).
+ * `rustFatal`이 참인 probe는 **Node와 일부러 다르다**: TS는 답하지만 이 엔진은 `{fatal:true}`(모름)로 닫는다(부하·자동 선언이 있는 프로젝트(c-3b·c-3c 전), 발급·승인하지 않은 주소(H6c-2c·H6c-3a)).
  *
  * 기계에 달린 값을 벡터에 넣지 않는다: 임시 경로·시각·inode가 없고, 대소문자만 다른 이름과 NFC/NFD가 섞인 이름은 쓰지 않는다.
  *
@@ -25,6 +25,7 @@ import { SandboxError } from '../../../../packages/sandbox/src/errors';
 import type { LoadedProject } from '@jangseung/spec';
 import { AUTO_PAGE_MAX } from '../../../../packages/spec/src/schema';
 import type { AgentEvent } from '../../../../packages/agent/src/agent-types';
+import { BrowserUnavailableError, StepFailedError, type BrowserPageOptions, type BrowserPageResult, type BrowserPageStep } from '../../../../packages/agent/src/browser-check';
 import { VerificationGate } from '../../../../packages/agent/src/gate';
 import { BASELINE_READY_MARK, BASELINE_SCRIPT, MAX_BASELINE_BYTES, MAX_BASELINE_FILES, baselineFromCheckpoints, type BaselineSource } from '../../../../packages/agent/src/test-baseline';
 import { encodeStrings } from '../../../../packages/agent/src/verify';
@@ -62,6 +63,33 @@ interface SandboxScript {
   http?: Record<string, HttpEntry>;
   /** 서비스 요청의 대본(요청한 순서대로 N번째). 있으면 `http`보다 먼저 쓴다 */
   httpSeq?: HttpEntry[];
+  /** 브라우저 러너의 대본(H6c-3a). 키는 href이고 없으면 기본 결과다 */
+  browser?: Record<string, BrowserEntry>;
+  /** 스크린샷 저장(`saveArtifact`)의 대본(H6c-3a). 없으면 저장할 곳이 없다. `ok`는 식별자 `art:이름`, `fail`은 던짐, `empty`는 빈 식별자 */
+  save?: 'ok' | 'fail' | 'empty';
+}
+
+interface StepSpec {
+  label: string;
+  ok: boolean;
+  detail?: string;
+  /** 있으면 이 글을 스크린샷 바이트로 쓴다 */
+  shot?: string;
+}
+
+/** 브라우저 러너가 한 번 돌고 낸 결과나 오류(H6c-3a) */
+interface BrowserEntry {
+  /** 헤드리스 브라우저를 못 띄운 오류의 글 */
+  unavailable?: string;
+  /** 단계 실패 오류: 글과 그때까지의 단계 */
+  stepFailed?: { message: string; steps?: StepSpec[] };
+  /** 그 밖의 오류의 글 */
+  error?: { message: string; platform?: boolean };
+  /** 기본 결과 위에 덮어쓸 필드 */
+  result?: Json;
+  blocked?: string[];
+  loadMs?: number;
+  steps?: StepSpec[];
 }
 
 /** 변경 전 나무의 재료(H6c-2b). `snapshot`은 재료를 그대로 주고, `store`는 진짜 TS `baselineFromCheckpoints`가 가짜 저장소에서 읽는다(상한 시험) */
@@ -116,6 +144,8 @@ interface Scenario {
   abort?: boolean;
   /** probe: TS는 답하지만 Rust는 fatal로 닫는다(Node와 일부러 다름) */
   rustFatal?: boolean;
+  /** probe: 이 번호부터의 요청만 Rust가 fatal로 닫는다(앞의 요청은 TS와 같아야 한다) */
+  rustFatalFrom?: number;
 }
 
 const COMPOSE = 'services:\n  app:\n    image: busybox:1.37\n    command: ["sleep", "3600"]\n';
@@ -142,6 +172,12 @@ const CONC_BUY = { name: 'buy', service: 'api', method: 'POST', path: '/buy', co
 const CONC_THEN = { ...CONC_BUY, expect: { ...CONC_BUY.expect, then: { path: '/stock', jsonPath: 'stock', equals: 0 } } };
 const ONE_WINNER: HttpEntry[] = [{ status: 201, text: '{"ok":1}' }, { status: 409, text: '{}' }, { status: 409, text: '{}' }];
 const BUY_URL = 'POST http://127.0.0.1:1/buy';
+/** 화면 확인 사례(H6c-3a)의 바탕: web 서비스 하나와 바뀐 파일 하나 */
+const WEB_BASE = { managed: [['web', { path: 'web', template: 'nextjs' }]], before: { 'web/a.tsx': 'export default 1;\n' }, tracked: ['web/a.tsx'] };
+const PAGE = { service: 'web', path: '/', mode: 'http', expectStatus: 200 };
+const PAGE_B = { ...PAGE, mode: 'browser' };
+const ROOT_URL = 'GET http://127.0.0.1:1/';
+const STEP_OK: StepSpec = { label: 'open /', ok: true, shot: 'png0' };
 /** 변경 전 기준 사례(H6c-2b)의 바탕: 바뀐 파일 셋(고친 파일·새로 만든 파일·실행 파일)의 기준 재료와, 실패하는 시험 */
 const OK_BASELINE: BaselineSpec = { snapshot: { kind: 'ok', files: [{ path: 'api/a.py', content: 'print(0)\n', executable: false }, { path: 'api/new.py', content: null, executable: false }, { path: 'api/run.sh', content: '#!/bin/sh\n', executable: true }] } };
 const FAILING_UNIT: SandboxScript = { exec: { 'api npm test': { exitCode: 1, stderr: 'expected 1 got 2' } } };
@@ -167,7 +203,7 @@ const scenarios: Scenario[] = [
   { name: 'e2e-changed-with-forged-record', kind: 'e2e', tracked: ['a.txt'], after: { 'docs/requirements.md': REQ_VERIFIED } },
   { name: 'e2e-changed-spec-weakened', kind: 'e2e', workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_NONE }, tracked: ['studio.yaml'] },
   { name: 'e2e-changed-spec-added-unadopted', kind: 'e2e', workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_ADDED }, tracked: ['studio.yaml'] },
-  { name: 'e2e-changed-spec-allowed-merged', kind: 'e2e', rustStopsAt: 'declaredBegin', allow: true, workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_ADDED }, tracked: ['studio.yaml'] },
+  { name: 'e2e-changed-spec-allowed-merged', kind: 'e2e', allow: true, workflow: { protectedPaths: ['config'] }, before: { 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_ADDED }, tracked: ['studio.yaml'] },
   { name: 'e2e-recheck-skips-changed-count', kind: 'e2e', recheck: true },
 
   // ── 단순 콜백 ──
@@ -389,7 +425,7 @@ const scenarios: Scenario[] = [
   { name: 'e2e-concurrency-two-checks-one-fails', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [{ ...CONC_BUY, expect: { allStatusIn: [201] } }, { ...CONC_BUY, name: 'other', path: '/other', expect: { allStatusIn: [201] } }] }, sandbox: { http: { [BUY_URL]: { status: 201 }, 'POST http://127.0.0.1:1/other': { status: 409 } } } },
   { name: 'e2e-concurrency-with-tests-pass', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { tests: [T_UNIT], concurrencyChecks: [CONC_BUY] }, sandbox: { httpSeq: ONE_WINNER } },
   { name: 'e2e-concurrency-with-tests-test-fails', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { tests: [T_UNIT], concurrencyChecks: [CONC_BUY] }, sandbox: { httpSeq: ONE_WINNER, exec: { 'api npm test': { exitCode: 1, stderr: '시험 실패' } } } },
-  { name: 'e2e-concurrency-with-pages-rust-stops', kind: 'e2e', rustStopsAt: 'declaredBegin', ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] } },
+  { name: 'e2e-concurrency-with-pages', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY], pageChecks: [PAGE] }, sandbox: { http: { [BUY_URL]: { status: 409 } } } },
 
   // ── 동시 요청 확인(H6c-2c): 훅에 직접 넣는 요청 ──
   { name: 'probe-declared-endpoint', kind: 'probe', managed: WEB_SERVICES, workflow: { concurrencyChecks: [CONC_BUY] }, requests: [{ op: 'declaredEndpoint', service: 'api' }] },
@@ -428,7 +464,7 @@ const scenarios: Scenario[] = [
   // 요구사항 문서가 스키마를 통과하지 못해 TS는 JSON 블록·빈 목록으로 되돌아가지만 이 엔진은 id를 확인하지 못해 닫는다
   { name: 'probe-requirement-records-invalid-draft-rust-fatal', kind: 'probe', rustFatal: true, before: { 'docs/requirements.md': REQ_PLAIN }, after: { 'docs/requirements.md': LONG_TITLE }, requests: [{ op: 'requirementRecords' }] },
   { name: 'probe-requirement-records-broken-json-block-rust-fatal', kind: 'probe', rustFatal: true, before: { 'docs/requirements.md': REQ_PLAIN }, after: { 'docs/requirements.md': `${REQ_PLAIN}\n<!-- b-studio-requirements\n{깨짐\n-->\n` }, requests: [{ op: 'requirementRecords' }] },
-  { name: 'probe-declared-begin-tests-and-pages-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-tests-and-pages', kind: 'probe', workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-tests-and-concurrency', kind: 'probe', workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-tests-and-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-tests-and-auto-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
@@ -437,8 +473,8 @@ const scenarios: Scenario[] = [
   { name: 'probe-declared-exec-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredExec', service: 'web', command: ['npm', 'test'] }] },
   { name: 'probe-declared-clear-reports-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredClearReports', service: 'web' }] },
   { name: 'probe-declared-restart-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredRestart', service: 'web' }] },
-  { name: 'probe-declared-begin-concurrency-and-pages-rust-fatal', kind: 'probe', rustFatal: true, workflow: { concurrencyChecks: [CONC_BUY], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
-  { name: 'probe-declared-begin-pages-rust-fatal', kind: 'probe', rustFatal: true, workflow: { pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-concurrency-and-pages', kind: 'probe', workflow: { concurrencyChecks: [CONC_BUY], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-pages', kind: 'probe', workflow: { pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-concurrency', kind: 'probe', workflow: { concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-auto-rust-fatal', kind: 'probe', rustFatal: true, workflow: { autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
@@ -474,6 +510,107 @@ const scenarios: Scenario[] = [
   { name: 'probe-declared-baseline-abort', kind: 'probe', abort: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { baselineExec: { exitCode: 1 } }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }] },
   { name: 'probe-declared-baseline-timeout', kind: 'probe', shortTimeoutMs: 100, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { baselineExec: { hang: true } }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }] },
   { name: 'probe-declared-baseline-undeclared-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { baselineExec: { exitCode: 1 } }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['rm', '-rf', '/'] }] },
+
+  // ── 화면 확인(H6c-3a, ADR-317): 선언한 pageChecks의 콜백(`declaredPageFetch`·`declaredServiceUrl`·`declaredBrowserRun`·`declaredWarn`)과 부산물 ──
+  { name: 'e2e-page-http-pass', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE] } },
+  { name: 'e2e-page-http-status-mismatch', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE] }, sandbox: { http: { [ROOT_URL]: { status: 404, text: '없음' } } } },
+  { name: 'e2e-page-http-redirect-not-followed', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE] }, sandbox: { http: { [ROOT_URL]: { status: 302, text: '' } } } },
+  { name: 'e2e-page-http-fetch-error', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE] }, sandbox: { http: { [ROOT_URL]: { error: { message: '연결 거절' } } } } },
+  { name: 'e2e-page-http-fetch-error-platform', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE] }, sandbox: { http: { [ROOT_URL]: { error: { message: '도커가 응답하지 않습니다', platform: true } } } } },
+  { name: 'e2e-page-http-expect-text-pass', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, expectText: ['환영'] }] }, sandbox: { http: { [ROOT_URL]: { status: 200, text: '<p>환영합니다</p>' } } } },
+  { name: 'e2e-page-http-expect-text-missing', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, expectText: ['환영'] }] }, sandbox: { http: { [ROOT_URL]: { status: 200, text: '<p>안녕</p>' } } } },
+  { name: 'e2e-page-http-body-reserved-char', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, expectText: ['값'] }] }, sandbox: { http: { [ROOT_URL]: { status: 200, text: '<p>값</p>' } } } },
+  { name: 'e2e-page-path-leaves-host', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, path: '//evil.example/' }] } },
+  { name: 'e2e-page-path-other-port', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, path: 'http://127.0.0.1:2/' }] } },
+  { name: 'e2e-page-path-other-scheme', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, path: 'file:///etc/passwd' }] } },
+  { name: 'e2e-page-endpoint-error', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE] }, sandbox: { endpoint: { error: { message: 'web 컨테이너가 없습니다' } } } },
+  { name: 'e2e-page-endpoint-error-platform', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE] }, sandbox: { endpoint: { error: { message: '도커가 응답하지 않습니다', platform: true } } } },
+  { name: 'e2e-page-two-pages-one-fails', kind: 'e2e', unordered: true, ...WEB_BASE, workflow: { pageChecks: [PAGE, { ...PAGE, path: '/cart' }] }, sandbox: { http: { 'GET http://127.0.0.1:1/cart': { status: 500, text: '오류' } } } },
+  { name: 'e2e-page-with-tests-and-concurrency', kind: 'e2e', unordered: true, managed: [['api', { path: 'api', template: 'fastapi' }], ['web', { path: 'web', template: 'nextjs' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'], workflow: { tests: [T_UNIT], concurrencyChecks: [{ ...CONC_BUY, expect: { allStatusIn: [201] } }], pageChecks: [PAGE] }, sandbox: { http: { [BUY_URL]: { status: 201 } } } },
+  { name: 'e2e-page-browser-status-fails-blocked-recorded', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { browser: { 'http://127.0.0.1:1/': { blocked: ['http://evil.example/x'], result: { status: 500 } } } } },
+  { name: 'e2e-page-api-value-pass', kind: 'e2e', unordered: true, ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, expectFromApi: { service: 'web', path: '/api/n', jsonPath: 'name' } }] }, sandbox: { http: { 'GET http://127.0.0.1:1/api/n': { status: 200, text: '{"name":"홍길동"}' }, [ROOT_URL]: { status: 200, text: '<p>홍길동</p>' } } } },
+  { name: 'e2e-page-api-value-missing-on-page', kind: 'e2e', unordered: true, ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, expectFromApi: { service: 'web', path: '/api/n', jsonPath: 'name' } }] }, sandbox: { http: { 'GET http://127.0.0.1:1/api/n': { status: 200, text: '{"name":"홍길동"}' }, [ROOT_URL]: { status: 200, text: '<p>없음</p>' } } } },
+  { name: 'e2e-page-api-path-leaves-host', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, expectFromApi: { service: 'web', path: '//evil.example/n', jsonPath: 'name' } }] } },
+  { name: 'e2e-page-api-fetch-error', kind: 'e2e', unordered: true, ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE, expectFromApi: { service: 'web', path: '/api/n', jsonPath: 'name' } }] }, sandbox: { http: { 'GET http://127.0.0.1:1/api/n': { error: { message: '읽기 실패' } } } } },
+  // 브라우저 모드
+  { name: 'e2e-page-browser-pass-no-saver', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] } },
+  { name: 'e2e-page-browser-pass-with-saver', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { save: 'ok', browser: { 'http://127.0.0.1:1/': { steps: [STEP_OK, { label: 'click', ok: true, detail: '눌렀다', shot: 'png1' }, { label: 'no-shot', ok: true }] } } } },
+  { name: 'e2e-page-browser-save-fails-result-unchanged', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { save: 'fail' } },
+  { name: 'e2e-page-browser-save-empty-id-dropped', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { save: 'empty' } },
+  { name: 'e2e-page-browser-step-failed-no-saver', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, steps: [{ click: 'button' }] }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { stepFailed: { message: '1번째 단계 실패 (click button): 없음', steps: [STEP_OK, { label: 'click button', ok: false, detail: '없음', shot: 'png2' }] } } } } },
+  { name: 'e2e-page-browser-step-failed-with-saver', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, steps: [{ click: 'button' }] }] }, sandbox: { save: 'ok', browser: { 'http://127.0.0.1:1/': { stepFailed: { message: '1번째 단계 실패 (click button): 없음', steps: [STEP_OK, { label: 'click button', ok: false, detail: '없음', shot: 'png2' }] } } } } },
+  { name: 'e2e-page-browser-runner-error', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { browser: { 'http://127.0.0.1:1/': { error: { message: '러너가 터졌습니다' } } } } },
+  { name: 'e2e-page-browser-runner-error-platform', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { browser: { 'http://127.0.0.1:1/': { error: { message: '도커 문제', platform: true } } } } },
+  { name: 'e2e-page-browser-unavailable-no-fallback', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { browser: { 'http://127.0.0.1:1/': { unavailable: '헤드리스 브라우저를 실행할 수 없습니다: 없음' } } } },
+  { name: 'e2e-page-browser-unavailable-fallback-probe', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, fallbackProbe: { service: 'web', path: '/health' } }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { unavailable: '헤드리스 브라우저를 실행할 수 없습니다: 없음' } }, http: { 'GET http://127.0.0.1:1/health': { status: 200, text: 'ok' } } } },
+  { name: 'e2e-page-browser-unavailable-fallback-with-viewport-texts', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, expectInViewport: ['시작'], fallbackProbe: { service: 'web', path: '/health' } }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { unavailable: '헤드리스 브라우저를 실행할 수 없습니다: 없음' } } } },
+  { name: 'e2e-page-browser-unavailable-fallback-fetch-error', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, fallbackProbe: { service: 'web', path: '/health' } }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { unavailable: '헤드리스 브라우저를 실행할 수 없습니다: 없음' } }, http: { 'GET http://127.0.0.1:1/health': { error: { message: '연결 거절' } } } } },
+  { name: 'e2e-page-browser-unavailable-fallback-path-leaves-host', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, fallbackProbe: { service: 'web', path: '//evil.example/health' } }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { unavailable: '헤드리스 브라우저를 실행할 수 없습니다: 없음' } } } },
+  { name: 'e2e-page-browser-page-errors-fail', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { browser: { 'http://127.0.0.1:1/': { result: { pageErrors: ['TypeError: x is undefined'] } } } } },
+  { name: 'e2e-page-browser-blocked-requests-recorded', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [PAGE_B] }, sandbox: { browser: { 'http://127.0.0.1:1/': { blocked: ['http://evil.example/x', 'http://169.254.169.254/'] } } } },
+  { name: 'e2e-page-browser-load-budget-pass', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, maxLoadMs: 500 }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { loadMs: 120 } } } },
+  { name: 'e2e-page-browser-load-budget-exceeded', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, maxLoadMs: 100 }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { loadMs: 900 } } } },
+  { name: 'e2e-page-browser-load-budget-not-measured', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, maxLoadMs: 100 }] } },
+  { name: 'e2e-page-browser-viewport-and-texts', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, viewport: { width: 375, height: 667 }, expectInViewport: ['환영합니다'] }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { result: { viewportTexts: { width: 375, height: 667, findings: [{ text: '환영합니다', visible: true }] } } } } } },
+  { name: 'e2e-page-browser-viewport-text-missing-from-result', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, viewport: { width: 375, height: 667 }, expectInViewport: ['환영합니다'] }] } },
+  { name: 'e2e-page-browser-two-pages-names-differ', kind: 'e2e', unordered: true, ...WEB_BASE, workflow: { pageChecks: [PAGE_B, { ...PAGE_B, path: '/cart' }] }, sandbox: { save: 'ok', browser: { 'http://127.0.0.1:1/cart': { blocked: ['http://evil.example/y'], result: { status: 500 } } } } },
+  { name: 'e2e-page-browser-text-reserved-char', kind: 'e2e', ...WEB_BASE, workflow: { pageChecks: [{ ...PAGE_B, expectText: ['값'] }] }, sandbox: { browser: { 'http://127.0.0.1:1/': { result: { text: '값' } } } } },
+  { name: 'e2e-page-browser-allowed-origins-all-services', kind: 'e2e', ...WEB_BASE, managed: [['api', { path: 'api', template: 'fastapi' }], ['web', { path: 'web', template: 'nextjs' }]], workflow: { pageChecks: [PAGE_B] } },
+  // ── 콜백 probe ──
+  { name: 'probe-declared-begin-pages-with-steps-and-viewport', kind: 'probe', workflow: { pageChecks: [{ ...PAGE_B, viewport: { width: 375, height: 667 }, steps: [{ click: 'a' }, { fill: ['#q', 'x'] }] }, PAGE] }, requests: [{ op: 'declaredBegin' }] },
+  {
+    name: 'probe-declared-service-url',
+    kind: 'probe',
+    managed: WEB_SERVICES,
+    workflow: { pageChecks: [{ ...PAGE_B, fallbackProbe: { service: 'api', path: '/health' } }] },
+    requests: [
+      { op: 'declaredEndpoint', service: 'api' },
+      ...['/health', 'health', '../x?y=1#z', '', '//evil.example/x', 'http://127.0.0.1:2/x', 'https://127.0.0.1:1/x', 'file:///etc/passwd', 'data:text/plain,x', 'javascript:alert(1)', 'http://127.0.0.1:1@evil.example/x', '/한글 경로?q=가나', '/', '\\\\evil.example\\x', 'http://'].map((p) => ({ op: 'declaredServiceUrl', base: 'http://127.0.0.1:1', path: p })),
+    ],
+  },
+  { name: 'probe-declared-endpoint-fallback-probe-service', kind: 'probe', managed: WEB_SERVICES, workflow: { pageChecks: [{ ...PAGE_B, fallbackProbe: { service: 'api', path: '/health' } }] }, requests: [{ op: 'declaredEndpoint', service: 'api' }, { op: 'declaredEndpoint', service: 'web' }] },
+  { name: 'probe-declared-endpoint-api-expect-service', kind: 'probe', managed: WEB_SERVICES, workflow: { pageChecks: [{ ...PAGE, expectFromApi: { service: 'api', path: '/n', jsonPath: 'x' } }] }, requests: [{ op: 'declaredEndpoint', service: 'api' }] },
+  {
+    name: 'probe-declared-page-fetch',
+    kind: 'probe',
+    managed: WEB_SERVICES,
+    workflow: { pageChecks: [PAGE] },
+    sandbox: { http: { 'GET http://127.0.0.1:1/ok': { status: 200, text: '<p></p>' }, 'GET http://127.0.0.1:1/missing': { status: 404, text: '없음' }, 'GET http://127.0.0.1:1/redir': { status: 301, text: '' }, 'GET http://127.0.0.1:1/boom': { error: { message: '연결 거절', platform: true } } } },
+    requests: [
+      { op: 'declaredEndpoint', service: 'web' },
+      ...['/ok', '/missing', '/redir', '/boom'].flatMap((p) => [{ op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: p }, { op: 'declaredPageFetch', href: `http://127.0.0.1:1${p}` }]),
+      { op: 'declaredServiceUrl', base: 'http://127.0.0.1:1', path: '/viaurl' },
+      { op: 'declaredPageFetch', href: 'http://127.0.0.1:1/viaurl' },
+    ],
+  },
+  { name: 'probe-declared-page-fetch-unapproved-href-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredPageFetch', href: 'http://127.0.0.1:1/ok' }] },
+  { name: 'probe-declared-page-fetch-other-origin-after-approval-rust-fatal', kind: 'probe', rustFatalFrom: 1, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredEndpoint', service: 'web' }, { op: 'declaredPageFetch', href: 'http://evil.example/' }] },
+  { name: 'probe-declared-page-fetch-leaving-path-not-approved-rust-fatal', kind: 'probe', rustFatalFrom: 2, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '//evil.example/x' }, { op: 'declaredPageFetch', href: 'http://evil.example/x' }] },
+  { name: 'probe-declared-service-url-unissued-base-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredServiceUrl', base: 'http://127.0.0.1:1', path: '/x' }] },
+  { name: 'probe-declared-endpoint-service-of-no-check-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredEndpoint', service: 'api' }] },
+  {
+    name: 'probe-declared-browser-run',
+    kind: 'probe',
+    managed: WEB_SERVICES,
+    workflow: { pageChecks: [{ ...PAGE_B, viewport: { width: 375, height: 667 }, expectInViewport: ['시작'], maxLoadMs: 300, steps: [{ click: 'a' }] }, { ...PAGE_B, path: '/cart' }] },
+    sandbox: { save: 'ok', browser: { 'http://127.0.0.1:1/cart': { stepFailed: { message: '단계 실패', steps: [STEP_OK] } } } },
+    requests: [
+      { op: 'declaredBegin' },
+      { op: 'declaredEndpoint', service: 'web' },
+      { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/' },
+      { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/cart' },
+      { op: 'declaredBrowserRun', auto: false, index: 0, name: '첫 화면', href: 'http://127.0.0.1:1/' },
+      { op: 'declaredBrowserRun', auto: false, index: 1, name: '장바구니', href: 'http://127.0.0.1:1/cart' },
+      { op: 'declaredPageData', names: ['첫 화면', '장바구니', '없는 이름'] },
+    ],
+  },
+  { name: 'probe-declared-browser-run-unavailable', kind: 'probe', managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, sandbox: { browser: { 'http://127.0.0.1:1/': { unavailable: '헤드리스 브라우저를 실행할 수 없습니다: 없음' } } }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/' }, { op: 'declaredBrowserRun', auto: false, index: 0, name: 'p', href: 'http://127.0.0.1:1/' }] },
+  { name: 'probe-declared-browser-run-unapproved-href-rust-fatal', kind: 'probe', rustFatalFrom: 1, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredBrowserRun', auto: false, index: 0, name: 'p', href: 'http://127.0.0.1:1/' }] },
+  { name: 'probe-declared-browser-run-other-origin-rust-fatal', kind: 'probe', rustFatalFrom: 2, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredBrowserRun', auto: false, index: 0, name: 'p', href: 'http://evil.example/' }] },
+  { name: 'probe-declared-browser-run-auto-rust-fatal', kind: 'probe', rustFatalFrom: 3, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/' }, { op: 'declaredBrowserRun', auto: true, index: 0, name: 'p', href: 'http://127.0.0.1:1/' }] },
+  { name: 'probe-declared-browser-run-index-out-of-range-rust-fatal', kind: 'probe', rustFatalFrom: 3, managed: WEB_SERVICES, workflow: { pageChecks: [PAGE_B] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredEndpoint', service: 'web' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/' }, { op: 'declaredBrowserRun', auto: false, index: 5, name: 'p', href: 'http://127.0.0.1:1/' }] },
+  { name: 'probe-declared-warn-and-page-data', kind: 'probe', workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredWarn', name: 'a', message: '[참고] 첫째' }, { op: 'declaredWarn', name: 'a', message: '[참고] 둘째 ' }, { op: 'declaredWarn', name: 'b', message: '[참고] 다른 이름' }, { op: 'declaredPageData', names: ['a', 'b', 'c'] }] },
+  { name: 'probe-declared-begin-clears-maps', kind: 'probe', workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredWarn', name: 'a', message: '앞' }, { op: 'declaredBegin' }, { op: 'declaredPageData', names: ['a'] }] },
 ];
 
 function put(root: string, file: string, text: string | null): void {
@@ -611,6 +748,49 @@ function fakeRequestService(script: SandboxScript, httpLog: Json[]): (url: strin
   };
 }
 
+/** 대본대로 답하는 브라우저 러너(H6c-3a). 부른 인자(신호 제외)를 적어 둔다 */
+function fakeBrowser(script: SandboxScript, browserLog: Json[]): (url: string, options: BrowserPageOptions) => Promise<BrowserPageResult> {
+  const stepsOf = (specs: StepSpec[]): BrowserPageStep[] => specs.map((spec) => ({ label: spec.label, ok: spec.ok, ...(spec.detail !== undefined ? { detail: spec.detail } : {}), ...(spec.shot !== undefined ? { screenshot: Buffer.from(spec.shot) } : {}) }));
+  return async (url, options) => {
+    browserLog.push({
+      href: url,
+      viewport: options.viewport ?? null,
+      viewportTexts: options.viewportTexts ?? null,
+      steps: options.steps ?? null,
+      measureLoad: options.measureLoad ?? null,
+      capture: options.capture ?? null,
+      allowedOrigins: options.allowedOrigins ?? null,
+    });
+    const entry = script.browser?.[url] ?? {};
+    if (entry.unavailable !== undefined) throw new BrowserUnavailableError(entry.unavailable);
+    if (entry.stepFailed) throw new StepFailedError(entry.stepFailed.message, stepsOf(entry.stepFailed.steps ?? []));
+    if (entry.error) throw new SandboxError(entry.error.message, undefined, { platform: entry.error.platform === true });
+    return {
+      status: 200,
+      text: '환영합니다',
+      pageErrors: [],
+      consoleErrors: [],
+      failedRequests: [],
+      mediaErrors: [],
+      blockedRequests: entry.blocked ?? [],
+      horizontalOverflowPx: 0,
+      steps: stepsOf(entry.steps ?? [STEP_OK]),
+      ...(entry.loadMs !== undefined ? { loadMs: entry.loadMs } : {}),
+      ...(entry.result as object | undefined),
+    } as BrowserPageResult;
+  };
+}
+
+/** 대본대로 답하는 스크린샷 저장. 없으면 `undefined`(저장할 곳이 없다) */
+function fakeSave(script: SandboxScript, saveLog: Json[]): ((input: { name: string; data: Buffer; contentType: 'image/png' | 'image/jpeg' }) => Promise<string>) | undefined {
+  if (script.save === undefined) return undefined;
+  return async (input) => {
+    saveLog.push({ name: input.name, data: input.data.toString('base64'), contentType: input.contentType });
+    if (script.save === 'fail') throw new Error('디스크 가득');
+    return script.save === 'empty' ? '' : `art:${input.name}`;
+  };
+}
+
 async function run(scenario: Scenario, tmp: string): Promise<Json> {
   const root = path.join(tmp, 'project');
   mkdirSync(root, { recursive: true });
@@ -621,11 +801,18 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   const execLog: Json[] = [];
   const httpLog: Json[] = [];
   const baselineLog: Json[] = [];
+  const browserLog: Json[] = [];
+  const saveLog: Json[] = [];
   const controller = new AbortController();
+  const requestService = fakeRequestService(scenario.sandbox ?? {}, httpLog);
   const gate = await VerificationGate.create({
     project,
     sandbox: fakeSandbox(scenario.sandbox ?? {}, execLog, baselineLog) as never,
-    requestService: fakeRequestService(scenario.sandbox ?? {}, httpLog),
+    requestService,
+    // 화면 확인의 페이지 요청도 같은 대본·같은 기록을 쓴다(GET, 머리·본문 없음)
+    pageFetcher: async (url) => requestService(url, { method: 'GET' }),
+    browserRunner: fakeBrowser(scenario.sandbox ?? {}, browserLog),
+    ...(scenario.sandbox?.save !== undefined ? { saveArtifact: fakeSave(scenario.sandbox, saveLog)! } : {}),
     workspace,
     allowBreaking: false,
     maxVerifyAttempts: scenario.maxAttempts ?? 3,
@@ -698,8 +885,10 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   // 프로젝트 폴더 경로는 기계마다 다르다: 비교 전에 `<R>`로 바꾼다(Rust 시험도 같은 바꿈을 한다)
   if (scenario.unordered) execLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (scenario.unordered) httpLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  if (scenario.unordered) browserLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  if (scenario.unordered) saveLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (scenario.unordered) baselineLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
-  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog, httpCalls: httpLog, baselineCalls: baselineLog };
+  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog, httpCalls: httpLog, baselineCalls: baselineLog, browserCalls: browserLog, saveCalls: saveLog };
   return JSON.parse(JSON.stringify(result).split(root).join('<R>')) as Json;
 }
 

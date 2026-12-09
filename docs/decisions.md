@@ -17385,3 +17385,44 @@ ADR-313까지는 `declaredBaseline`에 늘 `{label:"unknown", reason:"no-baselin
 - CLI가 받은 도구 목록을 정렬하거나 다시 쓰는지(주요 불확실성)는 확인하지 못했다. jangseung이 내주는 쪽이 같아야 한다는 필요조건만 지켰다.
 - 컨테이너 방식의 실제 컨테이너 CLI, 다른 CLI(Codex·Gemini·OpenCode·Command Code)의 도구 목록 처리는 확인하지 않았다. 도구 목록은 CLI 종류와 상관없이 같은 코드가 만든다.
 - Rust 엔진의 도구 목록(`terminal_tools.rs`)은 이 변경에서 바꾸지 않았고 어디에도 이어지지 않아 확인하지 않았다(Node 쪽 목록과 글자로 견주는 기존 벡터가 있다).
+
+## ADR-317 Rust 엔진이 턴 끝 게이트의 화면 확인(workflow.pageChecks) 콜백에 답하되 받을 주소는 이번 검사에서 출처를 확인해 승인한 값과 글자까지 같을 때만 받고, 허용 출처는 호스트가 모으며, 끝까지 확인하지 못한 것은 통과가 아니라 실패나 오류로 닫는다
+
+상태: 채택([H6c-1 조사](https://github.com/dj258255/b-studio/issues/1300)의 H6c-3a, 이슈 #1754). **어디에도 잇지 않았다**(시험이 부른다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-310(호스트 뼈대), ADR-313(선언한 시험), ADR-314(동시 요청 확인: 주소 발급·승인·HTTP 방식을 이어받는다), ADR-199(화면 확인 러너), 트러블슈팅 616~618, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
+
+### 맥락
+ADR-315까지 `pageChecks`가 선언된 프로젝트는 `declaredBegin`에서 fatal로 닫혔다. 화면 확인의 판정(`gate_page`)은 이미 Rust이고 바깥 일만 콜백이다: 페이지 받기(`declaredPageFetch`), 서비스 위 주소 만들기(`declaredServiceUrl`), 브라우저 러너(`declaredBrowserRun`, 안에서 `serviceOrigins`·`saveSteps`·`saveArtifact`), 경고(`declaredWarn`), 화면별 부산물(`declaredPageData`).
+
+### 결정
+1. **`declaredBegin`이 `pageChecks`를 받는다.** 화면 요약(`pages`: service·path·mode·viewport(없으면 null)·stepCount)과 선언 전체(`pageChecks`)를 TS가 담는 모양 그대로 담는다. `loadChecks`·`autoPageChecks`는 여전히 fatal이다(c-3b·c-3c). 모르는 모양(객체가 아닌 항목, 글이 아닌 service·path, 목록이 아닌 steps, 객체가 아닌 fallbackProbe·expectFromApi)은 빈 계획이 아니라 fatal이다.
+2. **받을 주소는 승인한 값과 글자까지 같을 때만 받는다**(막는 쪽/여는 쪽: 여는 쪽). 승인은 `declaredResolveUrl`(같은 출처 참)과 `declaredServiceUrl`(같은 출처일 때)만 한다. `declaredPageFetch`·`declaredBrowserRun`은 승인하지 않은 주소면 fatal이고 효과를 부르지 않는다. 서비스 밖을 가리키는 경로(`//evil`, 다른 포트·스킴, `file:`·`data:`)는 TS `serviceUrl`처럼 `ok:false`(글은 JSON 따옴표 포함 TS와 같음)이고 승인하지 않는다. `declaredServiceUrl`의 기준 주소는 이번 검사가 발급한 것이어야 한다.
+3. **주소를 물어도 되는 서비스**는 동시 요청 확인의 서비스에 화면 확인이 쓰는 서비스(`pageChecks`의 service, `fallbackProbe.service`, `expectFromApi.service`)를 더한 것이다. 그 밖은 fatal이다.
+4. **페이지 받기**는 GET이고 리다이렉트를 따라가지 않는다(3xx를 그대로 돌려준다). 시간 상한 30초(`page_timeout_ms`), 본문 상한 4MiB(`PAGE_BODY_CAP`, 읽은 뒤가 아니라 효과가 읽기 전에 두고 호스트가 한 번 더 본다), 상태 코드 100~599 밖은 모두 `ok:false`다. 효과(`fetch_page`)의 기본 구현은 동시 요청 확인의 `request_service`(GET)다.
+5. **허용 출처는 호스트가 모은다**: managed 서비스(꺼 둔 서비스 제외)마다 `endpoint` 효과로 풀어 http(s)·호스트 있음·사용자 정보 없음인 주소의 출처를 중복 없이(최대 64) 모은다. 풀지 못한 서비스는 건너뛴다(허용이 줄어드는 쪽). 효과를 꽂지 않은 것은 fatal이고 취소는 실패다.
+6. **브라우저 러너**(`run_browser` 효과): 열 `href`·`viewport`·`expectInViewport`·`steps`·`measureLoad`(`maxLoadMs`가 있을 때)·`capture`(저장할 곳이 있을 때)·허용 출처를 넘긴다. 못 띄운 것(`Unavailable`)만 `kind:"unavailable"`로 알려 `fallbackProbe`로 간다. 단계 실패는 그때까지의 단계와 스크린샷을 남기고 실패, 나머지 오류도 실패(글은 가린다), 효과를 꽂지 않은 것은 fatal이다. 러너 한 번에 전체 시간 상한(`browser_timeout_ms`, 5분)을 둔다. 결과는 판정에 쓰는 값만 돌려주고 단계는 `{label, ok}`로 줄이며 막은 요청은 따로 모은다.
+7. **스크린샷 저장**(`saves_artifacts`·`save_artifact` 효과): 저장할 곳이 있고 단계에 스크린샷이 있을 때만 저장해 식별자를 단계에 붙인다(빈 식별자는 붙이지 않음). 저장 실패는 식별자 없이 둘 뿐 결과를 바꾸지 않는다(TS와 같음). 저장 효과를 꽂지 않았다고 답하면 fatal, 취소되면 실패다. 단계는 200개까지다(넘으면 자르지 않고 fatal).
+8. **화면별 부산물**(단계·막은 요청·로드 시간·경고)은 `check()`(훅)마다 새로 만들고 `declaredBegin`이 선언이 있으면 비운다(TS와 같음). 이름 1024개·이름별 경고 64개를 넘으면 조용히 버리지 않고 fatal이다. `declaredPageData`가 이 값을 돌려준다.
+9. **자동 화면**(`declaredBrowserRun`의 `auto:true`)과 선언 밖 번호는 fatal이다(c-3b).
+
+### Node와 다른 점
+1. 받을 주소·열 주소를 승인한 값으로 제한한다(Node는 아무 주소나 받는다).
+2. 본문 상한(4MiB)·러너 전체 시간 상한(5분)·이름·경고·단계·출처 개수 상한이 있다(Node는 없다). 넘으면 통과가 아니라 실패나 오류다.
+3. 선언한 서비스가 아닌 서비스의 주소는 묻지 않는다(Node는 아무 서비스나 푼다).
+4. 스크린샷 저장 실패 때 Node는 `console.warn`을 남기지만 이 엔진은 남기지 않는다(결과는 같다).
+5. 허용 출처에서 http(s)가 아닌 주소를 건너뛴다(Node는 `new URL(url).origin`을 그대로 담는다. 허용이 줄어드는 쪽).
+
+### 연결 조각이 지킬 것
+- `fetch_page` 효과는 리다이렉트를 따라가지 않고 읽기 전에 상한(`PAGE_BODY_CAP`)을 두며, 버려지면 요청을 끊는다. 기본 구현을 쓰면 상한은 `SERVICE_BODY_CAP`(1MiB)이다.
+- `run_browser` 효과는 `allowed_origins` 밖으로 나가는 요청을 막고(Rust CDP 러너의 출처 제한 두 층, ADR-198·199), 그 장치를 세우지 못하면 `Unavailable`로 돌려주며, 버려지면 브라우저를 끊는다.
+
+### 검증
+- 고치기 전: 차등 시험 2개 가운데 2개 실패(`e2e-changed-spec-allowed-merged`는 "선언한 검사(pageChecks)는 아직 이 엔진에서 돌리지 않습니다", `probe-declared-begin-tests-and-pages`는 fatal이 `declaredBegin` 계획이어야 하는 자리에서 나옴). 호스트 쪽 새 효과는 trait 선언만 있고 호스트는 답하지 않았다.
+- 차등 시험은 진짜 TS `VerificationGate.check()`의 콜백 대본 281사례(e2e 151·probe 130)다. 새 사례: http·browser 모드 통과·상태 불일치·리다이렉트, 받기 오류(플랫폼 포함), 기대 글자, 경로가 서비스 밖·다른 포트·`file:`, 주소 풀기 오류, 두 화면 중 하나 실패, 시험·동시 요청과 함께, `expectFromApi`, 저장할 곳 있음·없음·저장 실패·빈 식별자, 단계 실패, 러너 오류, 못 띄움과 `fallbackProbe`(받기 오류·경로가 서비스 밖·`expectInViewport` 경고), 막은 요청, 로드 예산, 첫 화면 글자, 허용 출처. 요청 열·응답·결과·피드백·이벤트와 러너·저장 호출의 인자를 TS와 견준다. 승인하지 않은 주소·자동 화면·선언 밖 번호는 `rustFatal`·`rustFatalFrom`(Node와 일부러 다름)이다.
+- 단위 시험 `gate_host::page_tests` 22개: 승인·상한·시간 초과·세 신호·허용 출처 모으기·러너에 넘기는 값·결과 줄이기·실패 종류·저장·부산물 새로 만들기·상한·모르는 모양·바뀐 선언.
+- 변이 확인: 변이 37개를 파일 복사본으로 되돌리며 돌렸다. 36개가 잡힌다(받기·열기 승인 제거, 서비스 밖 승인, 기준 주소 확인 제거, 본문 상한·시간 상한 제거(러너 시간 상한은 시험이 멈춰 잡힘), 꺼 둔 서비스 포함·중복·스킴 검사 제거, capture 고정, 단계 실패 저장·저장 실패 전파·빈 식별자·저장 안 함, kind 제거·platform 표시, 경고·이름 상한 제거, `declaredBegin` 비우기 제거, `fallbackProbe`·화면 서비스 제외, 자동 화면 허용·번호 검사 제거, 막은 요청 노출·loadMs·blocked 미저장, measureLoad 고정, 러너 오류 가리기 제거, 효과 미연결 무시, path 검증 제거, stepCount 틀림, 따옴표 제거, loadMs 모양 검사 제거). 1개(`result`에 러너가 준 `steps`를 남김)는 뒤에서 `steps`를 덮어써 결과가 같은 동등 변이다. 처음 돌린 상태에서 통과한 변이는 그것뿐이다.
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 브라우저·docker·네트워크·모델로 돌리지 않았다. `fetch_page`·`run_browser`·`save_artifact` 효과의 진짜 구현(Rust CDP 러너를 효과 경계에 감싸는 일)은 없고 H6d·H6e가 한다.
+- 자동 화면(c-3b)·부하(c-3c)·연결은 옮기지 않았다. 실험 경로(다른 러너·Kubernetes 제공자)는 확인하지 않았다.
+- `PAGE_BODY_CAP`(4MiB)·러너 시간 상한(5분)은 재서 정한 값이 아니라 정한 값이다.
