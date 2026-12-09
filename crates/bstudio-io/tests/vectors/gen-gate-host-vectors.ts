@@ -1,5 +1,5 @@
 /**
- * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
+ * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
  *
  * 순서 기계(`gate_check.rs`)는 TS 쪽과 Rust 쪽이 같은 코드이므로 달라질 수 있는 곳은 콜백(op → 응답)뿐이다. 그래서 `native.gateCheckRun`을 감싸 콜백 대본을 뽑는다.
  *  - `e2e`: 진짜 `gateCheckRun`을 부르되 훅을 감싸 `{op, 요청, 응답}`을 모두 적는다. 바뀐 파일이 있는 경로도 끝까지 돈다(서비스 확인 콜백, H6c-1c).
@@ -47,6 +47,8 @@ interface SandboxScript {
   stats?: { service: string; oomKilled?: boolean; memoryLimitBytes?: number }[];
   statsError?: string;
   secrets?: string[];
+  /** `sandbox.exec`의 대본. 키는 `서비스 명령(공백으로 이음)`이고 없으면 종료 코드 0·빈 출력이다 */
+  exec?: Record<string, { exitCode?: number; stdout?: string; stderr?: string; error?: { message: string; platform?: boolean } }>;
 }
 
 interface Scenario {
@@ -103,6 +105,10 @@ const REQ_TWO = '## R1. 첫째\n- 종류: api · 우선순위: must\n- 인수 �
 const REQ_TWO_NO_VERIFY = REQ_TWO.replace('- 확인: 범수 · 2026-10-01 · 체크포인트 abc1234 · 메모 봄\n', '');
 const LONG_TITLE = `## R1. ${'가'.repeat(201)}\n- 종류: api · 우선순위: must\n- 인수 조건:\n  - 하면 한다\n- 확인: 범수 · 2026-10-01 · 체크포인트 abc1234 · 메모 봄\n`;
 const WEB_SERVICES = [['api', { path: 'api', template: 'fastapi' }], ['web', { path: 'web', template: 'nextjs', includes: ['shared'] }]];
+const T_UNIT = { name: 'unit', service: 'api', command: ['npm', 'test'] };
+const T_WEB = { name: 'e2e', service: 'web', command: ['pnpm', 'e2e'] };
+/** 선언한 시험 사례의 바탕: api 서비스 하나와 바뀐 파일 하나(서비스 확인을 지나 선언한 검사까지 간다) */
+const TESTS_BASE = { managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'] };
 const check = (name: string, ok: boolean, extra: Json = {}): Json => ({ stage: 'review', name, ok, attempts: 1, ...(ok ? {} : { detail: `${name} 실패` }), ...extra });
 
 const scenarios: Scenario[] = [
@@ -261,6 +267,40 @@ const scenarios: Scenario[] = [
   { name: 'e2e-service-spec-broken-keeps-old-declaration', kind: 'e2e', unordered: true, managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n', 'compose.yaml': COMPOSE, 'studio.yaml': YAML_PROTECTED }, after: { 'studio.yaml': YAML_BROKEN }, tracked: ['studio.yaml', 'api/a.py'] },
   { name: 'e2e-service-reserved-char-file-name', kind: 'e2e', managed: [['web', { path: 'web', template: 'nextjs' }]], before: { 'web/a.ts': 'x\n' }, tracked: ['web/a.ts'] },
 
+  // ── 선언한 시험(H6c-2a): 끝까지 도는 경로 ──
+  { name: 'e2e-tests-pass', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] } },
+  { name: 'e2e-tests-fail-baseline-unknown', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { exitCode: 1, stderr: 'expected 1 got 2' } } } },
+  { name: 'e2e-tests-fail-long-output-tail', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { exitCode: 2, stdout: Array.from({ length: 60 }, (_, n) => `줄 ${n}`).join('\n'), stderr: '끝\uE001' } } } },
+  { name: 'e2e-tests-fail-exhausted-max-one', kind: 'e2e', ...TESTS_BASE, maxAttempts: 1, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { exitCode: 1 } } } },
+  { name: 'e2e-tests-exec-error', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { error: { message: '컨테이너가 없습니다' } } } } },
+  { name: 'e2e-tests-exec-error-platform', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { error: { message: '도커가 응답하지 않습니다', platform: true } } } } },
+  { name: 'e2e-tests-oom-killed-revives', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { exitCode: 137, stderr: 'Killed' } }, stats: [{ service: 'api', oomKilled: true, memoryLimitBytes: 536870912 }] } },
+  { name: 'e2e-tests-oom-killed-no-limit', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { exitCode: 137 } }, stats: [{ service: 'api', oomKilled: true }] } },
+  { name: 'e2e-tests-oom-stats-error-swallowed', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { exitCode: 137 } }, statsError: '통계 실패' } },
+  { name: 'e2e-tests-oom-other-service-not-revived', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { exitCode: 1 } }, stats: [{ service: 'web', oomKilled: true }, { service: 'api', oomKilled: false }] } },
+  { name: 'e2e-tests-partial-failure-one-of-two', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { tests: [T_UNIT, T_WEB] }, managed: WEB_SERVICES, sandbox: { exec: { 'web pnpm e2e': { exitCode: 2, stderr: '화면 시험 실패' } } } },
+  { name: 'e2e-tests-both-pass', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { tests: [T_UNIT, T_WEB] }, managed: WEB_SERVICES },
+  { name: 'e2e-tests-max-attempts-retries-failing', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [{ ...T_UNIT, maxAttempts: 3 }] }, sandbox: { exec: { 'api npm test': { exitCode: 1, stderr: '불안정' } } } },
+  { name: 'e2e-tests-clear-reports-uses-includes', kind: 'e2e', ...TESTS_BASE, managed: [['api', { path: 'api', template: 'fastapi', includes: ['shared', 'lib/x'] }]], workflow: { tests: [T_UNIT] } },
+  { name: 'e2e-tests-service-not-managed', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [{ name: 'ghost-test', service: 'ghost', command: ['x'] }] }, sandbox: { exec: { 'ghost x': { error: { message: 'ghost 서비스가 없습니다' } } } } },
+  { name: 'e2e-tests-reserved-char-name-and-output', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [{ name: '\uE001단위', service: 'api', command: ['npm', 'test'] }] }, sandbox: { exec: { 'api npm test': { exitCode: 1, stdout: '\uE001 출력' } } } },
+  { name: 'e2e-tests-light-mode-skips', kind: 'e2e', light: true, ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { exec: { 'api npm test': { exitCode: 1 } } } },
+  { name: 'e2e-tests-duplicate-name-graph-error', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT, { ...T_UNIT, command: ['npm', 'run', 'other'] }] } },
+
+  // ── 선언한 시험 처리기(H6c-2a): 요청을 직접 넣어 TS 처리기와 견준다 ──
+  { name: 'probe-declared-begin-tests', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT, { ...T_WEB, maxAttempts: 2 }, { name: '\uE001 이름', service: 'api', command: ['pytest', '-k', '가나'] }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-exec-results', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT, T_WEB] }, sandbox: { exec: { 'api npm test': { exitCode: 1, stdout: '출력\uE001', stderr: '오류' }, 'web pnpm e2e': { error: { message: '웹 컨테이너 없음', platform: true } } } }, requests: [{ op: 'declaredExec', service: 'api', command: ['npm', 'test'] }, { op: 'declaredExec', service: 'web', command: ['pnpm', 'e2e'] }] },
+  { name: 'probe-declared-exec-ok-empty', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredExec', service: 'api', command: ['npm', 'test'] }] },
+  { name: 'probe-declared-clear-reports', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT, T_WEB, { name: 'g', service: 'ghost', command: ['x'] }] }, requests: [{ op: 'declaredClearReports', service: 'api' }, { op: 'declaredClearReports', service: 'web' }, { op: 'declaredClearReports', service: 'ghost' }] },
+  { name: 'probe-declared-stats', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, sandbox: { stats: [{ service: 'api', oomKilled: true, memoryLimitBytes: 536870912 }, { service: 'web', oomKilled: false }, { service: 'db', oomKilled: false, memoryLimitBytes: 0 }] }, requests: [{ op: 'declaredStats' }] },
+  { name: 'probe-declared-stats-empty', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredStats' }] },
+  { name: 'probe-declared-stats-fails', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, sandbox: { statsError: '통계 실패' }, requests: [{ op: 'declaredStats' }] },
+  { name: 'probe-declared-restart', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT, T_WEB] }, sandbox: { restart: { web: { message: '준비 안 됨', platform: true } } }, requests: [{ op: 'declaredRestart', service: 'api' }, { op: 'declaredRestart', service: 'web' }] },
+  { name: 'probe-declared-redact', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'declaredRedact', text: '비밀 없음', rethrow: false }, { op: 'declaredRedact', text: '\uE001 끝', rethrow: true }, { op: 'declaredRedact', text: '', rethrow: false }] },
+  { name: 'probe-declared-page-data', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'declaredPageData', names: ['unit', 'e2e', '\uE001'] }, { op: 'declaredPageData', names: [] }] },
+  { name: 'probe-declared-baseline-unknown', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }] },
+  { name: 'probe-declared-throw-graph-error-is-fatal', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'declaredThrowGraphError', message: 'task id가 중복됩니다' }] },
+
   // ── 서비스 확인 처리기(c-1c): 요청을 직접 넣어 TS 처리기와 견준다 ──
   { name: 'probe-verify-begin-shape', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['api/a.py', 'web/b.ts'] }, { op: 'verifyBegin', files: [] }, { op: 'verifyBegin', files: ['studio.yaml'] }] },
   { name: 'probe-verify-begin-reserved-char-files', kind: 'probe', managed: WEB_SERVICES, requests: [{ op: 'verifyBegin', files: ['api/.py', 'web/�.ts'] }, { op: 'servicesForFiles' }] },
@@ -292,7 +332,15 @@ const scenarios: Scenario[] = [
   // 요구사항 문서가 스키마를 통과하지 못해 TS는 JSON 블록·빈 목록으로 되돌아가지만 이 엔진은 id를 확인하지 못해 닫는다
   { name: 'probe-requirement-records-invalid-draft-rust-fatal', kind: 'probe', rustFatal: true, before: { 'docs/requirements.md': REQ_PLAIN }, after: { 'docs/requirements.md': LONG_TITLE }, requests: [{ op: 'requirementRecords' }] },
   { name: 'probe-requirement-records-broken-json-block-rust-fatal', kind: 'probe', rustFatal: true, before: { 'docs/requirements.md': REQ_PLAIN }, after: { 'docs/requirements.md': `${REQ_PLAIN}\n<!-- b-studio-requirements\n{깨짐\n-->\n` }, requests: [{ op: 'requirementRecords' }] },
-  { name: 'probe-declared-begin-tests-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-tests-and-pages-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-tests-and-concurrency-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-tests-and-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-tests-and-auto-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
+  // 선언하지 않은 시험·서비스를 돌리라는 요청: TS는 그대로 돌리지만 이 엔진은 선언에서 읽은 것만 돌린다
+  { name: 'probe-declared-exec-undeclared-command-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredExec', service: 'api', command: ['rm', '-rf', '/'] }] },
+  { name: 'probe-declared-exec-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredExec', service: 'web', command: ['npm', 'test'] }] },
+  { name: 'probe-declared-clear-reports-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredClearReports', service: 'web' }] },
+  { name: 'probe-declared-restart-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredRestart', service: 'web' }] },
   { name: 'probe-declared-begin-pages-rust-fatal', kind: 'probe', rustFatal: true, workflow: { pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-concurrency-rust-fatal', kind: 'probe', rustFatal: true, workflow: { concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
@@ -331,8 +379,15 @@ type GateCheckRun = (input: string, hook: (text: string) => Promise<string>) => 
 const mutableNative = native as unknown as { gateCheckRun: GateCheckRun };
 
 /** 대본대로 답하는 가짜 샌드박스. `ensureInfra`·`egressDenials`는 없다(이 엔진이 쓰지 않는 길) */
-function fakeSandbox(script: SandboxScript): Record<string, unknown> {
+function fakeSandbox(script: SandboxScript, execLog: Json[]): Record<string, unknown> {
   return {
+    // 선언한 시험(H6c-2a). 부른 서비스·명령을 적어 둔다(Rust 효과도 같은 기록을 남겨 견준다)
+    exec: async (service: string, command: string[]) => {
+      execLog.push({ service, command });
+      const entry = script.exec?.[`${service} ${command.join(' ')}`];
+      if (entry?.error) throw new SandboxError(entry.error.message, undefined, { platform: entry.error.platform === true });
+      return { exitCode: entry?.exitCode ?? 0, stdout: entry?.stdout ?? '', stderr: entry?.stderr ?? '' };
+    },
     endpoint: async () => ({ url: 'http://127.0.0.1:1' }),
     redact: (text: string) => text,
     // 항상 둔다: 없으면 TS는 `unsupported`로 검사를 건너뛰고 이 엔진은 그렇게 답하지 않는다
@@ -372,10 +427,11 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   for (const [file, text] of Object.entries(scenario.before ?? {})) put(root, file, text);
   const workspace = new Workspace(root);
   const events: AgentEvent[] = [];
+  const execLog: Json[] = [];
   const controller = new AbortController();
   const gate = await VerificationGate.create({
     project,
-    sandbox: fakeSandbox(scenario.sandbox ?? {}) as never,
+    sandbox: fakeSandbox(scenario.sandbox ?? {}, execLog) as never,
     workspace,
     allowBreaking: false,
     maxVerifyAttempts: scenario.maxAttempts ?? 3,
@@ -438,7 +494,8 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   // 서비스·파일 사이의 순서가 실행마다 다른 사례는 짝을 정렬해 적는다(다시 만들어도 같은 파일이 나온다)
   if (scenario.unordered) ops.sort((a, b) => (JSON.stringify([a.request, a.response]) < JSON.stringify([b.request, b.response]) ? -1 : 1));
   // 프로젝트 폴더 경로는 기계마다 다르다: 비교 전에 `<R>`로 바꾼다(Rust 시험도 같은 바꿈을 한다)
-  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)) };
+  if (scenario.unordered) execLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog };
   return JSON.parse(JSON.stringify(result).split(root).join('<R>')) as Json;
 }
 
@@ -454,8 +511,9 @@ try {
   rmSync(world, { recursive: true, force: true });
 }
 const text = `[\n${out.map((f) => ` ${JSON.stringify(f)}`).join(',\n')}\n]\n`;
-if (text.includes(world) || text.includes(tmpdir())) {
-  console.error(`벡터에 임시 경로가 들어갔습니다: ${out.filter((item) => JSON.stringify(item).includes(world) || JSON.stringify(item).includes(tmpdir())).map((item) => String(item.name)).join(', ')}`);
+// 컨테이너 안 경로(`/tmp/b-studio-test-report.json` 등 상수)는 기계에 달린 값이 아니므로 `tmpdir()` 글자 자체는 보지 않고 이번 실행의 고유 폴더만 본다
+if (text.includes(world)) {
+  console.error(`벡터에 임시 경로가 들어갔습니다: ${out.filter((item) => JSON.stringify(item).includes(world)).map((item) => String(item.name)).join(', ')}`);
   process.exit(1);
 }
 writeFileSync(OUT, text);
