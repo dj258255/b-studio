@@ -573,7 +573,7 @@ describe('두 launch가 겹칠 때(#1671, ADR-308)', () => {
    * 진짜 잠금처럼 이미 쥔 쪽이 있으면 뒤에 spawn한 앞단은 잠금을 못 잡고 끝난다(Node는 안 뜬다)
    */
   function sharedWorld() {
-    const world = { spawned: [] as number[], holder: undefined as number | undefined, probesSinceSpawn: 0, nextPid: 5000 };
+    const world = { spawned: [] as number[], holder: undefined as number | undefined, probesSinceSpawn: 0, nextPid: 5000, onSpawn: undefined as (() => void) | undefined };
     const make = (): Harness => {
       const h = harness({ exec: [OK, OK] });
       h.deps.probe = async () => {
@@ -586,6 +586,7 @@ describe('두 launch가 겹칠 때(#1671, ADR-308)', () => {
         const pid = world.nextPid++;
         world.spawned.push(pid);
         world.holder ??= pid;
+        world.onSpawn?.();
         return { pid };
       };
       h.deps.readyTimeoutMs = 50;
@@ -598,8 +599,11 @@ describe('두 launch가 겹칠 때(#1671, ADR-308)', () => {
     const { world, make } = sharedWorld();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    // 첫 launch가 앞단을 띄워 잠금을 쥔 바로 그때 둘째를 시작한다. 시간으로 기다리면 첫째가 그 전이거나(둘 다 "잠금 비어 있음"), 이미 health가 답하는 뒤일 수 있다
+    const spawned = new Promise<void>((resolve) => (world.onSpawn = resolve));
     const first = runLaunch({ mode: 'local', port: 3000 }, make().deps);
-    await new Promise((r) => setTimeout(r, 0));
+    await spawned;
+    expect(world.probesSinceSpawn).toBeLessThanOrEqual(6);
     const second = runLaunch({ mode: 'local', port: 3000 }, make().deps);
     expect(await Promise.all([first, second])).toEqual([0, 0]);
     expect(world.spawned).toHaveLength(1);
