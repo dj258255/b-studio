@@ -1,4 +1,4 @@
-//! 게이트 호스트(`jangseung_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315)의 차등 시험.
+//! 게이트 호스트(`jangseung_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315, H6c-3a 화면 확인 ADR-317)의 차등 시험.
 //! 기대값은 진짜 TS `VerificationGate.check()`가 낸 콜백 대본이다(`vectors/gate-host-vectors.json`, 생성기 `vectors/gen-gate-host-vectors.ts`).
 //!
 //! `e2e`: 같은 프로젝트·같은 파일·같은 작업 공간으로 Rust 호스트의 `check()`를 돌리고, 순서 기계가 부른 op의 열·요청·응답과 결과·게이트 필드·이벤트가 TS와 같아야 한다.
@@ -17,7 +17,7 @@ use jangseung_guard::js_json::{self, JsValue};
 use sha2::{Digest, Sha256};
 use jangseung_guard::test_weakening::Change;
 use jangseung_io::checkpoint_changes::{BaselineFile, BaselineReason, BaselineSnapshot, MAX_BASELINE_BYTES, MAX_BASELINE_FILES};
-use jangseung_io::gate_host::{BASELINE_READY_MARK, BASELINE_SCRIPT, EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
+use jangseung_io::gate_host::{BASELINE_READY_MARK, BASELINE_SCRIPT, BrowserFailure, BrowserFuture, BrowserRunOutput, BrowserRunRequest, BrowserStep, EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
 use jangseung_io::readiness_io::StrayReport;
 use jangseung_io::gate_state::{Gate, GateOptions, Outcome};
 use jangseung_io::workspace_state::Workspace;
@@ -46,6 +46,9 @@ struct Replay {
     /// 변경 전 기준(H6c-2b): 사례의 재료 명세(없으면 효과를 꽂지 않은 것과 같다)와 부른 `{service, command, input}` 기록
     baseline: Option<Value>,
     baseline_calls: Mutex<Vec<Value>>,
+    /// 화면 확인(H6c-3a): 브라우저 러너를 부른 기록과 스크린샷 저장을 부른 기록
+    browser_calls: Mutex<Vec<Value>>,
+    save_calls: Mutex<Vec<Value>>,
 }
 
 /// TS `describeInput`과 같은 규칙: 짧으면 글 그대로, 길면 길이와 sha256
@@ -222,6 +225,59 @@ impl GateEffects for Replay {
         };
         Box::pin(async move { result })
     }
+    fn run_browser(&self, request: BrowserRunRequest) -> BrowserFuture {
+        self.browser_calls.lock().unwrap().push(json!({
+            "href": request.href,
+            "viewport": request.viewport.as_ref().map_or(Value::Null, to_value),
+            "viewportTexts": request.viewport_texts,
+            "steps": request.steps.as_ref().map_or(Value::Null, to_value),
+            "measureLoad": request.measure_load,
+            "capture": request.capture,
+            "allowedOrigins": request.allowed_origins,
+        }));
+        let entry = self.script.get("browser").and_then(|map| map.get(&request.href)).cloned().unwrap_or_else(|| json!({}));
+        let steps_of = |specs: &Value| -> Vec<BrowserStep> {
+            specs
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|spec| BrowserStep { label: spec["label"].as_str().unwrap().to_owned(), ok: spec["ok"] == true, detail: spec.get("detail").and_then(Value::as_str).map(str::to_owned), screenshot: spec.get("shot").and_then(Value::as_str).map(|shot| shot.as_bytes().to_vec()) })
+                .collect()
+        };
+        let default_steps = json!([{ "label": "open /", "ok": true, "shot": "png0" }]);
+        let result = if let Some(message) = entry.get("unavailable").and_then(Value::as_str) {
+            Err(BrowserFailure::Unavailable(message.to_owned()))
+        } else if let Some(failed) = entry.get("stepFailed") {
+            Err(BrowserFailure::StepFailed { message: failed["message"].as_str().unwrap().to_owned(), steps: steps_of(failed.get("steps").unwrap_or(&json!([]))) })
+        } else if let Some(error) = entry.get("error") {
+            Err(BrowserFailure::Failed(failure_of(error)))
+        } else {
+            let mut fields = json!({ "status": 200, "text": "환영합니다", "pageErrors": [], "consoleErrors": [], "failedRequests": [], "mediaErrors": [], "horizontalOverflowPx": 0 });
+            if let Some(load) = entry.get("loadMs") {
+                fields["loadMs"] = load.clone();
+            }
+            if let Some(over) = entry.get("result").and_then(Value::as_object) {
+                for (key, value) in over {
+                    fields[key] = value.clone();
+                }
+            }
+            let blocked = entry.get("blocked").and_then(Value::as_array).map(|list| list.iter().map(|item| item.as_str().unwrap().to_owned()).collect()).unwrap_or_default();
+            Ok(BrowserRunOutput { fields: from_value(&fields), blocked_requests: blocked, steps: steps_of(entry.get("steps").unwrap_or(&default_steps)) })
+        };
+        Box::pin(async move { result })
+    }
+    fn saves_artifacts(&self) -> bool {
+        self.script.get("save").is_some()
+    }
+    fn save_artifact(&self, name: String, data: Vec<u8>) -> SandboxFuture<String> {
+        self.save_calls.lock().unwrap().push(json!({ "name": name, "data": base64::engine::general_purpose::STANDARD.encode(&data), "contentType": "image/png" }));
+        let result = match self.script.get("save").and_then(Value::as_str) {
+            Some("fail") => Err(SandboxFailure::new("디스크 가득")),
+            Some("empty") => Ok(String::new()),
+            _ => Ok(format!("art:{name}")),
+        };
+        Box::pin(async move { result })
+    }
     fn find_secrets(&self, _content: &str) -> Result<Vec<String>, SandboxFailure> {
         Ok(self.script.get("secrets").and_then(Value::as_array).map(|list| list.iter().map(|s| s.as_str().unwrap().to_owned()).collect()).unwrap_or_default())
     }
@@ -320,7 +376,7 @@ async fn build(case: &Value) -> Built {
         // TS는 읽는 곳이 없으면 검사를 건너뛴다. 이 엔진은 건너뛰지 않으므로 벡터에서는 "변경 없음"을 읽은 것으로 답한다
         (None, None) => Ok(Vec::new()),
     };
-    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()), baseline: case.get("baseline").cloned(), baseline_calls: Mutex::new(Vec::new()) });
+    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()), baseline: case.get("baseline").cloned(), baseline_calls: Mutex::new(Vec::new()), browser_calls: Mutex::new(Vec::new()), save_calls: Mutex::new(Vec::new()) });
     let signals = GateSignals::default();
     let trace = Arc::new(Mutex::new(Vec::new()));
     let host = GateHost::new(gate.clone(), replay.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: Some(trace.clone()), test_timeout_ms: case.get("shortTimeoutMs").and_then(Value::as_f64).unwrap_or(GateHostOptions::default().test_timeout_ms), ..GateHostOptions::default() });
@@ -368,6 +424,8 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         built.replay.exec_calls.lock().unwrap().clear();
         built.replay.http_calls.lock().unwrap().clear();
         built.replay.baseline_calls.lock().unwrap().clear();
+        built.replay.browser_calls.lock().unwrap().clear();
+        built.replay.save_calls.lock().unwrap().clear();
         built.replay.http_index.store(0, Ordering::SeqCst);
         built.trace.lock().unwrap().clear();
         let outcome = built.host.check().await;
@@ -430,9 +488,17 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
             baseline_calls.sort_by_key(Value::to_string);
         }
         assert_eq!(Value::Array(baseline_calls), case["baselineCalls"], "{name}: 변경 전 기준 실행 호출");
+        let mut browser_calls = built.replay.browser_calls.lock().unwrap().clone();
+        let mut save_calls = built.replay.save_calls.lock().unwrap().clone();
+        if case["unordered"] == true {
+            browser_calls.sort_by_key(Value::to_string);
+            save_calls.sort_by_key(Value::to_string);
+        }
+        assert_eq!(Value::Array(browser_calls), case["browserCalls"], "{name}: 브라우저 러너 호출");
+        assert_eq!(Value::Array(save_calls), case["saveCalls"], "{name}: 스크린샷 저장 호출");
         count += 1;
     }
-    assert_eq!(count, 108, "e2e 사례 수");
+    assert_eq!(count, 151, "e2e 사례 수");
 }
 
 #[tokio::test]
@@ -453,16 +519,18 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
             }
             let run = built.host.hook_run();
             let hook = run.hook();
+            // `rustFatal`은 모든 요청이, `rustFatalFrom`은 그 번호부터의 요청이 Node와 일부러 다르게 fatal이다
+            let fatal_from = if case["rustFatal"] == true { Some(0) } else { case.get("rustFatalFrom").and_then(Value::as_u64).map(|from| from as usize) };
             for (index, probe) in case["probes"].as_array().unwrap().iter().enumerate() {
                 let answer: Value = norm(&serde_json::from_str(&hook(probe["wire"].as_str().unwrap().to_owned()).await.unwrap()).unwrap(), &built.root);
-                if case["rustFatal"] == true {
+                if fatal_from.is_some_and(|from| index >= from) {
                     assert_eq!(answer, json!({ "fatal": true }), "{name}: Rust는 닫아야 한다");
-                    assert_eq!(probe["response"]["ok"], true, "{name}: TS는 답한다(일부러 다른 자리)");
+                    assert!(probe["response"].get("ok").is_some() && probe["response"].get("fatal").is_none(), "{name}: TS는 답한다(일부러 다른 자리)");
                 } else {
                     assert_eq!(answer, probe["response"], "{name}: #{index} {}", probe["wire"]);
                 }
             }
-            if case["rustFatal"] != true {
+            if fatal_from.is_none() {
                 let mut expected = case["fields"].clone();
                 expected["lastOutcome"] = Value::Null;
                 assert_eq!(norm(&fields(&built.gate), &built.root), expected, "{name}: 게이트 필드");
@@ -471,11 +539,13 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
                 assert_eq!(Value::Array(built.replay.exec_calls.lock().unwrap().clone()), case["execCalls"], "{name}: 컨테이너 안 명령 호출");
                 assert_eq!(Value::Array(built.replay.http_calls.lock().unwrap().clone()), case["httpCalls"], "{name}: 서비스 요청 호출");
                 assert_eq!(Value::Array(built.replay.baseline_calls.lock().unwrap().clone()), case["baselineCalls"], "{name}: 변경 전 기준 실행 호출");
+                assert_eq!(Value::Array(built.replay.browser_calls.lock().unwrap().clone()), case["browserCalls"], "{name}: 브라우저 러너 호출");
+                assert_eq!(Value::Array(built.replay.save_calls.lock().unwrap().clone()), case["saveCalls"], "{name}: 스크린샷 저장 호출");
             }
         }
         count += 1;
     }
-    assert_eq!(count, 112, "probe 사례 수");
+    assert_eq!(count, 130, "probe 사례 수");
 }
 
 #[test]

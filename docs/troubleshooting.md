@@ -10854,3 +10854,18 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 증상: 변경 전 기준의 시간 초과 probe 사례를 더하고 생성기를 돌리자 사례 하나에서 `Warning: Detected unsettled top-level await`로 종료 코드 13이 나왔다. e2e 사례(같은 시간 초과)는 멀쩡했다.
 - 원인: `AbortSignal.timeout`의 타이머는 이벤트 루프를 붙잡지 않는다(unref). e2e에는 다른 타이머가 있어 루프가 살아 있었지만 probe에는 없어 루프가 비며 기다리는 약속이 영원히 풀리지 않았다.
 - 고침: 가짜 샌드박스가 신호를 기다리는 동안 `setInterval`로 루프를 붙잡고 끝나면 지운다. 시간 상한은 사례의 `shortTimeoutMs`(100ms)로만 줄이고 끝나면 `AbortSignal.timeout`을 되돌린다. Rust의 시간 초과는 같은 값을 `test_timeout_ms`로 준다.
+
+## 616. 화면 확인이 받을 주소를 호스트가 다시 확인하지 않으면 확인하는 해석과 받는 해석이 갈린다(H6c-3a)
+- 증상: (코드를 읽다 찾은 틈이고 실제 사고는 아니다) Node의 `declaredPageFetch`·`declaredBrowserRun`은 받은 `href`를 그대로 받고 연다. 출처 확인은 앞의 `declaredResolveUrl`·`declaredServiceUrl`이 했지만 뒤의 콜백은 그 결과를 다시 보지 않는다. 호스트를 잘못 이으면 확인하지 않은 주소(다른 호스트·`file:`)로 요청이 나가고 그 응답이 화면 확인을 통과시킨다.
+- 원인: 확인하는 쪽(주소 풀기)과 여는 쪽(받기·브라우저)이 서로 다른 콜백이고, 둘을 잇는 값이 글자뿐이다.
+- 고침: 호스트가 이번 `check()`에서 출처를 확인해 승인한 주소(`declaredResolveUrl`의 같은 출처 참, `declaredServiceUrl`)를 기억하고 `declaredPageFetch`·`declaredBrowserRun`은 글자까지 같은 주소만 연다(아니면 fatal, 효과는 부르지 않는다). 서비스 밖을 가리키는 경로는 승인하지 않는다. 시험: `서비스_주소는_발급받은_기준에서만_풀고_서비스_밖은_승인하지_않는다`, `승인하지_않은_주소는_받지_않는다`, 차등 `probe-declared-page-fetch-*`·`probe-declared-browser-run-*`(`rustFatal`).
+
+## 617. 브라우저 러너의 허용 출처를 효과에 맡기면 러너가 받은 목록과 호스트가 본 목록이 다를 수 있다(H6c-3a)
+- 증상: (코드를 읽다 찾은 틈) Node는 `#serviceOrigins`가 세션의 managed 서비스마다 주소를 풀어 출처 목록을 만들어 러너에 넘긴다. 이 목록이 러너의 요청 제한(모델이 만든 페이지를 통한 요청 위조 차단)의 근거다. 효과가 이 목록을 스스로 만들면 호스트가 확인하지 않은 출처가 들어갈 수 있다.
+- 원인: 허용 목록은 넓게 맞추면 범위 밖이 범위 안이 되는 쪽이다.
+- 고침: 호스트가 `endpoint` 효과로 서비스마다 풀어 http(s)·호스트 있음·사용자 정보 없음인 주소의 출처만 모아 `BrowserRunRequest.allowed_origins`로 넘긴다(꺼 둔 서비스는 묻지 않고, 풀지 못한 서비스는 건너뛰어 허용이 줄어드는 쪽으로만 틀린다. 효과를 꽂지 않은 것은 fatal, 취소는 실패). 시험: `허용_출처는_호스트가_세션_서비스에서_모은다`, 차등 `e2e-page-browser-allowed-origins-all-services`.
+
+## 618. 차등 벡터의 `rustFatal`은 사례 안의 모든 요청을 닫혔다고 읽어 앞의 정상 요청이 있는 사례를 쓸 수 없었다(H6c-3a)
+- 증상: "발급받은 뒤 승인하지 않은 주소를 받는" 사례를 `rustFatal`로 적었더니 앞의 `declaredEndpoint`(정상 응답)에서 "Rust는 닫아야 한다"로 실패했다.
+- 원인: 시험이 `rustFatal` 사례의 모든 요청을 fatal로 기대했다.
+- 고침: 사례에 `rustFatalFrom`(그 번호부터 fatal)을 더했다. 앞 요청은 TS와 같아야 한다. TS가 자동 화면을 계획 없이 부르면 `ok:false`로 답하는 사례가 있어 "TS는 답한다"의 확인을 `ok` 필드가 있고 `fatal`이 아님으로 풀었다.

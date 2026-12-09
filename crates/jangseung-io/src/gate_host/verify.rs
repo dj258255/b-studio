@@ -68,7 +68,7 @@ fn string_list(value: Option<&JsValue>, what: &str) -> Res<Vec<String>> {
 }
 
 /// `offServices`. 없거나 `null`이면 `None`, 글 목록이면 그 목록, 그 밖은 오류다
-fn off_services(project: &JsValue) -> Res<Option<Vec<String>>> {
+pub(super) fn off_services(project: &JsValue) -> Res<Option<Vec<String>>> {
     match project.prop("offServices") {
         None | Some(JsValue::Null) => Ok(None),
         Some(JsValue::Arr(items)) => items.iter().map(|item| item.as_str().map(str::to_owned).ok_or_else(|| hook_error("offServices에 글이 아닌 항목이 있습니다"))).collect::<Res<Vec<_>>>().map(Some),

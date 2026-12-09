@@ -819,9 +819,9 @@ async fn light는_서비스만_확인하고_선언한_검사는_돌지_않고_�
 
 #[tokio::test]
 async fn 선언한_검사가_있는_프로젝트는_서비스를_확인한_뒤에도_Err로_닫고_통과를_남기지_않는다() {
-    let w = changed_world(Setup { spec: r#"{"workflow":{"pageChecks":[{"service":"api","path":"/","mode":"http"}]}}"#, ..Setup::default() }, &["api/a.py"]).await;
+    let w = changed_world(Setup { spec: r#"{"workflow":{"loadChecks":[{"name":"l"}]}}"#, ..Setup::default() }, &["api/a.py"]).await;
     match w.host.check().await {
-        Err(GateRunError::Hook(message)) => assert!(message.contains("pageChecks"), "{message}"),
+        Err(GateRunError::Hook(message)) => assert!(message.contains("loadChecks"), "{message}"),
         other => panic!("{other:?}"),
     }
     assert_eq!(lock(&w.fx.restart_calls).clone(), vec!["api".to_owned()], "서비스 확인은 끝까지 했다");

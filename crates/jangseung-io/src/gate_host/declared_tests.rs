@@ -187,7 +187,7 @@ async fn tests만_있으면_계획을_답한다() {
 
 #[tokio::test]
 async fn 다른_선언이_하나라도_섞이면_fatal이다() {
-    for other in [r#""pageChecks":[{"service":"web","path":"/","mode":"http"}]"#, r#""loadChecks":[{"name":"l"}]"#, r#""autoPageChecks":{"service":"web","mode":"http"}"#] {
+    for other in [r#""loadChecks":[{"name":"l"}]"#, r#""autoPageChecks":{"service":"web","mode":"http"}"#] {
         let w = world_with(&format!(r#"{{"workflow":{{"tests":[{UNIT}],{other}}}}}"#), 600_000.0, None).await;
         let run = w.host.hook_run();
         assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "{other}");
@@ -231,7 +231,7 @@ async fn 계획은_부를_때의_프로젝트를_읽는다() {
     let w = world(&format!("[{UNIT}]")).await;
     let run = w.host.hook_run();
     assert!(is_ok(&ask(&run, r#"{"op":"declaredBegin"}"#).await));
-    w.gate.with_state(|state| state.project = parse(r#"{"root":"/x","spec":{"workflow":{"tests":[{"name":"other","service":"web","command":["x"]}],"pageChecks":[{"service":"web","path":"/"}]}},"managed":[]}"#));
+    w.gate.with_state(|state| state.project = parse(r#"{"root":"/x","spec":{"workflow":{"tests":[{"name":"other","service":"web","command":["x"]}],"loadChecks":[{"name":"l"}]}},"managed":[]}"#));
     assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "생성 때의 값을 읽었다");
 }
 
@@ -580,7 +580,7 @@ async fn 시험을_돌릴_곳을_꽂지_않으면_통과가_아니라_Err다() {
 
 #[tokio::test]
 async fn 다른_선언이_섞인_프로젝트는_check가_Err다() {
-    let w = world_with(&format!(r#"{{"workflow":{{"tests":[{UNIT}],"pageChecks":[{{"service":"web","path":"/","mode":"http"}}]}}}}"#), 600_000.0, None).await;
+    let w = world_with(&format!(r#"{{"workflow":{{"tests":[{UNIT}],"loadChecks":[{{"name":"l"}}]}}}}"#), 600_000.0, None).await;
     track(&w);
     assert!(matches!(w.host.check().await, Err(GateRunError::Hook(_))));
     assert!(lock(&w.fx.exec_calls).is_empty());

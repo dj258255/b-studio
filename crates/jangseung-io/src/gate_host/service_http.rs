@@ -24,6 +24,8 @@ type Res<T> = Result<T, GateRunError>;
 
 /// 서비스 응답 본문의 글자(바이트) 수 상한. 효과가 읽기 전에 두는 상한이고 호스트가 다시 확인한다
 pub const SERVICE_BODY_CAP: usize = 1024 * 1024;
+/// 화면 확인이 받는 페이지 본문의 글자(바이트) 수 상한. 개발 서버가 내는 페이지는 요청 본문보다 크므로 따로 둔다(TS는 상한이 없다: 여기서는 넘으면 통과가 아니라 실패다)
+pub const PAGE_BODY_CAP: usize = 4 * 1024 * 1024;
 /// 요청 머리 개수 상한(스키마는 5개). 넘으면 호스트를 잘못 이은 것이다
 const MAX_REQUEST_HEADERS: usize = 32;
 /// 한 `check()`가 승인·발급해 두는 주소 수의 상한
@@ -52,8 +54,32 @@ pub(super) struct IssuedUrls {
     hrefs: Vec<String>,
 }
 
+impl IssuedUrls {
+    /// 이번 `check()`가 발급한 서비스 주소인가(글자까지 같을 때만)
+    pub(super) fn has_endpoint(&self, url: &str) -> bool {
+        self.endpoints.iter().any(|issued| issued == url)
+    }
+
+    /// 출처를 확인한 요청 주소로 올린다(이미 있으면 그대로). 상한을 넘으면 오류다
+    pub(super) fn approve(&mut self, href: &str) -> Res<()> {
+        if self.hrefs.iter().any(|approved| approved == href) {
+            return Ok(());
+        }
+        if self.hrefs.len() >= MAX_ISSUED {
+            return Err(hook_error("승인한 요청 주소가 너무 많습니다"));
+        }
+        self.hrefs.push(href.to_owned());
+        Ok(())
+    }
+
+    /// 이번 `check()`에서 출처를 확인한 주소와 글자까지 같은가
+    pub(super) fn is_approved(&self, href: &str) -> bool {
+        self.hrefs.iter().any(|approved| approved == href)
+    }
+}
+
 /// 서비스 기준 주소로 쓸 수 있는가: http(s)·호스트 있음·사용자 정보 없음
-fn service_base(text: &str) -> Option<Url> {
+pub(super) fn service_base(text: &str) -> Option<Url> {
     let url = Url::parse(text).ok()?;
     (matches!(url.scheme(), "http" | "https") && url.host_str().is_some() && url.username().is_empty() && url.password().is_none()).then_some(url)
 }
@@ -81,12 +107,12 @@ fn is_token(name: &str) -> bool {
 }
 
 impl Core {
-    /// `concurrency_services`는 부를 때의 선언의 서비스 이름들이다
-    pub(super) async fn service_http_op(&self, run: &HookRun, op: &str, request: &JsValue, concurrency_services: &[String]) -> Res<JsValue> {
+    /// `endpoint_services`는 부를 때의 선언이 주소를 물어도 되는 서비스 이름들이다(동시 요청 확인의 서비스, 화면 확인의 서비스·`fallbackProbe`·`expectFromApi`의 서비스)
+    pub(super) async fn service_http_op(&self, run: &HookRun, op: &str, request: &JsValue, endpoint_services: &[String]) -> Res<JsValue> {
         match op {
             "declaredEndpoint" => {
                 let service = text_of(request.prop("service"), "declaredEndpoint의 service")?;
-                if !concurrency_services.contains(&service) {
+                if !endpoint_services.contains(&service) {
                     return Err(hook_error("선언하지 않은 서비스의 주소를 묻는 요청입니다"));
                 }
                 match self.guarded(|| self.effects.endpoint(service)).await {
@@ -174,25 +200,31 @@ impl Core {
         // GET에는 본문을 보낼 수 없다(TS `requestService`와 같다)
         let body = if method == "GET" { None } else { body };
 
-        let ms = self.options.request_timeout_ms;
+        self.send_http(ServiceRequest { href, method, headers, body }, false).await
+    }
+
+    /// HTTP 요청 한 번(동시 요청 확인과 화면 확인의 페이지 받기가 함께 쓴다). `page`면 페이지 받기(시간 상한 `page_timeout_ms`·본문 상한 `PAGE_BODY_CAP`·효과 `fetch_page`)다.
+    /// 효과 오류·시간 초과·취소·상태 코드나 본문을 읽지 못한 것(상한 초과 포함)은 `ok:false`이고 통과로 세지 않는다
+    pub(super) async fn send_http(&self, request: ServiceRequest, page: bool) -> Res<JsValue> {
+        let (ms, cap, who) = if page { (self.options.page_timeout_ms, PAGE_BODY_CAP, "페이지") } else { (self.options.request_timeout_ms, SERVICE_BODY_CAP, "서비스") };
         if !ms.is_finite() || ms <= 0.0 {
             return Err(hook_error("서비스 요청 시간 상한이 0보다 큰 유한한 수가 아닙니다"));
         }
         let limit = Duration::from_secs_f64(ms / 1000.0);
-        let outcome = self.guarded(|| tokio::time::timeout(limit, self.effects.request_service(ServiceRequest { href, method, headers, body }))).await;
+        let outcome = self.guarded(|| tokio::time::timeout(limit, async { if page { self.effects.fetch_page(request.href).await } else { self.effects.request_service(request).await } })).await;
         match outcome {
-            Err(_) => Ok(failed("취소돼 서비스 요청을 끝까지 기다리지 않았습니다".to_owned(), false, false, vec![])),
-            Ok(Err(_elapsed)) => Ok(failed(format!("서비스 요청이 {} 안에 끝나지 않아 중단했습니다", if ms >= 1000.0 { format!("{}초", (ms / 1000.0).round()) } else { format!("{}밀리초", ms.round()) }), false, false, vec![])),
+            Err(_) => Ok(failed(format!("취소돼 {who} 요청을 끝까지 기다리지 않았습니다"), false, false, vec![])),
+            Ok(Err(_elapsed)) => Ok(failed(format!("{who} 요청이 {} 안에 끝나지 않아 중단했습니다", if ms >= 1000.0 { format!("{}초", (ms / 1000.0).round()) } else { format!("{}밀리초", ms.round()) }), false, false, vec![])),
             Ok(Ok(Err(failure))) => {
                 let failure = self.sandbox_failure(failure)?;
                 Ok(failed(failure.message, failure.platform, false, vec![]))
             }
             Ok(Ok(Ok(response))) => {
                 if !(100..=599).contains(&response.status) {
-                    return Ok(failed("서비스 응답의 상태 코드를 알아볼 수 없습니다".to_owned(), false, false, vec![]));
+                    return Ok(failed(format!("{who} 응답의 상태 코드를 알아볼 수 없습니다"), false, false, vec![]));
                 }
-                if response.text.len() > SERVICE_BODY_CAP {
-                    return Ok(failed("서비스 응답 본문이 상한을 넘어 끝까지 읽지 않았습니다".to_owned(), false, false, vec![]));
+                if response.text.len() > cap {
+                    return Ok(failed(format!("{who} 응답 본문이 상한을 넘어 끝까지 읽지 않았습니다"), false, false, vec![]));
                 }
                 Ok(ok(vec![("status", JsValue::Num(f64::from(response.status))), ("text", JsValue::Str(response.text))]))
             }

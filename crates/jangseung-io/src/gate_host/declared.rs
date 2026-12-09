@@ -21,9 +21,10 @@ use std::time::Duration;
 use jangseung_guard::js_json::JsValue;
 use jangseung_guard::test_run::{clear_test_reports_command, report_roots_for_includes, CONTAINER_PROJECT_ROOT};
 
+use super::page::page_services;
 use super::reads::managed_of;
 use super::verify::{failed, strings};
-use super::{hook_error, ok, Core, ExecOutput, GateRunError, HookRun};
+use super::{hook_error, lock, ok, Core, ExecOutput, GateRunError, HookRun};
 
 type Res<T> = Result<T, GateRunError>;
 
@@ -49,10 +50,11 @@ fn command_of(value: Option<&JsValue>, what: &str) -> Res<Vec<String>> {
     }
 }
 
-/// 읽은 선언: 시험과 동시 요청 확인(판정이 읽는 선언 전체)
+/// 읽은 선언: 시험·동시 요청 확인·화면 확인(판정이 읽는 선언 전체)
 struct Declared {
     tests: Vec<DeclaredTest>,
     concurrency: Vec<JsValue>,
+    pages: Vec<JsValue>,
 }
 
 /// 선언한 동시 요청 확인 항목: 객체이고 `name`·`service`가 글이어야 한다(아니면 모르는 모양이다)
@@ -82,7 +84,7 @@ fn declared_checks(project: &JsValue) -> Res<Declared> {
         _ => return Err(hook_error("managed 서비스 목록의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }
     let workflow = match spec.prop("workflow") {
-        None | Some(JsValue::Null) => return Ok(Declared { tests: Vec::new(), concurrency: Vec::new() }),
+        None | Some(JsValue::Null) => return Ok(Declared { tests: Vec::new(), concurrency: Vec::new(), pages: Vec::new() }),
         Some(workflow @ JsValue::Obj(_)) => workflow,
         Some(_) => return Err(hook_error("workflow 선언의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     };
@@ -96,17 +98,31 @@ fn declared_checks(project: &JsValue) -> Res<Declared> {
         }
         Some(_) => return Err(hook_error("workflow.concurrencyChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     };
-    for key in ["pageChecks", "loadChecks"] {
-        match workflow.prop(key) {
-            None | Some(JsValue::Null) => {}
-            Some(JsValue::Arr(items)) if items.is_empty() => {}
-            Some(JsValue::Arr(_)) => return Err(hook_error(format!("선언한 검사({key})는 아직 이 엔진에서 돌리지 않습니다(c-3)"))),
-            Some(_) => return Err(hook_error(format!("workflow.{key}의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다"))),
+    let pages = match workflow.prop("pageChecks") {
+        None | Some(JsValue::Null) => Vec::new(),
+        Some(JsValue::Arr(items)) => {
+            for item in items {
+                let JsValue::Obj(_) = item else { return Err(hook_error("workflow.pageChecks 항목이 객체가 아닙니다")) };
+                text_of(item.prop("path"), "workflow.pageChecks의 path")?;
+                if item.prop("steps").is_some_and(|steps| !matches!(steps, JsValue::Null | JsValue::Arr(_))) {
+                    return Err(hook_error("workflow.pageChecks의 steps가 목록이 아닙니다"));
+                }
+            }
+            // 주소를 물어도 되는 서비스를 읽는다(모양이 틀리면 여기서 오류다)
+            page_services(items)?;
+            items.clone()
         }
+        Some(_) => return Err(hook_error("workflow.pageChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
+    };
+    match workflow.prop("loadChecks") {
+        None | Some(JsValue::Null) => {}
+        Some(JsValue::Arr(items)) if items.is_empty() => {}
+        Some(JsValue::Arr(_)) => return Err(hook_error("선언한 검사(loadChecks)는 아직 이 엔진에서 돌리지 않습니다(c-3c)")),
+        Some(_) => return Err(hook_error("workflow.loadChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }
     match workflow.prop("autoPageChecks") {
         None | Some(JsValue::Null) => {}
-        Some(JsValue::Obj(_)) => return Err(hook_error("선언한 검사(autoPageChecks)는 아직 이 엔진에서 돌리지 않습니다(c-3)")),
+        Some(JsValue::Obj(_)) => return Err(hook_error("선언한 검사(autoPageChecks)는 아직 이 엔진에서 돌리지 않습니다(c-3b)")),
         Some(_) => return Err(hook_error("workflow.autoPageChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }
     let tests = match workflow.prop("tests") {
@@ -125,7 +141,7 @@ fn declared_checks(project: &JsValue) -> Res<Declared> {
             .collect(),
         Some(_) => Err(hook_error("workflow.tests의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }?;
-    Ok(Declared { tests, concurrency })
+    Ok(Declared { tests, concurrency, pages })
 }
 
 fn is_declared(tests: &[DeclaredTest], service: &str, command: &[String]) -> bool {
@@ -148,12 +164,15 @@ impl Core {
     /// 선언한 시험 콜백. 부를 때의 게이트 상태에서 선언을 읽는다
     pub(super) async fn declared_op(&self, run: &HookRun, op: &str, request: &JsValue) -> Res<JsValue> {
         let (declared, managed) = self.gate.with_state(|state| declared_checks(&state.project).map(|declared| (declared, state.project.clone())))?;
-        let Declared { tests, concurrency } = declared;
+        let Declared { tests, concurrency, pages } = declared;
         match op {
             "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" => {
-                let services = concurrency.iter().map(concurrency_service).collect::<Res<Vec<_>>>()?;
+                // 주소를 물어도 되는 서비스: 동시 요청 확인의 서비스와 화면 확인이 쓰는 서비스
+                let mut services = concurrency.iter().map(concurrency_service).collect::<Res<Vec<_>>>()?;
+                services.extend(page_services(&pages)?);
                 self.service_http_op(run, op, request, &services).await
             }
+            "declaredPageFetch" | "declaredServiceUrl" | "declaredBrowserRun" | "declaredWarn" => self.page_op(run, op, request, &pages).await,
             "declaredBegin" => {
                 let items = tests
                     .iter()
@@ -164,7 +183,27 @@ impl Core {
                     })
                     .collect();
                 let empty = || JsValue::Arr(Vec::new());
-                Ok(ok(vec![("pages", empty()), ("pageChecks", empty()), ("auto", JsValue::Null), ("tests", JsValue::Arr(items)), ("concurrency", JsValue::Arr(concurrency)), ("loads", empty()), ("property", empty())]))
+                // 선언이 있으면 이름별 부산물을 비운다(TS와 같다). 이미 `check()`마다 새로 만들지만 한 번 더 비워 앞 시도의 것이 남지 않게 한다
+                if !(pages.is_empty() && tests.is_empty() && concurrency.is_empty()) {
+                    lock(&run.pages).clear();
+                }
+                let summaries = pages
+                    .iter()
+                    .map(|page| {
+                        let step_count = match page.prop("steps") {
+                            Some(JsValue::Arr(steps)) => steps.len() as f64,
+                            _ => 0.0,
+                        };
+                        Ok(jangseung_guard::js_json::object(vec![
+                            ("service", page.prop("service").cloned()),
+                            ("path", page.prop("path").cloned()),
+                            ("mode", page.prop("mode").cloned()),
+                            ("viewport", Some(page.prop("viewport").filter(|value| !matches!(value, JsValue::Null)).cloned().unwrap_or(JsValue::Null))),
+                            ("stepCount", Some(JsValue::Num(step_count))),
+                        ]))
+                    })
+                    .collect::<Res<Vec<_>>>()?;
+                Ok(ok(vec![("pages", JsValue::Arr(summaries)), ("pageChecks", JsValue::Arr(pages)), ("auto", JsValue::Null), ("tests", JsValue::Arr(items)), ("concurrency", JsValue::Arr(concurrency)), ("loads", empty()), ("property", empty())]))
             }
             "declaredExec" => {
                 let service = text_of(request.prop("service"), "declaredExec의 service")?;
@@ -244,8 +283,9 @@ impl Core {
                 if names.iter().any(|name| name.as_str().is_none()) {
                     return Err(hook_error("declaredPageData의 names에 글이 아닌 항목이 있습니다"));
                 }
-                // 이번 조각은 화면 확인을 돌리지 않는다: 모은 단계·막은 요청·경고가 없다
-                let items = names.iter().map(|_| jangseung_guard::js_json::object(vec![("blocked", Some(JsValue::Arr(Vec::new()))), ("warnings", Some(JsValue::Arr(Vec::new())))])).collect();
+                // 화면별 부산물(H6c-3a): 이번 `check()`가 모은 단계·로드 시간·막은 요청·경고
+                let maps = lock(&run.pages);
+                let items = names.iter().filter_map(JsValue::as_str).map(|name| maps.item(name)).collect();
                 Ok(ok(vec![("items", JsValue::Arr(items))]))
             }
             "declaredThrowGraphError" => Err(hook_error(text_of(request.prop("message"), "declaredThrowGraphError의 message")?)),
