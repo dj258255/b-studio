@@ -974,7 +974,7 @@ async function main(): Promise<void> {
     // 동시 실행(--concurrency N). 이 프로세스는 실행을 직접 돌리지 않는다 — 스스로(run.ts)를 자식 프로세스로 최대 N개까지
     // 띄우고 결과를 모은다(concurrent-run.ts). 자식마다 process.env·workRoot·프록시 포트·샌드박스 프로젝트 이름이 따로다
     await memoryGuard(EXAMPLES_DIR, args.force, concurrency);
-    const outRoot = args.out ? path.resolve(args.out) : path.join(homedir(), '.cache/b-studio/bench/coordination', timestamp());
+    const outRoot = args.out ? path.resolve(args.out) : path.join(homedir(), '.cache/jangseung/bench/coordination', timestamp());
     // openai 백엔드의 상류 키. 자식 결과는 이미 각자 가려서 쓰지만, 자식이 죽어 부모가 만드는 대체 행(synthesizeCrashRow)에도 같은 규칙을 적용한다
     const mergeSecrets = backend === 'openai' ? [dry ? 'dry' : requiredEnv('BENCH_UPSTREAM_API_KEY')].filter((value) => value.length >= 8) : [];
     await runConcurrent({
@@ -1017,9 +1017,9 @@ async function main(): Promise<void> {
     secrets = dry ? [] : [upstreamApiKey].filter((value) => value.length >= 8);
   }
 
-  const outRoot = args.out ? path.resolve(args.out) : path.join(homedir(), '.cache/b-studio/bench/coordination', timestamp());
+  const outRoot = args.out ? path.resolve(args.out) : path.join(homedir(), '.cache/jangseung/bench/coordination', timestamp());
   await mkdir(outRoot, { recursive: true });
-  const workRoot = await mkdtemp(path.join(homedir(), '.cache/b-studio/bench-work-'));
+  const workRoot = await mkdtemp(path.join(homedir(), '.cache/jangseung/bench-work-'));
   const activeSessions = new Set<string>();
   const startedAt = new Date().toISOString();
   // 실행 중에 작업 트리가 바뀌어도(병합·pull) 이미 올라간 코드는 시작 시점의 것이다. 그래서 커밋은 시작할 때 읽는다

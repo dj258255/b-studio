@@ -122,7 +122,9 @@ fn accounts_file(env: &Env) -> Option<std::path::PathBuf> {
         // Node는 시작할 때 작업 폴더를 apps/studio로 바꾼다. 상대 경로는 기준이 다르다
         return None;
     }
-    Some(auth::path_resolve(&format!("{base}/b-studio/accounts.json"), "/").into())
+    // 이름 바꾸기 7단계: 새 자리(`jangseung/accounts.json`)가 있으면 새 자리, 없고 옛 자리(`b-studio/accounts.json`)가 있으면 옛 자리, 둘 다 없으면 새 자리
+    let base = auth::path_resolve(&base, "/");
+    Some(jangseung_guard::data_dir::pick(&base, "accounts.json", false).into())
 }
 
 /// 파일의 글과 허용한 CLI에서 응답 본문을 만든다(벡터 시험이 쓴다). 파일이 없으면 `None` 글. 꼴이 틀리면 None

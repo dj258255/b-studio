@@ -14,6 +14,7 @@ import { terminalClosedMessage } from './terminal-allowed';
 import { allowedBackends, assertBackendReady, createSession, resolveSessionBackend, sessionTerminalAllowed, stopAndDeleteSession, subscribe, type BackendPreflights } from './sessions';
 import { runTerminalTask, terminalLaneDriver, type TerminalTaskDeps } from './terminal-lane';
 import { readEnv } from '@jangseung/spec/env';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 
 const MAX_MEMBERS = 4;
 const MAX_REQUEST = 20_000;
@@ -448,7 +449,7 @@ function persist(fleet: FleetView): void {
 }
 
 function root(): string {
-  return path.resolve(readEnv(process.env, 'JANGSEUNG_FLEETS_DIR') ?? path.join(homedir(), '.cache', 'b-studio', 'fleets'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_FLEETS_DIR') ?? pickCachePath(homedir(), 'fleets'));
 }
 
 function terminal(status: FleetMemberView['status']): boolean {

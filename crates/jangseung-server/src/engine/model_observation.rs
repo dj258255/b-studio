@@ -86,13 +86,13 @@ pub fn observation_for(gate_reached: bool, status: &str, platform_failure: Optio
     Some(Observation { model_id, passed, latency_ms, cost_usd: None })
 }
 
-/// 관측 파일의 위치(`filePath()`): `JANGSEUNG_MODEL_OBSERVATIONS_FILE` 또는 `$HOME/.cache/b-studio/model-observations.json`. 빈 값·상대 경로·HOME 없음은 정하지 못한 것이라 `Err`다(위)
+/// 관측 파일의 위치(`filePath()`): `JANGSEUNG_MODEL_OBSERVATIONS_FILE` 또는 `$HOME/.cache/{jangseung|b-studio}/model-observations.json`(자리 고르기는 `jangseung_guard::data_dir`). 빈 값·상대 경로·HOME 없음은 정하지 못한 것이라 `Err`다(위)
 pub fn observations_path(env: &Env) -> Result<PathBuf, String> {
     let raw = match env.get(ENV_FILE) {
         Some(file) => file.to_owned(),
         None => {
             let home = home_dir(env).ok_or_else(|| "모델 실측 파일의 위치를 정하지 못했습니다(HOME을 읽지 못했습니다)".to_owned())?;
-            node_path::join(&[&home, ".cache/b-studio/model-observations.json"])
+            jangseung_guard::data_dir::pick_cache(&home, "model-observations.json")
         }
     };
     if raw.is_empty() || !node_path::is_absolute(&raw) {

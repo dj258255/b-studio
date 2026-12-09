@@ -103,13 +103,18 @@ impl CleanupConfig {
             let home = auth::home_dir(env).ok_or_else(|| "홈 폴더를 알 수 없어 정리할 폴더를 정할 수 없습니다".to_owned())?;
             Ok(if home.is_empty() { rest.to_owned() } else { format!("{home}/{rest}") })
         };
-        // `path.resolve(process.env.JANGSEUNG_AGENT_GATEWAY_DIR ?? path.join(homedir(), '.cache/b-studio/agent-gateway'))`
+        // 이름 바꾸기 7단계: 자리마다 새 자리(`jangseung`)가 있으면 새 자리, 없고 옛 자리(`b-studio`)가 있으면 옛 자리, 둘 다 없으면 새 자리(TS `pickCachePath`와 같다)
+        let cache_under_home = |rel: &str| -> Result<String, String> {
+            let cache = under_home(".cache")?;
+            Ok(jangseung_guard::data_dir::pick(&cache, rel, false))
+        };
+        // `path.resolve(process.env.JANGSEUNG_AGENT_GATEWAY_DIR ?? pickCachePath(homedir(), 'agent-gateway'))`
         let gateway_raw = match env.get("JANGSEUNG_AGENT_GATEWAY_DIR") {
             Some(dir) => dir.to_owned(),
-            None => under_home(".cache/b-studio/agent-gateway")?,
+            None => cache_under_home("agent-gateway")?,
         };
-        // `path.resolve(path.join(homedir(), '.cache', 'b-studio', 'evaluation-assets'))`
-        let asset_raw = under_home(".cache/b-studio/evaluation-assets")?;
+        // `path.resolve(pickCachePath(homedir(), 'evaluation-assets'))`
+        let asset_raw = cache_under_home("evaluation-assets")?;
         let tmp = node_tmpdir(env);
         if !tmp.starts_with('/') {
             return Err(format!("임시 폴더가 상대 경로입니다({tmp}): Node는 작업 폴더가 달라 같은 폴더를 가리킨다고 확신할 수 없습니다. 절대 경로로 적으세요"));
@@ -402,8 +407,8 @@ mod tests {
     #[test]
     fn 설정은_절대_경로일_때만_읽는다() {
         let config = CleanupConfig::from_env(&env(&[("HOME", "/h"), ("TMPDIR", "/t/")])).unwrap();
-        assert_eq!(config.gateway_root, PathBuf::from("/h/.cache/b-studio/agent-gateway"));
-        assert_eq!(config.asset_root, "/h/.cache/b-studio/evaluation-assets");
+        assert_eq!(config.gateway_root, PathBuf::from("/h/.cache/jangseung/agent-gateway"));
+        assert_eq!(config.asset_root, "/h/.cache/jangseung/evaluation-assets");
         assert_eq!(config.tmp_dir, "/t");
         assert_eq!(config.terminal_mode, Some(TerminalMode::Host));
         assert_eq!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("JANGSEUNG_AGENT_GATEWAY_DIR", "/g/./x/")])).unwrap().gateway_root, PathBuf::from("/g/x"));

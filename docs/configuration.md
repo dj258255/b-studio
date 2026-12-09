@@ -249,7 +249,7 @@ pnpm studio      # 스튜디오를 띄우고(실험 기능도 켬) desk를 연�
 
 - desk의 칸 머리와 카드에 마지막 요청의 상태(작업 중, 검증 중, 통과, 실패)와 체크포인트 수가 보입니다. 검증이 왜 실패했는지, 되돌린 변경, 올리기 결과는 세션 자세히(`Ctrl-b i`)에서 봅니다.
 - **칸에 세션을 열면 이 컴퓨터의 CLI가 세션의 작업 복사본에서 시작됩니다.** 로그인·설정·플러그인은 평소 쓰던 그대로입니다(ADR-173). 컨테이너 방식으로 띄웠으면 세션의 에이전트 컨테이너가 뜨고 그 안에서 `claude`가 시작됩니다(처음이면 약 20초 동안 설치합니다).
-- **인증 없는 서버는 상태 확인 말고는 모든 요청이 로컬 토큰을 든 손님만 씁니다**(터미널 통로만이 아닙니다, ADR-252). 스튜디오가 시작할 때 `~/.cache/b-studio/launch/local-token`(이 사용자만 읽게 0600)을 만들고, desk가 그 파일을 읽어 쿠키로 싣습니다(Jupyter와 같은 방식). 스튜디오를 다시 띄우면 새로 만들어집니다. 브라우저로 토큰을 바꾸는 페이지는 없습니다.
+- **인증 없는 서버는 상태 확인 말고는 모든 요청이 로컬 토큰을 든 손님만 씁니다**(터미널 통로만이 아닙니다, ADR-252). 스튜디오가 시작할 때 `~/.cache/jangseung/launch/local-token`(이 사용자만 읽게 0600)을 만들고, desk가 그 파일을 읽어 쿠키로 싣습니다(Jupyter와 같은 방식). 스튜디오를 다시 띄우면 새로 만들어집니다. 브라우저로 토큰을 바꾸는 페이지는 없습니다.
 - 요구사항 화면의 "이 요구사항으로 작업" 같은 글은 **터미널의 입력 줄에 붙여 넣습니다.** 보내지는 않습니다. 보고 고친 뒤 Enter를 누르세요.
 - **읽기만 요청**: 요청 글을 `[읽기만]`으로 시작하면 그 요청에서는 파일을 바꾸거나 명령을 돌리는 도구(Write·Edit·Bash·jangseung 도구)를 모두 거절합니다. 부탁이 아니라 훅이 막습니다. 한 요청 안에서는 도중에 풀리지 않습니다. 바꾸려면 그 요청이 끝난 뒤 표시 없이 새로 요청하세요.
 - 요청은 터미널로만 보냅니다. 터미널을 쓸 수 없는 서버(서버 모드에서 스위치를 켜지 않았거나, 실험 기능 없이 컨테이너 방식)는 첫 요청·Fleet·작업 분해·AI 리뷰 고침을 까닭을 적어 거절합니다(채팅식으로 돌아가지 않습니다). 채팅식 요청 경로(`POST /api/sessions/<id>/messages`)는 지웠습니다(ADR-251).
@@ -280,9 +280,9 @@ pnpm studio      # 스튜디오를 띄우고(실험 기능도 켬) desk를 연�
 
 - 컨테이너 방식에서는 컨테이너가 이 컴퓨터의 루프백 주소(`host.docker.internal`)에 닿아야 열립니다. macOS의 Docker Desktop에서 확인했습니다. 닿지 못하는 환경(리눅스 도커 엔진의 기본 구성)에서는 터미널이 열리지 않고 사유를 알립니다.
 - 컨테이너 방식에서는 훅과 jangseung 도구의 설정을 컨테이너의 `/etc/claude-code`에 읽기 전용으로 붙입니다. 터미널의 CLI에는 다른 MCP 서버를 더할 수 없습니다.
-- 컨테이너 방식에서 그 설정(주소와 토큰 포함)은 호스트의 `~/.cache/b-studio/agent-gateway/<샌드박스 id>/`에 이 사용자만 읽게 놓이고, 세션을 멈추면 지워집니다. 스튜디오를 끄거나 다시 띄울 때도 에이전트 컨테이너와 이 설정을 치웁니다. 자리를 바꾸려면 `JANGSEUNG_AGENT_GATEWAY_DIR`.
+- 컨테이너 방식에서 그 설정(주소와 토큰 포함)은 호스트의 `~/.cache/jangseung/agent-gateway/<샌드박스 id>/`에 이 사용자만 읽게 놓이고, 세션을 멈추면 지워집니다. 스튜디오를 끄거나 다시 띄울 때도 에이전트 컨테이너와 이 설정을 치웁니다. 자리를 바꾸려면 `JANGSEUNG_AGENT_GATEWAY_DIR`.
 - 컨테이너 방식에서는 컨테이너의 나가는 통신을 막지 않습니다(CLI가 모델에 닿아야 합니다). 믿지 않는 프로젝트에서는 쓰지 마세요.
-- 이 컴퓨터 방식에서는 관문 설정을 `~/.cache/b-studio/agent-gateway/<샌드박스 id>/`에 이 사용자만 읽게 놓고, 세션을 멈추면 지웁니다.
+- 이 컴퓨터 방식에서는 관문 설정을 `~/.cache/jangseung/agent-gateway/<샌드박스 id>/`에 이 사용자만 읽게 놓고, 세션을 멈추면 지웁니다.
 - 붙여 넣는 글에서는 제어 문자를 지웁니다. 남이 쓴 글(이슈 본문, 리뷰 지적)이 터미널의 키 입력이 되기 때문입니다. 글의 내용은 그대로 들어가므로 보내기 전에 읽으세요.
 - 컨테이너 방식에서 로그인을 지우려면 `docker volume rm b-studio-agent-home-<프로젝트 id>`.
 
@@ -350,7 +350,7 @@ pnpm studio launch
 
 휴대폰 앱이 같은 와이파이에서 이 컴퓨터의 세션 터미널을 비추고 키를 보내게 합니다(ADR-249, 프로토콜은 [phone-protocol.md](phone-protocol.md)). **기본은 꺼짐이고, 꺼져 있으면 이 컴퓨터 밖의 어떤 주소도 열지 않습니다.**
 
-- **켜기**: desk 설정 화면(`Ctrl-b g`)의 `휴대폰` 탭에서 맨 윗줄을 Enter로 켭니다. 켜면 이 컴퓨터의 **사설 네트워크 주소**(10.x, 172.16~31.x, 192.168.x, Tailscale의 100.64~127.x, 링크 로컬)마다 귀를 열고, 열린 주소와 포트(기본 38917)를 화면에 보입니다. 끄면 귀를 닫고 열린 연결을 모두 버립니다. 설정은 `~/.config/b-studio/phone/settings.json`(`$XDG_CONFIG_HOME`를 따릅니다)에 있고, 읽지 못하면 꺼짐입니다.
+- **켜기**: desk 설정 화면(`Ctrl-b g`)의 `휴대폰` 탭에서 맨 윗줄을 Enter로 켭니다. 켜면 이 컴퓨터의 **사설 네트워크 주소**(10.x, 172.16~31.x, 192.168.x, Tailscale의 100.64~127.x, 링크 로컬)마다 귀를 열고, 열린 주소와 포트(기본 38917)를 화면에 보입니다. 끄면 귀를 닫고 열린 연결을 모두 버립니다. 설정은 `~/.config/jangseung/phone/settings.json`(`$XDG_CONFIG_HOME`를 따릅니다)에 있고, 읽지 못하면 꺼짐입니다.
 - **짝 맺기**: 같은 탭에서 `n`을 누르면 QR이 뜹니다. 휴대폰 앱의 "짝 맺기"로 비춥니다. 코드는 2분 안에 한 번만 쓸 수 있습니다. 기기는 10대까지이고 `x`로 끊습니다(끊으면 열린 연결도 그 자리에서 닫힙니다).
 - **같은 와이파이**에서만 닿습니다. 사설 주소가 아닌 곳에서 온 연결은 끊습니다. **밖(LTE)에서 쓰려면 Tailscale 같은 사설망을 사람이 설치해 쓰세요**(계정과 설치는 사람이 합니다. jangseung은 그 주소를 사설 주소로 보고 받습니다). 공인 IP에 직접 여는 것은 지원하지 않습니다.
 - **인증을 켠 서버**에서는 운영자가 서버 방식 터미널(`JANGSEUNG_SERVER_TERMINAL=1` 등, 아래 "인증을 켠 서버 방식에서 열기")을 열어 둔 때만 휴대폰으로 터미널 입력·화면 받기가 됩니다. 닫혀 있으면 세션 목록·상태·지금 변경만 되고 터미널은 `terminal_closed`로 거절합니다(요청마다 다시 봅니다).
@@ -361,7 +361,7 @@ pnpm studio launch
 |---|---|---|
 | `JANGSEUNG_PHONE` | 정확히 `1` | **인증을 켠 서버(token·proxy)에서** 짝짓기를 허용합니다. 없으면 desk에서 켤 수 없습니다. 켜는 것은 관리자만 합니다. 인증을 끈 개인 PC는 이 값을 보지 않습니다 |
 | `JANGSEUNG_PHONE_HOSTS` | 쉼표로 나눈 주소 | 귀를 열 주소를 직접 정합니다(예: `192.168.0.5`). 정하면 자동으로 찾지 않고, 상대 주소가 사설인지 보는 확인을 끕니다(정한 주소의 책임은 운영자에게 있습니다) |
-| `JANGSEUNG_PHONE_DIR` | 폴더 | 서버 키·기기 목록·설정을 두는 폴더(시험용). 기본 `~/.config/b-studio/phone`(폴더 0700, 파일 0600) |
+| `JANGSEUNG_PHONE_DIR` | 폴더 | 서버 키·기기 목록·설정을 두는 폴더(시험용). 기본 `~/.config/jangseung/phone`(폴더 0700, 파일 0600) |
 
 - 서버 키(`server-key.json`)를 지우면 짝 맺은 기기가 모두 끊깁니다(다시 짝 맺습니다). 파일 권한이 넓거나 링크면 쓰지 않고 까닭을 알립니다.
 - 이 통로는 실제 LAN·폰으로 확인하지 않았습니다(시험은 127.0.0.1의 임시 포트).
@@ -390,9 +390,9 @@ JANGSEUNG_EXPERIMENTAL=1 pnpm studio launch
 
 Claude Code와 Codex는 CLI마다 계정을 여럿 둘 수 있습니다. 계정은 이름, CLI, 설정 폴더입니다. 설정 폴더는 CLI가 로그인 정보와 대화 기록을 두는 자리로, claude에는 `CLAUDE_CONFIG_DIR`, codex에는 `CODEX_HOME`로 넘깁니다. 개인 PC 모드에서만 씁니다.
 
-- 계정 목록은 `~/.config/b-studio/accounts.json`(`XDG_CONFIG_HOME`이 있으면 그 아래)에 이 사용자만 읽게(0600) 둡니다. 꼴은 `{ "accounts": [{ "id", "name", "backend", "configDir", "sprite"? }] }`입니다. 손으로 고치다 깨지면 jangseung은 그 파일을 덮어쓰지 않고 까닭을 알립니다.
+- 계정 목록은 `~/.config/jangseung/accounts.json`(`XDG_CONFIG_HOME`이 있으면 그 아래)에 이 사용자만 읽게(0600) 둡니다. 꼴은 `{ "accounts": [{ "id", "name", "backend", "configDir", "sprite"? }] }`입니다. 손으로 고치다 깨지면 jangseung은 그 파일을 덮어쓰지 않고 까닭을 알립니다.
 - 계정을 더하고, 로그인하고, 이름·그림을 바꾸고, 빼는 일은 `studio desk`의 설정 화면(`Ctrl-b g`)에서 합니다([터미널 작업대](getting-started.md#터미널-작업대studio-desk)).
-- `sprite`는 그림 폴더(`~/.config/b-studio/sprites/`) 기준 상대 경로의 PNG·GIF입니다(예: `marco.png`, `pokemon/25.gif`). 하위 폴더는 셋까지이고, 점으로 시작하는 이름(`..`, 숨은 폴더), 빈 이름, 역슬래시, 제어 글자는 받지 않습니다. desk는 그림 폴더에서 찾은 파일 목록(링크와 숨은 파일은 빠집니다)에 있는 파일만 읽습니다. 이 그림은 `studio desk` 사용량 화면의 계정 그림이 되고, `GET /api/agents`의 세션 항목에 실린 `accountId`로 그 계정 세션의 카드 그림도 됩니다.
+- `sprite`는 그림 폴더(`~/.config/jangseung/sprites/`) 기준 상대 경로의 PNG·GIF입니다(예: `marco.png`, `pokemon/25.gif`). 하위 폴더는 셋까지이고, 점으로 시작하는 이름(`..`, 숨은 폴더), 빈 이름, 역슬래시, 제어 글자는 받지 않습니다. desk는 그림 폴더에서 찾은 파일 목록(링크와 숨은 파일은 빠집니다)에 있는 파일만 읽습니다. 이 그림은 `studio desk` 사용량 화면의 계정 그림이 되고, `GET /api/agents`의 세션 항목에 실린 `accountId`로 그 계정 세션의 카드 그림도 됩니다.
 - 설정 폴더가 없는 계정은 **기본 계정**입니다. 지금처럼 `~/.claude`·`~/.codex`(또는 셸에서 정한 값)를 씁니다. 기본 계정은 파일에 없어도 목록에 늘 있고, 이름과 그림만 붙일 수 있습니다.
 - 더하는 계정의 설정 폴더는 홈 아래의 다른 폴더여야 합니다(`~/.claude-work` 등). 기본 계정 폴더나 다른 계정이 쓰는 폴더는 받지 않습니다. jangseung은 그 폴더를 만들지도, 지우지도, 안의 파일을 읽지도 않습니다. 계정을 지우면 목록에서만 빠지고 폴더는 남습니다.
 - 로그인은 계정마다 따로 합니다. `POST /api/ai-accounts/{id}/login`이 그 계정의 설정 폴더로 CLI의 로그인 명령을 띄우고, 상태는 `GET /api/ai-accounts/{id}/status`로 봅니다. 터미널에서 직접 할 때는 `CLAUDE_CONFIG_DIR=~/.claude-work claude`처럼 띄운 뒤 `/login`합니다.
@@ -412,6 +412,8 @@ Claude Code와 Codex는 CLI마다 계정을 여럿 둘 수 있습니다. 계정�
 
 **이름 바꾸기(2026-12): 환경 변수 이름이 `B_STUDIO_*`에서 `JANGSEUNG_*`로 바뀌었습니다.** 옛 이름 `B_STUDIO_*`도 한동안 읽습니다. 새 이름이 있으면 새 이름이 이기고(값이 빈 문자열이어도), 없을 때만 옛 이름을 읽습니다. 다만 인증 방식은 `JANGSEUNG_AUTH`와 `B_STUDIO_AUTH`가 서로 다른 방식을 가리키면(빈 값은 `none`) 시작을 거절합니다. 빈 새 값이 옛 `token` 설정을 가려 인증이 꺼지지 않게 하려는 것입니다. 터미널에 더 넘기는 이름(`JANGSEUNG_TERMINAL_ENV`)과 셸 칸에는 두 접두사 모두 넘어가지 않습니다. 이 문서의 이름은 모두 새 이름입니다.
 
+**이름 바꾸기(2026-12): 사용자 기기의 데이터 폴더가 `~/.cache/b-studio`·`~/.config/b-studio`·`~/.b-studio`에서 `~/.cache/jangseung`·`~/.config/jangseung`·`~/.jangseung`로 바뀌었습니다.** 옛 자리도 계속 씁니다. 자리마다(`launch`·`auth`·`sessions`·`update-check.json`·`desk.json`·`sprites`처럼 하위 폴더나 파일 하나마다) 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리를 씁니다. 폴더 하나로 고르지 않으므로 새 자리에 다른 파일이 생겨도 옛 자리의 기록은 그대로 읽습니다. 링크도 있는 것으로 보고, 옮기거나 복사하거나 지우지 않습니다. 환경 변수로 자리를 직접 준 값(`JANGSEUNG_AUTH_STATE_DIR` 등)은 그대로 쓰고, 로그아웃·무효화 기록(`auth`)만 환경 변수가 없을 때 새 자리와 옛 자리를 모두 읽어 합칩니다(한쪽이라도 읽지 못하면 인증을 건너뛰지 않고 닫습니다).
+
 | 변수 | 하는 일 | 기본값 |
 |---|---|---|
 | `JANGSEUNG_ANTHROPIC_MODEL` | API 모드에서 모델 레지스트리(`JANGSEUNG_MODEL_REGISTRY`)를 정하지 않았을 때 쓰는 Claude 모델 이름 | `claude-opus-5` |
@@ -420,12 +422,12 @@ Claude Code와 Codex는 CLI마다 계정을 여럿 둘 수 있습니다. 계정�
 | `JANGSEUNG_GEMINI_MODEL` | Gemini CLI 백엔드의 모델(예: `gemini-2.5-pro`). 세션에서 고른 모델이 먼저이고, 둘 다 없으면 같은 오류로 끝납니다 | 없음 |
 | `JANGSEUNG_SKIP_NATIVE_BUILD` | `1`이면 `pnpm install`의 `postinstall`(`scripts/build-native.mjs`)이 Rust 모듈 빌드를 건너뜁니다. cargo가 없는 운영 이미지의 node 단계가 앞 단계에서 빌드한 `jangseung_node.node`를 복사해 쓸 때 씁니다(`apps/studio/Dockerfile`). 이 파일이 없으면 판정을 하지 못해 던지므로 개발 환경에서는 쓰지 않습니다 | 없음 |
 | `JANGSEUNG_CONTAINER_RUNTIME` | 더는 지원하지 않습니다. 값이 있으면 조용히 기본 런타임으로 떨어지지 않고 시작을 거절합니다(ADR-221). 서비스 컨테이너는 Docker 기본 런타임으로 돕니다 | 없음 |
-| `JANGSEUNG_AUTH_STATE_DIR` | 로그아웃한 세션과 운영자가 무효화한 사용자를 적는 파일(`revocations.json`)의 폴더 | `~/.cache/b-studio/auth` |
-| `JANGSEUNG_TASK_PLANS_DIR` | 작업 분해 계획을 저장하는 폴더 | `~/.cache/b-studio/task-plans` |
-| `JANGSEUNG_MODEL_OBSERVATIONS_FILE` | API 모드의 모델 라우터가 쓰는 모델별 실측 기록(게이트 통과 여부 등, 최근 5,000건) | `~/.cache/b-studio/model-observations.json` |
-| `JANGSEUNG_MODEL_DEFAULTS_FILE` | 프로젝트·백엔드마다 마지막에 고른 모델을 기억하는 파일. 새 세션의 기본 모델이 됩니다 | `~/.cache/b-studio/model-defaults.json` |
+| `JANGSEUNG_AUTH_STATE_DIR` | 로그아웃한 세션과 운영자가 무효화한 사용자를 적는 파일(`revocations.json`)의 폴더 | `~/.cache/jangseung/auth` |
+| `JANGSEUNG_TASK_PLANS_DIR` | 작업 분해 계획을 저장하는 폴더 | `~/.cache/jangseung/task-plans` |
+| `JANGSEUNG_MODEL_OBSERVATIONS_FILE` | API 모드의 모델 라우터가 쓰는 모델별 실측 기록(게이트 통과 여부 등, 최근 5,000건) | `~/.cache/jangseung/model-observations.json` |
+| `JANGSEUNG_MODEL_DEFAULTS_FILE` | 프로젝트·백엔드마다 마지막에 고른 모델을 기억하는 파일. 새 세션의 기본 모델이 됩니다 | `~/.cache/jangseung/model-defaults.json` |
 | `JANGSEUNG_CLAUDE_USAGE_API` | `0`이면 쉬는 Claude 계정의 한도를 사용량 API로 묻지 않습니다. 이 API는 Claude Code의 `/usage`가 부르는 것으로 문서가 없고, 구독 토큰을 Claude Code 밖에서 쓰는 것이라 약관상 회색지대입니다. 계정마다 10분에 한 번만 묻고 429면 물러납니다(ADR-187) | 켬 |
-| `JANGSEUNG_BACKEND_RULES_FILE` | desk의 새 요청이 AI를 고를 때 쓰는 규칙 파일. desk 설정 화면(`Ctrl-b g`)의 라우팅 규칙 탭이 씁니다(ADR-179) | `~/.cache/b-studio/backend-rules.json` |
+| `JANGSEUNG_BACKEND_RULES_FILE` | desk의 새 요청이 AI를 고를 때 쓰는 규칙 파일. desk 설정 화면(`Ctrl-b g`)의 라우팅 규칙 탭이 씁니다(ADR-179) | `~/.cache/jangseung/backend-rules.json` |
 
 벤치·부하 시험이 자식 프로세스에 넘기는 값(`JANGSEUNG_BENCH_*`)과 터미널·관문이 컨테이너나 훅에 넘기는 값(`JANGSEUNG_TTY_*`, `JANGSEUNG_TERMINAL_COMMAND`, `JANGSEUNG_GATE_TOKEN`, `B_STUDIO_LOAD`)은 jangseung이 스스로 채우므로 설정하지 않습니다.
 

@@ -25,7 +25,7 @@ export interface CreateSuccessScenario {
   run: (driver: SuccessDriver) => Promise<void>;
 }
 
-/** 안전장치: 이 시험이 쓰는 설정 위치가 모두 임시 세계 안이 아니면 멈춘다(진짜 `~/.claude.json`·`~/.cache/b-studio`·진짜 CLI 설정을 건드리지 않게) */
+/** 안전장치: 이 시험이 쓰는 설정 위치가 모두 임시 세계 안이 아니면 멈춘다(진짜 `~/.claude.json`·`~/.cache/jangseung`·진짜 CLI 설정을 건드리지 않게) */
 export function assertWorldIsolated(world: World): void {
   const inside = (place: string | undefined, name: string) => {
     if (place === undefined) return;

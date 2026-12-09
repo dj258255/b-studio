@@ -5,6 +5,7 @@
 ## 아직 릴리스하지 않음
 
 ### 바뀜
+- 사용자 기기의 데이터 폴더를 `~/.cache/b-studio`·`~/.config/b-studio`·`~/.b-studio`에서 `~/.cache/jangseung`·`~/.config/jangseung`·`~/.jangseung`로 바꿨습니다(#1746, 추적 #1666, 이름 바꾸기 7단계, ADR-302 덧붙임). 옛 자리도 계속 씁니다: 자리마다(하위 폴더나 파일 하나마다) 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리이고 옮기거나 복사하거나 지우지 않습니다. 로그아웃·무효화 기록(`auth`)은 환경 변수로 자리를 주지 않았으면 새 자리와 옛 자리를 모두 읽어 합치고 한쪽이라도 읽지 못하면 닫습니다. desk 셸 칸 소켓 폴더를 막는 샌드박스는 두 자리를 모두 막습니다. 세션 안 `.git/b-studio/` 상태 폴더는 그대로입니다. TS·Rust가 같은 답을 내는지는 공유 벡터 시험이 봅니다.
 - Rust 크레이트를 `bstudio-*`에서 `jangseung-*`로 바꿨습니다(#1740, 추적 #1666, 이름 바꾸기 4단계): `guard`·`io`·`node`·`server`·`session` 폴더와 패키지 이름, napi 산출물(`jangseung_node.node`), 앞단 실행 파일(`jangseung-server`). 동작은 바뀌지 않습니다. 지난 ADR·트러블슈팅·릴리스된 변경 기록의 옛 이름은 그대로 둡니다.
 - Rust 엔진이 턴 끝 게이트의 동시 요청 확인(`workflow.concurrencyChecks`) 콜백(`declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`)에 답합니다(H6c-2c, ADR-314, 트러블슈팅 609~612, 어디에도 잇지 않음): `tests`와 함께여도 끝까지 돌고, 요청 주소는 선언한 서비스에서 발급받아 출처를 확인한 값과 글자까지 같을 때만 보내며, 요청 실패·시간 초과·취소·일부만 응답·상한을 넘은 본문은 통과가 아니라 실패나 오류로 닫습니다. 화면·부하·자동 선언이 섞이면 계속 닫습니다.
 - 환경 변수 이름을 `B_STUDIO_*`에서 `JANGSEUNG_*`로 바꿨습니다(#1735, 추적 #1666, 이름 바꾸기 6단계). 옛 이름 `B_STUDIO_*`도 한동안 읽습니다: 새 이름을 먼저 보고 없을 때만 옛 이름을 읽습니다(TS는 `@jangseung/spec/env`의 `readEnv`, Rust는 `jangseung_guard::env_name`과 `Env::get` 한 곳). 자식 프로세스와 컨테이너에는 새 이름으로 넘깁니다. 셸 칸과 터미널에 더 넘기는 이름(`JANGSEUNG_TERMINAL_ENV`)에서는 두 접두사 모두 막습니다. 데이터 폴더 이름은 다른 단계에서 바꿉니다. 인증 방식(`JANGSEUNG_AUTH`·`B_STUDIO_AUTH`)은 두 이름이 다른 방식을 가리키면 시작을 거절합니다(트러블슈팅 608).

@@ -19,9 +19,9 @@ const FAKE_CLI = path.resolve(import.meta.dirname, '../server/baseline/fake-clau
 const FINISHED = new Set(['done', 'failed', 'interrupted', 'rejected']);
 
 async function main(): Promise<void> {
-  // 처음 쓰는 컴퓨터(CI 실행기 등)에는 ~/.cache/b-studio가 없다. mkdtemp는 상위 폴더를 만들지 않는다
-  await mkdir(path.join(homedir(), '.cache/b-studio'), { recursive: true });
-  const root = await mkdtemp(path.join(homedir(), '.cache/b-studio/', 'task-plan-terminal-e2e-'));
+  // 처음 쓰는 컴퓨터(CI 실행기 등)에는 ~/.cache/jangseung가 없다. mkdtemp는 상위 폴더를 만들지 않는다
+  await mkdir(path.join(homedir(), '.cache/jangseung'), { recursive: true });
+  const root = await mkdtemp(path.join(homedir(), '.cache/jangseung/', 'task-plan-terminal-e2e-'));
   const failures: string[] = [];
   const check = (ok: boolean, label: string) => {
     log(`  ${ok ? '✓' : '✗'} ${label}`);

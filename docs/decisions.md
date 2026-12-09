@@ -16831,6 +16831,17 @@ Node의 `abandonTerminalRun`·`settleTerminalRun`·`finishTerminalClose`·`detac
 - 호환 기간(4항)은 릴리스 번호 기준이다. 릴리스 일정은 정하지 않았다.
 - 2단계의 화면 글을 고정한 벡터가 많아(이슈 #1666의 불확실성) 한 PR에 담기 어려우면 나눈다.
 
+### 7단계 덧붙임(#1746): 데이터 폴더는 자리마다 고르고 무효화 기록은 두 자리를 합침
+결정 2항 7번("새 자리를 먼저 보고 없으면 옛 자리를 읽는다, 쓰기는 새 자리")을 아래로 좁힘. 원문은 그대로 두고 이 절이 우선함.
+- **자리마다 따로 고름**: 최상위 폴더(`~/.cache/b-studio`) 하나로 고르지 않고 하위 폴더나 파일 하나마다 고름. 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리. 최상위 하나로 고르면 무관한 기능(업데이트 확인 등)이 새 폴더를 먼저 만들 때 옛 폴더의 무효화 기록·로컬 토큰을 버려, 무효화한 세션이 다시 통과함(열린 쪽으로 틀림). 고르는 자리 목록: `~/.cache`의 `launch`·`auth`·`sessions`·`usage`·`projects`·`fleets`·`task-plans`·`agent-gateway`·`evaluation-assets`·`desk-exec`·`examples`·`backend-rules.json`·`model-defaults.json`·`model-observations.json`·`update-check.json`, `~/.config`의 `accounts.json`·`projects.json`·`phone`·`desk.json`·`desk-state.json`·`desk-drafts.json`·`desk-comments.json`·`sprites`·`remote`, `~`의 `accounts`(`.jangseung/accounts`·`.b-studio/accounts`, 새 계정 설정 폴더 제안만).
+- **"있다"는 lstat 기준**: 끊어진 링크도 있는 것으로 보고 링크 너머를 따라가 판정하지 않음. 없음(ENOENT·ENOTDIR)이 아닌 오류(권한 등)도 있는 것으로 세어 그 자리를 고르고, 읽기·쓰기가 그 오류로 드러나게 함. 옮기거나 복사하거나 지우지 않음. 쓰기도 고른 자리에 함(옛 자리만 있으면 옛 자리에 씀).
+- **환경 변수로 자리를 직접 준 경우**(`JANGSEUNG_AUTH_STATE_DIR`·`JANGSEUNG_LOCAL_TOKEN_FILE`·`JANGSEUNG_SESSIONS_DIR` 등)는 그 값 그대로임.
+- **인증 무효화 기록은 거부 목록이라 읽을 때 두 자리를 모두 읽어 합침**(환경 변수가 없을 때): 같은 키는 큰 값(더 오래·더 늦게까지 거부). 한쪽이라도 읽지 못하면(깨진 JSON·모양 틀림·파일 대신 폴더·권한) 던져 인증을 건너뛰지 않음(한 자리를 읽다 실패했을 때와 같음). 없는 자리는 실패가 아님. 쓰기는 고른 자리에 하되 합친 값을 담음(옛 파일은 건드리지 않음).
+- **desk 셸 칸 소켓 폴더(`desk-exec`)를 막는 샌드박스는 고르지 않고 두 자리를 모두 막음**: desk가 어느 쪽을 쓸지와 샌드박스를 만든 시점이 다를 수 있고, 거부 목록은 넓게 맞춰도 더 막을 뿐이라서. Linux는 두 자리를 빈 읽기 전용 tmpfs로 덮으려고 없으면 만듦(옛 자리가 새로 생길 수 있음).
+- **TS와 Rust가 같은 답을 내는지**: `crates/jangseung-server/tests/vectors/data-dirs-vectors.json`을 TS 시험(`packages/spec/src/data-dirs-vectors.test.ts`, `apps/studio/lib/server/data-dirs-vectors.test.ts`)과 Rust 시험(`crates/jangseung-server/tests/data_dirs_vectors.rs`)이 같은 임시 HOME 꼴(새만·옛만·둘 다·둘 다 없음·링크·자리마다 다름·환경 변수)로 읽음.
+- **남기는 식별자**: 세션 안 `.git/b-studio/` 상태 폴더와 git 가림(`git_mask`)의 `b-studio`·`b-studio-empty`는 바꾸지 않음. 기존 세션의 상태 폴더 이전이 필요하고 git 가림이 쓰는 이름이라서. 이 폴더는 사용자 기기의 데이터 폴더가 아니라 작업 복사본 안에 있음.
+- **남은 한계**: 새 자리와 옛 자리를 합치는 것은 무효화 기록뿐임. 로컬 토큰은 자리를 고른 폴더 하나만 읽으므로, 옛 버전 CLI가 옛 `launch`에 토큰을 쓰는 동안 새 버전이 새 `launch`를 먼저 만들면 서로 다른 토큰 파일을 봄(인증 실패로 드러나고 열리지는 않음). 이 기계의 실제 환경으로는 돌리지 않았고 임시 HOME 시험만 돌림.
+
 ## ADR-303 터미널 화면의 글 꼬리를 가려서 세션 상태 폴더에 남기고 다시 띄운 터미널은 그 꼬리를 구분 줄과 함께 재생 맨 앞에 되돌려 준다
 
 상태: 채택(#1669, 추적 [#1667](https://github.com/dj258255/b-studio/issues/1667)). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸고 실제 Claude Code 세션으로는 돌리지 않았다)

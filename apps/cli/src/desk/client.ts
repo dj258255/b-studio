@@ -16,6 +16,7 @@ import type { DeskAccount, DeskAccountLimits, DeskItem, DeskAccountStatus, DeskD
 import { isSessionCookiePair } from './remote';
 import type { RecordsReport, RecordsStats } from './records';
 import type { DetailExportPreview, DetailExportResult, DetailSnapshot } from './session-detail';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 import { readEnv } from '@jangseung/spec/env';
 
 const LOCAL_TOKEN_COOKIE = 'b_studio_local';
@@ -41,7 +42,7 @@ export interface StudioConnection {
 }
 
 function launchDir(env: Record<string, string | undefined>): string {
-  return path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'launch');
+  return pickCachePath(env.HOME ?? homedir(), 'launch');
 }
 
 /** 띄워 둔 스튜디오를 찾는다: 포트는 인자 → launch의 PID 파일 → 3000, 토큰은 스튜디오와 같은 자리(JANGSEUNG_LOCAL_TOKEN_FILE) */

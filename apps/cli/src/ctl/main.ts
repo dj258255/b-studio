@@ -121,7 +121,7 @@ export interface CtlDeps {
   connect?: (env: Record<string, string | undefined>, options: ConnectOptions) => ReturnType<typeof connectStudio>;
   timing?: Partial<typeof DEFAULT_TIMING>;
   signal?: AbortSignal;
-  /** exec가 붙을 desk 소켓 폴더(기본: ~/.cache/b-studio/desk-exec). 테스트가 임시 폴더를 준다 */
+  /** exec가 붙을 desk 소켓 폴더(기본: ~/.cache/jangseung/desk-exec. 새 자리가 없고 옛 ~/.cache/b-studio/desk-exec가 있으면 그것). 테스트가 임시 폴더를 준다 */
   execDir?: string;
   /** --stdin이 읽는 곳(기본: process.stdin). 테스트가 끼운다 */
   stdin?: StdinLike;

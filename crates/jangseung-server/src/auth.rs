@@ -812,14 +812,15 @@ pub(crate) fn home_dir(env: &Env) -> Option<String> {
     }
 }
 
-/// `authStateDir()`: `JANGSEUNG_AUTH_STATE_DIR` 또는 `$HOME/.cache/b-studio/auth`. 상대 경로면 Node와 기준이 달라 넘긴다
+/// `authStateDir()`: `JANGSEUNG_AUTH_STATE_DIR` 또는 `$HOME/.cache/{jangseung|b-studio}/auth`(쓰기에 쓰는 자리. 이름 바꾸기 7단계:
+/// 새 자리가 있으면 새 자리, 없고 옛 자리가 있으면 옛 자리, 둘 다 없으면 새 자리). 상대 경로면 Node와 기준이 달라 넘긴다
 /// (Node는 시작할 때 작업 폴더를 `apps/studio`로 바꾼다)
 pub fn state_dir(env: &Env) -> Result<PathBuf, LoadError> {
     let raw = match env.get("JANGSEUNG_AUTH_STATE_DIR") {
         Some(dir) => dir.to_string(),
         None => {
             let home = home_dir(env).ok_or_else(|| LoadError::Failed("무효화 기록 폴더를 정할 수 없습니다: 홈 폴더를 알 수 없습니다".to_string()))?;
-            format!("{home}/.cache/b-studio/auth")
+            jangseung_guard::data_dir::pick(&format!("{home}/.cache"), "auth", false)
         }
     };
     if !raw.starts_with('/') {
@@ -828,19 +829,51 @@ pub fn state_dir(env: &Env) -> Result<PathBuf, LoadError> {
     Ok(PathBuf::from(path_resolve(&raw, "/")))
 }
 
-/// 무효화 기록을 읽는 함수(`decide`의 `load_revocations`). 환경에서 폴더를 정한다
-pub fn file_loader(env: &Env) -> impl FnMut() -> Result<Revocations, LoadError> + '_ {
-    move || read_revocations(&state_dir(env)?)
+/// 무효화 기록을 읽을 폴더들(`authStateReadDirs()`). 거부 목록이라 환경 변수로 폴더를 직접 주지 않은 경우에는 새 자리와 옛 자리를 **모두** 읽어 합친다
+/// (한쪽에 있는 무효화가 다른 쪽 자리를 고른다고 풀리지 않게). 환경 변수로 준 경우는 그 폴더 하나다
+pub fn state_read_dirs(env: &Env) -> Result<Vec<PathBuf>, LoadError> {
+    if env.get("JANGSEUNG_AUTH_STATE_DIR").is_some() {
+        return Ok(vec![state_dir(env)?]);
+    }
+    let home = home_dir(env).ok_or_else(|| LoadError::Failed("무효화 기록 폴더를 정할 수 없습니다: 홈 폴더를 알 수 없습니다".to_string()))?;
+    let (next, legacy) = jangseung_guard::data_dir::candidates(&format!("{home}/.cache"), "auth", false);
+    Ok(vec![PathBuf::from(path_resolve(&next, "/")), PathBuf::from(path_resolve(&legacy, "/"))])
 }
 
-/// `localTokenPath()`: `JANGSEUNG_LOCAL_TOKEN_FILE` 또는 `$HOME/.cache/b-studio/launch/local-token`. 상대 경로면 Node와 기준이 달라 넘긴다
+/// 무효화 기록을 읽는 함수(`decide`의 `load_revocations`). 환경에서 폴더를 정한다. 폴더가 둘이면 합친다(같은 키는 큰 값: 더 오래·더 늦게까지 거부한다).
+/// 한쪽이라도 읽지 못하면(없음은 읽지 못한 것이 아니다) 실패다: 한 자리를 읽다 실패했을 때와 같게 닫는다
+pub fn file_loader(env: &Env) -> impl FnMut() -> Result<Revocations, LoadError> + '_ {
+    move || {
+        let mut merged = Revocations::default();
+        for dir in state_read_dirs(env)? {
+            let part = read_revocations(&dir)?;
+            merge_max(&mut merged.sessions, part.sessions);
+            merge_max(&mut merged.users, part.users);
+        }
+        Ok(merged)
+    }
+}
+
+fn merge_max(into: &mut HashMap<String, f64>, from: HashMap<String, f64>) {
+    for (key, value) in from {
+        match into.get(&key) {
+            Some(existing) if !(value > *existing) => {}
+            _ => {
+                into.insert(key, value);
+            }
+        }
+    }
+}
+
+/// `localTokenPath()`: `JANGSEUNG_LOCAL_TOKEN_FILE` 또는 `$HOME/.cache/{jangseung|b-studio}/launch/local-token`. 상대 경로면 Node와 기준이 달라 넘긴다
 pub fn local_token_path(env: &Env) -> Result<PathBuf, LoadError> {
     let configured = env.get("JANGSEUNG_LOCAL_TOKEN_FILE").map(js_trim).filter(|value| !value.is_empty());
     let raw = match configured {
         Some(file) => file.to_string(),
         None => {
             let home = home_dir(env).ok_or(LoadError::Defer("로컬 토큰 파일 자리를 정할 수 없음(홈 폴더를 모름)"))?;
-            format!("{home}/.cache/b-studio/launch/local-token")
+            // 이름 바꾸기 7단계: `launch` 폴더를 새 자리·옛 자리 중 하나로 고른다(TS `localTokenPath`와 같다)
+            format!("{}/local-token", jangseung_guard::data_dir::pick(&format!("{home}/.cache"), "launch", false))
         }
     };
     if !raw.starts_with('/') {
@@ -1170,9 +1203,9 @@ mod tests {
             }
             Env::from_pairs(pairs)
         };
-        assert_eq!(local_token_path(&env(None, "/home/u")).unwrap(), PathBuf::from("/home/u/.cache/b-studio/launch/local-token"));
+        assert_eq!(local_token_path(&env(None, "/home/u")).unwrap(), PathBuf::from("/home/u/.cache/jangseung/launch/local-token"));
         assert_eq!(local_token_path(&env(Some(" /a//b/../t "), "/home/u")).unwrap(), PathBuf::from("/a/t"));
-        assert_eq!(local_token_path(&env(Some("  "), "/home/u")).unwrap(), PathBuf::from("/home/u/.cache/b-studio/launch/local-token"));
+        assert_eq!(local_token_path(&env(Some("  "), "/home/u")).unwrap(), PathBuf::from("/home/u/.cache/jangseung/launch/local-token"));
         assert!(matches!(local_token_path(&env(Some("rel/t"), "/home/u")), Err(LoadError::Defer(_))));
     }
 
@@ -1182,6 +1215,6 @@ mod tests {
         assert!(matches!(state_dir(&env("rel/dir")), Err(LoadError::Defer(_))));
         assert!(matches!(state_dir(&env("")), Err(LoadError::Defer(_))));
         assert_eq!(state_dir(&env("/a//b/../c")).unwrap(), PathBuf::from("/a/c"));
-        assert_eq!(state_dir(&Env::from_pairs([("HOME", "/home/u")])).unwrap(), PathBuf::from("/home/u/.cache/b-studio/auth"));
+        assert_eq!(state_dir(&Env::from_pairs([("HOME", "/home/u")])).unwrap(), PathBuf::from("/home/u/.cache/jangseung/auth"));
     }
 }

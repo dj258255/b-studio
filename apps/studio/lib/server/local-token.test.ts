@@ -56,7 +56,7 @@ describe('로컬 토큰(ADR-173 덧붙임)', () => {
   });
 
   it('파일 자리는 JANGSEUNG_LOCAL_TOKEN_FILE로 바꿀 수 있고, 없으면 홈의 캐시 폴더를 쓴다', () => {
-    expect(localTokenPath({ HOME: '/home/kim' })).toBe('/home/kim/.cache/b-studio/launch/local-token');
+    expect(localTokenPath({ HOME: '/home/kim' })).toBe('/home/kim/.cache/jangseung/launch/local-token');
     expect(localTokenPath({ HOME: '/home/kim', JANGSEUNG_LOCAL_TOKEN_FILE: '/tmp/x' })).toBe('/tmp/x');
   });
 

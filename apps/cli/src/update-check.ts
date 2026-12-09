@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 import path from 'node:path';
 
 /**
@@ -117,9 +118,9 @@ export interface UpdateState {
   failedAt?: number;
 }
 
-/** `~/.cache/b-studio/update-check.json`(launch의 상태 폴더와 같은 곳, HOME 기준) */
+/** `~/.cache/jangseung/update-check.json`(옛 `~/.cache/b-studio/update-check.json`만 있으면 그것. launch의 상태 폴더와 같은 곳, HOME 기준) */
 export function updateStateFile(env: NodeJS.ProcessEnv = process.env): string {
-  return path.join(env.HOME || homedir(), '.cache', 'b-studio', 'update-check.json');
+  return pickCachePath(env.HOME || homedir(), 'update-check.json');
 }
 
 /** 모양이 틀리거나 읽지 못하면 빈 기록(= 확인한 적 없음) */

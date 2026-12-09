@@ -1,9 +1,10 @@
 /**
  * 카드의 작은 픽셀 그림(#887). PNG·GIF를 의존성 없이 읽어(node:zlib, gif.ts) 반칸 블록(▀ ▄)으로 칸에 그린다 — 한 칸이 위아래 두 픽셀이다.
- * 어느 터미널에서나, tmux 안에서도 보이고 desk의 줄 단위 다시 그리기와 맞물린다. 그림은 사용자 폴더(`~/.config/b-studio/sprites/`)에서 읽고,
+ * 어느 터미널에서나, tmux 안에서도 보이고 desk의 줄 단위 다시 그리기와 맞물린다. 그림은 사용자 폴더(`~/.config/jangseung/sprites/`(옛 자리 `~/.config/b-studio/sprites/`도 새 자리가 없으면 쓴다))에서 읽고,
  * 없거나 읽지 못하면 desk가 가진 기본 그림을 쓴다. 저장소에는 남이 만든 캐릭터 그림을 넣지 않는다.
  * 움짤(GIF, #902)은 프레임마다 픽셀을 두고, 그리는 쪽이 시각(ms)으로 보일 프레임을 고른다
  */
+import { pickDataPathIn } from '@jangseung/spec/data-dirs';
 import { readdirSync, readFileSync, statSync, type Dirent } from 'node:fs';
 import { join, relative } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -422,7 +423,7 @@ export function subagentSprite(type: string | undefined): Sprite {
 }
 
 export function spriteDir(configDir: string): string {
-  return join(configDir, 'sprites');
+  return pickDataPathIn(configDir, 'sprites');
 }
 
 /** PNG나 GIF를 그림으로(머리 바이트로 가린다). GIF는 프레임마다의 픽셀을 frames에 둔다. 받지 못하면 던진다 */

@@ -203,7 +203,7 @@ export interface LocalDockerProviderOptions {
   /** 의존 서비스가 준비됐는지 다시 확인하기까지의 간격(ms). 기본 500ms. 테스트에서 짧게 준다 */
   dependencyPollMs?: number;
   /**
-   * 평가 자산 복사본을 두는 호스트 폴더(#745). 기본 ~/.cache/b-studio/evaluation-assets.
+   * 평가 자산 복사본을 두는 호스트 폴더(#745). 기본 ~/.cache/jangseung/evaluation-assets(옛 자리 규칙은 같다).
    * colima가 기본으로 홈만 VM에 공유하므로 tmpdir가 아니라 홈 아래에 둔다(테스트는 임시 폴더)
    */
   evaluationAssetRoot?: string;

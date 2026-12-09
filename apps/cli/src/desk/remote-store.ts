@@ -8,6 +8,7 @@
  * Windows에는 POSIX 권한 비트가 없어 권한 검사(0700·0600·소유자)를 건너뛴다. 링크·일반 파일·크기·내용 검사는 그대로 하고,
  * 파일 보호는 사용자 프로필 폴더의 접근 권한에 맡긴다.
  */
+import { pickDataPathIn } from '@jangseung/spec/data-dirs';
 import { randomBytes } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,7 +38,7 @@ function isPosix(options: StoreOptions): boolean {
 }
 
 function folderPath(dir: string): string {
-  return join(dir, FOLDER);
+  return pickDataPathIn(dir, FOLDER);
 }
 
 function ownedByOthers(uid: number): boolean {

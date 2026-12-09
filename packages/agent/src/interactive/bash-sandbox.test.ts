@@ -5,7 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer, type Server } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildBwrapArgs, bwrapPlan, buildSeatbeltProfile, DESK_EXEC_RELATIVE_DIR, planSandbox, removeEmptyPlaceholders, sbplString, UNSANDBOXED_NOTICE, type BashSandboxOptions } from './bash-sandbox';
+import { buildBwrapArgs, bwrapPlan, buildSeatbeltProfile, DESK_EXEC_DENY_RELATIVE_DIRS, DESK_EXEC_RELATIVE_DIR, planSandbox, removeEmptyPlaceholders, sbplString, UNSANDBOXED_NOTICE, type BashSandboxOptions } from './bash-sandbox';
 import { createTools } from './tools';
 
 const mac = process.platform === 'darwin';
@@ -288,7 +288,7 @@ sandboxedOnly('Bash 쓰기 샌드박스(macOS sandbox-exec, Linux bwrap)', () =>
     const profile = buildSeatbeltProfile(work, sandbox());
     // 쓰기 허용 줄만 본다(desk 소켓 폴더는 거부 줄에 나온다)
     const allowLines = profile.split('\n').filter((line) => line.startsWith('(allow file-write*')).join('\n');
-    for (const forbidden of ['.ssh', '.cargo/bin', '.gradle/init.d', '.zshrc', '.cache/b-studio']) expect(allowLines).not.toContain(path.join(homedir(), forbidden));
+    for (const forbidden of ['.ssh', '.cargo/bin', '.gradle/init.d', '.zshrc', '.cache/b-studio', '.cache/jangseung']) expect(allowLines).not.toContain(path.join(homedir(), forbidden));
     expect(profile).toContain(`(subpath ${sbplString(path.join(homedir(), '.npm'))})`);
   });
 });
@@ -344,6 +344,21 @@ describe('프로필·인자 만들기(어느 플랫폼에서나)', () => {
     const profile = buildSeatbeltProfile(work, sandbox({ home }));
     for (const dir of new Set([path.join(home, DESK_EXEC_RELATIVE_DIR), path.join(await realpath(home), DESK_EXEC_RELATIVE_DIR)])) {
       expect(profile).toContain(`(deny network-outbound (remote unix-socket (subpath ${sbplString(dir)})))`);
+    }
+  });
+
+  // 거부 목록이라 자리 고르기(새 자리·옛 자리 중 하나)를 따르지 않고 둘 다 막는다: desk가 어느 쪽을 쓰든, 샌드박스를 만든 뒤에 어느 쪽이 생기든
+  it('desk의 셸 칸 소켓 폴더는 새 자리와 옛 자리를 모두 막는다(macOS 프로필·Linux tmpfs)', async () => {
+    expect(DESK_EXEC_DENY_RELATIVE_DIRS).toEqual(['.cache/jangseung/desk-exec', '.cache/b-studio/desk-exec']);
+    const home = path.join(base, 'home');
+    await mkdir(home);
+    const realHome = await realpath(home);
+    const profile = buildSeatbeltProfile(work, sandbox({ home }));
+    const { args } = bwrapPlan(work, sandbox({ home }));
+    for (const relative of DESK_EXEC_DENY_RELATIVE_DIRS) {
+      expect(profile).toContain(`(deny network-outbound (remote unix-socket (subpath ${sbplString(path.join(home, relative))})))`);
+      const dir = path.join(realHome, relative);
+      expect(args.findIndex((arg, i) => arg === '--tmpfs' && args[i + 1] === dir)).toBeGreaterThan(0);
     }
   });
 

@@ -186,13 +186,13 @@ pub trait UsageSource: Send + Sync {
     fn user_tokens(&self, user: &str, period: &str) -> Result<f64, String>;
 }
 
-/// 사용량 폴더(`usageStateDir()`): `JANGSEUNG_USAGE_DIR` 또는 `$HOME/.cache/b-studio/usage`. 상대 경로는 Node와 기준이 달라(Node는 시작할 때 작업 폴더를 `apps/studio`로 바꾼다) 정하지 못한 것으로 보고 `Err`다
+/// 사용량 폴더(`usageStateDir()`): `JANGSEUNG_USAGE_DIR` 또는 `$HOME/.cache/{jangseung|b-studio}/usage`(자리 고르기는 `jangseung_guard::data_dir`). 상대 경로는 Node와 기준이 달라(Node는 시작할 때 작업 폴더를 `apps/studio`로 바꾼다) 정하지 못한 것으로 보고 `Err`다
 pub fn usage_dir(env: &Env) -> Result<PathBuf, String> {
     let raw = match env.get("JANGSEUNG_USAGE_DIR") {
         Some(dir) => dir.to_owned(),
         None => {
             let home = home_dir(env).ok_or_else(|| "사용량 폴더를 정하지 못했습니다(HOME을 읽지 못했습니다)".to_owned())?;
-            jangseung_guard::node_path::join(&[&home, ".cache/b-studio/usage"])
+            jangseung_guard::data_dir::pick_cache(&home, "usage")
         }
     };
     // 빈 값은 Node의 `path.resolve('')`(작업 폴더)이고 상대 경로는 기준이 다르다: 정하지 못한 것으로 본다

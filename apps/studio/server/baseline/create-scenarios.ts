@@ -168,7 +168,7 @@ export const createScenarios: CreateScenario[] = [
     covers: '계정 확인: 목록에 없으면 400, 다른 CLI의 계정이면 400(이름·CLI·고른 AI), 기본 계정(파일에 없어도)·이름을 붙인 기본 계정·더한 계정, 꼴이 틀린 id, 빈 id는 무시. 계정 확인은 프로젝트 404보다 앞이다',
     options: { env: { JANGSEUNG_BACKENDS: 'codex' } },
     fixtures: async (world) => {
-      const file = path.join(world.home, '.config', 'b-studio', 'accounts.json');
+      const file = path.join(world.home, '.config', 'jangseung', 'accounts.json');
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(
         file,
