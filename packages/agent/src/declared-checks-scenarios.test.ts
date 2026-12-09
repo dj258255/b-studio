@@ -696,7 +696,7 @@ describe('동시 요청', () => {
 });
 
 describe('부하 확인', () => {
-  it('러너가 없는 제공자는 통과로 세지 않고 b-studio 쪽 문제로 멈춘다', async () => {
+  it('러너가 없는 제공자는 통과로 세지 않고 jangseung 쪽 문제로 멈춘다', async () => {
     const out = await compare(() => ({ workflow: { loadChecks: [loadCheck()] }, runLoad: 'none' }));
     expect(outcomeOf(out.traces[0]!)).toMatchObject({ kind: 'exhausted', summary: expect.stringContaining("부하 확인 'orders-p95': 이 샌드박스 제공자는 부하 확인") });
     expect((out.traces[0]!.state as { platformFailure: string }).platformFailure).toContain('orders-p95');
@@ -739,7 +739,7 @@ describe('부하 확인', () => {
     expect(out.calls.filter((call) => call.startsWith('runLoad:'))).toEqual(['runLoad:/api/products/1/orders', 'runLoad:/b']);
   });
 
-  it('b-studio 쪽(platform) 예외는 사유를 기록하고 멈춘다. 일반 예외는 실패 check만 남긴다', async () => {
+  it('jangseung 쪽(platform) 예외는 사유를 기록하고 멈춘다. 일반 예외는 실패 check만 남긴다', async () => {
     const platform = await compare(() => ({
       workflow: { loadChecks: [loadCheck({ name: 'a' }), loadCheck({ name: 'b' })] },
       runLoad: async () => {

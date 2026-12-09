@@ -106,7 +106,7 @@ describe('capabilitiesOf(#843)', () => {
     expect(capabilitiesOf({ backend: 'codex', allowedTools: ['Read', 'Edit'], workspace: 'local', terminal: false })).toMatchObject({
       tools: ['Read', 'Edit'],
       writeScope: '프로젝트 폴더 전체',
-      permission: 'b-studio 실행 정책 + 게이트',
+      permission: 'jangseung 실행 정책 + 게이트',
     });
     expect(capabilitiesOf({ backend: 'codex', cardScope: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], terminal: true }).writeScope).toBe('카드 범위: a, b, c, d, e 외 2곳');
     expect(capabilitiesOf({ backend: 'codex', cardScope: [], terminal: true }).writeScope).toBe('카드 범위: 없음(읽기만)');

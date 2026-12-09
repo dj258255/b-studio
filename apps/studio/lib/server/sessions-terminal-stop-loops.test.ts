@@ -361,7 +361,7 @@ function activity(
   if (!handler) throw new Error("관문에 activity 처리가 없습니다");
   return handler(input as never);
 }
-const GATE_FEEDBACK = "[b-studio 검증 게이트]";
+const GATE_FEEDBACK = "[jangseung 검증 게이트]";
 const checkpointCount = (session: Opened) =>
   getSnapshot(session.id)!.checkpoints.length;
 const gateRuns = () =>

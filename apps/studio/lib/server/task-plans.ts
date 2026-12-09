@@ -723,7 +723,7 @@ function trackingIssueBody(plan: TaskPlanView, remote: RemoteLocation): string {
     ...rows,
     ...(checklist.length > 0 ? ['', ...checklist] : []),
     '',
-    `b-studio 작업 분해 계획 ${plan.id}에서 만들었습니다.`,
+    `jangseung 작업 분해 계획 ${plan.id}에서 만들었습니다.`,
   ].join('\n');
 }
 
@@ -735,7 +735,7 @@ function taskIssueBody(plan: TaskPlanView, lane: TaskPlanLaneView, task: TaskPla
     `- 쓰기 범위: ${task.paths.join(', ') || '-'}`,
     `- 의존: ${task.dependsOn.join(', ') || '없음'}`,
     '',
-    `b-studio 작업 분해 계획 ${plan.id}에서 만들었습니다.`,
+    `jangseung 작업 분해 계획 ${plan.id}에서 만들었습니다.`,
   ].join('\n');
 }
 

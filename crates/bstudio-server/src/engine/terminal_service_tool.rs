@@ -189,7 +189,7 @@ pub(super) fn failure_text(message: String) -> String {
 
 /// 컨테이너가 꺼져 있을 때 결과 끝에 붙이는 안내(Node `describeSandboxFailure`의 안내에서 **자동 복구를 뺀** 글, 결정 ⑤).
 /// 이 엔진은 컨테이너를 다시 올리지 않으므로 "다시 올렸다"는 말도 "올리지 못했다"는 말도 쓰지 않는다
-pub const INFRA_NOTE: &str = "[b-studio] 샌드박스 인프라 문제라 코드로 고칠 수 없습니다 — 컨테이너가 꺼져 있고 이 엔진은 컨테이너를 다시 올리지 않습니다. 재시작·로그 확인을 반복하지 말고 이 사실을 요약에 남기세요.";
+pub const INFRA_NOTE: &str = "[jangseung] 샌드박스 인프라 문제라 코드로 고칠 수 없습니다 — 컨테이너가 꺼져 있고 이 엔진은 컨테이너를 다시 올리지 않습니다. 재시작·로그 확인을 반복하지 말고 이 사실을 요약에 남기세요.";
 
 /// docker compose가 꺼진 서비스에 exec할 때 stderr에 내는 글
 fn not_running_text(service: &str) -> String {
@@ -198,7 +198,7 @@ fn not_running_text(service: &str) -> String {
 
 /// 상한을 넘겨 자식을 죽였을 때 stderr 끝에 붙이는 글(Node에는 없다: Node는 256MiB에서 같은 일이 난다)
 fn overflow_note(limit: usize) -> String {
-    format!("[b-studio] 출력이 스트림당 {limit}바이트 상한에 닿아 명령을 종료했습니다. 출력은 잘려 있습니다")
+    format!("[jangseung] 출력이 스트림당 {limit}바이트 상한에 닿아 명령을 종료했습니다. 출력은 잘려 있습니다")
 }
 
 impl ServiceTools {

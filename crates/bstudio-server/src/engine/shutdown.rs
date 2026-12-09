@@ -113,7 +113,7 @@ pub fn shutdown_cleanup(config: &SandboxConfig, sessions: &[ShutdownSession]) ->
             continue;
         }
         if !is_sandbox_id(&session.sandbox_id) {
-            report.skipped.push((session.session_id.clone(), format!("b-studio가 만든 샌드박스 id가 아닙니다: {}", session.sandbox_id)));
+            report.skipped.push((session.session_id.clone(), format!("jangseung이 만든 샌드박스 id가 아닙니다: {}", session.sandbox_id)));
             continue;
         }
         let mut commands: Vec<Vec<String>> = vec![sandbox_cleanup_args(&session.sandbox_id)];

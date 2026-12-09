@@ -229,7 +229,7 @@ describe('단계 설명·거부 경로 안내', () => {
     }
     expect(lines(21).includes('- f20')).toBe(false);
     expect(lines(21).includes('- f19')).toBe(true);
-    expect(lines(0)[0]).toBe('[b-studio 검증 게이트] 게이트가 검증할 수 없는 경로가 이번 실행에서 바뀌어 통과시키지 않았습니다.');
+    expect(lines(0)[0]).toBe('[jangseung 검증 게이트] 게이트가 검증할 수 없는 경로가 이번 실행에서 바뀌어 통과시키지 않았습니다.');
     expect(lines(1).at(-1)).toContain('.gitignore에 넣은 뒤 턴을 끝내세요.');
   });
 });

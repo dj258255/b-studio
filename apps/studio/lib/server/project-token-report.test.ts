@@ -287,7 +287,7 @@ describe('buildProjectTokenReport', () => {
       sessions: [{ sessionId: 's-normal', kind: 'normal', events: changedSession() }],
     });
 
-    expect(projectTokenMarkdown(report)).toBe(`# b-studio 토큰 사용 보고서 — orders
+    expect(projectTokenMarkdown(report)).toBe(`# jangseung 토큰 사용 보고서 — orders
 
 - 프로젝트: \`orders\`
 - 기간: 2026-09-01 ~ 2026-09-02

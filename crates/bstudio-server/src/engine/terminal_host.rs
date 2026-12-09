@@ -45,7 +45,7 @@ const FIND_CLI_SECONDS: u64 = 15;
 /// `command -v`가 돌려줄 수 있는 글의 상한(경로 한 줄)
 const FIND_CLI_OUTPUT_CAP: usize = 1024 * 1024;
 
-pub const UNREACHABLE_MESSAGE: &str = "이 컴퓨터에서 b-studio의 관문에 닿지 못합니다. 스튜디오를 다시 띄운 뒤 터미널을 다시 여세요";
+pub const UNREACHABLE_MESSAGE: &str = "이 컴퓨터에서 jangseung의 관문에 닿지 못합니다. 스튜디오를 다시 띄운 뒤 터미널을 다시 여세요";
 const NOT_LOCAL_MESSAGE: &str = "이 컴퓨터 방식 세션 터미널은 인증을 끈 개인 PC 모드에서만 준비할 수 있습니다";
 
 // ───────────────────────── CLI 찾기 ─────────────────────────

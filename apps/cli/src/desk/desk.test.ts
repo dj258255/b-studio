@@ -672,7 +672,7 @@ describe('desk 작업대: 세션 조작과 알림(#864)', () => {
     expect(ctx.io.all).not.toContain('\x07');
     ctx.client.items = [item('a', { state: 'working' }), item('b', { state: 'idle', terminal: { cli: 'up', waiting: 'permission' } })];
     await poll();
-    expect(notices(ctx.io.all)).toEqual(['b-studio: Claude · 요청 b · 권한 대기']);
+    expect(notices(ctx.io.all)).toEqual(['jangseung: Claude · 요청 b · 권한 대기']);
     // 사이드바에 손댈 세션 표시가 붙는다
     expect(plain(ctx.io.all)).toMatch(/● 요청 b +권한 ! /);
   });
@@ -1799,14 +1799,14 @@ describe('desk 작업대: 봐야 할 것 먼저(#922)', () => {
     expect(ctx.app.state.flagged).toContain('b');
     ctx.client.items = [item('a'), item('b', { state: 'idle', terminal: { cli: 'up' } }), item('c', { state: 'idle', terminal: { cli: 'up', waiting: 'permission' } })];
     await poll();
-    expect(notices(ctx.io.all)).toEqual(['b-studio: Claude · 요청 c · 권한 대기']);
+    expect(notices(ctx.io.all)).toEqual(['jangseung: Claude · 요청 c · 권한 대기']);
   });
 
   it('입력 필요 알림만 끄면 손댈 상태는 조용하고 끝남은 알린다', async () => {
     const ctx = setup([item('a'), item('b', { state: 'working' }), item('c', { state: 'working' })], { notifyInput: false });
     ctx.client.items = [item('a'), item('b', { state: 'idle', terminal: { cli: 'up', waiting: 'permission' } }), item('c', { state: 'idle', terminal: { cli: 'up' } })];
     await poll();
-    expect(notices(ctx.io.all)).toEqual(['b-studio: Claude · 요청 c · 끝남']);
+    expect(notices(ctx.io.all)).toEqual(['jangseung: Claude · 요청 c · 끝남']);
   });
 
   it('보지 않은 칸에서 끝난 세션은 "안 본 끝남"으로 남아 저장되고, 그 칸을 보면 지운다', async () => {
@@ -1866,7 +1866,7 @@ describe('desk 작업대: 알림 묶기와 새 요청 따라가기(#956)', () =>
     await poll();
     ctx.client.items = [item('a'), item('b', { state: 'error', reason: '도커에 닿지 못했습니다' })];
     await poll();
-    expect(notices(ctx.io.all).filter((text) => text.includes('요청 b'))).toEqual(['b-studio: Claude · 요청 b · 오류']);
+    expect(notices(ctx.io.all).filter((text) => text.includes('요청 b'))).toEqual(['jangseung: Claude · 요청 b · 오류']);
   });
 
   it('작업이 끝나 검증하는 동안은 "끝남"을 내지 않고, 판정이 나오면 그 하나만 알린다', async () => {
@@ -1876,7 +1876,7 @@ describe('desk 작업대: 알림 묶기와 새 요청 따라가기(#956)', () =>
     await poll();
     ctx.client.items = [item('a'), item('b', { state: 'idle', terminal: { cli: 'up', waiting: 'idle' }, gate: { state: 'passed', checkpoints: 1 } })];
     await poll();
-    expect(notices(ctx.io.all)).toEqual(['b-studio: Claude · 요청 b · 검증 통과']);
+    expect(notices(ctx.io.all)).toEqual(['jangseung: Claude · 요청 b · 검증 통과']);
     // 끝났지만 아직 안 본 세션 표시는 그대로 붙는다
     expect(ctx.app.state.unseenDone).toContain('b');
   });
@@ -1913,7 +1913,7 @@ describe('desk 작업대: 끝날 때 알림은 하나(#959)', () => {
     await poll();
     ctx.client.items = [item('a'), item('b', { state: 'idle', terminal: { cli: 'up', waiting: 'idle' }, gate: { state: 'passed', checkpoints: 1 } })];
     await poll();
-    expect(notices(ctx.io.all)).toEqual(['b-studio: Claude · 요청 b · 검증 통과']);
+    expect(notices(ctx.io.all)).toEqual(['jangseung: Claude · 요청 b · 검증 통과']);
     expect(ctx.app.state.unseenDone).toContain('b');
   });
 
@@ -1925,7 +1925,7 @@ describe('desk 작업대: 끝날 때 알림은 하나(#959)', () => {
     await poll();
     ctx.client.items = [item('a'), item('b', { ...idle, gate: { state: 'passed', checkpoints: 1 } }), item('c', { ...idle, gate: { state: 'failed', checkpoints: 0 } })];
     await poll();
-    expect(notices(ctx.io.all)).toEqual(['b-studio: Claude · 요청 b · 끝남', 'b-studio: Claude · 요청 c · 끝남', 'b-studio: Claude · 요청 c · 검증 실패']);
+    expect(notices(ctx.io.all)).toEqual(['jangseung: Claude · 요청 b · 끝남', 'jangseung: Claude · 요청 c · 끝남', 'jangseung: Claude · 요청 c · 검증 실패']);
   });
 });
 

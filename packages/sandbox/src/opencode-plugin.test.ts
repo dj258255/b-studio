@@ -241,10 +241,10 @@ describe('쓰기 직전(tool.execute.before): 모든 실패는 던져서 막는�
   });
 
   it('관문이 거절하면 그 사유를 담아 던진다', async () => {
-    const server = await gateway({ 'pre-tool': { body: { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: '[b-studio] 범위 밖입니다' } } } });
+    const server = await gateway({ 'pre-tool': { body: { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: '[jangseung] 범위 밖입니다' } } } });
     const plugin = await load(await gatewayDir(server));
     await plugin.configure();
-    await expect(plugin.hooks['tool.execute.before']!(...before('write', { filePath: '/etc/x', content: '' }))).rejects.toThrow('[b-studio] 범위 밖입니다');
+    await expect(plugin.hooks['tool.execute.before']!(...before('write', { filePath: '/etc/x', content: '' }))).rejects.toThrow('[jangseung] 범위 밖입니다');
   });
 
   it.each([
@@ -264,7 +264,7 @@ describe('쓰기 직전(tool.execute.before): 모든 실패는 던져서 막는�
     const server = await gateway(reply === undefined ? {} : { 'pre-tool': reply });
     const plugin = await load(await gatewayDir(server));
     await plugin.configure();
-    await expect(plugin.hooks['tool.execute.before']!(...before('edit', { filePath: 'a' }))).rejects.toThrow(/관문|응답|HTTP|막았습니다|\[b-studio\]/);
+    await expect(plugin.hooks['tool.execute.before']!(...before('edit', { filePath: 'a' }))).rejects.toThrow(/관문|응답|HTTP|막았습니다|\[jangseung\]/);
   });
 
   it('관문 주소 파일이 없거나 이상하면 던진다', async () => {
@@ -375,10 +375,10 @@ describe('요청 받기(chat.message)', () => {
   });
 
   it('서버가 요청을 막으면 그 사유로 던진다(요청은 저장되지 않는다)', async () => {
-    const server = await gateway({ prompt: { body: { decision: 'block', reason: '[b-studio] 토큰 한도를 넘었습니다' } } });
+    const server = await gateway({ prompt: { body: { decision: 'block', reason: '[jangseung] 토큰 한도를 넘었습니다' } } });
     const plugin = await load(await gatewayDir(server));
     await plugin.configure();
-    await expect(plugin.hooks['chat.message']!(...message('안녕'))).rejects.toThrow('[b-studio] 토큰 한도를 넘었습니다');
+    await expect(plugin.hooks['chat.message']!(...message('안녕'))).rejects.toThrow('[jangseung] 토큰 한도를 넘었습니다');
   });
 
   it.each([
@@ -475,14 +475,14 @@ describe('턴 끝(session.idle): OpenCode에는 턴 끝을 막는 훅이 없어 
   });
 
   it('게이트가 돌려보내면 그 사유를 같은 세션의 다음 요청으로 보낸다. 그 요청은 사용자의 새 요청이 아니라서 /prompt를 거치지 않는다', async () => {
-    const { server, plugin } = await ready({ stop: { body: { decision: 'block', reason: '[b-studio] 테스트가 실패했습니다: OrderTest' } }, prompt: { body: {} } });
+    const { server, plugin } = await ready({ stop: { body: { decision: 'block', reason: '[jangseung] 테스트가 실패했습니다: OrderTest' } }, prompt: { body: {} } });
     await idle(plugin);
-    expect(plugin.prompted).toEqual([{ id: 'ses_1', text: '[b-studio] 테스트가 실패했습니다: OrderTest' }]);
+    expect(plugin.prompted).toEqual([{ id: 'ses_1', text: '[jangseung] 테스트가 실패했습니다: OrderTest' }]);
     // 보낸 글이 요청 받기 훅으로 돌아온다: 서버에는 새 요청으로 알리지 않는다
-    await plugin.hooks['chat.message']!({ sessionID: 'ses_1' }, { message: {}, parts: [{ type: 'text', text: '[b-studio] 테스트가 실패했습니다: OrderTest' }] });
+    await plugin.hooks['chat.message']!({ sessionID: 'ses_1' }, { message: {}, parts: [{ type: 'text', text: '[jangseung] 테스트가 실패했습니다: OrderTest' }] });
     expect(server.seen.filter((request) => request.event === 'prompt')).toEqual([]);
     // 같은 글을 사용자가 다시 치면 새 요청이다(한 번만 건너뛴다)
-    await plugin.hooks['chat.message']!({ sessionID: 'ses_1' }, { message: {}, parts: [{ type: 'text', text: '[b-studio] 테스트가 실패했습니다: OrderTest' }] });
+    await plugin.hooks['chat.message']!({ sessionID: 'ses_1' }, { message: {}, parts: [{ type: 'text', text: '[jangseung] 테스트가 실패했습니다: OrderTest' }] });
     expect(server.seen.filter((request) => request.event === 'prompt')).toHaveLength(1);
   });
 
@@ -588,7 +588,7 @@ describe('빈틈을 막는 마무리', () => {
   });
 
   it('우리가 보낸 돌려보내기 글은 10분이 지나면 잊는다: 사용자가 같은 글을 치면 새 요청이다', async () => {
-    const server = await gateway({ stop: { body: { decision: 'block', reason: '[b-studio] 실패' } }, prompt: { body: {} }, 'session-start': { body: {} } });
+    const server = await gateway({ stop: { body: { decision: 'block', reason: '[jangseung] 실패' } }, prompt: { body: {} }, 'session-start': { body: {} } });
     const plugin = await load(await gatewayDir(server));
     await plugin.configure();
     await plugin.fire('session.created', { info: { id: 'ses_1' } });
@@ -597,7 +597,7 @@ describe('빈틈을 막는 마무리', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(Date.now() + 11 * 60 * 1000);
-      await plugin.hooks['chat.message']!({ sessionID: 'ses_1' }, { message: {}, parts: [{ type: 'text', text: '[b-studio] 실패' }] });
+      await plugin.hooks['chat.message']!({ sessionID: 'ses_1' }, { message: {}, parts: [{ type: 'text', text: '[jangseung] 실패' }] });
     } finally {
       vi.useRealTimers();
     }

@@ -887,7 +887,7 @@ fn 거두기_판단은_내_폴더와_계정_실패와_없는_파일을_노드처
     assert_eq!(fx.text(), written);
     // 계정을 찾지 못하면 기록을 지우지 못했다고 로그만 남긴다
     let failed = forget_folder_trust(&env, &Account::Failed("계정 없음".into()), false, &undo, &Options::default());
-    assert_eq!(failed.logs, vec!["[b-studio] 폴더 신뢰 기록을 지우지 못했습니다: 계정 없음".to_owned()]);
+    assert_eq!(failed.logs, vec!["[jangseung] 폴더 신뢰 기록을 지우지 못했습니다: 계정 없음".to_owned()]);
     assert_eq!(fx.text(), written);
     // 거둘 것이 없으면 설정 파일을 열지 않는다
     std::fs::write(fx.config(), "깨진 글").unwrap();
@@ -897,7 +897,7 @@ fn 거두기_판단은_내_폴더와_계정_실패와_없는_파일을_노드처
     // 깨진 파일은 로그를 남기고 쓰지 않는다
     let broken = forget_folder_trust(&env, &Account::ConfigDir(home.clone()), false, &undo, &Options::default());
     assert_eq!(broken.logs.len(), 1);
-    assert!(broken.logs[0].starts_with("[b-studio] 폴더 신뢰 기록을 지우지 못했습니다: "), "{:?}", broken.logs);
+    assert!(broken.logs[0].starts_with("[jangseung] 폴더 신뢰 기록을 지우지 못했습니다: "), "{:?}", broken.logs);
     // 파일이 없으면 지울 것이 없다: 로그가 없다
     std::fs::remove_file(fx.config()).unwrap();
     let missing = forget_folder_trust(&env, &Account::ConfigDir(home.clone()), false, &undo, &Options::default());

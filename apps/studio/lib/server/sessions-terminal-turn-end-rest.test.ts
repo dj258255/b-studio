@@ -292,7 +292,7 @@ function holdCommit(session: Opened, after?: () => void | Promise<void>): { ente
   return { entered, release };
 }
 
-const NOTICE_PLATFORM = 'b-studio 쪽(샌드박스·도커) 문제로 검증하지 못했습니다';
+const NOTICE_PLATFORM = 'jangseung 쪽(샌드박스·도커) 문제로 검증하지 못했습니다';
 const noticeTexts = (session: Opened): string[] => session.ofType('notice').map((event) => event.text);
 
 describe('N7(a): 플랫폼 실패는 이번 실행의 켜기 실패일 때만 인정한다', () => {

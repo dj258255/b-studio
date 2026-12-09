@@ -463,7 +463,7 @@ function sessionKinds(projectId: string, viewer: string): Map<string, ProjectSes
 export function projectTokenMarkdown(report: ProjectTokenReport, options: { requestLimit?: number } = {}): string {
   const limit = options.requestLimit ?? MAX_REQUEST_ROWS;
   const lines: string[] = [];
-  lines.push(`# b-studio 토큰 사용 보고서 — ${report.projectName}`, '');
+  lines.push(`# jangseung 토큰 사용 보고서 — ${report.projectName}`, '');
   lines.push(`- 프로젝트: \`${report.projectId}\``);
   lines.push(`- 기간: ${rangeText(report.range)}`);
   lines.push(`- 만든 시각: ${formatUtcStamp(report.generatedAt)}`);

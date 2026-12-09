@@ -344,7 +344,7 @@ async fn 샌드박스_id가_b_studio_꼴이_아니면_docker를_하나도_부르
         if status == "ready" {
             assert_eq!(early["error"], CLEANING_UP);
             let error = done["error"].as_str().unwrap();
-            assert!(error.contains("b-studio가 만든 샌드박스 id가 아닙니다"), "{id}: {error}");
+            assert!(error.contains("jangseung이 만든 샌드박스 id가 아닙니다"), "{id}: {error}");
         } else {
             assert!(done.get("error").is_none());
         }

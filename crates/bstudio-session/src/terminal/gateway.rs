@@ -545,7 +545,7 @@ pub fn host_cli_wrapper(dir: &str, claude_path: &str, config_dir: Option<&str>) 
         .into_owned();
     let mut lines = vec![
         "#!/bin/sh".to_owned(),
-        "# b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.".to_owned(),
+        "# jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.".to_owned(),
     ];
     // 세션의 계정(#885). 사용자의 시작 파일이 같은 변수를 정해도 이 세션의 CLI는 고른 계정으로 뜬다
     lines.extend(account_export(CliKind::Claude, config_dir));
@@ -561,7 +561,7 @@ pub fn host_cli_wrapper(dir: &str, claude_path: &str, config_dir: Option<&str>) 
 
 fn shell_started_notice(kind: CliKind) -> String {
     format!(
-        "[b-studio] {}에서 나왔습니다. 다시 띄우려면 {} 를 입력하세요.",
+        "[jangseung] {}에서 나왔습니다. 다시 띄우려면 {} 를 입력하세요.",
         kind.as_str(),
         kind.as_str()
     )
@@ -569,7 +569,7 @@ fn shell_started_notice(kind: CliKind) -> String {
 
 fn resume_failed_notice(kind: CliKind) -> String {
     format!(
-        "[b-studio] 지난 대화를 이어 붙이지 못했습니다. '{}'를 치면 새 대화로 시작합니다.",
+        "[jangseung] 지난 대화를 이어 붙이지 못했습니다. '{}'를 치면 새 대화로 시작합니다.",
         kind.as_str()
     )
 }
@@ -632,7 +632,7 @@ fn first_launch(command: &str, kind: CliKind, indent: &str) -> Vec<String> {
 
 fn zsh_start_file(name: &str, before: &[String], after: &[String]) -> String {
     let mut lines = vec![
-        "# b-studio가 만든 파일입니다. 사용자의 시작 파일을 그대로 읽은 뒤 b-studio의 몇 줄을 더합니다.".to_owned(),
+        "# jangseung이 만든 파일입니다. 사용자의 시작 파일을 그대로 읽은 뒤 jangseung의 몇 줄을 더합니다.".to_owned(),
         "BSTUDIO_ZDOTDIR=\"$ZDOTDIR\"".to_owned(),
         "ZDOTDIR=\"${BSTUDIO_USER_ZDOTDIR:-$HOME}\"".to_owned(),
     ];
@@ -704,7 +704,7 @@ pub fn host_zsh_files(dir: &str, kind: CliKind) -> Vec<(String, String)> {
 pub fn host_bash_rc(dir: &str, kind: CliKind) -> String {
     let wrapper = shell_quote(&wrapper_path(dir, kind));
     let mut lines = vec![
-        "# b-studio가 만든 파일입니다. 로그인 셸의 순서를 흉내 낸 뒤 b-studio의 몇 줄을 더합니다."
+        "# jangseung이 만든 파일입니다. 로그인 셸의 순서를 흉내 낸 뒤 jangseung의 몇 줄을 더합니다."
             .to_owned(),
     ];
     // 첫 요청은 시작 파일보다 먼저 환경에서 지운다(#836)
@@ -750,7 +750,7 @@ pub fn host_terminal_command(kind: CliKind) -> String {
 /** 셸 함수를 정의할 자리가 없는 셸(fish 등)의 대체 명령. 감싸개 절대 경로로 띄우고, 다시 띄울 때도 그 경로를 쓰라고 알린다 */
 pub fn host_fallback_command(dir: &str, kind: CliKind) -> String {
     let safe = format!(
-        "[b-studio] 이 셸에서는 {}를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '{}'로 띄우세요.",
+        "[jangseung] 이 셸에서는 {}를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '{}'로 띄우세요.",
         kind.as_str(),
         wrapper_path(dir, kind)
     );

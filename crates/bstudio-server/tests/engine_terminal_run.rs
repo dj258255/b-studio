@@ -298,7 +298,7 @@ async fn 사람의_요청이_여는_실행은_node와_같은_순서로_효과를
         "단계 순서가 Node와 다르다"
     );
     assert_eq!(host.event_types(), vec!["agent", "run_started"]);
-    assert_eq!(host.events()[0]["event"], json!({"type": "warning", "message": "[b-studio] 검증을 우회할 수 있는 일이 계속되고 있습니다: 관문 파일이 바뀌었습니다"}));
+    assert_eq!(host.events()[0]["event"], json!({"type": "warning", "message": "[jangseung] 검증을 우회할 수 있는 일이 계속되고 있습니다: 관문 파일이 바뀌었습니다"}));
     // 읽기만 실행이라 켜 둔 허용은 가져가지 않았다
     assert!(host.allow_next.load(Ordering::SeqCst));
     let state = run.terminal().clone();
@@ -313,7 +313,7 @@ async fn 사람의_요청이_여는_실행은_node와_같은_순서로_효과를
     assert!(host.running.load(Ordering::SeqCst));
     assert_eq!(host.runs.started(), 1);
     assert!(Arc::ptr_eq(&open_terminal_run(host.as_ref()).unwrap(), &run));
-    assert_eq!(terminal_busy(host.as_ref()).unwrap(), "[b-studio] 앞선 요청을 처리하는 중입니다(대화 창에서 보낸 요청이거나 검증 결과를 저장하는 중). 끝난 뒤 다시 보내세요.");
+    assert_eq!(terminal_busy(host.as_ref()).unwrap(), "[jangseung] 앞선 요청을 처리하는 중입니다(대화 창에서 보낸 요청이거나 검증 결과를 저장하는 중). 끝난 뒤 다시 보내세요.");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -393,7 +393,7 @@ async fn 이미_바쁘면_준비도_이벤트도_없이_바쁨_글만_돌려준�
     opened(begin(&host, &effects, "첫 요청", prompt_options()).await);
     let before = host.log().len();
     let text = busy(begin(&host, &effects, "둘째 요청", prompt_options()).await);
-    assert!(text.starts_with("[b-studio] 앞선 요청을 처리하는 중입니다"), "{text}");
+    assert!(text.starts_with("[jangseung] 앞선 요청을 처리하는 중입니다"), "{text}");
     assert_eq!(host.log().len(), before, "바쁜 요청은 효과를 하나도 부르지 않는다");
     assert_eq!(host.runs.started(), 1);
     // 올리는 중이면 그 글이 먼저다(옛 `terminalBusy`와 같은 순서)
@@ -451,7 +451,7 @@ async fn 준비가_실패하면_점유를_풀고_node와_같은_글로_거절한
     let effects = FakeEffects::new(&host);
     *guard(&effects.realign_error) = Some("Git 맞추기 실패".to_owned());
     let text = busy(begin(&host, &effects, "고쳐 주세요", prompt_options()).await);
-    assert_eq!(text, "[b-studio] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: Git 맞추기 실패");
+    assert_eq!(text, "[jangseung] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: Git 맞추기 실패");
     assert_eq!(host.log(), vec!["relaying", "realign", "mirror:false"], "준비 뒤 단계(지문·감시·붙이기·이벤트)는 부르지 않는다");
     assert_clean(&host);
     assert_eq!(host.runs.started(), 0);

@@ -402,7 +402,7 @@ describe('도구 끝·거절·권한 문구·서브에이전트·Task 도구(#94
   it('관문이 거절한 도구는 도는 중이 아니고 거절 까닭을 싣는다(끝 훅이 오지 않아도)', () => {
     const state = newTerminalActivity();
     noteToolUse(state, { tool_name: 'Bash', tool_use_id: 'u1', tool_input: { command: 'pnpm test' } }, AT);
-    noteToolDenied(state, { tool_name: 'Bash', tool_use_id: 'u1' }, '[b-studio] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: 준비 판정 404\n원인을 고친 뒤 다시 시도하세요.', AT + 1);
+    noteToolDenied(state, { tool_name: 'Bash', tool_use_id: 'u1' }, '[jangseung] 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: 준비 판정 404\n원인을 고친 뒤 다시 시도하세요.', AT + 1);
     expect(activityView(state)?.now).toMatchObject({ tool: 'Bash', target: 'pnpm test', running: false, error: '거절됨: 샌드박스를 준비하지 못해 파일을 바꿀 수 있는 도구를 막았습니다: 준비 판정 404' });
     // 끝 훅을 한 번도 받지 않은 CLI여도 거절은 싣는다
     const codex = newTerminalActivity();
@@ -563,7 +563,7 @@ describe('에이전트별 활동 기록(activityLog)', () => {
   it('쓰기 직전 훅이 거절하면 그 항목에 거절 까닭을 남긴다', () => {
     const state = newTerminalActivity();
     start(state, 'Edit', { file_path: 'a.ts', old_string: 'a', new_string: 'b' }, { tool_use_id: 'e1' });
-    noteToolDenied(state, { tool_name: 'Edit', tool_use_id: 'e1' }, '[b-studio] 쓰기 범위 밖입니다', AT + 1);
+    noteToolDenied(state, { tool_name: 'Edit', tool_use_id: 'e1' }, '[jangseung] 쓰기 범위 밖입니다', AT + 1);
     expect(mainLog(state)!.entries[0]).toMatchObject({ state: 'denied', error: '거절됨: 쓰기 범위 밖입니다' });
   });
 

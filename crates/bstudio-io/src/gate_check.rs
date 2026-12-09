@@ -298,7 +298,7 @@ impl Gate {
         });
         Ok(obj(vec![
             ("kind", Some(s("retry"))),
-            ("feedback", Some(s(format!("[b-studio 검증 게이트] 변경 사항이 검증을 통과하지 못했습니다. 아래 결과를 보고 고친 뒤 턴을 끝내세요.\n\n{body}{declared}")))),
+            ("feedback", Some(s(format!("[jangseung 검증 게이트] 변경 사항이 검증을 통과하지 못했습니다. 아래 결과를 보고 고친 뒤 턴을 끝내세요.\n\n{body}{declared}")))),
         ]))
     }
 }
@@ -418,7 +418,7 @@ async fn check(g: &Gate) -> Res<JsValue> {
     if !report_ok {
         if let Some(failure) = platform_failure(&report) {
             g.set_state(vec![("platformFailure", s(failure.clone()))]).await?;
-            return Ok(outcome_exhausted(format!("b-studio 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아닙니다 — {failure}")));
+            return Ok(outcome_exhausted(format!("jangseung 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아닙니다 — {failure}")));
         }
     }
     g.set_state(vec![("platformFailure", JsValue::Null)]).await?;
@@ -450,7 +450,7 @@ async fn check(g: &Gate) -> Res<JsValue> {
                 g.workflow_checks(&declared_checks).await?;
                 g.set_state(vec![("platformFailure", s(failure.clone()))]).await?;
                 g.gate_done(report_ok, false).await?;
-                return Ok(outcome_exhausted(format!("b-studio 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아닙니다 — {failure}")));
+                return Ok(outcome_exhausted(format!("jangseung 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아닙니다 — {failure}")));
             }
             g.stage("review").await?;
             declared_checks.extend(g.checks_from("reviewChecks", vec![]).await?);
@@ -733,7 +733,7 @@ mod tests {
         let result = run_sync(&input(&[]), hook);
         assert_eq!(kind(&result), "retry");
         let feedback = result.prop("value").and_then(|v| v.prop("feedback")).and_then(JsValue::as_str).unwrap().to_owned();
-        assert!(feedback.starts_with("[b-studio 검증 게이트] 변경 사항이 검증을 통과하지 못했습니다. 아래 결과를 보고 고친 뒤 턴을 끝내세요.\n\n워크플로 검사 실패:\n- [review] manual-verification (시도 1회)\n첫 줄\n둘째 줄"), "{feedback}");
+        assert!(feedback.starts_with("[jangseung 검증 게이트] 변경 사항이 검증을 통과하지 못했습니다. 아래 결과를 보고 고친 뒤 턴을 끝내세요.\n\n워크플로 검사 실패:\n- [review] manual-verification (시도 1회)\n첫 줄\n둘째 줄"), "{feedback}");
         let log = log.lock().unwrap();
         assert_eq!(event_types(&log), ["workflow_check"]);
         // 시도 횟수는 상태로 알린다
@@ -843,7 +843,7 @@ mod tests {
     fn 플랫폼_실패면_취소를_확인하고_기다린_뒤_한_번만_다시_하고_그래도_실패면_시도로_세지_않고_멈춘다() {
         let log = fresh();
         let result = run_sync(&input(&[("retryDelayMs", "1500")]), scripted(log.clone(), Box::new(|op, _| platform_failing_sync(op))));
-        assert_eq!(result.prop("value").and_then(|v| v.prop("summary")).and_then(JsValue::as_str), Some("b-studio 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아닙니다 — 반영 안 됨"));
+        assert_eq!(result.prop("value").and_then(|v| v.prop("summary")).and_then(JsValue::as_str), Some("jangseung 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아닙니다 — 반영 안 됨"));
         let log = log.lock().unwrap();
         assert_eq!(log.ops.iter().filter(|op| op.as_str() == "verifyBegin").count(), 2);
         assert_eq!(log.ops.iter().filter(|op| op.as_str() == "sync").count(), 2);
@@ -881,7 +881,7 @@ mod tests {
         let result = run_sync(&input(&[]), hook);
         assert_eq!(
             result.prop("value").and_then(|v| v.prop("summary")).and_then(JsValue::as_str),
-            Some("b-studio 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아닙니다 — 부하 확인 'orders-p95': 이 샌드박스 제공자는 부하 확인(workflow.loadChecks)을 지원하지 않습니다. 로컬 Docker 제공자에서만 잴 수 있습니다")
+            Some("jangseung 쪽(샌드박스·도커) 문제로 검증을 끝내지 못했습니다. 바꾼 코드의 문제가 아닙니다 — 부하 확인 'orders-p95': 이 샌드박스 제공자는 부하 확인(workflow.loadChecks)을 지원하지 않습니다. 로컬 Docker 제공자에서만 잴 수 있습니다")
         );
         let log = log.lock().unwrap();
         assert!(!log.ops.contains(&"reviewChecks".to_owned()));

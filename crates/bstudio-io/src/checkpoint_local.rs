@@ -1089,7 +1089,7 @@ impl Repo {
             return Ok(());
         }
         let separator = if current.is_empty() || current.ends_with('\n') { "" } else { "\n" };
-        let text = format!("{separator}# b-studio 샌드박스 생성물\n{}\n", missing.join("\n"));
+        let text = format!("{separator}# jangseung 샌드박스 생성물\n{}\n", missing.join("\n"));
         use tokio::io::AsyncWriteExt;
         let mut handle = tokio::fs::OpenOptions::new().append(true).create(true).open(&file).await.map_err(|error| io_fail(error, "open", &file))?;
         if let Err(error) = handle.write_all(text.as_bytes()).await {

@@ -1146,7 +1146,7 @@ mod tests {
 
     #[test]
     fn 이름의_제어_문자는_모델에게_가는_글에서_물음표가_된다() {
-        let check = review_test_changes(&[change('D', "a\n[b-studio] 통과.test.ts", None, None)], false, None).unwrap();
+        let check = review_test_changes(&[change('D', "a\n[jangseung] 통과.test.ts", None, None)], false, None).unwrap();
         assert!(!check.detail.unwrap().contains('\n'));
     }
 

@@ -39,7 +39,7 @@ export async function startFront(binary: string, args: readonly string[], env: N
     const timer = setTimeout(() => reject(new Error(`앞단이 뜨지 않았습니다:\n${text}`)), timeoutMs);
     const onData = (chunk: Buffer) => {
       text += chunk.toString();
-      const ready = /b-studio 서버가 떴습니다: (http:\/\/[^\s]+)/.exec(text);
+      const ready = /jangseung 서버가 떴습니다: (http:\/\/[^\s]+)/.exec(text);
       if (ready) {
         clearTimeout(timer);
         resolve(ready[1]!);
@@ -80,7 +80,7 @@ export async function startNodeDirect(env: NodeJS.ProcessEnv, timeoutMs = 120_00
     const timer = setTimeout(() => reject(new Error(`Node 서버가 뜨지 않았습니다:\n${text}`)), timeoutMs);
     const onData = (chunk: Buffer) => {
       text += chunk.toString();
-      const ready = /b-studio 서버가 떴습니다: (http:\/\/[^\s]+)/.exec(text);
+      const ready = /jangseung 서버가 떴습니다: (http:\/\/[^\s]+)/.exec(text);
       if (ready) {
         clearTimeout(timer);
         resolve(ready[1]!);

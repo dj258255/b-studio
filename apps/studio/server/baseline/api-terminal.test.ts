@@ -257,7 +257,7 @@ describe('API 모드 세션 터미널(이 컴퓨터 방식)의 자체 CLI', () =
       const second = `\u001b[200~[읽기만] notes/late.txt를 설명해 주세요\u001b[201~\r`;
       await driver.call('두 번째 요청', 'POST', `/api/sessions/${id}/terminal`, { action: 'input', data: second });
       await waitUntil('훅의 거절', async () => provider.toolResults.length, (count) => count >= 2, 60_000);
-      expect(provider.toolResults[1], provider.toolResults[1]).toContain('[b-studio]');
+      expect(provider.toolResults[1], provider.toolResults[1]).toContain('[jangseung]');
       expect(await stat(path.join(workDir, 'notes/late.txt')).then(() => true, () => false)).toBe(false);
       await driver.call('멈추기', 'DELETE', `/api/sessions/${id}`);
     } finally {
@@ -269,7 +269,7 @@ describe('API 모드 세션 터미널(이 컴퓨터 방식)의 자체 CLI', () =
     }
   }, 240_000);
 
-  it('모델이 관문의 b-studio 도구(MCP)를 mcp__b-studio__ 이름으로 부르면 서버가 실행하고 결과가 모델에 돌아온다', async () => {
+  it('모델이 관문의 jangseung 도구(MCP)를 mcp__b-studio__ 이름으로 부르면 서버가 실행하고 결과가 모델에 돌아온다', async () => {
     const marker = 'api-terminal-mcp-marker-4417';
     const provider = await fakeProvider('', '', { name: 'mcp__b-studio__service_logs', args: { service: 'app', lines: 10 } });
     const world = await apiWorld(provider, { [KEY_ENV]: KEY }, { logs: [marker] });

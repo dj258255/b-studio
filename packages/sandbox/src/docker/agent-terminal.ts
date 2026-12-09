@@ -72,7 +72,7 @@ export const AGENT_FIRST_PROMPT_VAR = 'BSTUDIO_FIRST_PROMPT_VALUE';
 const FIRST_PROMPT_VAR = AGENT_FIRST_PROMPT_VAR;
 
 /**
- * 관문 설정(이슈 #673 2단계): 컨테이너 안의 CLI가 요청의 시작·쓰기 직전·턴의 끝에 호스트의 b-studio를 부르게 한다.
+ * 관문 설정(이슈 #673 2단계): 컨테이너 안의 CLI가 요청의 시작·쓰기 직전·턴의 끝에 호스트의 jangseung을 부르게 한다.
  *
  * CLI의 관리 설정 자리(`/etc/claude-code`)에 읽기 전용으로 붙인다. 이 자리의 설정은 사용자·프로젝트 설정보다 앞서고
  * 컨테이너 안에서는 바꿀 수 없어서, `claude`를 어떻게 띄우든(감싸개 없이 실행 파일을 직접 불러도) 훅이 붙는다.
@@ -87,7 +87,7 @@ const FIRST_PROMPT_VAR = AGENT_FIRST_PROMPT_VAR;
 export const AGENT_GATEWAY_TARGET = '/etc/claude-code';
 /** 컨테이너에서 호스트를 부르는 이름. Docker Desktop과 colima가 호스트의 루프백으로 이어 준다 */
 export const AGENT_GATEWAY_HOST = 'host.docker.internal';
-/** 컨테이너 안의 CLI가 부를 호스트의 두 서버: 훅을 받는 곳과 b-studio 도구(MCP)를 내주는 곳 */
+/** 컨테이너 안의 CLI가 부를 호스트의 두 서버: 훅을 받는 곳과 jangseung 도구(MCP)를 내주는 곳 */
 export interface AgentGatewayAddress {
   hookUrl: string;
   hookToken: string;
@@ -218,7 +218,7 @@ export function isReadOnlyPrompt(prompt: string): boolean {
   return true;
 }
 
-export const AGENT_HOOK_SCRIPT = `// b-studio가 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
+export const AGENT_HOOK_SCRIPT = `// jangseung이 만든 파일입니다. 고쳐도 다음에 터미널을 열 때 다시 쓰입니다.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -252,9 +252,9 @@ function readOnlyPrompt() {
 function unreachable(why) {
   if (event === 'ping') process.exit(1);
   // 읽기만 요청은 등록하지 못하면 보내지 않는다. 그냥 보내면 서버는 이 요청이 읽기만인 줄 모르고, 뒤따르는 쓰기 도구를 보통 요청의 것으로 받아 준다
-  if (event === 'prompt' && readOnlyPrompt()) finish({ decision: 'block', reason: '[b-studio] 읽기만 요청을 등록하지 못해 보내지 않았습니다(' + why + '). 다시 보내 주세요.' });
-  if (event === 'prompt') finish({ systemMessage: '[b-studio] 관문에 닿지 못했습니다(' + why + '). 이 요청의 변경은 검증되지 않고 체크포인트도 생기지 않습니다.' });
-  if (event === 'pre-tool') finish({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: '[b-studio] 관문에 닿지 못해(' + why + ') 파일을 바꿀 수 있는 도구를 막았습니다. 변경 전 기준을 잡을 수 없습니다.' } });
+  if (event === 'prompt' && readOnlyPrompt()) finish({ decision: 'block', reason: '[jangseung] 읽기만 요청을 등록하지 못해 보내지 않았습니다(' + why + '). 다시 보내 주세요.' });
+  if (event === 'prompt') finish({ systemMessage: '[jangseung] 관문에 닿지 못했습니다(' + why + '). 이 요청의 변경은 검증되지 않고 체크포인트도 생기지 않습니다.' });
+  if (event === 'pre-tool') finish({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: '[jangseung] 관문에 닿지 못해(' + why + ') 파일을 바꿀 수 있는 도구를 막았습니다. 변경 전 기준을 잡을 수 없습니다.' } });
   finish();
 }
 
@@ -395,14 +395,14 @@ export function agentTelemetryEnv(address: Pick<AgentGatewayAddress, 'hookUrl' |
   };
 }
 
-/** CLI의 관리 설정. 훅과 b-studio 도구의 사용 허락, 그 밖에 텔레메트리 설정을 적는다 */
+/** CLI의 관리 설정. 훅과 jangseung 도구의 사용 허락, 그 밖에 텔레메트리 설정을 적는다 */
 export function agentManagedSettings(address: Pick<AgentGatewayAddress, 'hookUrl' | 'hookToken'>): Record<string, unknown> {
   // 빈 환경(`env -i`)에서 띄운다(#1475): 컨테이너 안의 CLI 환경(에이전트가 셸 시작 파일로 정한 `NODE_OPTIONS` 등)이 훅 안에서 코드를 돌리지 못한다. 훅 스크립트는 환경에서 읽는 것이 없다
   return gatewaySettings((event) => `${HOOK_ENV} -i ${HOOK_NODE} ${AGENT_GATEWAY_TARGET}/${HOOK_SCRIPT_NAME} ${event}`, address);
 }
 
 /**
- * 훅과 b-studio 도구의 사용 허락을 적은 CLI 설정. 훅 명령을 어떻게 부를지만 자리마다 다르다
+ * 훅과 jangseung 도구의 사용 허락을 적은 CLI 설정. 훅 명령을 어떻게 부를지만 자리마다 다르다
  * (컨테이너: 관리 설정 자리의 스크립트, 이 컴퓨터: 세션의 관문 폴더에 둔 스크립트 — host-terminal.ts)
  * 주소와 토큰은 텔레메트리를 관문으로 보내는 env에만 들어간다(이 파일은 600으로 쓴다)
  */
@@ -411,7 +411,7 @@ export function gatewaySettings(hookCommand: (event: AgentHookEvent) => string, 
   // 지켜보기만 하는 훅(#920). CLI는 기다리지 않고 다음 일을 한다(async). 답도 읽지 않는다
   const observe = (event: AgentHookEvent) => ({ ...hook(event), async: true });
   return {
-    // b-studio 도구는 서비스 컨테이너 안에서 돌고 b-studio의 실행 정책을 거친다. 호출마다 묻지 않게 한다
+    // jangseung 도구는 서비스 컨테이너 안에서 돌고 jangseung의 실행 정책을 거친다. 호출마다 묻지 않게 한다
     permissions: { allow: [`mcp__${MCP_SERVER}`] },
     // 훅을 통째로 끄지 못하게 여기서 값을 정해 둔다. 컨테이너에서는 사용자 설정(에이전트가 쓸 수 있는 홈 폴더)이,
     // 이 컴퓨터에서는 작업 복사본의 프로젝트 설정(.claude/settings.json)이 에이전트가 쓸 수 있는 자리다.
@@ -541,13 +541,13 @@ export const AGENT_TERMINAL_COMMAND = [
   `  unset ${AGENT_FIRST_PROMPT_ENV}`,
   'fi',
   'if ! command -v claude >/dev/null 2>&1; then',
-  '  printf "%s\\n" "[b-studio] 이 컨테이너에 claude CLI를 설치합니다(처음 한 번)."',
-  `  npm install --global --no-fund --no-audit ${AGENT_CLI_PACKAGE} || printf "%s\\n" "[b-studio] 설치하지 못했습니다. 네트워크를 확인하고 npm install -g ${AGENT_CLI_PACKAGE} 를 다시 실행하세요."`,
+  '  printf "%s\\n" "[jangseung] 이 컨테이너에 claude CLI를 설치합니다(처음 한 번)."',
+  `  npm install --global --no-fund --no-audit ${AGENT_CLI_PACKAGE} || printf "%s\\n" "[jangseung] 설치하지 못했습니다. 네트워크를 확인하고 npm install -g ${AGENT_CLI_PACKAGE} 를 다시 실행하세요."`,
   'fi',
   // 첫 실행에서만 첫 요청을 인자로 넘기고, 쓰고 나면 지운다(셸에서 다시 claude를 부를 때 되풀이하지 않는다)
   `if command -v claude >/dev/null 2>&1; then if [ -n "\${${FIRST_PROMPT_VAR}+x}" ]; then claude "\$${FIRST_PROMPT_VAR}"; else claude; fi; fi`,
   `unset ${FIRST_PROMPT_VAR}`,
-  'printf "%s\\n" "[b-studio] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요."',
+  'printf "%s\\n" "[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요."',
   // 로그인 셸(-l)로 띄우지 않는다. 로그인 셸은 /etc/profile을 읽어 PATH를 기본값으로 되돌리고, 그러면 홈 볼륨에 설치한
   // claude를 찾지 못한다(안내대로 claude를 치면 "command not found"였다)
   'exec bash',
@@ -684,7 +684,7 @@ export interface AgentContainerOptions {
   /** codex 세션이면 true: 관문 폴더 아래 `codex-etc`를 `/etc/codex`에 읽기 전용으로 붙이고, 붙었는지를 띄운 뒤에 확인한다. gatewayDir가 있어야 한다 */
   codexEtc?: boolean;
   /**
-   * 세션 프로젝트가 선언한 평가 자산(studio.yaml workflow.evaluationAssets). 작업 복사본이 아니라 b-studio가 가진 복사본(#745)을
+   * 세션 프로젝트가 선언한 평가 자산(studio.yaml workflow.evaluationAssets). 작업 복사본이 아니라 jangseung이 가진 복사본(#745)을
    * 작업 복사본 위에 읽기 전용으로 덮는다. 선언이 바뀌면 다음에 컨테이너를 만들 때부터 반영된다 — 떠 있는 컨테이너의 마운트가
    * 선언과 다르면 지우고 새로 띄운다. 게이트의 지문 견줌은 그대로 남는다(이 컴퓨터 방식의 호스트 셸은 컨테이너 밖이라
    * 이 마운트로 막지 못한다 — 지문 견줌이 맡는다)

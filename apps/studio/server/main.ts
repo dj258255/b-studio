@@ -52,9 +52,9 @@ async function main(): Promise<void> {
   });
   if (socketPath === undefined) {
     const address = server.address() as AddressInfo;
-    console.log(`b-studio 서버가 떴습니다: http://${hostname}:${address.port}`);
+    console.log(`jangseung 서버가 떴습니다: http://${hostname}:${address.port}`);
   } else {
-    console.log(`b-studio 서버가 소켓에서 듣습니다: ${socketPath}`);
+    console.log(`jangseung 서버가 소켓에서 듣습니다: ${socketPath}`);
   }
 
   // 휴대폰 통로(lib/server/phone): 부를 라우트 표를 넘기고, 짝짓기 스위치가 켜져 있으면 사설 주소에 귀를 연다. 본 서버의 주소는 그대로다

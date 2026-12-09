@@ -64,23 +64,23 @@ pub fn terminal_gateway_note(project: &JsValue, host: bool) -> Result<String, St
     let listed = if joined.is_empty() { "없음" } else { joined.as_str() };
     let lines: Vec<String> = if host {
         vec![
-            "# b-studio".to_owned(),
-            format!("이 작업 폴더는 b-studio 세션의 작업 복사본이고, 이 CLI는 이 컴퓨터에서 돈다. 프로젝트의 서비스({listed})는 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다."),
-            format!("빌드·테스트·서버 명령은 mcp__{SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다(검증 게이트가 보는 환경이 그쪽이다). 쓸 수 있는 b-studio 도구: {tools}."),
-            "커밋하지 않는다. git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 b-studio가 검증을 통과시켜 남긴다.".to_owned(),
+            "# jangseung".to_owned(),
+            format!("이 작업 폴더는 jangseung 세션의 작업 복사본이고, 이 CLI는 이 컴퓨터에서 돈다. 프로젝트의 서비스({listed})는 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다."),
+            format!("빌드·테스트·서버 명령은 mcp__{SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다(검증 게이트가 보는 환경이 그쪽이다). 쓸 수 있는 jangseung 도구: {tools}."),
+            "커밋하지 않는다. git commit·git push·git reset·git checkout·git stash로 기록이나 브랜치를 바꾸지 않는다. 체크포인트(커밋)는 턴이 끝난 뒤 jangseung이 검증을 통과시켜 남긴다.".to_owned(),
             "작업 폴더 밖의 파일을 바꾸지 않는다.".to_owned(),
             "검증이 실패하면 결과가 \"Stop hook feedback\"으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다.".to_owned(),
-            "끝내 통과하지 못하면 b-studio가 이번 요청의 변경을 되돌린다(기록에서 되살릴 수 있다).".to_owned(),
+            "끝내 통과하지 못하면 jangseung이 이번 요청의 변경을 되돌린다(기록에서 되살릴 수 있다).".to_owned(),
             "사용자에게 보이는 글은 한국어로 쓴다.".to_owned(),
         ]
     } else {
         vec![
-            "# b-studio".to_owned(),
-            format!("이 작업 폴더는 b-studio 세션의 작업 복사본이다. 프로젝트의 서비스({listed})는 이 컨테이너가 아니라 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다."),
-            format!("이 컨테이너에는 프로젝트의 런타임과 의존성이 없다. 빌드·테스트·서버 명령은 여기의 셸이 아니라 mcp__{SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다. 쓸 수 있는 b-studio 도구: {tools}."),
-            ".git은 읽기 전용이다. 커밋하지 않는다. 턴을 끝내면 b-studio가 검증 게이트(서비스 재시작, API 계약, 선언한 확인)를 돌리고, 통과하면 체크포인트(커밋)를 남긴다.".to_owned(),
+            "# jangseung".to_owned(),
+            format!("이 작업 폴더는 jangseung 세션의 작업 복사본이다. 프로젝트의 서비스({listed})는 이 컨테이너가 아니라 각자의 컨테이너에서 돌고, 같은 폴더가 그 안에 연결되어 있다."),
+            format!("이 컨테이너에는 프로젝트의 런타임과 의존성이 없다. 빌드·테스트·서버 명령은 여기의 셸이 아니라 mcp__{SERVER}__run_in_service로 서비스 컨테이너 안에서 돌린다. 쓸 수 있는 jangseung 도구: {tools}."),
+            ".git은 읽기 전용이다. 커밋하지 않는다. 턴을 끝내면 jangseung이 검증 게이트(서비스 재시작, API 계약, 선언한 확인)를 돌리고, 통과하면 체크포인트(커밋)를 남긴다.".to_owned(),
             "검증이 실패하면 결과가 \"Stop hook feedback\"으로 돌아온다. 그것은 사용자의 새 요청이 아니라 검증 결과다. 고친 뒤 다시 턴을 끝낸다.".to_owned(),
-            "끝내 통과하지 못하면 b-studio가 이번 요청의 변경을 되돌린다(보관본은 남는다). 되돌렸다는 알림을 받으면 파일을 다시 읽는다.".to_owned(),
+            "끝내 통과하지 못하면 jangseung이 이번 요청의 변경을 되돌린다(보관본은 남는다). 되돌렸다는 알림을 받으면 파일을 다시 읽는다.".to_owned(),
             "사용자에게 보이는 글은 한국어로 쓴다.".to_owned(),
         ]
     };
@@ -308,7 +308,7 @@ impl GatewayHandlers for TerminalHooks {
                 Err(message) => return Ok(ToolOutcome { ok: false, content: message }),
             };
             if live.mode != TerminalMode::Host {
-                return Ok(ToolOutcome { ok: false, content: format!("[b-studio] {name}: 컨테이너 방식 터미널의 도구는 이 엔진이 옮기지 않았습니다") });
+                return Ok(ToolOutcome { ok: false, content: format!("[jangseung] {name}: 컨테이너 방식 터미널의 도구는 이 엔진이 옮기지 않았습니다") });
             }
             let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
             let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));

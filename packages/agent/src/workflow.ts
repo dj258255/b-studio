@@ -286,7 +286,7 @@ export function piPolicyEnvironment(project: LoadedProject): Record<string, stri
 export function workflowContext(project: LoadedProject): string {
   const workflow = project.spec.workflow;
   const stages = workflowStages(project);
-  const tools = workflow?.allowedTools?.join(', ') ?? 'b-studio 기본 도구';
+  const tools = workflow?.allowedTools?.join(', ') ?? 'jangseung 기본 도구';
   const protectedPaths = workflow?.protectedPaths?.join(', ') || '없음';
   // 평가 자산은 플랫폼이 지키고 바꾸면 test 단계가 실패한다. 선언이 없으면 줄을 넣지 않는다
   const evaluationAssets = workflow?.evaluationAssets?.join(', ');
@@ -297,7 +297,7 @@ export function workflowContext(project: LoadedProject): string {
   // 화면이 있는 프로젝트에만 붙인다. 화면이 없으면 고정 문맥을 늘리지 않는다
   const assertions = (project.managed ?? []).some(([, service]) => service.preview === 'browser') ? PAGE_ASSERTION_GUIDE : '';
   return `
-[b-studio workflow]
+[jangseung workflow]
 이 프로젝트의 작업은 다음 순서로 진행합니다: ${stages.join(' → ')}.
 에이전트의 완료 선언은 완료 판정이 아닙니다. 턴을 끝내면 플랫폼이 서비스 재시작·API 계약${pages ? '·화면 확인' : ''}${tests ? '·테스트' : ''}·리뷰를 직접 실행하고, 모두 통과해야 체크포인트를 만듭니다.
 허용 도구: ${tools}

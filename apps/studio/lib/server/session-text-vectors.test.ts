@@ -173,9 +173,9 @@ describe('거절 글·한 줄 알림·피드백', () => {
     const kinds: string[] = ['read_only', 'closed', 'budget', 'busy', 'max_turns', 'run_budget', 'unknown', 'out_of_scope', '그 밖'];
     const textSets = [
       {},
-      { budget: '[b-studio] 한도' },
-      { busy: '[b-studio] 바쁨', unknown: '' },
-      { out_of_scope: '[b-studio] 범위 밖\n둘째 줄' },
+      { budget: '[jangseung] 한도' },
+      { busy: '[jangseung] 바쁨', unknown: '' },
+      { out_of_scope: '[jangseung] 범위 밖\n둘째 줄' },
     ];
     for (const kind of kinds) {
       for (const texts of textSets) {
@@ -185,7 +185,7 @@ describe('거절 글·한 줄 알림·피드백', () => {
   });
 
   it('hookMessage: 개행·접두사·유니코드', () => {
-    for (const summary of ['', 'a', 'a\nb', 'a\n\nb', 'a\r\nb', '\n\n', '[b-studio] x', '[b-studio]', ' [b-studio] x', '한글 😀\n\n끝']) {
+    for (const summary of ['', 'a', 'a\nb', 'a\n\nb', 'a\r\nb', '\n\n', '[jangseung] x', '[jangseung]', ' [jangseung] x', '한글 😀\n\n끝']) {
       expect(now.hookMessage(summary), JSON.stringify(summary)).toBe(frozen.hookMessage(summary));
     }
   });

@@ -133,7 +133,7 @@ function verdictOf(action: () => unknown): Verdict {
 
 const STOP = '409:중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다';
 const DELETE = '409:실행 중인 세션은 지울 수 없습니다. 먼저 샌드박스를 중지한 뒤 지우세요';
-const TERMINAL_STOPPED = '409:[b-studio] 중지하는 중이거나 중지된 세션이라 요청을 받지 않습니다.';
+const TERMINAL_STOPPED = '409:[jangseung] 중지하는 중이거나 중지된 세션이라 요청을 받지 않습니다.';
 
 type Event =
   | { kind: 'cancel'; runId: string }

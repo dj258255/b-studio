@@ -74,14 +74,14 @@ const answer = (kind: 'none' | 'message' | 'block' | 'session_start' | 'prompt_n
   JSON.parse(native.terminalHookResponse(kind, text)) as Record<string, unknown>;
 
 /** 본문을 읽지 못한 쓰기 직전 훅에 주는 거절 글. 도구 이름 없이 판정하면 허용이 될 수 있어 막는다(ADR-219, N18) */
-export const UNREADABLE_PRE_TOOL_DENY = '[b-studio] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.';
+export const UNREADABLE_PRE_TOOL_DENY = '[jangseung] 도구 호출의 본문을 읽지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 다시 시도해 주세요.';
 /** 본문을 읽지 못한 요청 시작 훅에 주는 거절 글 */
-export const UNREADABLE_PROMPT_BLOCK = '[b-studio] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.';
+export const UNREADABLE_PROMPT_BLOCK = '[jangseung] 요청의 본문을 읽지 못해 보내지 않았습니다. 다시 보내 주세요.';
 
 /** 요청 시작 처리가 던졌을 때 주는 거절 글(#1498). 판정(한도 등)을 끝까지 하지 못했으면 통과가 아니라 막는다. 까닭의 원문(경로가 들어 있을 수 있다)은 싣지 않고 서버 로그에만 남긴다 */
-export const FAILED_PROMPT_BLOCK = '[b-studio] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.';
+export const FAILED_PROMPT_BLOCK = '[jangseung] 요청을 시작하기 전의 확인(사용 한도 등)을 끝내지 못해 보내지 않았습니다. 스튜디오의 로그를 확인한 뒤 다시 보내 주세요.';
 /** 쓰기 직전 처리가 던졌을 때 주는 거절 글(#1498) */
-export const FAILED_PRE_TOOL_DENY = '[b-studio] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.';
+export const FAILED_PRE_TOOL_DENY = '[jangseung] 쓰기 범위를 확인하지 못해 파일을 바꿀 수 있는 도구를 막았습니다. 스튜디오의 로그를 확인한 뒤 다시 시도해 주세요.';
 
 /** 막는 판정을 하는 처리가 던진 것을 서버 로그에 남긴다. 훅의 답에는 싣지 않는다 */
 function logJudgeFailure(hook: string, error: unknown): void {

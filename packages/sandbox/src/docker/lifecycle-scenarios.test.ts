@@ -504,7 +504,7 @@ describe('destroy', () => {
       workDir: layout.workDir,
       evaluationAssetRoot: layout.assets,
     };
-    await expect(destroySandbox(ctx)).rejects.toThrow('b-studio가 만든 샌드박스 id가 아닙니다: studio-x');
+    await expect(destroySandbox(ctx)).rejects.toThrow('jangseung이 만든 샌드박스 id가 아닙니다: studio-x');
     expect(callsOf(layout)).toEqual([]);
     expect(existsSync(layout.workDir)).toBe(true);
   });

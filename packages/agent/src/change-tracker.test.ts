@@ -15,7 +15,7 @@ beforeEach(async () => {
   pending = [];
 });
 
-describe('ChangeTracker (b-studio 도구를 거치지 않은 변경을 게이트에 알린다, 이슈 #670·#677)', () => {
+describe('ChangeTracker (jangseung 도구를 거치지 않은 변경을 게이트에 알린다, 이슈 #670·#677)', () => {
   it('바뀐 파일을 게이트가 보는 목록에 넣고, 내용이 그대로면 다시 알리지 않는다', async () => {
     const workspace = new Workspace(root);
     const tracker = new ChangeTracker(workspace, async () => pending);

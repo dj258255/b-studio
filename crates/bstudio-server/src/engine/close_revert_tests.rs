@@ -264,7 +264,7 @@ async fn 되돌린_뒤_끝_상태가_기억과_다르거나_읽지_못하면_되
         let fx = Fake::new().heads(vec![head("x9", Some("other")), after]);
         fx.restores.lock().unwrap().push_back(Ok(outcome(&["a.txt"], "", None)));
         let error = run(&fx).await.unwrap_err();
-        assert_eq!(error, "되돌린 뒤에도 HEAD·브랜치가 b-studio가 기억한 것과 다릅니다", "{label}");
+        assert_eq!(error, "되돌린 뒤에도 HEAD·브랜치가 jangseung이 기억한 것과 다릅니다", "{label}");
         assert!(!fx.log().contains(&"discard".to_owned()), "{label}");
     }
 }

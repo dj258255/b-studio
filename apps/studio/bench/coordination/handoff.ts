@@ -69,7 +69,7 @@ export function resolveHandoff(input: {
     return undefined;
   }
   if (input.requestedStrategies?.includes('P0')) {
-    throw new Error('--handoff-tests는 P0(그냥 Claude Code)와 함께 쓸 수 없습니다. P0는 b-studio 도구와 정책을 쓰지 않아 건넨 테스트의 거절 횟수를 셀 수 없습니다');
+    throw new Error('--handoff-tests는 P0(그냥 Claude Code)와 함께 쓸 수 없습니다. P0는 jangseung 도구와 정책을 쓰지 않아 건넨 테스트의 거절 횟수를 셀 수 없습니다');
   }
   const without = input.taskIds.filter((id) => handoffTestFor(id) === undefined);
   if (without.length > 0) {

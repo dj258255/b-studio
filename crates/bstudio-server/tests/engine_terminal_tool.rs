@@ -727,10 +727,10 @@ fn svc(command: &[&str]) -> Value {
 async fn 목록_시크릿_다른_cli_밖은_실행을_열기_전에_node의_글로_거절한다() {
     let body = Body::new("ok");
     let r = rig();
-    assert_eq!(r.call(&body, "Write", json!({})).await, fail_text(&format!("[b-studio] Write: {NOT_LISTED}")));
-    assert_eq!(r.call(&body, "post_note", json!({})).await, fail_text(&format!("[b-studio] post_note: {NOT_LISTED}")));
+    assert_eq!(r.call(&body, "Write", json!({})).await, fail_text(&format!("[jangseung] Write: {NOT_LISTED}")));
+    assert_eq!(r.call(&body, "post_note", json!({})).await, fail_text(&format!("[jangseung] post_note: {NOT_LISTED}")));
     let secret = PROJECT.replace(r#""secrets":[]"#, r#""secrets":[{"name":"K"}]"#);
-    assert_eq!(r.call_in(&body, &secret, "service_stats", json!({})).await, fail_text(&format!("[b-studio] service_stats: {SECRET_SESSION}")));
+    assert_eq!(r.call_in(&body, &secret, "service_stats", json!({})).await, fail_text(&format!("[jangseung] service_stats: {SECRET_SESSION}")));
     *guard(&r.host.kind) = "codex".to_owned();
     let refused = r.call(&body, "service_stats", json!({})).await.unwrap();
     assert!(!refused.ok && refused.content.contains("codex CLI"), "{}", refused.content);
@@ -768,7 +768,7 @@ async fn 토큰_한도는_실행을_열기_전에_거절하고_바쁨_닫힘_기
     // 기준 실패: 쓰기 직전의 글("샌드박스를 준비하지 못해…")과 다른 Node 원문
     let r = rig();
     *guard(&r.effects.build_result) = Err(VerificationError::failed("compose가 깨졌다"));
-    assert_eq!(r.call(&body, "service_stats", json!({})).await, fail_text("[b-studio] 샌드박스를 쓸 수 없습니다: compose가 깨졌다"));
+    assert_eq!(r.call(&body, "service_stats", json!({})).await, fail_text("[jangseung] 샌드박스를 쓸 수 없습니다: compose가 깨졌다"));
     assert!(body.calls().is_empty());
 }
 
@@ -801,7 +801,7 @@ async fn 본체가_모두_거절인_기본_처리도_이벤트를_내고_반복_
         async move { run_terminal_tool(deps, "service_stats".to_owned(), args.to_string()).await.unwrap() }
     };
     let first = call(json!({})).await;
-    assert_eq!((first.ok, first.content.as_str()), (false, format!("[b-studio] service_stats: {NOT_RUNNING_YET}").as_str()));
+    assert_eq!((first.ok, first.content.as_str()), (false, format!("[jangseung] service_stats: {NOT_RUNNING_YET}").as_str()));
     let second = call(json!({})).await;
     assert_eq!(second.content, "(앞의 1번째 호출 결과와 같습니다)");
     let kinds: Vec<String> = r.kinds().into_iter().filter(|kind| kind != "run_started").collect();
@@ -933,7 +933,7 @@ async fn 진짜_세션에서_처리기는_node와_같은_글로_거절하고_통
         async move { tokio::time::timeout(Duration::from_secs(90), handlers.run_tool(name, args)).await.expect("도구 호출이 90초 안에 끝나지 않았습니다").unwrap() }
     };
     // 목록 밖: 실행을 열지 않는다
-    assert_eq!(run("Write", "{}").await, ToolOutcome { ok: false, content: format!("[b-studio] Write: {NOT_LISTED}") });
+    assert_eq!(run("Write", "{}").await, ToolOutcome { ok: false, content: format!("[jangseung] Write: {NOT_LISTED}") });
     assert_eq!(world.count("build"), 0);
     // 통과 갈래: 기준을 만들고 본체(가짜 docker의 사용량)를 거쳐 tool_result를 낸다
     let first = run("service_stats", "{}").await;
@@ -1295,7 +1295,7 @@ async fn 같은_명령_두_번은_두_번째가_참조로_바뀌고_다른_도�
     let event = r.tool_result();
     assert_eq!(event["rawChars"], guard_js::utf16_len(&first.content), "참조로 바뀌어도 rawChars는 자르기 전 길이다");
     assert_eq!(fake.count(), 2, "본체는 두 번 다 돈다");
-    assert_eq!(r.call_body(tools, "restart_service", json!({"service": "app"})).await, fail_text(&format!("[b-studio] restart_service: {NOT_RUNNING_YET}")));
+    assert_eq!(r.call_body(tools, "restart_service", json!({"service": "app"})).await, fail_text(&format!("[jangseung] restart_service: {NOT_RUNNING_YET}")));
     assert_eq!(fake.count(), 2);
 }
 
@@ -1326,7 +1326,7 @@ async fn 시크릿_세션은_run_in_service도_거절하고_docker를_부르지_
     let secret = PROJECT.replace(r#""secrets":[]"#, r#""secrets":[{"name":"K"}]"#);
     let deps = r.deps(fake.tools(SelfCheck::Full, ExecLimits::default()), &secret);
     let outcome = run_terminal_tool(deps, "run_in_service".to_owned(), svc(&["x"]).to_string()).await.unwrap();
-    assert_eq!(outcome, ToolOutcome { ok: false, content: format!("[b-studio] run_in_service: {SECRET_SESSION}") });
+    assert_eq!(outcome, ToolOutcome { ok: false, content: format!("[jangseung] run_in_service: {SECRET_SESSION}") });
     assert_eq!(fake.count(), 0);
 }
 
@@ -2023,7 +2023,7 @@ async fn 본문은_읽는_중에_1mib에서_끊고_끝나지_않는_본문도_�
     assert!(started.elapsed() < Duration::from_secs(20), "상한에서 끊지 못했다");
     assert!(outcome.ok, "요청은 수행됐다: ok는 그대로다");
     assert!(outcome.content.starts_with("HTTP 200\ncontent-type: text/plain\n\naaaa"));
-    assert!(outcome.content.ends_with("[b-studio] 응답 본문이 1048576바이트를 넘어 읽는 중에 끊었습니다. 위 본문은 앞부분만입니다"), "{}", &outcome.content[outcome.content.len() - 120..]);
+    assert!(outcome.content.ends_with("[jangseung] 응답 본문이 1048576바이트를 넘어 읽는 중에 끊었습니다. 위 본문은 앞부분만입니다"), "{}", &outcome.content[outcome.content.len() - 120..]);
     // rawChars는 읽은 만큼(상한)이다: 서버는 끝없이 보낼 수 있었다
     assert_eq!(r.tool_result()["rawChars"], 1024 * 1024);
     wait_until("서버가 닫힘을 봄", || stub.closed.load(Ordering::SeqCst) == 1).await;
@@ -2200,7 +2200,7 @@ async fn 같은_요청_두_번은_두_번째가_참조로_바뀌고_이벤트가
     assert_eq!(stub.conns.load(Ordering::SeqCst), 2, "본체는 두 번 다 돈다");
     assert_eq!(r.kinds().iter().filter(|kind| *kind == "tool_result").count(), 2);
     // restart_service는 계속 거절이다
-    assert_eq!(r.call_body(tools, "restart_service", json!({"service": "app"})).await, fail_text(&format!("[b-studio] restart_service: {NOT_RUNNING_YET}")));
+    assert_eq!(r.call_body(tools, "restart_service", json!({"service": "app"})).await, fail_text(&format!("[jangseung] restart_service: {NOT_RUNNING_YET}")));
 }
 
 #[tokio::test]

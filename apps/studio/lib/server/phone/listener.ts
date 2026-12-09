@@ -202,7 +202,7 @@ export async function resumePhoneListener(env: Record<string, string | undefined
   if (!phoneAllowed(env) || !readSettings(env).enabled) return;
   try {
     const listening = await startPhoneListener({ env });
-    console.log(`b-studio 휴대폰 통로가 열렸습니다: ${listening.hosts.map((host) => `${host}:${listening.port}`).join(', ')}`);
+    console.log(`jangseung 휴대폰 통로가 열렸습니다: ${listening.hosts.map((host) => `${host}:${listening.port}`).join(', ')}`);
   } catch (error) {
     console.error('[b-studio] 휴대폰 통로를 열지 못했습니다:', error instanceof Error ? error.message : String(error));
   }

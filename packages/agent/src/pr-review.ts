@@ -149,7 +149,7 @@ export function buildPrReviewExternalContext(files: readonly ExternalFileExcerpt
  * 단, "title"·"detail"·"suggestion"의 언어 지침(한국어)만은 buildSystemPrompt(과제 #309)와 같은 문구를 그대로 가져와 모델 계열이
  * 바뀌어도(1라운드 claude-code, 2라운드 api 등) 라운드마다 다른 언어로 답하지 않게 한다(도그푸딩 버그: 1라운드는 한국어, 2라운드는 영어) */
 export function buildPrReviewSystemPrompt(): string {
-  return `You are an independent reviewer for a pull request opened by a coding agent inside b-studio.
+  return `You are an independent reviewer for a pull request opened by a coding agent inside jangseung.
 You see ONLY a diff between the PR's base and this session's head, plus the user's original requests — not the rest of the repository, and you have no tools to read more. Do not guess about code outside the diff.
 If a "diff 밖 참고 파일" section is included, it has short excerpts of files the diff references (imports/classes) — use it to avoid flagging things that outside code already handles, but still don't assume anything not shown.
 If an "이미 사람이 확인한 지적" section is included, a human already reviewed those exact findings — do not repeat them unless you have new evidence from this round's diff that they are still wrong.

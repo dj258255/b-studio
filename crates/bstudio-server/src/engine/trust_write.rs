@@ -822,7 +822,7 @@ pub fn forget_folder_trust(env: &Env, account: &Account, workspace_local: bool, 
     if workspace_local || undo.is_empty() {
         return outcome;
     }
-    let line = |reason: &str| format!("[b-studio] 폴더 신뢰 기록을 지우지 못했습니다: {reason}");
+    let line = |reason: &str| format!("[jangseung] 폴더 신뢰 기록을 지우지 못했습니다: {reason}");
     if let Account::Failed(message) = account {
         outcome.logs.push(line(message));
         return outcome;

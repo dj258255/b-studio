@@ -102,7 +102,7 @@ export function pretoolDenyText(kind: PreToolDeny, texts: Partial<Record<PreTool
   return native.sessionPretoolDenyText(kind, encodeNative(texts), AGENT_READ_ONLY_MARK);
 }
 
-/** 훅 답의 한 줄 알림. 사유 글이 이미 `[b-studio]`로 시작하면 다시 붙이지 않는다 */
+/** 훅 답의 한 줄 알림. 사유 글이 이미 `[jangseung]`(옛 기록의 `[b-studio]`도)로 시작하면 다시 붙이지 않는다 */
 export function hookMessage(summary: string): string {
   return native.sessionHookMessage(summary);
 }

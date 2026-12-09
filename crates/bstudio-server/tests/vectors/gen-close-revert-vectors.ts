@@ -144,7 +144,7 @@ async function revertGit(store: CheckpointStore, projectRoot: string, session: {
     void (step.reason as RestoreReason);
     try {
       const reverted = await store.restoreRememberedHead(remembered);
-      if (!alignedAfterAction(remembered, await reread())) return { kind: 'unrestorable', error: new Error('되돌린 뒤에도 HEAD·브랜치가 b-studio가 기억한 것과 다릅니다') };
+      if (!alignedAfterAction(remembered, await reread())) return { kind: 'unrestorable', error: new Error('되돌린 뒤에도 HEAD·브랜치가 jangseung이 기억한 것과 다릅니다') };
       return { kind: 'restored', ...reverted };
     } catch (error) {
       return { kind: 'unrestorable', error };

@@ -186,7 +186,7 @@ describe('detectProject', () => {
     expect(detection.warnings[0]).toContain('찾지 못했습니다');
   });
 
-  it('만든 파일을 b-studio가 그대로 읽는다(studio.yaml·compose 서비스 이름이 맞는다)', async () => {
+  it('만든 파일을 jangseung이 그대로 읽는다(studio.yaml·compose 서비스 이름이 맞는다)', async () => {
     const root = await repo({ 'web/package.json': nextPackage, 'api/build.gradle': springGradle, 'api/gradlew': '' });
     const files = generateFiles(await detectProject(root));
     for (const file of files) {
@@ -387,7 +387,7 @@ describe('detectProject: 부가 서비스(ADR-073)', () => {
     expect(compose).toContain('image: postgres:17-alpine');
   });
 
-  it('부가 서비스가 있어도 b-studio가 만든 파일을 그대로 읽는다', async () => {
+  it('부가 서비스가 있어도 jangseung이 만든 파일을 그대로 읽는다', async () => {
     const root = await repo({
       'build.gradle': springJpaGradle,
       'src/main/resources/application.properties': 'spring.datasource.url=jdbc:postgresql://localhost:5432/app\n',
@@ -836,12 +836,12 @@ describe('폴더 등록', () => {
 
     expect(await excludeFromGit(root, ['studio.yaml'])).toBe(true);
     const exclude = await readFile(path.join(root, '.git/info/exclude'), 'utf8');
-    expect(exclude).toBe('# b-studio가 만든 파일\n/studio.yaml\n');
+    expect(exclude).toBe('# jangseung이 만든 파일\n/studio.yaml\n');
     expect(exclude).not.toMatch(/ADR/);
   });
 
   it('예전 머리글(ADR 번호가 붙은 것)로 이미 뺀 파일은 다시 적지 않는다', async () => {
-    const before = '# b-studio가 만든 파일(ADR-067)\n/studio.yaml\n';
+    const before = '# jangseung이 만든 파일(ADR-067)\n/studio.yaml\n';
     const root = await repo({ '.git/info/exclude': before });
 
     expect(await excludeFromGit(root, ['studio.yaml'])).toBe(true);
@@ -1331,7 +1331,7 @@ describe('알아보지 못한 폴더: 코드·테스트만으로 등록(#946)', 
     expect((await detectProject(await repo({ 'package.json': nextPackage }))).workspace).toBeUndefined();
   });
 
-  it('고른 테스트 명령으로 잠자는 컨테이너 하나와 workflow.tests를 만들고, b-studio가 그대로 읽어 게이트가 test 단계를 돈다', async () => {
+  it('고른 테스트 명령으로 잠자는 컨테이너 하나와 workflow.tests를 만들고, jangseung이 그대로 읽어 게이트가 test 단계를 돈다', async () => {
     const root = await repo({ 'go.mod': 'module example.com/x\n\ngo 1.23\n' });
     const detection = withWorkspace(await detectProject(root), ['go', 'test', './...']);
     const files = generateFiles(detection);

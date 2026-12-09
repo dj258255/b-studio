@@ -113,7 +113,7 @@ pub fn describe_step(click: Option<&str>, fill_selector: Option<&str>, press: Op
 
 /// 게이트가 다룰 수 없는 경로가 바뀌었을 때 에이전트에게 돌려주는 글. 20개까지 적고 나머지는 개수로 알린다
 pub fn rejected_change_feedback(rejected: &[String]) -> String {
-    let mut lines = vec!["[b-studio 검증 게이트] 게이트가 검증할 수 없는 경로가 이번 실행에서 바뀌어 통과시키지 않았습니다.".to_owned()];
+    let mut lines = vec!["[jangseung 검증 게이트] 게이트가 검증할 수 없는 경로가 이번 실행에서 바뀌어 통과시키지 않았습니다.".to_owned()];
     lines.extend(rejected.iter().take(20).map(|file| format!("- {file}")));
     if rejected.len() > 20 {
         lines.push(format!("- 외 {}개", rejected.len() - 20));

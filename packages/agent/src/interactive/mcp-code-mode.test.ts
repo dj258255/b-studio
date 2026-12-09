@@ -66,7 +66,7 @@ async function measure(label: string, loaded: LoadedProject) {
 }
 
 describe('Code Mode 크기 측정', () => {
-  it('b-studio MCP 도구 정의와 Code Mode(도구 하나 + TypeScript 선언)의 크기를 잰다', async () => {
+  it('jangseung MCP 도구 정의와 Code Mode(도구 하나 + TypeScript 선언)의 크기를 잰다', async () => {
     const results = [await measure('서비스 1개(orders)', await createOrdersProject('code-mode-')), await measure('서비스 3개', project(['api', 'web', 'worker']))];
     for (const result of results) {
       const saved = 1 - result.codeMode.bytes / result.definitions.bytes;

@@ -511,7 +511,7 @@ impl RunEffects for EnginePromptEffects {
             if is_aligned(&memory.last_checkpoint, &memory.branch, head, branch) {
                 Ok(())
             } else {
-                Err("작업 복사본의 HEAD·브랜치가 b-studio가 기억한 것과 다르고, 이 엔진은 맞추는 길(풀기·되돌리기)을 옮기지 않았습니다".to_owned())
+                Err("작업 복사본의 HEAD·브랜치가 jangseung이 기억한 것과 다르고, 이 엔진은 맞추는 길(풀기·되돌리기)을 옮기지 않았습니다".to_owned())
             }
         })
     }
