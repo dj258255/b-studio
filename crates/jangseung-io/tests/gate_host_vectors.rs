@@ -17,7 +17,7 @@ use jangseung_guard::js_json::{self, JsValue};
 use sha2::{Digest, Sha256};
 use jangseung_guard::test_weakening::Change;
 use jangseung_io::checkpoint_changes::{BaselineFile, BaselineReason, BaselineSnapshot, MAX_BASELINE_BYTES, MAX_BASELINE_FILES};
-use jangseung_io::gate_host::{AutoDirEntry, AutoFileRead, AutoNode, BASELINE_READY_MARK, BASELINE_SCRIPT, BrowserFailure, BrowserFuture, BrowserRunOutput, BrowserRunRequest, BrowserStep, EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
+use jangseung_io::gate_host::{AutoDirEntry, AutoFileRead, AutoNode, BASELINE_READY_MARK, BASELINE_SCRIPT, BrowserFailure, BrowserFuture, BrowserRunOutput, BrowserRunRequest, BrowserStep, EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, LoadRequest, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
 use jangseung_io::readiness_io::StrayReport;
 use jangseung_io::gate_state::{Gate, GateOptions, Outcome};
 use jangseung_io::workspace_state::Workspace;
@@ -51,6 +51,8 @@ struct Replay {
     /// 화면 확인(H6c-3a): 브라우저 러너를 부른 기록과 스크린샷 저장을 부른 기록
     browser_calls: Mutex<Vec<Value>>,
     save_calls: Mutex<Vec<Value>>,
+    /// 부하 확인(H6c-3c): 러너를 부른 요청의 기록(TS 가짜 `runLoad`의 기록과 견준다)
+    load_calls: Mutex<Vec<Value>>,
 }
 
 /// TS `describeInput`과 같은 규칙: 짧으면 글 그대로, 길면 길이와 sha256
@@ -268,6 +270,56 @@ impl GateEffects for Replay {
         };
         Box::pin(async move { result })
     }
+    fn load_supported(&self) -> Result<bool, SandboxFailure> {
+        Ok(self.script.get("load").and_then(|load| load.get("unsupported")) != Some(&json!(true)))
+    }
+    fn run_load(&self, request: LoadRequest) -> SandboxFuture<JsValue> {
+        // TS가 러너에 넘긴 요청 JSON과 같은 꼴: 없는 값은 적지 않는다
+        let mut logged = serde_json::Map::new();
+        logged.insert("service".into(), json!(request.service));
+        logged.insert("method".into(), json!(request.method));
+        logged.insert("path".into(), json!(request.path));
+        if !request.headers.is_empty() {
+            logged.insert("headers".into(), Value::Object(request.headers.iter().map(|(name, value)| (name.clone(), json!(value))).collect()));
+        }
+        if let Some(body) = &request.body {
+            logged.insert("body".into(), json!(body));
+        }
+        logged.insert("concurrent".into(), json!(request.concurrent));
+        logged.insert("requests".into(), json!(request.requests));
+        if request.warmup > 0 {
+            logged.insert("warmup".into(), json!(request.warmup));
+        }
+        if !request.latency_of.is_empty() {
+            logged.insert("latencyOf".into(), json!(request.latency_of));
+        }
+        self.load_calls.lock().unwrap().push(Value::Object(logged));
+        let load = self.script.get("load").cloned().unwrap_or_else(|| json!({}));
+        let result = if let Some(error) = load.get("error") {
+            Err(failure_of(error))
+        } else {
+            // TS 가짜 러너(`fakeRunLoad`)와 같은 값을 만든다
+            let statuses = load.get("statuses").cloned().unwrap_or_else(|| json!({ "200": request.requests }));
+            let errors = load.get("errors").cloned().unwrap_or_else(|| json!({}));
+            let completed: u64 = statuses.as_object().unwrap().values().map(|amount| amount.as_u64().unwrap()).sum();
+            let count = load.get("latencyCount").and_then(Value::as_u64).unwrap_or(completed);
+            let latency = if count == 0 { json!({ "count": 0 }) } else { json!({ "count": count, "p50": 10, "p95": load.get("p95").and_then(Value::as_f64).unwrap_or(150.0), "p99": 160, "max": 170 }) };
+            Ok(from_value(&json!({
+                "requests": request.requests,
+                "concurrent": request.concurrent,
+                "threads": 1,
+                "completed": completed,
+                "elapsedMs": 100,
+                "statuses": statuses,
+                "errors": errors,
+                "latency": latency,
+                "connect": { "count": request.concurrent, "p50": 1, "p95": 2, "p99": 3, "max": 4, "errors": 0 },
+                "loopDelay": { "p99": load.get("loopP99").and_then(Value::as_f64).unwrap_or(1.0), "max": 2 },
+                "warmup": { "requests": request.warmup, "errors": 0 },
+            })))
+        };
+        Box::pin(async move { result })
+    }
     fn saves_artifacts(&self) -> bool {
         self.script.get("save").is_some()
     }
@@ -464,7 +516,7 @@ async fn build(case: &Value) -> Built {
         // TS는 읽는 곳이 없으면 검사를 건너뛴다. 이 엔진은 건너뛰지 않으므로 벡터에서는 "변경 없음"을 읽은 것으로 답한다
         (None, None) => Ok(Vec::new()),
     };
-    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()), baseline: case.get("baseline").cloned(), baseline_calls: Mutex::new(Vec::new()), root: root.clone(), browser_calls: Mutex::new(Vec::new()), save_calls: Mutex::new(Vec::new()) });
+    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()), baseline: case.get("baseline").cloned(), baseline_calls: Mutex::new(Vec::new()), root: root.clone(), browser_calls: Mutex::new(Vec::new()), save_calls: Mutex::new(Vec::new()), load_calls: Mutex::new(Vec::new()) });
     let signals = GateSignals::default();
     let trace = Arc::new(Mutex::new(Vec::new()));
     let host = GateHost::new(gate.clone(), replay.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: Some(trace.clone()), test_timeout_ms: case.get("shortTimeoutMs").and_then(Value::as_f64).unwrap_or(GateHostOptions::default().test_timeout_ms), ..GateHostOptions::default() });
@@ -514,6 +566,7 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         built.replay.baseline_calls.lock().unwrap().clear();
         built.replay.browser_calls.lock().unwrap().clear();
         built.replay.save_calls.lock().unwrap().clear();
+        built.replay.load_calls.lock().unwrap().clear();
         built.replay.http_index.store(0, Ordering::SeqCst);
         built.trace.lock().unwrap().clear();
         let outcome = built.host.check().await;
@@ -584,9 +637,14 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         }
         assert_eq!(Value::Array(browser_calls), case["browserCalls"], "{name}: 브라우저 러너 호출");
         assert_eq!(Value::Array(save_calls), case["saveCalls"], "{name}: 스크린샷 저장 호출");
+        let mut load_calls = built.replay.load_calls.lock().unwrap().clone();
+        if case["unordered"] == true {
+            load_calls.sort_by_key(Value::to_string);
+        }
+        assert_eq!(Value::Array(load_calls), case["loadCalls"], "{name}: 부하 러너 호출");
         count += 1;
     }
-    assert_eq!(count, 164, "e2e 사례 수");
+    assert_eq!(count, 181, "e2e 사례 수");
 }
 
 #[tokio::test]
@@ -631,11 +689,12 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
                 assert_eq!(Value::Array(built.replay.baseline_calls.lock().unwrap().clone()), case["baselineCalls"], "{name}: 변경 전 기준 실행 호출");
                 assert_eq!(Value::Array(built.replay.browser_calls.lock().unwrap().clone()), case["browserCalls"], "{name}: 브라우저 러너 호출");
                 assert_eq!(Value::Array(built.replay.save_calls.lock().unwrap().clone()), case["saveCalls"], "{name}: 스크린샷 저장 호출");
+                assert_eq!(Value::Array(built.replay.load_calls.lock().unwrap().clone()), case["loadCalls"], "{name}: 부하 러너 호출");
             }
         }
         count += 1;
     }
-    assert_eq!(count, 150, "probe 사례 수");
+    assert_eq!(count, 162, "probe 사례 수");
 }
 
 #[test]

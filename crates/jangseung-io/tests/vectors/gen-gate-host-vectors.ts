@@ -1,5 +1,5 @@
 /**
- * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315, H6c-3a 화면 확인 ADR-317, H6c-3b 자동 화면 확인 ADR-318) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
+ * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315, H6c-3a 화면 확인 ADR-317, H6c-3b 자동 화면 확인 ADR-318, H6c-3c 부하 확인 ADR-319) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
  *
  * 순서 기계(`gate_check.rs`)는 TS 쪽과 Rust 쪽이 같은 코드이므로 달라질 수 있는 곳은 콜백(op → 응답)뿐이다. 그래서 `native.gateCheckRun`을 감싸 콜백 대본을 뽑는다.
  *  - `e2e`: 진짜 `gateCheckRun`을 부르되 훅을 감싸 `{op, 요청, 응답}`을 모두 적는다. 바뀐 파일이 있는 경로도 끝까지 돈다(서비스 확인 콜백, H6c-1c).
@@ -8,7 +8,7 @@
  *  - `probe`: 감싼 함수가 `gateCheckRun`을 부르지 않고 받은 훅에 요청을 직접 넣어 응답을 적는다. 순서 기계가 한 경로에서 부르지 않는 모양(`setState`의 여러 필드, `retrySleep`,
  *    `declaredBegin`의 선언 모양 등)을 TS와 견주려는 것이다. 끝에 게이트의 공개 필드와 이벤트도 적는다.
  * `before`는 게이트를 만들기 전에, `after`는 만든 뒤(실행 중)에 프로젝트 폴더에 쓰는 파일이다(`null`은 지운다). 요구사항 문서의 "실행 전 모습"은 만들 때 고정된다.
- * `rustFatal`이 참인 probe는 **Node와 일부러 다르다**: TS는 답하지만 이 엔진은 `{fatal:true}`(모름)로 닫는다(부하 선언이 있는 프로젝트(c-3c 전), 발급·승인하지 않은 주소(H6c-2c·H6c-3a), 자동 화면 확인을 선언하지 않았거나 `declaredBegin` 앞에 부른 자동 콜백·선언하지 않은 서비스 경로(H6c-3b)).
+ * `rustFatal`이 참인 probe는 **Node와 일부러 다르다**: TS는 답하지만 이 엔진은 `{fatal:true}`(모름)로 닫는다(스키마 밖 모양의 부하 선언·선언하지 않은 부하 요청(H6c-3c), 발급·승인하지 않은 주소(H6c-2c·H6c-3a), 자동 화면 확인을 선언하지 않았거나 `declaredBegin` 앞에 부른 자동 콜백·선언하지 않은 서비스 경로(H6c-3b)).
  *
  * 기계에 달린 값을 벡터에 넣지 않는다: 임시 경로·시각·inode가 없고, 대소문자만 다른 이름과 NFC/NFD가 섞인 이름은 쓰지 않는다.
  *
@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { native } from '../../../../packages/sandbox/src';
 import { SandboxError } from '../../../../packages/sandbox/src/errors';
+import type { LoadRequest, LoadResult } from '../../../../packages/sandbox/src/types';
 import type { LoadedProject } from '@jangseung/spec';
 import { AUTO_PAGE_MAX } from '../../../../packages/spec/src/schema';
 import type { AgentEvent } from '../../../../packages/agent/src/agent-types';
@@ -65,8 +66,27 @@ interface SandboxScript {
   httpSeq?: HttpEntry[];
   /** 브라우저 러너의 대본(H6c-3a). 키는 href이고 없으면 기본 결과다 */
   browser?: Record<string, BrowserEntry>;
+  /** 부하 러너(`sandbox.runLoad`)의 대본(H6c-3c). 없으면 러너가 있고(지원) 요청대로 응답 200 전부·p95 150ms를 낸다 */
+  load?: LoadScript;
   /** 스크린샷 저장(`saveArtifact`)의 대본(H6c-3a). 없으면 저장할 곳이 없다. `ok`는 식별자 `art:이름`, `fail`은 던짐, `empty`는 빈 식별자 */
   save?: 'ok' | 'fail' | 'empty';
+}
+
+/** 부하 러너가 잰 값을 만드는 대본(H6c-3c). 기계에 달린 값(걸린 시간)을 넣지 않는다: `elapsedMs`는 100으로 고정이다 */
+interface LoadScript {
+  /** 참이면 `sandbox.runLoad`가 없다(지원 안 함) */
+  unsupported?: boolean;
+  error?: { message: string; platform?: boolean };
+  /** 응답 시간 p95(ms). 기본 150 */
+  p95?: number;
+  /** 상태 코드별 응답 수. 기본은 전부 200 */
+  statuses?: Record<string, number>;
+  /** 응답을 받지 못한 사유별 수. 기본 없음 */
+  errors?: Record<string, number>;
+  /** 응답 시간을 낸 표본 수. 기본은 받은 응답 수 */
+  latencyCount?: number;
+  /** 러너 밀림 p99(ms). 기본 1 */
+  loopP99?: number;
 }
 
 interface StepSpec {
@@ -172,6 +192,9 @@ const T_WEB = { name: 'e2e', service: 'web', command: ['pnpm', 'e2e'] };
 /** 선언한 시험 사례의 바탕: api 서비스 하나와 바뀐 파일 하나(서비스 확인을 지나 선언한 검사까지 간다) */
 const TESTS_BASE = { managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'] };
 /** 한 번만 성공해야 하는 구매 요청 세 개(동시 요청 확인, H6c-2c) */
+/** 부하 확인 선언 하나. 엔진이 러너에 보내는 요청(`load_request_for`)은 `LOAD_REQUEST`다 */
+const LOAD_P95 = { name: 'orders-p95', service: 'api', method: 'POST', path: '/orders', concurrent: 10, requests: 20, expect: { p95Ms: 200 } };
+const LOAD_REQUEST = { service: 'api', method: 'POST', path: '/orders', concurrent: 10, requests: 20 };
 const CONC_BUY = { name: 'buy', service: 'api', method: 'POST', path: '/buy', concurrent: 3, headers: { 'x-test': '1' }, body: '{"id":1}', expect: { successCount: { exactly: 1 }, allStatusIn: [201, 409] } };
 const CONC_THEN = { ...CONC_BUY, expect: { ...CONC_BUY.expect, then: { path: '/stock', jsonPath: 'stock', equals: 0 } } };
 const ONE_WINNER: HttpEntry[] = [{ status: 201, text: '{"ok":1}' }, { status: 409, text: '{}' }, { status: 409, text: '{}' }];
@@ -628,6 +651,38 @@ const scenarios: Scenario[] = [
   { name: 'probe-declared-warn-and-page-data', kind: 'probe', workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredWarn', name: 'a', message: '[참고] 첫째' }, { op: 'declaredWarn', name: 'a', message: '[참고] 둘째 ' }, { op: 'declaredWarn', name: 'b', message: '[참고] 다른 이름' }, { op: 'declaredPageData', names: ['a', 'b', 'c'] }] },
   { name: 'probe-declared-begin-clears-maps', kind: 'probe', workflow: { pageChecks: [PAGE] }, requests: [{ op: 'declaredWarn', name: 'a', message: '앞' }, { op: 'declaredBegin' }, { op: 'declaredPageData', names: ['a'] }] },
 
+  // ── 부하 확인(H6c-3c, ADR-319): 선언한 loadChecks의 콜백(`declaredLoadSupported`·`declaredRunLoad`) ──
+  { name: 'e2e-load-pass', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95] } },
+  { name: 'e2e-load-p95-exceeded', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { p95: 450 } } },
+  { name: 'e2e-load-unanswered-requests-fail', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { statuses: { '200': 18 }, errors: { TIMEOUT: 2 } } } },
+  { name: 'e2e-load-server-errors-fail', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { statuses: { '200': 15, '500': 5 } } } },
+  { name: 'e2e-load-all-status-in-pass', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [{ ...LOAD_P95, expect: { p95Ms: 200, allStatusIn: [200, 409] } }] }, sandbox: { load: { statuses: { '200': 10, '409': 10 } } } },
+  { name: 'e2e-load-status-outside-allowed', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [{ ...LOAD_P95, expect: { p95Ms: 200, allStatusIn: [200] } }] }, sandbox: { load: { statuses: { '200': 10, '409': 10 } } } },
+  { name: 'e2e-load-success-count-latency-of', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [{ ...LOAD_P95, expect: { p95Ms: 200, latencyOf: [409], successCount: { exactly: 1 }, allStatusIn: [201, 409] } }] }, sandbox: { load: { statuses: { '201': 1, '409': 19 }, latencyCount: 19 } } },
+  { name: 'e2e-load-success-count-at-most-exceeded', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [{ ...LOAD_P95, expect: { p95Ms: 200, successCount: { atMost: 1 } } }] }, sandbox: { load: { statuses: { '200': 20 } } } },
+  { name: 'e2e-load-no-latency-samples', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [{ ...LOAD_P95, expect: { p95Ms: 200, latencyOf: [409] } }] }, sandbox: { load: { latencyCount: 0 } } },
+  { name: 'e2e-load-runner-lag-noted', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { p95: 450, loopP99: 40 } } },
+  { name: 'e2e-load-every-limit', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [{ ...LOAD_P95, expect: { p50Ms: 5, p95Ms: 200, p99Ms: 150, maxMs: 300 } }] } },
+  { name: 'e2e-load-unsupported-platform-failure', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { unsupported: true } } },
+  { name: 'e2e-load-runner-error-platform', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { error: { message: '도커가 응답하지 않습니다', platform: true } } } },
+  { name: 'e2e-load-runner-error', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { error: { message: "'api' 서비스가 실행 중이 아니어서 부하 확인을 돌릴 수 없습니다 (상태: exited)" } } } },
+  { name: 'e2e-load-two-checks-second-fails', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [LOAD_P95, { ...LOAD_P95, name: 'orders-p99', expect: { p99Ms: 100 } }] } },
+  { name: 'e2e-load-request-fields', kind: 'e2e', ...TESTS_BASE, workflow: { loadChecks: [{ name: 'full', service: 'api', method: 'PUT', path: '/a/{{seq}}?x=1', headers: { 'x-k': 'v', 'x-trace': '{{uuid}}' }, body: '{"id":"{{uuid}}"}', concurrent: 4, warmup: 3, expect: { p99Ms: 500, latencyOf: [200, 409] } }] } },
+  { name: 'e2e-load-with-tests-and-concurrency', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { tests: [T_UNIT], concurrencyChecks: [{ ...CONC_BUY, expect: { allStatusIn: [201] } }], loadChecks: [LOAD_P95] }, sandbox: { http: { [BUY_URL]: { status: 201 } } } },
+  { name: 'probe-declared-begin-loads', kind: 'probe', workflow: { loadChecks: [LOAD_P95] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-tests-and-loads', kind: 'probe', workflow: { tests: [T_UNIT], loadChecks: [LOAD_P95, { ...LOAD_P95, name: 'full', headers: { 'x-k': 'v' }, body: '{}', warmup: 2 }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-load-supported', kind: 'probe', workflow: { loadChecks: [LOAD_P95] }, requests: [{ op: 'declaredLoadSupported' }] },
+  { name: 'probe-declared-load-unsupported', kind: 'probe', workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { unsupported: true } }, requests: [{ op: 'declaredLoadSupported' }] },
+  { name: 'probe-declared-run-load', kind: 'probe', managed: WEB_SERVICES, workflow: { loadChecks: [LOAD_P95] }, requests: [{ op: 'declaredBegin' }, { op: 'declaredRunLoad', request: LOAD_REQUEST }] },
+  { name: 'probe-declared-begin-loads-clears-maps', kind: 'probe', workflow: { loadChecks: [LOAD_P95] }, requests: [{ op: 'declaredWarn', name: 'a', message: '앞' }, { op: 'declaredBegin' }, { op: 'declaredPageData', names: ['a'] }] },
+  { name: 'probe-declared-run-load-error', kind: 'probe', managed: WEB_SERVICES, workflow: { loadChecks: [LOAD_P95] }, sandbox: { load: { error: { message: '러너 SECRET', platform: true } } }, requests: [{ op: 'declaredRunLoad', request: LOAD_REQUEST }] },
+  // 선언한 부하 확인에서 만들지 않은 요청: TS는 받은 요청을 그대로 러너에 넘기지만 이 엔진은 선언에서 만든 것과 같을 때만 넘긴다
+  { name: 'probe-declared-run-load-other-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { loadChecks: [LOAD_P95] }, requests: [{ op: 'declaredRunLoad', request: { ...LOAD_REQUEST, service: 'web' } }] },
+  { name: 'probe-declared-run-load-other-path-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { loadChecks: [LOAD_P95] }, requests: [{ op: 'declaredRunLoad', request: { ...LOAD_REQUEST, path: '/admin' } }] },
+  { name: 'probe-declared-run-load-bigger-than-declared-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { loadChecks: [LOAD_P95] }, requests: [{ op: 'declaredRunLoad', request: { ...LOAD_REQUEST, concurrent: 1000, requests: 10000 } }] },
+  { name: 'probe-declared-run-load-no-declaration-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredRunLoad', request: LOAD_REQUEST }] },
+  { name: 'probe-declared-load-supported-no-declaration-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredLoadSupported' }] },
+
   // ── 자동 화면 확인(H6c-3b, ADR-318) ──
   { name: 'e2e-auto-changed-page', kind: 'e2e', ...AUTO_BASE, before: { 'web/app/orders/page.tsx': AUTO_SRC }, tracked: ['web/app/orders/page.tsx'], workflow: { autoPageChecks: AUTO_CFG } },
   { name: 'e2e-auto-followed-import', kind: 'e2e', ...AUTO_BASE, before: { 'web/app/orders/page.tsx': AUTO_LIST_PAGE, 'web/components/List.tsx': 'export const List = 1;\n' }, tracked: ['web/components/List.tsx'], workflow: { autoPageChecks: AUTO_CFG } },
@@ -698,8 +753,9 @@ type GateCheckRun = (input: string, hook: (text: string) => Promise<string>) => 
 const mutableNative = native as unknown as { gateCheckRun: GateCheckRun };
 
 /** 대본대로 답하는 가짜 샌드박스. `ensureInfra`·`egressDenials`는 없다(이 엔진이 쓰지 않는 길) */
-function fakeSandbox(script: SandboxScript, execLog: Json[], baselineLog: Json[]): Record<string, unknown> {
+function fakeSandbox(script: SandboxScript, execLog: Json[], baselineLog: Json[], loadLog: Json[]): Record<string, unknown> {
   return {
+    ...(script.load?.unsupported ? {} : { runLoad: fakeRunLoad(script.load ?? {}, loadLog) }),
     // 선언한 시험(H6c-2a). 부른 서비스·명령을 적어 둔다(Rust 효과도 같은 기록을 남겨 견준다)
     exec: async (service: string, command: string[], options: { signal?: AbortSignal; input?: string } = {}) => {
       // 표준 입력을 넣은 실행은 변경 전 기준(H6c-2b)뿐이다. 스크립트 원문은 같을 때만 `<SCRIPT>`로 줄여 적는다(원문 자체는 따로 견준다)
@@ -741,6 +797,31 @@ function fakeSandbox(script: SandboxScript, execLog: Json[], baselineLog: Json[]
       if (error !== undefined) throw new Error(error);
     },
     findSecrets: () => script.secrets ?? [],
+  };
+}
+
+/** 대본대로 재는 부하 러너(H6c-3c). 부른 요청을 적어 두고(Rust 효과도 같은 기록을 남겨 견준다), 요청의 건수·연결 수에 맞는 값을 낸다 */
+function fakeRunLoad(load: LoadScript, loadLog: Json[]): (request: LoadRequest) => Promise<LoadResult> {
+  return async (request) => {
+    loadLog.push(JSON.parse(JSON.stringify(request)) as Json);
+    if (load.error) throw new SandboxError(load.error.message, undefined, { platform: load.error.platform === true });
+    const statuses = load.statuses ?? { '200': request.requests };
+    const errors = load.errors ?? {};
+    const completed = Object.values(statuses).reduce((sum, amount) => sum + amount, 0);
+    const count = load.latencyCount ?? completed;
+    return {
+      requests: request.requests,
+      concurrent: request.concurrent,
+      threads: 1,
+      completed,
+      elapsedMs: 100,
+      statuses,
+      errors,
+      latency: count === 0 ? { count } : { count, p50: 10, p95: load.p95 ?? 150, p99: 160, max: 170 },
+      connect: { count: request.concurrent, p50: 1, p95: 2, p99: 3, max: 4, errors: 0 },
+      loopDelay: { p99: load.loopP99 ?? 1, max: 2 },
+      warmup: { requests: request.warmup ?? 0, errors: 0 },
+    };
   };
 }
 
@@ -860,12 +941,13 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   const httpLog: Json[] = [];
   const baselineLog: Json[] = [];
   const browserLog: Json[] = [];
+  const loadLog: Json[] = [];
   const saveLog: Json[] = [];
   const controller = new AbortController();
   const requestService = fakeRequestService(scenario.sandbox ?? {}, httpLog);
   const gate = await VerificationGate.create({
     project,
-    sandbox: fakeSandbox(scenario.sandbox ?? {}, execLog, baselineLog) as never,
+    sandbox: fakeSandbox(scenario.sandbox ?? {}, execLog, baselineLog, loadLog) as never,
     requestService,
     // 화면 확인의 페이지 요청도 같은 대본·같은 기록을 쓴다(GET, 머리·본문 없음)
     pageFetcher: async (url) => requestService(url, { method: 'GET' }),
@@ -953,10 +1035,11 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   // 프로젝트 폴더 경로는 기계마다 다르다: 비교 전에 `<R>`로 바꾼다(Rust 시험도 같은 바꿈을 한다)
   if (scenario.unordered) execLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (scenario.unordered) httpLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  if (scenario.unordered) loadLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (scenario.unordered) browserLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (scenario.unordered) saveLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (scenario.unordered) baselineLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
-  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog, httpCalls: httpLog, baselineCalls: baselineLog, browserCalls: browserLog, saveCalls: saveLog };
+  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog, httpCalls: httpLog, baselineCalls: baselineLog, browserCalls: browserLog, loadCalls: loadLog, saveCalls: saveLog };
   return JSON.parse(JSON.stringify(result).split(root).join('<R>')) as Json;
 }
 
