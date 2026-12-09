@@ -52,6 +52,20 @@ const request = (pathname: string, init: { method?: string; headers?: Record<str
 const LOCAL = { host: '127.0.0.1:3000' };
 
 describe('authConfig', () => {
+  it('새 이름과 옛 이름이 서로 다른 인증 방식을 가리키면 조용히 하나를 고르지 않고 거부한다', () => {
+    // 옛 설정 B_STUDIO_AUTH=token을 둔 채 새 이름이 빈 값으로 들어오면, 새 이름이 이겨 인증이 꺼질 뻔했다
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH: '', B_STUDIO_AUTH: 'token' })).toThrow('B_STUDIO_AUTH');
+    expect(() => authConfig({ ...TOKEN_ENV, JANGSEUNG_AUTH: 'none', B_STUDIO_AUTH: 'proxy' })).toThrow('B_STUDIO_AUTH');
+    expect(() => authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH: 'proxy' })).toThrow('B_STUDIO_AUTH');
+    // 같은 방식이면(앞뒤 공백·빈 값=none 포함) 받는다
+    expect(authConfig({ ...TOKEN_ENV, B_STUDIO_AUTH: ' token ' }).mode).toBe('token');
+    expect(authConfig({ JANGSEUNG_AUTH: '', B_STUDIO_AUTH: 'none' }).mode).toBe('none');
+    expect(authConfig({ B_STUDIO_AUTH: '' }).mode).toBe('none');
+    // 옛 이름만 있으면 지금처럼 읽는다
+    const { JANGSEUNG_AUTH: _mode, ...rest } = TOKEN_ENV;
+    expect(authConfig({ ...rest, B_STUDIO_AUTH: 'token' }).mode).toBe('token');
+  });
+
   it('설정하지 않으면 인증 없이 동작하고, 모르는 값과 약한 설정은 거부한다', () => {
     expect(authConfig({}).mode).toBe('none');
     expect(() => authConfig({ JANGSEUNG_AUTH: 'sso' })).toThrow('none, token, proxy');

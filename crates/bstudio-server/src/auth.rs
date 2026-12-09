@@ -394,6 +394,12 @@ pub fn can_manage(user: &str, owner: Option<&str>, policy: &ManagePolicy) -> boo
 /// `authConfig(env)`. 설정이 틀리면 인증이 조용히 꺼지지 않도록 오류를 돌려준다
 fn auth_config(env: &Env) -> Result<Config, ConfigError> {
     let mode_text = env.get("JANGSEUNG_AUTH").map(js_trim).filter(|m| !m.is_empty()).unwrap_or("none");
+    // 새 이름이 이기는 규칙에서는 빈 새 값이 옛 B_STUDIO_AUTH=token을 가려 인증이 꺼질 수 있다. 둘이 다르면 하나를 고르지 않는다(Node와 같은 글)
+    if let (Some(_), Some(legacy)) = (env.vars.get("JANGSEUNG_AUTH"), env.vars.get("B_STUDIO_AUTH")) {
+        if Some(js_trim(legacy)).filter(|m| !m.is_empty()).unwrap_or("none") != mode_text {
+            return Err(config_error("JANGSEUNG_AUTH와 옛 이름 B_STUDIO_AUTH가 서로 다른 인증 방식을 가리킵니다. 하나만 두거나 같은 값으로 맞추세요"));
+        }
+    }
     let mode = match mode_text {
         "none" => Mode::None,
         "token" => Mode::Token,
@@ -916,6 +922,27 @@ mod tests {
         assert_eq!(Env::from_pairs([("B_STUDIO_AUTH", "proxy"), ("JANGSEUNG_AUTH", "token")]).get("JANGSEUNG_AUTH"), Some("token"));
         assert_eq!(Env::from_pairs([("B_STUDIO_AUTH", "proxy"), ("JANGSEUNG_AUTH", "")]).get("JANGSEUNG_AUTH"), Some(""));
         assert_eq!(Env::from_pairs([("HOME", "/h")]).get("JANGSEUNG_AUTH"), None);
+    }
+
+    /// 새 이름과 옛 이름이 서로 다른 인증 방식을 가리키면 Node처럼 시작을 거절한다(빈 새 값이 옛 token을 가려 인증이 꺼지지 않게)
+    #[test]
+    fn 새_이름과_옛_이름의_인증_방식이_다르면_거절한다() {
+        let token = [("JANGSEUNG_AUTH_SECRET", "s".repeat(32).leak() as &str), ("JANGSEUNG_AUTH_TOKENS", "alice:abcdefghijklmnopqrstuvwxyz")];
+        let with = |extra: &[(&'static str, &'static str)]| {
+            let mut pairs: Vec<(&str, &str)> = token.to_vec();
+            pairs.extend_from_slice(extra);
+            auth_config(&Env::from_pairs(pairs))
+        };
+        for bad in [&[("JANGSEUNG_AUTH", ""), ("B_STUDIO_AUTH", "token")][..], &[("JANGSEUNG_AUTH", "none"), ("B_STUDIO_AUTH", "proxy")], &[("JANGSEUNG_AUTH", "token"), ("B_STUDIO_AUTH", "proxy")]] {
+            match with(bad) {
+                Err(ConfigError::Message(message)) => assert!(message.contains("B_STUDIO_AUTH"), "{message}"),
+                _ => panic!("거절해야 한다: {bad:?}"),
+            }
+        }
+        assert!(matches!(with(&[("JANGSEUNG_AUTH", "token"), ("B_STUDIO_AUTH", " token ")]).map(|c| c.mode), Ok(Mode::Token)));
+        assert!(matches!(with(&[("JANGSEUNG_AUTH", ""), ("B_STUDIO_AUTH", "none")]).map(|c| c.mode), Ok(Mode::None)));
+        assert!(matches!(with(&[("B_STUDIO_AUTH", "")]).map(|c| c.mode), Ok(Mode::None)));
+        assert!(matches!(with(&[("B_STUDIO_AUTH", "token")]).map(|c| c.mode), Ok(Mode::Token)));
     }
 
     /// 프로세스 환경에서 모을 때도 두 이름을 모두 담고, 목록에 없는 이름은 담지 않는다

@@ -77,6 +77,11 @@ export type Env = Record<string, string | undefined>;
 /** 설정이 틀리면 인증이 조용히 꺼지지 않도록 던진다 */
 export function authConfig(env: Env = process.env): AuthConfig {
   const mode = readEnv(env, 'JANGSEUNG_AUTH')?.trim() || 'none';
+  // 새 이름이 이기는 규칙에서는 빈 새 값이 옛 B_STUDIO_AUTH=token을 가려 인증이 꺼질 수 있다. 둘이 다르면 하나를 고르지 않는다
+  const legacyMode = env.B_STUDIO_AUTH;
+  if (env.JANGSEUNG_AUTH !== undefined && legacyMode !== undefined && (legacyMode.trim() || 'none') !== mode) {
+    throw new Error('JANGSEUNG_AUTH와 옛 이름 B_STUDIO_AUTH가 서로 다른 인증 방식을 가리킵니다. 하나만 두거나 같은 값으로 맞추세요');
+  }
   if (mode !== 'none' && mode !== 'token' && mode !== 'proxy') {
     throw new Error(`JANGSEUNG_AUTH는 none, token, proxy 중 하나여야 합니다 (지금 값: ${mode})`);
   }
