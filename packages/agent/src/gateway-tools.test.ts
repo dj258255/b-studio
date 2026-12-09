@@ -1,6 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import type { LoadedProject } from '@jangseung/spec';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { gatewayToolSpecs, guardBuiltinTool, terminalGatewayNote } from './gateway-tools';
 import { createOrdersProject } from './test-helpers';
 import { Workspace } from './workspace';
@@ -70,6 +71,57 @@ describe('terminalGatewayNote (세션 터미널의 CLI가 대화를 시작할 �
     expect(note).not.toContain('이 컨테이너');
     expect(note).toContain('Stop hook feedback');
     expect(note.length).toBeLessThan(3000);
+  });
+});
+
+/**
+ * 프롬프트 캐시(#1747, ADR-317): CLI가 API에 보내는 접두사의 맨 앞은 도구 목록(`tools`)이고, 세션 시작 훅의 글이 그 뒤 대화 앞머리에 든다.
+ * 같은 프로젝트의 두 세션은 이 둘이 바이트까지 같아야 캐시가 겹친다. 폴더 경로·시각·무작위 값이 들어가면 세션마다 달라진다.
+ */
+describe('관문이 붙이는 도구 목록과 세션 시작 글은 세션끼리 같다 (#1747)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** 같은 프로젝트 설정으로 작업 폴더만 다른 프로젝트. 서비스·부가 서비스·외부 API·계약이 모두 있는 모양이다 */
+  function projectAt(root: string): LoadedProject {
+    return {
+      root,
+      spec: { name: 'shop' },
+      managed: [
+        ['web', { source: 'managed', template: 'next', path: 'web', port: 3000, preview: 'iframe' }],
+        ['api', { source: 'managed', template: 'spring-boot', path: 'api', port: 8080, preview: 'openapi', contract: { extract: '/v3/api-docs' } }],
+      ],
+      external: [['billing', { source: 'external' }]],
+      composeServices: ['web', 'api', 'db', 'cache'],
+    } as unknown as LoadedProject;
+  }
+
+  it('작업 폴더·시각·무작위 값이 달라도 도구 목록(이름·설명·스키마·순서)과 두 방식의 시작 글이 같다', () => {
+    const first = projectAt('/tmp/session-aaaa1111/work');
+    const firstSpecs = JSON.stringify(gatewayToolSpecs(first));
+    const firstNotes = [terminalGatewayNote(first, 'container'), terminalGatewayNote(first, 'host')];
+
+    vi.spyOn(Date, 'now').mockReturnValue(1_900_000_000_000);
+    vi.spyOn(Math, 'random').mockReturnValue(0.123456);
+    const second = projectAt('/var/folders/zz/session-bbbb2222/work');
+    expect(JSON.stringify(gatewayToolSpecs(second))).toBe(firstSpecs);
+    expect([terminalGatewayNote(second, 'container'), terminalGatewayNote(second, 'host')]).toEqual(firstNotes);
+
+    // 경로는 어느 쪽에도 새지 않는다(새면 위가 우연히 같은 것일 수 있다)
+    for (const text of [firstSpecs, ...firstNotes]) {
+      expect(text).not.toContain('session-aaaa1111');
+      expect(text).not.toContain('/tmp/');
+    }
+  });
+
+  it('도구 목록은 서비스·외부 API·계약 서비스의 선언 순서를 따르고 부가 서비스는 compose 순서로 뒤에 붙는다(같은 파일이면 같은 순서)', () => {
+    const specs = gatewayToolSpecs(projectAt('/tmp/a'));
+    const names = specs.map((spec) => spec.name);
+    // 도구 순서는 코드에 적힌 고정 순서다
+    expect(names).toEqual(['run_in_service', 'restart_service', 'service_logs', 'service_stats', 'http_request', 'call_external_api', 'get_contract']);
+    const enumOf = (tool: string, field: string) => ((specs.find((spec) => spec.name === tool)!.input_schema as { properties: Record<string, { enum?: string[] }> }).properties[field]!.enum);
+    expect(enumOf('run_in_service', 'service')).toEqual(['web', 'api']);
+    expect(enumOf('restart_service', 'service')).toEqual(['web', 'api', 'db', 'cache']);
+    expect(enumOf('get_contract', 'service')).toEqual(['api']);
   });
 });
 
