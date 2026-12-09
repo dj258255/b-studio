@@ -268,6 +268,8 @@ export type Effect =
   | { type: 'quit'; confirmed?: boolean }
   /** 고른 칸에 그냥 셸 칸을 연다(#873) */
   | { type: 'shell'; slot: number }
+  /** 고른 셸 칸을 스크립트(jangseung exec)에 열고 닫는다. 사람의 키로만 만들어진다 */
+  | { type: 'scriptOpen'; slot: number; id: string }
   | { type: 'prompt' }
   | { type: 'preview'; text: string }
   | { type: 'submit'; projectId: string; request: string; choice: string; allowCheckChanges?: true }
@@ -937,6 +939,12 @@ function commandKey(start: DeskState, key: string, effects: Effect[]): DeskState
   if (key === 'c') {
     if (isShellId(state.slots[state.focus])) return { ...done, message: SHELL_TAKEN };
     effects.push({ type: 'shell', slot: state.focus });
+    return done;
+  }
+  if (key === 'k') {
+    const id = state.slots[state.focus];
+    if (!id || !isShellId(id)) return { ...done, message: '셸 칸에서만 씁니다(Ctrl-b c로 연 칸을 고르세요). 에이전트 세션 칸은 스크립트에 열지 않습니다' };
+    effects.push({ type: 'scriptOpen', slot: state.focus, id });
     return done;
   }
   if (key === 'p' || key === 'r' || key === ',') {

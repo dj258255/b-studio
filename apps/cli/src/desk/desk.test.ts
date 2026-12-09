@@ -227,10 +227,14 @@ async function tick(ms = 50): Promise<void> {
 function setup(items: DeskItem[] = [item('a'), item('b')], options: DeskAppOptions = {}) {
   const client = new FakeClient(items);
   const io = new FakeIo();
-  const app = new DeskApp(client, items, io, options);
+  // 셸 통합용 임시 파일은 시험마다 따로 만든 폴더에 두고 끝나면 지운다(시스템 임시 폴더에 남기지 않는다)
+  const shellTmp = mkdtempSync(path.join(tmpdir(), 'desk-shelltmp-'));
+  shellTmps.push(shellTmp);
+  const app = new DeskApp(client, items, io, { shellTmp, ...options });
   const done = app.run();
   return { client, io, app, done };
 }
+const shellTmps: string[] = [];
 
 /** 사이드바 첫 세션을 칸 1에 연다 */
 async function openFirst(ctx: ReturnType<typeof setup>): Promise<void> {
@@ -244,6 +248,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  for (const dir of shellTmps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 describe('desk 작업대(#860)', () => {

@@ -8,8 +8,11 @@ import { connectStudio, CtlError, type ConnectOptions } from './connect';
 import { DEFAULT_TIMING, events, exitFor, keys, ls, newSession, read, send, status, stopSession, wait, type Ctx } from './commands';
 import { finishSendText, readFileText, readStdinText, sendSourceOf, type StdinLike } from './send-input';
 import { EXIT, WAIT_TARGETS, type WaitTarget } from './phase';
+import { EXEC_DEFAULTS, execCommand } from './exec';
+import { deskExecDir } from '../desk/exec-socket';
+import { commandLine, LIMITS } from '../desk/shell-exec';
 
-export const CTL_COMMANDS: readonly string[] = ['ls', 'new', 'send', 'keys', 'wait', 'read', 'status', 'events'];
+export const CTL_COMMANDS: readonly string[] = ['ls', 'new', 'send', 'keys', 'wait', 'read', 'status', 'events', 'exec'];
 
 export const CTL_USAGE = `스크립트로 세션 제어:
   jangseung ls [--project <p>] [--json]
@@ -23,6 +26,7 @@ export const CTL_USAGE = `스크립트로 세션 제어:
   jangseung status <세션> [--json]
   jangseung stop --session <세션> [--json]
   jangseung events [--session <세션>] [--json]
+  jangseung exec [--pane <칸 id>] [--desk <pid>] [--timeout <초>] [--max-bytes <N>] [--json] -- <명령> [인자...]
   모든 명령: --port <n>(스튜디오 포트, 기본: launch가 남긴 포트, 없으면 3000)
 
   <세션>은 id 전체나 겹치지 않는 앞부분이다. <프로젝트>는 id나 이름이다
@@ -49,6 +53,11 @@ export const CTL_USAGE = `스크립트로 세션 제어:
   status  게이트 결과, 체크포인트, 바뀐 파일, 토큰, 확인 필요 항목
   stop    세션을 멈춘다(기록과 작업 복사본은 남는다). 스튜디오를 끄는 \`jangseung stop\`(옵션 없음)과 다르다. 빈 변수가 스튜디오를 끄지 않게 --session을 꼭 준다
   events  세션 상태가 바뀔 때마다 한 줄씩 낸다(--json이면 한 줄 JSON). 처음에 지금 세션을 snapshot으로 낸다. Ctrl-c로 끝낸다
+  exec    desk의 셸 칸(Ctrl-b c)에 명령 하나를 넣고 출력과 종료 코드를 받는다. 이 명령만 스튜디오가 아니라 desk에 붙는다(셸 칸은 desk가 띄운 로컬 셸이다).
+          명령과 인자는 \`--\` 뒤에 따로따로 준다(셸 문자열이 아니다. desk가 낱말마다 따옴표를 씌워 한 줄로 넣는다). 개행·탭·ESC 같은 제어 문자가 든 인자는 거절한다(2).
+          프롬프트에서 입력을 기다리는 것이 셸 통합 표지로 확인될 때만 넣고, 앞 명령이 돌거나(12) 입력줄에 글이 있거나(12) 셸 통합이 없으면(13) 아무것도 넣지 않는다.
+          칸은 기본으로 닫혀 있고 사람이 desk에서 Ctrl-b k로 연 칸에만 넣는다(닫힌 칸 16). 에이전트 세션 칸에는 넣지 않는다(14). --pane을 안 주면 셸 칸이 하나일 때 그 칸. --timeout 기본 300초(1~3600), 넘으면 3(명령은 셸에서 계속 돈다). --max-bytes 기본 1048576(상한 8388608), 넘는 출력은 잘라 알린다.
+          성공하면 stdout에 명령의 출력만 쓴다. 명령이 0이 아닌 종료 코드로 끝나면 11(--json의 exitCode가 그 값). 끝을 확인하지 못하면 15
 
 종료 코드:
   0 성공 · 조건 맞음(게이트를 기다렸다면 통과)       6 세션이 끝났는데 기다리던 조건이 아니다
@@ -56,7 +65,10 @@ export const CTL_USAGE = `스크립트로 세션 제어:
   2 사용법                                           8 세션·프로젝트가 없다
   3 시간 초과                                        9 send: 보냈지만 CLI가 받았다는 확인을 못 했다
   4 권한 확인에서 기다린다                            10 gate: 쉬는 중인데 게이트 판정이 없다
-  5 질문·입력 요구에서 기다린다
+  5 질문·입력 요구에서 기다린다                       11 exec: 명령이 0이 아닌 종료 코드로 끝났다
+  12 exec: 셸이 바쁘다·입력줄에 글이 있어 넣지 않았다   13 exec: 셸 통합이 없어 넣지 않았다
+  14 exec: 셸 칸이 아니라서(에이전트 칸 등) 넣지 않았다  15 exec: 넣었지만 끝·종료 코드를 확인하지 못했다
+  16 exec: 그 칸을 사람이 스크립트에 열지 않아 넣지 않았다(desk에서 그 칸을 골라 Ctrl-b k)
 
 인증:
   개인 PC는 jangseung launch가 만든 로컬 토큰 파일을 desk처럼 읽는다.
@@ -82,6 +94,9 @@ const options = {
   lines: { type: 'string' },
   raw: { type: 'boolean', default: false },
   session: { type: 'string' },
+  pane: { type: 'string' },
+  desk: { type: 'string' },
+  'max-bytes': { type: 'string' },
   help: { type: 'boolean', short: 'h', default: false },
 } as const;
 
@@ -106,15 +121,20 @@ export interface CtlDeps {
   connect?: (env: Record<string, string | undefined>, options: ConnectOptions) => ReturnType<typeof connectStudio>;
   timing?: Partial<typeof DEFAULT_TIMING>;
   signal?: AbortSignal;
+  /** exec가 붙을 desk 소켓 폴더(기본: ~/.cache/b-studio/desk-exec). 테스트가 임시 폴더를 준다 */
+  execDir?: string;
   /** --stdin이 읽는 곳(기본: process.stdin). 테스트가 끼운다 */
   stdin?: StdinLike;
 }
 
 /** argv는 명령 이름부터다(예: ['wait', 's1', '--for', 'idle']). 종료 코드를 돌려준다 */
 export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
+  // exec는 명령을 `--` 뒤에 따로 받는다: 앞쪽만 옵션으로 읽고, 뒤는 한 글자도 해석하지 않고 그대로 낱말 배열로 쓴다
+  const dash = argv[0] === 'exec' ? argv.indexOf('--') : -1;
+  const execWords = dash >= 0 ? argv.slice(dash + 1) : [];
   let parsed: ReturnType<typeof parseArgs<{ options: typeof options; allowPositionals: true }>>;
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options });
+    parsed = parseArgs({ args: dash >= 0 ? argv.slice(0, dash) : argv, allowPositionals: true, options });
   } catch (error) {
     return usageError(error instanceof Error ? error.message : String(error));
   }
@@ -136,6 +156,34 @@ export async function ctlMain(argv: string[], deps: CtlDeps): Promise<number> {
     const need = (count: number, text: string): void => {
       if (rest.length !== count) throw new CtlError(`사용법: ${text}`, EXIT.usage);
     };
+    if ((values.pane !== undefined || values.desk !== undefined || values['max-bytes'] !== undefined) && command !== 'exec') throw new CtlError('--pane·--desk·--max-bytes는 jangseung exec에서만 씁니다', EXIT.usage);
+    if (command === 'exec') {
+      const usage = '사용법: jangseung exec [--pane <칸 id>] [--desk <pid>] [--timeout <초>] [--max-bytes <N>] [--json] -- <명령> [인자...]';
+      if (dash < 0 || rest.length !== 0 || execWords.length === 0) throw new CtlError(usage, EXIT.usage);
+      // 제어 문자·너무 긴 줄은 desk에 붙기 전에 거절한다(desk도 같은 검사를 하므로 이쪽은 빠른 사용법 오류일 뿐이다)
+      const built = commandLine(execWords);
+      if ('error' in built) throw new CtlError(built.error, EXIT.usage);
+      const timeout = positiveInt(values.timeout, '--timeout', LIMITS.timeoutMs.min / 1000);
+      if (timeout instanceof CtlError) throw timeout;
+      if (timeout !== undefined && timeout > LIMITS.timeoutMs.max / 1000) throw new CtlError(`--timeout은 ${LIMITS.timeoutMs.min / 1000}~${LIMITS.timeoutMs.max / 1000}초 사이여야 합니다 (지금 값: ${values.timeout})`, EXIT.usage);
+      const maxBytes = positiveInt(values['max-bytes'], '--max-bytes', LIMITS.maxBytes.min);
+      if (maxBytes instanceof CtlError) throw maxBytes;
+      if (maxBytes !== undefined && maxBytes > LIMITS.maxBytes.max) throw new CtlError(`--max-bytes는 ${LIMITS.maxBytes.max} 이하여야 합니다 (지금 값: ${values['max-bytes']})`, EXIT.usage);
+      const desk = positiveInt(values.desk, '--desk', 1);
+      if (desk instanceof CtlError) throw desk;
+      // desk에 붙는 명령이라 스튜디오에는 붙지 않는다
+      return await execCommand({
+        dir: deps.execDir ?? deskExecDir(deps.env),
+        argv: execWords,
+        ...(values.pane === undefined ? {} : { pane: values.pane }),
+        ...(desk === undefined ? {} : { desk }),
+        timeoutSec: timeout ?? EXEC_DEFAULTS.timeoutSec,
+        maxBytes: maxBytes ?? EXEC_DEFAULTS.maxBytes,
+        json: values.json,
+        out: deps.out,
+        err: deps.err,
+      });
+    }
     if (values.changed && command !== 'wait') throw new CtlError('--changed는 jangseung wait에서만 씁니다', EXIT.usage);
     if ((values.stdin || values['from-file'] !== undefined) && command !== 'send') throw new CtlError('--stdin·--from-file은 jangseung send에서만 씁니다', EXIT.usage);
     let sendText: { text: string; fromArg: boolean } | undefined;
