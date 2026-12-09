@@ -3309,7 +3309,7 @@ describe('같은 게이트 실패가 이어지면 시도 상한 전에 알린다
   }, 30_000);
 });
 
-describe('관문이 붙이는 도구 목록과 세션 시작 글은 같은 프로젝트의 세션끼리 같다 (#1747, ADR-317)', () => {
+describe('관문이 붙이는 도구 목록과 세션 시작 글은 같은 프로젝트의 세션끼리 같다 (#1747, ADR-316)', () => {
   it('세션 id·작업 복사본 경로·시각이 다른 두 세션이 받는 도구 목록과 세션 시작 글이 바이트까지 같고, 그 값들은 어디에도 실리지 않는다', async () => {
     const first = await open();
     const firstSpecs = JSON.stringify(first.gateway.toolSpecs());

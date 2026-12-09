@@ -22,6 +22,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+mod baseline;
+#[cfg(all(test, unix))]
+#[allow(non_snake_case)]
+mod baseline_tests;
 mod declared;
 mod service_http;
 #[cfg(all(test, unix))]
@@ -46,6 +50,7 @@ use jangseung_guard::requirement_integrity::MANUAL_VERIFICATION_CHECK;
 use jangseung_guard::spec_load::SPEC_FILE;
 use jangseung_guard::test_weakening::Change;
 
+pub use baseline::{baseline_input, BASELINE_READY_MARK, BASELINE_SCRIPT};
 pub use service_http::{ServiceRequest, ServiceResponse, SERVICE_BODY_CAP};
 
 use crate::checkpoint_remote::Hook;
@@ -217,6 +222,22 @@ pub trait GateEffects: Send + Sync {
         Box::pin(async { Err(SandboxFailure::missing("컨테이너 안 명령 실행")) })
     }
 
+    // ── 변경 전 기준 라벨(H6c-2b) ──
+    // 호스트는 부르기 전에 세 신호를 보고 기다리는 동안에도 세 신호와 겨룬다(이기면 효과 Future는 버려진다). 이 효과들의 답은 피드백 글의 라벨에만 쓰이고 통과·실패 판정에는 닿지 않는다.
+
+    /// 변경 전 나무의 재료(TS `baselineFromCheckpoints(...).load()`): 마지막 체크포인트와 지금 작업 복사본이 다른 파일과 체크포인트의 내용.
+    /// `checkpoint_changes::baseline_from_checkpoints`가 같은 저장소·규칙으로 읽는다. 읽는 곳이 없거나 못 읽으면 호스트는 라벨을 `unknown`으로 정한다(`before`로 추정하지 않는다).
+    /// 호스트는 돌려받은 파일 수(200)·바이트(256KiB) 상한을 한 번 더 본다. 기본 구현은 `missing`이다
+    fn baseline_snapshot(&self) -> SandboxFuture<crate::checkpoint_changes::BaselineSnapshot> {
+        Box::pin(async { Err(SandboxFailure::missing("변경 전 나무의 재료 읽기")) })
+    }
+
+    /// 서비스 컨테이너 안에서 명령을 돌리되 **표준 입력에 `input`을 넣는다**(TS `sandbox.exec(service, command, { input })`). 변경 전 기준의 복사·되돌리기·시험 실행 한 번이 쓴다.
+    /// `command`는 인자 배열 전체다(셸 문자열로 잇지 않는다). `exec`와 같은 규칙: 읽는 양에 상한을 두고, 버려지면 컨테이너 안 프로세스를 끊는다. 기본 구현은 `missing`이다
+    fn exec_with_input(&self, _service: String, _command: Vec<String>, _input: String) -> SandboxFuture<ExecOutput> {
+        Box::pin(async { Err(SandboxFailure::missing("표준 입력을 넣은 컨테이너 안 명령 실행")) })
+    }
+
     // ── 동시 요청 확인(H6c-2c) ──
     // 호스트는 부르기 전에 세 신호를 보고 기다리는 동안에도 세 신호와 겨룬다. 요청은 호스트가 `request_timeout_ms`로도 끊는다(Future를 버리는 것이 곧 취소다).
 
@@ -271,6 +292,8 @@ pub struct HookRun {
     verify: Mutex<Option<Arc<verify::VerifySet>>>,
     /// 이번 `check()`가 발급한 서비스 주소와 출처를 확인한 요청 주소(동시 요청 확인, H6c-2c). `check()`마다 새로 만든다
     service_http: Mutex<service_http::IssuedUrls>,
+    /// 이번 `check()`가 이미 정한 변경 전 기준 라벨(시험 하나 = 서비스와 명령). `before`·`now`만 담는다(TS `baselineLabels`). `check()`마다 새로 만든다
+    baselines: Mutex<std::collections::HashMap<(String, Vec<String>), baseline::BaselineLabel>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -591,7 +614,7 @@ impl GateHost {
 
     #[doc(hidden)]
     pub fn hook_run(&self) -> Arc<HookRun> {
-        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None), service_http: Mutex::new(service_http::IssuedUrls::default()) })
+        Arc::new(HookRun { core: self.core.clone(), thrown: Mutex::new(None), verify: Mutex::new(None), service_http: Mutex::new(service_http::IssuedUrls::default()), baselines: Mutex::new(std::collections::HashMap::new()) })
     }
 
     /// 모델이 턴을 끝낼 때마다 부른다. **입구에서 앞 결과를 먼저 비우고**, `Ok`로 끝날 때만 채운다(`Err`·패닉·버림이면 `None`으로 남는다)

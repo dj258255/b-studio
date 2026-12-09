@@ -13,7 +13,8 @@
 //! - `declaredClearReports`: 지우지 못해도 시험은 돌린다(TS와 같다, `ok:false`). 서비스는 선언한 시험의 서비스여야 한다(아니면 fatal). managed에 없는 서비스는 아무것도 하지 않는다.
 //! - `declaredStats`·`declaredRestart`: OOM 되살리기 전용이다. 실패는 값(`ok:false`)이고 `gate_declared`가 삼킨다(TS와 같다). 재시작 대상은 선언한 시험의 서비스여야 한다.
 //! - `declaredRedact`·`declaredPageData`·`declaredThrowGraphError`: 순수 계산이다. 모르는 모양은 fatal이다.
-//! - `declaredBaseline`: 이번 조각은 옮기지 않는다. 항상 `{label:"unknown", reason:"no-baseline"}`(TS가 기준이 없을 때와 같다). 판정·재시도 횟수는 이 값을 읽지 않고 피드백 글만 달라진다.
+//! - `declaredBaseline`: 변경 전 기준 라벨(H6c-2b, ADR-315, `baseline.rs`). 요청의 서비스·명령은 선언한 시험과 같아야 한다(아니면 fatal, 효과는 부르지 않는다).
+//!   `before`는 표시를 받고 0이 아닌 코드(126·127 제외)로 끝났을 때뿐이고 그 밖의 모든 실패·시간 초과·취소·재료 모름은 `unknown`이다. 판정·재시도 횟수는 이 값을 읽지 않고 피드백 글만 달라진다.
 
 use std::time::Duration;
 
@@ -254,7 +255,7 @@ impl Core {
                 if !is_declared(&tests, &service, &command) {
                     return Err(hook_error("선언하지 않은 시험의 기준 라벨을 묻는 요청입니다"));
                 }
-                Ok(ok(vec![("label", JsValue::str("unknown")), ("reason", JsValue::str("no-baseline"))]))
+                Ok(ok(run.baseline_label_cached(&service, &command).await.answer()))
             }
             other => Err(hook_error(format!("이 엔진이 아직 구현하지 않은 게이트 콜백입니다: {other}"))),
         }
