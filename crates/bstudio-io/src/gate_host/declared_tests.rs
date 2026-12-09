@@ -187,7 +187,7 @@ async fn tests만_있으면_계획을_답한다() {
 
 #[tokio::test]
 async fn 다른_선언이_하나라도_섞이면_fatal이다() {
-    for other in [r#""pageChecks":[{"service":"web","path":"/","mode":"http"}]"#, r#""concurrencyChecks":[{"name":"c"}]"#, r#""loadChecks":[{"name":"l"}]"#, r#""autoPageChecks":{"service":"web","mode":"http"}"#] {
+    for other in [r#""pageChecks":[{"service":"web","path":"/","mode":"http"}]"#, r#""loadChecks":[{"name":"l"}]"#, r#""autoPageChecks":{"service":"web","mode":"http"}"#] {
         let w = world_with(&format!(r#"{{"workflow":{{"tests":[{UNIT}],{other}}}}}"#), 600_000.0, None).await;
         let run = w.host.hook_run();
         assert!(is_fatal(&ask(&run, r#"{"op":"declaredBegin"}"#).await), "{other}");
@@ -477,7 +477,7 @@ async fn 기준_라벨은_모름으로_답한다() {
 #[tokio::test]
 async fn 이번_조각이_답하지_않는_선언_콜백은_모두_fatal이다() {
     let w = world(&format!("[{UNIT}]")).await;
-    for op in ["declaredEndpoint", "declaredResolveUrl", "declaredRequest", "declaredPageFetch", "declaredServiceUrl", "declaredBrowserRun", "declaredWarn", "declaredAutoReady", "declaredLoadSupported", "declaredRunLoad", "declaredNope"] {
+    for op in ["declaredPageFetch", "declaredServiceUrl", "declaredBrowserRun", "declaredWarn", "declaredAutoReady", "declaredLoadSupported", "declaredRunLoad", "declaredNope"] {
         assert!(is_fatal(&ask(&w.host.hook_run(), &format!(r#"{{"op":"{op}"}}"#)).await), "{op}");
     }
 }

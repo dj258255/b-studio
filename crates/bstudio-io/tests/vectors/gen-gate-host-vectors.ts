@@ -1,5 +1,5 @@
 /**
- * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
+ * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
  *
  * 순서 기계(`gate_check.rs`)는 TS 쪽과 Rust 쪽이 같은 코드이므로 달라질 수 있는 곳은 콜백(op → 응답)뿐이다. 그래서 `native.gateCheckRun`을 감싸 콜백 대본을 뽑는다.
  *  - `e2e`: 진짜 `gateCheckRun`을 부르되 훅을 감싸 `{op, 요청, 응답}`을 모두 적는다. 바뀐 파일이 있는 경로도 끝까지 돈다(서비스 확인 콜백, H6c-1c).
@@ -8,7 +8,7 @@
  *  - `probe`: 감싼 함수가 `gateCheckRun`을 부르지 않고 받은 훅에 요청을 직접 넣어 응답을 적는다. 순서 기계가 한 경로에서 부르지 않는 모양(`setState`의 여러 필드, `retrySleep`,
  *    `declaredBegin`의 선언 모양 등)을 TS와 견주려는 것이다. 끝에 게이트의 공개 필드와 이벤트도 적는다.
  * `before`는 게이트를 만들기 전에, `after`는 만든 뒤(실행 중)에 프로젝트 폴더에 쓰는 파일이다(`null`은 지운다). 요구사항 문서의 "실행 전 모습"은 만들 때 고정된다.
- * `rustFatal`이 참인 probe는 **Node와 일부러 다르다**: TS는 답하지만 이 엔진은 `{fatal:true}`(모름)로 닫는다(선언한 검사가 있는 프로젝트, c-2·c-3 전).
+ * `rustFatal`이 참인 probe는 **Node와 일부러 다르다**: TS는 답하지만 이 엔진은 `{fatal:true}`(모름)로 닫는다(화면·부하·자동 선언이 있는 프로젝트(c-3 전), 발급·승인하지 않은 주소(H6c-2c)).
  *
  * 기계에 달린 값을 벡터에 넣지 않는다: 임시 경로·시각·inode가 없고, 대소문자만 다른 이름과 NFC/NFD가 섞인 이름은 쓰지 않는다.
  *
@@ -49,6 +49,18 @@ interface SandboxScript {
   secrets?: string[];
   /** `sandbox.exec`의 대본. 키는 `서비스 명령(공백으로 이음)`이고 없으면 종료 코드 0·빈 출력이다 */
   exec?: Record<string, { exitCode?: number; stdout?: string; stderr?: string; error?: { message: string; platform?: boolean } }>;
+  /** `sandbox.endpoint`의 대본(없으면 `http://127.0.0.1:1`) */
+  endpoint?: { url?: string; error?: { message: string; platform?: boolean } };
+  /** 서비스 요청의 대본. 키는 `METHOD href`. 없으면 상태 200·본문 `{}`다 */
+  http?: Record<string, HttpEntry>;
+  /** 서비스 요청의 대본(요청한 순서대로 N번째). 있으면 `http`보다 먼저 쓴다 */
+  httpSeq?: HttpEntry[];
+}
+
+interface HttpEntry {
+  status?: number;
+  text?: string;
+  error?: { message: string; platform?: boolean };
 }
 
 interface Scenario {
@@ -109,6 +121,11 @@ const T_UNIT = { name: 'unit', service: 'api', command: ['npm', 'test'] };
 const T_WEB = { name: 'e2e', service: 'web', command: ['pnpm', 'e2e'] };
 /** 선언한 시험 사례의 바탕: api 서비스 하나와 바뀐 파일 하나(서비스 확인을 지나 선언한 검사까지 간다) */
 const TESTS_BASE = { managed: [['api', { path: 'api', template: 'fastapi' }]], before: { 'api/a.py': 'print(1)\n' }, tracked: ['api/a.py'] };
+/** 한 번만 성공해야 하는 구매 요청 세 개(동시 요청 확인, H6c-2c) */
+const CONC_BUY = { name: 'buy', service: 'api', method: 'POST', path: '/buy', concurrent: 3, headers: { 'x-test': '1' }, body: '{"id":1}', expect: { successCount: { exactly: 1 }, allStatusIn: [201, 409] } };
+const CONC_THEN = { ...CONC_BUY, expect: { ...CONC_BUY.expect, then: { path: '/stock', jsonPath: 'stock', equals: 0 } } };
+const ONE_WINNER: HttpEntry[] = [{ status: 201, text: '{"ok":1}' }, { status: 409, text: '{}' }, { status: 409, text: '{}' }];
+const BUY_URL = 'POST http://127.0.0.1:1/buy';
 const check = (name: string, ok: boolean, extra: Json = {}): Json => ({ stage: 'review', name, ok, attempts: 1, ...(ok ? {} : { detail: `${name} 실패` }), ...extra });
 
 const scenarios: Scenario[] = [
@@ -328,12 +345,71 @@ const scenarios: Scenario[] = [
   { name: 'probe-stray-processes-abort', kind: 'probe', abort: true, managed: WEB_SERVICES, requests: [{ op: 'strayProcesses' }] },
 
 
+  // ── 동시 요청 확인(H6c-2c): 끝까지 도는 경로 ──
+  { name: 'e2e-concurrency-pass', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { httpSeq: ONE_WINNER } },
+  { name: 'e2e-concurrency-exactly-violated-all-succeed', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { http: { [BUY_URL]: { status: 201 } } } },
+  { name: 'e2e-concurrency-all-conflict-zero-success', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { http: { [BUY_URL]: { status: 409 } } } },
+  { name: 'e2e-concurrency-status-outside-allowed', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { httpSeq: [{ status: 201 }, { status: 500 }, { status: 500 }] } },
+  { name: 'e2e-concurrency-redirect-status-not-success', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { http: { [BUY_URL]: { status: 302 } } } },
+  { name: 'e2e-concurrency-partial-response-one-effect-error', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { httpSeq: [{ status: 201 }, { status: 409 }, { error: { message: '연결이 끊겼습니다' } }] } },
+  { name: 'e2e-concurrency-all-effect-errors', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { http: { [BUY_URL]: { error: { message: '연결 거절' } } } } },
+  { name: 'e2e-concurrency-effect-error-platform', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { http: { [BUY_URL]: { error: { message: '도커가 응답하지 않습니다', platform: true } } } } },
+  { name: 'e2e-concurrency-endpoint-error', kind: 'e2e', ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { endpoint: { error: { message: 'api 컨테이너가 없습니다' } } } },
+  { name: 'e2e-concurrency-endpoint-error-platform', kind: 'e2e', ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { endpoint: { error: { message: '도커가 응답하지 않습니다', platform: true } } } },
+  { name: 'e2e-concurrency-path-leaves-host', kind: 'e2e', ...TESTS_BASE, workflow: { concurrencyChecks: [{ ...CONC_BUY, path: '//evil.example/buy' }] } },
+  { name: 'e2e-concurrency-path-other-port', kind: 'e2e', ...TESTS_BASE, workflow: { concurrencyChecks: [{ ...CONC_BUY, path: 'http://127.0.0.1:2/buy' }] } },
+  { name: 'e2e-concurrency-path-other-scheme', kind: 'e2e', ...TESTS_BASE, workflow: { concurrencyChecks: [{ ...CONC_BUY, path: 'file:///etc/passwd' }] } },
+  { name: 'e2e-concurrency-then-value-matches', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_THEN] }, sandbox: { httpSeq: ONE_WINNER, http: { 'GET http://127.0.0.1:1/stock': { status: 200, text: '{"stock":0}' } } } },
+  { name: 'e2e-concurrency-then-value-mismatch', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_THEN] }, sandbox: { httpSeq: ONE_WINNER, http: { 'GET http://127.0.0.1:1/stock': { status: 200, text: '{"stock":5}' } } } },
+  { name: 'e2e-concurrency-then-value-reserved-char', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_THEN] }, sandbox: { httpSeq: ONE_WINNER, http: { 'GET http://127.0.0.1:1/stock': { status: 200, text: '{"stock":"\uE001값"}' } } } },
+  { name: 'e2e-concurrency-then-request-fails', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_THEN] }, sandbox: { httpSeq: ONE_WINNER, http: { 'GET http://127.0.0.1:1/stock': { error: { message: '읽기 실패' } } } } },
+  { name: 'e2e-concurrency-then-path-leaves-host', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [{ ...CONC_BUY, expect: { ...CONC_BUY.expect, then: { path: '//evil.example/stock', jsonPath: 'stock', equals: 0 } } }] }, sandbox: { httpSeq: ONE_WINNER } },
+  { name: 'e2e-concurrency-at-most-pass', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [{ ...CONC_BUY, expect: { successCount: { atMost: 1 } } }] }, sandbox: { httpSeq: ONE_WINNER } },
+  { name: 'e2e-concurrency-get-drops-body', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [{ name: 'ping', service: 'api', method: 'GET', path: '/ping', concurrent: 2, body: '{"x":1}', expect: { allStatusIn: [200] } }] } },
+  { name: 'e2e-concurrency-two-checks-one-fails', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { concurrencyChecks: [{ ...CONC_BUY, expect: { allStatusIn: [201] } }, { ...CONC_BUY, name: 'other', path: '/other', expect: { allStatusIn: [201] } }] }, sandbox: { http: { [BUY_URL]: { status: 201 }, 'POST http://127.0.0.1:1/other': { status: 409 } } } },
+  { name: 'e2e-concurrency-with-tests-pass', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { tests: [T_UNIT], concurrencyChecks: [CONC_BUY] }, sandbox: { httpSeq: ONE_WINNER } },
+  { name: 'e2e-concurrency-with-tests-test-fails', kind: 'e2e', unordered: true, ...TESTS_BASE, workflow: { tests: [T_UNIT], concurrencyChecks: [CONC_BUY] }, sandbox: { httpSeq: ONE_WINNER, exec: { 'api npm test': { exitCode: 1, stderr: '시험 실패' } } } },
+  { name: 'e2e-concurrency-with-pages-rust-stops', kind: 'e2e', rustStopsAt: 'declaredBegin', ...TESTS_BASE, workflow: { concurrencyChecks: [CONC_BUY], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] } },
+
+  // ── 동시 요청 확인(H6c-2c): 훅에 직접 넣는 요청 ──
+  { name: 'probe-declared-endpoint', kind: 'probe', managed: WEB_SERVICES, workflow: { concurrencyChecks: [CONC_BUY] }, requests: [{ op: 'declaredEndpoint', service: 'api' }] },
+  { name: 'probe-declared-endpoint-error', kind: 'probe', managed: WEB_SERVICES, workflow: { concurrencyChecks: [CONC_BUY] }, sandbox: { endpoint: { error: { message: '서비스가 없습니다', platform: true } } }, requests: [{ op: 'declaredEndpoint', service: 'api' }] },
+  {
+    name: 'probe-declared-resolve-url',
+    kind: 'probe',
+    managed: WEB_SERVICES,
+    workflow: { concurrencyChecks: [CONC_BUY] },
+    requests: [
+      { op: 'declaredEndpoint', service: 'api' },
+      ...['/buy', 'buy', '../x?y=1#z', '', '//evil.example/x', 'http://evil.example/x', 'http://127.0.0.1:2/x', 'http://127.0.0.1/x', 'https://127.0.0.1:1/x', 'http://127.0.0.1:1/ok', 'http://127.0.0.1:1/@x', 'javascript:alert(1)', 'data:text/plain,x', 'file:///etc/passwd', '\\\\evil.example\\x', 'http://localhost:1/x', 'http://127.0.0.1:1@evil.example/x', '/한글 경로?q=가나', '/\uE001'].map((path) => ({ op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path })),
+    ],
+  },
+  { name: 'probe-declared-resolve-url-invalid-path', kind: 'probe', managed: WEB_SERVICES, workflow: { concurrencyChecks: [CONC_BUY] }, requests: [{ op: 'declaredEndpoint', service: 'api' }, { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: 'http://' }] },
+  {
+    name: 'probe-declared-request',
+    kind: 'probe',
+    managed: WEB_SERVICES,
+    workflow: { concurrencyChecks: [CONC_BUY] },
+    sandbox: { http: { [BUY_URL]: { status: 201, text: '{"ok":1,"메모":"\uE001"}' }, 'GET http://127.0.0.1:1/buy': { status: 404, text: '없음' }, 'PUT http://127.0.0.1:1/buy': { error: { message: '연결 거절', platform: true } } } },
+    requests: [
+      { op: 'declaredEndpoint', service: 'api' },
+      { op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/buy' },
+      { op: 'declaredRequest', href: 'http://127.0.0.1:1/buy', method: 'POST', headers: { 'x-test': '1' }, body: '{"id":1}' },
+      { op: 'declaredRequest', href: 'http://127.0.0.1:1/buy', method: 'GET', headers: { accept: 'application/json' }, body: '{}' },
+      { op: 'declaredRequest', href: 'http://127.0.0.1:1/buy', method: 'PUT' },
+    ],
+  },
+  // ── Node와 일부러 다름(H6c-2c): 발급·승인하지 않은 주소는 TS는 그대로 따르고 이 엔진은 fatal ──
+  { name: 'probe-declared-resolve-url-unissued-base-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { concurrencyChecks: [CONC_BUY] }, requests: [{ op: 'declaredResolveUrl', base: 'http://127.0.0.1:1', path: '/x' }] },
+  { name: 'probe-declared-request-unapproved-href-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { concurrencyChecks: [CONC_BUY] }, requests: [{ op: 'declaredRequest', href: 'http://127.0.0.1:1/buy', method: 'POST' }] },
+  { name: 'probe-declared-endpoint-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { concurrencyChecks: [CONC_BUY] }, requests: [{ op: 'declaredEndpoint', service: 'web' }] },
+
   // ── Node와 일부러 다름: 선언한 검사가 있으면 TS는 계획을 답하고 이 엔진은 fatal ──
   // 요구사항 문서가 스키마를 통과하지 못해 TS는 JSON 블록·빈 목록으로 되돌아가지만 이 엔진은 id를 확인하지 못해 닫는다
   { name: 'probe-requirement-records-invalid-draft-rust-fatal', kind: 'probe', rustFatal: true, before: { 'docs/requirements.md': REQ_PLAIN }, after: { 'docs/requirements.md': LONG_TITLE }, requests: [{ op: 'requirementRecords' }] },
   { name: 'probe-requirement-records-broken-json-block-rust-fatal', kind: 'probe', rustFatal: true, before: { 'docs/requirements.md': REQ_PLAIN }, after: { 'docs/requirements.md': `${REQ_PLAIN}\n<!-- b-studio-requirements\n{깨짐\n-->\n` }, requests: [{ op: 'requirementRecords' }] },
   { name: 'probe-declared-begin-tests-and-pages-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
-  { name: 'probe-declared-begin-tests-and-concurrency-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-tests-and-concurrency', kind: 'probe', workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-tests-and-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-tests-and-auto-rust-fatal', kind: 'probe', rustFatal: true, workflow: { tests: [{ name: 'unit', service: 'api', command: ['npm', 'test'] }], autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
   // 선언하지 않은 시험·서비스를 돌리라는 요청: TS는 그대로 돌리지만 이 엔진은 선언에서 읽은 것만 돌린다
@@ -341,8 +417,9 @@ const scenarios: Scenario[] = [
   { name: 'probe-declared-exec-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredExec', service: 'web', command: ['npm', 'test'] }] },
   { name: 'probe-declared-clear-reports-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredClearReports', service: 'web' }] },
   { name: 'probe-declared-restart-undeclared-service-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, requests: [{ op: 'declaredRestart', service: 'web' }] },
+  { name: 'probe-declared-begin-concurrency-and-pages-rust-fatal', kind: 'probe', rustFatal: true, workflow: { concurrencyChecks: [CONC_BUY], pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-pages-rust-fatal', kind: 'probe', rustFatal: true, workflow: { pageChecks: [{ service: 'web', path: '/', mode: 'http' }] }, requests: [{ op: 'declaredBegin' }] },
-  { name: 'probe-declared-begin-concurrency-rust-fatal', kind: 'probe', rustFatal: true, workflow: { concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
+  { name: 'probe-declared-begin-concurrency', kind: 'probe', workflow: { concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-auto-rust-fatal', kind: 'probe', rustFatal: true, workflow: { autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
 ];
@@ -388,7 +465,10 @@ function fakeSandbox(script: SandboxScript, execLog: Json[]): Record<string, unk
       if (entry?.error) throw new SandboxError(entry.error.message, undefined, { platform: entry.error.platform === true });
       return { exitCode: entry?.exitCode ?? 0, stdout: entry?.stdout ?? '', stderr: entry?.stderr ?? '' };
     },
-    endpoint: async () => ({ url: 'http://127.0.0.1:1' }),
+    endpoint: async () => {
+      if (script.endpoint?.error) throw new SandboxError(script.endpoint.error.message, undefined, { platform: script.endpoint.error.platform === true });
+      return { url: script.endpoint?.url ?? 'http://127.0.0.1:1' };
+    },
     redact: (text: string) => text,
     // 항상 둔다: 없으면 TS는 `unsupported`로 검사를 건너뛰고 이 엔진은 그렇게 답하지 않는다
     strayProcesses: async ({ signal }: { signal?: AbortSignal } = {}) => {
@@ -420,6 +500,18 @@ function fakeSandbox(script: SandboxScript, execLog: Json[]): Record<string, unk
   };
 }
 
+/** 대본대로 답하는 서비스 요청(H6c-2c). 실제 `requestService`가 GET에는 본문을 보내지 않는 것도 같게 적는다 */
+function fakeRequestService(script: SandboxScript, httpLog: Json[]): (url: string, init: { method: string; headers?: Record<string, string>; body?: string }) => Promise<{ status: number; text: string }> {
+  let index = 0;
+  return async (url, init) => {
+    const entry = script.httpSeq?.[index] ?? script.http?.[`${init.method} ${url}`];
+    index += 1;
+    httpLog.push({ href: url, method: init.method, headers: init.headers ?? null, body: init.method === 'GET' ? null : (init.body ?? null) });
+    if (entry?.error) throw new SandboxError(entry.error.message, undefined, { platform: entry.error.platform === true });
+    return { status: entry?.status ?? 200, text: entry?.text ?? '{}' };
+  };
+}
+
 async function run(scenario: Scenario, tmp: string): Promise<Json> {
   const root = path.join(tmp, 'project');
   mkdirSync(root, { recursive: true });
@@ -428,10 +520,12 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   const workspace = new Workspace(root);
   const events: AgentEvent[] = [];
   const execLog: Json[] = [];
+  const httpLog: Json[] = [];
   const controller = new AbortController();
   const gate = await VerificationGate.create({
     project,
     sandbox: fakeSandbox(scenario.sandbox ?? {}, execLog) as never,
+    requestService: fakeRequestService(scenario.sandbox ?? {}, httpLog),
     workspace,
     allowBreaking: false,
     maxVerifyAttempts: scenario.maxAttempts ?? 3,
@@ -495,7 +589,8 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   if (scenario.unordered) ops.sort((a, b) => (JSON.stringify([a.request, a.response]) < JSON.stringify([b.request, b.response]) ? -1 : 1));
   // 프로젝트 폴더 경로는 기계마다 다르다: 비교 전에 `<R>`로 바꾼다(Rust 시험도 같은 바꿈을 한다)
   if (scenario.unordered) execLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
-  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog };
+  if (scenario.unordered) httpLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog, httpCalls: httpLog };
   return JSON.parse(JSON.stringify(result).split(root).join('<R>')) as Json;
 }
 

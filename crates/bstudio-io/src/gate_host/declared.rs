@@ -4,8 +4,9 @@
 //! 통과를 정하는 코드(`gate_declared`)는 고치지 않는다. 여기는 그 코드가 부르는 콜백에 답한다. 컨테이너 안 명령·사용량·재시작은 효과 trait(`GateEffects`)에 맡긴다.
 //!
 //! 호출부별 막는 쪽/여는 쪽(끝까지 확인하지 못한 것은 통과가 아니라 실패나 모름이다):
-//! - `declaredBegin`: **여는 쪽**(틀리면 선언한 검사가 조용히 빠진다). `tests`만 있을 때 계획을 답한다. 다른 선언(`pageChecks`·`concurrencyChecks`·`loadChecks`·`autoPageChecks`)이
-//!   하나라도 있거나, 계약을 선언한 서비스가 있거나, 모르는 모양이 있으면 fatal이다(빈 계획으로 접지 않는다).
+//! - `declaredBegin`: **여는 쪽**(틀리면 선언한 검사가 조용히 빠진다). `tests`·`concurrencyChecks`(H6c-2c)만 있을 때 계획을 답한다. 다른 선언(`pageChecks`·`loadChecks`·`autoPageChecks`)이
+//!   하나라도 있거나, 계약을 선언한 서비스가 있거나, 모르는 모양이 있으면 fatal이다(빈 계획으로 접지 않는다). 동시 요청 확인은 TS가 담는 모양 그대로 계획에 담는다(판정이 읽는다).
+//! - `declaredEndpoint`·`declaredResolveUrl`·`declaredRequest`: 동시 요청 확인 전용. `service_http.rs`가 답한다.
 //! - `declaredExec`: **여는 쪽**(`exitCode 0`이 통과가 된다). 요청의 서비스·명령은 **부를 때의 게이트 상태의 선언**에 있는 시험과 같을 때만 효과로 간다(아니면 fatal, 효과는 부르지 않는다).
 //!   효과 오류·시간 초과·취소는 `ok:false`(시험 실패)이고, 종료 코드를 읽지 못하면 `exitCode`를 담지 않는다(0이 아니다). 효과를 꽂지 않았으면 fatal이다.
 //!   출력은 **가린 뒤** 글자 수 상한으로 자른다(`EXEC_OUTPUT_CAP`, 끝부분을 남긴다). 시험의 시간 상한은 호스트 옵션의 `test_timeout_ms`이고 세 신호와 함께 효과 Future를 버린다.
@@ -21,7 +22,7 @@ use bstudio_guard::test_run::{clear_test_reports_command, report_roots_for_inclu
 
 use super::reads::managed_of;
 use super::verify::{failed, strings};
-use super::{hook_error, ok, Core, ExecOutput, GateRunError};
+use super::{hook_error, ok, Core, ExecOutput, GateRunError, HookRun};
 
 type Res<T> = Result<T, GateRunError>;
 
@@ -47,8 +48,21 @@ fn command_of(value: Option<&JsValue>, what: &str) -> Res<Vec<String>> {
     }
 }
 
-/// 선언한 검사를 읽는다. **tests만** 허용하고, 다른 선언·계약·모르는 모양은 오류다(여는 쪽: 틀리면 선언한 검사가 조용히 빠진다)
-fn declared_tests(project: &JsValue) -> Res<Vec<DeclaredTest>> {
+/// 읽은 선언: 시험과 동시 요청 확인(판정이 읽는 선언 전체)
+struct Declared {
+    tests: Vec<DeclaredTest>,
+    concurrency: Vec<JsValue>,
+}
+
+/// 선언한 동시 요청 확인 항목: 객체이고 `name`·`service`가 글이어야 한다(아니면 모르는 모양이다)
+fn concurrency_service(item: &JsValue) -> Res<String> {
+    let JsValue::Obj(_) = item else { return Err(hook_error("workflow.concurrencyChecks 항목이 객체가 아닙니다")) };
+    text_of(item.prop("name"), "workflow.concurrencyChecks의 name")?;
+    text_of(item.prop("service"), "workflow.concurrencyChecks의 service")
+}
+
+/// 선언한 검사를 읽는다. **tests·concurrencyChecks만** 허용하고, 다른 선언·계약·모르는 모양은 오류다(여는 쪽: 틀리면 선언한 검사가 조용히 빠진다)
+fn declared_checks(project: &JsValue) -> Res<Declared> {
     let Some(spec @ JsValue::Obj(_)) = project.prop("spec") else { return Err(hook_error("프로젝트의 studio.yaml 값 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")) };
     match project.prop("managed") {
         Some(JsValue::Arr(entries)) => {
@@ -67,15 +81,25 @@ fn declared_tests(project: &JsValue) -> Res<Vec<DeclaredTest>> {
         _ => return Err(hook_error("managed 서비스 목록의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }
     let workflow = match spec.prop("workflow") {
-        None | Some(JsValue::Null) => return Ok(Vec::new()),
+        None | Some(JsValue::Null) => return Ok(Declared { tests: Vec::new(), concurrency: Vec::new() }),
         Some(workflow @ JsValue::Obj(_)) => workflow,
         Some(_) => return Err(hook_error("workflow 선언의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     };
-    for key in ["pageChecks", "concurrencyChecks", "loadChecks"] {
+    let concurrency = match workflow.prop("concurrencyChecks") {
+        None | Some(JsValue::Null) => Vec::new(),
+        Some(JsValue::Arr(items)) => {
+            for item in items {
+                concurrency_service(item)?;
+            }
+            items.clone()
+        }
+        Some(_) => return Err(hook_error("workflow.concurrencyChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
+    };
+    for key in ["pageChecks", "loadChecks"] {
         match workflow.prop(key) {
             None | Some(JsValue::Null) => {}
             Some(JsValue::Arr(items)) if items.is_empty() => {}
-            Some(JsValue::Arr(_)) => return Err(hook_error(format!("선언한 검사({key})는 아직 이 엔진에서 돌리지 않습니다(c-2·c-3)"))),
+            Some(JsValue::Arr(_)) => return Err(hook_error(format!("선언한 검사({key})는 아직 이 엔진에서 돌리지 않습니다(c-3)"))),
             Some(_) => return Err(hook_error(format!("workflow.{key}의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다"))),
         }
     }
@@ -84,7 +108,7 @@ fn declared_tests(project: &JsValue) -> Res<Vec<DeclaredTest>> {
         Some(JsValue::Obj(_)) => return Err(hook_error("선언한 검사(autoPageChecks)는 아직 이 엔진에서 돌리지 않습니다(c-3)")),
         Some(_) => return Err(hook_error("workflow.autoPageChecks의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
     }
-    match workflow.prop("tests") {
+    let tests = match workflow.prop("tests") {
         None | Some(JsValue::Null) => Ok(Vec::new()),
         Some(JsValue::Arr(items)) => items
             .iter()
@@ -99,7 +123,8 @@ fn declared_tests(project: &JsValue) -> Res<Vec<DeclaredTest>> {
             })
             .collect(),
         Some(_) => Err(hook_error("workflow.tests의 모양을 알 수 없어 선언한 검사를 읽지 못했습니다")),
-    }
+    }?;
+    Ok(Declared { tests, concurrency })
 }
 
 fn is_declared(tests: &[DeclaredTest], service: &str, command: &[String]) -> bool {
@@ -120,9 +145,14 @@ fn tail_chars(text: String, cap: usize) -> String {
 
 impl Core {
     /// 선언한 시험 콜백. 부를 때의 게이트 상태에서 선언을 읽는다
-    pub(super) async fn declared_op(&self, op: &str, request: &JsValue) -> Res<JsValue> {
-        let (tests, managed) = self.gate.with_state(|state| declared_tests(&state.project).map(|tests| (tests, state.project.clone())))?;
+    pub(super) async fn declared_op(&self, run: &HookRun, op: &str, request: &JsValue) -> Res<JsValue> {
+        let (declared, managed) = self.gate.with_state(|state| declared_checks(&state.project).map(|declared| (declared, state.project.clone())))?;
+        let Declared { tests, concurrency } = declared;
         match op {
+            "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" => {
+                let services = concurrency.iter().map(concurrency_service).collect::<Res<Vec<_>>>()?;
+                self.service_http_op(run, op, request, &services).await
+            }
             "declaredBegin" => {
                 let items = tests
                     .iter()
@@ -133,7 +163,7 @@ impl Core {
                     })
                     .collect();
                 let empty = || JsValue::Arr(Vec::new());
-                Ok(ok(vec![("pages", empty()), ("pageChecks", empty()), ("auto", JsValue::Null), ("tests", JsValue::Arr(items)), ("concurrency", empty()), ("loads", empty()), ("property", empty())]))
+                Ok(ok(vec![("pages", empty()), ("pageChecks", empty()), ("auto", JsValue::Null), ("tests", JsValue::Arr(items)), ("concurrency", JsValue::Arr(concurrency)), ("loads", empty()), ("property", empty())]))
             }
             "declaredExec" => {
                 let service = text_of(request.prop("service"), "declaredExec의 service")?;
