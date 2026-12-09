@@ -207,6 +207,13 @@ sandboxedOnly('Bash 쓰기 샌드박스(macOS sandbox-exec, Linux bwrap)', () =>
       expect(blocked.text).toContain('REFUSED');
       const control = await bash(connect(otherSock), { home });
       expect(control.text).toContain('CONNECTED HELLO');
+      // 경로 규칙을 비켜 가는 길: 쓸 수 있는 곳에 링크를 만들어 그 이름으로 붙는다. 심링크는 링크를 푼 경로로 판정되고, 하드 링크는 원본 쪽 쓰기 거부로 만들지 못한다
+      if (mac) {
+        const viaSymlink = await bash(`ln -s ${JSON.stringify(deskSock)} s.sock && ${connect(path.join(work, 's.sock'))}`, { home });
+        expect(viaSymlink.text).not.toContain('CONNECTED');
+        const viaHardlink = await bash(`ln ${JSON.stringify(deskSock)} h.sock; ${connect(path.join(work, 'h.sock'))}`, { home });
+        expect(viaHardlink.text).not.toContain('CONNECTED');
+      }
     } finally {
       for (const server of servers) server.close();
     }
@@ -325,6 +332,8 @@ describe('프로필·인자 만들기(어느 플랫폼에서나)', () => {
     const at = args.findIndex((arg, i) => arg === '--tmpfs' && args[i + 1] === deskDir);
     expect(at).toBeGreaterThan(0);
     expect(args.slice(at, at + 4)).toEqual(['--tmpfs', deskDir, '--remount-ro', deskDir]);
+    // 새 PID 이름 공간: 없으면 /proc/<desk pid>/root/... 로 덮지 않은 호스트 경로를 거쳐 소켓에 닿는다
+    expect(args).toContain('--unshare-pid');
     // 이 폴더는 desk가 쓰는 자리라 명령이 끝나도 치우지 않는다
     expect(placeholders).not.toContain(deskDir);
   });

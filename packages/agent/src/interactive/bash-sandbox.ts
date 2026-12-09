@@ -211,7 +211,9 @@ export function buildBwrapArgs(cwd: string, options: BashSandboxOptions = {}): s
 export function bwrapPlan(cwd: string, options: BashSandboxOptions = {}): { args: string[]; placeholders: string[] } {
   const plan = resolvePlan(cwd, options);
   const placeholders: string[] = [];
-  const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--die-with-parent', '--new-session'];
+  // --unshare-pid: 새 PID 이름 공간에서 새 /proc을 붙인다. 호스트 프로세스가 보이면 /proc/<pid>/root·cwd로 덮어 둔 경로(desk의 셸 칸 소켓 등)를
+  // 마운트 밖의 호스트 경로로 다시 열 수 있다
+  const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--die-with-parent', '--new-session'];
   const writableRoots = [...new Set([...plan.work, ...plan.tmp, ...plan.caches].map((entry) => realOf(entry)))].filter((dir) => existsSync(dir));
   // 쓸 곳 사이의 위쪽 폴더(옮겨지면 거부가 비켜 가는 폴더)도 마운트 지점으로 만든다. 마운트 지점은 이름을 바꾸거나 지울 수 없다(EBUSY). 얕은 것부터 연결한다
   const pinned = [...new Set(plan.pinned.map((entry) => realOf(entry)))].filter((dir) => existsSync(dir) && !writableRoots.includes(dir));
@@ -278,7 +280,7 @@ function probeSeatbelt(): string | null {
 
 function probeBwrap(): boolean {
   if (bwrapProbe !== undefined) return bwrapProbe;
-  const result = spawnSync('bwrap', ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '/bin/true'], { encoding: 'utf8', timeout: 10_000 });
+  const result = spawnSync('bwrap', ['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '/bin/true'], { encoding: 'utf8', timeout: 10_000 });
   bwrapProbe = !result.error && result.status === 0;
   return bwrapProbe;
 }
