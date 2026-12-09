@@ -1,7 +1,7 @@
 /**
  * 여러 AI 계정(#885). CLI마다 계정을 여럿 두고, 세션을 띄울 때 그 계정의 설정 폴더로 CLI를 띄운다.
  *
- * 계정 목록은 `$XDG_CONFIG_HOME/b-studio/accounts.json`(없으면 `~/.config/b-studio/accounts.json`)에 둔다. 사람이 고치는
+ * 계정 목록은 `$XDG_CONFIG_HOME/jangseung/accounts.json`(없으면 `~/.config/jangseung/accounts.json`)에 둔다. 새 자리가 없고 옛 `…/b-studio/accounts.json`이 있으면 옛 자리를 쓴다. 사람이 고치는
  * 설정이라 캐시 폴더가 아닌 설정 폴더다. 임시 파일에 쓴 뒤 이름을 바꾸고 0600으로 둔다(backend-rules.ts와 같다).
  *
  * 계정 = 이름 + CLI + 설정 폴더. 설정 폴더는 CLI가 로그인 정보와 대화 기록을 두는 자리다(claude는 CLAUDE_CONFIG_DIR,
@@ -18,6 +18,7 @@ import path from 'node:path';
 import { ACCOUNT_DIR_ENV } from '@jangseung/sandbox';
 import { CLI_ACCOUNT_BACKENDS, isCliAccountBackend, type CliAccountBackend } from './cli-accounts';
 import { StudioError } from './errors';
+import { pickDataPath } from '@jangseung/spec/data-dirs';
 
 export interface AiAccount {
   id: string;
@@ -25,7 +26,7 @@ export interface AiAccount {
   backend: CliAccountBackend;
   /** CLI의 설정 폴더(절대 경로, 홈 아래). 없으면 기본 계정이다 */
   configDir?: string;
-  /** 캐릭터 그림 파일(`b-studio/sprites/` 기준 상대 경로, png·gif). 화면이 읽는다 */
+  /** 캐릭터 그림 파일(`jangseung/sprites/`(옛 `b-studio/sprites/`) 기준 상대 경로, png·gif). 화면이 읽는다 */
   sprite?: string;
   /** 파일에 없는 처음 기본 계정 */
   builtin?: true;
@@ -56,7 +57,8 @@ function homeOf(env: Env): string {
 
 export function accountsFile(env: Env = process.env): string {
   const base = env.XDG_CONFIG_HOME?.trim() || path.join(homeOf(env), '.config');
-  return path.join(base, 'b-studio', 'accounts.json');
+  // 이름 바꾸기 7단계: 새 자리(`jangseung/accounts.json`)가 있으면 새 자리, 없고 옛 자리(`b-studio/accounts.json`)가 있으면 옛 자리, 둘 다 없으면 새 자리
+  return pickDataPath(base, 'accounts.json');
 }
 
 function builtinAccount(backend: CliAccountBackend): AiAccount {

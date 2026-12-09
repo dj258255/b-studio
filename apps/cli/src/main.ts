@@ -48,7 +48,7 @@ jangseung (명령 없이):
 
 launch:
   스튜디오를 화면 없이 백그라운드로 띄운다. 이미 떠 있으면 새로 띄우지 않는다. 화면은 desk다
-  준비 로그는 ~/.cache/b-studio/launch/studio.log, PID는 studio.pid에 남는다
+  준비 로그는 ~/.cache/jangseung/launch/studio.log, PID는 studio.pid에 남는다
   --mode      local(기본, 이 PC의 Claude Code) | commandcode | codex
   --port      기본 3000
 
@@ -67,11 +67,11 @@ desk:
                  Ctrl-b CLI에 Ctrl-b 보내기
   세션이 권한·답을 기다리거나 검증이 끝나면 사이드바에 !를 붙이고 벨과 OS 알림(OSC 9)을 낸다
   마우스로 칸·사이드바를 고르고 휠로 지난 출력을 본다. 칸 배치는 나갈 때 기억해 다음에 되살린다
-  설정은 ~/.config/b-studio/desk.json({"prefix":"C-a","notify":false,"mouse":false,"color":"256"}). 인자가 설정보다 앞선다
+  설정은 ~/.config/jangseung/desk.json({"prefix":"C-a","notify":false,"mouse":false,"color":"256"}). 인자가 설정보다 앞선다
   --port      스튜디오 포트(기본: launch가 남긴 포트, 없으면 3000)
   --url       인증을 켠 원격 스튜디오(token 방식)의 주소(http(s)://주소:포트, 또는 JANGSEUNG_URL). 이 컴퓨터의 로컬 토큰 대신 로그인한다
               이름·접근 토큰은 JANGSEUNG_USER·JANGSEUNG_TOKEN이 있으면 그것을, 없으면 묻는다(토큰은 화면에 찍지 않는다). 토큰을 인자로 받지 않는다
-              받은 세션 쿠키만 설정 폴더(~/.config/b-studio/remote/)에 서버별로 저장해 다음에 다시 쓴다. 접근 토큰은 저장하지 않는다
+              받은 세션 쿠키만 설정 폴더(~/.config/jangseung/remote/)에 서버별로 저장해 다음에 다시 쓴다. 접근 토큰은 저장하지 않는다
               세션 목록·세션 터미널(보기·쓰기)·닫기를 쓴다. 쓰기는 세션을 만든 사람만 되고, 서버가 거절하면 그 글이 그대로 보인다
               암호화하지 않은 http 주소(이 컴퓨터가 아닌 곳)는 토큰이 평문으로 나간다고 먼저 알린다
   logout      jangseung desk logout --url <주소>: 서버의 세션을 끝내고 저장된 쿠키를 지운다
@@ -82,9 +82,9 @@ update:
   설치본(brew install --cask)이면 새 판이 있는지 보고 brew upgrade --cask jangseung으로 올린다. 저장소에서 실행 중이면 아무것도 바꾸지 않고 안내만 한다
   스튜디오가 떠 있으면 올리기 전에 멈춰야 한다고 알리고 묻는다(--yes면 묻지 않고 멈춘 뒤 올린다)
   --check     올리지 않고 새 판이 있는지만 본다. 종료 코드 0 최신 · 10 새 판 있음 · 11 확인 못 함(--json이면 한 줄 JSON)
-  하루 한 번 새 판을 확인해 launch 끝과 desk 아래 줄에 한 줄로 알린다(받지는 않는다). 끄기: ~/.config/b-studio/desk.json의 "updateCheck": false,
+  하루 한 번 새 판을 확인해 launch 끝과 desk 아래 줄에 한 줄로 알린다(받지는 않는다). 끄기: ~/.config/jangseung/desk.json의 "updateCheck": false,
   또는 환경 변수 JANGSEUNG_NO_UPDATE_CHECK=1(옛 이름 B_STUDIO_NO_UPDATE_CHECK도 받음). 저장소 체크아웃에서는 기본으로 확인하지 않는다("updateCheck": true로 켬)
-  마지막 확인 기록은 ~/.cache/b-studio/update-check.json
+  마지막 확인 기록은 ~/.cache/jangseung/update-check.json
 
 stop:
   launch가 띄운 스튜디오를 멈춘다. PID 파일의 프로세스 그룹에 SIGTERM을 보낸다(로그는 남는다)

@@ -1,7 +1,7 @@
 /**
  * 벤치 결과 폴더들의 토큰 분해를 마크다운 표로 출력한다.
  *
- *   pnpm bench:coordination:tokens ~/.cache/b-studio/bench/coordination/<폴더>...
+ *   pnpm bench:coordination:tokens ~/.cache/jangseung/bench/coordination/<폴더>...
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';

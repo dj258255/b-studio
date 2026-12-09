@@ -2,7 +2,7 @@
  * 세션이 띄울 서비스를 프로젝트별로 고른다(ADR-083). 예전에는 세션마다 프로젝트 compose의 모든 서비스
  * (managed 서비스 + 폴더 열기로 가져온 카프카·레디스 같은 부가 서비스, ADR-073)를 강제로 다 띄웠다.
  * 실제로 개발하는 서비스만 고를 수 있게, 사용자의 선택은 사용자 저장소가 아니라 스튜디오 상태 폴더
- * `~/.cache/b-studio/projects/<프로젝트 id>/services.json`에 둔다(저장소를 더럽히지 않는다).
+ * `~/.cache/jangseung/projects/<프로젝트 id>/services.json`(새 `projects` 폴더가 없고 옛 `~/.cache/b-studio/projects`가 있으면 그것)에 둔다(저장소를 더럽히지 않는다).
  *
  * 저장한 선택이 없으면(처음 폴더를 열 때) 기본값(managed 서비스 + 그 서비스가 기대는(depends_on) 서비스의
  * 닫힘, @jangseung/spec의 defaultServiceSelection)을 쓴다 — app이 쓰지 않는 부가 서비스(아무도 기대지 않는
@@ -16,6 +16,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { defaultServiceSelection, newlyAddedServices, type LoadedProject } from '@jangseung/spec';
 import { readEnv } from '@jangseung/spec/env';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 
 export interface ServiceSelectionFile {
   version: 1;
@@ -33,7 +34,7 @@ export interface ServiceSelectionFile {
 }
 
 export function serviceSelectionStateDir(env: Record<string, string | undefined> = process.env): string {
-  return path.resolve(readEnv(env, 'JANGSEUNG_PROJECTS_STATE_DIR') ?? path.join(homedir(), '.cache/b-studio/projects'));
+  return path.resolve(readEnv(env, 'JANGSEUNG_PROJECTS_STATE_DIR') ?? pickCachePath(homedir(), 'projects'));
 }
 
 function fileFor(projectId: string, dir: string): string {

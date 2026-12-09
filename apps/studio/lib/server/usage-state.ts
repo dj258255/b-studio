@@ -4,6 +4,7 @@ import type { AgentUsage } from '@jangseung/agent';
 import { native } from '@jangseung/sandbox';
 import { periodKey, totalTokens, type UsageWindow } from '@/lib/usage';
 import { readEnv } from '@jangseung/spec/env';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 
 /**
  * 사람별 모델 토큰 사용량(`tokens.json`). 세션 파일은 세션 하나만 담으므로, 사람 단위 합계는 서버 파일 한 곳에 모은다.
@@ -19,7 +20,7 @@ export interface UsageRecord {
 }
 
 export function usageStateDir(): string {
-  return path.resolve(readEnv(process.env, 'JANGSEUNG_USAGE_DIR') ?? path.join(homedir(), '.cache/b-studio/usage'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_USAGE_DIR') ?? pickCachePath(homedir(), 'usage'));
 }
 
 /** 파일이 없으면 쓴 사람이 없다. 읽을 수 없으면 던진다 */

@@ -2,8 +2,9 @@
  * 지금 변경 화면(#924)의 의견을 세션마다 남긴다. desk 설정 폴더의 desk-comments.json에 둔다(desk-state.json 옆).
  * 의견은 사람이 쓴 메모라 스튜디오로 보내지 않는다. 깨진 파일과 모양이 틀린 의견은 버리고, 세션 하나에 너무 많으면 해결한 오래된 의견부터 버린다
  */
+import { pickDataPathIn } from '@jangseung/spec/data-dirs';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
 import type { DeskComment } from './changes';
 
 const FILE = 'desk-comments.json';
@@ -29,7 +30,7 @@ function isComment(value: unknown): value is DeskComment {
 function readAll(dir: string): Record<string, DeskComment[]> {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(join(dir, FILE), 'utf8'));
+    parsed = JSON.parse(readFileSync(pickDataPathIn(dir, FILE), 'utf8'));
   } catch {
     return {};
   }
@@ -64,8 +65,8 @@ export function saveComments(dir: string, sessionId: string, comments: readonly 
   const all = readAll(dir);
   if (comments.length === 0) delete all[sessionId];
   else all[sessionId] = trim(comments);
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, FILE);
+  const file = pickDataPathIn(dir, FILE);
+  mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify({ version: 1, sessions: all }, null, 2)}\n`);
   renameSync(temp, file);

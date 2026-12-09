@@ -1,6 +1,9 @@
 /**
  * desk에 붙은 설정 화면(#890): Ctrl-b g로 열고, 스튜디오 API·desk.json·그림 폴더와 주고받는 것을 가짜로 본다
  */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StudioRequestError } from './client';
 import type { DeskConfig } from './config';
@@ -270,6 +273,17 @@ describe('화면과 키 설정', () => {
 });
 
 describe('계정', () => {
+  // 설정 폴더 제안이 홈에 어느 자리가 있는지 본다: 이 기계의 실제 홈을 보지 않게 임시 HOME으로 바꾼다
+  let home: string;
+  beforeEach(() => {
+    home = mkdtempSync(path.join(tmpdir(), 'jangseung-settings-app-home-'));
+    vi.stubEnv('HOME', home);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(home, { recursive: true, force: true });
+  });
+
   it('더하면 스튜디오에 보내고 목록을 다시 받아 새 계정을 고른다', async () => {
     const ctx = setup();
     ctx.io.type('\x02g');
@@ -278,7 +292,7 @@ describe('계정', () => {
     ctx.io.type('트레버');
     ctx.io.type('\t\x1b[C\r');
     await tick();
-    expect(ctx.client.calls).toContain('add 트레버 codex ~/.b-studio/accounts/codex-1');
+    expect(ctx.client.calls).toContain('add 트레버 codex ~/.jangseung/accounts/codex-1');
     const settings = ctx.app.state.settings!;
     expect(settings.accounts.map((account) => account.name)).toContain('트레버');
     expect(settings.accounts[settings.row]?.name).toBe('트레버');

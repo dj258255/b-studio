@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { ensureExamples, readInstallMarker, type InstallMarker } from '../install-mode';
 import { autoNotice } from '../update-runtime';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 import { readEnv } from '@jangseung/spec/env';
 
 /** launch가 띄울 수 있는 모드. local은 개인 PC의 Claude Code 로그인(JANGSEUNG_MODE=claude-code)을 쓴다 */
@@ -518,7 +519,7 @@ async function realWriteInstallMarker(file: string, hash: string): Promise<void>
 
 /** 실제 환경에서 도는 launch deps */
 export function createLaunchDeps(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): LaunchDeps {
-  const launchDir = path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'launch');
+  const launchDir = pickCachePath(env.HOME ?? homedir(), 'launch');
   const repoRoot = path.resolve(import.meta.dirname, '../../../..');
   const installMarker = path.join(launchDir, 'install.hash');
   const marker = readInstallMarker(repoRoot);
@@ -548,8 +549,8 @@ export function createLaunchDeps(env: NodeJS.ProcessEnv = process.env, platform:
     killGroup: (pid, signal) => {
       process.kill(-pid, signal);
     },
-    // 설치본 모드: 표지가 있을 때만. 예제는 `~/.cache/b-studio/examples`로 옮겨 쓴다(데이터 폴더는 launch와 같은 HOME 기준)
-    ...(marker ? { installed: { marker, nodeBinary: process.execPath, examplesDest: path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'examples') } } : {}),
+    // 설치본 모드: 표지가 있을 때만. 예제는 `~/.cache/jangseung/examples`(새 자리가 없고 옛 `~/.cache/b-studio/examples`가 있으면 그것)로 옮겨 쓴다(데이터 폴더는 launch와 같은 HOME 기준)
+    ...(marker ? { installed: { marker, nodeBinary: process.execPath, examplesDest: pickCachePath(env.HOME ?? homedir(), 'examples') } } : {}),
     updateNotice: () => autoNotice(env),
     // 입력과 출력이 모두 터미널일 때만 묻는다(#943)
     ...(process.stdin.isTTY && process.stderr.isTTY ? { ask: askYesNo } : {}),

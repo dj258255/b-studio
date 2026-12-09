@@ -1,12 +1,13 @@
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readRevocations, revokeSession, revokeUser } from './auth-state';
 
 const roots: string[] = [];
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
@@ -54,5 +55,55 @@ describe('로그인 무효화 기록', () => {
 
     await writeFile(path.join(dir, 'revocations.json'), '{"sessions": 3}');
     expect(() => readRevocations(dir)).toThrow('revocations.json');
+  });
+});
+
+describe('로그인 무효화 기록의 자리(이름 바꾸기 7단계)', () => {
+  async function homeWith(files: Record<string, string>): Promise<string> {
+    const home = await mkdtemp(path.join(tmpdir(), 'jangseung-auth-home-'));
+    roots.push(home);
+    for (const [relative, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(home, relative)), { recursive: true });
+      await writeFile(path.join(home, relative), text);
+    }
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('JANGSEUNG_AUTH_STATE_DIR', undefined as unknown as string);
+    vi.stubEnv('B_STUDIO_AUTH_STATE_DIR', undefined as unknown as string);
+    return home;
+  }
+  const record = (sessions: Record<string, number>) => JSON.stringify({ version: 1, sessions, users: {} });
+
+  it('옛 자리에만 있는 기록으로 쓰면 옛 자리에 쓰고, 새 자리의 기록과 합쳐 읽는다', async () => {
+    const home = await homeWith({ '.cache/b-studio/auth/revocations.json': record({ old: 9_000 }) });
+    await revokeSession({ sid: 'fresh', expiresAt: 9_500 }, 1_000);
+    const written = JSON.parse(await readFile(path.join(home, '.cache/b-studio/auth/revocations.json'), 'utf8')) as { sessions: Record<string, number> };
+    expect(written.sessions).toEqual({ old: 9_000, fresh: 9_500 });
+    // 새 자리를 만들지 않았다
+    await expect(stat(path.join(home, '.cache/jangseung'))).rejects.toThrow();
+  });
+
+  it('새 자리가 있으면 새 자리에 쓰되 옛 자리의 기록도 함께 담고, 옛 자리 파일은 건드리지 않는다', async () => {
+    const home = await homeWith({
+      '.cache/b-studio/auth/revocations.json': record({ old: 9_000 }),
+      '.cache/jangseung/auth/revocations.json': record({ next: 8_000 }),
+    });
+    const before = await readFile(path.join(home, '.cache/b-studio/auth/revocations.json'), 'utf8');
+    await revokeUser('bob', 1_000);
+    const written = JSON.parse(await readFile(path.join(home, '.cache/jangseung/auth/revocations.json'), 'utf8')) as { sessions: Record<string, number>; users: Record<string, number> };
+    expect(written).toMatchObject({ sessions: { old: 9_000, next: 8_000 }, users: { bob: 1_000 } });
+    expect(await readFile(path.join(home, '.cache/b-studio/auth/revocations.json'), 'utf8')).toBe(before);
+  });
+
+  it('둘 다 없으면 새 자리에 쓴다', async () => {
+    const home = await homeWith({});
+    await revokeSession({ sid: 's', expiresAt: 9_000 }, 1_000);
+    expect(JSON.parse(await readFile(path.join(home, '.cache/jangseung/auth/revocations.json'), 'utf8'))).toMatchObject({ sessions: { s: 9_000 } });
+    await expect(stat(path.join(home, '.cache/b-studio'))).rejects.toThrow();
+  });
+
+  it('한쪽 자리의 기록을 읽지 못하면 던진다(다른 쪽이 멀쩡해도 인증을 건너뛰지 않는다)', async () => {
+    await homeWith({ '.cache/jangseung/auth/revocations.json': record({}), '.cache/b-studio/auth/revocations.json': '{not json' });
+    expect(() => readRevocations()).toThrow(/읽지 못했습니다/);
+    await expect(revokeUser('bob', 1_000)).rejects.toThrow(/읽지 못했습니다/);
   });
 });

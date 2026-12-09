@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { readFile, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 import path from 'node:path';
 
 export interface StopDeps {
@@ -89,7 +90,7 @@ export async function runStop(deps: StopDeps, options: { json?: boolean } = {}):
 
 /** 실제 환경에서 도는 stop deps. detached로 띄운 자식은 PID가 곧 프로세스 그룹 id라 -pid로 보낸다 */
 export function createStopDeps(env: NodeJS.ProcessEnv = process.env): StopDeps {
-  const launchDir = path.join(env.HOME ?? homedir(), '.cache', 'b-studio', 'launch');
+  const launchDir = pickCachePath(env.HOME ?? homedir(), 'launch');
   return {
     platform: process.platform,
     paths: { pid: path.join(launchDir, 'studio.pid') },

@@ -246,7 +246,7 @@ fn 스냅샷의_세션_한도는_수만_받고_모르는_꼴은_읽지_못한_�
 fn 사용량_폴더는_절대_경로만_받는다() {
     let env = |pairs: &[(&str, &str)]| Env::from_pairs(pairs.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())));
     assert_eq!(usage_dir(&env(&[("JANGSEUNG_USAGE_DIR", "/tmp/u/../u2")])).unwrap(), PathBuf::from("/tmp/u2"));
-    assert_eq!(usage_dir(&env(&[("HOME", "/home/x")])).unwrap(), PathBuf::from("/home/x/.cache/b-studio/usage"));
+    assert_eq!(usage_dir(&env(&[("HOME", "/home/x")])).unwrap(), PathBuf::from("/home/x/.cache/jangseung/usage"));
     assert!(usage_dir(&env(&[("JANGSEUNG_USAGE_DIR", "relative/dir")])).is_err());
     assert!(usage_dir(&env(&[("JANGSEUNG_USAGE_DIR", "")])).is_err());
     assert!(usage_dir(&env(&[("HOME", "rel")])).is_err());

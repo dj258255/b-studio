@@ -5,6 +5,9 @@
  * 여기는 상태와 받은 키로 다음 상태와 할 일(effects)을 돌려주는 순수 함수와 그리기뿐이다. 스튜디오 API와 desk.json 쓰기는 desk.ts가 한다.
  * 계정과 규칙은 스튜디오가 검사한다(이름 길이, 설정 폴더가 홈 아래인지, 규칙 꼴). 여기서는 빈 이름처럼 보내 볼 필요가 없는 것만 거른다
  */
+import { pickDataPath } from '@jangseung/spec/data-dirs';
+import { homedir } from 'node:os';
+import path from 'node:path';
 import { parsePrefix, type DeskConfig, type DeskPrefix } from './config';
 import { fit, fitAnsi, osc8, stringWidth, tailFit } from './screen';
 import { backendLabel } from './sidebar';
@@ -222,7 +225,7 @@ const SCREEN_ROWS: readonly OptionRow[] = [
   {
     key: 'sprites',
     label: '카드 그림',
-    help: '무작위는 계정 그림이나 이름 붙인 그림이 없는 세션에 그림 폴더(~/.config/b-studio/sprites/)에서 하나를 골라 줍니다',
+    help: '무작위는 계정 그림이나 이름 붙인 그림이 없는 세션에 그림 폴더(~/.config/jangseung/sprites/)에서 하나를 골라 줍니다',
     live: false,
     options: [
       { value: 'random', label: '무작위' },
@@ -349,11 +352,17 @@ function rowCount(state: SettingsState): number {
   return optionRows(state.tab).length;
 }
 
-/** 새 계정의 설정 폴더 제안: ~/.b-studio/accounts/<CLI>-<번호>. 이미 쓰는 번호는 건너뛴다 */
-export function suggestConfigDir(backend: string, accounts: readonly DeskAccount[]): string {
+/**
+ * 새 계정의 설정 폴더 제안: ~/.jangseung/accounts/<CLI>-<번호>. 이미 쓰는 번호는 건너뛴다.
+ * 이름 바꾸기 7단계: `~/.jangseung/accounts`가 없고 옛 `~/.b-studio/accounts`가 있으면 옛 자리 아래로 제안한다(옮기지 않는다).
+ * 이미 쓰는 번호는 두 자리 모두에서 센다
+ */
+export function suggestConfigDir(backend: string, accounts: readonly DeskAccount[], home: string = homedir()): string {
+  const picked = pickDataPath(home, 'accounts', true);
+  const dotDir = path.basename(path.dirname(picked));
   for (let n = 1; ; n++) {
-    const tail = `/.b-studio/accounts/${backend}-${n}`;
-    if (!accounts.some((account) => account.configDir?.endsWith(tail))) return `~${tail}`;
+    const used = [dotDir, '.jangseung', '.b-studio'].some((name) => accounts.some((account) => account.configDir?.endsWith(`/${name}/accounts/${backend}-${n}`)));
+    if (!used) return `~/${dotDir}/accounts/${backend}-${n}`;
   }
 }
 
@@ -546,7 +555,7 @@ function accountsKey(state: SettingsState, key: string, effects: SettingsEffect[
         fields: [
           { key: 'name', label: '이름', kind: 'text', value: '', hint: '카드와 사용량에 보일 이름(예: 피오)' },
           { key: 'backend', label: 'CLI', kind: 'choice', options: backendOptions(backends), value: backends[0]! },
-          { key: 'configDir', label: '설정 폴더', kind: 'text', value: '', hint: '비우면 ~/.b-studio/accounts/ 아래에 새로 둡니다(홈 아래만)' },
+          { key: 'configDir', label: '설정 폴더', kind: 'text', value: '', hint: '비우면 ~/.jangseung/accounts/ 아래에 새로 둡니다(옛 ~/.b-studio/accounts/만 있으면 그 아래). 홈 아래만' },
         ],
       },
     };
@@ -1020,7 +1029,7 @@ function pickerPane(state: SettingsState, picker: PickerState, width: number, he
     const current = (account?.sprite ?? '') === file ? `${muted} · 지금${RESET}` : '';
     return rowLine(`${index === picker.index ? `${fg(theme, 'accent')}▸${RESET}` : ' '} ${label}${current}`, listWidth, index === picker.index, theme);
   });
-  if (state.sprites.length === 0) list.push(fit(`${''}  그림 폴더(~/.config/b-studio/sprites/)에 PNG·GIF가 없습니다`, listWidth));
+  if (state.sprites.length === 0) list.push(fit(`${''}  그림 폴더(~/.config/jangseung/sprites/)에 PNG·GIF가 없습니다`, listWidth));
   const preview = state.previewSprite;
   const selected = items[picker.index];
   const artLines =

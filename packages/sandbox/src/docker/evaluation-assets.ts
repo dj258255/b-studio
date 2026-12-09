@@ -5,6 +5,7 @@ import path from 'node:path';
 import { SandboxError } from '../errors';
 import { native } from '../native';
 import type { EvaluationAssetContent } from '../types';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 
 /**
  * 평가 자산의 복사본(#745). 컨테이너에는 작업 복사본의 경로가 아니라 b-studio가 가진 이 복사본을 읽기 전용으로 붙인다.
@@ -40,7 +41,7 @@ export interface EvaluationAssetSlot extends EvaluationAssetCopy {
  * 홈 아래에 두어야 도커가 실제 내용을 본다. 제공자·에이전트 컨테이너 옵션(테스트는 임시 폴더)으로 바꿀 수 있다
  */
 export function defaultEvaluationAssetRoot(): string {
-  return path.resolve(path.join(homedir(), '.cache', 'b-studio', 'evaluation-assets'));
+  return path.resolve(pickCachePath(homedir(), 'evaluation-assets'));
 }
 
 /** 한 샌드박스의 복사본 폴더. 샌드박스 id의 꼴을 벗어난 값으로는 만들지 않는다 */

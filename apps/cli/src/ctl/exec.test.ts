@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -62,6 +62,26 @@ async function run(args: string[], execDir: string) {
 const done = (output: string, exitCode = 0, extra: Partial<Extract<ExecOutcome, { status: 'done' }>> = {}): ExecOutcome => ({ status: 'done', exitCode, output, truncated: false, outputBytes: output.length, ...extra });
 
 describe('jangseung exec (CLI 쪽)', () => {
+  it('옛 자리(.cache/b-studio/desk-exec)의 desk도 찾는다: 새 자리에 빈 폴더가 먼저 생겨도(리눅스 샌드박스가 가리려고 만든 것) 옛 자리를 훑는다 (#1746)', async () => {
+    // 소켓 경로 길이 한도(macOS 104바이트) 때문에 짧은 임시 폴더를 쓴다
+    const home = mkdtempSync('/tmp/cxh-');
+    dirs.push(home);
+    mkdirSync(path.join(home, '.cache', 'jangseung', 'desk-exec'), { recursive: true, mode: 0o700 });
+    const desk = await fakeDesk({ 'shell:1': done('ok\n') }, { dir: path.join(home, '.cache', 'b-studio', 'desk-exec') });
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await ctlMain(['exec', '--', 'true'], {
+      env: { HOME: home },
+      out: (line) => out.push(line),
+      err: (line) => err.push(line),
+      connect: async () => {
+        throw new Error('exec는 스튜디오에 붙지 않는다');
+      },
+    });
+    expect({ code, out, err }).toEqual({ code: 0, out: ['ok'], err: [] });
+    expect(desk.calls).toHaveLength(1);
+  });
+
   it('명령과 인자를 낱말 배열 그대로 desk에 보내고 출력만 stdout에 쓴다', async () => {
     const desk = await fakeDesk({ 'shell:1': done('line1\nline2\n') });
     const result = await run(['exec', '--', 'echo', '$HOME', 'a b', '--json', '-x'], desk.dir);

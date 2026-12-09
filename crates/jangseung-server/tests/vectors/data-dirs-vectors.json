@@ -1,0 +1,955 @@
+{
+ "설명": "데이터 자리 고르기와 무효화 기록 합치기의 TS·Rust 차등 벡터(이름 바꾸기 7단계, #1746). 손으로 쓴 사례를 두 쪽 시험(packages/spec/src/data-dirs-vectors.test.ts, crates/jangseung-server/tests/data_dirs_vectors.rs)이 같은 임시 HOME에 만들어 같은 답을 내는지 본다. layout 경로와 expect는 HOME 기준 상대 경로, env 값의 $HOME은 임시 HOME으로 바꾼다.",
+ "cases": [
+  {
+   "name": "둘 다 없으면 새 자리",
+   "op": "pick",
+   "layout": [],
+   "args": {
+    "base": ".cache",
+    "rel": "launch",
+    "dotted": false
+   },
+   "expect": ".cache/jangseung/launch"
+  },
+  {
+   "name": "새 자리만 있으면 새 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/jangseung/launch",
+     "kind": "dir"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "launch",
+    "dotted": false
+   },
+   "expect": ".cache/jangseung/launch"
+  },
+  {
+   "name": "옛 자리만 있으면 옛 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "dir"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "launch",
+    "dotted": false
+   },
+   "expect": ".cache/b-studio/launch"
+  },
+  {
+   "name": "둘 다 있으면 새 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/launch",
+     "kind": "dir"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "launch",
+    "dotted": false
+   },
+   "expect": ".cache/jangseung/launch"
+  },
+  {
+   "name": "옛 자리가 끊어진 링크여도 있는 것으로 본다",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/b-studio",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "symlink",
+     "target": "/nonexistent-jangseung-vector-target"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "launch",
+    "dotted": false
+   },
+   "expect": ".cache/b-studio/launch"
+  },
+  {
+   "name": "새 자리가 끊어진 링크여도 있는 것으로 본다",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/launch",
+     "kind": "symlink",
+     "target": "/nonexistent-jangseung-vector-target"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "launch",
+    "dotted": false
+   },
+   "expect": ".cache/jangseung/launch"
+  },
+  {
+   "name": "옛 자리가 폴더를 가리키는 링크면 링크 너머를 따라가지 않고 옛 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": "elsewhere",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "symlink",
+     "target": "../../elsewhere"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "launch",
+    "dotted": false
+   },
+   "expect": ".cache/b-studio/launch"
+  },
+  {
+   "name": "자리마다 따로 고른다: 옛 auth만 있고 새 폴더에 다른 파일이 있어도 auth는 옛 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/update-check.json",
+     "kind": "file",
+     "text": "{}"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "auth",
+    "dotted": false
+   },
+   "expect": ".cache/b-studio/auth"
+  },
+  {
+   "name": "자리마다 따로 고른다: 새 update-check.json은 새 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/update-check.json",
+     "kind": "file",
+     "text": "{}"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "update-check.json",
+    "dotted": false
+   },
+   "expect": ".cache/jangseung/update-check.json"
+  },
+  {
+   "name": "자리마다 따로 고른다: 옛 폴더에 없는 자리는 새 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "fleets",
+    "dotted": false
+   },
+   "expect": ".cache/jangseung/fleets"
+  },
+  {
+   "name": "새 최상위가 파일이면(ENOTDIR) 없는 것으로 보고 옛 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/jangseung",
+     "kind": "file",
+     "text": "x"
+    },
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "dir"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "launch",
+    "dotted": false
+   },
+   "expect": ".cache/b-studio/launch"
+  },
+  {
+   "name": "파일 자리도 같은 규칙: 옛 update-check.json만 있으면 옛 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".cache/b-studio/update-check.json",
+     "kind": "file",
+     "text": "{}"
+    }
+   ],
+   "args": {
+    "base": ".cache",
+    "rel": "update-check.json",
+    "dotted": false
+   },
+   "expect": ".cache/b-studio/update-check.json"
+  },
+  {
+   "name": "점 붙은 홈 폴더: 둘 다 없으면 .jangseung",
+   "op": "pick",
+   "layout": [],
+   "args": {
+    "base": ".",
+    "rel": "accounts",
+    "dotted": true
+   },
+   "expect": ".jangseung/accounts"
+  },
+  {
+   "name": "점 붙은 홈 폴더: 옛 .b-studio/accounts만 있으면 옛 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".b-studio/accounts",
+     "kind": "dir"
+    }
+   ],
+   "args": {
+    "base": ".",
+    "rel": "accounts",
+    "dotted": true
+   },
+   "expect": ".b-studio/accounts"
+  },
+  {
+   "name": "점 붙은 홈 폴더: 둘 다 있으면 새 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".b-studio/accounts",
+     "kind": "dir"
+    },
+    {
+     "path": ".jangseung/accounts",
+     "kind": "dir"
+    }
+   ],
+   "args": {
+    "base": ".",
+    "rel": "accounts",
+    "dotted": true
+   },
+   "expect": ".jangseung/accounts"
+  },
+  {
+   "name": "설정 폴더: 옛 projects.json만 있으면 옛 자리",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".config/b-studio/projects.json",
+     "kind": "file",
+     "text": "{}"
+    }
+   ],
+   "args": {
+    "base": ".config",
+    "rel": "projects.json",
+    "dotted": false
+   },
+   "expect": ".config/b-studio/projects.json"
+  },
+  {
+   "name": "설정 폴더: 새 sprites 폴더와 옛 desk.json은 따로 고른다(sprites)",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".config/jangseung/sprites",
+     "kind": "dir"
+    },
+    {
+     "path": ".config/b-studio/desk.json",
+     "kind": "file",
+     "text": "{}"
+    }
+   ],
+   "args": {
+    "base": ".config",
+    "rel": "sprites",
+    "dotted": false
+   },
+   "expect": ".config/jangseung/sprites"
+  },
+  {
+   "name": "설정 폴더: 새 sprites 폴더와 옛 desk.json은 따로 고른다(desk.json)",
+   "op": "pick",
+   "layout": [
+    {
+     "path": ".config/jangseung/sprites",
+     "kind": "dir"
+    },
+    {
+     "path": ".config/b-studio/desk.json",
+     "kind": "file",
+     "text": "{}"
+    }
+   ],
+   "args": {
+    "base": ".config",
+    "rel": "desk.json",
+    "dotted": false
+   },
+   "expect": ".config/b-studio/desk.json"
+  },
+  {
+   "name": "localTokenPath: 둘 다 없으면 새 자리",
+   "op": "localTokenPath",
+   "layout": [],
+   "env": {},
+   "expect": ".cache/jangseung/launch/local-token"
+  },
+  {
+   "name": "localTokenPath: 옛 자리만 있으면 옛 자리",
+   "op": "localTokenPath",
+   "layout": [
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/launch/local-token"
+  },
+  {
+   "name": "localTokenPath: 둘 다 있으면 새 자리",
+   "op": "localTokenPath",
+   "layout": [
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/launch",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/jangseung/launch/local-token"
+  },
+  {
+   "name": "localTokenPath: 옛 자리가 링크여도 옛 자리",
+   "op": "localTokenPath",
+   "layout": [
+    {
+     "path": ".cache/b-studio",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "symlink",
+     "target": "/nonexistent-jangseung-vector-target"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/launch/local-token"
+  },
+  {
+   "name": "localTokenPath: 다른 자리의 새 폴더가 있어도 이 자리는 옛 자리",
+   "op": "localTokenPath",
+   "layout": [
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/other",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/launch/local-token"
+  },
+  {
+   "name": "authStateDir: 둘 다 없으면 새 자리",
+   "op": "authStateDir",
+   "layout": [],
+   "env": {},
+   "expect": ".cache/jangseung/auth"
+  },
+  {
+   "name": "authStateDir: 옛 자리만 있으면 옛 자리",
+   "op": "authStateDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/auth"
+  },
+  {
+   "name": "authStateDir: 둘 다 있으면 새 자리",
+   "op": "authStateDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/auth",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/jangseung/auth"
+  },
+  {
+   "name": "authStateDir: 옛 자리가 링크여도 옛 자리",
+   "op": "authStateDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "symlink",
+     "target": "/nonexistent-jangseung-vector-target"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/auth"
+  },
+  {
+   "name": "authStateDir: 다른 자리의 새 폴더가 있어도 이 자리는 옛 자리",
+   "op": "authStateDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/other",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/auth"
+  },
+  {
+   "name": "sessionsRoot: 둘 다 없으면 새 자리",
+   "op": "sessionsRoot",
+   "layout": [],
+   "env": {},
+   "expect": ".cache/jangseung/sessions"
+  },
+  {
+   "name": "sessionsRoot: 옛 자리만 있으면 옛 자리",
+   "op": "sessionsRoot",
+   "layout": [
+    {
+     "path": ".cache/b-studio/sessions",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/sessions"
+  },
+  {
+   "name": "sessionsRoot: 둘 다 있으면 새 자리",
+   "op": "sessionsRoot",
+   "layout": [
+    {
+     "path": ".cache/b-studio/sessions",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/sessions",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/jangseung/sessions"
+  },
+  {
+   "name": "sessionsRoot: 옛 자리가 링크여도 옛 자리",
+   "op": "sessionsRoot",
+   "layout": [
+    {
+     "path": ".cache/b-studio",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/sessions",
+     "kind": "symlink",
+     "target": "/nonexistent-jangseung-vector-target"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/sessions"
+  },
+  {
+   "name": "sessionsRoot: 다른 자리의 새 폴더가 있어도 이 자리는 옛 자리",
+   "op": "sessionsRoot",
+   "layout": [
+    {
+     "path": ".cache/b-studio/sessions",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/other",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/sessions"
+  },
+  {
+   "name": "usageDir: 둘 다 없으면 새 자리",
+   "op": "usageDir",
+   "layout": [],
+   "env": {},
+   "expect": ".cache/jangseung/usage"
+  },
+  {
+   "name": "usageDir: 옛 자리만 있으면 옛 자리",
+   "op": "usageDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio/usage",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/usage"
+  },
+  {
+   "name": "usageDir: 둘 다 있으면 새 자리",
+   "op": "usageDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio/usage",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/usage",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/jangseung/usage"
+  },
+  {
+   "name": "usageDir: 옛 자리가 링크여도 옛 자리",
+   "op": "usageDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/usage",
+     "kind": "symlink",
+     "target": "/nonexistent-jangseung-vector-target"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/usage"
+  },
+  {
+   "name": "usageDir: 다른 자리의 새 폴더가 있어도 이 자리는 옛 자리",
+   "op": "usageDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio/usage",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/jangseung/other",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": ".cache/b-studio/usage"
+  },
+  {
+   "name": "localTokenPath: 환경 변수로 준 파일은 그대로",
+   "op": "localTokenPath",
+   "layout": [
+    {
+     "path": ".cache/b-studio/launch",
+     "kind": "dir"
+    }
+   ],
+   "env": {
+    "JANGSEUNG_LOCAL_TOKEN_FILE": "$HOME/custom/token"
+   },
+   "expect": "custom/token"
+  },
+  {
+   "name": "authStateDir: 환경 변수로 준 폴더는 그대로",
+   "op": "authStateDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    }
+   ],
+   "env": {
+    "JANGSEUNG_AUTH_STATE_DIR": "$HOME/custom/auth"
+   },
+   "expect": "custom/auth"
+  },
+  {
+   "name": "sessionsRoot: 환경 변수로 준 폴더는 그대로",
+   "op": "sessionsRoot",
+   "layout": [
+    {
+     "path": ".cache/b-studio/sessions",
+     "kind": "dir"
+    }
+   ],
+   "env": {
+    "JANGSEUNG_SESSIONS_DIR": "$HOME/custom/sessions"
+   },
+   "expect": "custom/sessions"
+  },
+  {
+   "name": "usageDir: 환경 변수로 준 폴더는 그대로",
+   "op": "usageDir",
+   "layout": [
+    {
+     "path": ".cache/b-studio/usage",
+     "kind": "dir"
+    }
+   ],
+   "env": {
+    "JANGSEUNG_USAGE_DIR": "$HOME/custom/usage"
+   },
+   "expect": "custom/usage"
+  },
+  {
+   "name": "무효화 기록: 둘 다 없으면 비어 있다",
+   "op": "revocations",
+   "layout": [],
+   "env": {},
+   "expect": {
+    "ok": {
+     "sessions": {},
+     "users": {}
+    }
+   }
+  },
+  {
+   "name": "무효화 기록: 새 자리에만 있어도 먹는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/jangseung/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"s1\": 5000}, \"users\": {\"u1\": 100}}"
+    }
+   ],
+   "env": {},
+   "expect": {
+    "ok": {
+     "sessions": {
+      "s1": 5000
+     },
+     "users": {
+      "u1": 100
+     }
+    }
+   }
+  },
+  {
+   "name": "무효화 기록: 옛 자리에만 있어도 먹는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"s1\": 5000}, \"users\": {\"u1\": 100}}"
+    }
+   ],
+   "env": {},
+   "expect": {
+    "ok": {
+     "sessions": {
+      "s1": 5000
+     },
+     "users": {
+      "u1": 100
+     }
+    }
+   }
+  },
+  {
+   "name": "무효화 기록: 새 auth 폴더가 있어도(기록 파일 없음) 옛 자리의 기록이 먹는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/jangseung/auth",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"s1\": 5000}, \"users\": {}}"
+    }
+   ],
+   "env": {},
+   "expect": {
+    "ok": {
+     "sessions": {
+      "s1": 5000
+     },
+     "users": {}
+    }
+   }
+  },
+  {
+   "name": "무효화 기록: 두 자리를 합치고 같은 키는 큰 값",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/jangseung/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"a\": 100, \"b\": 900}, \"users\": {\"u\": 50}}"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"a\": 700, \"c\": 10}, \"users\": {\"u\": 20, \"v\": 30}}"
+    }
+   ],
+   "env": {},
+   "expect": {
+    "ok": {
+     "sessions": {
+      "a": 700,
+      "b": 900,
+      "c": 10
+     },
+     "users": {
+      "u": 50,
+      "v": 30
+     }
+    }
+   }
+  },
+  {
+   "name": "무효화 기록: 옛 자리 JSON이 깨졌으면 새 자리가 멀쩡해도 닫는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/jangseung/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {}, \"users\": {}}"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "file",
+     "text": "{not json"
+    }
+   ],
+   "env": {},
+   "expect": "error"
+  },
+  {
+   "name": "무효화 기록: 새 자리 JSON이 깨졌으면 옛 자리가 멀쩡해도 닫는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/jangseung/auth/revocations.json",
+     "kind": "file",
+     "text": "{not json"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {}, \"users\": {}}"
+    }
+   ],
+   "env": {},
+   "expect": "error"
+  },
+  {
+   "name": "무효화 기록: 옛 자리 모양이 틀리면 닫는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/jangseung/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"s\": 1}, \"users\": {}}"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"sessions\": {\"s\": \"x\"}, \"users\": {}}"
+    }
+   ],
+   "env": {},
+   "expect": "error"
+  },
+  {
+   "name": "무효화 기록: 옛 자리 기록 자리가 폴더면 닫는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/jangseung/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"s\": 1}, \"users\": {}}"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "dir"
+    }
+   ],
+   "env": {},
+   "expect": "error"
+  },
+  {
+   "name": "무효화 기록: 옛 자리가 파일을 가리키는 링크여도 읽는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": "elsewhere.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"s\": 9}, \"users\": {}}"
+    },
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "symlink",
+     "target": "../../../elsewhere.json"
+    }
+   ],
+   "env": {},
+   "expect": {
+    "ok": {
+     "sessions": {
+      "s": 9
+     },
+     "users": {}
+    }
+   }
+  },
+  {
+   "name": "무효화 기록: 옛 자리가 끊어진 링크면 없는 것으로 본다(새 자리만 먹는다)",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": ".cache/jangseung/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"n\": 1}, \"users\": {}}"
+    },
+    {
+     "path": ".cache/b-studio/auth",
+     "kind": "dir"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "symlink",
+     "target": "/nonexistent-jangseung-vector-target"
+    }
+   ],
+   "env": {},
+   "expect": {
+    "ok": {
+     "sessions": {
+      "n": 1
+     },
+     "users": {}
+    }
+   }
+  },
+  {
+   "name": "무효화 기록: 환경 변수로 폴더를 주면 그 폴더만 읽는다(옛 자리는 무시)",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": "custom/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"c\": 2}, \"users\": {}}"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"o\": 3}, \"users\": {}}"
+    }
+   ],
+   "env": {
+    "JANGSEUNG_AUTH_STATE_DIR": "$HOME/custom/auth"
+   },
+   "expect": {
+    "ok": {
+     "sessions": {
+      "c": 2
+     },
+     "users": {}
+    }
+   }
+  },
+  {
+   "name": "무효화 기록: 환경 변수로 준 폴더가 깨졌으면 닫는다",
+   "op": "revocations",
+   "layout": [
+    {
+     "path": "custom/auth/revocations.json",
+     "kind": "file",
+     "text": "{x"
+    },
+    {
+     "path": ".cache/b-studio/auth/revocations.json",
+     "kind": "file",
+     "text": "{\"version\": 1, \"sessions\": {\"o\": 3}, \"users\": {}}"
+    }
+   ],
+   "env": {
+    "JANGSEUNG_AUTH_STATE_DIR": "$HOME/custom/auth"
+   },
+   "expect": "error"
+  }
+ ]
+}

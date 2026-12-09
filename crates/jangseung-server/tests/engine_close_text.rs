@@ -318,5 +318,5 @@ fn 환경이_가리킨_위치가_절대_경로가_아니면_정하지_못한다(
         assert!(jangseung_server::engine::model_observation::observations_path(&env).is_err(), "{value:?}");
     }
     let home = Env::from_pairs([("HOME", "/home/someone")]);
-    assert_eq!(jangseung_server::engine::model_observation::observations_path(&home).unwrap(), Path::new("/home/someone/.cache/b-studio/model-observations.json"));
+    assert_eq!(jangseung_server::engine::model_observation::observations_path(&home).unwrap(), Path::new("/home/someone/.cache/jangseung/model-observations.json"));
 }

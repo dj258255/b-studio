@@ -11,6 +11,7 @@ import { defaultEvaluationAssetRoot, evaluationAssetCopies } from './evaluation-
 import { computeGitMask, findMissingMasks, selectEvaluationAssetVolumes, type InspectedMount, type MaskVolume } from './git-mask';
 import { assertSandboxId } from '../sandbox-id';
 import { openExecSession } from '../stream-exec';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 import { readEnv } from '@jangseung/spec/env';
 
 
@@ -475,9 +476,9 @@ const GATEWAY_EXTRA_NAMES: ReadonlySet<string> = new Set([
   SELF_AGENT_RC_FILE,
 ]);
 
-/** 관문 설정을 두는 호스트 폴더의 상위 폴더. 기본 ~/.cache/b-studio/agent-gateway */
+/** 관문 설정을 두는 호스트 폴더의 상위 폴더. 기본 ~/.cache/jangseung/agent-gateway(새 자리가 없고 옛 ~/.cache/b-studio/agent-gateway가 있으면 그것) */
 export function defaultAgentGatewayRoot(): string {
-  return path.resolve(readEnv(process.env, 'JANGSEUNG_AGENT_GATEWAY_DIR') ?? path.join(homedir(), '.cache/b-studio/agent-gateway'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_AGENT_GATEWAY_DIR') ?? pickCachePath(homedir(), 'agent-gateway'));
 }
 
 export function gatewayDirFor(sandboxId: string, root: string): string {
@@ -691,7 +692,7 @@ export interface AgentContainerOptions {
    * 이 마운트로 막지 못한다 — 지문 견줌이 맡는다)
    */
   evaluationAssets?: readonly string[];
-  /** 복사본을 두는 호스트 폴더(샌드박스 제공자와 같아야 한다). 기본 ~/.cache/b-studio/evaluation-assets */
+  /** 복사본을 두는 호스트 폴더(샌드박스 제공자와 같아야 한다). 기본 ~/.cache/jangseung/evaluation-assets(옛 자리 규칙은 같다) */
   evaluationAssetRoot?: string;
   dockerBin?: string;
   image?: string;

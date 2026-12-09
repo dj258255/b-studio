@@ -102,7 +102,7 @@ pub fn parse(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<Co
         None if engine == EngineKind::Rust => PathBuf::new(),
         None => {
             match env("HOME").filter(|h| !h.is_empty()) {
-                Some(home) => PathBuf::from(home).join(".cache/b-studio/launch/run"),
+                Some(home) => PathBuf::from(jangseung_guard::data_dir::pick(&format!("{home}/.cache"), "launch", false)).join("run"),
                 // 시험용 붙이기 모드는 소켓 폴더를 쓰지 않는다
                 None if upstream_socket.is_some() => PathBuf::new(),
                 None => return Err("소켓 폴더를 정할 수 없습니다: --run-dir도 HOME도 없습니다".to_string()),
@@ -130,7 +130,7 @@ mod tests {
     fn 기본값은_3000과_127_0_0_1() {
         let c = parse(&args(&["--", "node", "main.js"]), &|k| (k == "HOME").then(|| "/home/u".to_string())).unwrap();
         assert_eq!((c.port, c.hostname.as_str()), (3000, "127.0.0.1"));
-        assert_eq!(c.run_dir, PathBuf::from("/home/u/.cache/b-studio/launch/run"));
+        assert_eq!(c.run_dir, PathBuf::from("/home/u/.cache/jangseung/launch/run"));
         assert_eq!(c.node_command, vec!["node", "main.js"]);
     }
 

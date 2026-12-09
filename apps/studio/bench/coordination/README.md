@@ -229,7 +229,7 @@ pnpm bench:coordination --backend claude-code --model sonnet --strategies S0,S1 
 
 ## 결과 파일
 
-`--out`(기본 `~/.cache/b-studio/bench/coordination/<YYYYMMDD-HHmmss>`) 아래에 남깁니다.
+`--out`(기본 `~/.cache/jangseung/bench/coordination/<YYYYMMDD-HHmmss>`) 아래에 남깁니다.
 
 - `results.jsonl`: 실행 한 번이 한 줄입니다(계획·레인·통합 지표, 모델별 사용량 `metrics.usageByModel`, 수용 확인, 분류, 프록시 통계, 관측한 모델, 승격 결과, 추정 비용 `estimatedCostUsd`, `--prices`가 있으면 모델별 API 환산 비용 `costUsd` 또는 사유 `costNote`, 계약 `contracts`)
 - `contracts/`: `--contracts model`일 때 모델이 쓴 계약 원문(`<과제>-r<반복>-<순번>.json`). 불일치 원인을 나중에 보려고 남깁니다.
@@ -247,7 +247,7 @@ pnpm bench:coordination --backend claude-code --model sonnet --strategies S0,S1 
 ### 토큰이 어디서 나왔는지 나누기 (`pnpm bench:coordination:tokens`)
 
 ```bash
-pnpm bench:coordination:tokens ~/.cache/b-studio/bench/coordination/<폴더> [<폴더>...]
+pnpm bench:coordination:tokens ~/.cache/jangseung/bench/coordination/<폴더> [<폴더>...]
 ```
 
 모델 호출별 기록(`turns`·`plainTurns`)으로 조건(전략, 가볍게 확인이면 `(light)`)마다 문맥 합을 나눠 마크다운 표로 출력합니다. 세션(레인·통합·P0)마다 대화가 따로라 세션마다 나눈 뒤 더합니다.

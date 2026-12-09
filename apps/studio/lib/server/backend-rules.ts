@@ -1,7 +1,7 @@
 /**
  * 내가 정한 규칙(#822)을 스튜디오 상태 폴더에 두고, 요청마다 쓸 백엔드를 고른다.
  *
- * 파일은 `~/.cache/b-studio/backend-rules.json`(바꿀 때 `JANGSEUNG_BACKEND_RULES_FILE`)이고, model-defaults.ts와 같이
+ * 파일은 `~/.cache/jangseung/backend-rules.json`(새 자리가 없고 옛 `~/.cache/b-studio/backend-rules.json`이 있으면 그것)(바꿀 때 `JANGSEUNG_BACKEND_RULES_FILE`)이고, model-defaults.ts와 같이
  * 임시 파일에 쓴 뒤 이름을 바꾸며 0600으로 둔다. 사용자의 저장소에는 아무것도 남기지 않는다.
  *
  * 고르기: 맞는 규칙을 위에서부터 보고, 지금 서버가 허용하고 로그인돼 있는 첫 후보를 쓴다. 맞는 규칙이 로그인 전이면 까닭을 남기고
@@ -18,6 +18,7 @@ import { accountProcessEnv, resolveSessionAccount } from './ai-accounts';
 import { StudioError } from './errors';
 import { allowedBackends, assertBackendReady, resolveSessionBackend } from './sessions';
 import { readEnv } from '@jangseung/spec/env';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 
 export interface RoutingDeps {
   /** 지금 서버가 허용하는 백엔드(JANGSEUNG_MODE + JANGSEUNG_BACKENDS) */
@@ -52,7 +53,7 @@ export interface RoutingDecision {
 let cache: { rules: BackendRules; error?: string } | undefined;
 
 function filePath(): string {
-  return path.resolve(readEnv(process.env, 'JANGSEUNG_BACKEND_RULES_FILE') ?? path.join(homedir(), '.cache', 'b-studio', 'backend-rules.json'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_BACKEND_RULES_FILE') ?? pickCachePath(homedir(), 'backend-rules.json'));
 }
 
 /**

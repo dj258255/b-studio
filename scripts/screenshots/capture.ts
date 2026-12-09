@@ -7,7 +7,7 @@
  *   ONLY=desk-space pnpm docs:screenshots
  *
  * - 모델·계정·스튜디오를 부르지 않는다. 사진 속 이름·경로·숫자는 모두 아래에 적은 가짜 값이다.
- * - 카드 그림은 desk가 직접 그린 기본 로봇만 쓴다. 사용자 그림 폴더(~/.config/b-studio/sprites)는 읽지 않는다:
+ * - 카드 그림은 desk가 직접 그린 기본 로봇만 쓴다. 사용자 그림 폴더(~/.config/jangseung/sprites)는 읽지 않는다:
  *   남의 캐릭터 그림이 사진에 들어가 저장소로 퍼지지 않게 한다.
  * - 글꼴은 같은 폴더의 fonts/terminal-mono.woff2(한글이 영문 2칸에 맞는 D2Coding 서브셋, OFL)다.
  */
@@ -438,8 +438,8 @@ const shots: Shot[] = [
           row: 1,
           accounts: [
             { id: 'claude-code', name: '트레버', backend: 'claude-code', status: { connected: true, installed: true, accountKind: 'Max 구독' } },
-            { id: 'acct-pio', name: '피오', backend: 'claude-code', configDir: '~/.b-studio/accounts/claude-code-1', status: { connected: true, installed: true, accountKind: 'Max 구독' } },
-            { id: 'acct-eri', name: '에리', backend: 'claude-code', configDir: '~/.b-studio/accounts/claude-code-2', status: { connected: false, installed: true, reason: '로그인이 필요합니다. l로 로그인합니다' } },
+            { id: 'acct-pio', name: '피오', backend: 'claude-code', configDir: '~/.jangseung/accounts/claude-code-1', status: { connected: true, installed: true, accountKind: 'Max 구독' } },
+            { id: 'acct-eri', name: '에리', backend: 'claude-code', configDir: '~/.jangseung/accounts/claude-code-2', status: { connected: false, installed: true, reason: '로그인이 필요합니다. l로 로그인합니다' } },
             { id: 'codex', name: '마르코', backend: 'codex', status: { connected: true, installed: true, accountKind: 'ChatGPT Pro' } },
           ],
           rules: { rules: [{ when: { complexity: ['complex'] }, backend: 'claude-code', accountId: 'acct-pio' }, { when: { keywords: ['테스트'] }, backend: 'codex' }], fallback: { backend: 'claude-code' } },

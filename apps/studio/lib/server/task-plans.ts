@@ -70,6 +70,7 @@ import { terminalClosedMessage } from './terminal-allowed';
 import { runTerminalTask, terminalLaneDriver } from './terminal-lane';
 import { cardsToPlan, type TaskCardDone } from './task-cards';
 import { findAiAccount } from './ai-accounts';
+import { pickCachePath } from '@jangseung/spec/data-dirs';
 import { readEnv } from '@jangseung/spec/env';
 
 /**
@@ -1721,7 +1722,7 @@ function persist(plan: TaskPlanView): void {
 }
 
 function root(): string {
-  return path.resolve(readEnv(process.env, 'JANGSEUNG_TASK_PLANS_DIR') ?? path.join(homedir(), '.cache', 'b-studio', 'task-plans'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_TASK_PLANS_DIR') ?? pickCachePath(homedir(), 'task-plans'));
 }
 
 function clone(plan: TaskPlanView): TaskPlanView {
