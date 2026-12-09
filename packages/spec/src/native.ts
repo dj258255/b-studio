@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { nativeLoadMessage } from './native-load-message';
 
 /**
- * Rust로 옮긴 spec의 판정·읽기(crates/bstudio-guard, ADR-195 4e 뒤 3단계 (a)). sandbox와 같은 `.node` 파일을 싣는다
+ * Rust로 옮긴 spec의 판정·읽기(crates/jangseung-guard, ADR-195 4e 뒤 3단계 (a)). sandbox와 같은 `.node` 파일을 싣는다
  * (spec은 sandbox에 의존할 수 없다: sandbox가 spec에 의존한다). createRequire는 경로를 기준으로 한 번만 실으므로
  * 두 패키지가 같은 모듈을 쓴다. 저장소 루트의 `pnpm build:native`가 만든다.
  *
@@ -52,7 +52,7 @@ export interface NativeSpec {
 
 function load(): NativeSpec {
   try {
-    return createRequire(import.meta.url)('../../sandbox/native/bstudio_node.node') as NativeSpec;
+    return createRequire(import.meta.url)('../../sandbox/native/jangseung_node.node') as NativeSpec;
   } catch (error) {
     throw new Error(nativeLoadMessage((error as Error).message));
   }
@@ -63,7 +63,7 @@ export const native: NativeSpec = load();
 /** 옛 이름(YAML 읽기만 쓰던 때). 같은 모듈이다 */
 export const nativeYaml: NativeSpec = native;
 
-/** `NaN`·`Infinity`·`-0`은 JSON으로 쓸 수 없어 NUL로 시작하는 키 하나짜리 객체로 주고받는다(crates/bstudio-guard/src/js_json.rs) */
+/** `NaN`·`Infinity`·`-0`은 JSON으로 쓸 수 없어 NUL로 시작하는 키 하나짜리 객체로 주고받는다(crates/jangseung-guard/src/js_json.rs) */
 const NONFINITE_KEY = '\u0000nf';
 
 function define(target: Record<string, unknown>, key: string, value: unknown): void {

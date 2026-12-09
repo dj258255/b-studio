@@ -2,7 +2,7 @@ import { native } from '@jangseung/sandbox';
 import type { PendingChange } from './checkpoints';
 
 /**
- * 체크포인트 커밋 제목 만들기(ADR-080). 모델을 부르지 않고 경로·낱말만 본다. 판정은 Rust(crates/bstudio-guard/src/commit_message.rs,
+ * 체크포인트 커밋 제목 만들기(ADR-080). 모델을 부르지 않고 경로·낱말만 본다. 판정은 Rust(crates/jangseung-guard/src/commit_message.rs,
  * ADR-191 3단계)가 하고, 이 파일은 같은 이름·시그니처의 껍데기다. 제목을 고르는 순서와 낱말 규칙은 Rust 파일의 주석에 있다.
  */
 

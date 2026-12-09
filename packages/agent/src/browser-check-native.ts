@@ -7,7 +7,7 @@ import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 화면 확인 러너의 Rust 구현(ADR-199, ADR-195 4f A6a). `runInBrowser`(Playwright)와 같은 입력·출력·오류 타입을 쓴다.
- * 브라우저를 띄우고 페이지를 열어 결과를 모으는 일은 Rust(`crates/bstudio-io/src/browser`)가 하고, 여기는 값을 넘기고 오류를 옛 타입으로 바꾼다.
+ * 브라우저를 띄우고 페이지를 열어 결과를 모으는 일은 Rust(`crates/jangseung-io/src/browser`)가 하고, 여기는 값을 넘기고 오류를 옛 타입으로 바꾼다.
  *
  * 단계(`click`·`fill`·`press`·`waitFor`)와 스크린샷(`capture`)을 돈다(A6b).
  * 던지는 오류는 `BrowserUnavailableError`가 아니다(그러면 HTTP 확인으로 대신 통과한다).

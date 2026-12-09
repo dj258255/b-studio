@@ -78,7 +78,7 @@ function notFound(command: string, why: string): Error {
  *  - 이름만 든 명령은 `env`의 PATH에서 절대 항목만 차례로 본다(빈 항목·상대 항목은 건너뛴다). 실행할 수 있는 파일만 고른다.
  *  - `forbiddenRoot`(프로젝트 루트)가 있으면 그 폴더 안에 있는 후보는 버린다(글자 그대로의 경로, 링크를 따라간 경로, 폴더의 식별자로 본다. 읽지 못하면 안으로 본다).
  * 못 찾으면 ENOENT로 던진다(띄우지 않는다).
- * 판정과 파일 상태 읽기(실제 경로·파일 종류·실행 권한)는 모두 Rust가 한다(crates/bstudio-io/src/cli_command.rs). 돌려주는 글자 하나로 읽고 그 글자를 그대로 spawn이 쓰므로
+ * 판정과 파일 상태 읽기(실제 경로·파일 종류·실행 권한)는 모두 Rust가 한다(crates/jangseung-io/src/cli_command.rs). 돌려주는 글자 하나로 읽고 그 글자를 그대로 spawn이 쓰므로
  * 확인한 경로와 띄우는 경로가 같다(ADR-191 3ac).
  */
 export function resolveCliCommand(command: string, env: NodeJS.ProcessEnv, forbiddenRoot?: string): string {
@@ -130,7 +130,7 @@ function unitsToString(units: Uint16Array): string {
 }
 
 /**
- * 자식 프로세스의 입출력(띄우기·표준 입력·줄 나누기·표준 오류 끝부분·닫기 단계·끝 상태)은 Rust가 한다(crates/bstudio-io/src/cli_process.rs, ADR-195 4f A8a).
+ * 자식 프로세스의 입출력(띄우기·표준 입력·줄 나누기·표준 오류 끝부분·닫기 단계·끝 상태)은 Rust가 한다(crates/jangseung-io/src/cli_process.rs, ADR-195 4f A8a).
  * 여기는 Rust가 순서대로 넘기는 줄을 큐로 받아 JSON 객체만 내놓는다(해석은 TS, ADR-201). 옛 구현은 지웠다(#1347)
  */
 /**

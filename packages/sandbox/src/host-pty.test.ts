@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { native } from './native';
 
-// TS → napi(class + ThreadsafeFunction) → Rust(bstudio-io, portable-pty) 경로 전체를 호스트 sh/cat으로 확인한다(ADR-193, 2c-4a, #1049).
+// TS → napi(class + ThreadsafeFunction) → Rust(jangseung-io, portable-pty) 경로 전체를 호스트 sh/cat으로 확인한다(ADR-193, 2c-4a, #1049).
 // host-terminal.ts의 openHostTerminal 로직은 가짜 spawnPty로 host-terminal.test.ts가 보고, 여기서는 진짜 PTY 경계를 본다.
 // env는 node-pty처럼 통째 치환하므로 PATH를 넣어 줘야 실행 파일을 찾는다(host-terminal도 PATH를 넘긴다).
 const PATH_ENV = { PATH: '/usr/bin:/bin:/usr/local/bin' };

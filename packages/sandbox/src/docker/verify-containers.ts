@@ -9,7 +9,7 @@ import type { MaskVolume } from './git-mask';
 
 /**
  * 만든 컨테이너를 시작하기 전에 확인하고(`verifyContainers`), 확인한 컨테이너만 시작한다(`startVerifiedContainers`).
- * docker를 부르는 순서·판정·위반 컨테이너 지우기는 **모두 Rust 함수 하나**(crates/bstudio-io/src/container_verify.rs)가 한다.
+ * docker를 부르는 순서·판정·위반 컨테이너 지우기는 **모두 Rust 함수 하나**(crates/jangseung-io/src/container_verify.rs)가 한다.
  * 확인한 id 목록과 지우는 id 목록이 그 함수 안의 같은 값이고, 위반이 있으면 확인 결과를 돌려주지 않는다.
  * 여기는 그 결과를 `SandboxError`로 바꾸기만 한다(ADR-195 4f A4b). 옛 TS는 지웠다(#1347).
  *

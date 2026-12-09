@@ -103,7 +103,7 @@ export interface VerifyOptions {
  */
 export async function verifyChanges(options: VerifyOptions): Promise<VerificationReport> {
   const { start } = options;
-  // 순서(Rust, crates/bstudio-io/src/verify_io.rs): findSecretLeaks → restartServicesFor → platformFailureOf → (sync 실패면 조기 반환) → 준비된 서비스만 계약 추출(병렬) → 판정(verify_judge.rs).
+  // 순서(Rust, crates/jangseung-io/src/verify_io.rs): findSecretLeaks → restartServicesFor → platformFailureOf → (sync 실패면 조기 반환) → 준비된 서비스만 계약 추출(병렬) → 판정(verify_judge.rs).
   // 샌드박스·프로젝트·계약 가져오기는 TS가 들고 콜백으로 불린다. 계약 주소는 `serviceUrl`(WHATWG `new URL`로 출처를 비교한다)이라 Rust로 옮기지 않았다
   // (확인하는 쪽과 요청하는 쪽이 같은 입력을 다르게 읽지 않게)
   const { input, handlers } = verifyChangesSetup(options);

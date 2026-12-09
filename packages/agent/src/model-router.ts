@@ -2,7 +2,7 @@ import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 
 /**
  * 모델 선택(ADR-047). 점수 계산·정렬·선택, 비용·토큰 추정, 복잡도·위험도 분류, 실측 통계, 모델 설정 검증의 판정은
- * Rust(crates/bstudio-guard/src/model_router.rs, ADR-191 3단계 3f)가 한다. 이 파일은 타입과 같은 이름·시그니처의 껍데기다.
+ * Rust(crates/jangseung-guard/src/model_router.rs, ADR-191 3단계 3f)가 한다. 이 파일은 타입과 같은 이름·시그니처의 껍데기다.
  * 모델 목록은 Rust로 읽기만 하고, 고른 모델은 원본 배열의 위치로 받아 원래 객체(참조)를 돌려준다.
  */
 export type ModelProvider = 'anthropic' | 'openai' | 'google';

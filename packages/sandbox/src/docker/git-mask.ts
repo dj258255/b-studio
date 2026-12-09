@@ -54,7 +54,7 @@ const STATE_MASK = 'b-studio-empty';
  * 마운트의 source·target은 `docker compose config --format json`이 정규화한 값(절대 경로)이다
  */
 export function planGitMask(mounts: readonly Pick<BindMount, 'service' | 'source' | 'target'>[], entries: readonly GitEntry[]): Record<string, MaskVolume[]> {
-  // 판정은 Rust(crates/bstudio-guard/src/git_mask.rs)가 한다. 경로 규칙은 Node path.posix와 같다
+  // 판정은 Rust(crates/jangseung-guard/src/git_mask.rs)가 한다. 경로 규칙은 Node path.posix와 같다
   const plain = mounts.map(({ service, source, target }) => ({ service, source, target }));
   return JSON.parse(native.planGitMask(JSON.stringify(plain), JSON.stringify(entries), process.cwd())) as Record<string, MaskVolume[]>;
 }
@@ -93,7 +93,7 @@ function plainAssets(assets: readonly EvaluationAssetCopy[]) {
  * 마운트) 가장 위의 그 마운트 소스까지, 없으면 프로젝트 폴더 자신만 본다. 경로는 심볼릭 링크를 풀어 비교한다(macOS의 /tmp → /private/tmp)
  */
 export async function detectGitEntries(projectRoot: string, mountSources: readonly string[]): Promise<NativeGitEntry[]> {
-  // 링크 풀기·lstat·위로 올라가기는 Rust(bstudio-io::git_mask_fs)가 한다(2c-6)
+  // 링크 풀기·lstat·위로 올라가기는 Rust(jangseung-io::git_mask_fs)가 한다(2c-6)
   return native.detectGitEntries(projectRoot, [...mountSources], process.cwd());
 }
 
@@ -130,7 +130,7 @@ export function collectHostMounts(config: ComposeMountConfig): Array<Pick<BindMo
  * `docker compose config --format json` 결과에서 서비스별 마스크 마운트를 계산한다.
  * 마운트 소스는 심볼릭 링크를 풀어 `.git` 위치와 같은 꼴로 맞춘다.
  * `evaluationAssets`를 주면 git 마스크와 평가 자산 마스크를 한 맵으로 합친다. 같은 target이면 git 쪽 규칙이 이긴다(더 막는 쪽).
- * 계산은 Rust(crates/bstudio-io/src/up_loop.rs)가 한다(ADR-195 4f A4c-1). 옛 TS는 지웠다(#1347).
+ * 계산은 Rust(crates/jangseung-io/src/up_loop.rs)가 한다(ADR-195 4f A4c-1). 옛 TS는 지웠다(#1347).
  * 실험 경로인 컨테이너 방식 터미널(`agent-terminal.ts`)이 쓴다
  */
 export async function computeGitMask(
@@ -168,7 +168,7 @@ export function loadProblemError(result: NativeUpResult, redact: (text: string) 
  * 기대 목록이 비어 확인이 통과한다(커밋 보안 검토). 볼륨의 원본이 b-studio 복사본(또는 그 안쪽)인 것으로 알아본다
  */
 export async function selectEvaluationAssetVolumes(volumes: readonly MaskVolume[], assets: readonly EvaluationAssetCopy[]): Promise<MaskVolume[]> {
-  // 링크를 풀어 견주는 일은 Rust(crates/bstudio-io/src/container_verify.rs)가 한다(ADR-195 4f A4b)
+  // 링크를 풀어 견주는 일은 Rust(crates/jangseung-io/src/container_verify.rs)가 한다(ADR-195 4f A4b)
   return JSON.parse(await native.selectEvaluationAssetVolumes(JSON.stringify(volumes), JSON.stringify(plainAssets(assets)), process.cwd())) as MaskVolume[];
 }
 
@@ -197,7 +197,7 @@ export interface MissingMaskOptions {
  * 알아보지 못할 때 기대 목록이 비어 통과한다. 계획에 있는 자리마다 모두 본다: 마운트가 하나뿐, 읽기 전용, 원본이 계획한 복사본,
  * 그 자리 안쪽에 다른 `Mounts` 항목이 없음, `HostConfig.Tmpfs`가 그 자리를 덮지 않음
  * 이름 있는 볼륨은 `volumeOptions`(볼륨 이름 → 로컬 드라이버 옵션)로 호스트 폴더에 묶였는지 본다.
- * 판정과 링크 풀기는 Rust(crates/bstudio-io/src/container_verify.rs)가 한다. 마운트·볼륨 옵션의 모양을 몰라 확인하지 못하면 던진다
+ * 판정과 링크 풀기는 Rust(crates/jangseung-io/src/container_verify.rs)가 한다. 마운트·볼륨 옵션의 모양을 몰라 확인하지 못하면 던진다
  * (`LocalDockerProvider`의 컨테이너 확인은 Rust가 통째로 하며 이 함수를 거치지 않는다. 실험 경로인 컨테이너 방식 터미널이 쓴다)
  */
 export async function findMissingMasks(
@@ -232,7 +232,7 @@ export async function loadGitMask(
     redact = (text: string) => text,
   }: { dockerBin?: string; env?: NodeJS.ProcessEnv; projectName?: string; evaluationAssets?: readonly EvaluationAssetCopy[]; redact?: (text: string) => string } = {},
 ): Promise<Record<string, MaskVolume[]>> {
-  // 실행·해석·계산은 Rust(crates/bstudio-io/src/up_loop.rs)가 한다. 던지지 않고 결과를 주므로 여기서 같은 오류로 바꾼다(ADR-195 4f A4c-1)
+  // 실행·해석·계산은 Rust(crates/jangseung-io/src/up_loop.rs)가 한다. 던지지 않고 결과를 주므로 여기서 같은 오류로 바꾼다(ADR-195 4f A4c-1)
   const result = await native.loadGitMask(composeRef(project, { dockerBin, env, projectName }), JSON.stringify(plainAssets(evaluationAssets)), process.cwd());
   return maskOrThrow(result, redact);
 }

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * 서버가 열려 있는 동안 Node 프로세스가 살아 있고(옛 `node:http`처럼), close 뒤에는 스스로 끝나는지(ADR-201, 4f A7b).
  * 자식 node 프로세스가 네이티브 모듈로 서버를 띄운다. 자식은 임시 폴더의 스크립트고 저장소의 코드를 부르지 않는다.
  */
-const NATIVE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../sandbox/native/bstudio_node.node');
+const NATIVE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../sandbox/native/jangseung_node.node');
 
 const CHILD = `
 const { createRequire } = require('node:module');

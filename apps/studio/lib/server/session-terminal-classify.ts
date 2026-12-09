@@ -1,7 +1,7 @@
 import { native } from '@jangseung/sandbox';
 
 /**
- * 세션 터미널의 요청·도구 입력 분류(ADR-215, 4f B5a). 판정은 Rust `crates/bstudio-session`의 `terminal::classify`가 한다(순수 함수).
+ * 세션 터미널의 요청·도구 입력 분류(ADR-215, 4f B5a). 판정은 Rust `crates/jangseung-session`의 `terminal::classify`가 한다(순수 함수).
  * 여기는 글을 코어에 넘기고 결과를 TS 값으로 돌려주는 껍데기다. 옛 판정은 지웠다(#1347).
  *
  * 부르는 자리마다 막는 쪽인지 여는 쪽인지:

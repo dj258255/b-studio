@@ -70,7 +70,7 @@ function asSandboxError<T>(run: () => T): T {
 /**
  * `docker compose config --format json` 결과에서 바인드 마운트만 모은다.
  * `servicePaths`(서비스 이름 → 프로젝트 루트 기준 상대 경로)를 주면, ADR-088처럼 여러 서비스가 같은 루트를
- * 통째로 마운트해도 각 서비스의 subroot(실제 작업 폴더)를 함께 계산해 둔다. 판정은 Rust(`crates/bstudio-guard/src/relay.rs`)에 있다
+ * 통째로 마운트해도 각 서비스의 subroot(실제 작업 폴더)를 함께 계산해 둔다. 판정은 Rust(`crates/jangseung-guard/src/relay.rs`)에 있다
  */
 export function bindMounts(
   services: Record<string, { volumes?: Array<{ type: string; source?: string; target: string }> }>,

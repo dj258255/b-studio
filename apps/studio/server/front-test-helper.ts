@@ -5,16 +5,16 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 /**
- * 앞단(crates/bstudio-server) 너머로 서버를 시험하는 도구(ADR-195 4a). 시험 전용이다.
- * 앞단은 `cargo build -p bstudio-server`(디버그)로 빌드한다. 바뀐 것이 없으면 cargo가 바로 끝낸다
+ * 앞단(crates/jangseung-server) 너머로 서버를 시험하는 도구(ADR-195 4a). 시험 전용이다.
+ * 앞단은 `cargo build -p jangseung-server`(디버그)로 빌드한다. 바뀐 것이 없으면 cargo가 바로 끝낸다
  */
 const execFileAsync = promisify(execFile);
 export const repoRoot = path.resolve(import.meta.dirname, '../../..');
-export const frontBinary = path.join(repoRoot, 'target', 'debug', 'bstudio-server');
+export const frontBinary = path.join(repoRoot, 'target', 'debug', 'jangseung-server');
 
 export async function buildFront(): Promise<string> {
   try {
-    await execFileAsync('cargo', ['build', '--locked', '-p', 'bstudio-server'], { cwd: repoRoot, maxBuffer: 16 * 1024 * 1024 });
+    await execFileAsync('cargo', ['build', '--locked', '-p', 'jangseung-server'], { cwd: repoRoot, maxBuffer: 16 * 1024 * 1024 });
   } catch (error) {
     throw new Error(`앞단을 빌드하지 못했습니다(Rust 툴체인이 필요합니다): ${error instanceof Error ? error.message : String(error)}`);
   }

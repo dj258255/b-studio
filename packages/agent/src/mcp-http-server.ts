@@ -36,7 +36,7 @@ export interface ToolServerOptions {
  * Codex CLI는 `-c mcp_servers.<이름>.url=...`로 이 주소를 받고, 토큰은 환경 변수로만 넘긴다(파일에 쓰지 않는다).
  * 127.0.0.1의 임의 포트에만 열고, 실행마다 새 bearer 토큰을 만들어 그 토큰이 맞는 요청만 받는다.
  *
- * 전송과 프로토콜은 Rust가 한다(ADR-201, crates/bstudio-io/src/loopback_server.rs·mcp_server.rs): 포트 열기, Host·토큰 확인, streamable HTTP(stateless),
+ * 전송과 프로토콜은 Rust가 한다(ADR-201, crates/jangseung-io/src/loopback_server.rs·mcp_server.rs): 포트 열기, Host·토큰 확인, streamable HTTP(stateless),
  * JSON-RPC 해석·분배, 도구 인자 검사(`zodShape` 규칙: 모르는 키를 지우고 정수는 JS 안전 정수만), SSE 쓰기, 닫기. 여기는 Rust가 부르는 두 가지만 맡는다:
  * 도구 목록 얻기(`specs`가 함수면 요청마다)와 도구 실행(`run`). 옛 `node:http` + `@modelcontextprotocol/sdk` 서버는 지웠다(#1347).
  * 글자는 `encodeLoneSurrogates`한 꼴로 오간다(짝 없는 서로게이트가 경계에서 합쳐지지 않게).
@@ -96,7 +96,7 @@ function encodeOptional(value: string | undefined): string | undefined {
   return value === undefined ? undefined : encodeLoneSurrogates(value);
 }
 
-/** 통과하면 undefined, 막으면 응답할 상태와 이유. 판정은 Rust(crates/bstudio-guard/src/connection_judge.rs) */
+/** 통과하면 undefined, 막으면 응답할 상태와 이유. 판정은 Rust(crates/jangseung-guard/src/connection_judge.rs) */
 export function authorize(host: string | undefined, authorization: string | undefined, token: string, allowedHosts: readonly string[]): { status: number; message: string } | undefined {
   const denied = native.connAuthorize(encodeOptional(host), encodeOptional(authorization), encodeLoneSurrogates(token), allowedHosts.map(encodeLoneSurrogates));
   return denied === null || denied === undefined ? undefined : decodeNative<{ status: number; message: string }>(denied);

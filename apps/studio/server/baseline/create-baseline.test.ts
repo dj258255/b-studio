@@ -8,7 +8,7 @@ import { createScenarios, runCreateScenario } from './create-scenarios';
  * 같은 시나리오를 Rust 엔진(`--engine rust`, Node 없음)에 돌려 **같은 사진 파일과 글자까지 같아야** 통과한다. Rust 엔진은 건너뛰는 길이 없다:
  * 바이너리를 빌드하지 못하거나 뜨지 못하면 시험이 실패한다.
  * 모든 단계가 세션을 만들지 못하고 끝나므로(성공하는 요청은 Node가 세션을 만들고 Rust 엔진은 501이라 견줄 수 없다) 임시 세계에 바뀐 파일과 docker 호출이 없어야 한다.
- * 성공 길(만들기가 시작될 자리까지 오는 요청)의 501과 디스크·docker 불변은 `crates/bstudio-server/tests/engine_create.rs`가 고정한다.
+ * 성공 길(만들기가 시작될 자리까지 오는 요청)의 501과 디스크·docker 불변은 `crates/jangseung-server/tests/engine_create.rs`가 고정한다.
  * Node 쪽 사진을 새로 만들거나 갱신하는 것은 `pnpm test:baseline:update`다. 그때도 Rust 엔진은 방금 쓴 사진과 견준다.
  */
 const startNode: (world: World) => Promise<Target> = process.env.STUDIO_BASELINE_TARGET === 'node' ? startNodeTarget : startFrontTarget;

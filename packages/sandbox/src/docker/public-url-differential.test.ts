@@ -4,7 +4,7 @@ import { native } from '../native';
 
 /**
  * 공개 URL 자리 표시자를 읽는 규칙은 두 곳에 있다(ADR-191 2단계 2b-2a): `@jangseung/spec`의 TS(`public-url.ts`, 프로젝트를 불러올 때 찾는다)와
- * Rust(`crates/bstudio-guard/src/public_url.rs`, compose override를 만들 때 채운다). spec은 sandbox의 네이티브 모듈을 부를 수 없어 한 벌로 합치지 못했다.
+ * Rust(`crates/jangseung-guard/src/public_url.rs`, compose override를 만들 때 채운다). spec은 sandbox의 네이티브 모듈을 부를 수 없어 한 벌로 합치지 못했다.
  * 두 구현이 같은 글자를 같게 읽는지 무작위 입력으로 묶는다. 한쪽 규칙을 바꾸면 이 테스트가 먼저 실패한다.
  */
 

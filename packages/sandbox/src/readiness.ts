@@ -26,7 +26,7 @@ export type ReadinessDecision = { kind: 'ready' } | { kind: 'waiting' } | { kind
  * @param policy 서비스별 준비 정책
  * @param elapsedMs 기동을 시작한 뒤 지난 시간
  */
-/** 확인 기록을 보고 준비 여부를 판단한다. 판정은 Rust(`crates/bstudio-guard/src/readiness.rs`)에 있다 */
+/** 확인 기록을 보고 준비 여부를 판단한다. 판정은 Rust(`crates/jangseung-guard/src/readiness.rs`)에 있다 */
 export function decideReadiness(history: readonly ProbeResult[], policy: ReadinessPolicy, elapsedMs: number): ReadinessDecision {
   return JSON.parse(native.decideReadiness(JSON.stringify(history), JSON.stringify(policy), elapsedMs)) as ReadinessDecision;
 }

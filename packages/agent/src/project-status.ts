@@ -7,7 +7,7 @@
  * 범수 님이 쓴 평가 기준의 "지금 어디까지 왔는가" 항목을 그대로 따른다: 지금 하는 일, 목적(요구사항·이슈),
  * 예상 완료(예상이 없으면 없다고 말한다 — 지어내지 않는다), 결과물, 위험·불확실성, 검증 기록, 예상 vs 실제.
  *
- * 집계는 Rust(`crates/bstudio-guard/src/project_status.rs`, ADR-191 3단계 3h)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
+ * 집계는 Rust(`crates/jangseung-guard/src/project_status.rs`, ADR-191 3단계 3h)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
  */
 import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 

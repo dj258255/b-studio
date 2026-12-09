@@ -38,7 +38,7 @@ export type TaskEvent =
 export class TaskGraphError extends Error {}
 
 /**
- * 그래프가 실행해도 되는 꼴인지 본다(id 중복·없는 의존성·순환). 판정은 Rust(crates/bstudio-guard/src/task_graph.rs, ADR-191 3단계 3af)가 하고,
+ * 그래프가 실행해도 되는 꼴인지 본다(id 중복·없는 의존성·순환). 판정은 Rust(crates/jangseung-guard/src/task_graph.rs, ADR-191 3단계 3af)가 하고,
  * 실행·이벤트·취소는 이 파일이 한다. 안 되는 꼴이면 `TaskGraphError`를 던진다
  */
 export function validateTaskGraph<T>(nodes: readonly TaskNode<T>[]): void {

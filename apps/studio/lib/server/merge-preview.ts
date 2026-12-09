@@ -5,7 +5,7 @@ import type { MergePreviewEntry } from '../studio-events';
  * 같은 프로젝트의 살아 있는 세션끼리 최신 체크포인트의 병합을 미리 재생해 충돌이면 알린다(ADR-267).
  *
  * 알림만 한다. 게이트 판정·체크포인트 생성·완료의 뜻은 이 결과로 바뀌지 않고, 이 모듈을 부르는 쪽도 결과를 기다리지 않는다.
- * 재생 자체(git 실행·판정)는 Rust(`bstudio-io/merge_preview.rs`)가 하고 여기는 대상을 고르고 결과를 세션에 싣는 일만 한다.
+ * 재생 자체(git 실행·판정)는 Rust(`jangseung-io/merge_preview.rs`)가 하고 여기는 대상을 고르고 결과를 세션에 싣는 일만 한다.
  * 확인하지 못한 것(git 실패·시간 초과·상한 초과·세션 저장소를 읽지 못함)은 `unknown`이다. "충돌 없음"으로 세지 않는다.
  */
 

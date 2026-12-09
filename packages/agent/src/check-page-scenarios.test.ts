@@ -775,9 +775,9 @@ describe('경계: 화면 확인은 Rust가 돈다', () => {
 });
 
 // #1207: 이 묶음은 옛 코드와 일부러 다르다(견주지 않고 지금 구현만 돈다). 옛 판정은 HTTP 모드에서 오류 화면 표지를 스크립트까지 포함한 원문에서 찾아,
-// Next.js 16이 모든 응답의 RSC 데이터에 싣는 기본 not-found 글자 때문에 정상 화면도 실패시켰다. 응답은 Next.js 16.4.3에서 실제로 받은 것이다(`crates/bstudio-guard/tests/vectors/next16/README.md`)
+// Next.js 16이 모든 응답의 RSC 데이터에 싣는 기본 not-found 글자 때문에 정상 화면도 실패시켰다. 응답은 Next.js 16.4.3에서 실제로 받은 것이다(`crates/jangseung-guard/tests/vectors/next16/README.md`)
 describe('자동 페이지 HTTP 모드: Next.js 16 실제 응답 (#1207)', () => {
-  const vector = (name: string): string => readFileSync(path.join(import.meta.dirname, '../../../crates/bstudio-guard/tests/vectors/next16', `${name}.html`), 'utf8');
+  const vector = (name: string): string => readFileSync(path.join(import.meta.dirname, '../../../crates/jangseung-guard/tests/vectors/next16', `${name}.html`), 'utf8');
   const auto = (over: Record<string, unknown> = {}) => ({ service: 'web', mode: 'http', expectStatus: 200, maxPages: 5, ...over }) as never;
   const pageFile = 'export default function Page() { return null; }\n';
   const simple = { 'web/app/dashboard/page.tsx': pageFile };

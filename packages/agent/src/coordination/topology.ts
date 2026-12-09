@@ -16,6 +16,6 @@ export interface Reader {
 }
 
 export function canRead(topology: Topology, reader: Reader, note: Note, hub: string): boolean {
-  // 판정은 Rust(crates/bstudio-guard/src/coordination.rs, ADR-191 3단계)가 한다
+  // 판정은 Rust(crates/jangseung-guard/src/coordination.rs, ADR-191 3단계)가 한다
   return native.coordCanRead(topology, reader.lane, reader.group, note.author.by, note.author.lane, note.group, hub);
 }

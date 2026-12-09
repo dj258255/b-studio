@@ -14,7 +14,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
  * 닫기 코드(`abandonTerminalRun`·`announceTerminalRun`)가 인라인으로 쓰던 것을 내보낸 함수로 뽑은 것이고, 닫기 코드는 그 함수를 부른다(같은 글자).
  * 추가로 진짜 세션 흐름(API 오류로 끝난 요청을 되돌림)이 낸 `run_finished`와 `reverted`를 한 사례로 싣는다: 뽑은 함수가 아니라 실제로 나가는 글과 같은지 본다.
  *
- * 평소 실행: 지금 TS가 내는 값이 `crates/bstudio-server/tests/vectors/close-text-vectors.json`과 같은지 본다(Rust 시험이 같은 파일을 읽는다).
+ * 평소 실행: 지금 TS가 내는 값이 `crates/jangseung-server/tests/vectors/close-text-vectors.json`과 같은지 본다(Rust 시험이 같은 파일을 읽는다).
  * 벡터를 다시 만들 때: `VECTOR_OUT=<경로> pnpm exec vitest run apps/studio/lib/server/sessions-close-text-vectors.test.ts` (그 경로에 쓰고 견주지 않는다).
  * 기계에 달린 값을 넣지 않는다: 관측 파일의 경로는 임시 폴더라 벡터에 없고(글자만), 진짜 흐름 사례의 실행 id·시각·걸린 시간·보관본 id는 고정한 글자로 바꾼다. 임시 폴더만 쓴다.
  * 진짜 흐름은 샌드박스(Docker)만 가짜다.
@@ -88,7 +88,7 @@ import {
 } from './sessions';
 import { failTerminalTurn, openTerminalRunWithFiles } from './test-support/terminal-run';
 
-const VECTOR_FILE = new URL('../../../../crates/bstudio-server/tests/vectors/close-text-vectors.json', import.meta.url);
+const VECTOR_FILE = new URL('../../../../crates/jangseung-server/tests/vectors/close-text-vectors.json', import.meta.url);
 
 let root: string;
 const saved = {

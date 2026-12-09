@@ -285,7 +285,7 @@ const ENV_KEYS = [
 
 let server: Server;
 let origin = '';
-/** JANGSEUNG_CONTRACT_VIA=front면 같은 요청을 Rust 앞단(crates/bstudio-server) 너머로 보낸다(contract.front.test.ts, ADR-195 4a). 서버는 그대로 이 프로세스 안에서 유닉스 소켓으로 듣는다 */
+/** JANGSEUNG_CONTRACT_VIA=front면 같은 요청을 Rust 앞단(crates/jangseung-server) 너머로 보낸다(contract.front.test.ts, ADR-195 4a). 서버는 그대로 이 프로세스 안에서 유닉스 소켓으로 듣는다 */
 const viaFront = process.env.JANGSEUNG_CONTRACT_VIA === 'front';
 let front: RunningFront | undefined;
 let socketDir = '';

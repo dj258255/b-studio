@@ -5,7 +5,7 @@
  * 이 로직은 원래 벤치(apps/studio/bench/coordination/trace.ts)에 있었다. 벤치와 조율이
  * 같은 규칙을 쓰도록 여기로 옮겼고, 벤치는 이 모듈을 import한다(동작은 그대로).
  *
- * 판정은 Rust(crates/bstudio-guard/src/coordination.rs, ADR-191 3단계)가 한다. 이 파일은 타입과
+ * 판정은 Rust(crates/jangseung-guard/src/coordination.rs, ADR-191 3단계)가 한다. 이 파일은 타입과
  * 같은 이름·시그니처의 껍데기다. 서명은 "같은 실패"를 가르는 키라서 글자 하나도 옛 구현과 다르면 안 된다.
  */
 import { decodeNative, encodeNative, native } from '@jangseung/sandbox';

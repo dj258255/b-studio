@@ -83,7 +83,7 @@ CI도 이 순서로 돌립니다(`.github/workflows/ci.yml`의 `check`). `pnpm -
 
 ## 변경 원칙
 
-- 명세는 `spec`, 실행 경계는 `sandbox`, 모델 루프와 게이트는 `agent`, 세션 API와 서버는 `studio`, 화면(터미널 작업대)은 `apps/cli/src/desk`에 둡니다. 막는 검사 같은 판정은 순수 Rust 크레이트 `crates/bstudio-guard`, 프로세스·파일·소켓 I/O는 `crates/bstudio-io`, Node와 잇는 napi 접착은 `crates/bstudio-node`, 공개 포트 앞단은 `crates/bstudio-server`에 둡니다(ADR-191~195). 옮긴 판정은 옛 TS 구현과의 차등 시험으로 묶고, 옮긴 PR에서 TS 구현을 지웁니다.
+- 명세는 `spec`, 실행 경계는 `sandbox`, 모델 루프와 게이트는 `agent`, 세션 API와 서버는 `studio`, 화면(터미널 작업대)은 `apps/cli/src/desk`에 둡니다. 막는 검사 같은 판정은 순수 Rust 크레이트 `crates/jangseung-guard`, 프로세스·파일·소켓 I/O는 `crates/jangseung-io`, Node와 잇는 napi 접착은 `crates/jangseung-node`, 공개 포트 앞단은 `crates/jangseung-server`에 둡니다(ADR-191~195). 옮긴 판정은 옛 TS 구현과의 차등 시험으로 묶고, 옮긴 PR에서 TS 구현을 지웁니다.
 - 외부 입력은 스키마에서 검증하고 경로·URL·환경 변수 이름을 좁게 허용합니다.
 - 모델의 완료 메시지를 신뢰하지 않고 플랫폼이 관찰할 수 있는 결과로 판정합니다.
 - 실패, 취소, 프로세스 종료 뒤에도 사용자 코드와 DB가 일관된 상태로 돌아오는지 확인합니다.

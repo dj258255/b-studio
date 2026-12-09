@@ -7,7 +7,7 @@ import { buildFront, repoRoot, startFront, type RunningFront } from './front-tes
 
 /**
  * 진짜 앞단(Rust)이 진짜 Node 서버(tsx main.ts)를 유닉스 소켓의 자식으로 띄우고 요청을 넘기는지 본다(ADR-195 4a).
- * 앞단 시험(crates/bstudio-server/tests)은 가짜 Node로 규칙을, 이 시험은 진짜 Node와의 이음을 본다. 임시 폴더·임시 포트만 쓴다
+ * 앞단 시험(crates/jangseung-server/tests)은 가짜 Node로 규칙을, 이 시험은 진짜 Node와의 이음을 본다. 임시 폴더·임시 포트만 쓴다
  */
 let front: RunningFront | undefined;
 let dir = '';

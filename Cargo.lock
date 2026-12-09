@@ -103,82 +103,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bstudio-guard"
-version = "0.1.0"
-dependencies = [
- "regex",
- "saphyr-parser",
- "serde",
- "serde_json",
- "unicode-normalization",
- "url",
-]
-
-[[package]]
-name = "bstudio-io"
-version = "0.1.0"
-dependencies = [
- "base64",
- "bstudio-guard",
- "httparse",
- "libc",
- "portable-pty",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "bstudio-node"
-version = "0.1.0"
-dependencies = [
- "bstudio-guard",
- "bstudio-io",
- "bstudio-session",
- "napi",
- "napi-build",
- "napi-derive",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "bstudio-server"
-version = "0.1.0"
-dependencies = [
- "axum",
- "base64",
- "bstudio-guard",
- "bstudio-io",
- "bstudio-session",
- "hmac",
- "http-body-util",
- "hyper",
- "hyper-util",
- "libc",
- "regex",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "unicode-normalization",
- "url",
-]
-
-[[package]]
-name = "bstudio-session"
-version = "0.1.0"
-dependencies = [
- "bstudio-guard",
- "tempfile",
- "tokio",
- "unicode-normalization",
-]
-
-[[package]]
 name = "bytes"
 version = "1.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -649,6 +573,82 @@ name = "itoa"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+
+[[package]]
+name = "jangseung-guard"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "saphyr-parser",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "url",
+]
+
+[[package]]
+name = "jangseung-io"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "httparse",
+ "jangseung-guard",
+ "libc",
+ "portable-pty",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "jangseung-node"
+version = "0.1.0"
+dependencies = [
+ "jangseung-guard",
+ "jangseung-io",
+ "jangseung-session",
+ "napi",
+ "napi-build",
+ "napi-derive",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "jangseung-server"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64",
+ "hmac",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "jangseung-guard",
+ "jangseung-io",
+ "jangseung-session",
+ "libc",
+ "regex",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "unicode-normalization",
+ "url",
+]
+
+[[package]]
+name = "jangseung-session"
+version = "0.1.0"
+dependencies = [
+ "jangseung-guard",
+ "tempfile",
+ "tokio",
+ "unicode-normalization",
+]
 
 [[package]]
 name = "lazy_static"

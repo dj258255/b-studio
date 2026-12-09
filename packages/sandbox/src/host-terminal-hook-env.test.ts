@@ -210,7 +210,7 @@ describe('OpenCode 환경 변수(#1475)', () => {
   });
 
   it('Rust 감시가 거절하는 이름 목록은 TS의 지우는 목록과 같다(PURE는 따로 본다)', async () => {
-    const source = await readFile(path.join(__dirname, '../../../crates/bstudio-session/src/terminal/watch.rs'), 'utf8');
+    const source = await readFile(path.join(__dirname, '../../../crates/jangseung-session/src/terminal/watch.rs'), 'utf8');
     const body = /const OPENCODE_PLUGIN_ENVS: \[&str; \d+\] = \[([^\]]*)\];/u.exec(source)?.[1] ?? '';
     const names = [...body.matchAll(/"([A-Z0-9_]+)"/gu)].map((match) => match[1]);
     expect([...names, 'OPENCODE_PURE'].sort()).toEqual([...OPENCODE_UNSET_ENVS].sort());

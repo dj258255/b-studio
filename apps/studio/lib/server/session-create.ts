@@ -2,7 +2,7 @@ import { native } from '@jangseung/sandbox';
 import { StudioError } from './errors';
 
 /**
- * 세션을 만드는 순서와, 만들다 실패했을 때 만든 것을 치우는 순서(ADR-206, 4f B2c). 순서와 실패 처리는 Rust `crates/bstudio-session`의 `create`가 정하고,
+ * 세션을 만드는 순서와, 만들다 실패했을 때 만든 것을 치우는 순서(ADR-206, 4f B2c). 순서와 실패 처리는 Rust `crates/jangseung-session`의 `create`가 정하고,
  * 여기는 단계마다 부수 효과(복제·프로젝트 읽기·로그인 확인·샌드박스 만들기)를 TS 콜백으로 잇는 껍데기다. 옛 순서는 지웠다(#1347).
  *
  * 세션 폴더(`make_home`)는 코어가 **배타적으로** 만들고(이미 있으면 만들지 않고 실패한다), 실패하면 이 호출이 만든 폴더만 B2a의 `removeSessionHome`과 같은 확인을 지나 지운다.

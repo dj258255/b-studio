@@ -7,7 +7,7 @@
  *
  * 허용 목록이다. CLI가 데몬·컨텍스트·자격 증명 도우미·빌드를 찾는 데 쓰는 이름만 넘기고, 선언된 시크릿을 그 위에 얹는다.
  * 목록에 없는 이름은 넘기지 않는다(compose는 빈 문자열로 채운다).
- * 목록과 이름 비교(대소문자 구분)는 Rust(crates/bstudio-guard/src/compose_env.rs)가 정한다
+ * 목록과 이름 비교(대소문자 구분)는 Rust(crates/jangseung-guard/src/compose_env.rs)가 정한다
  */
 import { native } from '../native';
 

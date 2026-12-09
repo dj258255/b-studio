@@ -17,7 +17,7 @@ export interface SnapshotKeyInput {
  * 프로젝트를 키에 넣어, 한 프로젝트의 설치 결과가 lockfile이 같은 다른 프로젝트로 넘어가지 않게 한다.
  */
 export function snapshotName({ project, service, volume, files }: SnapshotKeyInput): string {
-  // 해시는 Rust(crates/bstudio-guard/src/snapshots.rs)가 낸다. 같은 알고리즘(SHA-256), 같은 입력 순서, 같은 출력 형식이다
+  // 해시는 Rust(crates/jangseung-guard/src/snapshots.rs)가 낸다. 같은 알고리즘(SHA-256), 같은 입력 순서, 같은 출력 형식이다
   return native.snapshotName(
     project,
     service,

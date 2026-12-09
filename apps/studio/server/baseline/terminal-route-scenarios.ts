@@ -10,7 +10,7 @@ import { assertWorldIsolated, SuccessDriver } from './create-success-scenarios';
  * 세션 터미널 라우트(`GET /api/sessions/:id/terminal`, `GET /api/terminals/stream`, `POST /api/sessions/:id/terminal`)가 **터미널을 열지 않는 요청**에 내는 답의 기준 사진(ADR-278, #1601, T5).
  * 같은 요청을 Node 서버(앞단 + Node)와 Rust 엔진(`--engine rust`, Node 없음)에 보내 상태 코드·글(zod의 400 글자 포함)·판정 순서·구독의 첫 조각을 고정한다.
  *
- * 사진에 **없는** 요청: 열기(`action:'open'`)의 성공 길. Node는 진짜 PTY를 띄우고 Rust 엔진은 열기가 시작될 자리에서 501이라 견줄 수 없다(`crates/bstudio-server/tests/engine_terminal_route.rs`가 501과 "아무것도 만들지 않음"을 본다).
+ * 사진에 **없는** 요청: 열기(`action:'open'`)의 성공 길. Node는 진짜 PTY를 띄우고 Rust 엔진은 열기가 시작될 자리에서 501이라 견줄 수 없다(`crates/jangseung-server/tests/engine_terminal_route.rs`가 501과 "아무것도 만들지 않음"을 본다).
  * 크기가 틀린 열기(400)는 열기까지 가지 않으므로 사진에 있다. 터미널이 한 번도 열리지 않으므로 입력은 409, 크기·닫기는 조용히 200이다(Node의 `resizeSessionTerminal`·`closeSessionTerminal`).
  *
  * 세션은 `POST /api/sessions`로 만들되 그 응답은 사진에 넣지 않는다(만들기 사진이 따로 있다). 터미널 요청이 세션 폴더를 바꾸지 않았는지(`disk.changed`)와 docker를 부르지 않았는지(`docker`)는 사진에 든다.
