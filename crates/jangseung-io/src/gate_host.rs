@@ -34,6 +34,7 @@ mod baseline;
 #[allow(non_snake_case)]
 mod baseline_tests;
 mod declared;
+mod load;
 mod page;
 mod page_types;
 mod service_http;
@@ -41,6 +42,9 @@ mod service_http;
 #[allow(non_snake_case)]
 mod declared_tests;
 mod reads;
+#[cfg(all(test, unix))]
+#[allow(non_snake_case)]
+mod load_tests;
 #[cfg(all(test, unix))]
 #[allow(non_snake_case)]
 mod page_tests;
@@ -63,6 +67,7 @@ use jangseung_guard::spec_load::SPEC_FILE;
 use jangseung_guard::test_weakening::Change;
 
 pub use auto_types::{AutoDirEntry, AutoFileRead, AutoNode};
+pub use load::{LoadRequest, LOAD_LIMIT_MS};
 pub use baseline::{baseline_input, BASELINE_READY_MARK, BASELINE_SCRIPT};
 pub use page_types::{BrowserFailure, BrowserFuture, BrowserRunOutput, BrowserRunRequest, BrowserStep};
 pub use service_http::{ServiceRequest, ServiceResponse, PAGE_BODY_CAP, SERVICE_BODY_CAP};
@@ -127,6 +132,8 @@ pub struct GateHostOptions {
     pub page_timeout_ms: f64,
     /// 브라우저 러너 한 번이 기다릴 시간(ms). TS는 러너 안의 이동·단계 시간 상한만 있고 전체 상한은 없다: 이 엔진은 러너가 끝나지 않는 것을 막으려고 전체 상한(기본 5분)을 더 둔다. 넘기면 통과가 아니라 실패다
     pub browser_timeout_ms: f64,
+    /// 부하 러너 한 번이 기다릴 시간(ms). TS `LOAD_LIMIT_MS`(100초). 넘기면 통과가 아니라 플랫폼 실패다
+    pub load_timeout_ms: f64,
     /// 시험이 콜백 요청·응답 글을 순서대로 받아 가는 자리(차등 시험). 쓰지 않으면 `None`
     #[doc(hidden)]
     pub trace: Option<Arc<Mutex<Vec<(String, String)>>>>,
@@ -134,7 +141,7 @@ pub struct GateHostOptions {
 
 impl Default for GateHostOptions {
     fn default() -> Self {
-        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), test_timeout_ms: 10.0 * 60_000.0, request_timeout_ms: 15_000.0, page_timeout_ms: 30_000.0, browser_timeout_ms: 300_000.0, trace: None }
+        Self { retry_delay_ms: 1500.0, signals: GateSignals::default(), cwd: std::env::current_dir().map_or_else(|_| "/".to_owned(), |dir| dir.to_string_lossy().into_owned()), test_timeout_ms: 10.0 * 60_000.0, request_timeout_ms: 15_000.0, page_timeout_ms: 30_000.0, browser_timeout_ms: 300_000.0, load_timeout_ms: LOAD_LIMIT_MS, trace: None }
     }
 }
 
@@ -312,6 +319,22 @@ pub trait GateEffects: Send + Sync {
     /// 파일 내용(TS `workspace.peek`·`readProjectFileSync`). **읽기 전에** 크기를 `max_bytes`와 견주어 넘으면 `Irregular`로 돌려준다(읽은 뒤에 보지 않는다). 읽은 표시를 남기지 않는다
     fn auto_read_file(&self, _path: String, _max_bytes: usize) -> SandboxFuture<AutoFileRead> {
         Box::pin(async { Err(SandboxFailure::missing("프로젝트 안 파일 읽기")) })
+    }
+
+    // ── 부하 확인(H6c-3c) ──
+    // 호스트는 부르기 전에 세 신호를 보고 기다리는 동안에도 세 신호와 겨룬다(이기면 효과 Future는 버려진다: 버려지는 것이 곧 취소다). 요청은 선언한 부하 확인에서 호스트가 만든 값이다.
+
+    /// 이 샌드박스 제공자가 부하 확인을 지원하는가(TS `Boolean(sandbox.runLoad)`). `Ok(false)`는 "지원 안 함"이고 호스트는 그것을 통과가 아니라 실패한 확인과 플랫폼 실패로 적는다.
+    /// 알 수 없으면 `Err`다(`false`로 답하지 않는다). 기본 구현은 `missing`이다
+    fn load_supported(&self) -> Result<bool, SandboxFailure> {
+        Err(SandboxFailure::missing("부하 확인 지원 여부 읽기"))
+    }
+
+    /// 부하 러너를 한 번 돌려 잰 값을 돌려준다(TS `sandbox.runLoad`): 샌드박스 네트워크 안의 일회용 컨테이너에서 `request.service`의 컨테이너 포트로만 보낸다(호스트의 전달 포트로 보내지 않는다).
+    /// 돌려주는 값은 `LoadResult` 모양의 객체이고 호스트가 러너 출력과 같은 규칙으로 다시 읽는다(어긋나면 재지 못한 것). 버려지면(시간 상한·신호) 효과는 이 실행이 만든 러너 컨테이너를 지워야 한다.
+    /// 실패는 `Err`이고 b-studio 쪽 문제(도커·러너)이면 `platform`으로 알린다. 기본 구현은 `missing`이다
+    fn run_load(&self, _request: LoadRequest) -> SandboxFuture<JsValue> {
+        Box::pin(async { Err(SandboxFailure::missing("부하 러너 실행")) })
     }
 
     /// 바뀐 파일의 내용에 세션이 쥔 시크릿 값이 들어 있는지(TS `sandbox.findSecrets`). 찾은 시크릿의 이름을 돌려준다. 시크릿을 쥐지 않는 세션이면 빈 목록을 돌려준다.
@@ -595,7 +618,7 @@ impl Core {
                 Ok(ok(vec![]))
             }
             // 선언한 시험(H6c-2a)·동시 요청 확인(H6c-2c)·화면 확인(H6c-3a). 부하·자동 화면 선언은 fatal이다. 모르는 `declared*` 이름은 안에서 fatal이 된다
-            "declaredBegin" | "declaredExec" | "declaredClearReports" | "declaredStats" | "declaredRestart" | "declaredRedact" | "declaredPageData" | "declaredThrowGraphError" | "declaredBaseline" | "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" | "declaredPageFetch" | "declaredServiceUrl" | "declaredBrowserRun" | "declaredWarn" => self.declared_op(run, op, request).await,
+            "declaredBegin" | "declaredExec" | "declaredClearReports" | "declaredStats" | "declaredRestart" | "declaredRedact" | "declaredPageData" | "declaredThrowGraphError" | "declaredBaseline" | "declaredLoadSupported" | "declaredRunLoad" | "declaredEndpoint" | "declaredResolveUrl" | "declaredRequest" | "declaredPageFetch" | "declaredServiceUrl" | "declaredBrowserRun" | "declaredWarn" => self.declared_op(run, op, request).await,
             "declaredAutoReady" | "autoChangedFiles" | "autoLatest" | "autoShadows" | "autoImportGraph" => self.auto_op(run, op, request).await,
             "reviewDeclared" => self.review_declared().await,
             "requirementRecords" => self.requirement_records().await,
