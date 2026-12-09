@@ -3308,3 +3308,47 @@ describe('같은 게이트 실패가 이어지면 시도 상한 전에 알린다
     await stopSession(session.id);
   }, 30_000);
 });
+
+describe('관문이 붙이는 도구 목록과 세션 시작 글은 같은 프로젝트의 세션끼리 같다 (#1747, ADR-316)', () => {
+  it('세션 id·작업 복사본 경로·시각이 다른 두 세션이 받는 도구 목록과 세션 시작 글이 바이트까지 같고, 그 값들은 어디에도 실리지 않는다', async () => {
+    const first = await open();
+    const firstSpecs = JSON.stringify(first.gateway.toolSpecs());
+    const firstNote = await first.gateway.note();
+    // 시각을 건너뛴 뒤 두 번째 세션을 연다
+    const realNow = Date.now.bind(Date);
+    const skewed = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 3_600_000);
+    let second: Opened;
+    try {
+      second = await open();
+    } finally {
+      skewed.mockRestore();
+    }
+    expect(second.id).not.toBe(first.id);
+    expect(second.work).not.toBe(first.work);
+    expect(JSON.stringify(second.gateway.toolSpecs())).toBe(firstSpecs);
+    expect(await second.gateway.note()).toBe(firstNote);
+    for (const text of [firstSpecs, firstNote!]) {
+      expect(text).not.toContain(first.id);
+      expect(text).not.toContain(second.id);
+      expect(text).not.toContain(first.work);
+      expect(text).not.toContain(second.work);
+    }
+    await stopSession(first.id);
+    await stopSession(second.id);
+  }, 30_000);
+
+  it('게시판이 붙은 세션의 목록은 붙지 않은 세션의 목록 뒤에 게시판 도구만 더한 것이다(앞부분은 바이트까지 같다)', async () => {
+    const plain = await open();
+    const attached = await open();
+    setTerminalBoard(attached.id, { specs: boardMcpToolSpecs({ modelWrites: true }), access: () => undefined });
+    const plainSpecs = plain.gateway.toolSpecs();
+    const attachedSpecs = attached.gateway.toolSpecs();
+    expect(attachedSpecs.slice(0, plainSpecs.length)).toEqual(plainSpecs);
+    expect(JSON.stringify(attachedSpecs.slice(0, plainSpecs.length))).toBe(JSON.stringify(plainSpecs));
+    expect(attachedSpecs.slice(plainSpecs.length).map((spec) => spec.name)).toEqual(['post_note', 'read_notes']);
+    // 세션 시작 글은 게시판과 상관없이 같다
+    expect(await attached.gateway.note()).toBe(await plain.gateway.note());
+    await stopSession(plain.id);
+    await stopSession(attached.id);
+  }, 30_000);
+});
