@@ -52,7 +52,7 @@
     "file": "/bin/sh",
     "args": [
      "-c",
-     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  BSTUDIO_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  BSTUDIO_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  BSTUDIO_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${BSTUDIO_FIRST_PROMPT_VALUE+x}\" ]; then\n  claude ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} \"$BSTUDIO_FIRST_PROMPT_VALUE\"\nelif [ -n \"${BSTUDIO_RESUME_ID_VALUE+x}\" ]; then\n  claude ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --resume \"$BSTUDIO_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  claude ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"}\nfi\nunset BSTUDIO_FIRST_PROMPT_VALUE BSTUDIO_RESUME_ID_VALUE BSTUDIO_CLI_MODEL_VALUE\nprintf \"%s\\n\" \"[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.\"\nexec \"${SHELL:-/bin/sh}\""
+     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  JANGSEUNG_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  JANGSEUNG_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  JANGSEUNG_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${JANGSEUNG_FIRST_PROMPT_VALUE+x}\" ]; then\n  claude ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} \"$JANGSEUNG_FIRST_PROMPT_VALUE\"\nelif [ -n \"${JANGSEUNG_RESUME_ID_VALUE+x}\" ]; then\n  claude ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --resume \"$JANGSEUNG_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  claude ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"}\nfi\nunset JANGSEUNG_FIRST_PROMPT_VALUE JANGSEUNG_RESUME_ID_VALUE JANGSEUNG_CLI_MODEL_VALUE\nprintf \"%s\\n\" \"[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.\"\nexec \"${SHELL:-/bin/sh}\""
     ],
     "termName": "xterm-256color",
     "cols": 100,
@@ -191,7 +191,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]
@@ -302,7 +302,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u/.zdot"
      ]
     ]
@@ -413,7 +413,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       ""
      ]
     ]
@@ -464,7 +464,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       ""
      ]
     ]
@@ -627,7 +627,7 @@
     "file": "/bin/sh",
     "args": [
      "-c",
-     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  BSTUDIO_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  BSTUDIO_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  BSTUDIO_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${BSTUDIO_FIRST_PROMPT_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} \"$BSTUDIO_FIRST_PROMPT_VALUE\"\nelif [ -n \"${BSTUDIO_RESUME_ID_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --resume \"$BSTUDIO_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"}\nfi\nunset BSTUDIO_FIRST_PROMPT_VALUE BSTUDIO_RESUME_ID_VALUE BSTUDIO_CLI_MODEL_VALUE\nprintf \"%s\\n\" '[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.'\nprintf \"%s\\n\" '[jangseung] 이 셸에서는 claude를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '\\''/gw/bin/claude'\\''로 띄우세요.'\nexec \"${SHELL:-/bin/sh}\""
+     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  JANGSEUNG_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  JANGSEUNG_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  JANGSEUNG_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${JANGSEUNG_FIRST_PROMPT_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} \"$JANGSEUNG_FIRST_PROMPT_VALUE\"\nelif [ -n \"${JANGSEUNG_RESUME_ID_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --resume \"$JANGSEUNG_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"}\nfi\nunset JANGSEUNG_FIRST_PROMPT_VALUE JANGSEUNG_RESUME_ID_VALUE JANGSEUNG_CLI_MODEL_VALUE\nprintf \"%s\\n\" '[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.'\nprintf \"%s\\n\" '[jangseung] 이 셸에서는 claude를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '\\''/gw/bin/claude'\\''로 띄우세요.'\nexec \"${SHELL:-/bin/sh}\""
     ],
     "termName": "xterm-256color",
     "cols": 100,
@@ -726,7 +726,7 @@
     "file": "/bin/sh",
     "args": [
      "-c",
-     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  BSTUDIO_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  BSTUDIO_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  BSTUDIO_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${BSTUDIO_FIRST_PROMPT_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} \"$BSTUDIO_FIRST_PROMPT_VALUE\"\nelif [ -n \"${BSTUDIO_RESUME_ID_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --resume \"$BSTUDIO_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"}\nfi\nunset BSTUDIO_FIRST_PROMPT_VALUE BSTUDIO_RESUME_ID_VALUE BSTUDIO_CLI_MODEL_VALUE\nprintf \"%s\\n\" '[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.'\nprintf \"%s\\n\" '[jangseung] 이 셸에서는 claude를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '\\''/gw/bin/claude'\\''로 띄우세요.'\nexec \"${SHELL:-/bin/sh}\""
+     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  JANGSEUNG_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  JANGSEUNG_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  JANGSEUNG_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${JANGSEUNG_FIRST_PROMPT_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} \"$JANGSEUNG_FIRST_PROMPT_VALUE\"\nelif [ -n \"${JANGSEUNG_RESUME_ID_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --resume \"$JANGSEUNG_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"}\nfi\nunset JANGSEUNG_FIRST_PROMPT_VALUE JANGSEUNG_RESUME_ID_VALUE JANGSEUNG_CLI_MODEL_VALUE\nprintf \"%s\\n\" '[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.'\nprintf \"%s\\n\" '[jangseung] 이 셸에서는 claude를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '\\''/gw/bin/claude'\\''로 띄우세요.'\nexec \"${SHELL:-/bin/sh}\""
     ],
     "termName": "xterm-256color",
     "cols": 100,
@@ -821,7 +821,7 @@
     "file": "/bin/sh",
     "args": [
      "-c",
-     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  BSTUDIO_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  BSTUDIO_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  BSTUDIO_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${BSTUDIO_FIRST_PROMPT_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} \"$BSTUDIO_FIRST_PROMPT_VALUE\"\nelif [ -n \"${BSTUDIO_RESUME_ID_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --resume \"$BSTUDIO_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"}\nfi\nunset BSTUDIO_FIRST_PROMPT_VALUE BSTUDIO_RESUME_ID_VALUE BSTUDIO_CLI_MODEL_VALUE\nprintf \"%s\\n\" '[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.'\nprintf \"%s\\n\" '[jangseung] 이 셸에서는 claude를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '\\''/gw/bin/claude'\\''로 띄우세요.'\nexec \"${SHELL:-/bin/sh}\""
+     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  JANGSEUNG_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  JANGSEUNG_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  JANGSEUNG_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${JANGSEUNG_FIRST_PROMPT_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} \"$JANGSEUNG_FIRST_PROMPT_VALUE\"\nelif [ -n \"${JANGSEUNG_RESUME_ID_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --resume \"$JANGSEUNG_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"}\nfi\nunset JANGSEUNG_FIRST_PROMPT_VALUE JANGSEUNG_RESUME_ID_VALUE JANGSEUNG_CLI_MODEL_VALUE\nprintf \"%s\\n\" '[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.'\nprintf \"%s\\n\" '[jangseung] 이 셸에서는 claude를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '\\''/gw/bin/claude'\\''로 띄우세요.'\nexec \"${SHELL:-/bin/sh}\""
     ],
     "termName": "xterm-256color",
     "cols": 100,
@@ -960,7 +960,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]
@@ -1067,7 +1067,7 @@
       "/gw 'q' $x `y`\n한/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]
@@ -1175,7 +1175,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ],
      [
@@ -1287,7 +1287,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ],
      [
@@ -1399,7 +1399,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ],
      [
@@ -1791,7 +1791,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ],
      [
@@ -1962,7 +1962,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ],
      [
@@ -2133,7 +2133,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ],
      [
@@ -2262,7 +2262,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]
@@ -2331,7 +2331,7 @@
     "file": "/bin/sh",
     "args": [
      "-c",
-     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  BSTUDIO_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  BSTUDIO_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  BSTUDIO_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${BSTUDIO_FIRST_PROMPT_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} \"$BSTUDIO_FIRST_PROMPT_VALUE\"\nelif [ -n \"${BSTUDIO_RESUME_ID_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"} --resume \"$BSTUDIO_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  '/gw/bin/claude' ${BSTUDIO_CLI_MODEL_VALUE:+\"--model=$BSTUDIO_CLI_MODEL_VALUE\"}\nfi\nunset BSTUDIO_FIRST_PROMPT_VALUE BSTUDIO_RESUME_ID_VALUE BSTUDIO_CLI_MODEL_VALUE\nprintf \"%s\\n\" '[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.'\nprintf \"%s\\n\" '[jangseung] 이 셸에서는 claude를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '\\''/gw/bin/claude'\\''로 띄우세요.'\nexec \"${SHELL:-/bin/sh}\""
+     "trap : INT\nif [ -n \"${JANGSEUNG_FIRST_PROMPT+x}\" ]; then\n  JANGSEUNG_FIRST_PROMPT_VALUE=\"$JANGSEUNG_FIRST_PROMPT\"\n  unset JANGSEUNG_FIRST_PROMPT\nfi\nif [ -n \"${JANGSEUNG_RESUME_ID+x}\" ]; then\n  JANGSEUNG_RESUME_ID_VALUE=\"$JANGSEUNG_RESUME_ID\"\n  unset JANGSEUNG_RESUME_ID\nfi\nif [ -n \"${JANGSEUNG_CLI_MODEL+x}\" ]; then\n  JANGSEUNG_CLI_MODEL_VALUE=\"$JANGSEUNG_CLI_MODEL\"\n  unset JANGSEUNG_CLI_MODEL\nfi\nif [ -n \"${JANGSEUNG_FIRST_PROMPT_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} \"$JANGSEUNG_FIRST_PROMPT_VALUE\"\nelif [ -n \"${JANGSEUNG_RESUME_ID_VALUE+x}\" ]; then\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"} --resume \"$JANGSEUNG_RESUME_ID_VALUE\" || printf '%s\\n' '[jangseung] 지난 대화를 이어 붙이지 못했습니다. '\\''claude'\\''를 치면 새 대화로 시작합니다.'\nelse\n  '/gw/bin/claude' ${JANGSEUNG_CLI_MODEL_VALUE:+\"--model=$JANGSEUNG_CLI_MODEL_VALUE\"}\nfi\nunset JANGSEUNG_FIRST_PROMPT_VALUE JANGSEUNG_RESUME_ID_VALUE JANGSEUNG_CLI_MODEL_VALUE\nprintf \"%s\\n\" '[jangseung] claude에서 나왔습니다. 다시 띄우려면 claude 를 입력하세요.'\nprintf \"%s\\n\" '[jangseung] 이 셸에서는 claude를 다시 띄울 때 검증이 붙지 않을 수 있습니다. '\\''/gw/bin/claude'\\''로 띄우세요.'\nexec \"${SHELL:-/bin/sh}\""
     ],
     "termName": "xterm-256color",
     "cols": 100,
@@ -2547,7 +2547,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]
@@ -2658,7 +2658,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u/.zdot"
      ]
     ]
@@ -2781,7 +2781,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]
@@ -2953,7 +2953,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]
@@ -3064,7 +3064,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]
@@ -3175,7 +3175,7 @@
       "/gw/shell/zsh"
      ],
      [
-      "BSTUDIO_USER_ZDOTDIR",
+      "JANGSEUNG_USER_ZDOTDIR",
       "/home/u"
      ]
     ]

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import bstudioPolicy, { configFromEnvironment, evaluatePiToolCall, type PiExtensionApi } from './bstudio-policy';
+import jangseungPolicy, { configFromEnvironment, evaluatePiToolCall, type PiExtensionApi } from './jangseung-policy';
 
 const config = configFromEnvironment(
-  { BSTUDIO_PROTECTED_PATHS: '.env,infra,migrations', BSTUDIO_DENIED_COMMANDS: 'npm publish', BSTUDIO_WORKFLOW: 'plan → test → checkpoint' },
+  { JANGSEUNG_PROTECTED_PATHS: '.env,infra,migrations', JANGSEUNG_DENIED_COMMANDS: 'npm publish', JANGSEUNG_WORKFLOW: 'plan → test → checkpoint' },
   '/work/orders',
 );
 
@@ -37,7 +37,7 @@ describe('Pi 정책 브리지', () => {
   it('확장을 등록하면 시스템 프롬프트에 워크플로를 붙이고 도구 호출 훅이 실제로 차단한다', () => {
     const handlers = new Map<string, (event: never) => unknown>();
     const pi = { on: (event: string, handler: (event: never) => unknown) => handlers.set(event, handler) } as unknown as PiExtensionApi;
-    bstudioPolicy(pi, config);
+    jangseungPolicy(pi, config);
 
     const start = handlers.get('before_agent_start')!({ systemPrompt: 'base' } as never) as { systemPrompt: string };
     expect(start.systemPrompt.startsWith('base')).toBe(true);
@@ -47,7 +47,7 @@ describe('Pi 정책 브리지', () => {
 });
 
 describe('Pi 정책 브리지: ..로 시작하는 이름 (#1004)', () => {
-  const dotted = configFromEnvironment({ BSTUDIO_PROTECTED_PATHS: '..keep' }, '/work/orders');
+  const dotted = configFromEnvironment({ JANGSEUNG_PROTECTED_PATHS: '..keep' }, '/work/orders');
 
   it('..로 시작하는 폴더·파일 이름은 프로젝트 안쪽으로 읽고, ../로 빠져나가는 경로와 ..은 계속 밖으로 읽는다', () => {
     expect(evaluatePiToolCall({ toolName: 'write', input: { path: '..docs/a.md', content: '' } }, dotted)).toBeUndefined();
@@ -61,5 +61,28 @@ describe('Pi 정책 브리지: ..로 시작하는 이름 (#1004)', () => {
     const decision = evaluatePiToolCall({ toolName: 'write', input: { path: '..keep/a.md', content: '' } }, dotted);
     expect(decision?.block).toBe(true);
     expect(decision?.reason).not.toContain('프로젝트 밖');
+  });
+});
+
+describe('Pi 정책 환경 변수 이름', () => {
+  it('옛 이름(BSTUDIO_*)만 있어도 읽는다', () => {
+    const legacy = configFromEnvironment({ BSTUDIO_PROTECTED_PATHS: 'infra', BSTUDIO_DENIED_COMMANDS: 'npm publish', BSTUDIO_WORKFLOW: 'plan → test' }, '/work/orders');
+    expect(legacy.protectedPaths).toEqual(['infra']);
+    expect(legacy.deniedCommands).toContain('npm publish');
+    expect(legacy.workflow).toBe('plan → test');
+  });
+
+  it('새 이름이 있으면 빈 문자열이어도 새 이름이 이긴다', () => {
+    const mixed = configFromEnvironment({ JANGSEUNG_PROTECTED_PATHS: '', BSTUDIO_PROTECTED_PATHS: 'infra', JANGSEUNG_WORKFLOW: 'new', BSTUDIO_WORKFLOW: 'old' }, '/work/orders');
+    expect(mixed.protectedPaths).toEqual([]);
+    expect(mixed.workflow).toBe('new');
+  });
+
+  it('옛 파일 이름(bstudio-policy.ts)도 같은 내보내기를 준다', async () => {
+    const legacyModule = await import('./bstudio-policy');
+    const current = await import('./jangseung-policy');
+    expect(legacyModule.default).toBe(current.default);
+    expect(legacyModule.configFromEnvironment).toBe(current.configFromEnvironment);
+    expect(legacyModule.evaluatePiToolCall).toBe(current.evaluatePiToolCall);
   });
 });

@@ -70,7 +70,7 @@ export const AGENT_PATH = `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sb
 /** 첫 요청을 컨테이너 안으로 넘기는 환경 변수. 호스트 방식과 같은 이름이다(host-terminal의 FIRST_PROMPT_ENV) */
 export const AGENT_FIRST_PROMPT_ENV = 'JANGSEUNG_FIRST_PROMPT';
 /** 셸이 환경 변수에서 옮겨 담는 셸 변수(내보내지 않는다) */
-export const AGENT_FIRST_PROMPT_VAR = 'BSTUDIO_FIRST_PROMPT_VALUE';
+export const AGENT_FIRST_PROMPT_VAR = 'JANGSEUNG_FIRST_PROMPT_VALUE';
 const FIRST_PROMPT_VAR = AGENT_FIRST_PROMPT_VAR;
 
 /**
