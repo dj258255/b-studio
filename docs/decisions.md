@@ -17230,7 +17230,7 @@ c-1c 뒤에도 `workflow.tests`가 하나라도 있으면 `declaredBegin`에서 
 5. **출력은 가린 뒤 자른다.** 효과가 돌려준 stdout·stderr를 `redact`로 가린 다음 글자 수 상한(`EXEC_OUTPUT_CAP`, 각각 256Ki자, 끝부분을 남김)으로 자른다. 효과는 읽는 양에 상한을 두고 읽어야 한다(trait 문서).
 6. **효과 trait에 `exec(service, command)`를 더했다**(`ExecOutput { exit_code: Option<i32>, stdout, stderr }`, 기본 구현은 `missing`). 보고서 비우기는 같은 `exec`로 하고(명령은 `clear_test_reports_command`), 사용량·재시작은 c-1c의 `stats`·`restart`를 다시 쓴다. 효과가 돌려준 글(오류)은 `redact`를 거친다.
 7. **순수 계산은 호스트가 답한다.** `declaredRedact`(효과의 `redact`), `declaredPageData`(화면 확인이 없으므로 이름마다 `{blocked:[], warnings:[]}`), `declaredThrowGraphError`(받은 글을 첫 오류로 삼아 `check()`를 닫는다).
-8. **`declaredBaseline`은 옮기지 않고 모름으로 답한다**(사용자 결정: 별 PR c-2b). 응답은 TS가 기준이 없을 때와 같은 `{label:"unknown", reason:"no-baseline"}`이다. 이 값은 피드백 글의 "변경 전 기준: 변경 전 결과 모름 — 기준이 될 체크포인트가 없어" 줄에만 쓰이고 통과·실패·재시도 횟수에 닿지 않는다(`gate_declared::run_baseline`). 진짜 기준이 있는 Node와는 이 한 줄만 달라질 수 있다.
+8. **`declaredBaseline`은 옮기지 않고 모름으로 답한다**(사용자 결정: 별 PR c-2b. **ADR-315가 옮겼다**: 이 8번의 "늘 모름"은 지금 동작이 아니다). 응답은 TS가 기준이 없을 때와 같은 `{label:"unknown", reason:"no-baseline"}`이다. 이 값은 피드백 글의 "변경 전 기준: 변경 전 결과 모름 — 기준이 될 체크포인트가 없어" 줄에만 쓰이고 통과·실패·재시도 횟수에 닿지 않는다(`gate_declared::run_baseline`). 진짜 기준이 있는 Node와는 이 한 줄만 달라질 수 있다.
 
 ### Node와 다른 점
 1. 선언에 없는 시험·서비스를 돌리라는 요청은 Node가 돌리고 이 엔진은 닫는다.
@@ -17251,7 +17251,7 @@ c-1c 뒤에도 `workflow.tests`가 하나라도 있으면 `declaredBegin`에서 
 
 ### 남은 한계·돌리지 않은 검증
 - 시험 시간 초과(10분)는 TS 생성기에서 만들 수 없어 단위 시험(짧은 상한)만 본다. 진짜 docker·모델로 돌리지 않았다. 실험 경로는 확인하지 않았다.
-- 다른 선언(동시 요청 c-2c, 화면·자동 화면·부하 c-3)과 기준 라벨(c-2b)은 옮기지 않았다.
+- 다른 선언(동시 요청 c-2c, 화면·자동 화면·부하 c-3)과 기준 라벨(c-2b)은 옮기지 않았다(c-2c는 ADR-314, c-2b는 ADR-315에서 옮겼다).
 
 ## ADR-314 Rust 엔진이 턴 끝 게이트의 동시 요청 확인(workflow.concurrencyChecks) 콜백에 답하되 요청 주소는 선언한 서비스에서 발급받아 출처를 확인한 값과 글자까지 같을 때만 보내고 요청 실패·시간 초과·취소·상한을 넘은 응답은 통과가 아니라 실패로 닫는다
 
@@ -17290,4 +17290,43 @@ ADR-313까지는 `concurrencyChecks`를 선언하면 `declaredBegin`에서 닫�
 
 ### 남은 한계·돌리지 않은 검증
 - 요청 시간 초과(15초)는 TS 생성기에서 만들 수 없어 단위 시험(짧은 상한)만 본다. 진짜 docker·네트워크·모델로 돌리지 않았다. 실험 경로(다른 러너·Kubernetes 제공자)는 확인하지 않았다.
-- 화면·자동 화면·부하(c-3), 기준 라벨(c-2b), 연결은 옮기지 않았다.
+- 화면·자동 화면·부하(c-3), 기준 라벨(c-2b, ADR-315에서 옮겼다), 연결은 옮기지 않았다.
+
+## ADR-315 Rust 엔진이 턴 끝 게이트의 변경 전 기준 라벨(declaredBaseline)을 같은 컨테이너에서 변경 전 나무를 만들어 돌리되 변경 전에도 실패는 시험이 실제로 돈 표시를 받고 0이 아니며 126·127이 아닐 때만이고 나머지는 모두 모름으로 닫는다
+
+상태: 채택([H6c-1 조사](https://github.com/dj258255/b-studio/issues/1300)의 H6c-2b, 이슈 #1743, 추적 #1733). **어디에도 잇지 않았다**(시험이 부른다. 라우트·Node 쪽은 그대로다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-310(호스트 뼈대), ADR-313(선언한 시험, 8번 "모름으로 답한다"를 이 결정이 이어받는다), ADR-314(동시 요청 확인), ADR-259·ADR-280(체크포인트 재료), 트러블슈팅 613~615, 조사 `local-notes/조사/2026-12-09 H6c-1 게이트 호스트 조각.md`
+
+### 맥락
+ADR-313까지는 `declaredBaseline`에 늘 `{label:"unknown", reason:"no-baseline"}`로 답했다. Node(`packages/agent/src/test-baseline.ts`의 `runAtBaseline`, `gate-check.ts`의 `baselineLabel`)는 마지막 체크포인트를 기준으로 같은 서비스 컨테이너 안에서 작업 폴더를 임시 폴더로 복사하고 바뀐 파일만 체크포인트의 내용으로 되돌려 시험을 다시 돌린 뒤 `before`(변경 전에도 실패)·`now`(변경 전에는 통과)·`unknown`을 정한다. 이 조각이 그것을 엔진으로 옮긴다.
+
+**이 라벨이 판정에 닿지 않는다는 것을 코드에서 확인했다.** 콜백을 부르는 곳은 `gate_declared::run_baseline`(401줄) 하나이고, 그 결과(`Baseline`)는 `baseline_line`(390줄)이 피드백 글 한 줄로만 바꾼다(`run_test` 430~440줄). 통과·실패는 그 앞의 `exitCode`(`run_test` 425줄)로 이미 정해져 있고, 이 줄은 `Err(String)`의 글에만 들어간다. 재시도 횟수(`maxAttempts`)도 읽지 않는다. 그래서 라벨이 틀려도 통과가 거짓이 되지는 않고 피드백의 한 줄이 거짓이 될 뿐이다. 그래도 "변경 전에도 실패"는 모델에게 "이 실패는 네 탓이 아니다"로 읽히므로 열린 쪽으로 틀리지 않게 닫는다.
+
+### 결정
+1. **`before`는 셋을 모두 만족할 때뿐이다.** 표준 출력이 정확히 `__B_STUDIO_BASELINE_READY__\n`로 시작하고(스크립트가 변경 전 나무를 다 만든 뒤 시험을 시작하기 직전에 찍는다), 종료 코드가 수이고 0이 아니며, 126·127이 아니다(셸이 명령을 찾지 못한 것: 변경 전에 그 시험 파일이 없었을 수 있다). 종료 코드 0이면 `now`다. **그 밖은 모두 `unknown`이다**: 표시 없음(사유 `setup-failed`), 종료 코드 없음·126·127(`setup-failed`), 시간 초과(`timeout`), 취소(`aborted`), 효과 오류·효과를 꽂지 않음(`platform`), 재료의 모름(`no-baseline`·`too-large`·`untracked-changes`·`unsupported-file`·`setup-failed`), 재료를 읽는 곳이 없음(`no-baseline`), 재료를 읽다 실패(`setup-failed`), 빈 명령(`setup-failed`), 시간 상한이 0 이하·유한하지 않음(`setup-failed`). `before`로 추정하는 길이 없다.
+2. **셸 스크립트·입력 꼴·표시·상한은 엔진 상수다**(`gate_host/baseline.rs`): `BASELINE_SCRIPT`(TS와 바이트까지 같음), `baseline_input`(`W <x|-> <경로 b64> <내용 b64>` / `D - <경로 b64> `), `BASELINE_READY_MARK`. 벡터 생성기가 TS 상수를 기록하고 시험이 바이트까지 견준다. 시험 명령은 셸 문자열에 잇지 않고 `sh -c <스크립트> sh <명령...>`의 인자 배열로 넘긴다.
+3. **효과 trait에 둘을 더했다**(기본 구현은 `missing`): `baseline_snapshot() -> BaselineSnapshot`(변경 전 나무의 재료: `checkpoint_changes::baseline_from_checkpoints`가 이미 하는 일. 바뀐 파일 목록, 기준 체크포인트의 내용, 실행 비트, 추적하지 않는 변경·링크 같은 사유)와 `exec_with_input(service, 명령 전체, 표준 입력)`(표준 입력을 넣어 컨테이너 안 명령을 돈다). 호스트는 둘을 부르기 전에 세 신호를 보고 기다리는 동안에도 세 신호와 겨룬다. 시험 실행은 `test_timeout_ms`(TS `TEST_TIMEOUT_MS`)로도 끊는다. 이기면 효과 Future는 버려진다.
+4. **상한을 호스트가 한 번 더 본다**(파일 200개, 합계 256KiB): 재료를 만든 쪽이 이미 보지만 효과가 다른 규칙으로 읽어 온 재료는 상한 없이 컨테이너 표준 입력으로 간다(트러블슈팅 614). 넘으면 `too-large`이고 명령을 돌리지 않는다. 합은 넘침을 검사하는 덧셈이다.
+5. **요청의 서비스·명령은 선언한 시험과 같아야 한다**(c-2a의 `is_declared`). 아니면 fatal이고 효과는 부르지 않는다.
+6. **같은 검사 안에서 같은 시험은 한 번만 돌린다**(TS `baselineLabels`). `before`·`now`만 기억하고 `unknown`은 기억하지 않아 다음 시도에 다시 해 본다. 기억은 `check()`(훅)마다 새로 만든다.
+7. **효과를 꽂지 않은 것은 `check()`를 닫지 않는다.** 판정이 아니라 글이라 `no-baseline`(재료)·`platform`(실행)의 `unknown`으로 답한다. 판정에 쓰이는 다른 효과의 `missing`(fatal)과 다르다.
+
+### Node와 다른 점
+1. 재료의 상한을 호스트가 한 번 더 본다(Node는 재료를 만든 쪽에서만 본다. 같은 규칙이라 정상 입력에서는 같은 값이다).
+2. 신호가 이미 서 있으면 재료를 읽기 전에 `aborted`다(Node는 재료를 먼저 읽고, 재료가 모름이면 그 사유를 돌려준다).
+3. 시험 시간 상한이 0 이하이거나 유한하지 않으면 돌리지 않고 `setup-failed`다.
+4. 효과를 꽂지 않은 재료는 `no-baseline`, 실행은 `platform`이다(Node는 `declared.baseline`이 없을 때 `no-baseline`).
+5. 지금 Node와 같아서 남는 것: 종료 코드 143(스크립트가 신호로 끊길 때 `exit 143`)은 표시를 받은 뒤라면 `before`로 읽힌다(차등 사례 `e2e-baseline-exit-143`이 고정한다). 시간 초과·취소는 호스트가 먼저 알아 `unknown`이 되지만, 컨테이너 쪽에서 시험이 신호를 받아 143으로 끝나면 `before`다. 라벨이 판정에 닿지 않아 그대로 두었다.
+
+### 연결 조각이 지킬 것
+- `baseline_snapshot` 효과는 `baseline_from_checkpoints`와 같은 저장소·규칙으로 읽는다(체크포인트가 커밋할 대상과 같은 저장소).
+- `exec_with_input` 효과는 읽는 양에 상한을 두고, 버려지면 컨테이너 안 프로세스를 끊고, 표준 입력을 그대로(바이트 그대로) 넣고, 인자 배열을 셸 문자열로 잇지 않는다.
+
+### 검증
+- 고치기 전: 새 단위 시험 15개 가운데 12개 실패(나머지 셋은 입력 꼴·스크립트 상수·선언하지 않은 요청이라 이미 통과). 호스트가 `declaredBaseline`에 늘 `no-baseline`로 답해 `before`·`now`·사유 검사가 모두 어긋났다. 같은 시험에서 한 개를 더했다(시간 상한 0 이하). 차등 벡터는 연결을 옛 동작(항상 `no-baseline`)으로 되돌리면 `probe-declared-baseline-labels`·`e2e-baseline-before` 등이 실패한다.
+- 단위 시험 `gate_host::baseline_tests` 16개 통과. 차등 시험은 진짜 TS `VerificationGate.check()`의 콜백 대본 221사례(e2e 108·probe 112·상수 1)다. 새 사례: `before`·`now`, 표시 없음(종료 코드 0 포함)·표시가 맨 앞이 아님·개행 없는 표시, 종료 코드 126·127·143·없음, 시간 초과(생성기가 `AbortSignal.timeout`을 100ms로 줄이고 Rust는 `test_timeout_ms`를 같은 값으로 줄임), 효과 오류·플랫폼 오류, 기준 출처 없음, 재료 모름 다섯 사유와 재료 읽기 실패, 진짜 TS `baselineFromCheckpoints`가 가짜 저장소에서 읽는 상한(200개 정확히·201개, 256KiB 정확히·+1·합계), 재시도에서 `before`는 한 번만 돌고 `unknown`은 매번 다시 도는 것, 탈진해도 판정이 같은 것, OOM으로 되살린 실패는 기준을 묻지 않는 것, 세 신호 취소, 선언하지 않은 요청(`rustFatal`). 요청 열·응답·결과·피드백·이벤트·컨테이너 명령 호출·**표준 입력 호출의 글(긴 것은 길이와 sha256)**을 TS와 견주고, 스크립트·표시·상한은 TS 상수와 바이트까지 견준다.
+- 변이 확인: 변이 33개를 파일 복사본으로 되돌리며 돌렸고 33개 모두 잡힌다(표시·개행 검사 제거, 126·127 하나씩 허용, 그 밖을 `before`로, 종료 0을 `before`로, 시간 초과·취소·효과 오류·재료 모름·재료 취소·재료 읽기 실패·재료 없음을 `before`로, 파일 수·바이트 상한 +1·미만·제거, 시간 상한 검사 제거, 모름도 기억·기억 안 함, `D` 줄 공백·실행 비트 뒤집기, 스크립트 한 글자·경로 검사, `$0` 인자 제거, 명령 인자 자르기, 입력 비우기, 표시 글자, 선언 대조 제거, 사유 바꿈 둘, 옛 동작으로 되돌림). 처음 돌린 상태에서 통과한 변이는 없었다(표시가 `lib`에서 잡히는지 `vectors`에서 잡히는지는 변이마다 다르다).
+
+### 남은 한계·돌리지 않은 검증
+- 진짜 docker·git·모델·네트워크로 돌리지 않았다. 스크립트가 컨테이너에서 실제로 되돌리고 복사하는 동작은 이번 조각에서 확인하지 않았고(Node의 `test-baseline.test.ts`·`gate.test.ts`가 가짜 샌드박스로 본다), 효과를 진짜로 잇는 조각(H6d·H6e)이 해야 한다.
+- 호스트의 `baseline_snapshot`·`exec_with_input` 효과 구현은 아직 없다. 화면·자동 화면·부하(c-3)와 연결은 옮기지 않았다. 실험 경로(다른 러너·Kubernetes 제공자)는 확인하지 않았다.

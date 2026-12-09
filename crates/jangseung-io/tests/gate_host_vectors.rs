@@ -1,4 +1,4 @@
-//! 게이트 호스트(`jangseung_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314)의 차등 시험.
+//! 게이트 호스트(`jangseung_io::gate_host`, H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315)의 차등 시험.
 //! 기대값은 진짜 TS `VerificationGate.check()`가 낸 콜백 대본이다(`vectors/gate-host-vectors.json`, 생성기 `vectors/gen-gate-host-vectors.ts`).
 //!
 //! `e2e`: 같은 프로젝트·같은 파일·같은 작업 공간으로 Rust 호스트의 `check()`를 돌리고, 순서 기계가 부른 op의 열·요청·응답과 결과·게이트 필드·이벤트가 TS와 같아야 한다.
@@ -12,9 +12,12 @@ use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
 use jangseung_guard::js_json::{self, JsValue};
+use sha2::{Digest, Sha256};
 use jangseung_guard::test_weakening::Change;
-use jangseung_io::gate_host::{EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
+use jangseung_io::checkpoint_changes::{BaselineFile, BaselineReason, BaselineSnapshot, MAX_BASELINE_BYTES, MAX_BASELINE_FILES};
+use jangseung_io::gate_host::{BASELINE_READY_MARK, BASELINE_SCRIPT, EffectFuture, ExecOutput, GateEffects, GateHost, GateHostOptions, GateOutcome, GateSignals, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
 use jangseung_io::readiness_io::StrayReport;
 use jangseung_io::gate_state::{Gate, GateOptions, Outcome};
 use jangseung_io::workspace_state::Workspace;
@@ -40,6 +43,49 @@ struct Replay {
     /// 서비스 요청을 받은 순서의 번호(`httpSeq`가 쓴다)와 기록(TS 가짜 `requestService`의 기록과 견준다)
     http_index: AtomicUsize,
     http_calls: Mutex<Vec<Value>>,
+    /// 변경 전 기준(H6c-2b): 사례의 재료 명세(없으면 효과를 꽂지 않은 것과 같다)와 부른 `{service, command, input}` 기록
+    baseline: Option<Value>,
+    baseline_calls: Mutex<Vec<Value>>,
+}
+
+/// TS `describeInput`과 같은 규칙: 짧으면 글 그대로, 길면 길이와 sha256
+fn describe_input(input: &str) -> Value {
+    if input.len() <= 4000 {
+        return json!(input);
+    }
+    let digest = Sha256::digest(input.as_bytes());
+    json!({ "len": input.len(), "sha256": digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>() })
+}
+
+fn reason_of(code: &str) -> BaselineReason {
+    match code {
+        "no-baseline" => BaselineReason::NoBaseline,
+        "timeout" => BaselineReason::Timeout,
+        "too-large" => BaselineReason::TooLarge,
+        "untracked-changes" => BaselineReason::UntrackedChanges,
+        "unsupported-file" => BaselineReason::UnsupportedFile,
+        "setup-failed" => BaselineReason::SetupFailed,
+        "platform" => BaselineReason::Platform,
+        "aborted" => BaselineReason::Aborted,
+        other => panic!("모르는 사유 {other}"),
+    }
+}
+
+/// 사례의 재료 명세 → 효과가 돌려줄 값. `store`는 TS가 가짜 저장소에서 읽는 것과 같은 파일을 **상한을 보지 않고** 그대로 준다(상한은 호스트가 다시 본다)
+fn baseline_of(spec: &Value) -> Result<BaselineSnapshot, SandboxFailure> {
+    if let Some(store) = spec.get("store") {
+        let files = store["files"].as_array().unwrap().iter().map(|file| BaselineFile { path: file["path"].as_str().unwrap().to_owned(), content: file["bytes"].as_u64().map(|n| vec![b'x'; n as usize]), executable: file["executable"] == true }).collect();
+        return Ok(BaselineSnapshot::Ok(files));
+    }
+    let snapshot = &spec["snapshot"];
+    if let Some(message) = snapshot.get("throws").and_then(Value::as_str) {
+        return Err(SandboxFailure::new(message));
+    }
+    if snapshot["kind"] == "unknown" {
+        return Ok(BaselineSnapshot::Unknown(reason_of(snapshot["reason"].as_str().unwrap())));
+    }
+    let files = snapshot["files"].as_array().unwrap().iter().map(|file| BaselineFile { path: file["path"].as_str().unwrap().to_owned(), content: file["content"].as_str().map(|text| text.as_bytes().to_vec()), executable: file["executable"] == true }).collect();
+    Ok(BaselineSnapshot::Ok(files))
 }
 
 fn failure_of(entry: &Value) -> SandboxFailure {
@@ -121,6 +167,40 @@ impl GateEffects for Replay {
             None => Ok(ExecOutput { exit_code: Some(0), stdout: String::new(), stderr: String::new() }),
         };
         Box::pin(async move { result })
+    }
+    fn baseline_snapshot(&self) -> SandboxFuture<BaselineSnapshot> {
+        let result = match &self.baseline {
+            Some(spec) => baseline_of(spec),
+            None => Err(SandboxFailure::missing("변경 전 나무의 재료 읽기")),
+        };
+        Box::pin(async move { result })
+    }
+    fn exec_with_input(&self, service: String, command: Vec<String>, input: String) -> SandboxFuture<ExecOutput> {
+        // 스크립트 원문은 Rust 상수와 같을 때만 `<SCRIPT>`로 줄여 적는다(TS 생성기도 같다). 원문 자체는 `const` 사례가 견준다
+        let shown: Vec<String> = command.iter().enumerate().map(|(index, part)| if index == 2 && part == BASELINE_SCRIPT { "<SCRIPT>".to_owned() } else { part.clone() }).collect();
+        self.baseline_calls.lock().unwrap().push(json!({ "service": service, "command": shown, "input": describe_input(&input) }));
+        let entry = self.script.get("baselineExec").cloned().unwrap_or_else(|| json!({}));
+        let result = if entry.get("error").is_some() {
+            Err(failure_of(&entry["error"]))
+        } else {
+            let stdout = match entry.get("rawStdout").and_then(Value::as_str) {
+                Some(raw) => raw.to_owned(),
+                None => format!("{}{}", if entry["ready"] == false { String::new() } else { format!("{BASELINE_READY_MARK}\n") }, entry.get("stdout").and_then(Value::as_str).unwrap_or("")),
+            };
+            let exit_code = match entry.get("exitCode") {
+                Some(Value::Null) => None,
+                Some(code) => Some(code.as_i64().unwrap() as i32),
+                None => Some(1),
+            };
+            Ok(ExecOutput { exit_code, stdout, stderr: String::new() })
+        };
+        let hang = entry["hang"] == true;
+        Box::pin(async move {
+            if hang {
+                std::future::pending::<()>().await;
+            }
+            result
+        })
     }
     fn endpoint(&self, _service: String) -> SandboxFuture<String> {
         let entry = self.script.get("endpoint");
@@ -240,10 +320,10 @@ async fn build(case: &Value) -> Built {
         // TS는 읽는 곳이 없으면 검사를 건너뛴다. 이 엔진은 건너뛰지 않으므로 벡터에서는 "변경 없음"을 읽은 것으로 답한다
         (None, None) => Ok(Vec::new()),
     };
-    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()) });
+    let replay = Arc::new(Replay { events: Mutex::new(Vec::new()), changes, script: case.get("sandbox").cloned().unwrap_or_else(|| json!({})), exec_calls: Mutex::new(Vec::new()), http_index: AtomicUsize::new(0), http_calls: Mutex::new(Vec::new()), baseline: case.get("baseline").cloned(), baseline_calls: Mutex::new(Vec::new()) });
     let signals = GateSignals::default();
     let trace = Arc::new(Mutex::new(Vec::new()));
-    let host = GateHost::new(gate.clone(), replay.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: Some(trace.clone()), ..GateHostOptions::default() });
+    let host = GateHost::new(gate.clone(), replay.clone(), GateHostOptions { retry_delay_ms: 1.0, signals: signals.clone(), trace: Some(trace.clone()), test_timeout_ms: case.get("shortTimeoutMs").and_then(Value::as_f64).unwrap_or(GateHostOptions::default().test_timeout_ms), ..GateHostOptions::default() });
     Built { root: root.to_string_lossy().into_owned(), _tmp: tmp, gate, replay, signals, trace, host }
 }
 
@@ -287,6 +367,7 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
         built.replay.events.lock().unwrap().clear();
         built.replay.exec_calls.lock().unwrap().clear();
         built.replay.http_calls.lock().unwrap().clear();
+        built.replay.baseline_calls.lock().unwrap().clear();
         built.replay.http_index.store(0, Ordering::SeqCst);
         built.trace.lock().unwrap().clear();
         let outcome = built.host.check().await;
@@ -344,9 +425,14 @@ async fn e2e는_TS와_같은_콜백_열과_결과를_낸다() {
             http_calls.sort_by_key(Value::to_string);
         }
         assert_eq!(Value::Array(http_calls), case["httpCalls"], "{name}: 서비스 요청 호출");
+        let mut baseline_calls = built.replay.baseline_calls.lock().unwrap().clone();
+        if case["unordered"] == true {
+            baseline_calls.sort_by_key(Value::to_string);
+        }
+        assert_eq!(Value::Array(baseline_calls), case["baselineCalls"], "{name}: 변경 전 기준 실행 호출");
         count += 1;
     }
-    assert_eq!(count, 79, "e2e 사례 수");
+    assert_eq!(count, 108, "e2e 사례 수");
 }
 
 #[tokio::test]
@@ -384,9 +470,32 @@ async fn probe는_TS와_같은_응답과_필드를_낸다() {
                 assert_eq!(norm(&Value::Array(events), &built.root), case["events"], "{name}: 이벤트");
                 assert_eq!(Value::Array(built.replay.exec_calls.lock().unwrap().clone()), case["execCalls"], "{name}: 컨테이너 안 명령 호출");
                 assert_eq!(Value::Array(built.replay.http_calls.lock().unwrap().clone()), case["httpCalls"], "{name}: 서비스 요청 호출");
+                assert_eq!(Value::Array(built.replay.baseline_calls.lock().unwrap().clone()), case["baselineCalls"], "{name}: 변경 전 기준 실행 호출");
             }
         }
         count += 1;
     }
-    assert_eq!(count, 107, "probe 사례 수");
+    assert_eq!(count, 112, "probe 사례 수");
+}
+
+#[test]
+fn 기준_스크립트_표시_상한은_TS_상수와_바이트까지_같다() {
+    let cases: Vec<Value> = serde_json::from_str(VECTORS).unwrap();
+    let pins: Vec<&Value> = cases.iter().filter(|case| case["kind"] == "const").collect();
+    assert_eq!(pins.len(), 1, "const 사례는 하나다");
+    let pin = pins[0];
+    assert_eq!(pin["script"].as_str().unwrap().as_bytes(), BASELINE_SCRIPT.as_bytes(), "BASELINE_SCRIPT");
+    assert_eq!(pin["readyMark"].as_str().unwrap(), BASELINE_READY_MARK);
+    assert_eq!(pin["maxFiles"].as_u64().unwrap() as usize, MAX_BASELINE_FILES);
+    assert_eq!(pin["maxBytes"].as_u64().unwrap() as usize, MAX_BASELINE_BYTES);
+}
+
+#[test]
+fn 표준_입력_꼴은_TS와_같다() {
+    // 입력 꼴은 e2e 사례의 `baselineCalls[].input`이 TS 글과 견준다. 여기서는 그 글의 한 줄 한 줄이 규칙을 따르는지 본다
+    let cases: Vec<Value> = serde_json::from_str(VECTORS).unwrap();
+    let case = cases.iter().find(|case| case["name"] == "e2e-baseline-before").unwrap();
+    let input = case["baselineCalls"][0]["input"].as_str().unwrap();
+    let b64 = |text: &str| base64::engine::general_purpose::STANDARD.encode(text);
+    assert_eq!(input, format!("W - {} {}\nD - {} \nW x {} {}\n", b64("api/a.py"), b64("print(0)\n"), b64("api/new.py"), b64("api/run.sh"), b64("#!/bin/sh\n")));
 }

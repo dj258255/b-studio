@@ -1,5 +1,5 @@
 /**
- * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
+ * 게이트 호스트(H6c-1a 뼈대 ADR-310, H6c-1b 판정 읽기 ADR-311, H6c-1c 서비스 확인 ADR-312, H6c-2a 선언한 시험 ADR-313, H6c-2c 동시 요청 확인 ADR-314, H6c-2b 변경 전 기준 라벨 ADR-315) 벡터 생성기. 기대값은 진짜 TS `VerificationGate.check()`가 낸다. 손으로 쓰지 않는다.
  *
  * 순서 기계(`gate_check.rs`)는 TS 쪽과 Rust 쪽이 같은 코드이므로 달라질 수 있는 곳은 콜백(op → 응답)뿐이다. 그래서 `native.gateCheckRun`을 감싸 콜백 대본을 뽑는다.
  *  - `e2e`: 진짜 `gateCheckRun`을 부르되 훅을 감싸 `{op, 요청, 응답}`을 모두 적는다. 바뀐 파일이 있는 경로도 끝까지 돈다(서비스 확인 콜백, H6c-1c).
@@ -15,6 +15,7 @@
  * 실행(저장소 루트, `pnpm build:native` 뒤): pnpm exec tsx --tsconfig apps/studio/tsconfig.json crates/jangseung-io/tests/vectors/gen-gate-host-vectors.ts
  * 임시 폴더만 쓴다. docker·git·모델·네트워크를 쓰지 않는다.
  */
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -25,6 +26,7 @@ import type { LoadedProject } from '@jangseung/spec';
 import { AUTO_PAGE_MAX } from '../../../../packages/spec/src/schema';
 import type { AgentEvent } from '../../../../packages/agent/src/agent-types';
 import { VerificationGate } from '../../../../packages/agent/src/gate';
+import { BASELINE_READY_MARK, BASELINE_SCRIPT, MAX_BASELINE_BYTES, MAX_BASELINE_FILES, baselineFromCheckpoints, type BaselineSource } from '../../../../packages/agent/src/test-baseline';
 import { encodeStrings } from '../../../../packages/agent/src/verify';
 import { Workspace } from '../../../../packages/agent/src/workspace';
 
@@ -49,6 +51,11 @@ interface SandboxScript {
   secrets?: string[];
   /** `sandbox.exec`의 대본. 키는 `서비스 명령(공백으로 이음)`이고 없으면 종료 코드 0·빈 출력이다 */
   exec?: Record<string, { exitCode?: number; stdout?: string; stderr?: string; error?: { message: string; platform?: boolean } }>;
+  /**
+   * 변경 전 기준 실행(H6c-2b)의 대본: 표준 입력을 넣은 `sandbox.exec`(기준 스크립트). `exitCode`가 null이면 코드가 없고, 없으면 1이다.
+   * `ready`가 false면 표시를 찍지 않았다(복사·되돌리기에서 멈춤). `rawStdout`이 있으면 표준 출력을 그 글 그대로 쓴다. `hang`은 취소·시간 초과까지 기다린다
+   */
+  baselineExec?: { exitCode?: number | null; stdout?: string; rawStdout?: string; ready?: boolean; hang?: boolean; error?: { message: string; platform?: boolean } };
   /** `sandbox.endpoint`의 대본(없으면 `http://127.0.0.1:1`) */
   endpoint?: { url?: string; error?: { message: string; platform?: boolean } };
   /** 서비스 요청의 대본. 키는 `METHOD href`. 없으면 상태 200·본문 `{}`다 */
@@ -56,6 +63,11 @@ interface SandboxScript {
   /** 서비스 요청의 대본(요청한 순서대로 N번째). 있으면 `http`보다 먼저 쓴다 */
   httpSeq?: HttpEntry[];
 }
+
+/** 변경 전 나무의 재료(H6c-2b). `snapshot`은 재료를 그대로 주고, `store`는 진짜 TS `baselineFromCheckpoints`가 가짜 저장소에서 읽는다(상한 시험) */
+type BaselineSpec =
+  | { snapshot: { kind: 'ok'; files: { path: string; content: string | null; executable: boolean }[] } | { kind: 'unknown'; reason: string } | { throws: string } }
+  | { store: { files: { path: string; bytes: number | null; executable?: boolean }[] } };
 
 interface HttpEntry {
   status?: number;
@@ -88,6 +100,10 @@ interface Scenario {
   pin?: string[];
   /** 가짜 샌드박스 대본(TS의 가짜 샌드박스와 Rust의 효과가 같은 대본으로 답한다) */
   sandbox?: SandboxScript;
+  /** 변경 전 기준의 재료(H6c-2b). 없으면 기준 출처가 없다(TS는 `no-baseline`, Rust는 효과를 꽂지 않음) */
+  baseline?: BaselineSpec;
+  /** 시험 시간 상한(ms)을 이 값으로 줄인다: TS는 `AbortSignal.timeout`을, Rust는 `test_timeout_ms`를 바꾼다(변경 전 기준의 시간 초과 사례) */
+  shortTimeoutMs?: number;
   /** 검증 범위 `light` */
   light?: boolean;
   /** e2e: 서비스 사이의 호출 순서를 견주지 않는다(짝을 정렬해 견준다) */
@@ -126,6 +142,10 @@ const CONC_BUY = { name: 'buy', service: 'api', method: 'POST', path: '/buy', co
 const CONC_THEN = { ...CONC_BUY, expect: { ...CONC_BUY.expect, then: { path: '/stock', jsonPath: 'stock', equals: 0 } } };
 const ONE_WINNER: HttpEntry[] = [{ status: 201, text: '{"ok":1}' }, { status: 409, text: '{}' }, { status: 409, text: '{}' }];
 const BUY_URL = 'POST http://127.0.0.1:1/buy';
+/** 변경 전 기준 사례(H6c-2b)의 바탕: 바뀐 파일 셋(고친 파일·새로 만든 파일·실행 파일)의 기준 재료와, 실패하는 시험 */
+const OK_BASELINE: BaselineSpec = { snapshot: { kind: 'ok', files: [{ path: 'api/a.py', content: 'print(0)\n', executable: false }, { path: 'api/new.py', content: null, executable: false }, { path: 'api/run.sh', content: '#!/bin/sh\n', executable: true }] } };
+const FAILING_UNIT: SandboxScript = { exec: { 'api npm test': { exitCode: 1, stderr: 'expected 1 got 2' } } };
+const storeFiles = (count: number, bytes: number): { path: string; bytes: number }[] => Array.from({ length: count }, (_, n) => ({ path: `api/f${n}.py`, bytes }));
 const check = (name: string, ok: boolean, extra: Json = {}): Json => ({ stage: 'review', name, ok, attempts: 1, ...(ok ? {} : { detail: `${name} 실패` }), ...extra });
 
 const scenarios: Scenario[] = [
@@ -422,6 +442,38 @@ const scenarios: Scenario[] = [
   { name: 'probe-declared-begin-concurrency', kind: 'probe', workflow: { concurrencyChecks: [{ name: 'c', service: 'api', method: 'GET', path: '/x', requests: 2, expectStatus: 200 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-loads-rust-fatal', kind: 'probe', rustFatal: true, workflow: { loadChecks: [{ name: 'l', service: 'api', path: '/x', requests: 5, concurrency: 1 }] }, requests: [{ op: 'declaredBegin' }] },
   { name: 'probe-declared-begin-auto-rust-fatal', kind: 'probe', rustFatal: true, workflow: { autoPageChecks: { service: 'web', mode: 'http' } }, requests: [{ op: 'declaredBegin' }] },
+
+  // ── 변경 전 기준 라벨(H6c-2b, ADR-315): 선언한 시험이 실패했을 때 `declaredBaseline`을 묻는다 ──
+  { name: 'e2e-baseline-before', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
+  { name: 'e2e-baseline-now', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 0 } } },
+  { name: 'e2e-baseline-no-mark', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { ready: false, exitCode: 71, stdout: 'cp 실패' } } },
+  { name: 'e2e-baseline-no-mark-exit-zero', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { ready: false, exitCode: 0 } } },
+  { name: 'e2e-baseline-mark-not-first', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { rawStdout: `먼저 나온 글\n${BASELINE_READY_MARK}\n`, exitCode: 1 } } },
+  { name: 'e2e-baseline-mark-without-newline', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { rawStdout: BASELINE_READY_MARK, exitCode: 1 } } },
+  { name: 'e2e-baseline-exit-126', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 126 } } },
+  { name: 'e2e-baseline-exit-127', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 127 } } },
+  { name: 'e2e-baseline-exit-143', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 143 } } },
+  { name: 'e2e-baseline-exit-none', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: null } } },
+  { name: 'e2e-baseline-timeout', kind: 'e2e', ...TESTS_BASE, shortTimeoutMs: 100, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { hang: true } } },
+  { name: 'e2e-baseline-exec-error', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { error: { message: '컨테이너가 없습니다' } } } },
+  { name: 'e2e-baseline-exec-error-platform', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { error: { message: '도커가 응답하지 않습니다', platform: true } } } },
+  { name: 'e2e-baseline-no-source', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, sandbox: { ...FAILING_UNIT } },
+  ...['no-baseline', 'too-large', 'untracked-changes', 'unsupported-file', 'setup-failed'].map((reason): Scenario => ({ name: `e2e-baseline-material-unknown-${reason}`, kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: { snapshot: { kind: 'unknown', reason } }, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } })),
+  { name: 'e2e-baseline-material-throws', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: { snapshot: { throws: 'git 실패' } }, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
+  { name: 'e2e-baseline-store-file-limit-exact', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: { store: { files: storeFiles(MAX_BASELINE_FILES, 0) } }, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
+  { name: 'e2e-baseline-store-file-limit-over', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: { store: { files: storeFiles(MAX_BASELINE_FILES + 1, 0) } }, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
+  { name: 'e2e-baseline-store-bytes-limit-exact', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: { store: { files: [{ path: 'api/a.py', bytes: MAX_BASELINE_BYTES }, { path: 'api/gone.py', bytes: null }] } }, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
+  { name: 'e2e-baseline-store-bytes-limit-over', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: { store: { files: [{ path: 'api/a.py', bytes: MAX_BASELINE_BYTES + 1 }] } }, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
+  { name: 'e2e-baseline-store-bytes-limit-sum-over', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: { store: { files: [{ path: 'api/a.py', bytes: MAX_BASELINE_BYTES / 2 }, { path: 'api/b.py', bytes: MAX_BASELINE_BYTES / 2 + 1 }] } }, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
+  { name: 'e2e-baseline-retries-cache-before', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [{ ...T_UNIT, maxAttempts: 3 }] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 1 } } },
+  { name: 'e2e-baseline-retries-unknown-asks-again', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [{ ...T_UNIT, maxAttempts: 3 }] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { ready: false, exitCode: 71 } } },
+  { name: 'e2e-baseline-exhausted-label-does-not-change-verdict', kind: 'e2e', ...TESTS_BASE, maxAttempts: 1, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { ...FAILING_UNIT, baselineExec: { exitCode: 0 } } },
+  { name: 'e2e-baseline-oom-revived-skips-baseline', kind: 'e2e', ...TESTS_BASE, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { exec: { 'api npm test': { exitCode: 137, stderr: 'Killed' } }, stats: [{ service: 'api', oomKilled: true, memoryLimitBytes: 536870912 }], baselineExec: { exitCode: 1 } } },
+  { name: 'probe-declared-baseline-labels', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT, T_WEB] }, baseline: OK_BASELINE, sandbox: { baselineExec: { exitCode: 1 } }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }, { op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }, { op: 'declaredBaseline', service: 'web', command: ['pnpm', 'e2e'] }] },
+  { name: 'probe-declared-baseline-unknown-not-cached', kind: 'probe', managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { baselineExec: { ready: false } }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }, { op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }] },
+  { name: 'probe-declared-baseline-abort', kind: 'probe', abort: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { baselineExec: { exitCode: 1 } }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }] },
+  { name: 'probe-declared-baseline-timeout', kind: 'probe', shortTimeoutMs: 100, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { baselineExec: { hang: true } }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['npm', 'test'] }] },
+  { name: 'probe-declared-baseline-undeclared-rust-fatal', kind: 'probe', rustFatal: true, managed: WEB_SERVICES, workflow: { tests: [T_UNIT] }, baseline: OK_BASELINE, sandbox: { baselineExec: { exitCode: 1 } }, requests: [{ op: 'declaredBaseline', service: 'api', command: ['rm', '-rf', '/'] }] },
 ];
 
 function put(root: string, file: string, text: string | null): void {
@@ -456,10 +508,12 @@ type GateCheckRun = (input: string, hook: (text: string) => Promise<string>) => 
 const mutableNative = native as unknown as { gateCheckRun: GateCheckRun };
 
 /** 대본대로 답하는 가짜 샌드박스. `ensureInfra`·`egressDenials`는 없다(이 엔진이 쓰지 않는 길) */
-function fakeSandbox(script: SandboxScript, execLog: Json[]): Record<string, unknown> {
+function fakeSandbox(script: SandboxScript, execLog: Json[], baselineLog: Json[]): Record<string, unknown> {
   return {
     // 선언한 시험(H6c-2a). 부른 서비스·명령을 적어 둔다(Rust 효과도 같은 기록을 남겨 견준다)
-    exec: async (service: string, command: string[]) => {
+    exec: async (service: string, command: string[], options: { signal?: AbortSignal; input?: string } = {}) => {
+      // 표준 입력을 넣은 실행은 변경 전 기준(H6c-2b)뿐이다. 스크립트 원문은 같을 때만 `<SCRIPT>`로 줄여 적는다(원문 자체는 따로 견준다)
+      if (options.input !== undefined) return baselineExec(script, baselineLog, service, command, options as { signal?: AbortSignal; input: string });
       execLog.push({ service, command });
       const entry = script.exec?.[`${service} ${command.join(' ')}`];
       if (entry?.error) throw new SandboxError(entry.error.message, undefined, { platform: entry.error.platform === true });
@@ -500,6 +554,51 @@ function fakeSandbox(script: SandboxScript, execLog: Json[]): Record<string, unk
   };
 }
 
+/** 입력이 길면 길이와 sha256만 적는다(Rust도 같은 규칙으로 적는다) */
+const describeInput = (input: string): Json | string => (input.length <= 4000 ? input : { len: input.length, sha256: createHash('sha256').update(input).digest('hex') });
+
+async function baselineExec(script: SandboxScript, baselineLog: Json[], service: string, command: string[], options: { signal?: AbortSignal; input: string }): Promise<{ exitCode: number | undefined; stdout: string; stderr: string }> {
+  // 진짜 샌드박스는 이미 선 취소 신호를 보고 시작하지 않는다
+  if (options.signal?.aborted) throw options.signal.reason;
+  baselineLog.push({ service, command: command[2] === BASELINE_SCRIPT ? [command[0], command[1], '<SCRIPT>', ...command.slice(3)] : command, input: describeInput(options.input) });
+  const entry = script.baselineExec ?? {};
+  if (entry.hang) {
+    // `AbortSignal.timeout`의 타이머는 이벤트 루프를 붙잡지 않는다: 기다리는 동안 따로 붙잡아 둔다
+    const keepAlive = setInterval(() => undefined, 50);
+    try {
+      await new Promise<never>((_, reject) => {
+        options.signal?.addEventListener('abort', () => reject(options.signal?.reason), { once: true });
+      });
+    } finally {
+      clearInterval(keepAlive);
+    }
+  }
+  if (entry.error) throw new SandboxError(entry.error.message, undefined, { platform: entry.error.platform === true });
+  const stdout = entry.rawStdout ?? `${entry.ready === false ? '' : `${BASELINE_READY_MARK}\n`}${entry.stdout ?? ''}`;
+  return { exitCode: entry.exitCode === null ? undefined : (entry.exitCode ?? 1), stdout, stderr: '' };
+}
+
+/** 기준 재료 명세 → TS 기준 출처 */
+function baselineSource(spec: BaselineSpec | undefined): BaselineSource | undefined {
+  if (!spec) return undefined;
+  if ('store' in spec) {
+    const files = spec.store.files;
+    const store = {
+      pendingChanges: async () => files.map((file) => ({ file: file.path })),
+      pendingExcludedFiles: async () => [],
+      blobAt: async (file: string) => {
+        const found = files.find((candidate) => candidate.path === file)!;
+        return found.bytes === null ? { kind: 'missing' as const } : { kind: 'file' as const, content: Buffer.from('x'.repeat(found.bytes)), executable: found.executable === true };
+      },
+    };
+    return baselineFromCheckpoints(store as never, () => '0123456789abcdef0123456789abcdef01234567');
+  }
+  const snapshot = spec.snapshot;
+  if ('throws' in snapshot) return { load: async () => Promise.reject(new Error(snapshot.throws)) };
+  if (snapshot.kind === 'unknown') return { load: async () => ({ kind: 'unknown', reason: snapshot.reason as never }) };
+  return { load: async () => ({ kind: 'ok', files: snapshot.files.map((file) => ({ path: file.path, content: file.content === null ? null : Buffer.from(file.content), executable: file.executable })) }) };
+}
+
 /** 대본대로 답하는 서비스 요청(H6c-2c). 실제 `requestService`가 GET에는 본문을 보내지 않는 것도 같게 적는다 */
 function fakeRequestService(script: SandboxScript, httpLog: Json[]): (url: string, init: { method: string; headers?: Record<string, string>; body?: string }) => Promise<{ status: number; text: string }> {
   let index = 0;
@@ -521,10 +620,11 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
   const events: AgentEvent[] = [];
   const execLog: Json[] = [];
   const httpLog: Json[] = [];
+  const baselineLog: Json[] = [];
   const controller = new AbortController();
   const gate = await VerificationGate.create({
     project,
-    sandbox: fakeSandbox(scenario.sandbox ?? {}, execLog) as never,
+    sandbox: fakeSandbox(scenario.sandbox ?? {}, execLog, baselineLog) as never,
     requestService: fakeRequestService(scenario.sandbox ?? {}, httpLog),
     workspace,
     allowBreaking: false,
@@ -534,6 +634,7 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
     onEvent: (event) => events.push(event),
     allowCheckChanges: scenario.allow === true,
     ...(scenario.recheck ? { recheck: true } : {}),
+    ...(scenario.baseline ? { baseline: baselineSource(scenario.baseline)! } : {}),
     ...(scenario.light ? { verify: 'light' as const } : {}),
     ...(scenario.testChanges !== undefined || scenario.testChangesError !== undefined
       ? {
@@ -577,6 +678,12 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
     };
     return original(input, wrapped);
   };
+  // 변경 전 기준의 시간 초과 사례: 시험 시간 상한(10분)의 `AbortSignal.timeout`만 짧게 바꾼다(끝나면 되돌린다)
+  const originalTimeout = AbortSignal.timeout;
+  if (scenario.shortTimeoutMs !== undefined) {
+    const short = scenario.shortTimeoutMs;
+    AbortSignal.timeout = (ms: number) => originalTimeout.call(AbortSignal, ms === 10 * 60_000 ? short : ms);
+  }
   let outcome: Json;
   try {
     outcome = { value: await gate.check() };
@@ -584,18 +691,23 @@ async function run(scenario: Scenario, tmp: string): Promise<Json> {
     outcome = { threw: message(error) };
   } finally {
     mutableNative.gateCheckRun = original;
+    AbortSignal.timeout = originalTimeout;
   }
   // 서비스·파일 사이의 순서가 실행마다 다른 사례는 짝을 정렬해 적는다(다시 만들어도 같은 파일이 나온다)
   if (scenario.unordered) ops.sort((a, b) => (JSON.stringify([a.request, a.response]) < JSON.stringify([b.request, b.response]) ? -1 : 1));
   // 프로젝트 폴더 경로는 기계마다 다르다: 비교 전에 `<R>`로 바꾼다(Rust 시험도 같은 바꿈을 한다)
   if (scenario.unordered) execLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (scenario.unordered) httpLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
-  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog, httpCalls: httpLog };
+  if (scenario.unordered) baselineLog.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  const result = { ops, probes: probes ?? null, outcome, fields: fieldsOf(gate), events: JSON.parse(JSON.stringify(events)), execCalls: execLog, httpCalls: httpLog, baselineCalls: baselineLog };
   return JSON.parse(JSON.stringify(result).split(root).join('<R>')) as Json;
 }
 
 const world = realpathSync(mkdtempSync(path.join(tmpdir(), 'gatehostvec-')));
-const out: Json[] = [];
+const out: Json[] = [
+  // 기준 스크립트·표시·상한은 TS 상수를 그대로 적는다(Rust 상수가 바이트까지 같은지 견준다)
+  { name: 'const-baseline', kind: 'const', script: BASELINE_SCRIPT, readyMark: BASELINE_READY_MARK, maxFiles: MAX_BASELINE_FILES, maxBytes: MAX_BASELINE_BYTES },
+];
 try {
   for (const [index, scenario] of scenarios.entries()) {
     const tmp = path.join(world, String(index));
