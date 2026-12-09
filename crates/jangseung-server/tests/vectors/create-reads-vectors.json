@@ -3849,6 +3849,671 @@
    }
   },
   {
+   "name": "게이트를 거친 체크포인트 둘",
+   "env": {
+    "JANGSEUNG_AUTH": "none"
+   },
+   "mode": "claude-code",
+   "backend": "claude-code",
+   "owner": "local",
+   "off": [],
+   "git": {
+    "branch": "b-studio/demo-abc12345",
+    "lastCheckpoint": "dddddddddddddddddddddddddddddddddddddddd"
+   },
+   "gated": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ],
+   "loadedFiles": null,
+   "input": {
+    "id": "abc12345",
+    "projectId": "demo",
+    "workDir": "/sessions/demo 폴더-abc12345",
+    "savedAt": "2020-01-02T03:04:05.678Z",
+    "pid": 4242,
+    "sourceDirtyFiles": 2,
+    "sandboxId": "studio-demo-0a1b2c",
+    "provider": "docker",
+    "previewToken": "0123456789abcdef0123456789abcdef"
+   },
+   "expected": {
+    "snapshot": {
+     "id": "abc12345",
+     "projectId": "demo",
+     "projectName": "demo",
+     "workDir": "/sessions/demo 폴더-abc12345",
+     "workspace": "copy",
+     "status": "idle",
+     "mode": "claude-code",
+     "backend": "claude-code",
+     "running": false,
+     "owner": "local",
+     "experimental": false,
+     "terminal": true,
+     "terminalMode": "host",
+     "services": [
+      {
+       "name": "web",
+       "template": "nextjs",
+       "preview": "browser",
+       "state": "stopped",
+       "hasContract": false
+      },
+      {
+       "name": "api",
+       "template": "spring",
+       "preview": "openapi",
+       "state": "stopped",
+       "hasContract": true
+      }
+     ],
+     "externals": [
+      {
+       "name": "payments",
+       "baseUrl": "https://pay.example.com",
+       "access": [
+        "api: GET/POST /v1/**",
+        "studio, web: GET /**"
+       ],
+       "mask": [
+        "card.number"
+       ],
+       "maskPatterns": [
+        "card",
+        "email"
+       ],
+       "authenticated": false
+      },
+      {
+       "name": "ledger",
+       "baseUrl": "https://ledger.example.com",
+       "access": [
+        "모든 호출자: GET/HEAD"
+       ],
+       "mask": [],
+       "maskPatterns": [],
+       "authenticated": false
+      }
+     ],
+     "checkpoints": [
+      {
+       "sha": "cccccccccccccccccccccccccccccccccccccccc",
+       "shortSha": "cccccccc",
+       "message": "세션 시작",
+       "at": "2020-01-01T00:00:00.000Z",
+       "files": [
+        "README.md",
+        "studio.yaml"
+       ]
+      }
+     ]
+    },
+    "snapshotKeys": [
+     "id",
+     "projectId",
+     "projectName",
+     "workDir",
+     "workspace",
+     "status",
+     "mode",
+     "backend",
+     "running",
+     "owner",
+     "experimental",
+     "terminal",
+     "terminalMode",
+     "services",
+     "externals",
+     "checkpoints"
+    ],
+    "file": {
+     "version": 1,
+     "savedAt": "2020-01-02T03:04:05.678Z",
+     "owner": {
+      "pid": 4242
+     },
+     "snapshot": {
+      "id": "abc12345",
+      "projectId": "demo",
+      "projectName": "demo",
+      "workDir": "/sessions/demo 폴더-abc12345",
+      "workspace": "copy",
+      "status": "idle",
+      "mode": "claude-code",
+      "backend": "claude-code",
+      "running": false,
+      "owner": "local",
+      "experimental": false,
+      "terminal": true,
+      "terminalMode": "host",
+      "services": [
+       {
+        "name": "web",
+        "template": "nextjs",
+        "preview": "browser",
+        "state": "stopped",
+        "hasContract": false
+       },
+       {
+        "name": "api",
+        "template": "spring",
+        "preview": "openapi",
+        "state": "stopped",
+        "hasContract": true
+       }
+      ],
+      "externals": [
+       {
+        "name": "payments",
+        "baseUrl": "https://pay.example.com",
+        "access": [
+         "api: GET/POST /v1/**",
+         "studio, web: GET /**"
+        ],
+        "mask": [
+         "card.number"
+        ],
+        "maskPatterns": [
+         "card",
+         "email"
+        ],
+        "authenticated": false
+       },
+       {
+        "name": "ledger",
+        "baseUrl": "https://ledger.example.com",
+        "access": [
+         "모든 호출자: GET/HEAD"
+        ],
+        "mask": [],
+        "maskPatterns": [],
+        "authenticated": false
+       }
+      ],
+      "checkpoints": [
+       {
+        "sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "shortSha": "cccccccc",
+        "message": "세션 시작",
+        "at": "2020-01-01T00:00:00.000Z",
+        "files": [
+         "README.md",
+         "studio.yaml"
+        ]
+       }
+      ]
+     },
+     "history": [],
+     "demoIndex": 0,
+     "sourceDirtyFiles": 2,
+     "sandbox": {
+      "id": "studio-demo-0a1b2c",
+      "provider": "docker"
+     },
+     "previewToken": "0123456789abcdef0123456789abcdef",
+     "git": {
+      "branch": "b-studio/demo-abc12345",
+      "lastCheckpoint": "dddddddddddddddddddddddddddddddddddddddd"
+     },
+     "gatedCheckpoints": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ]
+    },
+    "fileKeys": [
+     "version",
+     "savedAt",
+     "owner",
+     "snapshot",
+     "history",
+     "demoIndex",
+     "sourceDirtyFiles",
+     "sandbox",
+     "previewToken",
+     "git",
+     "gatedCheckpoints"
+    ]
+   }
+  },
+  {
+   "name": "게이트를 거친 체크포인트 목록이 비었다: 키가 없다",
+   "env": {
+    "JANGSEUNG_AUTH": "none"
+   },
+   "mode": "claude-code",
+   "backend": "claude-code",
+   "owner": "local",
+   "off": [],
+   "git": {
+    "branch": "b-studio/demo-abc12345",
+    "lastCheckpoint": "dddddddddddddddddddddddddddddddddddddddd"
+   },
+   "gated": [],
+   "loadedFiles": null,
+   "input": {
+    "id": "abc12345",
+    "projectId": "demo",
+    "workDir": "/sessions/demo 폴더-abc12345",
+    "savedAt": "2020-01-02T03:04:05.678Z",
+    "pid": 4242,
+    "sourceDirtyFiles": 2,
+    "sandboxId": "studio-demo-0a1b2c",
+    "provider": "docker",
+    "previewToken": "0123456789abcdef0123456789abcdef"
+   },
+   "expected": {
+    "snapshot": {
+     "id": "abc12345",
+     "projectId": "demo",
+     "projectName": "demo",
+     "workDir": "/sessions/demo 폴더-abc12345",
+     "workspace": "copy",
+     "status": "idle",
+     "mode": "claude-code",
+     "backend": "claude-code",
+     "running": false,
+     "owner": "local",
+     "experimental": false,
+     "terminal": true,
+     "terminalMode": "host",
+     "services": [
+      {
+       "name": "web",
+       "template": "nextjs",
+       "preview": "browser",
+       "state": "stopped",
+       "hasContract": false
+      },
+      {
+       "name": "api",
+       "template": "spring",
+       "preview": "openapi",
+       "state": "stopped",
+       "hasContract": true
+      }
+     ],
+     "externals": [
+      {
+       "name": "payments",
+       "baseUrl": "https://pay.example.com",
+       "access": [
+        "api: GET/POST /v1/**",
+        "studio, web: GET /**"
+       ],
+       "mask": [
+        "card.number"
+       ],
+       "maskPatterns": [
+        "card",
+        "email"
+       ],
+       "authenticated": false
+      },
+      {
+       "name": "ledger",
+       "baseUrl": "https://ledger.example.com",
+       "access": [
+        "모든 호출자: GET/HEAD"
+       ],
+       "mask": [],
+       "maskPatterns": [],
+       "authenticated": false
+      }
+     ],
+     "checkpoints": [
+      {
+       "sha": "cccccccccccccccccccccccccccccccccccccccc",
+       "shortSha": "cccccccc",
+       "message": "세션 시작",
+       "at": "2020-01-01T00:00:00.000Z",
+       "files": [
+        "README.md",
+        "studio.yaml"
+       ]
+      }
+     ]
+    },
+    "snapshotKeys": [
+     "id",
+     "projectId",
+     "projectName",
+     "workDir",
+     "workspace",
+     "status",
+     "mode",
+     "backend",
+     "running",
+     "owner",
+     "experimental",
+     "terminal",
+     "terminalMode",
+     "services",
+     "externals",
+     "checkpoints"
+    ],
+    "file": {
+     "version": 1,
+     "savedAt": "2020-01-02T03:04:05.678Z",
+     "owner": {
+      "pid": 4242
+     },
+     "snapshot": {
+      "id": "abc12345",
+      "projectId": "demo",
+      "projectName": "demo",
+      "workDir": "/sessions/demo 폴더-abc12345",
+      "workspace": "copy",
+      "status": "idle",
+      "mode": "claude-code",
+      "backend": "claude-code",
+      "running": false,
+      "owner": "local",
+      "experimental": false,
+      "terminal": true,
+      "terminalMode": "host",
+      "services": [
+       {
+        "name": "web",
+        "template": "nextjs",
+        "preview": "browser",
+        "state": "stopped",
+        "hasContract": false
+       },
+       {
+        "name": "api",
+        "template": "spring",
+        "preview": "openapi",
+        "state": "stopped",
+        "hasContract": true
+       }
+      ],
+      "externals": [
+       {
+        "name": "payments",
+        "baseUrl": "https://pay.example.com",
+        "access": [
+         "api: GET/POST /v1/**",
+         "studio, web: GET /**"
+        ],
+        "mask": [
+         "card.number"
+        ],
+        "maskPatterns": [
+         "card",
+         "email"
+        ],
+        "authenticated": false
+       },
+       {
+        "name": "ledger",
+        "baseUrl": "https://ledger.example.com",
+        "access": [
+         "모든 호출자: GET/HEAD"
+        ],
+        "mask": [],
+        "maskPatterns": [],
+        "authenticated": false
+       }
+      ],
+      "checkpoints": [
+       {
+        "sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "shortSha": "cccccccc",
+        "message": "세션 시작",
+        "at": "2020-01-01T00:00:00.000Z",
+        "files": [
+         "README.md",
+         "studio.yaml"
+        ]
+       }
+      ]
+     },
+     "history": [],
+     "demoIndex": 0,
+     "sourceDirtyFiles": 2,
+     "sandbox": {
+      "id": "studio-demo-0a1b2c",
+      "provider": "docker"
+     },
+     "previewToken": "0123456789abcdef0123456789abcdef",
+     "git": {
+      "branch": "b-studio/demo-abc12345",
+      "lastCheckpoint": "dddddddddddddddddddddddddddddddddddddddd"
+     }
+    },
+    "fileKeys": [
+     "version",
+     "savedAt",
+     "owner",
+     "snapshot",
+     "history",
+     "demoIndex",
+     "sourceDirtyFiles",
+     "sandbox",
+     "previewToken",
+     "git"
+    ]
+   }
+  },
+  {
+   "name": "게이트를 거친 체크포인트가 있고 git 기억은 없다",
+   "env": {
+    "JANGSEUNG_AUTH": "none"
+   },
+   "mode": "claude-code",
+   "backend": "claude-code",
+   "owner": "local",
+   "off": [],
+   "gated": [
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   ],
+   "loadedFiles": null,
+   "input": {
+    "id": "abc12345",
+    "projectId": "demo",
+    "workDir": "/sessions/demo 폴더-abc12345",
+    "savedAt": "2020-01-02T03:04:05.678Z",
+    "pid": 4242,
+    "sourceDirtyFiles": 2,
+    "sandboxId": "studio-demo-0a1b2c",
+    "provider": "docker",
+    "previewToken": "0123456789abcdef0123456789abcdef"
+   },
+   "expected": {
+    "snapshot": {
+     "id": "abc12345",
+     "projectId": "demo",
+     "projectName": "demo",
+     "workDir": "/sessions/demo 폴더-abc12345",
+     "workspace": "copy",
+     "status": "idle",
+     "mode": "claude-code",
+     "backend": "claude-code",
+     "running": false,
+     "owner": "local",
+     "experimental": false,
+     "terminal": true,
+     "terminalMode": "host",
+     "services": [
+      {
+       "name": "web",
+       "template": "nextjs",
+       "preview": "browser",
+       "state": "stopped",
+       "hasContract": false
+      },
+      {
+       "name": "api",
+       "template": "spring",
+       "preview": "openapi",
+       "state": "stopped",
+       "hasContract": true
+      }
+     ],
+     "externals": [
+      {
+       "name": "payments",
+       "baseUrl": "https://pay.example.com",
+       "access": [
+        "api: GET/POST /v1/**",
+        "studio, web: GET /**"
+       ],
+       "mask": [
+        "card.number"
+       ],
+       "maskPatterns": [
+        "card",
+        "email"
+       ],
+       "authenticated": false
+      },
+      {
+       "name": "ledger",
+       "baseUrl": "https://ledger.example.com",
+       "access": [
+        "모든 호출자: GET/HEAD"
+       ],
+       "mask": [],
+       "maskPatterns": [],
+       "authenticated": false
+      }
+     ],
+     "checkpoints": [
+      {
+       "sha": "cccccccccccccccccccccccccccccccccccccccc",
+       "shortSha": "cccccccc",
+       "message": "세션 시작",
+       "at": "2020-01-01T00:00:00.000Z",
+       "files": [
+        "README.md",
+        "studio.yaml"
+       ]
+      }
+     ]
+    },
+    "snapshotKeys": [
+     "id",
+     "projectId",
+     "projectName",
+     "workDir",
+     "workspace",
+     "status",
+     "mode",
+     "backend",
+     "running",
+     "owner",
+     "experimental",
+     "terminal",
+     "terminalMode",
+     "services",
+     "externals",
+     "checkpoints"
+    ],
+    "file": {
+     "version": 1,
+     "savedAt": "2020-01-02T03:04:05.678Z",
+     "owner": {
+      "pid": 4242
+     },
+     "snapshot": {
+      "id": "abc12345",
+      "projectId": "demo",
+      "projectName": "demo",
+      "workDir": "/sessions/demo 폴더-abc12345",
+      "workspace": "copy",
+      "status": "idle",
+      "mode": "claude-code",
+      "backend": "claude-code",
+      "running": false,
+      "owner": "local",
+      "experimental": false,
+      "terminal": true,
+      "terminalMode": "host",
+      "services": [
+       {
+        "name": "web",
+        "template": "nextjs",
+        "preview": "browser",
+        "state": "stopped",
+        "hasContract": false
+       },
+       {
+        "name": "api",
+        "template": "spring",
+        "preview": "openapi",
+        "state": "stopped",
+        "hasContract": true
+       }
+      ],
+      "externals": [
+       {
+        "name": "payments",
+        "baseUrl": "https://pay.example.com",
+        "access": [
+         "api: GET/POST /v1/**",
+         "studio, web: GET /**"
+        ],
+        "mask": [
+         "card.number"
+        ],
+        "maskPatterns": [
+         "card",
+         "email"
+        ],
+        "authenticated": false
+       },
+       {
+        "name": "ledger",
+        "baseUrl": "https://ledger.example.com",
+        "access": [
+         "모든 호출자: GET/HEAD"
+        ],
+        "mask": [],
+        "maskPatterns": [],
+        "authenticated": false
+       }
+      ],
+      "checkpoints": [
+       {
+        "sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "shortSha": "cccccccc",
+        "message": "세션 시작",
+        "at": "2020-01-01T00:00:00.000Z",
+        "files": [
+         "README.md",
+         "studio.yaml"
+        ]
+       }
+      ]
+     },
+     "history": [],
+     "demoIndex": 0,
+     "sourceDirtyFiles": 2,
+     "sandbox": {
+      "id": "studio-demo-0a1b2c",
+      "provider": "docker"
+     },
+     "previewToken": "0123456789abcdef0123456789abcdef",
+     "gatedCheckpoints": [
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+     ]
+    },
+    "fileKeys": [
+     "version",
+     "savedAt",
+     "owner",
+     "snapshot",
+     "history",
+     "demoIndex",
+     "sourceDirtyFiles",
+     "sandbox",
+     "previewToken",
+     "gatedCheckpoints"
+    ]
+   }
+  },
+  {
    "name": "git 기억에 원격이 없다",
    "env": {
     "JANGSEUNG_AUTH": "none"

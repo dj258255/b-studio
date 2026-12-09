@@ -611,7 +611,7 @@ impl Run {
                     return Err(self.unknown_fail("저장 시각을 읽지 못했습니다"));
                 }
             };
-            let input = PersistedInput { terminal_conversation: None, snapshot: &snapshot, saved_at: &saved_at, pid: std::process::id(), source_dirty_files: dirty, sandbox_id: &sandbox, provider: PROVIDER_NAME, preview_token: &token, git: git.as_ref() };
+            let input = PersistedInput { terminal_conversation: None, snapshot: &snapshot, saved_at: &saved_at, pid: std::process::id(), source_dirty_files: dirty, sandbox_id: &sandbox, provider: PROVIDER_NAME, preview_token: &token, git: git.as_ref(), gated_checkpoints: &[] };
             let bytes = match persisted_session_bytes_with(&input, entry.record()) {
                 Ok(bytes) => bytes,
                 Err(failure) => {

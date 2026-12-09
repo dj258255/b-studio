@@ -17504,3 +17504,42 @@ ADR-318까지 `loadChecks`가 선언된 프로젝트는 `declaredBegin`에서 fa
 - 진짜 부하 러너(docker)·`lifecycle_io::run_load` 연결로 돌리지 않았다(가짜 효과만). 실험 경로(다른 샌드박스 제공자)는 확인하지 않았다.
 - 시간 상한 100초와 상한 값들은 Node 값을 그대로 쓴 것이고 다시 재지 않았다.
 - H6c(선언한 검사 다섯)는 이 조각으로 끝났다. 어디에도 잇지 않았으므로 연결(H6d·H6e)이 남았다.
+
+## ADR-320 Rust 엔진이 체크포인트 저장의 상태 부품(checkpoint 이벤트 기록·게이트를 거친 체크포인트 목록과 저장 본문·마지막 게이트 검사·저장 중 실행·증거 기준 체크포인트)을 더하되 게이트 기록은 Workflow-Passed 트레일러가 있고 sha 모양인 것만 적고 저장 파일에서 모르는 값은 게이트를 거친 것으로 읽지 않는다
+
+상태: 채택([H6d 조사](https://github.com/dj258255/b-studio/issues/1763)의 H6d-1, 이슈 #1764, 추적 #1763). **어디에도 잇지 않았다**(시험이 부른다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-297(H6a-1: Git 기억·F3·`record_docs_checkpoint`), ADR-281(`RunSlot`), ADR-310(게이트 호스트 뼈대), ADR-131(코드 변경+빈 트레일러 거절), 트러블슈팅 627~629, 조사 `local-notes/조사/2026-12-10 H6d 체크포인트 저장 조각.md`
+
+### 맥락
+Node의 `saveCheckpoint`(`sessions.ts` 2141~2200)는 커밋을 부른 뒤 세션에 여러 가지를 적는다: `snapshot.checkpoints` 앞에 더하기, `Workflow-Passed` 트레일러가 있으면 `gatedCheckpoints`에 sha 더하기, `rememberGit`, `emit({type:'checkpoint'})`. 저장 본체(H6d-2)가 커밋을 부르기 전에 이 적는 자리가 엔진에 있어야 한다. 없던 것은 넷이다: `checkpoint` 이벤트를 기록하는 일반형(`record_docs_checkpoint`는 `docs_checkpoint`뿐), `gatedCheckpoints`(저장 파일 본문에도 없어 H6d가 sha를 적으면 Node가 그 세션을 읽을 때 PR 초안의 게이트 기록이 빈다), `lastGateChecks`, 저장 중 실행을 찾는 길. 증거 기준 체크포인트 고르기(`evidenceBaseCheckpoint`·`isEvidenceNeutralCheckpoint`)도 TS에만 있었다.
+
+### 결정
+1. **`record_checkpoint`**(`engine/checkpoint_state.rs`): 표 잠금 안에서 검증을 끝낸 뒤 이벤트를 먼저 내고(`{type, runId, checkpoint}`, Node의 `emit`과 같은 키 순서) 목록 앞에 더하고, 트레일러에 `Workflow-Passed:`로 시작하는 것이 있고 sha가 40자리 소문자 16진수일 때만 `gatedCheckpoints`에 더한다. 잠금을 놓은 뒤 저장을 예약하고 그 작업을 돌려준다. sha가 없거나 글자가 아니거나 스냅샷의 `checkpoints`를 읽지 못하면 아무것도 바꾸지 않고 `Err`다.
+2. **저장 본문에 `gatedCheckpoints`를 싣는다**(`PersistedInput.gated_checkpoints`). 키는 `git` 뒤에 오고 목록이 비면 키가 없다(옛 파일과 바이트가 같다). 40자리 소문자 16진수가 아닌 글자가 있으면 쓰지 않고 모른다(`Unknown`). 진짜 TS의 `persistedBody`·`splitPersisted`와 벡터(`create-reads-vectors.json`의 스냅샷 사례 세 개 더)로 견준다.
+3. **저장 파일을 읽을 때**(`read_gated_checkpoints`): 배열이 아니면 빈 목록, 글자가 아닌 항목과 40자리 소문자 16진수가 아닌 글자는 버린다. 읽지 못한 것은 "게이트를 거치지 않음"이다(여는 쪽이라 모르면 적지 않는다).
+4. **`last_gate_checks`**: 받은 값으로 바꾸고 없는 값으로 지우지 않는다(`if (passed.checks) session.lastGateChecks = passed.checks`).
+5. **`evidence_base_checkpoint`·`is_evidence_neutral_checkpoint`**: 진짜 TS를 부르는 벡터(`checkpoint-state-vectors.json`, 생성기 `gen-checkpoint-state-vectors.ts`)와 견준다. 모르는 모양(`files`가 배열이 아님·글자가 아닌 항목·`outsideFiles`가 숫자 0이 아님·`verify`가 글자가 아님)은 중립이 아니다. 파일 이름은 정확히 같은 글자만 맞춘다.
+6. **결정 D2: 저장 중 실행은 `terminalSaving` 필드 없이 `set_phase(Saving)`만 쓴다.** `RunSlot::saving_run(&SessionState)`는 슬롯의 실행이 있고, 점유가 그 실행의 표이며, 단계가 `저장 중`이고, 닫기를 시작하지 않았을 때만 돌려준다. 판정은 수명 코어의 새 `terminal_run_saving(ticket)`이 한 자물쇠 아래서 하고 `saving_accepts`(ADR-217)를 그대로 쓴다. 닫기가 먼저든(`begin_terminal_close` 뒤에 `저장 중`으로 넘어가도) 저장 중에 닫기가 시작되든 없다. 실행을 슬롯에 둔 채 단계만 바꾸므로 `open_run`(진행만 열린 것)과 겹치지 않는다.
+7. **함께 정한 결정**(이슈 #1763): Q1 요구사항 이슈 동기화는 발행 기록 파일이 없으면 건너뛰는 판정만 넣고(로그 한 줄) 실제 이식은 파일이 있는 프로젝트를 만날 때 연다(보류, H6d-5). Q2 시험 보고 수거는 옮기되 맨 뒤(H6d-4). D1 저장의 시크릿 검사는 fail-closed(시크릿을 쥔 세션이면 훅이 답하지 않아 커밋이 실패한다, H6d-2). D3 체크포인트 목록 갱신과 `remember_git`은 한 효과 호출로 묶는다(H6d-2, Node와 다른 점). 이 조각은 Q1·Q2·D1·D3의 코드를 담지 않는다. D2만 여기서 코드가 됐다.
+
+### Node와 다른 점
+1. 게이트 기록에 적는 sha와 저장 파일에서 읽는 sha는 40자리 소문자 16진수여야 한다(Node는 글자면 무엇이든 남긴다). 어느 체크포인트와도 맞지 않는 글자를 남기지 않는 쪽으로만 다르다.
+2. 이벤트를 먼저 내고 목록을 바꾼다(Node는 목록 → 게이트 기록 → `rememberGit` → 이벤트). 같은 표 잠금 아래라 밖에서는 구분되지 않고, 이벤트를 못 내면 상태가 그대로다. `rememberGit`과 한 호출로 묶는 것은 H6d-2다(D3).
+3. 증거 판정이 모르는 모양에서 던지지 않고 "중립이 아님"으로 닫는다(Node는 `files.every`가 던지거나 글자 목록을 그대로 믿는다).
+4. 저장 중 실행을 세션 `run`에서 떼어 따로 쥐지 않는다(D2).
+5. **같은 점**: `Workflow-Passed:`로 시작하는 트레일러면 값이 비었거나 `none`이어도 게이트 기록에 든다(Node와 같다). 커밋 쪽이 코드 변경+빈 트레일러를 거절하므로(ADR-131) 이 갈래는 코드 변경이 없는 체크포인트뿐이다.
+
+### 연결 조각이 지킬 것
+- H6d-2는 `record_checkpoint`를 `remember_git`과 이어 부르되 목록 갱신과 `remember_git`을 한 효과 호출로 묶는다(D3). `trailers`는 커밋에 넘긴 것을 그대로 넘긴다(체크포인트 값에서 다시 읽지 않는다).
+- 위반 접수(`terminalViolation`)는 H6e가 `saving_run()`으로 이어야 한다. 이어지기 전에는 저장 중 위반이 통과로 닫힐 수 있다(조사 4-2의 9): 이 조각은 접근자만 두었고 어디에도 잇지 않았다.
+- `last_gate_checks`·`gated_checkpoints`는 읽는 쪽(요구사항 평가·시험 보고 수거·PR 초안)이 아직 엔진에 없다. 저장 파일의 `gatedCheckpoints`는 Node가 읽는다.
+
+### 검증
+- 고치기 전: 새 시험이 컴파일되지 않았다(`unresolved import jangseung_server::engine::checkpoint_state`, `no method named gated_checkpoints/last_gate_checks/note_last_gate_checks found for struct Arc<LiveBoot>`, `no method named terminal_run_saving found for struct SessionState`).
+- 차등 시험: 증거 기준 22사례·중립 판정 44사례·게이트 기록 조건 13사례·저장 파일 읽기 10사례(진짜 TS를 불러 만든 벡터), 저장 파일 본문 스냅샷 사례 16개(새 3개가 `gatedCheckpoints`).
+- 변이 확인(파일 복사본으로 되돌림): 변이 26개를 돌렸다. 처음에 22개가 잡혔다: 트레일러 조건 제거·`contains`로 넓히기·콜론 확인 제거, 읽을 때 sha 거름 제거·글자 하나를 배열로 믿기, 저장 본문에 빈 목록도 적기·목록을 적지 않기·쓰기가 목록을 넘기지 않기, 중립 판정의 `verify`·폴더 밖 변경·빈 목록·`any`·이슈 발행 기록 빼기·글자 `"0"`, 전부 중립일 때 가장 최신을 고르기, 목록 뒤에 붙이기·이벤트 빼기·저장 예약 빼기, 저장 중 판정이 닫기·단계를 무시, `saving_run`이 늘 실행을 돌려주기, 마지막 게이트 검사를 기억하지 않기. 처음에 통과한 넷: ① 기록 도우미와 `add_gated_checkpoint`가 둘 다 sha 모양을 확인해 한쪽을 빼도 같은 결과(겹친 확인): 한 곳(`add_gated_checkpoint`)으로 모으고 그 한 곳을 빼는 변이가 잡힌다(트러블슈팅 627) ② `add_gated_checkpoint`의 sha 확인을 뺀 변이는 ①을 모은 뒤 잡힌다 ③ 게이트 기록이 이전 것을 지우는 변이는 게이트 체크포인트를 둘 쌓는 사례를 더한 뒤 잡힌다 ④ 저장 중 판정이 표를 무시하는 변이는 같은 결과다(닫기 표시 표에는 지금 실행의 표만 들어 있어 모르는 표가 "닫힘"이 된다. 표를 확인하는 줄은 남긴다): 다른 시험으로 가를 수 없는 같은 동작이다.
+
+### 남은 한계·돌리지 않은 검증
+- 커밋을 부르는 저장 본체(H6d-2)·변경 크기·병합 미리보기(H6d-3)·시험 보고 수거(H6d-4)·이슈 동기화(H6d-5)와 연결(H6e)은 하지 않았다. 이 부품은 시험만 부른다.
+- 진짜 docker·모델·GitHub로 돌리지 않았다(가짜 docker로 세션만 만들었다). 실험 경로(다른 러너·컨테이너 방식)는 확인하지 않았다.
+- 저장 파일의 `gatedCheckpoints`를 엔진이 읽어 되살리는 길(이어서 작업하기)은 없다. 읽는 함수만 있다.

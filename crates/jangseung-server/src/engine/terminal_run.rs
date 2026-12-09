@@ -331,6 +331,14 @@ impl RunSlot {
         state.terminal_run_open(run.ticket).then_some(run)
     }
 
+    /// 체크포인트를 남기는 중인 실행(`savingTerminalRun`, H6d-1, 결정 D2): 슬롯의 실행이고 단계가 `저장 중`이며 닫기를 시작하지 않았다. 수명 코어가 한 자물쇠 아래서 답한다.
+    /// 옛 코드는 저장 중 실행을 세션의 `run`에서 떼어 `terminalSaving`에 따로 쥐었다. 이 엔진은 실행을 슬롯에 둔 채 `set_phase(Saving)`만 한다. `open_run`은 `진행`만 열린 것으로 보므로 저장 중 실행은
+    /// 열린 실행이 아니다. 닫기와 겹치면(`begin_terminal_close`가 먼저) 없다: 위반을 닫기가 시작된 실행의 것으로 적지 않는다. 표가 다르면(앞 실행) 없다
+    pub fn saving_run(&self, state: &SessionState) -> Option<Arc<ActiveRun>> {
+        let run = self.current()?;
+        state.terminal_run_saving(run.ticket).then_some(run)
+    }
+
     /// 지금까지 연 실행 수(`session.runsStarted`)
     pub fn started(&self) -> u64 {
         self.started.load(Ordering::SeqCst)

@@ -608,7 +608,7 @@ fn to_value(value: &Value) -> Result<JsValue, ReadFailure> {
     parse_encoded(&value.to_string()).map_err(|_| ReadFailure::Unknown("값을 JS 값으로 읽지 못했습니다".to_owned()))
 }
 
-/// 저장 파일 본문의 입력(`persistedBody(session)`). 새 세션이라 `agentLedger`·`keptAgentChanges`·`gatedCheckpoints`는 없다. `terminalConversation`은 훅이 기억한 뒤에만 있다(ADR-279)
+/// 저장 파일 본문의 입력(`persistedBody(session)`). `agentLedger`·`keptAgentChanges`는 없다(이 엔진은 만들지 않는다). `terminalConversation`은 훅이 기억한 뒤에만 있다(ADR-279)
 pub struct PersistedInput<'a> {
     /// 세션 터미널의 CLI 대화(CLI 종류, 대화 id). 없으면 키를 적지 않는다
     pub terminal_conversation: Option<(&'a str, &'a str)>,
@@ -623,6 +623,8 @@ pub struct PersistedInput<'a> {
     pub provider: &'a str,
     pub preview_token: &'a str,
     pub git: Option<&'a GitMemory>,
+    /// 게이트를 거친 체크포인트 sha(`session.gatedCheckpoints`, H6d-1). 비면 키를 적지 않는다(옛 파일과 바이트가 같다). 40자리 소문자 16진수가 아닌 글자가 있으면 모른다(`Unknown`)
+    pub gated_checkpoints: &'a [String],
 }
 
 /// 저장 파일의 바이트(`persistedBody` → `splitPersisted` → 기록의 history를 끼운 글): 새 세션이라 history는 비어 있다. **쓰지 않는다**
@@ -639,6 +641,10 @@ pub fn persisted_session_bytes_with(input: &PersistedInput<'_>, record: &Session
         check_text(cli, "대화의 CLI 종류")?;
         check_text(id, "대화 id")?;
     }
+    // 읽는 쪽(`read_gated_checkpoints`)이 버리는 글자를 쓰지 않는다: 게이트를 거친 것으로 보이는 모르는 값을 적지 않는다
+    if let Some(bad) = input.gated_checkpoints.iter().find(|sha| !super::checkpoint_state::is_sha(sha)) {
+        return unknown(format!("게이트를 거친 체크포인트에 sha가 아닌 글자가 있습니다: {bad:?}"));
+    }
     let head = object(vec![
         ("version", Some(JsValue::Num(1.0))),
         ("savedAt", Some(JsValue::str(input.saved_at))),
@@ -653,6 +659,8 @@ pub fn persisted_session_bytes_with(input: &PersistedInput<'_>, record: &Session
         ("sandbox", Some(object(vec![("id", Some(JsValue::str(input.sandbox_id))), ("provider", Some(JsValue::str(input.provider)))]))),
         ("previewToken", Some(JsValue::str(input.preview_token))),
         ("git", input.git.map(GitMemory::to_value)),
+        // `keptAgentChanges` 다음(이 엔진은 만들지 않는다). 비면 키를 적지 않는다: `...(gatedCheckpoints?.length > 0 ? { gatedCheckpoints } : {})`
+        ("gatedCheckpoints", (!input.gated_checkpoints.is_empty()).then(|| JsValue::Arr(input.gated_checkpoints.iter().map(JsValue::str).collect()))),
     ]);
     build_session_bytes(record, &json_out::stringify(&head), &json_out::stringify(&tail), true).map_err(ReadFailure::Unknown)
 }

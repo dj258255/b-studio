@@ -155,6 +155,8 @@ pub struct LiveBoot {
     usage_silent: AtomicBool,
     /// 텔레메트리 처리가 기억하는 것: 센 요청 번호·실행에 붙인 번호·막 닫힌 실행·사람 몫에 쓰지 못한 양(H7, ADR-290). 메모리에만 있다
     telemetry: super::terminal_telemetry::TelemetryMemory,
+    /// 게이트를 거친 체크포인트 sha(`session.gatedCheckpoints`)와 마지막 게이트 검사(`session.lastGateChecks`, H6d-1). 앞의 것은 저장 파일에 실린다. 잠금은 맨 끝이다(이것을 쥔 채 다른 잠금을 잡지 않는다)
+    checkpoint_memory: Mutex<super::checkpoint_state::CheckpointMemory>,
 }
 
 /// `LiveBoot::remember_git`의 결과
@@ -211,6 +213,7 @@ impl LiveBoot {
             terminal_memory: Mutex::new(TerminalMemory::default()),
             usage_silent: AtomicBool::new(false),
             telemetry: super::terminal_telemetry::TelemetryMemory::default(),
+            checkpoint_memory: Mutex::new(super::checkpoint_state::CheckpointMemory::default()),
         }
     }
 
@@ -283,6 +286,30 @@ impl LiveBoot {
     /// 지금 기억하는 CLI 대화(CLI 종류, 대화 id)
     pub(super) fn terminal_conversation(&self) -> Option<(String, String)> {
         lock(&self.terminal_conversation).clone()
+    }
+
+    /// 게이트를 거친 체크포인트 sha(`session.gatedCheckpoints ?? []`). 복제본이다
+    pub fn gated_checkpoints(&self) -> Vec<String> {
+        lock(&self.checkpoint_memory).gated.clone()
+    }
+
+    /// 게이트를 거친 체크포인트를 더한다. 40자리 소문자 16진수가 아니면 더하지 않는다(저장 파일을 읽는 쪽이 어차피 버린다). 더했으면 `true`
+    pub(super) fn add_gated_checkpoint(&self, sha: &str) -> bool {
+        if !super::checkpoint_state::is_sha(sha) {
+            return false;
+        }
+        lock(&self.checkpoint_memory).gated.push(sha.to_owned());
+        true
+    }
+
+    /// 마지막으로 게이트를 통과한 실행의 검사 결과(`session.lastGateChecks`). 없으면 아직 통과한 실행이 없다
+    pub fn last_gate_checks(&self) -> Option<Vec<JsValue>> {
+        lock(&self.checkpoint_memory).last_gate_checks.clone()
+    }
+
+    /// `if (passed.checks) session.lastGateChecks = passed.checks`: 받은 것으로 바꾼다. 없는 값으로 지우지 않는다(Node도 지우지 않는다)
+    pub fn note_last_gate_checks(&self, checks: Vec<JsValue>) {
+        lock(&self.checkpoint_memory).last_gate_checks = Some(checks);
     }
 
     /// 열린 터미널 실행의 자리(`session.run`, ADR-281)
@@ -450,6 +477,7 @@ impl LiveBoot {
             };
             let conversation = self.terminal_conversation();
             let git = self.git_memory();
+            let gated = self.gated_checkpoints();
             let input = PersistedInput {
                 terminal_conversation: conversation.as_ref().map(|(cli, id)| (cli.as_str(), id.as_str())),
                 snapshot: entry.snapshot(),
@@ -460,6 +488,7 @@ impl LiveBoot {
                 provider: self.provider,
                 preview_token: &self.persist.preview_token,
                 git: git.as_ref(),
+                gated_checkpoints: &gated,
             };
             persisted_session_bytes_with(&input, entry.record()).map_err(|failure| match failure {
                 ReadFailure::Unknown(reason) => reason,
