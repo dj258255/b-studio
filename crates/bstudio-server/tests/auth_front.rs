@@ -32,7 +32,7 @@ async fn 거절은_앞단이_직접_답하고_upstream에_닿지_않는다() {
     assert_eq!(response.status(), 403);
     assert_eq!(header(&response, "content-type").as_deref(), Some("application/json"));
     let body = String::from_utf8(response.body.clone()).unwrap();
-    assert_eq!(body, "{\"error\":\"인증 없이 띄운 스튜디오는 이 컴퓨터의 주소(127.0.0.1 · localhost)로 온 요청만 받습니다. 다른 이름으로 쓰려면 B_STUDIO_ALLOWED_HOSTS에 그 이름을 적거나 인증을 켜세요\"}");
+    assert_eq!(body, "{\"error\":\"인증 없이 띄운 스튜디오는 이 컴퓨터의 주소(127.0.0.1 · localhost)로 온 요청만 받습니다. 다른 이름으로 쓰려면 JANGSEUNG_ALLOWED_HOSTS에 그 이름을 적거나 인증을 켜세요\"}");
     assert!(heads.is_empty(), "거절한 요청이 Node에 닿았다: {heads:?}");
 
     // 화면 경로: text/plain
@@ -55,7 +55,7 @@ async fn 인증_없는_모드는_로컬_토큰이_없으면_앞단이_거절한�
     let token_dir = short_dir();
     let token_file = token_dir.path().join("local-token");
     std::fs::write(&token_file, "tok\n").unwrap();
-    let none = || env(&[("B_STUDIO_LOCAL_TOKEN_FILE", token_file.to_str().unwrap())]);
+    let none = || env(&[("JANGSEUNG_LOCAL_TOKEN_FILE", token_file.to_str().unwrap())]);
     let get = |target: &str, cookie: &str| format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1:3000\r\n{cookie}Connection: close\r\n\r\n");
     for target in ["/api/sessions", "/API/sessions", "/api//sessions", "/api/sessions/", "/api/sessions%2F", "/%61pi/sessions", "/api/folders", "/api/projects/open", "/api/health/", "/api/auth/login"] {
         for cookie in ["", "Cookie: b_studio_local=\r\n", "Cookie: b_studio_local=nope\r\n", "Cookie: b_studio_local=tok2\r\n", "Cookie: b_studio_local=to\r\n", "Cookie: x=tok\r\n"] {
@@ -73,7 +73,7 @@ async fn 인증_없는_모드는_로컬_토큰이_없으면_앞단이_거절한�
         assert_eq!((response.status(), heads.len()), (200, 1), "{target}");
     }
     // 토큰 파일을 앞단이 읽지 못하면 판단하지 않고 Node로 넘긴다(Node가 판단한다). 쿠키가 없으면 파일과 상관없이 앞단이 거절한다
-    let missing = || env(&[("B_STUDIO_LOCAL_TOKEN_FILE", "/nonexistent-dir/local-token")]);
+    let missing = || env(&[("JANGSEUNG_LOCAL_TOKEN_FILE", "/nonexistent-dir/local-token")]);
     let (response, heads) = run(missing(), &get("/api/sessions", "Cookie: b_studio_local=tok\r\n")).await;
     assert_eq!((response.status(), heads.len()), (200, 1));
     let (response, heads) = run(missing(), &get("/api/sessions", "")).await;
@@ -106,7 +106,7 @@ async fn 통과와_허용은_요청을_하나도_바꾸지_않고_넘긴다() {
     let token_dir = short_dir();
     let token_file = token_dir.path().join("local-token");
     std::fs::write(&token_file, "tok\n").unwrap();
-    let none = || env(&[("B_STUDIO_LOCAL_TOKEN_FILE", token_file.to_str().unwrap())]);
+    let none = || env(&[("JANGSEUNG_LOCAL_TOKEN_FILE", token_file.to_str().unwrap())]);
     let (response, heads) = run(none(), request).await;
     assert_eq!(response.status(), 200);
     assert_eq!(heads.len(), 1);
@@ -130,7 +130,7 @@ async fn 앞단이_판단하지_못하는_입력은_그대로_넘긴다() {
     let (_, heads) = run(env(&[]), "GET //u:p@h/api/x HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n").await;
     assert_eq!(heads.len(), 1);
     // 프록시 모드의 사용자 헤더 이름이 헤더 이름이 아니다
-    let proxy = env(&[("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", &"S".repeat(32)), ("B_STUDIO_AUTH_USER_HEADER", "x user")]);
+    let proxy = env(&[("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", &"S".repeat(32)), ("JANGSEUNG_AUTH_USER_HEADER", "x user")]);
     let (_, heads) = run(proxy, "GET /api/x HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n").await;
     assert_eq!(heads.len(), 1);
 }
@@ -148,10 +148,10 @@ async fn token_모드는_무효화_기록을_읽어_막는다() {
     let cookie = format!("b_studio_session={payload}.{}", base64_url(&mac.finalize().into_bytes()));
     let config = |dir: &std::path::Path| {
         env(&[
-            ("B_STUDIO_AUTH", "token"),
-            ("B_STUDIO_AUTH_SECRET", &secret),
-            ("B_STUDIO_AUTH_TOKENS", &format!("alice:{}", "a".repeat(24))),
-            ("B_STUDIO_AUTH_STATE_DIR", dir.to_str().unwrap()),
+            ("JANGSEUNG_AUTH", "token"),
+            ("JANGSEUNG_AUTH_SECRET", &secret),
+            ("JANGSEUNG_AUTH_TOKENS", &format!("alice:{}", "a".repeat(24))),
+            ("JANGSEUNG_AUTH_STATE_DIR", dir.to_str().unwrap()),
         ])
     };
     let request = format!("GET /api/x HTTP/1.1\r\nHost: h\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n");
@@ -172,7 +172,7 @@ async fn token_모드는_무효화_기록을_읽어_막는다() {
     assert!(String::from_utf8(response.body).unwrap().contains("JSON이 아닙니다"));
     assert!(heads.is_empty());
     // 상대 경로 폴더는 앞단이 읽지 않고 Node에 넘긴다(Node는 작업 폴더가 다르다)
-    let (_, heads) = run(env(&[("B_STUDIO_AUTH", "token"), ("B_STUDIO_AUTH_SECRET", &secret), ("B_STUDIO_AUTH_TOKENS", &format!("alice:{}", "a".repeat(24))), ("B_STUDIO_AUTH_STATE_DIR", "rel/dir")]), &request).await;
+    let (_, heads) = run(env(&[("JANGSEUNG_AUTH", "token"), ("JANGSEUNG_AUTH_SECRET", &secret), ("JANGSEUNG_AUTH_TOKENS", &format!("alice:{}", "a".repeat(24))), ("JANGSEUNG_AUTH_STATE_DIR", "rel/dir")]), &request).await;
     assert_eq!(heads.len(), 1);
 }
 
@@ -198,8 +198,8 @@ fn base64_url(bytes: &[u8]) -> String {
 
 #[tokio::test]
 async fn 설정_오류의_500은_json_이스케이프를_지킨다() {
-    let (response, heads) = run(env(&[("B_STUDIO_AUTH", "token"), ("B_STUDIO_AUTH_SECRET", &"S".repeat(32))]), "GET /api/x HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n").await;
+    let (response, heads) = run(env(&[("JANGSEUNG_AUTH", "token"), ("JANGSEUNG_AUTH_SECRET", &"S".repeat(32))]), "GET /api/x HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n").await;
     assert_eq!(response.status(), 500);
-    assert_eq!(String::from_utf8(response.body).unwrap(), "{\"error\":\"B_STUDIO_AUTH=token이면 B_STUDIO_AUTH_TOKENS에 \\\"이름:토큰\\\"을 하나 이상 넣어야 합니다\"}");
+    assert_eq!(String::from_utf8(response.body).unwrap(), "{\"error\":\"JANGSEUNG_AUTH=token이면 JANGSEUNG_AUTH_TOKENS에 \\\"이름:토큰\\\"을 하나 이상 넣어야 합니다\"}");
     assert!(heads.is_empty());
 }

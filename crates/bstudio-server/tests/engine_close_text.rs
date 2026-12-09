@@ -37,10 +37,10 @@ fn opt_str(value: &Value) -> Option<&str> {
 fn env_of(env: &Value) -> Env {
     let mut pairs: Vec<(String, String)> = Vec::new();
     if let Some(limit) = env["limit"].as_str() {
-        pairs.push(("B_STUDIO_USER_TOKEN_LIMIT".to_owned(), limit.to_owned()));
+        pairs.push(("JANGSEUNG_USER_TOKEN_LIMIT".to_owned(), limit.to_owned()));
     }
     if let Some(window) = env["window"].as_str() {
-        pairs.push(("B_STUDIO_USER_TOKEN_WINDOW".to_owned(), window.to_owned()));
+        pairs.push(("JANGSEUNG_USER_TOKEN_WINDOW".to_owned(), window.to_owned()));
     }
     Env::from_pairs(pairs)
 }

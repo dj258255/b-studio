@@ -71,10 +71,10 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const upstreamPort = (upstream.address() as AddressInfo).port;
   const env = {
-    B_STUDIO_MODEL_PROXY: '1',
-    B_STUDIO_MODEL_PROXY_UPSTREAM: `http://127.0.0.1:${upstreamPort}`,
-    B_STUDIO_MODEL_PROXY_API_KEY: KEY,
-    B_STUDIO_MODEL_PROXY_MODELS: MODEL,
+    JANGSEUNG_MODEL_PROXY: '1',
+    JANGSEUNG_MODEL_PROXY_UPSTREAM: `http://127.0.0.1:${upstreamPort}`,
+    JANGSEUNG_MODEL_PROXY_API_KEY: KEY,
+    JANGSEUNG_MODEL_PROXY_MODELS: MODEL,
   };
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
   // 서버 프록시는 전용 귀로 받는다(본 서버 없이)

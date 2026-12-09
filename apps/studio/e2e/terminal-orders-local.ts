@@ -70,17 +70,17 @@ async function main(): Promise<void> {
     await mkdir(path.join(root, 'sessions'), { recursive: true });
     await mkdir(path.join(root, 'claude-config'), { recursive: true });
 
-    process.env.B_STUDIO_MODE = 'claude-code';
-    process.env.B_STUDIO_TERMINAL = 'host';
+    process.env.JANGSEUNG_MODE = 'claude-code';
+    process.env.JANGSEUNG_TERMINAL = 'host';
     // 진짜 claude가 뜨지 않게 한다: 터미널은 이 경로를, 로그인 확인은 PATH의 첫 claude를 쓴다
-    process.env.B_STUDIO_CLAUDE_BIN = claude;
+    process.env.JANGSEUNG_CLAUDE_BIN = claude;
     process.env.PATH = `${binDir}${path.delimiter}${process.env.PATH ?? ''}`;
     // 사용자의 claude 설정 파일(~/.claude.json)과 관문 폴더를 건드리지 않는다
-    process.env.B_STUDIO_CLAUDE_CONFIG_DIR = path.join(root, 'claude-config');
-    process.env.B_STUDIO_AGENT_GATEWAY_DIR = path.join(root, 'gateway');
-    process.env.B_STUDIO_PROJECTS_DIR = path.resolve(import.meta.dirname, '../../../examples');
-    process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-    process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE = path.join(root, 'model-observations.json');
+    process.env.JANGSEUNG_CLAUDE_CONFIG_DIR = path.join(root, 'claude-config');
+    process.env.JANGSEUNG_AGENT_GATEWAY_DIR = path.join(root, 'gateway');
+    process.env.JANGSEUNG_PROJECTS_DIR = path.resolve(import.meta.dirname, '../../../examples');
+    process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+    process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE = path.join(root, 'model-observations.json');
 
     const sessions = await import('../lib/server/sessions');
     const { runTerminalTask, terminalLaneDriver } = await import('../lib/server/terminal-lane');

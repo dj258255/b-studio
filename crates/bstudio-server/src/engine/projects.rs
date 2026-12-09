@@ -2,8 +2,8 @@
 //!
 //! Node가 하는 일(`findProject(id)`)
 //! 1. id가 `/^[a-z0-9][a-z0-9-]*$/`이 아니면 없다.
-//! 2. `listProjects()`: 예제 폴더(`B_STUDIO_PROJECTS_DIR`)의 **직접 하위 폴더**(`readdir`의 `isDirectory()`: 링크는 폴더가 아니다)마다 `loadProject`를 해 보고,
-//!    studio.yaml·compose 파일이 없다는 오류(`파일이 없습니다…`)면 목록에 넣지 않고, 다른 오류면 `error`가 붙은 항목으로 넣는다. 그 뒤 등록부(`B_STUDIO_PROJECT_REGISTRY`)의
+//! 2. `listProjects()`: 예제 폴더(`JANGSEUNG_PROJECTS_DIR`)의 **직접 하위 폴더**(`readdir`의 `isDirectory()`: 링크는 폴더가 아니다)마다 `loadProject`를 해 보고,
+//!    studio.yaml·compose 파일이 없다는 오류(`파일이 없습니다…`)면 목록에 넣지 않고, 다른 오류면 `error`가 붙은 항목으로 넣는다. 그 뒤 등록부(`JANGSEUNG_PROJECT_REGISTRY`)의
 //!    항목을 차례로 보되 같은 id가 이미 목록에 있으면(오류 항목도) 건너뛰고, 등록한 폴더는 오류도 `error`가 붙은 항목이다.
 //! 3. 목록에서 id가 같고 `error`가 없는 첫 항목이 있어야 하고, 그러면 `projectDir(id)`(등록부에 같은 id가 있으면 그 경로, 없으면 예제 폴더 아래)를 **다시** `loadProject`한다.
 //!
@@ -52,18 +52,18 @@ pub fn project_id(id: &str) -> bool {
     !bytes.is_empty() && (bytes[0].is_ascii_lowercase() || bytes[0].is_ascii_digit()) && bytes[1..].iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
-/// `projectsRoot()`: `path.resolve(B_STUDIO_PROJECTS_DIR ?? join(cwd, '../../examples'))`. 값이 없거나 상대 경로면 Node의 작업 폴더(`apps/studio`)에 달려 있어 모른다
+/// `projectsRoot()`: `path.resolve(JANGSEUNG_PROJECTS_DIR ?? join(cwd, '../../examples'))`. 값이 없거나 상대 경로면 Node의 작업 폴더(`apps/studio`)에 달려 있어 모른다
 fn projects_root(env: &Env) -> Result<String, String> {
-    match env.get("B_STUDIO_PROJECTS_DIR") {
+    match env.get("JANGSEUNG_PROJECTS_DIR") {
         Some(dir) if dir.starts_with('/') => Ok(auth::path_resolve(dir, "/")),
-        Some(dir) => Err(format!("B_STUDIO_PROJECTS_DIR가 상대 경로입니다({dir}): Node는 작업 폴더가 달라 같은 폴더를 가리킨다고 확신할 수 없습니다")),
-        None => Err("B_STUDIO_PROJECTS_DIR가 없습니다: 기본 예제 폴더는 Node의 작업 폴더 기준이라 이 엔진이 같은 폴더를 가리킨다고 확신할 수 없습니다".to_string()),
+        Some(dir) => Err(format!("JANGSEUNG_PROJECTS_DIR가 상대 경로입니다({dir}): Node는 작업 폴더가 달라 같은 폴더를 가리킨다고 확신할 수 없습니다")),
+        None => Err("JANGSEUNG_PROJECTS_DIR가 없습니다: 기본 예제 폴더는 Node의 작업 폴더 기준이라 이 엔진이 같은 폴더를 가리킨다고 확신할 수 없습니다".to_string()),
     }
 }
 
-/// `registryPath()`: `path.resolve(B_STUDIO_PROJECT_REGISTRY?.trim() || join(homedir(), '.config', 'b-studio', 'projects.json'))`
+/// `registryPath()`: `path.resolve(JANGSEUNG_PROJECT_REGISTRY?.trim() || join(homedir(), '.config', 'b-studio', 'projects.json'))`
 fn registry_path(env: &Env) -> Result<String, String> {
-    let raw = match env.get("B_STUDIO_PROJECT_REGISTRY").map(auth::js_trim).filter(|value| !value.is_empty()) {
+    let raw = match env.get("JANGSEUNG_PROJECT_REGISTRY").map(auth::js_trim).filter(|value| !value.is_empty()) {
         Some(file) => file.to_string(),
         None => {
             let home = auth::home_dir(env).ok_or("프로젝트 등록부 자리를 정할 수 없습니다: 홈 폴더를 알 수 없습니다")?;
@@ -233,15 +233,15 @@ mod tests {
 
     #[test]
     fn 예제_폴더와_등록부_자리는_node와_같은_규칙으로_정한다() {
-        assert_eq!(projects_root(&env(&[("B_STUDIO_PROJECTS_DIR", "/a//b/./c/../d/")])).unwrap(), "/a/b/d");
-        assert!(projects_root(&env(&[("B_STUDIO_PROJECTS_DIR", "rel")])).is_err());
-        assert!(projects_root(&env(&[("B_STUDIO_PROJECTS_DIR", "")])).is_err());
+        assert_eq!(projects_root(&env(&[("JANGSEUNG_PROJECTS_DIR", "/a//b/./c/../d/")])).unwrap(), "/a/b/d");
+        assert!(projects_root(&env(&[("JANGSEUNG_PROJECTS_DIR", "rel")])).is_err());
+        assert!(projects_root(&env(&[("JANGSEUNG_PROJECTS_DIR", "")])).is_err());
         assert!(projects_root(&env(&[])).is_err());
         assert_eq!(registry_path(&env(&[("HOME", "/home/u")])).unwrap(), "/home/u/.config/b-studio/projects.json");
-        assert_eq!(registry_path(&env(&[("HOME", "/h"), ("B_STUDIO_PROJECT_REGISTRY", "  /r/p.json  ")])).unwrap(), "/r/p.json");
+        assert_eq!(registry_path(&env(&[("HOME", "/h"), ("JANGSEUNG_PROJECT_REGISTRY", "  /r/p.json  ")])).unwrap(), "/r/p.json");
         // 공백뿐인 값은 없는 값이다(`?.trim() ||`)
-        assert_eq!(registry_path(&env(&[("HOME", "/h"), ("B_STUDIO_PROJECT_REGISTRY", "   ")])).unwrap(), "/h/.config/b-studio/projects.json");
-        assert!(registry_path(&env(&[("HOME", "/h"), ("B_STUDIO_PROJECT_REGISTRY", "rel.json")])).is_err());
+        assert_eq!(registry_path(&env(&[("HOME", "/h"), ("JANGSEUNG_PROJECT_REGISTRY", "   ")])).unwrap(), "/h/.config/b-studio/projects.json");
+        assert!(registry_path(&env(&[("HOME", "/h"), ("JANGSEUNG_PROJECT_REGISTRY", "rel.json")])).is_err());
         assert!(registry_path(&env(&[("HOME", "")])).is_err());
     }
 }

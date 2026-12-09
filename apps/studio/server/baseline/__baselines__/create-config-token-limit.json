@@ -2,7 +2,7 @@
   "http": [
     {
       "body": {
-        "error": "B_STUDIO_SESSION_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값:  0_0 )"
+        "error": "JANGSEUNG_SESSION_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값:  0_0 )"
       },
       "contentType": "application/json",
       "method": "POST",

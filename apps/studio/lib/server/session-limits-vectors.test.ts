@@ -189,22 +189,22 @@ describe('토큰 한도 판정 차등', () => {
     const usage = (n: number) => ({ inputTokens: n, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 });
     for (const [index, day] of days.entries()) await addUserUsage('alice', usage(300 + index * 100), 'day', day, dir);
     await addUserUsage('alice', usage(50), 'month', days[0]!, dir);
-    process.env.B_STUDIO_USAGE_DIR = dir;
-    const savedEnv = { limit: process.env.B_STUDIO_USER_TOKEN_LIMIT, window: process.env.B_STUDIO_USER_TOKEN_WINDOW };
+    process.env.JANGSEUNG_USAGE_DIR = dir;
+    const savedEnv = { limit: process.env.JANGSEUNG_USER_TOKEN_LIMIT, window: process.env.JANGSEUNG_USER_TOKEN_WINDOW };
     try {
       for (const window of ['day', 'month'] as const) {
         for (const limit of [1, 300, 301, 350, 400, 500, 1000]) {
           for (const day of days) {
-            process.env.B_STUDIO_USER_TOKEN_LIMIT = String(limit);
-            process.env.B_STUDIO_USER_TOKEN_WINDOW = window;
+            process.env.JANGSEUNG_USER_TOKEN_LIMIT = String(limit);
+            process.env.JANGSEUNG_USER_TOKEN_WINDOW = window;
             const old = OLD.get(`period ${window} ${limit} ${localStamp(day)}`);
             expect(judgeLimits({ sessionTokens: 0, by: 'alice' }, day), `${window} ${limit} ${periodKey(window, day)}`).toBe(old);
           }
         }
       }
     } finally {
-      delete process.env.B_STUDIO_USAGE_DIR;
-      for (const [key, value] of [['B_STUDIO_USER_TOKEN_LIMIT', savedEnv.limit], ['B_STUDIO_USER_TOKEN_WINDOW', savedEnv.window]] as const) {
+      delete process.env.JANGSEUNG_USAGE_DIR;
+      for (const [key, value] of [['JANGSEUNG_USER_TOKEN_LIMIT', savedEnv.limit], ['JANGSEUNG_USER_TOKEN_WINDOW', savedEnv.window]] as const) {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
       }

@@ -16,7 +16,7 @@
 S2(계약 먼저)에서 **계약을 누가 쓰는가**만 바꿉니다. 고정 계획(레인·작업)은 그대로 두기 때문에 전략 차이와 계약 출처 차이를 섞지 않고 잴 수 있습니다.
 
 - `--contracts human`(기본): 과제 정의에 사람이 써 둔 계약을 그대로 씁니다([`tasks.ts`](./tasks.ts)의 `contract`). E2와 같은 조건입니다.
-- `--contracts model`: 고정 계획의 레인으로 계획 모델에게 계약을 받아 `coordination.contracts`로 넘깁니다. 제품(studio의 `B_STUDIO_PLAN_CONTRACTS`)과 **같은 함수·같은 프롬프트**(`requestLaneContracts`·`buildContractSystem`)를 씁니다.
+- `--contracts model`: 고정 계획의 레인으로 계획 모델에게 계약을 받아 `coordination.contracts`로 넘깁니다. 제품(studio의 `JANGSEUNG_PLAN_CONTRACTS`)과 **같은 함수·같은 프롬프트**(`requestLaneContracts`·`buildContractSystem`)를 씁니다.
 
 ```bash
 pnpm bench:coordination --backend claude-code --model sonnet --strategies S2 --contracts model --tasks orders-list,order-detail,order-summary --repeats 3
@@ -128,7 +128,7 @@ pnpm bench:coordination --backend claude-code --model sonnet --tasks orders-list
 # 가볍게 확인(E5): 레인·통합 게이트가 서비스 재시작·준비·계약만 확인한다(테스트·화면·리뷰는 건너뜀)
 pnpm bench:coordination --backend claude-code --model sonnet --strategies S0 --verify light --tasks orders-list,order-detail,order-summary --repeats 3
 
-# 자가 확인 lean(E7): 게이트와 겹치는 전체 빌드·테스트·확인을 줄이게 안내하고, 성공한 명령 출력을 800자로 줄인다(B_STUDIO_SELF_CHECK=lean). P0에는 적용되지 않는다
+# 자가 확인 lean(E7): 게이트와 겹치는 전체 빌드·테스트·확인을 줄이게 안내하고, 성공한 명령 출력을 800자로 줄인다(JANGSEUNG_SELF_CHECK=lean). P0에는 적용되지 않는다
 pnpm bench:coordination --backend claude-code --model sonnet --strategies S0 --self-check lean --tasks orders-list,order-detail,order-summary --repeats 3
 
 # 자동 모델 선택(ADR-091, E10 계획 — 아직 실행하지 않음): 요청마다 haiku(질문)·sonnet(단순 만들기)·opus(복잡·위험)를 고르고,
@@ -157,7 +157,7 @@ pnpm bench:coordination --backend openai --tasks orders-list,independent --strat
 인자:
 
 - `--backend claude-code|codex|commandcode|opencode|openai` — 필수(`--dry` 제외). `--dry`와 함께 쓰면 오류
-- `--model <이름>` — `claude-code`·`codex`·`commandcode`·`opencode`에서만. `claude-code` 기본 `sonnet`(`B_STUDIO_CLAUDE_CODE_MODEL`로 넘어간다), `codex`는 기본이 없어 생략하면 계정 기본 모델을 쓴다(`B_STUDIO_CODEX_MODEL`), `commandcode`도 기본이 없어 생략하면 계정 기본 모델을 쓴다(`B_STUDIO_CMD_MODEL`), `opencode`는 **필수**다(기본 모델을 추측하지 않는다. `B_STUDIO_OPENCODE_MODEL`)
+- `--model <이름>` — `claude-code`·`codex`·`commandcode`·`opencode`에서만. `claude-code` 기본 `sonnet`(`JANGSEUNG_CLAUDE_CODE_MODEL`로 넘어간다), `codex`는 기본이 없어 생략하면 계정 기본 모델을 쓴다(`JANGSEUNG_CODEX_MODEL`), `commandcode`도 기본이 없어 생략하면 계정 기본 모델을 쓴다(`JANGSEUNG_CMD_MODEL`), `opencode`는 **필수**다(기본 모델을 추측하지 않는다. `JANGSEUNG_OPENCODE_MODEL`)
   - `--model auto` — `claude-code`에서만(ADR-091, E10 계획). 고정 별칭이 아니라 요청마다 스튜디오가 haiku·sonnet·opus 중 하나를 고른다(`routeCliTier`, ADR-047의 복잡도·위험도 분류 재사용). 세션 안에서는 stickiness로 이미 성공한 단계를 내리지 않는다. S2(`--contracts model`)의 계약 호출과 레인(`--lane-backend`)에는 아직 연결하지 않았다
 - `--free-only` — `commandcode`·`opencode`에서만. commandcode는 무료가 아닌 `--model`이면 오류, opencode는 `usable`한 무료 모델만 고르고 쓸 수 있는 무료 모델이 하나도 없으면 시작 전에 멈춘다
 - `--tasks a,b`, `--strategies P0,S0,S1,S2,S3,S4,S5`, `--repeats N`(기본 3, `--dry`는 1), `--out <dir>`, `--force`
@@ -184,7 +184,7 @@ pnpm bench:coordination --backend openai --tasks orders-list,independent --strat
 
 **claude-code**는 프록시와 상류를 띄우지 않고 `BENCH_UPSTREAM_*`도 요구하지 않습니다. 모델 레지스트리도 쓰지 않습니다(계획은 `presetPlan`으로 서버 안에서 넘기고, 세션은 레지스트리를 요구하지 않습니다). 실행 전에 `preflightClaudeCode`로 로그인을 확인하고, 실패하면 종료 코드 3으로 멈춥니다.
 
-**commandcode**는 `claude-code`와 같지만 모델을 고를 수 있고, 무료 모델(예: `poolside/laguna-s-2.1-free`)로 비용 없이 실험할 수 있습니다. `B_STUDIO_CMD_MODEL`로 모델을 고정하고, 실행 전에 `preflightCommandCode`로 로그인을 확인해 실패하면 종료 코드 3으로 멈춥니다. 사용 한도(종료 코드 5)와 크레딧 부족(종료 코드 10)은 둘 다 `rate_limited`로 묶되 detail로 구분합니다.
+**commandcode**는 `claude-code`와 같지만 모델을 고를 수 있고, 무료 모델(예: `poolside/laguna-s-2.1-free`)로 비용 없이 실험할 수 있습니다. `JANGSEUNG_CMD_MODEL`로 모델을 고정하고, 실행 전에 `preflightCommandCode`로 로그인을 확인해 실패하면 종료 코드 3으로 멈춥니다. 사용 한도(종료 코드 5)와 크레딧 부족(종료 코드 10)은 둘 다 `rate_limited`로 묶되 detail로 구분합니다.
 
 **opencode**는 `claude-code`와 같지만 `--model`이 필수입니다(기본 모델을 추측하지 않습니다). 무료 Zen 모델은 내장 도구를 좁힌 b-studio 구성을 제공자가 거절하므로 쓸 수 없고, 로그인한 제공자의 모델을 고르세요. 실행 전에 `preflightOpenCode`로 CLI가 있는지 확인해 실패하면 종료 코드 3으로 멈춥니다. OpenCode는 종료 코드가 0/1/130뿐이라 한도는 "…사용 한도…" 문구로 `rate_limited`, 무료 Zen 거절은 `provider_gate`로 묶습니다.
 
@@ -218,7 +218,7 @@ pnpm bench:coordination --backend openai --tasks orders-list,independent --strat
 pnpm bench:coordination --backend claude-code --model sonnet --strategies S0,S1 --tasks orders-list,order-detail,order-summary --repeats 3 --concurrency 3
 ```
 
-- **어떻게 도는가**: 이 프로세스는 실행을 직접 돌리지 않습니다. 자기 자신(`run.ts`)을 자식 프로세스로 최대 N개까지 띄우고, 자식마다 실행 하나(과제 하나 · 전략 하나 · 반복 하나)를 맡깁니다. 자식마다 프로세스가 다르므로 `B_STUDIO_SESSIONS_DIR`·`B_STUDIO_PROJECTS_DIR` 같은 환경 변수, 임시 작업 폴더(workRoot), 프로젝트 복사본이 자연히 따로입니다. 프록시(`--backend openai`)는 자식마다 새로 떠서 빈 포트를 스스로 고르고(포트 0으로 열어 OS가 배정), 샌드박스 compose 프로젝트 이름도 자식마다 `bench-orders-<순번>`으로 겹치지 않습니다(샌드박스 컨테이너 이름 자체에도 세션마다 무작위 16진수 6자리가 더 붙어 이중으로 안전합니다). 그래서 동시에 여러 실행이 떠도 서로의 세션·포트·컨테이너를 침범하지 않습니다.
+- **어떻게 도는가**: 이 프로세스는 실행을 직접 돌리지 않습니다. 자기 자신(`run.ts`)을 자식 프로세스로 최대 N개까지 띄우고, 자식마다 실행 하나(과제 하나 · 전략 하나 · 반복 하나)를 맡깁니다. 자식마다 프로세스가 다르므로 `JANGSEUNG_SESSIONS_DIR`·`JANGSEUNG_PROJECTS_DIR` 같은 환경 변수, 임시 작업 폴더(workRoot), 프로젝트 복사본이 자연히 따로입니다. 프록시(`--backend openai`)는 자식마다 새로 떠서 빈 포트를 스스로 고르고(포트 0으로 열어 OS가 배정), 샌드박스 compose 프로젝트 이름도 자식마다 `bench-orders-<순번>`으로 겹치지 않습니다(샌드박스 컨테이너 이름 자체에도 세션마다 무작위 16진수 6자리가 더 붙어 이중으로 안전합니다). 그래서 동시에 여러 실행이 떠도 서로의 세션·포트·컨테이너를 침범하지 않습니다.
 - **순서와 결과**: `order`는 직렬 실행이었다면 매겼을 값과 같습니다(반복 → 과제 → 전략, 반복마다 전략 순서를 뒤집는 규칙도 그대로). `results.jsonl`은 완료되는 순서대로 한 줄씩 쌓이지만 각 행에 `order`가 남아 분석에는 영향이 없고, `summary.md`는 항상 `order`로 정렬한 뒤 만들어 완료 순서와 무관하게 같은 표가 나옵니다. 행과 `meta.json`에 `concurrency`가 남습니다 — **동시 실행일 때의 시간 지표(종단 시간·기동 시간 등)는 직렬 실행과 같은 기준으로 비교할 수 없습니다**(Docker VM 자원을 나눠 쓰기 때문입니다). `summary.md` 맨 위 줄에도 이 사실을 함께 적습니다.
 - **메모리**: 시작 전에 필요한 메모리(`N × 샌드박스 한 벌` — `examples/orders/studio.yaml`의 `resources`(api·web·db) 합 + edge 컨테이너 오버헤드(128MB) + 여유분 2GB)를 Docker VM의 남은 메모리(전체 메모리 − 이미 도는 컨테이너가 쓰는 메모리)와 비교합니다. 모자라면 `--concurrency`를 낮추거나 Docker VM 메모리를 늘리라는 안내와 함께 종료 코드 2로 멈춥니다(예: `colima stop && colima start --cpu 8 --memory 16`). 정말 진행하려면 `--force`를 줍니다. 이 계산은 "동시 실행 하나 = 샌드박스 한 벌"로 어림잡습니다 — S1 이상의 전략은 레인·통합 세션이 여러 개 동시에 뜰 수 있어 실제로는 더 쓸 수 있으니, 여유를 넉넉히 두거나 `--force` 판단은 신중히 하세요.
 - **사용 한도**: 실행 하나가 사용 한도(`rate_limited`)에 걸리면 그 뒤로 새 실행을 더 띄우지 않습니다(이미 도는 실행은 끝까지 돕니다). `--on-rate-limit wait`의 "기다렸다 같은 실행을 한 번만 다시 시도" 동작은 그 실행을 맡은 자식 안에서 그대로 일어납니다.

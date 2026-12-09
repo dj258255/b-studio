@@ -39,7 +39,7 @@ const NOT_FOUND: &str = "세션을 찾을 수 없습니다";
 const STOPPED_ARCHIVED: &str = "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다";
 const STOPPED_LIVE: &str = "멈춘 세션에서는 터미널을 열 수 없습니다. 이어서 작업(Ctrl-b r)한 뒤 다시 여세요";
 const NOT_OPEN: &str = "터미널이 열려 있지 않습니다";
-const CLOSED_PERSONAL: &str = "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)";
+const CLOSED_PERSONAL: &str = "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)";
 const NOT_LOCAL: &str = "세션 터미널은 이 컴퓨터의 주소(127.0.0.1 · localhost)로 연 화면에서만 씁니다";
 const NO_TOKEN: &str = "터미널은 `pnpm studio launch`가 연 창에서 씁니다. 다른 창이면 launch가 찍은 주소로 여세요";
 
@@ -75,13 +75,13 @@ impl World {
     fn env(&self, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut pairs = vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
         ];
         for (key, value) in extra {
             pairs.retain(|(existing, _)| existing != key);
@@ -100,8 +100,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 
@@ -198,12 +198,12 @@ async fn start_with(world: &World, extra_env: &[(&str, &str)], tweak: impl FnOnc
 
 /// 서버 방식(프록시 인증) 세계: 세션 터미널을 운영자가 켠 서버
 const SERVER_TERMINAL: [(&str, &str); 6] = [
-    ("B_STUDIO_AUTH", "proxy"),
-    ("B_STUDIO_AUTH_PROXY_SECRET", SECRET),
-    ("B_STUDIO_AUTH_ADMINS", "root"),
-    ("B_STUDIO_SERVER_TERMINAL", "1"),
-    ("B_STUDIO_TERMINAL", "container"),
-    ("B_STUDIO_EXPERIMENTAL", "1"),
+    ("JANGSEUNG_AUTH", "proxy"),
+    ("JANGSEUNG_AUTH_PROXY_SECRET", SECRET),
+    ("JANGSEUNG_AUTH_ADMINS", "root"),
+    ("JANGSEUNG_SERVER_TERMINAL", "1"),
+    ("JANGSEUNG_TERMINAL", "container"),
+    ("JANGSEUNG_EXPERIMENTAL", "1"),
 ];
 
 fn as_user(user: &'static str) -> Vec<(&'static str, &'static str)> {
@@ -453,7 +453,7 @@ async fn 터미널을_쓸_수_없는_서버는_세션이_없어도_403이다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     // 방식 글자가 틀리면 닫는다(조용히 이 컴퓨터 방식으로 떨어지지 않는다)
-    let engine = start(&world, &[("B_STUDIO_TERMINAL", "kontainer"), ("B_STUDIO_EXPERIMENTAL", "1")]).await;
+    let engine = start(&world, &[("JANGSEUNG_TERMINAL", "kontainer"), ("JANGSEUNG_EXPERIMENTAL", "1")]).await;
     assert_eq!(answer(&terminal(&engine, "no-such", &[], r#"{"action":"close"}"#).await), (403, CLOSED_PERSONAL.to_owned()));
     assert_eq!(answer(&send(&engine, "GET", "/api/sessions/no-such/terminal", &[], None).await), (403, CLOSED_PERSONAL.to_owned()));
 }
@@ -462,8 +462,8 @@ async fn 터미널을_쓸_수_없는_서버는_세션이_없어도_403이다() {
 async fn 이_컴퓨터의_주소가_아니면_403이고_본문도_세션도_보기_전이다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    // 앞단이 받아 주는 다른 이름(B_STUDIO_ALLOWED_HOSTS)이어도 터미널은 이 컴퓨터의 주소만
-    let engine = start(&world, &[("B_STUDIO_ALLOWED_HOSTS", "remote.test")]).await;
+    // 앞단이 받아 주는 다른 이름(JANGSEUNG_ALLOWED_HOSTS)이어도 터미널은 이 컴퓨터의 주소만
+    let engine = start(&world, &[("JANGSEUNG_ALLOWED_HOSTS", "remote.test")]).await;
     let id = make_session(&world, &engine, &[]).await;
     let remote = [("host", "remote.test")];
     for body in [r#"{"action":"close"}"#, "{", r#"{"action":"open","cols":80,"rows":24}"#] {
@@ -634,7 +634,7 @@ async fn 한_세션_통로는_메시지를_id_없이_싣고_멈춘_세션은_연
 async fn 쓸_수_없는_서버의_묶음_통로는_그_id만_닫힘으로_알린다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start(&world, &[("B_STUDIO_TERMINAL", "kontainer")]).await;
+    let engine = start(&world, &[("JANGSEUNG_TERMINAL", "kontainer")]).await;
     // Node: 접근 검사(주소·토큰·사용자)는 통로 앞에서 하고, id마다의 "쓸 수 없는 서버"(`sessionTerminalTarget`이 던진다)는 그 id의 닫힘 조각이다
     let stream = Sse::open(&engine, "/api/terminals/stream?ids=a", &[]).await;
     wait_until("닫힘 조각", || !stream.frames().is_empty()).await;

@@ -2,16 +2,17 @@
  * 스튜디오의 Command Code 모델 목록.
  *
  * 러너의 `listCommandCodeModels()`(`cmd --list-models` 파싱)를 10분 캐시해 화면에 내려주고,
- * 세션을 만들 때 고른 모델 id를 검증한다. `B_STUDIO_CMD_FREE_ONLY=1`이면 무료 모델만 돌려준다.
+ * 세션을 만들 때 고른 모델 id를 검증한다. `JANGSEUNG_CMD_FREE_ONLY=1`이면 무료 모델만 돌려준다.
  * 로그인하지 않았거나 CLI가 없으면 빈 목록과 이유를 돌려주고, 그때의 세션 모델 검증은 id 형식만 본다.
  */
 import { listCommandCodeModels, type CommandCodeModel } from '@jangseung/agent';
 import { StudioError } from './errors';
+import { readEnv } from '@jangseung/spec/env';
 
 /** 목록을 다시 불러오기까지의 간격 */
 export const COMMAND_CODE_MODELS_TTL_MS = 10 * 60_000;
 
-/** `B_STUDIO_CMD_FREE_ONLY`가 켜져 있으면 무료 모델만 쓴다 */
+/** `JANGSEUNG_CMD_FREE_ONLY`가 켜져 있으면 무료 모델만 쓴다 */
 const FREE_ONLY_VALUES = new Set(['1', 'true']);
 
 /** 목록을 못 불러왔을 때만 쓰는 모델 id 형식 */
@@ -25,7 +26,7 @@ export interface CommandCodeModels {
 }
 
 export function freeOnlyEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return FREE_ONLY_VALUES.has(env.B_STUDIO_CMD_FREE_ONLY?.trim().toLowerCase() ?? '');
+  return FREE_ONLY_VALUES.has(readEnv(env, 'JANGSEUNG_CMD_FREE_ONLY')?.trim().toLowerCase() ?? '');
 }
 
 /** 무료만 모드로 걸러낸다 */

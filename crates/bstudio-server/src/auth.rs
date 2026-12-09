@@ -11,7 +11,7 @@
 //! - 설정 오류 메시지에 짝 없는 서로게이트가 들어가는 경우(Rust 문자열로 담을 수 없다)
 //! - 프록시 모드의 사용자 헤더 이름이 헤더 이름으로 쓸 수 없는 글자를 가진 경우(Node는 `Headers.get`이 던져 500을 준다)
 //! - 서명이 맞는 쿠키의 내용을 풀지 못하는 경우(서명 키를 아는 쪽만 만들 수 있다)
-//! - 상대 경로인 `B_STUDIO_AUTH_STATE_DIR`(Node는 시작할 때 작업 폴더를 `apps/studio`로 바꾸므로 앞단과 기준이 다르다)
+//! - 상대 경로인 `JANGSEUNG_AUTH_STATE_DIR`(Node는 시작할 때 작업 폴더를 `apps/studio`로 바꾸므로 앞단과 기준이 다르다)
 //!
 //! 글자 규칙은 JS와 같게 한다: `trim`(U+FEFF는 떼고 U+0085는 안 뗀다), 길이는 UTF-16 단위, `Number(문자열)`의 문법, 헤더 값은 Latin-1로 읽는다
 //! (Node가 헤더 바이트를 Latin-1 문자열로 읽는다).
@@ -32,63 +32,63 @@ const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
 const ENV_KEYS: [&str; 47] = [
-    "B_STUDIO_AUTH",
-    "B_STUDIO_AUTH_USER_HEADER",
-    "B_STUDIO_AUTH_ADMINS",
-    "B_STUDIO_AUTH_SESSION_HOURS",
-    "B_STUDIO_AUTH_SECRET",
-    "B_STUDIO_AUTH_TOKENS",
-    "B_STUDIO_AUTH_PROXY_SECRET",
-    "B_STUDIO_ALLOWED_HOSTS",
-    "B_STUDIO_AUTH_STATE_DIR",
-    "B_STUDIO_LOCAL_TOKEN_FILE",
+    "JANGSEUNG_AUTH",
+    "JANGSEUNG_AUTH_USER_HEADER",
+    "JANGSEUNG_AUTH_ADMINS",
+    "JANGSEUNG_AUTH_SESSION_HOURS",
+    "JANGSEUNG_AUTH_SECRET",
+    "JANGSEUNG_AUTH_TOKENS",
+    "JANGSEUNG_AUTH_PROXY_SECRET",
+    "JANGSEUNG_ALLOWED_HOSTS",
+    "JANGSEUNG_AUTH_STATE_DIR",
+    "JANGSEUNG_LOCAL_TOKEN_FILE",
     "HOME",
     // 앞단이 직접 답하는 경로(routes/)가 읽는다: 계정 목록 파일 위치, 서버 모드와 허용 백엔드
     "XDG_CONFIG_HOME",
-    "B_STUDIO_MODE",
-    "B_STUDIO_BACKENDS",
+    "JANGSEUNG_MODE",
+    "JANGSEUNG_BACKENDS",
     // 엔진 모드(--engine rust)가 읽는다: 세션 저장 폴더, /api/health의 terminal·experimental
-    "B_STUDIO_SESSIONS_DIR",
-    "B_STUDIO_EXPERIMENTAL",
-    "B_STUDIO_TERMINAL",
-    "B_STUDIO_SERVER_TERMINAL",
+    "JANGSEUNG_SESSIONS_DIR",
+    "JANGSEUNG_EXPERIMENTAL",
+    "JANGSEUNG_TERMINAL",
+    "JANGSEUNG_SERVER_TERMINAL",
     // 정리 실행(ADR-256)이 읽는다: 지금 설정한 샌드박스 제공자, 관문 설정 폴더, Node의 `os.tmpdir()`
-    "B_STUDIO_SANDBOX_PROVIDER",
-    "B_STUDIO_CONTAINER_RUNTIME",
-    "B_STUDIO_AGENT_GATEWAY_DIR",
+    "JANGSEUNG_SANDBOX_PROVIDER",
+    "JANGSEUNG_CONTAINER_RUNTIME",
+    "JANGSEUNG_AGENT_GATEWAY_DIR",
     "TMPDIR",
     "TMP",
     "TEMP",
     "TEMPDIR",
     // 보관 세션 지우기(ADR-257)가 claude 설정 파일(`.claude.json`)의 위치를 Node와 같게 정하려고 읽는다
-    "B_STUDIO_CLAUDE_CONFIG_DIR",
-    "B_STUDIO_TERMINAL_ENV",
+    "JANGSEUNG_CLAUDE_CONFIG_DIR",
+    "JANGSEUNG_TERMINAL_ENV",
     // 도구 `run_in_service`의 출력 예산(ADR-293): lean(기본)이면 성공한 명령의 출력을 800자로 줄인다
-    "B_STUDIO_SELF_CHECK",
+    "JANGSEUNG_SELF_CHECK",
     "CLAUDE_CONFIG_DIR",
     // 세션 만들기의 거절 갈래(ADR-258)가 읽는다: 프로젝트 폴더와 등록부, 미리보기·토큰 한도 설정(틀리면 Node가 500을 답한다)
-    "B_STUDIO_PROJECTS_DIR",
-    "B_STUDIO_PROJECT_REGISTRY",
-    "B_STUDIO_PREVIEW_DOMAIN",
-    "B_STUDIO_PREVIEW_PORT",
-    "B_STUDIO_SESSION_TOKEN_LIMIT",
+    "JANGSEUNG_PROJECTS_DIR",
+    "JANGSEUNG_PROJECT_REGISTRY",
+    "JANGSEUNG_PREVIEW_DOMAIN",
+    "JANGSEUNG_PREVIEW_PORT",
+    "JANGSEUNG_SESSION_TOKEN_LIMIT",
     // 세션 만들기의 읽기 단계(ADR-261)가 읽는다: 모델·노력 기본값 파일, 서비스 선택을 두는 상태 폴더, 저장소 호스트 토큰과 호스트 종류
-    "B_STUDIO_MODEL_DEFAULTS_FILE",
-    "B_STUDIO_PROJECTS_STATE_DIR",
-    "B_STUDIO_GITHUB_TOKEN",
-    "B_STUDIO_GITEA_TOKEN",
-    "B_STUDIO_GITLAB_TOKEN",
-    "B_STUDIO_GIT_PROVIDER",
+    "JANGSEUNG_MODEL_DEFAULTS_FILE",
+    "JANGSEUNG_PROJECTS_STATE_DIR",
+    "JANGSEUNG_GITHUB_TOKEN",
+    "JANGSEUNG_GITEA_TOKEN",
+    "JANGSEUNG_GITLAB_TOKEN",
+    "JANGSEUNG_GIT_PROVIDER",
     // 터미널 요청 시작(ADR-282)이 읽는다: 사람별 토큰 한도·기간·사용량 파일 폴더. **이 목록에 없으면 값이 늘 없는 것으로 읽혀 한도가 조용히 꺼진다**
-    "B_STUDIO_USER_TOKEN_LIMIT",
-    "B_STUDIO_USER_TOKEN_WINDOW",
-    "B_STUDIO_USAGE_DIR",
+    "JANGSEUNG_USER_TOKEN_LIMIT",
+    "JANGSEUNG_USER_TOKEN_WINDOW",
+    "JANGSEUNG_USAGE_DIR",
     // 터미널 실행 열기(ADR-281)가 읽는다: 정체 감시 시간과 재촉(오타면 열지 않고 던진다)
-    "B_STUDIO_TERMINAL_STALL_SECONDS",
-    "B_STUDIO_TERMINAL_STALL_NUDGE",
-    "B_STUDIO_TERMINAL_STALL_NUDGE_MAX",
+    "JANGSEUNG_TERMINAL_STALL_SECONDS",
+    "JANGSEUNG_TERMINAL_STALL_NUDGE",
+    "JANGSEUNG_TERMINAL_STALL_NUDGE_MAX",
     // 닫힌 터미널 실행의 모델 관측 기록(ADR-300)이 읽는다: 관측 파일 위치. **이 목록에 없으면 늘 기본 위치에 쓴다**
-    "B_STUDIO_MODEL_OBSERVATIONS_FILE",
+    "JANGSEUNG_MODEL_OBSERVATIONS_FILE",
 ];
 
 /// 환경 변수 모음. 시험이 필요한 값만 넣을 수 있다
@@ -111,8 +111,11 @@ impl Env {
     pub fn from_process() -> Self {
         let mut vars = HashMap::new();
         for key in ENV_KEYS {
-            if let Some(value) = std::env::var_os(key) {
-                vars.insert(key.to_string(), value.to_string_lossy().into_owned());
+            // 새 이름과 옛 이름을 모두 담는다(조회는 `get`이 새 이름을 먼저 본다). 이 목록에 없는 이름은 담지 않는다
+            for name in std::iter::once(key.to_string()).chain(bstudio_guard::env_name::legacy_env_name(key)) {
+                if let Some(value) = std::env::var_os(&name) {
+                    vars.insert(name, value.to_string_lossy().into_owned());
+                }
             }
         }
         Env { vars }
@@ -122,8 +125,9 @@ impl Env {
         Env { vars: pairs.into_iter().map(|(k, v)| (k.into(), v.into())).collect() }
     }
 
+    /// 새 이름(`JANGSEUNG_X`)을 먼저 보고, 없으면 옛 이름(`B_STUDIO_X`)을 본다
     pub fn get(&self, key: &str) -> Option<&str> {
-        self.vars.get(key).map(String::as_str)
+        bstudio_guard::env_name::lookup_env(key, |name| self.vars.get(name).map(String::as_str))
     }
 }
 
@@ -338,7 +342,7 @@ struct Config {
     token_users: HashSet<String>,
     user_header: String,
     proxy_secret: String,
-    /// 관리자 이름(`B_STUDIO_AUTH_ADMINS`). 세션을 바꿀 수 있는 사람을 정할 때만 쓴다
+    /// 관리자 이름(`JANGSEUNG_AUTH_ADMINS`). 세션을 바꿀 수 있는 사람을 정할 때만 쓴다
     admins: HashSet<String>,
 }
 
@@ -389,29 +393,35 @@ pub fn can_manage(user: &str, owner: Option<&str>, policy: &ManagePolicy) -> boo
 
 /// `authConfig(env)`. 설정이 틀리면 인증이 조용히 꺼지지 않도록 오류를 돌려준다
 fn auth_config(env: &Env) -> Result<Config, ConfigError> {
-    let mode_text = env.get("B_STUDIO_AUTH").map(js_trim).filter(|m| !m.is_empty()).unwrap_or("none");
+    let mode_text = env.get("JANGSEUNG_AUTH").map(js_trim).filter(|m| !m.is_empty()).unwrap_or("none");
+    // 새 이름이 이기는 규칙에서는 빈 새 값이 옛 B_STUDIO_AUTH=token을 가려 인증이 꺼질 수 있다. 둘이 다르면 하나를 고르지 않는다(Node와 같은 글)
+    if let (Some(_), Some(legacy)) = (env.vars.get("JANGSEUNG_AUTH"), env.vars.get("B_STUDIO_AUTH")) {
+        if Some(js_trim(legacy)).filter(|m| !m.is_empty()).unwrap_or("none") != mode_text {
+            return Err(config_error("JANGSEUNG_AUTH와 옛 이름 B_STUDIO_AUTH가 서로 다른 인증 방식을 가리킵니다. 하나만 두거나 같은 값으로 맞추세요"));
+        }
+    }
     let mode = match mode_text {
         "none" => Mode::None,
         "token" => Mode::Token,
         "proxy" => Mode::Proxy,
-        other => return Err(config_error(format!("B_STUDIO_AUTH는 none, token, proxy 중 하나여야 합니다 (지금 값: {other})"))),
+        other => return Err(config_error(format!("JANGSEUNG_AUTH는 none, token, proxy 중 하나여야 합니다 (지금 값: {other})"))),
     };
-    let user_header = env.get("B_STUDIO_AUTH_USER_HEADER").map(|v| js_trim(v).to_lowercase()).filter(|v| !v.is_empty()).unwrap_or_else(|| "x-forwarded-user".to_string());
+    let user_header = env.get("JANGSEUNG_AUTH_USER_HEADER").map(|v| js_trim(v).to_lowercase()).filter(|v| !v.is_empty()).unwrap_or_else(|| "x-forwarded-user".to_string());
     // sessionHours는 쓰지 않지만 값이 틀리면 Node가 던지므로 같은 자리에서 확인한다
-    check_hours(env.get("B_STUDIO_AUTH_SESSION_HOURS"))?;
+    check_hours(env.get("JANGSEUNG_AUTH_SESSION_HOURS"))?;
 
-    let mut config = Config { mode, secret: String::new(), token_users: HashSet::new(), user_header, proxy_secret: String::new(), admins: split_list(env.get("B_STUDIO_AUTH_ADMINS")).into_iter().map(str::to_string).collect() };
+    let mut config = Config { mode, secret: String::new(), token_users: HashSet::new(), user_header, proxy_secret: String::new(), admins: split_list(env.get("JANGSEUNG_AUTH_ADMINS")).into_iter().map(str::to_string).collect() };
     if mode == Mode::Token {
-        config.secret = env.get("B_STUDIO_AUTH_SECRET").unwrap_or("").to_string();
+        config.secret = env.get("JANGSEUNG_AUTH_SECRET").unwrap_or("").to_string();
         if js_len(&config.secret) < 32 {
-            return Err(config_error("B_STUDIO_AUTH=token이면 B_STUDIO_AUTH_SECRET에 32자 이상의 임의 값을 넣어야 합니다"));
+            return Err(config_error("JANGSEUNG_AUTH=token이면 JANGSEUNG_AUTH_SECRET에 32자 이상의 임의 값을 넣어야 합니다"));
         }
-        config.token_users = parse_tokens(env.get("B_STUDIO_AUTH_TOKENS"))?;
+        config.token_users = parse_tokens(env.get("JANGSEUNG_AUTH_TOKENS"))?;
     }
     if mode == Mode::Proxy {
-        config.proxy_secret = env.get("B_STUDIO_AUTH_PROXY_SECRET").unwrap_or("").to_string();
+        config.proxy_secret = env.get("JANGSEUNG_AUTH_PROXY_SECRET").unwrap_or("").to_string();
         if js_len(&config.proxy_secret) < 32 {
-            return Err(config_error("B_STUDIO_AUTH=proxy면 B_STUDIO_AUTH_PROXY_SECRET에 32자 이상의 임의 값을 넣고, SSO 프록시가 같은 값을 x-b-studio-proxy-secret 헤더로 보내게 해야 합니다"));
+            return Err(config_error("JANGSEUNG_AUTH=proxy면 JANGSEUNG_AUTH_PROXY_SECRET에 32자 이상의 임의 값을 넣고, SSO 프록시가 같은 값을 x-b-studio-proxy-secret 헤더로 보내게 해야 합니다"));
         }
     }
     Ok(config)
@@ -424,7 +434,7 @@ fn check_hours(value: Option<&str>) -> Result<(), ConfigError> {
     }
     match js_number(value) {
         Some(hours) if hours.is_finite() && hours > 0.0 && hours <= 720.0 => Ok(()),
-        _ => Err(config_error(format!("B_STUDIO_AUTH_SESSION_HOURS는 0보다 크고 720 이하인 숫자여야 합니다 (지금 값: {value})"))),
+        _ => Err(config_error(format!("JANGSEUNG_AUTH_SESSION_HOURS는 0보다 크고 720 이하인 숫자여야 합니다 (지금 값: {value})"))),
     }
 }
 
@@ -455,24 +465,24 @@ fn parse_tokens(value: Option<&str>) -> Result<HashSet<String>, ConfigError> {
         };
         if colon.is_none_or(|at| at == 0) || !user_name_ok(&name) {
             let shown = if name.is_empty() { utf16_prefix(entry, 16).ok_or(ConfigError::Unrepresentable)? } else { name };
-            return Err(config_error(format!("B_STUDIO_AUTH_TOKENS의 \"{shown}\"는 \"이름:토큰\" 형식이 아니거나 이름에 쓸 수 없는 글자가 있습니다")));
+            return Err(config_error(format!("JANGSEUNG_AUTH_TOKENS의 \"{shown}\"는 \"이름:토큰\" 형식이 아니거나 이름에 쓸 수 없는 글자가 있습니다")));
         }
         let hashed = token_hash(secret);
         if hashed.is_none() && js_len(secret) < 24 {
-            return Err(config_error(format!("B_STUDIO_AUTH_TOKENS에서 {name}의 토큰은 24자 이상이거나 \"sha256:<64자리 16진수>\" 해시여야 합니다")));
+            return Err(config_error(format!("JANGSEUNG_AUTH_TOKENS에서 {name}의 토큰은 24자 이상이거나 \"sha256:<64자리 16진수>\" 해시여야 합니다")));
         }
         if users.contains(&name) {
-            return Err(config_error(format!("B_STUDIO_AUTH_TOKENS에 {name}이 두 번 있습니다")));
+            return Err(config_error(format!("JANGSEUNG_AUTH_TOKENS에 {name}이 두 번 있습니다")));
         }
         // 평문과 해시가 섞여 있어도 같은 토큰을 두 사람이 쓰는지 해시로 비교한다
         let digest = hashed.map(str::to_string).unwrap_or_else(|| hash_token(secret));
         if !digests.insert(digest) {
-            return Err(config_error("B_STUDIO_AUTH_TOKENS에 같은 토큰을 쓰는 사용자가 있습니다"));
+            return Err(config_error("JANGSEUNG_AUTH_TOKENS에 같은 토큰을 쓰는 사용자가 있습니다"));
         }
         users.insert(name);
     }
     if users.is_empty() {
-        return Err(config_error("B_STUDIO_AUTH=token이면 B_STUDIO_AUTH_TOKENS에 \"이름:토큰\"을 하나 이상 넣어야 합니다"));
+        return Err(config_error("JANGSEUNG_AUTH=token이면 JANGSEUNG_AUTH_TOKENS에 \"이름:토큰\"을 하나 이상 넣어야 합니다"));
     }
     Ok(users)
 }
@@ -592,18 +602,18 @@ fn request_host_name(headers: &[(String, String)]) -> String {
     }
 }
 
-/// `isLoopbackHost(headers)`(`lib/server/auth.ts`): Host의 이름이 이 컴퓨터의 주소(127.0.0.1·localhost·[::1])인가. `B_STUDIO_ALLOWED_HOSTS`는 보지 않는다(세션 터미널 통로가 쓴다)
+/// `isLoopbackHost(headers)`(`lib/server/auth.ts`): Host의 이름이 이 컴퓨터의 주소(127.0.0.1·localhost·[::1])인가. `JANGSEUNG_ALLOWED_HOSTS`는 보지 않는다(세션 터미널 통로가 쓴다)
 pub fn is_loopback_host(headers: &[(String, String)]) -> bool {
     matches!(request_host_name(headers).as_str(), "127.0.0.1" | "localhost" | "[::1]")
 }
 
-/// 인증이 없는 모드에서 받을 요청인가: 이 컴퓨터의 주소로 왔거나, `B_STUDIO_ALLOWED_HOSTS`에 적은 이름으로 왔다
+/// 인증이 없는 모드에서 받을 요청인가: 이 컴퓨터의 주소로 왔거나, `JANGSEUNG_ALLOWED_HOSTS`에 적은 이름으로 왔다
 fn is_trusted_host(headers: &[(String, String)], env: &Env) -> bool {
     let name = request_host_name(headers);
     if name == "127.0.0.1" || name == "localhost" || name == "[::1]" {
         return true;
     }
-    split_list(env.get("B_STUDIO_ALLOWED_HOSTS")).into_iter().any(|allowed| allowed.to_lowercase() == name)
+    split_list(env.get("JANGSEUNG_ALLOWED_HOSTS")).into_iter().any(|allowed| allowed.to_lowercase() == name)
 }
 
 /// 로그인 없이 여는 경로. 인증이 없는 모드(`none`)는 로컬 토큰 없이 여는 경로이기도 하다: 정확히 일치하는 상태 확인 둘뿐이다
@@ -703,7 +713,7 @@ pub fn decide(
     if config.mode == Mode::None && !is_trusted_host(&request.headers, env) {
         return reject(
             403,
-            "인증 없이 띄운 스튜디오는 이 컴퓨터의 주소(127.0.0.1 · localhost)로 온 요청만 받습니다. 다른 이름으로 쓰려면 B_STUDIO_ALLOWED_HOSTS에 그 이름을 적거나 인증을 켜세요",
+            "인증 없이 띄운 스튜디오는 이 컴퓨터의 주소(127.0.0.1 · localhost)로 온 요청만 받습니다. 다른 이름으로 쓰려면 JANGSEUNG_ALLOWED_HOSTS에 그 이름을 적거나 인증을 켜세요",
             api,
         );
     }
@@ -802,10 +812,10 @@ pub(crate) fn home_dir(env: &Env) -> Option<String> {
     }
 }
 
-/// `authStateDir()`: `B_STUDIO_AUTH_STATE_DIR` 또는 `$HOME/.cache/b-studio/auth`. 상대 경로면 Node와 기준이 달라 넘긴다
+/// `authStateDir()`: `JANGSEUNG_AUTH_STATE_DIR` 또는 `$HOME/.cache/b-studio/auth`. 상대 경로면 Node와 기준이 달라 넘긴다
 /// (Node는 시작할 때 작업 폴더를 `apps/studio`로 바꾼다)
 pub fn state_dir(env: &Env) -> Result<PathBuf, LoadError> {
-    let raw = match env.get("B_STUDIO_AUTH_STATE_DIR") {
+    let raw = match env.get("JANGSEUNG_AUTH_STATE_DIR") {
         Some(dir) => dir.to_string(),
         None => {
             let home = home_dir(env).ok_or_else(|| LoadError::Failed("무효화 기록 폴더를 정할 수 없습니다: 홈 폴더를 알 수 없습니다".to_string()))?;
@@ -823,9 +833,9 @@ pub fn file_loader(env: &Env) -> impl FnMut() -> Result<Revocations, LoadError> 
     move || read_revocations(&state_dir(env)?)
 }
 
-/// `localTokenPath()`: `B_STUDIO_LOCAL_TOKEN_FILE` 또는 `$HOME/.cache/b-studio/launch/local-token`. 상대 경로면 Node와 기준이 달라 넘긴다
+/// `localTokenPath()`: `JANGSEUNG_LOCAL_TOKEN_FILE` 또는 `$HOME/.cache/b-studio/launch/local-token`. 상대 경로면 Node와 기준이 달라 넘긴다
 pub fn local_token_path(env: &Env) -> Result<PathBuf, LoadError> {
-    let configured = env.get("B_STUDIO_LOCAL_TOKEN_FILE").map(js_trim).filter(|value| !value.is_empty());
+    let configured = env.get("JANGSEUNG_LOCAL_TOKEN_FILE").map(js_trim).filter(|value| !value.is_empty());
     let raw = match configured {
         Some(file) => file.to_string(),
         None => {
@@ -896,26 +906,72 @@ pub fn parse_revocations(text: &str, file: &str) -> Result<Revocations, LoadErro
 mod tests {
     #[test]
     fn 환경의_값은_디버그_출력에_나오지_않는다() {
-        let env = super::Env::from_pairs([("B_STUDIO_GITHUB_TOKEN", "ghp_secret_value")]);
+        let env = super::Env::from_pairs([("JANGSEUNG_GITHUB_TOKEN", "ghp_secret_value")]);
         let shown = format!("{env:?}");
-        assert!(shown.contains("B_STUDIO_GITHUB_TOKEN"), "{shown}");
+        assert!(shown.contains("JANGSEUNG_GITHUB_TOKEN"), "{shown}");
         assert!(!shown.contains("ghp_secret_value"), "{shown}");
     }
 
     use super::*;
 
+    /// 이름 바꾸기 6단계: 새 이름만 있으면 새 이름, 옛 이름만 있으면 옛 이름, 둘 다 있으면 새 이름이 이긴다
+    #[test]
+    fn 환경은_새_이름을_먼저_읽고_없으면_옛_이름을_읽는다() {
+        assert_eq!(Env::from_pairs([("JANGSEUNG_AUTH", "token")]).get("JANGSEUNG_AUTH"), Some("token"));
+        assert_eq!(Env::from_pairs([("B_STUDIO_AUTH", "proxy")]).get("JANGSEUNG_AUTH"), Some("proxy"));
+        assert_eq!(Env::from_pairs([("B_STUDIO_AUTH", "proxy"), ("JANGSEUNG_AUTH", "token")]).get("JANGSEUNG_AUTH"), Some("token"));
+        assert_eq!(Env::from_pairs([("B_STUDIO_AUTH", "proxy"), ("JANGSEUNG_AUTH", "")]).get("JANGSEUNG_AUTH"), Some(""));
+        assert_eq!(Env::from_pairs([("HOME", "/h")]).get("JANGSEUNG_AUTH"), None);
+    }
+
+    /// 새 이름과 옛 이름이 서로 다른 인증 방식을 가리키면 Node처럼 시작을 거절한다(빈 새 값이 옛 token을 가려 인증이 꺼지지 않게)
+    #[test]
+    fn 새_이름과_옛_이름의_인증_방식이_다르면_거절한다() {
+        let token = [("JANGSEUNG_AUTH_SECRET", "s".repeat(32).leak() as &str), ("JANGSEUNG_AUTH_TOKENS", "alice:abcdefghijklmnopqrstuvwxyz")];
+        let with = |extra: &[(&'static str, &'static str)]| {
+            let mut pairs: Vec<(&str, &str)> = token.to_vec();
+            pairs.extend_from_slice(extra);
+            auth_config(&Env::from_pairs(pairs))
+        };
+        for bad in [&[("JANGSEUNG_AUTH", ""), ("B_STUDIO_AUTH", "token")][..], &[("JANGSEUNG_AUTH", "none"), ("B_STUDIO_AUTH", "proxy")], &[("JANGSEUNG_AUTH", "token"), ("B_STUDIO_AUTH", "proxy")]] {
+            match with(bad) {
+                Err(ConfigError::Message(message)) => assert!(message.contains("B_STUDIO_AUTH"), "{message}"),
+                _ => panic!("거절해야 한다: {bad:?}"),
+            }
+        }
+        assert!(matches!(with(&[("JANGSEUNG_AUTH", "token"), ("B_STUDIO_AUTH", " token ")]).map(|c| c.mode), Ok(Mode::Token)));
+        assert!(matches!(with(&[("JANGSEUNG_AUTH", ""), ("B_STUDIO_AUTH", "none")]).map(|c| c.mode), Ok(Mode::None)));
+        assert!(matches!(with(&[("B_STUDIO_AUTH", "")]).map(|c| c.mode), Ok(Mode::None)));
+        assert!(matches!(with(&[("B_STUDIO_AUTH", "token")]).map(|c| c.mode), Ok(Mode::Token)));
+    }
+
+    /// 프로세스 환경에서 모을 때도 두 이름을 모두 담고, 목록에 없는 이름은 담지 않는다
+    #[test]
+    fn 프로세스_환경에서_옛_이름도_모은다() {
+        std::env::set_var("B_STUDIO_PREVIEW_DOMAIN", "old.example.com");
+        std::env::set_var("B_STUDIO_NOT_IN_THE_LIST", "x");
+        std::env::set_var("JANGSEUNG_NOT_IN_THE_LIST", "y");
+        let env = Env::from_process();
+        std::env::remove_var("B_STUDIO_PREVIEW_DOMAIN");
+        std::env::remove_var("B_STUDIO_NOT_IN_THE_LIST");
+        std::env::remove_var("JANGSEUNG_NOT_IN_THE_LIST");
+        assert_eq!(env.get("JANGSEUNG_PREVIEW_DOMAIN"), Some("old.example.com"));
+        assert_eq!(env.get("JANGSEUNG_NOT_IN_THE_LIST"), None);
+        assert_eq!(env.get("B_STUDIO_NOT_IN_THE_LIST"), None);
+    }
+
     /// 엔진 처리기가 환경에서 읽는 이름은 이 목록에 있어야 한다. 없으면 값이 늘 "없음"으로 읽혀 한도·오타 검사가 조용히 꺼진다(ADR-282)
     #[test]
     fn 한도와_정체_감시_설정은_환경_목록에_있다() {
         for name in [
-            "B_STUDIO_USER_TOKEN_LIMIT",
-            "B_STUDIO_USER_TOKEN_WINDOW",
-            "B_STUDIO_USAGE_DIR",
-            "B_STUDIO_SESSION_TOKEN_LIMIT",
-            "B_STUDIO_TERMINAL_STALL_SECONDS",
-            "B_STUDIO_TERMINAL_STALL_NUDGE",
-            "B_STUDIO_TERMINAL_STALL_NUDGE_MAX",
-            "B_STUDIO_MODEL_OBSERVATIONS_FILE",
+            "JANGSEUNG_USER_TOKEN_LIMIT",
+            "JANGSEUNG_USER_TOKEN_WINDOW",
+            "JANGSEUNG_USAGE_DIR",
+            "JANGSEUNG_SESSION_TOKEN_LIMIT",
+            "JANGSEUNG_TERMINAL_STALL_SECONDS",
+            "JANGSEUNG_TERMINAL_STALL_NUDGE",
+            "JANGSEUNG_TERMINAL_STALL_NUDGE_MAX",
+            "JANGSEUNG_MODEL_OBSERVATIONS_FILE",
             "HOME",
         ] {
             assert!(ENV_KEYS.contains(&name), "{name}이(가) 환경 목록에 없다");
@@ -1110,7 +1166,7 @@ mod tests {
         let env = |file: Option<&str>, home: &str| {
             let mut pairs = vec![("HOME", home)];
             if let Some(file) = file {
-                pairs.push(("B_STUDIO_LOCAL_TOKEN_FILE", file));
+                pairs.push(("JANGSEUNG_LOCAL_TOKEN_FILE", file));
             }
             Env::from_pairs(pairs)
         };
@@ -1122,7 +1178,7 @@ mod tests {
 
     #[test]
     fn 상대_경로_상태_폴더는_넘기고_절대_경로는_정리한다() {
-        let env = |dir: &str| Env::from_pairs([("B_STUDIO_AUTH_STATE_DIR", dir)]);
+        let env = |dir: &str| Env::from_pairs([("JANGSEUNG_AUTH_STATE_DIR", dir)]);
         assert!(matches!(state_dir(&env("rel/dir")), Err(LoadError::Defer(_))));
         assert!(matches!(state_dir(&env("")), Err(LoadError::Defer(_))));
         assert_eq!(state_dir(&env("/a//b/../c")).unwrap(), PathBuf::from("/a/c"));

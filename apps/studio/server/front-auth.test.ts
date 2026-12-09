@@ -46,15 +46,15 @@ async function startPair(extraEnv: Record<string, string>): Promise<Pair> {
     NODE_ENV: 'test',
     PATH: process.env.PATH,
     HOME: dir,
-    B_STUDIO_MODE: 'demo',
-    B_STUDIO_SESSIONS_DIR: path.join(dir, 'sessions'),
-    B_STUDIO_AUTH_STATE_DIR: path.join(dir, 'auth'),
+    JANGSEUNG_MODE: 'demo',
+    JANGSEUNG_SESSIONS_DIR: path.join(dir, 'sessions'),
+    JANGSEUNG_AUTH_STATE_DIR: path.join(dir, 'auth'),
     ...extraEnv,
   };
   // 서버마다 토큰 파일을 따로 둔다(같은 파일이면 나중에 뜬 서버가 덮어써 앞 서버의 토큰이 틀려진다)
   const tokenFiles = { direct: path.join(dir, 'local-token-direct'), front: path.join(dir, 'local-token-front') };
-  const direct = await startNodeDirect({ ...env, B_STUDIO_LOCAL_TOKEN_FILE: tokenFiles.direct });
-  const front = await startFront(binary, ['--port', '0', '--hostname', '127.0.0.1', '--run-dir', path.join(dir, 'run'), '--', path.join(repoRoot, 'node_modules/.bin/tsx'), '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'], { ...env, B_STUDIO_LOCAL_TOKEN_FILE: tokenFiles.front }, 120_000);
+  const direct = await startNodeDirect({ ...env, JANGSEUNG_LOCAL_TOKEN_FILE: tokenFiles.direct });
+  const front = await startFront(binary, ['--port', '0', '--hostname', '127.0.0.1', '--run-dir', path.join(dir, 'run'), '--', path.join(repoRoot, 'node_modules/.bin/tsx'), '--tsconfig', 'apps/studio/tsconfig.json', 'apps/studio/server/main.ts'], { ...env, JANGSEUNG_LOCAL_TOKEN_FILE: tokenFiles.front }, 120_000);
   const read = async (file: string) => (await readFile(file, 'utf8')).trim();
   return { direct, front, dir, tokens: { direct: await read(tokenFiles.direct), front: await read(tokenFiles.front) } };
 }
@@ -71,7 +71,7 @@ const withMethod = (method: string, target: string, headers: [string, string][],
 describe('인증 없음(기본) 설정', () => {
   let pair: Pair | undefined;
   beforeAll(async () => {
-    pair = await startPair({ B_STUDIO_ALLOWED_HOSTS: 'studio.example' });
+    pair = await startPair({ JANGSEUNG_ALLOWED_HOSTS: 'studio.example' });
   }, 400_000);
   afterAll(() => stopPair(pair));
 
@@ -154,7 +154,7 @@ describe('token 설정(세션 쿠키와 무효화 기록)', () => {
   const aliceToken = 'a'.repeat(24);
   let pair: Pair | undefined;
   beforeAll(async () => {
-    pair = await startPair({ B_STUDIO_AUTH: 'token', B_STUDIO_AUTH_SECRET: secret, B_STUDIO_AUTH_TOKENS: `alice:${aliceToken}`, B_STUDIO_ALLOWED_HOSTS: 'studio.example' });
+    pair = await startPair({ JANGSEUNG_AUTH: 'token', JANGSEUNG_AUTH_SECRET: secret, JANGSEUNG_AUTH_TOKENS: `alice:${aliceToken}`, JANGSEUNG_ALLOWED_HOSTS: 'studio.example' });
   }, 400_000);
   afterAll(() => stopPair(pair));
 
@@ -227,7 +227,7 @@ describe('proxy 설정(사내 프록시 헤더)', () => {
   const secret = 'P'.repeat(32);
   let pair: Pair | undefined;
   beforeAll(async () => {
-    pair = await startPair({ B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: secret });
+    pair = await startPair({ JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: secret });
   }, 400_000);
   afterAll(() => stopPair(pair));
 

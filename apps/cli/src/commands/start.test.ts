@@ -55,7 +55,7 @@ describe('pnpm studio(인자 없이): 서버는 화면 없이 뒤에서, 바로 
 
     await runStudio({ mode: 'local', port: 3000 }, h.deps);
     expect(h.launches[0]!.serverEnv).toEqual(STUDIO_SERVER_ENV);
-    expect(STUDIO_SERVER_ENV).toEqual({ B_STUDIO_EXPERIMENTAL: '1', B_STUDIO_BACKENDS: 'codex' });
+    expect(STUDIO_SERVER_ENV).toEqual({ JANGSEUNG_EXPERIMENTAL: '1', JANGSEUNG_BACKENDS: 'codex' });
   });
 
   it('띄우기에 실패하면 desk를 열지 않고 그 종료 코드를 돌려준다', async () => {

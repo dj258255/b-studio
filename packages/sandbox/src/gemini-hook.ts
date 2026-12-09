@@ -46,13 +46,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// 새 이름(JANGSEUNG_*)을 먼저 보고, 없으면 옛 이름(B_STUDIO_*)을 읽는다(이름 바꾸기 6단계)
+const envOf = (name) => process.env[name] ?? (name.startsWith('JANGSEUNG_') ? process.env['B_STUDIO_' + name.slice('JANGSEUNG_'.length)] : undefined);
 const TIMEOUT_SECONDS = __B_STUDIO_TIMEOUTS__;
 const ADDRESS_FILE = __B_STUDIO_ADDRESS_FILE__;
 const ENV_RISKY = __B_STUDIO_ENV_RISKY__;
 const ENV_BASELINE_ENV = __B_STUDIO_ENV_BASELINE_ENV__;
 const ENV_NAMES_ENV = __B_STUDIO_ENV_NAMES_ENV__;
 // 시간 상한은 낮추기만 할 수 있다(시험이 쓴다). 낮추면 더 막을 뿐이다
-const TIMEOUT_CAP_MS = Number(process.env.B_STUDIO_HOOK_TIMEOUT_MS);
+const TIMEOUT_CAP_MS = Number(envOf('JANGSEUNG_HOOK_TIMEOUT_MS'));
 const event = process.argv[2] ?? '';
 const REASON_HEAD = '[jangseung] 관문에 닿지 못해(';
 
@@ -196,8 +198,8 @@ function riskyEnvName(name) {
 // CLI 프로세스 안의 환경 다시 확인(#1475). 설정의 훅 명령이 bash로 Gemini의 환경 **이름만**(값이 아니다)을 넘기고(ENV_NAMES_ENV), 감싸개가 띄우기 직전에 남긴 이름 목록(ENV_BASELINE_ENV)과 견준다.
 // 기준에 없는 설정·믿음·샌드박스 변수(Gemini가 시작할 때 작업 폴더의 .env에서 넣은 것)가 있으면 그 이름을 돌려준다. 어느 쪽 목록이든 없으면 모르는 것이라 그 변수의 이름을 돌려준다(막는다)
 function introducedRiskyEnv() {
-  const baseline = process.env[ENV_BASELINE_ENV];
-  const names = process.env[ENV_NAMES_ENV];
+  const baseline = envOf(ENV_BASELINE_ENV);
+  const names = envOf(ENV_NAMES_ENV);
   if (typeof baseline !== 'string' || baseline.trim() === '') return ENV_BASELINE_ENV;
   if (typeof names !== 'string' || names.trim() === '') return ENV_NAMES_ENV;
   const known = new Set(baseline.split(/\s+/).filter((name) => name !== ''));

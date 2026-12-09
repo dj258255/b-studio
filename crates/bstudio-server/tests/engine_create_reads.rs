@@ -110,7 +110,7 @@ async fn 모델_기본값이_진짜_ts와_같다() {
         }
         let mut extra = vec![("HOME", home.to_str().unwrap().to_owned())];
         if text(case, "place") == "env" {
-            extra.push(("B_STUDIO_MODEL_DEFAULTS_FILE", file.to_str().unwrap().to_owned()));
+            extra.push(("JANGSEUNG_MODEL_DEFAULTS_FILE", file.to_str().unwrap().to_owned()));
         }
         let before = walk(&root, &[]);
         let result = new_session_model(&env_of(None, &extra), text(case, "projectId"), text(case, "backend"), case["request"].as_str()).await;
@@ -133,7 +133,7 @@ async fn 모델_기본값이_진짜_ts와_같다() {
 async fn 모델_기본값_파일의_자리를_모르면_모른다() {
     // 상대 경로(빈 글자 포함)는 Node의 작업 폴더에 달려 있다
     for value in ["", "rel.json", "./x.json"] {
-        let env = Env::from_pairs([("B_STUDIO_MODEL_DEFAULTS_FILE", value), ("HOME", "/tmp/x")]);
+        let env = Env::from_pairs([("JANGSEUNG_MODEL_DEFAULTS_FILE", value), ("HOME", "/tmp/x")]);
         assert!(is_unknown(&new_session_model(&env, "demo", "claude-code", None).await), "{value:?}");
     }
     // HOME도 환경 변수도 상대 경로: 모른다
@@ -143,7 +143,7 @@ async fn 모델_기본값_파일의_자리를_모르면_모른다() {
     let temp = tempfile::tempdir().unwrap();
     let file = real(temp.path()).join("big.json");
     std::fs::write(&file, vec![b' '; 4 * 1024 * 1024 + 2]).unwrap();
-    let env = Env::from_pairs([("B_STUDIO_MODEL_DEFAULTS_FILE", file.to_str().unwrap())]);
+    let env = Env::from_pairs([("JANGSEUNG_MODEL_DEFAULTS_FILE", file.to_str().unwrap())]);
     assert!(is_unknown(&new_session_model(&env, "demo", "claude-code", None).await));
     // 너무 깊은 JSON은 JS와 같게 읽는다고 확신할 수 없다
     let deep = format!("{}{}", "[".repeat(3000), "]".repeat(3000));
@@ -176,7 +176,7 @@ async fn 서비스_선택의_읽기_갈래가_진짜_ts와_같다() {
             _ => {}
         }
         let project = load(&project_dir).await;
-        let env = Env::from_pairs([("B_STUDIO_PROJECTS_STATE_DIR", state.to_str().unwrap()), ("HOME", root.to_str().unwrap())]);
+        let env = Env::from_pairs([("JANGSEUNG_PROJECTS_STATE_DIR", state.to_str().unwrap()), ("HOME", root.to_str().unwrap())]);
         let before = walk(&root, &[]);
         let result = resolve_service_selection(&env, &project, "demo").await;
         assert_eq!(walk(&root, &[]), before, "{index} {name}: 파일을 쓰지 않는다");
@@ -198,10 +198,10 @@ async fn 서비스_선택의_자리를_모르거나_프로젝트_값이_이상�
     write_files(&root.join("project"), &vectors()["projectFiles"]);
     let project = load(&root.join("project")).await;
     // 상태 폴더가 상대 경로
-    let env = Env::from_pairs([("B_STUDIO_PROJECTS_STATE_DIR", "rel"), ("HOME", "/tmp/x")]);
+    let env = Env::from_pairs([("JANGSEUNG_PROJECTS_STATE_DIR", "rel"), ("HOME", "/tmp/x")]);
     assert!(is_unknown(&resolve_service_selection(&env, &project, "demo").await));
     // 프로젝트 id가 폴더 이름으로 쓸 수 있는 꼴이 아니다(`..`로 상태 폴더 밖을 읽지 못한다)
-    let env = Env::from_pairs([("B_STUDIO_PROJECTS_STATE_DIR", root.to_str().unwrap())]);
+    let env = Env::from_pairs([("JANGSEUNG_PROJECTS_STATE_DIR", root.to_str().unwrap())]);
     for id in ["..", "a/b", "A", ""] {
         assert!(is_unknown(&resolve_service_selection(&env, &project, id).await), "{id:?}");
     }
@@ -236,11 +236,11 @@ fn 저장소_설명이_진짜_ts와_같다() {
 #[test]
 fn 퍼센트_오류가_있는_원격은_모르고_gh는_부르지_않는다() {
     // 개인 PC에서 github 토큰이 환경 변수에 없으면 Node는 `gh auth token`을 실행한다. 이 모듈은 실행하지 않고 모른다
-    let env = Env::from_pairs([("B_STUDIO_AUTH", "none")]);
+    let env = Env::from_pairs([("JANGSEUNG_AUTH", "none")]);
     let info = json!({ "remoteUrl": "https://github.com/a/b.git", "base": "main", "branch": "b" });
     assert!(is_unknown(&repository_view(&env, &info, 0)));
     // 환경 변수 토큰이 있으면 gh 없이 정해진다
-    let env = Env::from_pairs([("B_STUDIO_AUTH", "none"), ("B_STUDIO_GITHUB_TOKEN", "t")]);
+    let env = Env::from_pairs([("JANGSEUNG_AUTH", "none"), ("JANGSEUNG_GITHUB_TOKEN", "t")]);
     assert_eq!(to_serde(&repository_view(&env, &info, 0).unwrap())["canCreatePullRequest"], json!(true));
     // 정보가 모자라면 모른다
     for bad in [json!({}), json!({ "remoteUrl": "x", "base": "m" }), json!({ "remoteUrl": 5, "base": "m", "branch": "b" })] {
@@ -309,7 +309,7 @@ async fn 작업_복사본의_저장소_설명과_git_기억이_진짜_ts와_같�
 async fn git이_없거나_저장소가_아니면_git_기억과_저장소_설명은_없다() {
     let temp = tempfile::tempdir().unwrap();
     let root = real(temp.path());
-    let env = Env::from_pairs([("B_STUDIO_AUTH", "none")]);
+    let env = Env::from_pairs([("JANGSEUNG_AUTH", "none")]);
     // 실행 파일이 없다: HEAD를 읽지 못해 기억이 없다(Node의 `headState` 실패와 같다). 저장소 정보도 코어(Node가 부르는 같은 함수)가 읽기 실패를 "없음"으로 본다
     let place = RepoPlace { root: root.to_str().unwrap().to_owned(), git_bin: root.join("no-such-git").to_str().unwrap().to_owned() };
     assert_eq!(initial_git_memory(&place).await, Ok(None));
@@ -344,7 +344,7 @@ async fn git은_읽는_명령만_부른다() {
     let log = root.join("git-calls.log");
     let wrapper = root.join("git-wrapper");
     common::write_executable(&wrapper, &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexec git \"$@\"\n", log.display()));
-    let env = Env::from_pairs([("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", "P".repeat(32).as_str()), ("HOME", home.to_str().unwrap())]);
+    let env = Env::from_pairs([("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", "P".repeat(32).as_str()), ("HOME", home.to_str().unwrap())]);
     let place = RepoPlace { root: prepared.work_dir.clone(), git_bin: wrapper.to_str().unwrap().to_owned() };
     describe_repository(&env, &place, 0).await.unwrap();
     initial_git_memory(&place).await.unwrap();
@@ -462,7 +462,7 @@ async fn 스냅샷_조립은_좁은_대상만_받고_모르면_모른다() {
     let root = real(temp.path());
     write_files(&root, &vectors["projectFiles"]);
     let project = load(&root).await;
-    let env = Env::from_pairs([("B_STUDIO_AUTH", "none")]);
+    let env = Env::from_pairs([("JANGSEUNG_AUTH", "none")]);
     let model = ModelDefaults::default();
     let first = &vectors["checkpoint"];
     let make = |mode: &'static str, backend: &'static str, project: &JsValue| {
@@ -483,7 +483,7 @@ async fn 스냅샷_조립은_좁은_대상만_받고_모르면_모른다() {
     tainted["spec"]["name"] = json!("a\u{FFFD}b");
     assert!(is_unknown(&make("claude-code", "claude-code", &from_serde(&tainted))));
     // 토큰 한도
-    let limit = |value: &str| token_limit(&Env::from_pairs([("B_STUDIO_SESSION_TOKEN_LIMIT", value)]));
+    let limit = |value: &str| token_limit(&Env::from_pairs([("JANGSEUNG_SESSION_TOKEN_LIMIT", value)]));
     assert_eq!(limit("1_000").unwrap(), Some(1000.0));
     assert!(is_unknown(&limit("0")));
 }
@@ -508,7 +508,7 @@ async fn 프로젝트를_찾으면_읽은_폴더와_값을_돌려준다() {
     let root = real(temp.path());
     let projects = root.join("projects");
     write_files(&projects.join("demo"), &vectors["projectFiles"]);
-    let env = Env::from_pairs([("B_STUDIO_PROJECTS_DIR", projects.to_str().unwrap()), ("B_STUDIO_PROJECT_REGISTRY", root.join("none.json").to_str().unwrap()), ("HOME", root.to_str().unwrap())]);
+    let env = Env::from_pairs([("JANGSEUNG_PROJECTS_DIR", projects.to_str().unwrap()), ("JANGSEUNG_PROJECT_REGISTRY", root.join("none.json").to_str().unwrap()), ("HOME", root.to_str().unwrap())]);
     let Find::Found(found) = find(&env, "demo").await else { panic!("찾아야 합니다") };
     assert_eq!(found.dir, projects.join("demo").to_str().unwrap());
     assert_eq!(found.project.prop("root").and_then(JsValue::as_str), Some(found.dir.as_str()));
@@ -763,8 +763,8 @@ async fn 확인을_기다리던_쪽이_그만두면_자식도_끝난다() {
 fn 요청의_디버그_출력은_환경_값을_찍지_않는다() {
     let temp = tempfile::tempdir().unwrap();
     let mut request = signal_request(&real(temp.path()), "#!/bin/sh\n", 1_000);
-    request.env.push(("B_STUDIO_GITHUB_TOKEN".to_owned(), "ghp_secret_value".to_owned()));
+    request.env.push(("JANGSEUNG_GITHUB_TOKEN".to_owned(), "ghp_secret_value".to_owned()));
     let shown = format!("{request:?}");
-    assert!(shown.contains("B_STUDIO_GITHUB_TOKEN"), "{shown}");
+    assert!(shown.contains("JANGSEUNG_GITHUB_TOKEN"), "{shown}");
     assert!(!shown.contains("ghp_secret_value"), "{shown}");
 }

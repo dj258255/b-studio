@@ -89,11 +89,11 @@ const fast = { enterGapMs: 1, confirmMs: 300, confirmPollMs: 20, keyGapMs: 1, re
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'b-studio-phone-client-test-'));
-  vi.stubEnv('B_STUDIO_PHONE_DIR', path.join(dir, 'phone'));
-  vi.stubEnv('B_STUDIO_LOCAL_TOKEN_FILE', path.join(dir, 'local-token'));
-  vi.stubEnv('B_STUDIO_AUTH_STATE_DIR', path.join(dir, 'auth'));
-  vi.stubEnv('B_STUDIO_PHONE_HOSTS', '127.0.0.1');
-  vi.stubEnv('B_STUDIO_AUTH', 'none');
+  vi.stubEnv('JANGSEUNG_PHONE_DIR', path.join(dir, 'phone'));
+  vi.stubEnv('JANGSEUNG_LOCAL_TOKEN_FILE', path.join(dir, 'local-token'));
+  vi.stubEnv('JANGSEUNG_AUTH_STATE_DIR', path.join(dir, 'auth'));
+  vi.stubEnv('JANGSEUNG_PHONE_HOSTS', '127.0.0.1');
+  vi.stubEnv('JANGSEUNG_AUTH', 'none');
   resetPhoneState();
   mocks.sessions.clear();
   mocks.sessions.set('kimses01', { projectId: 'orders' });

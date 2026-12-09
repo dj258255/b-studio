@@ -40,7 +40,7 @@ const NOTE_VECTORS: &str = include_str!("vectors/terminal-hooks-vectors.json");
 
 const NOT_FOUND: &str = "세션을 찾을 수 없습니다";
 const STOPPED_SESSION: &str = "멈춘 세션입니다";
-const CLOSED_PERSONAL: &str = "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)";
+const CLOSED_PERSONAL: &str = "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)";
 
 struct World {
     _temp: tempfile::TempDir,
@@ -74,13 +74,13 @@ impl World {
     fn env(&self, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut pairs = vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
         ];
         for (key, value) in extra {
             pairs.retain(|(existing, _)| existing != key);
@@ -99,8 +99,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 
@@ -377,7 +377,7 @@ async fn 세션이_없거나_멈췄거나_터미널을_쓸_수_없으면_안내�
     assert!(!cli_alive(&engine, &id));
     // 터미널을 쓸 수 없는 서버
     let world = World::new();
-    let engine = start(&world, &[("B_STUDIO_TERMINAL", "container")]).await;
+    let engine = start(&world, &[("JANGSEUNG_TERMINAL", "container")]).await;
     let id = make_session(&world, &engine).await;
     let closed = hooks(&engine, &id).await;
     let _log = open_fake(&engine, &id).await;

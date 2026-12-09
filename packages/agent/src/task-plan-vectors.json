@@ -117,29 +117,29 @@
   {"lanes":" ","tasks":"\t","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[]}"},
   {"lanes":"1","tasks":"1","expected":"{\"limits\":{\"maxLanes\":1,\"maxTasks\":1},\"warnings\":[]}"},
   {"lanes":"8","tasks":"16","expected":"{\"limits\":{\"maxLanes\":8,\"maxTasks\":16},\"warnings\":[]}"},
-  {"lanes":"9","tasks":"17","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=9을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=17을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
-  {"lanes":"0","tasks":"0","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=0을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=0을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
-  {"lanes":"-1","tasks":"-1","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=-1을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=-1을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
-  {"lanes":"3.5","tasks":"5.5","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=3.5을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=5.5을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"9","tasks":"17","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=9을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=17을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"0","tasks":"0","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=0을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=0을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"-1","tasks":"-1","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=-1을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=-1을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"3.5","tasks":"5.5","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=3.5을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=5.5을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
   {"lanes":"3.0","tasks":"6.0","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[]}"},
   {"lanes":"1e0","tasks":"1e1","expected":"{\"limits\":{\"maxLanes\":1,\"maxTasks\":10},\"warnings\":[]}"},
   {"lanes":"0x3","tasks":"0x10","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":16},\"warnings\":[]}"},
-  {"lanes":"0x11","tasks":"0b11","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":3},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=0x11을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\"]}"},
+  {"lanes":"0x11","tasks":"0b11","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":3},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=0x11을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\"]}"},
   {"lanes":"0o7","tasks":"0o20","expected":"{\"limits\":{\"maxLanes\":7,\"maxTasks\":16},\"warnings\":[]}"},
-  {"lanes":"abc","tasks":"NaN","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=abc을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=NaN을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
-  {"lanes":"Infinity","tasks":"-Infinity","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=Infinity을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=-Infinity을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
-  {"lanes":"1_0","tasks":"1,0","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=1_0을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=1,0을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"abc","tasks":"NaN","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=abc을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=NaN을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"Infinity","tasks":"-Infinity","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=Infinity을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=-Infinity을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"1_0","tasks":"1,0","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=1_0을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=1,0을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
   {"lanes":" 5 ","tasks":"\t7\n","expected":"{\"limits\":{\"maxLanes\":5,\"maxTasks\":7},\"warnings\":[]}"},
   {"lanes":" 5","tasks":"5 ","expected":"{\"limits\":{\"maxLanes\":5,\"maxTasks\":5},\"warnings\":[]}"},
-  {"lanes":"﻿5","tasks":"5","expected":"{\"limits\":{\"maxLanes\":5,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=5을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
-  {"lanes":"5","tasks":" 5","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":5},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=5을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\"]}"},
+  {"lanes":"﻿5","tasks":"5","expected":"{\"limits\":{\"maxLanes\":5,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=5을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"5","tasks":" 5","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":5},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=5을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\"]}"},
   {"lanes":"+3","tasks":"+6","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[]}"},
   {"lanes":".5e1","tasks":"5.","expected":"{\"limits\":{\"maxLanes\":5,\"maxTasks\":5},\"warnings\":[]}"},
-  {"lanes":"00","tasks":"08","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":8},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=00을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\"]}"},
-  {"lanes":"３","tasks":"٣","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=３을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=٣을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
+  {"lanes":"00","tasks":"08","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":8},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=00을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\"]}"},
+  {"lanes":"３","tasks":"٣","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=３을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=٣을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"},
   {"lanes":"2","tasks":"4","expected":"{\"limits\":{\"maxLanes\":2,\"maxTasks\":4},\"warnings\":[]}"},
   {"lanes":"7","tasks":"15","expected":"{\"limits\":{\"maxLanes\":7,\"maxTasks\":15},\"warnings\":[]}"},
   {"lanes":"8 ","tasks":"16 ","expected":"{\"limits\":{\"maxLanes\":8,\"maxTasks\":16},\"warnings\":[]}"},
-  {"lanes":"8x","tasks":"16x","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] B_STUDIO_MAX_LANES=8x을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] B_STUDIO_MAX_PLAN_TASKS=16x을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"}
+  {"lanes":"8x","tasks":"16x","expected":"{\"limits\":{\"maxLanes\":3,\"maxTasks\":6},\"warnings\":[\"[jangseung] JANGSEUNG_MAX_LANES=8x을(를) 쓸 수 없습니다. 1~8 사이 정수여야 합니다. 기본값 3으로 진행합니다\",\"[jangseung] JANGSEUNG_MAX_PLAN_TASKS=16x을(를) 쓸 수 없습니다. 1~16 사이 정수여야 합니다. 기본값 6으로 진행합니다\"]}"}
  ]
 }

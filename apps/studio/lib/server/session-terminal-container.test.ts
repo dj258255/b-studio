@@ -89,7 +89,7 @@ describe('컨테이너 방식 prepare: 어떤 이미지와 관문 파일로 띄�
 
   async function prepare(target: Record<string, unknown>): Promise<{ options: Record<string, unknown>; files: string[] }> {
     dir = await mkdtemp(path.join(tmpdir(), 'b-studio-prep-'));
-    vi.stubEnv('B_STUDIO_AGENT_GATEWAY_DIR', dir);
+    vi.stubEnv('JANGSEUNG_AGENT_GATEWAY_DIR', dir);
     await terminalBackend('container').prepare({ sandboxId: 'studio-p-abc', root: '/tmp/none', projectId: 'orders', ...target } as never, address as never);
     const options = captured.calls.at(-1)!.options;
     return { options, files: (await readdir(options.gatewayDir as string)).sort() };
@@ -118,10 +118,10 @@ describe('컨테이너 방식 prepare: 어떤 이미지와 관문 파일로 띄�
 describe('컨테이너 방식 api(자체 CLI): 모델 프록시가 설정됐을 때만, 키 없이', () => {
   const KEY = 'sk-ant-api03-CONTAINER-MUST-NEVER-SEE-THIS-0123456789';
   const PROXY_ENV = {
-    B_STUDIO_MODEL_PROXY: '1',
-    B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
-    B_STUDIO_MODEL_PROXY_API_KEY: KEY,
-    B_STUDIO_MODEL_PROXY_MODELS: 'claude-test-model',
+    JANGSEUNG_MODEL_PROXY: '1',
+    JANGSEUNG_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
+    JANGSEUNG_MODEL_PROXY_API_KEY: KEY,
+    JANGSEUNG_MODEL_PROXY_MODELS: 'claude-test-model',
   };
   const address = { hookUrl: 'http://host.docker.internal:1/hook', hookToken: 'h-token', mcpUrl: 'http://host.docker.internal:2/mcp', mcpToken: 'm-token' };
   const proxy = {
@@ -141,7 +141,7 @@ describe('컨테이너 방식 api(자체 CLI): 모델 프록시가 설정됐을 
   it('띄우기 전 검사: 프록시 설정이 없으면 까닭을 적어 거절하고, 있으면 이미지 확인을 한다', async () => {
     const exists = vi.fn(async () => false);
     const refused = await containerPreflight({ cli: 'claude', backend: 'api' }, exists, {});
-    expect(refused).toContain('B_STUDIO_MODEL_PROXY=1');
+    expect(refused).toContain('JANGSEUNG_MODEL_PROXY=1');
     expect(exists).not.toHaveBeenCalled();
     const noImage = await containerPreflight({ cli: 'claude', backend: 'api' }, exists, PROXY_ENV);
     expect(exists).toHaveBeenCalledWith(AGENT_CODEX_IMAGE);
@@ -161,7 +161,7 @@ describe('컨테이너 방식 api(자체 CLI): 모델 프록시가 설정됐을 
   it('prepare: 에이전트 이미지로 띄우고 관문 폴더에 프록시 설정을 쓴다. 컨테이너로 가는 어떤 값에도 서버 키가 없다', async () => {
     stubProxy();
     dir = await mkdtemp(path.join(tmpdir(), 'b-studio-prep-'));
-    vi.stubEnv('B_STUDIO_AGENT_GATEWAY_DIR', dir);
+    vi.stubEnv('JANGSEUNG_AGENT_GATEWAY_DIR', dir);
     await terminalBackend('container').prepare({ sandboxId: 'studio-api-abc', root: '/tmp/none', projectId: 'orders', cli: 'claude', backend: 'api', selfAgentProxy: async () => proxy } as never, address as never);
     const options = captured.calls.at(-1)!.options;
     expect(options.image).toBe(AGENT_CODEX_IMAGE);

@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     requireAccountsAccess(request);
     const body = (await request.json().catch(() => undefined)) as { backend?: unknown } | undefined;
     if (body && typeof body.backend === 'string' && !(allowedAccountBackends() as string[]).includes(body.backend)) {
-      throw new StudioError(400, `이 스튜디오가 허용하지 않는 CLI입니다(B_STUDIO_BACKENDS): ${body.backend}`);
+      throw new StudioError(400, `이 스튜디오가 허용하지 않는 CLI입니다(JANGSEUNG_BACKENDS): ${body.backend}`);
     }
     return Response.json({ account: await addAiAccount(body) }, { status: 201 });
   } catch (error) {

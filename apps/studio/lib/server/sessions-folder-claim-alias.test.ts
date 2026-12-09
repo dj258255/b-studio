@@ -61,7 +61,7 @@ vi.mock('./projects', () => ({
 import { createSession, getSnapshot, stopSession } from './sessions';
 
 let root: string;
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 
 async function makeProject(projectDir: string): Promise<void> {
   await mkdir(path.join(projectDir, 'api', 'src'), { recursive: true });
@@ -72,14 +72,14 @@ async function makeProject(projectDir: string): Promise<void> {
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'b-studio-folder-claim-'));
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  Object.assign(process.env, { GIT_AUTHOR_NAME: 'claim', GIT_AUTHOR_EMAIL: 'claim@example.com', GIT_COMMITTER_NAME: 'claim', GIT_COMMITTER_EMAIL: 'claim@example.com', B_STUDIO_GIT_AUTHOR_NAME: 'claim', B_STUDIO_GIT_AUTHOR_EMAIL: 'claim@example.com' });
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  Object.assign(process.env, { GIT_AUTHOR_NAME: 'claim', GIT_AUTHOR_EMAIL: 'claim@example.com', GIT_COMMITTER_NAME: 'claim', GIT_COMMITTER_EMAIL: 'claim@example.com', JANGSEUNG_GIT_AUTHOR_NAME: 'claim', JANGSEUNG_GIT_AUTHOR_EMAIL: 'claim@example.com' });
 });
 
 afterAll(() => {
-  for (const [key, value] of [['B_STUDIO_MODE', saved.mode], ['B_STUDIO_AUTH', saved.auth], ['B_STUDIO_SESSIONS_DIR', saved.sessions]] as const) {
+  for (const [key, value] of [['JANGSEUNG_MODE', saved.mode], ['JANGSEUNG_AUTH', saved.auth], ['JANGSEUNG_SESSIONS_DIR', saved.sessions]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

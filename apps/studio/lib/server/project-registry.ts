@@ -1,5 +1,5 @@
 /**
- * 아무 폴더나 프로젝트로 등록한다(ADR-067). 등록한 폴더 목록은 `~/.config/b-studio/projects.json`(B_STUDIO_PROJECT_REGISTRY)에 둔다.
+ * 아무 폴더나 프로젝트로 등록한다(ADR-067). 등록한 폴더 목록은 `~/.config/b-studio/projects.json`(JANGSEUNG_PROJECT_REGISTRY)에 둔다.
  * 폴더에 studio.yaml이 없으면 project-detect가 제안한 파일을 폴더에 쓰고, git 저장소면 `.git/info/exclude`로 추적에서 뺀다
  * (저장소의 기록·상태는 바뀌지 않는다). 개인 PC 전용이다 — 서버가 아무 경로나 읽고 쓰게 되므로 로컬 폴더를 허용한 모드에서만 쓴다.
  */
@@ -10,6 +10,7 @@ import path from 'node:path';
 import { loadProject } from '@jangseung/spec';
 import { detectProject, GENERATED_COMPOSE, GENERATED_DOCKERFILE, generateFiles, SPEC_FILE, withWorkspace, type GeneratedFile, type ProjectDetection } from './project-detect';
 import { writeServiceSelection } from './service-selection';
+import { readEnv } from '@jangseung/spec/env';
 
 export interface RegisteredProject {
   id: string;
@@ -32,7 +33,7 @@ interface RegistryFile {
 export const PROJECT_ID = /^[a-z0-9][a-z0-9-]*$/;
 
 export function registryPath(env: Record<string, string | undefined> = process.env): string {
-  return path.resolve(env.B_STUDIO_PROJECT_REGISTRY?.trim() || path.join(homedir(), '.config', 'b-studio', 'projects.json'));
+  return path.resolve(readEnv(env, 'JANGSEUNG_PROJECT_REGISTRY')?.trim() || path.join(homedir(), '.config', 'b-studio', 'projects.json'));
 }
 
 export async function readRegistry(file = registryPath()): Promise<RegisteredProject[]> {

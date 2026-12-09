@@ -4,12 +4,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { observations, recordObservation } from './model-observations';
 
-const original = process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE;
+const original = process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE;
 const directories: string[] = [];
 
 afterEach(() => {
-  if (original === undefined) delete process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE;
-  else process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE = original;
+  if (original === undefined) delete process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE;
+  else process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE = original;
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
@@ -17,7 +17,7 @@ function isolatedFile(): string {
   const directory = mkdtempSync(path.join(tmpdir(), 'b-studio-observations-'));
   directories.push(directory);
   const file = path.join(directory, 'observations.json');
-  process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE = file;
+  process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE = file;
   return file;
 }
 

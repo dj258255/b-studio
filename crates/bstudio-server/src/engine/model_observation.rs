@@ -45,8 +45,8 @@ use crate::auth::{home_dir, Env};
 pub const LIMIT: usize = 5_000;
 /// 읽기 전에 보는 파일 크기의 상한. 5000개 항목은 수백 KB다. 이보다 크면 모르는 파일이라 읽지도 쓰지도 않는다
 pub const MAX_READ_BYTES: u64 = 8 * 1024 * 1024;
-/// 환경에서 파일 위치를 정하는 이름(`B_STUDIO_MODEL_OBSERVATIONS_FILE`)
-pub const ENV_FILE: &str = "B_STUDIO_MODEL_OBSERVATIONS_FILE";
+/// 환경에서 파일 위치를 정하는 이름(`JANGSEUNG_MODEL_OBSERVATIONS_FILE`)
+pub const ENV_FILE: &str = "JANGSEUNG_MODEL_OBSERVATIONS_FILE";
 
 /// 한 번의 실측(`ModelObservation`). `costUsd`는 터미널 실행이 채우지 않는다(CLI가 보낸 값은 쓰지 않는다)
 #[derive(Clone, Debug, PartialEq)]
@@ -86,7 +86,7 @@ pub fn observation_for(gate_reached: bool, status: &str, platform_failure: Optio
     Some(Observation { model_id, passed, latency_ms, cost_usd: None })
 }
 
-/// 관측 파일의 위치(`filePath()`): `B_STUDIO_MODEL_OBSERVATIONS_FILE` 또는 `$HOME/.cache/b-studio/model-observations.json`. 빈 값·상대 경로·HOME 없음은 정하지 못한 것이라 `Err`다(위)
+/// 관측 파일의 위치(`filePath()`): `JANGSEUNG_MODEL_OBSERVATIONS_FILE` 또는 `$HOME/.cache/b-studio/model-observations.json`. 빈 값·상대 경로·HOME 없음은 정하지 못한 것이라 `Err`다(위)
 pub fn observations_path(env: &Env) -> Result<PathBuf, String> {
     let raw = match env.get(ENV_FILE) {
         Some(file) => file.to_owned(),

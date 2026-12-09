@@ -160,7 +160,7 @@ import { authenticateModelProxyToken } from './model-proxy';
 import { ensureModelProxyListener } from './model-proxy-listener';
 import { cancelRun, createSession, getSnapshot, setTerminalCheckChanges, rememberedGitForTest, restoreCheckpoint, resumeSession, sessionCapabilities, sessionGateRepeat, sessionHistory, sessionTerminalActivity, sessionTerminalAgents, sessionTerminalTarget, setGitMemoryForTest, setTerminalBoard, setTerminalTaskContext, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR, experimental: process.env.JANGSEUNG_EXPERIMENTAL, usage: process.env.JANGSEUNG_USAGE_DIR };
 
 /** 게이트를 도는 기본 프로젝트. maxTurns를 주면 턴 상한 테스트가 쓴다(#B5) */
 function studioYaml(maxTurns?: number): string {
@@ -255,19 +255,19 @@ beforeEach(async () => {
   fake.findSecretsFailures = 0;
   fake.failStderr = 'FAILED: OrderTest';
   await serveContract();
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_EXPERIMENTAL = '1';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_EXPERIMENTAL = '1';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
   // 사람별 토큰 사용량을 이 테스트의 임시 폴더에만 쓴다(실제 ~/.cache를 건드리지 않는다)
-  process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
+  process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
@@ -299,11 +299,11 @@ const contractWith = (fields: string[]) => ({
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_AUTH', saved.auth],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_EXPERIMENTAL', saved.experimental],
-    ['B_STUDIO_USAGE_DIR', saved.usage],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_AUTH', saved.auth],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_EXPERIMENTAL', saved.experimental],
+    ['JANGSEUNG_USAGE_DIR', saved.usage],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -1128,18 +1128,18 @@ describe('jangseung 도구와 세션의 수명', () => {
 
   it('관문은 세션 터미널과 같은 자리에서만 연다: 실험 기능을 끈 컨테이너 방식이나 여러 사람이 쓰는 서버에서는 훅을 받지 않는다(ADR-200)', async () => {
     const session = await open();
-    const savedTerminal = process.env.B_STUDIO_TERMINAL;
-    process.env.B_STUDIO_TERMINAL = 'container';
-    delete process.env.B_STUDIO_EXPERIMENTAL;
+    const savedTerminal = process.env.JANGSEUNG_TERMINAL;
+    process.env.JANGSEUNG_TERMINAL = 'container';
+    delete process.env.JANGSEUNG_EXPERIMENTAL;
     await expect(session.gateway.prompt({ prompt: '요청' })).rejects.toThrow('개인 PC 모드에서만');
-    if (savedTerminal === undefined) delete process.env.B_STUDIO_TERMINAL;
-    else process.env.B_STUDIO_TERMINAL = savedTerminal;
+    if (savedTerminal === undefined) delete process.env.JANGSEUNG_TERMINAL;
+    else process.env.JANGSEUNG_TERMINAL = savedTerminal;
     // 이 컴퓨터 방식(기본값)이어도 인증을 켠 서버에서는 받지 않는다. 실험 기능을 꺼 둬도 같다
-    process.env.B_STUDIO_AUTH = 'proxy';
+    process.env.JANGSEUNG_AUTH = 'proxy';
     await expect(session.gateway.stop({})).rejects.toThrow('개인 PC 모드에서만');
-    process.env.B_STUDIO_EXPERIMENTAL = '1';
+    process.env.JANGSEUNG_EXPERIMENTAL = '1';
     await expect(session.gateway.stop({})).rejects.toThrow('개인 PC 모드에서만');
-    process.env.B_STUDIO_AUTH = 'none';
+    process.env.JANGSEUNG_AUTH = 'none';
     await stopSession(session.id);
   }, 30_000);
 });
@@ -1886,7 +1886,7 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
   const reqAt = (at: number, inputTokens: number, outputTokens: number, requestId?: string): Record<string, unknown> => ({ ...req(inputTokens, outputTokens, requestId), timeUnixNano: String(at * 1_000_000) });
 
   it('텔레메트리로 세션 토큰 한도를 넘으면 실행을 멈추고 되돌리며, 다음 요청을 막는다', async () => {
-    process.env.B_STUDIO_SESSION_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_SESSION_TOKEN_LIMIT = '1000';
     try {
       const session = await open();
       const before = getSnapshot(session.id)!.checkpoints.length;
@@ -1915,12 +1915,12 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
       expect(session.ofType('run_started')).toHaveLength(1);
       await stopSession(session.id);
     } finally {
-      delete process.env.B_STUDIO_SESSION_TOKEN_LIMIT;
+      delete process.env.JANGSEUNG_SESSION_TOKEN_LIMIT;
     }
   }, 30_000);
 
   it('사람별 토큰 한도를 넘어도 같은 방식으로 멈추고, 다음 요청을 막는다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '1000';
     try {
       const session = await open();
       const before = getSnapshot(session.id)!.checkpoints.length;
@@ -1939,7 +1939,7 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
       expect(blocked.blocked).toContain('오늘 쓸 수 있는 토큰 한도');
       await stopSession(session.id);
     } finally {
-      delete process.env.B_STUDIO_USER_TOKEN_LIMIT;
+      delete process.env.JANGSEUNG_USER_TOKEN_LIMIT;
     }
   }, 30_000);
 
@@ -2043,7 +2043,7 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
   }, 30_000);
 
   it('실행이 닫힌 뒤 늦게 온 사용량도 세션 합계·사람 몫에 더해져, 다음 요청을 막는다', async () => {
-    process.env.B_STUDIO_SESSION_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_SESSION_TOKEN_LIMIT = '1000';
     try {
       const session = await open();
       await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
@@ -2066,12 +2066,12 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
       expect(session.ofType('run_started')).toHaveLength(1);
       await stopSession(session.id);
     } finally {
-      delete process.env.B_STUDIO_SESSION_TOKEN_LIMIT;
+      delete process.env.JANGSEUNG_SESSION_TOKEN_LIMIT;
     }
   }, 30_000);
 
   it('텔레메트리가 여러 건 연달아 와도 사람 한도를 실제 합계에서 넘긴다(일찍 넘기지 않는다)', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '1000';
     try {
       const session = await open();
       await session.gateway.prompt({ prompt: '주문에 메모 필드 추가' });
@@ -2092,15 +2092,15 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
       expect(finished.summary).toContain('오늘 쓸 수 있는 토큰 한도');
       await stopSession(session.id);
     } finally {
-      delete process.env.B_STUDIO_USER_TOKEN_LIMIT;
+      delete process.env.JANGSEUNG_USER_TOKEN_LIMIT;
     }
   }, 30_000);
 
   // 4f B3c: 사람 몫을 파일에 저장하지 못해도(저장이 끝나지 않은 증가분) 이 실행이 쓴 만큼은 한도에 센다. 옛 코드는 저장된 값(600)만 봐서 멈추지 못했다.
   // 파일에 이미 있는 몫(600)을 두는 것은 저장하지 못한 몫을 "저장한 몫"으로 잘못 세는 실수를 잡기 위해서다(0으로 눌려 가려진다)
   it('사람 몫을 저장하지 못해도 파일 합계에 이 실행이 쓴 양을 더해 사람 한도를 판정해 멈춘다', async () => {
-    process.env.B_STUDIO_USER_TOKEN_LIMIT = '1000';
-    const usageDir = process.env.B_STUDIO_USAGE_DIR!;
+    process.env.JANGSEUNG_USER_TOKEN_LIMIT = '1000';
+    const usageDir = process.env.JANGSEUNG_USAGE_DIR!;
     await mkdir(usageDir, { recursive: true });
     const today = new Date();
     const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -2121,12 +2121,12 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
       await stopSession(session.id);
     } finally {
       await chmod(usageDir, 0o700);
-      delete process.env.B_STUDIO_USER_TOKEN_LIMIT;
+      delete process.env.JANGSEUNG_USER_TOKEN_LIMIT;
     }
   }, 30_000);
 
   it('정체 알림 문구는 설정한 시간으로 만든다(60초의 배수면 분, 아니면 초)', async () => {
-    process.env.B_STUDIO_TERMINAL_STALL_SECONDS = '90';
+    process.env.JANGSEUNG_TERMINAL_STALL_SECONDS = '90';
     try {
       const session = await open();
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
@@ -2141,12 +2141,12 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
       }
       await stopSession(session.id);
     } finally {
-      delete process.env.B_STUDIO_TERMINAL_STALL_SECONDS;
+      delete process.env.JANGSEUNG_TERMINAL_STALL_SECONDS;
     }
   }, 30_000);
 
   it('어느 실행에도 붙지 않는 사용량으로도 세션 한도를 넘기면 다음 요청이 막힌다', async () => {
-    process.env.B_STUDIO_SESSION_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_SESSION_TOKEN_LIMIT = '1000';
     try {
       const session = await open();
       // 실행을 한 번도 열지 않았다: 사용량이 붙을 실행 창이 없다(붙지 않아도 한도에는 든다)
@@ -2160,7 +2160,7 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
       expect(session.ofType('run_started')).toEqual([]);
       await stopSession(session.id);
     } finally {
-      delete process.env.B_STUDIO_SESSION_TOKEN_LIMIT;
+      delete process.env.JANGSEUNG_SESSION_TOKEN_LIMIT;
     }
   }, 30_000);
 
@@ -2190,7 +2190,7 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
   }, 30_000);
 
   it('같은 요청 번호가 두 번 와도 붙지 않은 사용량은 합계에 한 번만 들어간다', async () => {
-    process.env.B_STUDIO_SESSION_TOKEN_LIMIT = '1000';
+    process.env.JANGSEUNG_SESSION_TOKEN_LIMIT = '1000';
     try {
       const session = await open();
       await session.gateway.telemetry(otlp([req(600, 0, 'dup-x')]));
@@ -2202,7 +2202,7 @@ describe('터미널 실행에도 턴 상한·토큰 한도·정체 알림을 건
       expect((await session.gateway.prompt({ prompt: '해줘' })).blocked).toBeUndefined();
       await stopSession(session.id);
     } finally {
-      delete process.env.B_STUDIO_SESSION_TOKEN_LIMIT;
+      delete process.env.JANGSEUNG_SESSION_TOKEN_LIMIT;
     }
   }, 30_000);
 });
@@ -2626,12 +2626,12 @@ describe('검사 동안 에이전트 컨테이너를 멈춘다 (이슈 #765)', (
 describe('Codex 터미널(#825)', () => {
   /** codex 세션을 이 컴퓨터 방식으로 연다. 서버가 codex를 허용해야 세션을 만들 수 있다 */
   async function openCodex(): Promise<Opened> {
-    process.env.B_STUDIO_BACKENDS = 'codex';
+    process.env.JANGSEUNG_BACKENDS = 'codex';
     fake.terminalMode = 'host';
     return open({ backend: 'codex' });
   }
   afterEach(() => {
-    delete process.env.B_STUDIO_BACKENDS;
+    delete process.env.JANGSEUNG_BACKENDS;
   });
 
   /** codex가 하는 대로: apply_patch의 쓰기 직전 훅을 부르고, 막히지 않았으면 패치의 파일을 쓴다 */
@@ -2754,7 +2754,7 @@ describe('Codex 터미널(#825)', () => {
 
     describe('컨테이너 방식은 모델 프록시를 설정했을 때만 자체 CLI를 띄운다(키 없이, 세션 토큰으로)', () => {
       const SERVER_KEY = 'sk-ant-api03-SERVER-ONLY-KEY-abcdef0123456789';
-      const PROXY_NAMES = ['B_STUDIO_MODEL_PROXY', 'B_STUDIO_MODEL_PROXY_UPSTREAM', 'B_STUDIO_MODEL_PROXY_API_KEY', 'B_STUDIO_MODEL_PROXY_MODELS'] as const;
+      const PROXY_NAMES = ['JANGSEUNG_MODEL_PROXY', 'JANGSEUNG_MODEL_PROXY_UPSTREAM', 'JANGSEUNG_MODEL_PROXY_API_KEY', 'JANGSEUNG_MODEL_PROXY_MODELS'] as const;
       const savedProxy = Object.fromEntries(PROXY_NAMES.map((name) => [name, process.env[name]]));
       afterEach(() => {
         for (const name of PROXY_NAMES) {
@@ -2764,10 +2764,10 @@ describe('Codex 터미널(#825)', () => {
       });
       const configure = (models: string) => {
         Object.assign(process.env, {
-          B_STUDIO_MODEL_PROXY: '1',
-          B_STUDIO_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
-          B_STUDIO_MODEL_PROXY_API_KEY: SERVER_KEY,
-          B_STUDIO_MODEL_PROXY_MODELS: models,
+          JANGSEUNG_MODEL_PROXY: '1',
+          JANGSEUNG_MODEL_PROXY_UPSTREAM: 'https://api.anthropic.com',
+          JANGSEUNG_MODEL_PROXY_API_KEY: SERVER_KEY,
+          JANGSEUNG_MODEL_PROXY_MODELS: models,
         });
       };
 
@@ -2805,7 +2805,7 @@ describe('Codex 터미널(#825)', () => {
   });
 
   it('컨테이너 방식은 백엔드가 codex면 codex를 띄우고(이미지의 codex, ADR-245), api 세션은 claude로 보이되 컨테이너 백엔드가 띄우기 전에 거절한다', async () => {
-    process.env.B_STUDIO_BACKENDS = 'codex';
+    process.env.JANGSEUNG_BACKENDS = 'codex';
     const session = await open({ backend: 'codex' });
     expect(sessionTerminalTarget(session.id).cli).toBe('codex');
     await stopSession(session.id);
@@ -3104,14 +3104,14 @@ describe('터미널 실행도 끝날 때 모델 관측을 남긴다 (이슈 #135
     ],
   });
   let file: string;
-  const saved = process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE;
+  const saved = process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE;
   beforeEach(async () => {
     file = path.join(await mkdtemp(path.join(tmpdir(), 'b-studio-observations-')), 'model-observations.json');
-    process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE = file;
+    process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE = file;
   });
   afterEach(() => {
-    if (saved === undefined) delete process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE;
-    else process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE = saved;
+    if (saved === undefined) delete process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE;
+    else process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE = saved;
   });
   const recorded = async () => (await import('./model-observations')).observations();
 

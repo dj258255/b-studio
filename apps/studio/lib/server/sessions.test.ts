@@ -226,7 +226,7 @@ describe('buildExportChecks', () => {
   it('원격 이슈 조회에 실패하면 unknown과 이유로 두고 막지 않는다', () => {
     const checks = buildExportChecks({
       issues: [57],
-      issueLookups: [{ issue: 57, lookup: { ok: false, error: 'B_STUDIO_GITHUB_TOKEN 토큰이 없어 이슈를 확인할 수 없습니다' } }],
+      issueLookups: [{ issue: 57, lookup: { ok: false, error: 'JANGSEUNG_GITHUB_TOKEN 토큰이 없어 이슈를 확인할 수 없습니다' } }],
       missing: [],
       uncheckpointed: 0,
       running: true,
@@ -234,7 +234,7 @@ describe('buildExportChecks', () => {
 
     const open = checks.find((check) => check.id === 'issue_open')!;
     expect(open.ok).toBe('unknown');
-    expect(open.detail).toContain('B_STUDIO_GITHUB_TOKEN');
+    expect(open.detail).toContain('JANGSEUNG_GITHUB_TOKEN');
     expect(checks.find((check) => check.id === 'stages_passed')?.ok).toBe(true);
     expect(checks.find((check) => check.id === 'running')?.ok).toBe(false);
   });
@@ -293,14 +293,14 @@ describe('buildChecklistAddendum(PR 본문에 올리기 전 점검 요약을 덧
 });
 
 describe('세션 백엔드', () => {
-  it('서버 모드는 기본값이고, B_STUDIO_BACKENDS가 허용 목록을 넓힌다. 목록 밖은 400으로 거부한다', () => {
-    const env = { B_STUDIO_MODE: 'api' };
+  it('서버 모드는 기본값이고, JANGSEUNG_BACKENDS가 허용 목록을 넓힌다. 목록 밖은 400으로 거부한다', () => {
+    const env = { JANGSEUNG_MODE: 'api' };
     // 아무것도 설정하지 않으면 서버 모드 하나뿐이라 지금과 같다
     expect([...allowedBackends('api', env)]).toEqual(['api']);
     expect(resolveSessionBackend(undefined, env)).toBe('api');
     expect(() => resolveSessionBackend('claude-code', env)).toThrow(StudioError);
 
-    const withList = { B_STUDIO_MODE: 'api', B_STUDIO_BACKENDS: 'claude-code,commandcode,opencode' };
+    const withList = { JANGSEUNG_MODE: 'api', JANGSEUNG_BACKENDS: 'claude-code,commandcode,opencode' };
     expect([...allowedBackends('api', withList)].sort()).toEqual(['api', 'claude-code', 'commandcode', 'opencode']);
     expect(resolveSessionBackend('commandcode', withList)).toBe('commandcode');
     expect(resolveSessionBackend('opencode', withList)).toBe('opencode');
@@ -308,12 +308,12 @@ describe('세션 백엔드', () => {
     expect(resolveSessionBackend(undefined, withList)).toBe('api');
     expect(() => resolveSessionBackend('codex', withList)).toThrow(/쓸 수 없는 백엔드/);
     // 목록에 모르는 값이 있으면 서버 설정 오류로 거부한다
-    expect(() => allowedBackends('api', { B_STUDIO_MODE: 'api', B_STUDIO_BACKENDS: 'anthropic' })).toThrow(/B_STUDIO_BACKENDS/);
+    expect(() => allowedBackends('api', { JANGSEUNG_MODE: 'api', JANGSEUNG_BACKENDS: 'anthropic' })).toThrow(/JANGSEUNG_BACKENDS/);
   });
 
   it('demo 서버에서는 백엔드를 고를 수 없다', () => {
-    expect(resolveSessionBackend(undefined, { B_STUDIO_MODE: 'demo' })).toBe('demo');
-    expect(() => resolveSessionBackend('api', { B_STUDIO_MODE: 'demo' })).toThrow(/데모/);
+    expect(resolveSessionBackend(undefined, { JANGSEUNG_MODE: 'demo' })).toBe('demo');
+    expect(() => resolveSessionBackend('api', { JANGSEUNG_MODE: 'demo' })).toThrow(/데모/);
   });
 
   it('레거시 기록(backend 없음)은 mode를 백엔드로 읽는다', () => {
@@ -346,14 +346,14 @@ describe('세션 백엔드', () => {
 
 describe('세션 이어서 하기의 백엔드 확인', () => {
   it('지금 서버가 허용하는 백엔드면 그 백엔드로 이어 간다', () => {
-    expect(assertResumableBackend({ mode: 'api', backend: 'claude-code' }, 'api', { B_STUDIO_BACKENDS: 'claude-code' })).toBe('claude-code');
+    expect(assertResumableBackend({ mode: 'api', backend: 'claude-code' }, 'api', { JANGSEUNG_BACKENDS: 'claude-code' })).toBe('claude-code');
     // backend가 없는 옛 기록은 만들 때의 서버 모드로 본다
     expect(assertResumableBackend({ mode: 'api' }, 'api', {})).toBe('api');
   });
 
   it('허용하지 않는 백엔드로 만든 세션은 이어서 돌리지 않는다(예: 개인 PC의 claude-code 세션을 API 모드 공유 서버에서)', () => {
     expect(() => assertResumableBackend({ mode: 'claude-code' }, 'api', {})).toThrow(/claude-code 백엔드로 만들었는데/);
-    expect(() => assertResumableBackend({ mode: 'api', backend: 'codex' }, 'api', { B_STUDIO_BACKENDS: 'claude-code' })).toThrow(/B_STUDIO_BACKENDS/);
+    expect(() => assertResumableBackend({ mode: 'api', backend: 'codex' }, 'api', { JANGSEUNG_BACKENDS: 'claude-code' })).toThrow(/JANGSEUNG_BACKENDS/);
     // 데모 세션은 데모 서버에서만
     expect(() => assertResumableBackend({ mode: 'demo' }, 'api', {})).toThrow();
   });
@@ -361,7 +361,7 @@ describe('세션 이어서 하기의 백엔드 확인', () => {
 
 describe('세션 백엔드 확정은 두 번 불러도 같다', () => {
   it('데모 서버에서 라우트가 확정한 demo를 createSession이 다시 확정해도 통과한다', () => {
-    const env = { B_STUDIO_MODE: 'demo' };
+    const env = { JANGSEUNG_MODE: 'demo' };
     const first = resolveSessionBackend(undefined, env);
     expect(first).toBe('demo');
     expect(resolveSessionBackend(first, env)).toBe('demo');
@@ -371,7 +371,7 @@ describe('세션 백엔드 확정은 두 번 불러도 같다', () => {
 
   it('다른 서버 모드에서도 확정한 값을 다시 확정하면 같은 값이다', () => {
     for (const mode of ['api', 'claude-code', 'codex', 'commandcode', 'opencode']) {
-      const env = { B_STUDIO_MODE: mode };
+      const env = { JANGSEUNG_MODE: mode };
       expect(resolveSessionBackend(resolveSessionBackend(undefined, env), env)).toBe(mode);
     }
   });
@@ -381,17 +381,17 @@ describe('AI 리뷰 모델 고르기(#1452)', () => {
   const fakeProject = (models?: { review?: string }): LoadedProject => ({ spec: { name: 'orders', models } }) as unknown as LoadedProject;
 
   it('리뷰마다 고른 리뷰어(모델 레지스트리 id)가 설정보다 먼저다', () => {
-    expect(reviewerChoice(fakeProject({ review: 'opus' }), 'claude-code', 'gpt-5', { B_STUDIO_REVIEW_MODEL: 'haiku' })).toEqual({ via: 'registry', model: 'gpt-5' });
+    expect(reviewerChoice(fakeProject({ review: 'opus' }), 'claude-code', 'gpt-5', { JANGSEUNG_REVIEW_MODEL: 'haiku' })).toEqual({ via: 'registry', model: 'gpt-5' });
   });
 
   it('studio.yaml의 models.review가 환경 변수보다 먼저고, 세션 백엔드의 뜻으로 넘긴다', () => {
-    const env = { B_STUDIO_REVIEW_MODEL: 'haiku' };
+    const env = { JANGSEUNG_REVIEW_MODEL: 'haiku' };
     expect(reviewerChoice(fakeProject({ review: ' opus ' }), 'claude-code', undefined, env)).toEqual({ via: 'claude-code', model: 'opus' });
     expect(reviewerChoice(fakeProject({ review: 'claude-opus-5' }), 'api', undefined, env)).toEqual({ via: 'registry', model: 'claude-opus-5' });
   });
 
   it('studio.yaml에 없으면 환경 변수를 쓴다', () => {
-    expect(reviewerChoice(fakeProject(), 'claude-code', undefined, { B_STUDIO_REVIEW_MODEL: 'haiku' })).toEqual({ via: 'claude-code', model: 'haiku' });
+    expect(reviewerChoice(fakeProject(), 'claude-code', undefined, { JANGSEUNG_REVIEW_MODEL: 'haiku' })).toEqual({ via: 'claude-code', model: 'haiku' });
   });
 
   it('아무것도 없으면 지금과 같다(claude-code는 CLI 기본 모델, api는 라우터, 그 밖은 리뷰 경로 없음)', () => {
@@ -418,17 +418,17 @@ describe('cliModelOverride(CLI 러너에 넘길 모델)', () => {
   });
 });
 
-describe('자가 확인 범위(B_STUDIO_SELF_CHECK)', () => {
+describe('자가 확인 범위(JANGSEUNG_SELF_CHECK)', () => {
   it('설정하지 않으면 lean(ADR-064), full을 주면 이전 동작이다', () => {
     expect(selfCheckMode({})).toBe('lean');
-    expect(selfCheckMode({ B_STUDIO_SELF_CHECK: '' })).toBe('lean');
-    expect(selfCheckMode({ B_STUDIO_SELF_CHECK: ' lean ' })).toBe('lean');
-    expect(selfCheckMode({ B_STUDIO_SELF_CHECK: 'full' })).toBe('full');
+    expect(selfCheckMode({ JANGSEUNG_SELF_CHECK: '' })).toBe('lean');
+    expect(selfCheckMode({ JANGSEUNG_SELF_CHECK: ' lean ' })).toBe('lean');
+    expect(selfCheckMode({ JANGSEUNG_SELF_CHECK: 'full' })).toBe('full');
   });
 
   it('모르는 값은 조용히 full로 떨어뜨리지 않고 설정 오류로 알린다', () => {
-    expect(() => selfCheckMode({ B_STUDIO_SELF_CHECK: 'LEAN' })).toThrow(StudioError);
-    expect(() => selfCheckMode({ B_STUDIO_SELF_CHECK: 'on' })).toThrow(/full 또는 lean/);
+    expect(() => selfCheckMode({ JANGSEUNG_SELF_CHECK: 'LEAN' })).toThrow(StudioError);
+    expect(() => selfCheckMode({ JANGSEUNG_SELF_CHECK: 'on' })).toThrow(/full 또는 lean/);
   });
 });
 

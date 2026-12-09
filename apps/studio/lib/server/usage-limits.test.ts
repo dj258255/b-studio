@@ -384,10 +384,10 @@ describe('createUsageLimits', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
-  it('B_STUDIO_CLAUDE_USAGE_API=0이면 Claude 사용량 API를 부르지 않는다', async () => {
+  it('JANGSEUNG_CLAUDE_USAGE_API=0이면 Claude 사용량 API를 부르지 않는다', async () => {
     await claudeHome();
     const fetch = vi.fn(async () => Response.json(usageBody()));
-    const limits = createUsageLimits(deps({ fetch, env: { B_STUDIO_CLAUDE_USAGE_API: '0' } }));
+    const limits = createUsageLimits(deps({ fetch, env: { JANGSEUNG_CLAUDE_USAGE_API: '0' } }));
 
     const [result] = await limits.read([{ id: 'claude-code', backend: 'claude-code' }]);
 

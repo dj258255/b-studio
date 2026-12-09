@@ -443,7 +443,7 @@ async fn 읽기_도구는_아무것도_읽거나_기다리지_않고_허용한�
     let r = rig();
     // 한도를 넘었고 사람 한도 설정이 틀려도(읽으면 Err) 읽기 도구는 그 앞에서 끝난다
     r.set_session_limit(1.0, 5.0);
-    r.host.env.lock().unwrap().insert("B_STUDIO_USER_TOKEN_LIMIT".to_owned(), "abc".to_owned());
+    r.host.env.lock().unwrap().insert("JANGSEUNG_USER_TOKEN_LIMIT".to_owned(), "abc".to_owned());
     for tool in ["Read", "Glob", "Grep", "WebFetch", "WebSearch", "TodoWrite", "ToolSearch", "AskUserQuestion", "Agent", "Task"] {
         assert_eq!(r.decide(tool, json!({})).await, Ok(allowed()), "{tool}");
     }
@@ -482,7 +482,7 @@ async fn 토큰_한도를_넘었으면_실행을_열기_전에_거절한다() {
     r.assert_nothing_started();
     // 사람 한도: 설정은 있고 사용량 파일 합계가 한도 이상이다
     let r = rig();
-    r.host.env.lock().unwrap().extend([("B_STUDIO_USER_TOKEN_LIMIT".to_owned(), "100".to_owned())]);
+    r.host.env.lock().unwrap().extend([("JANGSEUNG_USER_TOKEN_LIMIT".to_owned(), "100".to_owned())]);
     *guard(&r.usage.result) = Ok(100.0);
     let outcome = r.write().await.unwrap();
     assert!(outcome.deny.as_deref().is_some_and(|text| text.starts_with("[jangseung] 오늘 쓸 수 있는 토큰 한도(100)에 도달해")), "{outcome:?}");
@@ -493,13 +493,13 @@ async fn 토큰_한도를_넘었으면_실행을_열기_전에_거절한다() {
 async fn 한도를_읽지_못하면_한도_없음이_아니라_막는다() {
     // 사람별 사용량 파일을 읽지 못함(앞 칸)
     let r = rig();
-    r.host.env.lock().unwrap().insert("B_STUDIO_USER_TOKEN_LIMIT".to_owned(), "100".to_owned());
+    r.host.env.lock().unwrap().insert("JANGSEUNG_USER_TOKEN_LIMIT".to_owned(), "100".to_owned());
     *guard(&r.usage.result) = Err("읽지 못함".to_owned());
     assert!(r.write().await.is_err());
     r.assert_nothing_started();
     // 설정이 틀림
     let r = rig();
-    r.host.env.lock().unwrap().insert("B_STUDIO_USER_TOKEN_LIMIT".to_owned(), "-3".to_owned());
+    r.host.env.lock().unwrap().insert("JANGSEUNG_USER_TOKEN_LIMIT".to_owned(), "-3".to_owned());
     assert!(r.write().await.is_err());
     // 세션 한도 값을 읽지 못함
     let r = rig();
@@ -508,7 +508,7 @@ async fn 한도를_읽지_못하면_한도_없음이_아니라_막는다() {
     r.assert_nothing_started();
     // 기준을 만들고 고정하는 사이에 읽기가 깨졌다: 허용이 아니라 막는다(최종 판정의 읽기)
     let r = rig();
-    r.host.env.lock().unwrap().insert("B_STUDIO_USER_TOKEN_LIMIT".to_owned(), "100".to_owned());
+    r.host.env.lock().unwrap().insert("JANGSEUNG_USER_TOKEN_LIMIT".to_owned(), "100".to_owned());
     let usage = r.usage.clone();
     *guard(&r.effects.on_pin) = Some(Box::new(move || *guard(&usage.result) = Err("사이에 깨짐".to_owned())));
     assert!(r.write().await.is_err());
@@ -954,14 +954,14 @@ impl World {
     fn env(&self) -> Vec<(String, String)> {
         vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
-            ("B_STUDIO_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
         ]
     }
 
@@ -974,8 +974,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 

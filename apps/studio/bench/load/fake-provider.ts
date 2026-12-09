@@ -42,7 +42,7 @@ export function resetFakeSandboxStats(): void {
 
 /** 세션마다 초당 흘려보낼 이벤트 수. 스튜디오가 부르는 providerFromEnv()가 이 값을 읽는다 */
 export function providerFromEnv(env: NodeJS.ProcessEnv = process.env): SandboxProvider {
-  const rate = positiveNumber(env.B_STUDIO_BENCH_RATE, DEFAULT_RATE);
+  const rate = positiveNumber(env.JANGSEUNG_BENCH_RATE, DEFAULT_RATE);
   let created = 0;
   return {
     name: 'bench-fake',

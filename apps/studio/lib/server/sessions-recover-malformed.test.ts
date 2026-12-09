@@ -52,10 +52,10 @@ vi.mock('./session-store', async (importOriginal) => {
 
 import { getSnapshot, listSessions, recoverSessions } from './sessions';
 
-const saved = { sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 afterAll(() => {
-  if (saved.sessions === undefined) delete process.env.B_STUDIO_SESSIONS_DIR;
-  else process.env.B_STUDIO_SESSIONS_DIR = saved.sessions;
+  if (saved.sessions === undefined) delete process.env.JANGSEUNG_SESSIONS_DIR;
+  else process.env.JANGSEUNG_SESSIONS_DIR = saved.sessions;
 });
 
 // b-studio가 만든 샌드박스 id의 꼴(`studio-<이름>-<16진수 6자>`)이어야 터미널 정리까지 돈다
@@ -86,7 +86,7 @@ async function persisted(root: string, name: string, id: string, pid: number, mu
 describe('저장 모양이 틀린 세션', () => {
   it('그 세션만 건너뛰고 앞뒤의 멀쩡한 세션은 복구되며 목록이 던지지 않는다', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'b-studio-recover-malformed-'));
-    process.env.B_STUDIO_SESSIONS_DIR = root;
+    process.env.JANGSEUNG_SESSIONS_DIR = root;
     const dead = spawnSync('true').pid!;
     const files: Record<string, string> = {};
     const bad: Record<string, (body: Body) => void> = {

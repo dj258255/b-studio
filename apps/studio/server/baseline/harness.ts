@@ -228,19 +228,19 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     PATH: await safePath(binDir),
     HOME: home,
     TMPDIR: path.join(root, 'tmp'),
-    B_STUDIO_MODE: 'claude-code',
-    B_STUDIO_SESSIONS_DIR: sessionsDir,
-    B_STUDIO_PROJECTS_DIR: projectsDir,
-    B_STUDIO_LOCAL_TOKEN_FILE: path.join(root, 'local-token'),
-    B_STUDIO_AUTH_STATE_DIR: path.join(root, 'auth'),
-    B_STUDIO_USAGE_DIR: path.join(root, 'usage'),
-    B_STUDIO_TASK_PLANS_DIR: path.join(root, 'task-plans'),
-    B_STUDIO_FLEETS_DIR: path.join(root, 'fleets'),
-    B_STUDIO_MODEL_OBSERVATIONS_FILE: path.join(root, 'model-observations.json'),
-    B_STUDIO_MODEL_DEFAULTS_FILE: path.join(root, 'model-defaults.json'),
-    ...(options.terminal || options.agentCli ? { B_STUDIO_EXPERIMENTAL: '1', B_STUDIO_TERMINAL: 'host', B_STUDIO_AGENT_GATEWAY_DIR: path.join(root, 'gateway') } : {}),
-    B_STUDIO_GIT_AUTHOR_NAME: 'b-studio',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'b-studio@example.invalid',
+    JANGSEUNG_MODE: 'claude-code',
+    JANGSEUNG_SESSIONS_DIR: sessionsDir,
+    JANGSEUNG_PROJECTS_DIR: projectsDir,
+    JANGSEUNG_LOCAL_TOKEN_FILE: path.join(root, 'local-token'),
+    JANGSEUNG_AUTH_STATE_DIR: path.join(root, 'auth'),
+    JANGSEUNG_USAGE_DIR: path.join(root, 'usage'),
+    JANGSEUNG_TASK_PLANS_DIR: path.join(root, 'task-plans'),
+    JANGSEUNG_FLEETS_DIR: path.join(root, 'fleets'),
+    JANGSEUNG_MODEL_OBSERVATIONS_FILE: path.join(root, 'model-observations.json'),
+    JANGSEUNG_MODEL_DEFAULTS_FILE: path.join(root, 'model-defaults.json'),
+    ...(options.terminal || options.agentCli ? { JANGSEUNG_EXPERIMENTAL: '1', JANGSEUNG_TERMINAL: 'host', JANGSEUNG_AGENT_GATEWAY_DIR: path.join(root, 'gateway') } : {}),
+    JANGSEUNG_GIT_AUTHOR_NAME: 'b-studio',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'b-studio@example.invalid',
     ...options.env,
   };
 
@@ -316,7 +316,7 @@ export interface SseEvent {
  * 터미널 작업대(desk)가 같은 파일을 읽어 쿠키로 싣는 것과 같다
  */
 export async function readLocalToken(world: World): Promise<string> {
-  const file = world.env.B_STUDIO_LOCAL_TOKEN_FILE!;
+  const file = world.env.JANGSEUNG_LOCAL_TOKEN_FILE!;
   for (let attempt = 0; attempt < 40; attempt++) {
     const text = await readFile(file, 'utf8').catch(() => '');
     if (text.trim()) return text.trim();

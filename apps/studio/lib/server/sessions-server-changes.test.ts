@@ -99,7 +99,7 @@ import { StudioError } from './errors';
 import { registerWatch, unregisterWatch } from './session-terminal-watch';
 import { applyServerChanges, createSession, seedServerChanges, getSnapshot, openTerminalRunId, sessionTerminalTarget, setTerminalCheckChanges, stopSession, subscribe, terminalGatewayHandlersForTest } from './sessions';
 
-const saved = { mode: process.env.B_STUDIO_MODE, auth: process.env.B_STUDIO_AUTH, sessions: process.env.B_STUDIO_SESSIONS_DIR, experimental: process.env.B_STUDIO_EXPERIMENTAL, usage: process.env.B_STUDIO_USAGE_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, auth: process.env.JANGSEUNG_AUTH, sessions: process.env.JANGSEUNG_SESSIONS_DIR, experimental: process.env.JANGSEUNG_EXPERIMENTAL, usage: process.env.JANGSEUNG_USAGE_DIR };
 
 const STUDIO_YAML = `version: 1
 name: servchg
@@ -132,18 +132,18 @@ beforeEach(async () => {
   fake.hold = undefined;
   fake.interrupts = [];
   await serveContract();
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_EXPERIMENTAL = '1';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_EXPERIMENTAL = '1';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
@@ -174,11 +174,11 @@ afterEach(async () => {
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_AUTH', saved.auth],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_EXPERIMENTAL', saved.experimental],
-    ['B_STUDIO_USAGE_DIR', saved.usage],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_AUTH', saved.auth],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_EXPERIMENTAL', saved.experimental],
+    ['JANGSEUNG_USAGE_DIR', saved.usage],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -381,8 +381,8 @@ describe('applyServerChanges: 서버가 쓴 레인 결과를 터미널 턴 끝�
   });
 
   it('게이트가 정체 감시 시간보다 오래 돌아도 "터미널이 움직이지 않는다"는 경고를 내지 않는다(서버가 쓰는 실행에는 CLI가 없다)', async () => {
-    const saved = process.env.B_STUDIO_TERMINAL_STALL_SECONDS;
-    process.env.B_STUDIO_TERMINAL_STALL_SECONDS = '1';
+    const saved = process.env.JANGSEUNG_TERMINAL_STALL_SECONDS;
+    process.env.JANGSEUNG_TERMINAL_STALL_SECONDS = '1';
     try {
       const session = await open();
       let release = (): void => {};
@@ -394,8 +394,8 @@ describe('applyServerChanges: 서버가 쓴 레인 결과를 터미널 턴 끝�
       expect(await running).toMatchObject({ status: 'done' });
       expect(session.events.filter((event) => event.type === 'agent' && event.event.type === 'warning')).toEqual([]);
     } finally {
-      if (saved === undefined) delete process.env.B_STUDIO_TERMINAL_STALL_SECONDS;
-      else process.env.B_STUDIO_TERMINAL_STALL_SECONDS = saved;
+      if (saved === undefined) delete process.env.JANGSEUNG_TERMINAL_STALL_SECONDS;
+      else process.env.JANGSEUNG_TERMINAL_STALL_SECONDS = saved;
     }
   }, 30_000);
 

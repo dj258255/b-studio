@@ -137,7 +137,7 @@ pub fn parse_usage_window(value: Option<&str>) -> Result<UsageWindow, String> {
     match text.as_str() {
         "" | "day" => Ok(UsageWindow::Day),
         "month" => Ok(UsageWindow::Month),
-        _ => Err(format!("B_STUDIO_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: {value})")),
+        _ => Err(format!("JANGSEUNG_USER_TOKEN_WINDOW는 day 또는 month여야 합니다 (지금 값: {value})")),
     }
 }
 
@@ -146,8 +146,8 @@ pub fn user_limit_setting(get: &dyn Fn(&str) -> Option<String>, by: Option<&str>
     if by.is_none_or(str::is_empty) {
         return Ok(None);
     }
-    let Some(limit) = parse_positive_integer(get("B_STUDIO_USER_TOKEN_LIMIT").as_deref(), "B_STUDIO_USER_TOKEN_LIMIT")? else { return Ok(None) };
-    let window = parse_usage_window(get("B_STUDIO_USER_TOKEN_WINDOW").as_deref())?;
+    let Some(limit) = parse_positive_integer(get("JANGSEUNG_USER_TOKEN_LIMIT").as_deref(), "JANGSEUNG_USER_TOKEN_LIMIT")? else { return Ok(None) };
+    let window = parse_usage_window(get("JANGSEUNG_USER_TOKEN_WINDOW").as_deref())?;
     Ok(Some(UserLimitSetting { limit, window }))
 }
 
@@ -186,9 +186,9 @@ pub trait UsageSource: Send + Sync {
     fn user_tokens(&self, user: &str, period: &str) -> Result<f64, String>;
 }
 
-/// 사용량 폴더(`usageStateDir()`): `B_STUDIO_USAGE_DIR` 또는 `$HOME/.cache/b-studio/usage`. 상대 경로는 Node와 기준이 달라(Node는 시작할 때 작업 폴더를 `apps/studio`로 바꾼다) 정하지 못한 것으로 보고 `Err`다
+/// 사용량 폴더(`usageStateDir()`): `JANGSEUNG_USAGE_DIR` 또는 `$HOME/.cache/b-studio/usage`. 상대 경로는 Node와 기준이 달라(Node는 시작할 때 작업 폴더를 `apps/studio`로 바꾼다) 정하지 못한 것으로 보고 `Err`다
 pub fn usage_dir(env: &Env) -> Result<PathBuf, String> {
-    let raw = match env.get("B_STUDIO_USAGE_DIR") {
+    let raw = match env.get("JANGSEUNG_USAGE_DIR") {
         Some(dir) => dir.to_owned(),
         None => {
             let home = home_dir(env).ok_or_else(|| "사용량 폴더를 정하지 못했습니다(HOME을 읽지 못했습니다)".to_owned())?;

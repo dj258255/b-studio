@@ -70,12 +70,12 @@ impl World {
     fn env(&self, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut pairs = vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.registry().to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.registry().to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
         ];
         for (key, value) in extra {
             pairs.retain(|(existing, _)| existing != key);
@@ -123,8 +123,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.root.join("bin").display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 
@@ -225,7 +225,7 @@ async fn 좁은_대상이_아닌_요청은_501이고_디스크와_docker와_clau
     let _serial = SERIAL.lock().await;
     let world = World::new();
     std::fs::write(world.registry(), "{}").unwrap();
-    let engine = start_with(&world, &[("B_STUDIO_BACKENDS", "codex,commandcode,opencode"), ("B_STUDIO_EXPERIMENTAL", "1")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_BACKENDS", "codex,commandcode,opencode"), ("JANGSEUNG_EXPERIMENTAL", "1")], None).await;
     let before = world.tree();
     let cases: [(&str, &str, &str); 9] = [
         ("내 폴더 방식(인증을 끈 개인 PC)", r#"{"projectId":"demo","workspace":"local"}"#, "세션을 만드는 단계"),
@@ -273,7 +273,7 @@ async fn 만들지_않는_요청은_터미널_요청도_복구를_하지_않는�
 async fn 거절_갈래는_node와_같은_상태와_글로_답한다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start_with(&world, &[("B_STUDIO_BACKENDS", "codex")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_BACKENDS", "codex")], None).await;
     let before = world.tree();
     let routed = |extra: &str| format!(r#"{{"projectId":"demo","route":"direct","backend":"claude-code","request":"x","terminal":true{extra}}}"#);
     let table: Vec<(String, u16, &str)> = vec![
@@ -314,7 +314,7 @@ async fn 거절_갈래는_node와_같은_상태와_글로_답한다() {
         (r#"{"projectId":"demo","route":"direct","backend":"codex","request":"x","terminal":true,"allowCheckChanges":"y"}"#.into(), 400, "allowCheckChanges는 true나 false여야 합니다"),
         (r#"{"projectId":"demo","route":"direct","backend":"codex","request":"x"}"#.into(), 400, "첫 요청은 세션 터미널로만 보냅니다(terminal: true를 함께 보내세요). 채팅식 실행은 지원하지 않습니다"),
         (routed(r#","projectId":"no-such""#), 404, NOT_FOUND_PROJECT),
-        (r#"{"projectId":"demo","route":"direct","backend":"gemini","request":"x","terminal":true}"#.into(), 400, "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"),
+        (r#"{"projectId":"demo","route":"direct","backend":"gemini","request":"x","terminal":true}"#.into(), 400, "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): gemini"),
     ];
     for (body, status, message) in &table {
         let response = post(&engine, body).await;
@@ -328,7 +328,7 @@ async fn 거절_갈래는_node와_같은_상태와_글로_답한다() {
 async fn 두_가지가_동시에_틀리면_node가_먼저_보는_쪽의_답이_나온다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start_with(&world, &[("B_STUDIO_BACKENDS", "codex"), ("B_STUDIO_SESSION_TOKEN_LIMIT", "x"), ("B_STUDIO_PREVIEW_DOMAIN", "bad")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_BACKENDS", "codex"), ("JANGSEUNG_SESSION_TOKEN_LIMIT", "x"), ("JANGSEUNG_PREVIEW_DOMAIN", "bad")], None).await;
     // (앞서는 판정의 답, 뒤따르는 판정까지 함께 틀린 본문). 각 줄은 한 쌍이 순서대로 읽힌다는 것을 고정한다
     let pairs: [(&str, &str, &str); 16] = [
         ("projectId가 accountId보다 앞", r#"{"accountId":5,"workspace":"x"}"#, "projectId가 필요합니다"),
@@ -344,7 +344,7 @@ async fn 두_가지가_동시에_틀리면_node가_먼저_보는_쪽의_답이_�
         ("backend 형식이 허용 목록보다 앞", r#"{"projectId":"p","backend":5}"#, "backend는 문자열이어야 합니다"),
         ("허용 목록이 계정보다 앞", r#"{"projectId":"p","backend":"gemini","accountId":"nope"}"#, "이 서버에서 쓸 수 없는 백엔드입니다: gemini (쓸 수 있는 백엔드: claude-code, codex)"),
         ("계정이 토큰 한도 설정보다 앞", r#"{"projectId":"p","accountId":"nope"}"#, "계정이 목록에 없습니다: nope"),
-        ("토큰 한도 설정이 미리보기 설정보다 앞", r#"{"projectId":"p","workspace":"local"}"#, "B_STUDIO_SESSION_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: x)"),
+        ("토큰 한도 설정이 미리보기 설정보다 앞", r#"{"projectId":"p","workspace":"local"}"#, "JANGSEUNG_SESSION_TOKEN_LIMIT는 양의 정수여야 합니다 (지금 값: x)"),
         ("계정이 프로젝트 찾기보다 앞(프로젝트도 없다)", r#"{"projectId":"no-such","accountId":"nope"}"#, "계정이 목록에 없습니다: nope"),
         ("허용 목록이 프로젝트 찾기보다 앞(프로젝트도 없다)", r#"{"projectId":"no-such","backend":"gemini"}"#, "이 서버에서 쓸 수 없는 백엔드입니다: gemini (쓸 수 있는 백엔드: claude-code, codex)"),
     ];
@@ -354,17 +354,17 @@ async fn 두_가지가_동시에_틀리면_node가_먼저_보는_쪽의_답이_�
     }
     // 토큰 한도가 맞으면 미리보기 설정이 내 폴더(403)·프로젝트(404)보다 앞이다
     let world2 = World::new();
-    let engine2 = start_with(&world2, &[("B_STUDIO_PREVIEW_DOMAIN", "bad")], None).await;
+    let engine2 = start_with(&world2, &[("JANGSEUNG_PREVIEW_DOMAIN", "bad")], None).await;
     let r = post(&engine2, r#"{"projectId":"no-such","workspace":"local"}"#).await;
     assert_eq!(r.status(), 500);
-    assert!(error_of(&r).starts_with("B_STUDIO_PREVIEW_DOMAIN은 점이 들어간 호스트 이름"), "{}", error_of(&r));
+    assert!(error_of(&r).starts_with("JANGSEUNG_PREVIEW_DOMAIN은 점이 들어간 호스트 이름"), "{}", error_of(&r));
 }
 
 #[tokio::test]
 async fn 터미널_접근은_본문_검사보다_앞이고_route_검사는_프로젝트_찾기보다_앞이다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start_with(&world, &[("B_STUDIO_ALLOWED_HOSTS", "remote.test")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_ALLOWED_HOSTS", "remote.test")], None).await;
     // 앞단이 허용한 다른 이름으로 온 터미널 요청은 403이다(본문이 틀려도)
     for body in ["{\"terminal\":true}", r#"{"projectId":"demo","route":"direct","backend":"claude-code","request":"x","terminal":true}"#] {
         let r = post_raw(&engine, &[("Host", "remote.test")], Some(body)).await;
@@ -385,9 +385,9 @@ async fn 터미널_접근은_본문_검사보다_앞이고_route_검사는_프�
 async fn 터미널을_쓸_수_없는_서버는_route_검사_뒤_프로젝트_찾기_전에_400이다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start_with(&world, &[("B_STUDIO_TERMINAL", "container")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_TERMINAL", "container")], None).await;
     let body = |project: &str| format!(r#"{{"projectId":"{project}","route":"direct","backend":"claude-code","request":"x","terminal":true}}"#);
-    let closed = "터미널로 보낼 수 없는 서버입니다. 세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)";
+    let closed = "터미널로 보낼 수 없는 서버입니다. 세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)";
     assert_eq!(answer(&post(&engine, &body("demo")).await), (400, closed.to_owned()));
     assert_eq!(answer(&post(&engine, &body("no-such")).await), (400, closed.to_owned()), "터미널을 쓸 수 있는지가 프로젝트 찾기보다 앞이다");
     // 형식이 틀리면 그 답이 앞이다
@@ -400,10 +400,10 @@ async fn 직접_고른_ai를_터미널로_띄울_수_없으면_프로젝트를_�
     let _serial = SERIAL.lock().await;
     let world = World::new();
     // 실험 기능이 꺼진 이 컴퓨터 방식: 실험 CLI는 까닭과 함께 400, 지원하는 CLI는 로그인 확인 직전(501)
-    let engine = start_with(&world, &[("B_STUDIO_BACKENDS", "gemini,opencode,commandcode,codex,api")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_BACKENDS", "gemini,opencode,commandcode,codex,api")], None).await;
     for (backend, label) in [("gemini", "Gemini"), ("opencode", "OpenCode"), ("commandcode", "Command Code")] {
         let r = post(&engine, &format!(r#"{{"projectId":"demo","route":"direct","backend":"{backend}","request":"x","terminal":true}}"#)).await;
-        assert_eq!(answer(&r), (400, format!("{backend}: {label} 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다")));
+        assert_eq!(answer(&r), (400, format!("{backend}: {label} 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다")));
     }
     for backend in ["codex", "api", "claude-code"] {
         let r = post(&engine, &format!(r#"{{"projectId":"demo","route":"direct","backend":"{backend}","request":"x","terminal":true}}"#)).await;
@@ -411,11 +411,11 @@ async fn 직접_고른_ai를_터미널로_띄울_수_없으면_프로젝트를_�
     }
     // 컨테이너 방식(실험 기능 켬): API와 실험 CLI는 이 컴퓨터 방식만
     let world = World::new();
-    let engine = start_with(&world, &[("B_STUDIO_BACKENDS", "gemini,api,codex"), ("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "1")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_BACKENDS", "gemini,api,codex"), ("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "1")], None).await;
     let r = post(&engine, r#"{"projectId":"demo","route":"direct","backend":"api","request":"x","terminal":true}"#).await;
     assert_eq!(answer(&r), (400, "api: 컨테이너 방식 터미널은 API 모드(자체 CLI)를 띄우지 않습니다. Claude Code나 Codex를 고르세요".to_owned()));
     let r = post(&engine, r#"{"projectId":"demo","route":"direct","backend":"gemini","request":"x","terminal":true}"#).await;
-    assert_eq!(answer(&r), (400, "gemini: Gemini 세션은 이 컴퓨터 방식 터미널(B_STUDIO_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다".to_owned()));
+    assert_eq!(answer(&r), (400, "gemini: Gemini 세션은 이 컴퓨터 방식 터미널(JANGSEUNG_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다".to_owned()));
     let r = post(&engine, r#"{"projectId":"demo","route":"direct","backend":"codex","request":"x","terminal":true}"#).await;
     assert_eq!(r.status(), 501);
 }
@@ -425,19 +425,19 @@ async fn 인증을_켠_서버는_내_폴더를_403으로_막고_서버_방식_�
     let _serial = SERIAL.lock().await;
     let world = World::new();
     let proxy = [("x-b-studio-proxy-secret", SECRET), ("x-forwarded-user", "dev")];
-    let auth = [("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", SECRET)];
+    let auth = [("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", SECRET)];
     let engine = start_with(&world, &auth, None).await;
     let r = post_raw(&engine, &proxy, Some(r#"{"projectId":"no-such","workspace":"local"}"#)).await;
-    assert_eq!(answer(&r), (403, "내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(B_STUDIO_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요".to_owned()));
+    assert_eq!(answer(&r), (403, "내 폴더에서 바로 작업하기는 인증을 끈 개인 PC(JANGSEUNG_AUTH=none)에서만 쓸 수 있습니다. 여러 사람이 쓰는 서버에서는 복사본으로 시작하세요".to_owned()));
     // 서버 방식 터미널이 꺼져 있으면 다른 주소의 터미널 요청은 까닭과 함께 403
     let remote = [("x-b-studio-proxy-secret", SECRET), ("x-forwarded-user", "dev"), ("Host", "cloud.example")];
     let r = post_raw(&engine, &remote, Some("{\"terminal\":true}")).await;
     assert_eq!(r.status(), 403);
-    assert!(error_of(&r).contains("B_STUDIO_SERVER_TERMINAL=1"), "{}", error_of(&r));
+    assert!(error_of(&r).contains("JANGSEUNG_SERVER_TERMINAL=1"), "{}", error_of(&r));
     // 서버 방식 터미널을 켜면(컨테이너 + 실험 기능) 다른 주소도 받고 로그인을 근거로 삼는다
     let world = World::new();
     let mut on: Vec<(&str, &str)> = auth.to_vec();
-    on.extend([("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "1")]);
+    on.extend([("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "1")]);
     let engine = start_with(&world, &on, None).await;
     let r = post_raw(&engine, &remote, Some("{\"terminal\":true}")).await;
     assert_eq!(answer(&r), (400, "projectId가 필요합니다".to_owned()));
@@ -446,7 +446,7 @@ async fn 인증을_켠_서버는_내_폴더를_403으로_막고_서버_방식_�
     // 이 컴퓨터 방식(host)은 서버 방식에서 어떤 경우에도 닫는다: 켜져 있어도 다른 주소는 403
     let world = World::new();
     let mut host: Vec<(&str, &str)> = auth.to_vec();
-    host.extend([("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_TERMINAL", "host"), ("B_STUDIO_EXPERIMENTAL", "1")]);
+    host.extend([("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_TERMINAL", "host"), ("JANGSEUNG_EXPERIMENTAL", "1")]);
     let engine = start_with(&world, &host, None).await;
     let r = post_raw(&engine, &remote, Some("{\"terminal\":true}")).await;
     assert_eq!(r.status(), 403);
@@ -564,7 +564,7 @@ async fn 폴더_이름은_read_dir의_이름과_정확히_같을_때만_프로�
 #[tokio::test]
 async fn 프로젝트_폴더_설정이_없거나_상대_경로면_프로젝트를_찾는_자리에서_501이고_앞_판정은_그대로다() {
     let _serial = SERIAL.lock().await;
-    for pairs in [vec![("B_STUDIO_PROJECTS_DIR", "relative/projects")], vec![("B_STUDIO_PROJECTS_DIR", "")], vec![("B_STUDIO_PROJECT_REGISTRY", "rel.json")]] {
+    for pairs in [vec![("JANGSEUNG_PROJECTS_DIR", "relative/projects")], vec![("JANGSEUNG_PROJECTS_DIR", "")], vec![("JANGSEUNG_PROJECT_REGISTRY", "rel.json")]] {
         let world = World::new();
         let engine = start_with(&world, &pairs, None).await;
         // 앞 판정(본문·백엔드·계정)은 프로젝트를 몰라도 판정한다
@@ -580,9 +580,9 @@ async fn 프로젝트_폴더_설정이_없거나_상대_경로면_프로젝트�
             assert!(!error_of(&r).contains(world.root.to_str().unwrap()));
         }
     }
-    // 기본 폴더는 Node의 작업 폴더 기준이라 B_STUDIO_PROJECTS_DIR가 없으면 모른다
+    // 기본 폴더는 Node의 작업 폴더 기준이라 JANGSEUNG_PROJECTS_DIR가 없으면 모른다
     let world = World::new();
-    let pairs: Vec<(String, String)> = world.env(&[]).into_iter().filter(|(key, _)| key != "B_STUDIO_PROJECTS_DIR").collect();
+    let pairs: Vec<(String, String)> = world.env(&[]).into_iter().filter(|(key, _)| key != "JANGSEUNG_PROJECTS_DIR").collect();
     let engine = start_env(&world, pairs, None).await;
     assert_eq!(post(&engine, r#"{"projectId":"demo"}"#).await.status(), 501);
     assert_eq!(post(&engine, "{}").await.status(), 400);
@@ -738,18 +738,18 @@ async fn 거절_글에_싣는_글자가_이_읽기와_갈릴_수_있으면_싣�
 async fn 서버_설정이_틀리면_node와_같은_500과_글이다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start_with(&world, &[("B_STUDIO_MODE", " Codex ")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_MODE", " Codex ")], None).await;
     let r = post(&engine, r#"{"projectId":"demo"}"#).await;
-    assert_eq!(answer(&r), (500, "B_STUDIO_MODE는 api, claude-code, codex, commandcode, opencode, gemini, demo 중 하나여야 합니다 (지금 값: Codex)".to_owned()));
+    assert_eq!(answer(&r), (500, "JANGSEUNG_MODE는 api, claude-code, codex, commandcode, opencode, gemini, demo 중 하나여야 합니다 (지금 값: Codex)".to_owned()));
     // 본문 형식 검사는 서버 설정보다 앞이다
     assert_eq!(post(&engine, "{}").await.status(), 400);
     let world = World::new();
-    let engine = start_with(&world, &[("B_STUDIO_BACKENDS", "codex, nope")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_BACKENDS", "codex, nope")], None).await;
     let r = post(&engine, r#"{"projectId":"demo"}"#).await;
-    assert_eq!(answer(&r), (500, "B_STUDIO_BACKENDS에 알 수 없는 백엔드가 있습니다: nope (api, claude-code, codex, commandcode, opencode, gemini)".to_owned()));
-    // 데모 모드는 B_STUDIO_BACKENDS를 읽지 않고 백엔드를 고를 수 없다
+    assert_eq!(answer(&r), (500, "JANGSEUNG_BACKENDS에 알 수 없는 백엔드가 있습니다: nope (api, claude-code, codex, commandcode, opencode, gemini)".to_owned()));
+    // 데모 모드는 JANGSEUNG_BACKENDS를 읽지 않고 백엔드를 고를 수 없다
     let world = World::new();
-    let engine = start_with(&world, &[("B_STUDIO_MODE", "demo"), ("B_STUDIO_BACKENDS", "nope")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_MODE", "demo"), ("JANGSEUNG_BACKENDS", "nope")], None).await;
     assert_eq!(answer(&post(&engine, r#"{"projectId":"demo","backend":"codex"}"#).await), (400, "데모 모드에서는 백엔드를 고를 수 없습니다".to_owned()));
     assert_eq!(post(&engine, r#"{"projectId":"demo","backend":"demo"}"#).await.status(), 501);
     assert_eq!(post(&engine, r#"{"projectId":"demo","backend":""}"#).await.status(), 501);
@@ -884,7 +884,7 @@ async fn 복구를_못_하는_엔진도_만들기_거절은_그대로_답하고_
     )
     .unwrap();
     let before = world.tree();
-    let engine = start_with(&world, &[("B_STUDIO_AGENT_GATEWAY_DIR", "relative/gateway")], None).await;
+    let engine = start_with(&world, &[("JANGSEUNG_AGENT_GATEWAY_DIR", "relative/gateway")], None).await;
     assert_eq!(answer(&post(&engine, r#"{"projectId":"demo","terminal":true}"#).await), (400, "terminal은 route(rules·direct)와 함께만 받습니다".to_owned()));
     assert_eq!(answer(&post(&engine, "{}").await), (400, "projectId가 필요합니다".to_owned()));
     assert_eq!(answer(&post(&engine, r#"{"projectId":"no-such"}"#).await), (404, NOT_FOUND_PROJECT.to_owned()));

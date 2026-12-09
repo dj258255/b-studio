@@ -279,8 +279,8 @@ const SHUTDOWN_CASES: ShutdownCase[] = [
 async function runShutdown(testCase: ShutdownCase) {
   rmSync(path.join(binDir, 'calls.d'), { recursive: true, force: true });
   mkdirSync(path.join(binDir, 'calls.d'));
-  process.env.B_STUDIO_TERMINAL = testCase.terminal;
-  process.env.B_STUDIO_EXPERIMENTAL = '1';
+  process.env.JANGSEUNG_TERMINAL = testCase.terminal;
+  process.env.JANGSEUNG_EXPERIMENTAL = '1';
   const exits: Array<Promise<void>> = [];
   const errors: string[] = [];
   // sessions.ts `registerCleanup`의 반복(상태가 stopped가 아닌 세션마다 두 명령을 따로 띄운다)
@@ -303,8 +303,8 @@ async function runShutdown(testCase: ShutdownCase) {
   const dir = path.join(binDir, 'calls.d');
   const records = readdirSync(dir).map((name) => normalize(readFileSync(path.join(dir, name), 'utf8'), { ids: false }));
   rmSync(dir, { recursive: true, force: true });
-  delete process.env.B_STUDIO_TERMINAL;
-  delete process.env.B_STUDIO_EXPERIMENTAL;
+  delete process.env.JANGSEUNG_TERMINAL;
+  delete process.env.JANGSEUNG_EXPERIMENTAL;
   return { name: testCase.name, terminal: testCase.terminal, sessions: testCase.sessions, calls: records.sort(), errors };
 }
 

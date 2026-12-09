@@ -66,7 +66,7 @@ import { addAiAccount } from './ai-accounts';
 import { createSession, deleteSession, sessionFolderTrustFailure, sessionHistory, stopSession } from './sessions';
 
 // 복사 모드 세션의 폴더를 claude의 폴더 신뢰에 적고 지운다(ADR-222). 모든 설정 파일은 임시 폴더 안의 것이다 — 실제 ~/.claude.json은 읽지도 쓰지도 않는다
-const keys = ['HOME', 'XDG_CONFIG_HOME', 'CLAUDE_CONFIG_DIR', 'B_STUDIO_CLAUDE_CONFIG_DIR', 'B_STUDIO_MODE', 'B_STUDIO_AUTH', 'B_STUDIO_BACKENDS', 'B_STUDIO_SESSIONS_DIR', 'B_STUDIO_TERMINAL'] as const;
+const keys = ['HOME', 'XDG_CONFIG_HOME', 'CLAUDE_CONFIG_DIR', 'JANGSEUNG_CLAUDE_CONFIG_DIR', 'JANGSEUNG_MODE', 'JANGSEUNG_AUTH', 'JANGSEUNG_BACKENDS', 'JANGSEUNG_SESSIONS_DIR', 'JANGSEUNG_TERMINAL'] as const;
 const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
 let root: string;
 let defaultConfig: string;
@@ -101,13 +101,13 @@ beforeEach(async () => {
   process.env.HOME = root;
   process.env.XDG_CONFIG_HOME = path.join(root, 'xdg');
   delete process.env.CLAUDE_CONFIG_DIR;
-  delete process.env.B_STUDIO_CLAUDE_CONFIG_DIR;
+  delete process.env.JANGSEUNG_CLAUDE_CONFIG_DIR;
   // 폴더 신뢰는 이 컴퓨터 방식 터미널이 claude를 띄우는 세션의 일이다. API 세션의 터미널은 자체 CLI를 띄워 적지 않는다(아래 시험)
-  process.env.B_STUDIO_MODE = 'claude-code';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_BACKENDS = 'api';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-  delete process.env.B_STUDIO_TERMINAL;
+  process.env.JANGSEUNG_MODE = 'claude-code';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_BACKENDS = 'api';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+  delete process.env.JANGSEUNG_TERMINAL;
   Object.assign(process.env, { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' });
   const projectDir = path.join(root, 'project');
   await makeProject(projectDir, 'trustproj');
@@ -183,7 +183,7 @@ describe('복사 모드 세션의 폴더 신뢰', () => {
   });
 
   it('컨테이너 방식 터미널은 이 컴퓨터의 설정 파일을 쓰지 않는다', async () => {
-    process.env.B_STUDIO_TERMINAL = 'container';
+    process.env.JANGSEUNG_TERMINAL = 'container';
     const before = await readFile(defaultConfig, 'utf8');
     const created = await createSession('trustproj', 'kim', 'copy');
     expect(await readFile(defaultConfig, 'utf8')).toBe(before);

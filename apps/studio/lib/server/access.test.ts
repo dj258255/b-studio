@@ -14,9 +14,9 @@ const SECRET = 's'.repeat(40);
 
 /** 인증을 켠 서버. admin은 관리자다 */
 function serverMode(): void {
-  vi.stubEnv('B_STUDIO_AUTH', 'proxy');
-  vi.stubEnv('B_STUDIO_AUTH_PROXY_SECRET', SECRET);
-  vi.stubEnv('B_STUDIO_AUTH_ADMINS', 'admin');
+  vi.stubEnv('JANGSEUNG_AUTH', 'proxy');
+  vi.stubEnv('JANGSEUNG_AUTH_PROXY_SECRET', SECRET);
+  vi.stubEnv('JANGSEUNG_AUTH_ADMINS', 'admin');
 }
 
 async function status(run: Promise<void>): Promise<number> {

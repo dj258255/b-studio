@@ -2,7 +2,7 @@
   "http": [
     {
       "body": {
-        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)"
       },
       "contentType": "application/json",
       "method": "GET",
@@ -12,7 +12,7 @@
     },
     {
       "body": {
-        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -23,7 +23,7 @@
     },
     {
       "body": {
-        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)"
+        "error": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -41,7 +41,7 @@
             "id": "a",
             "message": {
               "kind": "status",
-              "message": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)",
+              "message": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)",
               "state": "closed"
             }
           },
@@ -49,7 +49,7 @@
             "id": "b",
             "message": {
               "kind": "status",
-              "message": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)",
+              "message": "세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)",
               "state": "closed"
             }
           }

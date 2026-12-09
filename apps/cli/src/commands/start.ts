@@ -10,7 +10,7 @@ import { createLaunchDeps, HEALTH_PATH, runLaunch, studioOrigin, type LaunchMode
  * 실험 기능은 desk의 실험 화면(여러 AI 비교 등)이 보이도록 계속 켠다. desk가 띄울 수 있는 CLI는 Claude Code(기본 모드)와 Codex다.
  * 사용자가 이미 정한 값은 그대로 둔다
  */
-export const STUDIO_SERVER_ENV: Readonly<Record<string, string>> = { B_STUDIO_EXPERIMENTAL: '1', B_STUDIO_BACKENDS: 'codex' };
+export const STUDIO_SERVER_ENV: Readonly<Record<string, string>> = { JANGSEUNG_EXPERIMENTAL: '1', JANGSEUNG_BACKENDS: 'codex' };
 
 const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const CLEAR_LINE = '\r\x1b[2K';

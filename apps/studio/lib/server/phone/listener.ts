@@ -4,13 +4,14 @@ import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 import { authConfig } from '../auth';
 import { PhoneGateway, MAX_PAIR_BODY, MAX_RPC_BODY, type GatewayDeps } from './gateway';
 import { readSettings, writeSettings } from './state';
+import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 휴대폰 통로의 귀. 스튜디오 본 서버(127.0.0.1)와 **따로** 사설 네트워크 주소에만 연다 — 본 서버의 주소는 그대로고,
  * 이 귀는 `/phone/v1/*` 네 경로만 안다(나머지는 404). 짝짓기 스위치가 켜졌을 때만 열고, 끄면 닫는다(기본 꺼짐).
  *
  * 바인드는 0.0.0.0이 아니라 이 컴퓨터의 사설 IPv4 주소마다 하나씩이다(RFC1918, Tailscale 같은 100.64.0.0/10, 링크 로컬).
- * 공인 주소로 열린 인터페이스에는 귀를 열지 않는다. 운영자가 B_STUDIO_PHONE_HOSTS(쉼표)로 바인드할 주소를 직접 정할 수 있고, 그때는 그 값을 따른다.
+ * 공인 주소로 열린 인터페이스에는 귀를 열지 않는다. 운영자가 JANGSEUNG_PHONE_HOSTS(쉼표)로 바인드할 주소를 직접 정할 수 있고, 그때는 그 값을 따른다.
  * 받은 연결의 상대 주소도 사설·루프백이 아니면 끊는다(운영자 지정 시 제외). 암호 통로라 쿠키·CORS를 쓰지 않으므로 브라우저를 통한 요청은 읽히지 않는다
  */
 
@@ -34,7 +35,7 @@ export function isPrivatePeer(address: string | undefined): boolean {
 
 /** 귀를 열 주소들. 운영자가 정했으면 그 값, 아니면 이 컴퓨터의 사설 IPv4 */
 export function phoneHosts(env: Record<string, string | undefined> = process.env, interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces()): string[] {
-  const configured = env.B_STUDIO_PHONE_HOSTS?.split(',').map((host) => host.trim()).filter(Boolean);
+  const configured = readEnv(env, 'JANGSEUNG_PHONE_HOSTS')?.split(',').map((host) => host.trim()).filter(Boolean);
   if (configured && configured.length > 0) return [...new Set(configured)];
   const found: string[] = [];
   for (const list of Object.values(interfaces)) {
@@ -72,10 +73,10 @@ export function phoneListening(): PhoneListening | undefined {
   return runtime().listening;
 }
 
-/** 운영자가 이 서버에서 짝짓기를 허용했는가. 개인 PC(인증 없음)는 늘 가능하고, 인증을 켠 서버는 B_STUDIO_PHONE=1일 때만(허용 목록, 설정이 틀리면 불가) */
+/** 운영자가 이 서버에서 짝짓기를 허용했는가. 개인 PC(인증 없음)는 늘 가능하고, 인증을 켠 서버는 JANGSEUNG_PHONE=1일 때만(허용 목록, 설정이 틀리면 불가) */
 export function phoneAllowed(env: Record<string, string | undefined> = process.env): boolean {
   try {
-    return authConfig(env).mode === 'none' || env.B_STUDIO_PHONE === '1';
+    return authConfig(env).mode === 'none' || readEnv(env, 'JANGSEUNG_PHONE') === '1';
   } catch {
     return false;
   }
@@ -151,7 +152,7 @@ export async function startPhoneListener(options: { env?: Record<string, string 
   const hosts = phoneHosts(env);
   if (hosts.length === 0) throw new Error('휴대폰이 닿을 수 있는 사설 네트워크 주소(같은 와이파이)가 이 컴퓨터에 없습니다');
   const gateway = new PhoneGateway({ env, dispatch: rt.dispatch, ...(options.now ? { now: options.now } : {}), ...(options.userValid ? { userValid: options.userValid } : {}) });
-  const handler = createPhoneHttpHandler(gateway, { checkPeer: !env.B_STUDIO_PHONE_HOSTS?.trim() });
+  const handler = createPhoneHttpHandler(gateway, { checkPeer: !readEnv(env, 'JANGSEUNG_PHONE_HOSTS')?.trim() });
   let port = options.port ?? readSettings(env).port;
   const servers: Server[] = [];
   const opened: string[] = [];

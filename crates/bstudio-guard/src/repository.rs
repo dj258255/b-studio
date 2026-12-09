@@ -128,7 +128,7 @@ fn strip_port(host: &str) -> &str {
 }
 
 /// git 원격 주소를 해석한다. `parsed`가 있으면 스킴 꼴(껍데기가 `new URL`로 읽은 조각), 없으면 scp 꼴·로컬 경로다.
-/// `provider`는 `B_STUDIO_GIT_PROVIDER` 값 그대로다(앞뒤 공백·대소문자를 따지지 않는다 — 정확히 `github`·`gitlab`·`gitea`만)
+/// `provider`는 `JANGSEUNG_GIT_PROVIDER` 값 그대로다(앞뒤 공백·대소문자를 따지지 않는다 — 정확히 `github`·`gitlab`·`gitea`만)
 pub fn parse_remote(url: &str, parsed: Option<&ParsedUrl>, provider: Option<&str>) -> RemoteLocation {
     let trimmed = js::trim(url);
     let (host, repo_path, scheme) = if let Some(parsed) = parsed {

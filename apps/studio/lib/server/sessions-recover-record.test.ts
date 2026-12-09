@@ -40,10 +40,10 @@ vi.mock('./session-terminal', () => ({
 
 import { getSnapshot, recoverSessions } from './sessions';
 
-const saved = { sessions: process.env.B_STUDIO_SESSIONS_DIR };
+const saved = { sessions: process.env.JANGSEUNG_SESSIONS_DIR };
 afterAll(() => {
-  if (saved.sessions === undefined) delete process.env.B_STUDIO_SESSIONS_DIR;
-  else process.env.B_STUDIO_SESSIONS_DIR = saved.sessions;
+  if (saved.sessions === undefined) delete process.env.JANGSEUNG_SESSIONS_DIR;
+  else process.env.JANGSEUNG_SESSIONS_DIR = saved.sessions;
 });
 
 async function persisted(root: string, id: string, pid: number, historyJson: string): Promise<void> {
@@ -66,7 +66,7 @@ async function persisted(root: string, id: string, pid: number, historyJson: str
 describe('저장한 기록을 올리지 못한 세션', () => {
   it('그 세션만 건너뛰고 다른 세션은 복구한다', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'b-studio-recover-record-'));
-    process.env.B_STUDIO_SESSIONS_DIR = root;
+    process.env.JANGSEUNG_SESSIONS_DIR = root;
     const dead = spawnSync('true').pid!;
     const deep = `${'['.repeat(200_000)}1${']'.repeat(200_000)}`;
     await persisted(root, 'aaa111', dead, `[{"type":"notice","text":"깊은 값","value":${deep}}]`);

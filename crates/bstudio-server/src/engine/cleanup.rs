@@ -54,7 +54,7 @@ pub struct CleanupConfig {
     pub(super) tmp_dir: String,
     /// `providerFromEnv()`가 던지는 글(틀린 설정이면). 없으면 로컬 Docker다
     pub(super) provider_error: Option<String>,
-    /// `sessionTerminalMode()`. 모르는 값(B_STUDIO_TERMINAL 오타)이면 Node는 던지고 `disposeSessionTerminal` 단계를 건너뛴다
+    /// `sessionTerminalMode()`. 모르는 값(JANGSEUNG_TERMINAL 오타)이면 Node는 던지고 `disposeSessionTerminal` 단계를 건너뛴다
     pub(super) terminal_mode: Option<TerminalMode>,
 }
 
@@ -69,16 +69,16 @@ fn node_tmpdir(env: &Env) -> String {
 
 /// `providerFromEnv()`가 던지는 글. 던지지 않으면 없다. 읽는 규칙과 글이 packages/sandbox/src/provider.ts와 같다
 fn provider_error(env: &Env) -> Option<String> {
-    if env.get("B_STUDIO_CONTAINER_RUNTIME").is_some_and(|value| !js::trim(value).is_empty()) {
-        return Some("`B_STUDIO_CONTAINER_RUNTIME`은 더는 지원하지 않습니다. 이 환경 변수를 지우세요".to_owned());
+    if env.get("JANGSEUNG_CONTAINER_RUNTIME").is_some_and(|value| !js::trim(value).is_empty()) {
+        return Some("`JANGSEUNG_CONTAINER_RUNTIME`은 더는 지원하지 않습니다. 이 환경 변수를 지우세요".to_owned());
     }
-    let configured = env.get("B_STUDIO_SANDBOX_PROVIDER").map(js::trim).unwrap_or("");
+    let configured = env.get("JANGSEUNG_SANDBOX_PROVIDER").map(js::trim).unwrap_or("");
     let kind = if configured.is_empty() { "docker" } else { configured };
     if kind.to_lowercase() == "kubernetes" {
-        return Some("더는 지원하지 않습니다: Kubernetes 제공자(B_STUDIO_SANDBOX_PROVIDER=kubernetes)는 지웠습니다. 이 값을 지우면 로컬 Docker로 시작합니다".to_owned());
+        return Some("더는 지원하지 않습니다: Kubernetes 제공자(JANGSEUNG_SANDBOX_PROVIDER=kubernetes)는 지웠습니다. 이 값을 지우면 로컬 Docker로 시작합니다".to_owned());
     }
     if kind != "docker" {
-        return Some(format!("B_STUDIO_SANDBOX_PROVIDER는 docker여야 합니다 (지금 값: {kind})"));
+        return Some(format!("JANGSEUNG_SANDBOX_PROVIDER는 docker여야 합니다 (지금 값: {kind})"));
     }
     None
 }
@@ -103,8 +103,8 @@ impl CleanupConfig {
             let home = auth::home_dir(env).ok_or_else(|| "홈 폴더를 알 수 없어 정리할 폴더를 정할 수 없습니다".to_owned())?;
             Ok(if home.is_empty() { rest.to_owned() } else { format!("{home}/{rest}") })
         };
-        // `path.resolve(process.env.B_STUDIO_AGENT_GATEWAY_DIR ?? path.join(homedir(), '.cache/b-studio/agent-gateway'))`
-        let gateway_raw = match env.get("B_STUDIO_AGENT_GATEWAY_DIR") {
+        // `path.resolve(process.env.JANGSEUNG_AGENT_GATEWAY_DIR ?? path.join(homedir(), '.cache/b-studio/agent-gateway'))`
+        let gateway_raw = match env.get("JANGSEUNG_AGENT_GATEWAY_DIR") {
             Some(dir) => dir.to_owned(),
             None => under_home(".cache/b-studio/agent-gateway")?,
         };
@@ -114,14 +114,14 @@ impl CleanupConfig {
         if !tmp.starts_with('/') {
             return Err(format!("임시 폴더가 상대 경로입니다({tmp}): Node는 작업 폴더가 달라 같은 폴더를 가리킨다고 확신할 수 없습니다. 절대 경로로 적으세요"));
         }
-        let terminal_mode = match env.get("B_STUDIO_TERMINAL").map(auth::js_trim).unwrap_or("") {
+        let terminal_mode = match env.get("JANGSEUNG_TERMINAL").map(auth::js_trim).unwrap_or("") {
             "" | "host" => Some(TerminalMode::Host),
             "container" => Some(TerminalMode::Container),
             _ => None,
         };
         Ok(Self {
             docker_bin: "docker".to_owned(),
-            gateway_root: PathBuf::from(absolute("관문 설정 폴더(B_STUDIO_AGENT_GATEWAY_DIR)", gateway_raw)?),
+            gateway_root: PathBuf::from(absolute("관문 설정 폴더(JANGSEUNG_AGENT_GATEWAY_DIR)", gateway_raw)?),
             asset_root: absolute("평가 자산 폴더", asset_raw)?,
             tmp_dir: tmp,
             provider_error: provider_error(env),
@@ -291,11 +291,11 @@ pub async fn clean_terminal_leftovers(config: &CleanupConfig, cleanup: &Cleanup)
         eprintln!("[b-studio] 이전 세션 터미널을 정리하지 않았습니다: 샌드박스 id의 꼴이 아닙니다 {session_id}");
         return;
     }
-    // `disposeSessionTerminal`: 지금 방식의 백엔드 하나. 방식을 읽지 못하면(B_STUDIO_TERMINAL 오타) Node는 여기서 던지고 로그만 남긴다
+    // `disposeSessionTerminal`: 지금 방식의 백엔드 하나. 방식을 읽지 못하면(JANGSEUNG_TERMINAL 오타) Node는 여기서 던지고 로그만 남긴다
     match config.terminal_mode {
         Some(TerminalMode::Container) => remove_container_backend(config, sandbox_id).await,
         Some(TerminalMode::Host) => remove_host_backend(config, sandbox_id).await,
-        None => eprintln!("[b-studio] 이전 세션 터미널을 정리하지 못했습니다 {session_id} B_STUDIO_TERMINAL은 container, host 중 하나여야 합니다"),
+        None => eprintln!("[b-studio] 이전 세션 터미널을 정리하지 못했습니다 {session_id} JANGSEUNG_TERMINAL은 container, host 중 하나여야 합니다"),
     }
     // `removeTerminalLeftovers`: 스튜디오를 다른 방식으로 띄웠을 수 있다. 두 방식의 찌꺼기를 모두 치운다(`Promise.allSettled`로 동시에)
     tokio::join!(remove_container_backend(config, sandbox_id), remove_host_backend(config, sandbox_id));
@@ -390,13 +390,13 @@ mod tests {
     #[test]
     fn 지금_제공자의_틀린_설정은_node와_같은_글이다() {
         assert_eq!(provider_error(&env(&[])), None);
-        assert_eq!(provider_error(&env(&[("B_STUDIO_SANDBOX_PROVIDER", " docker ")])), None);
-        assert!(provider_error(&env(&[("B_STUDIO_CONTAINER_RUNTIME", "runsc")])).unwrap().contains("더는 지원하지 않습니다"));
-        assert_eq!(provider_error(&env(&[("B_STUDIO_CONTAINER_RUNTIME", "  ")])), None);
-        assert!(provider_error(&env(&[("B_STUDIO_SANDBOX_PROVIDER", "Kubernetes")])).unwrap().contains("Kubernetes 제공자"));
-        assert_eq!(provider_error(&env(&[("B_STUDIO_SANDBOX_PROVIDER", "podman")])).unwrap(), "B_STUDIO_SANDBOX_PROVIDER는 docker여야 합니다 (지금 값: podman)");
+        assert_eq!(provider_error(&env(&[("JANGSEUNG_SANDBOX_PROVIDER", " docker ")])), None);
+        assert!(provider_error(&env(&[("JANGSEUNG_CONTAINER_RUNTIME", "runsc")])).unwrap().contains("더는 지원하지 않습니다"));
+        assert_eq!(provider_error(&env(&[("JANGSEUNG_CONTAINER_RUNTIME", "  ")])), None);
+        assert!(provider_error(&env(&[("JANGSEUNG_SANDBOX_PROVIDER", "Kubernetes")])).unwrap().contains("Kubernetes 제공자"));
+        assert_eq!(provider_error(&env(&[("JANGSEUNG_SANDBOX_PROVIDER", "podman")])).unwrap(), "JANGSEUNG_SANDBOX_PROVIDER는 docker여야 합니다 (지금 값: podman)");
         // 빈 값은 기본(docker)이다
-        assert_eq!(provider_error(&env(&[("B_STUDIO_SANDBOX_PROVIDER", "")])), None);
+        assert_eq!(provider_error(&env(&[("JANGSEUNG_SANDBOX_PROVIDER", "")])), None);
     }
 
     #[test]
@@ -406,14 +406,14 @@ mod tests {
         assert_eq!(config.asset_root, "/h/.cache/b-studio/evaluation-assets");
         assert_eq!(config.tmp_dir, "/t");
         assert_eq!(config.terminal_mode, Some(TerminalMode::Host));
-        assert_eq!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("B_STUDIO_AGENT_GATEWAY_DIR", "/g/./x/")])).unwrap().gateway_root, PathBuf::from("/g/x"));
-        assert!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("B_STUDIO_AGENT_GATEWAY_DIR", "rel")])).is_err());
-        assert!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("B_STUDIO_AGENT_GATEWAY_DIR", "")])).is_err());
+        assert_eq!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("JANGSEUNG_AGENT_GATEWAY_DIR", "/g/./x/")])).unwrap().gateway_root, PathBuf::from("/g/x"));
+        assert!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("JANGSEUNG_AGENT_GATEWAY_DIR", "rel")])).is_err());
+        assert!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("JANGSEUNG_AGENT_GATEWAY_DIR", "")])).is_err());
         assert!(CleanupConfig::from_env(&env(&[("HOME", "")])).is_err());
         assert!(CleanupConfig::from_env(&env(&[("HOME", "rel")])).is_err());
         assert!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("TMPDIR", "rel")])).is_err());
-        assert_eq!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("B_STUDIO_TERMINAL", "container")])).unwrap().terminal_mode, Some(TerminalMode::Container));
-        assert_eq!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("B_STUDIO_TERMINAL", "kontainer")])).unwrap().terminal_mode, None);
+        assert_eq!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("JANGSEUNG_TERMINAL", "container")])).unwrap().terminal_mode, Some(TerminalMode::Container));
+        assert_eq!(CleanupConfig::from_env(&env(&[("HOME", "/h"), ("JANGSEUNG_TERMINAL", "kontainer")])).unwrap().terminal_mode, None);
     }
 
     #[test]

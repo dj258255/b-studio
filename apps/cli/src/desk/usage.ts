@@ -319,7 +319,7 @@ export function spendLines(spend: DeskSpend, width: number, theme: Theme = DEFAU
     lines.push(fitAnsi(`    ${muted}${backend}${' '.repeat(Math.max(1, 8 - stringWidth(backend)))}${RESET}${model}  ${text}${tokens}${RESET}  ${cost}`, width));
   }
   if (spend.priceError) lines.push(fitAnsi(`  ${fg(theme, 'yellow')}${spend.priceError}${RESET}`, width));
-  else if (spend.today.missingPrice || spend.week.missingPrice) lines.push(fitAnsi(`  ${muted}단가 없음: 비용을 보려면 B_STUDIO_TOKEN_PRICES_JSON에 모델 단가를 넣으세요${RESET}`, width));
+  else if (spend.today.missingPrice || spend.week.missingPrice) lines.push(fitAnsi(`  ${muted}단가 없음: 비용을 보려면 JANGSEUNG_TOKEN_PRICES_JSON에 모델 단가를 넣으세요${RESET}`, width));
   return lines;
 }
 

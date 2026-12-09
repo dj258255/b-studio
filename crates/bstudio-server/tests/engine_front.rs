@@ -64,7 +64,7 @@ async fn start(dir: &Path, env: &[(&str, &str)], gate: AuthGate) -> Engine {
 /// 인증을 끈 개인 PC처럼 판단하는 엔진(사용자는 로컬 사용자)
 async fn start_open(dir: &Path) -> Engine {
     let file = local_token().1.to_string_lossy().into_owned();
-    start(dir, &[("HOME", "/nonexistent-home"), ("B_STUDIO_LOCAL_TOKEN_FILE", file.as_str())], AuthGate::with_env(token_env())).await
+    start(dir, &[("HOME", "/nonexistent-home"), ("JANGSEUNG_LOCAL_TOKEN_FILE", file.as_str())], AuthGate::with_env(token_env())).await
 }
 
 /// 이 시험 파일이 쓰는 로컬 토큰. 엔진이 시작할 때 만드는 코드(`local_token::create`)로 한 번 만들어 모든 시험이 같은 파일을 가리킨다
@@ -73,7 +73,7 @@ fn local_token() -> &'static (tempfile::TempDir, std::path::PathBuf, String) {
     TOKEN.get_or_init(|| {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("launch/local-token");
-        let env = Env::from_pairs([("B_STUDIO_LOCAL_TOKEN_FILE".to_string(), file.to_string_lossy().into_owned())]);
+        let env = Env::from_pairs([("JANGSEUNG_LOCAL_TOKEN_FILE".to_string(), file.to_string_lossy().into_owned())]);
         assert_eq!(bstudio_server::engine::local_token::create(&env).unwrap(), file);
         let token = std::fs::read_to_string(&file).unwrap().trim_end().to_string();
         (dir, file, token)
@@ -95,7 +95,7 @@ fn request_with_cookie(target: &str, cookie: Option<&str>) -> String {
 }
 
 fn token_env() -> Env {
-    Env::from_pairs([("HOME".to_string(), "/nonexistent-home".to_string()), ("B_STUDIO_LOCAL_TOKEN_FILE".to_string(), local_token().1.to_string_lossy().into_owned())])
+    Env::from_pairs([("HOME".to_string(), "/nonexistent-home".to_string()), ("JANGSEUNG_LOCAL_TOKEN_FILE".to_string(), local_token().1.to_string_lossy().into_owned())])
 }
 
 async fn get(engine: &Engine, target: &str) -> RawResponse {
@@ -230,7 +230,7 @@ async fn 인증을_켜면_사용자를_확인한_요청에만_세션을_답한�
     let dir = tempfile::tempdir().unwrap();
     three_sessions(dir.path());
     let secret = "s".repeat(40);
-    let env = [("HOME", "/nonexistent-home"), ("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", secret.as_str())];
+    let env = [("HOME", "/nonexistent-home"), ("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", secret.as_str())];
     let engine = start(dir.path(), &env, AuthGate::with_env(Env::from_pairs(env.iter().map(|(k, v)| (k.to_string(), v.to_string()))))).await;
 
     // 사용자를 확인하지 못한 요청은 앞단이 지금처럼 거절한다(엔진까지 오지 않는다)
@@ -283,7 +283,7 @@ async fn health는_로그인_없이_열리고_세션_폴더를_읽지_않는다(
     let dir = tempfile::tempdir().unwrap();
     three_sessions(dir.path());
     let secret = "s".repeat(40);
-    let env = [("HOME", "/nonexistent-home"), ("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", secret.as_str())];
+    let env = [("HOME", "/nonexistent-home"), ("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", secret.as_str())];
     let engine = start(dir.path(), &env, AuthGate::with_env(Env::from_pairs(env.iter().map(|(k, v)| (k.to_string(), v.to_string()))))).await;
     let health = get(&engine, "/api/health").await;
     assert_eq!(health.status(), 200);
@@ -310,26 +310,26 @@ async fn health의_terminal과_experimental은_node와_같은_규칙으로_읽�
     };
     // 인증을 끈 개인 PC: 비었거나 host면 열고, container는 실험 기능이 필요하다. 오타는 닫는다
     assert_eq!(body(vec![]).await, (true, false));
-    assert_eq!(body(vec![("B_STUDIO_TERMINAL", " host ")]).await, (true, false));
-    assert_eq!(body(vec![("B_STUDIO_TERMINAL", "container")]).await, (false, false));
-    assert_eq!(body(vec![("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "ON")]).await, (true, true));
-    assert_eq!(body(vec![("B_STUDIO_TERMINAL", "hots"), ("B_STUDIO_EXPERIMENTAL", "1")]).await, (false, true));
-    assert_eq!(body(vec![("B_STUDIO_EXPERIMENTAL", "yes")]).await, (true, false));
+    assert_eq!(body(vec![("JANGSEUNG_TERMINAL", " host ")]).await, (true, false));
+    assert_eq!(body(vec![("JANGSEUNG_TERMINAL", "container")]).await, (false, false));
+    assert_eq!(body(vec![("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "ON")]).await, (true, true));
+    assert_eq!(body(vec![("JANGSEUNG_TERMINAL", "hots"), ("JANGSEUNG_EXPERIMENTAL", "1")]).await, (false, true));
+    assert_eq!(body(vec![("JANGSEUNG_EXPERIMENTAL", "yes")]).await, (true, false));
     // 인증을 켠 서버 방식: 셋이 모두 맞을 때만 연다
     let secret = "p".repeat(40);
     let secret: &'static str = Box::leak(secret.into_boxed_str());
     let proxy = |extra: Vec<(&'static str, &'static str)>| {
-        let mut env = vec![("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", secret)];
+        let mut env = vec![("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", secret)];
         env.extend(extra);
         env
     };
     assert_eq!(body(proxy(vec![])).await.0, false);
-    assert_eq!(body(proxy(vec![("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "1")])).await.0, true);
-    assert_eq!(body(proxy(vec![("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_EXPERIMENTAL", "1")])).await.0, false, "container를 적지 않으면 닫는다");
-    assert_eq!(body(proxy(vec![("B_STUDIO_SERVER_TERMINAL", "true"), ("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "1")])).await.0, false);
-    assert_eq!(body(proxy(vec![("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_TERMINAL", "container")])).await.0, false);
+    assert_eq!(body(proxy(vec![("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "1")])).await.0, true);
+    assert_eq!(body(proxy(vec![("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_EXPERIMENTAL", "1")])).await.0, false, "container를 적지 않으면 닫는다");
+    assert_eq!(body(proxy(vec![("JANGSEUNG_SERVER_TERMINAL", "true"), ("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "1")])).await.0, false);
+    assert_eq!(body(proxy(vec![("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_TERMINAL", "container")])).await.0, false);
     // 인증 설정이 틀리면(프록시 비밀이 짧다) 닫는다
-    assert_eq!(body(vec![("B_STUDIO_AUTH", "proxy"), ("B_STUDIO_AUTH_PROXY_SECRET", "short"), ("B_STUDIO_SERVER_TERMINAL", "1"), ("B_STUDIO_TERMINAL", "container"), ("B_STUDIO_EXPERIMENTAL", "1")]).await.0, false);
+    assert_eq!(body(vec![("JANGSEUNG_AUTH", "proxy"), ("JANGSEUNG_AUTH_PROXY_SECRET", "short"), ("JANGSEUNG_SERVER_TERMINAL", "1"), ("JANGSEUNG_TERMINAL", "container"), ("JANGSEUNG_EXPERIMENTAL", "1")]).await.0, false);
 }
 
 #[tokio::test]
@@ -354,7 +354,7 @@ async fn 치울_것이_있는_폴더도_세션_라우트를_답한다_정리는_
     three_sessions(dir.path());
     put(dir.path(), "z", &stored("z", "p1", "ready", dead_pid(), "2026-11-04T00:00:00.000Z", "[]"));
     let token_file = local_token().1.to_string_lossy().into_owned();
-    let pairs = [("HOME", "/nonexistent-home"), ("B_STUDIO_AGENT_GATEWAY_DIR", "relative/gateway"), ("B_STUDIO_LOCAL_TOKEN_FILE", token_file.as_str())];
+    let pairs = [("HOME", "/nonexistent-home"), ("JANGSEUNG_AGENT_GATEWAY_DIR", "relative/gateway"), ("JANGSEUNG_LOCAL_TOKEN_FILE", token_file.as_str())];
     let engine = start(dir.path(), &pairs, AuthGate::with_env(Env::from_pairs(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string()))))).await;
     for target in ["/api/sessions", "/api/sessions?projectId=p1", "/api/sessions/a", "/api/sessions/z", "/api/sessions/nope", "/api/sessions/a/events"] {
         let response = get(&engine, target).await;
@@ -541,7 +541,7 @@ async fn 토큰_파일이_없으면_앞단은_판단하지_않고_세션_데이�
     let dir = tempfile::tempdir().unwrap();
     three_sessions(dir.path());
     let missing = dir.path().join("없는/local-token").to_string_lossy().into_owned();
-    let env = [("HOME", "/nonexistent-home"), ("B_STUDIO_LOCAL_TOKEN_FILE", missing.as_str())];
+    let env = [("HOME", "/nonexistent-home"), ("JANGSEUNG_LOCAL_TOKEN_FILE", missing.as_str())];
     let engine = start(dir.path(), &env, AuthGate::with_env(Env::from_pairs(env.iter().map(|(k, v)| (k.to_string(), v.to_string()))))).await;
     // 쿠키가 있어도 파일을 읽지 못하면 Defer이고 이 엔진에는 Node가 없으므로 데이터를 주지 않는다(501)
     for target in ["/api/sessions", "/api/sessions/a", "/api/sessions/a/events"] {

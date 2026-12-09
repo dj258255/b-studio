@@ -52,7 +52,7 @@ beforeEach(() => {
 describe('resolveRepositoryToken', () => {
   it('환경 변수 토큰이 있으면 그것을 쓰고 gh CLI는 부르지 않는다', async () => {
     const ghToken = vi.fn(async () => 'from-cli');
-    const token = await resolveRepositoryToken('github', { env: { B_STUDIO_GITHUB_TOKEN: 'from-env' }, allowGhCli: true, ghToken });
+    const token = await resolveRepositoryToken('github', { env: { JANGSEUNG_GITHUB_TOKEN: 'from-env' }, allowGhCli: true, ghToken });
 
     expect(token).toBe('from-env');
     expect(ghToken).not.toHaveBeenCalled();
@@ -141,7 +141,7 @@ describe('projectRepositoryIssues', () => {
   });
 
   it('토큰이 없으면 no_token 이유와 설정 방법을 알려 준다', async () => {
-    delete process.env.B_STUDIO_GITHUB_TOKEN;
+    delete process.env.JANGSEUNG_GITHUB_TOKEN;
     const result = await projectRepositoryIssues('orders-no-token');
 
     expect(result.ok).toBe(false);
@@ -152,30 +152,30 @@ describe('projectRepositoryIssues', () => {
   });
 
   it('토큰이 있으면 이슈 목록을 받아 그대로 돌려준다', async () => {
-    process.env.B_STUDIO_GITHUB_TOKEN = 'ghp_test';
+    process.env.JANGSEUNG_GITHUB_TOKEN = 'ghp_test';
     spies.listIssues.mockResolvedValue([{ number: 1, title: '버그', author: 'yuna', labels: [], updatedAt: '2026-09-01T00:00:00Z', url: 'https://github.com/acme/orders/issues/1', state: 'open' }]);
 
     const result = await projectRepositoryIssues('orders-ok');
 
     expect(result.ok).toBe(true);
     expect(result.issues).toHaveLength(1);
-    delete process.env.B_STUDIO_GITHUB_TOKEN;
+    delete process.env.JANGSEUNG_GITHUB_TOKEN;
   });
 
   it('사용량 한도에 걸리면 rate_limited 이유로 돌려준다', async () => {
-    process.env.B_STUDIO_GITHUB_TOKEN = 'ghp_test';
+    process.env.JANGSEUNG_GITHUB_TOKEN = 'ghp_test';
     spies.listIssues.mockRejectedValue(new RepositoryRateLimitError('GitHub API 사용량 한도에 걸렸습니다', '2026-09-01T00:00:00Z'));
 
     const result = await projectRepositoryIssues('orders-limited');
 
     expect(result).toMatchObject({ ok: false, reason: 'rate_limited' });
-    delete process.env.B_STUDIO_GITHUB_TOKEN;
+    delete process.env.JANGSEUNG_GITHUB_TOKEN;
   });
 });
 
 describe('projectRepositoryPulls', () => {
   it('헤드 브랜치가 이 프로젝트의 jangseung 세션 브랜치면 세션 id를 채운다', async () => {
-    process.env.B_STUDIO_GITHUB_TOKEN = 'ghp_test';
+    process.env.JANGSEUNG_GITHUB_TOKEN = 'ghp_test';
     spies.listPullRequests.mockImplementation((async (_remote: unknown, options: { branchSessionId?: (branch: string) => string | undefined }) => [
       {
         number: 5,
@@ -196,6 +196,6 @@ describe('projectRepositoryPulls', () => {
 
     expect(result.ok).toBe(true);
     expect(result.pulls?.[0]?.sessionId).toBe('s1');
-    delete process.env.B_STUDIO_GITHUB_TOKEN;
+    delete process.env.JANGSEUNG_GITHUB_TOKEN;
   });
 });

@@ -1,11 +1,11 @@
 /**
  * 내가 정한 규칙(#822)을 스튜디오 상태 폴더에 두고, 요청마다 쓸 백엔드를 고른다.
  *
- * 파일은 `~/.cache/b-studio/backend-rules.json`(바꿀 때 `B_STUDIO_BACKEND_RULES_FILE`)이고, model-defaults.ts와 같이
+ * 파일은 `~/.cache/b-studio/backend-rules.json`(바꿀 때 `JANGSEUNG_BACKEND_RULES_FILE`)이고, model-defaults.ts와 같이
  * 임시 파일에 쓴 뒤 이름을 바꾸며 0600으로 둔다. 사용자의 저장소에는 아무것도 남기지 않는다.
  *
  * 고르기: 맞는 규칙을 위에서부터 보고, 지금 서버가 허용하고 로그인돼 있는 첫 후보를 쓴다. 맞는 규칙이 로그인 전이면 까닭을 남기고
- * 다음으로 간다. 규칙도 기본값도 없으면 서버의 기본 백엔드(B_STUDIO_MODE)다.
+ * 다음으로 간다. 규칙도 기본값도 없으면 서버의 기본 백엔드(JANGSEUNG_MODE)다.
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -17,9 +17,10 @@ import type { SessionMode } from '../studio-events';
 import { accountProcessEnv, resolveSessionAccount } from './ai-accounts';
 import { StudioError } from './errors';
 import { allowedBackends, assertBackendReady, resolveSessionBackend } from './sessions';
+import { readEnv } from '@jangseung/spec/env';
 
 export interface RoutingDeps {
-  /** 지금 서버가 허용하는 백엔드(B_STUDIO_MODE + B_STUDIO_BACKENDS) */
+  /** 지금 서버가 허용하는 백엔드(JANGSEUNG_MODE + JANGSEUNG_BACKENDS) */
   allowed(): readonly string[];
   /** 규칙이 없을 때 쓰는 서버의 기본 백엔드 */
   defaultBackend(): string;
@@ -51,7 +52,7 @@ export interface RoutingDecision {
 let cache: { rules: BackendRules; error?: string } | undefined;
 
 function filePath(): string {
-  return path.resolve(process.env.B_STUDIO_BACKEND_RULES_FILE ?? path.join(homedir(), '.cache', 'b-studio', 'backend-rules.json'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_BACKEND_RULES_FILE') ?? path.join(homedir(), '.cache', 'b-studio', 'backend-rules.json'));
 }
 
 /**
@@ -138,7 +139,7 @@ export async function chooseBackend(input: { request: string; intent: RuleIntent
   for (const candidate of candidates) {
     const account = candidate.accountId ? { accountId: candidate.accountId } : {};
     if (!allowed.has(candidate.backend)) {
-      skipped.push({ rule: candidate.rule, backend: candidate.backend, ...account, reason: `이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS)` });
+      skipped.push({ rule: candidate.rule, backend: candidate.backend, ...account, reason: `이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS)` });
       continue;
     }
     const unusable = input.only?.(candidate.backend);
@@ -175,7 +176,7 @@ export async function chooseDirect(
   input: { backend: string; model?: string; accountId?: string; request: string; intent: RuleIntent; cwd: string; only?: BackendFilter },
   deps: RoutingDeps = defaultDeps(),
 ): Promise<RoutingDecision> {
-  if (!deps.allowed().includes(input.backend)) throw new StudioError(400, `이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): ${input.backend}`);
+  if (!deps.allowed().includes(input.backend)) throw new StudioError(400, `이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): ${input.backend}`);
   const unusable = input.only?.(input.backend);
   if (unusable !== undefined) throw new StudioError(400, `${input.backend}: ${unusable}`);
   try {

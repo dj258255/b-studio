@@ -266,17 +266,17 @@ const saved: Record<string, string | undefined> = {};
 const ENV_KEYS = [
   'HOME',
   'XDG_CONFIG_HOME',
-  'B_STUDIO_MODE',
-  'B_STUDIO_AUTH',
-  'B_STUDIO_EXPERIMENTAL',
-  'B_STUDIO_BACKENDS',
-  'B_STUDIO_SESSIONS_DIR',
-  'B_STUDIO_PROJECTS_DIR',
-  'B_STUDIO_PROJECT_REGISTRY',
-  'B_STUDIO_LOCAL_TOKEN_FILE',
-  'B_STUDIO_BACKEND_RULES_FILE',
-  'B_STUDIO_MODEL_DEFAULTS_FILE',
-  'B_STUDIO_TERMINAL',
+  'JANGSEUNG_MODE',
+  'JANGSEUNG_AUTH',
+  'JANGSEUNG_EXPERIMENTAL',
+  'JANGSEUNG_BACKENDS',
+  'JANGSEUNG_SESSIONS_DIR',
+  'JANGSEUNG_PROJECTS_DIR',
+  'JANGSEUNG_PROJECT_REGISTRY',
+  'JANGSEUNG_LOCAL_TOKEN_FILE',
+  'JANGSEUNG_BACKEND_RULES_FILE',
+  'JANGSEUNG_MODEL_DEFAULTS_FILE',
+  'JANGSEUNG_TERMINAL',
   'GIT_AUTHOR_NAME',
   'GIT_AUTHOR_EMAIL',
   'GIT_COMMITTER_NAME',
@@ -285,8 +285,8 @@ const ENV_KEYS = [
 
 let server: Server;
 let origin = '';
-/** B_STUDIO_CONTRACT_VIA=front면 같은 요청을 Rust 앞단(crates/bstudio-server) 너머로 보낸다(contract.front.test.ts, ADR-195 4a). 서버는 그대로 이 프로세스 안에서 유닉스 소켓으로 듣는다 */
-const viaFront = process.env.B_STUDIO_CONTRACT_VIA === 'front';
+/** JANGSEUNG_CONTRACT_VIA=front면 같은 요청을 Rust 앞단(crates/bstudio-server) 너머로 보낸다(contract.front.test.ts, ADR-195 4a). 서버는 그대로 이 프로세스 안에서 유닉스 소켓으로 듣는다 */
+const viaFront = process.env.JANGSEUNG_CONTRACT_VIA === 'front';
 let front: RunningFront | undefined;
 let socketDir = '';
 let token = '';
@@ -425,24 +425,24 @@ beforeAll(async () => {
   Object.assign(process.env, {
     HOME: home,
     XDG_CONFIG_HOME: path.join(home, '.config'),
-    B_STUDIO_MODE: 'claude-code',
-    B_STUDIO_BACKENDS: 'claude-code,codex',
-    B_STUDIO_AUTH: 'none',
-    B_STUDIO_EXPERIMENTAL: '1',
-    B_STUDIO_SESSIONS_DIR: path.join(root, 'sessions'),
-    B_STUDIO_PROJECTS_DIR: projects,
-    B_STUDIO_PROJECT_REGISTRY: path.join(root, 'projects.json'),
-    B_STUDIO_LOCAL_TOKEN_FILE: path.join(root, 'local-token'),
-    B_STUDIO_BACKEND_RULES_FILE: path.join(root, 'rules.json'),
-    B_STUDIO_MODEL_DEFAULTS_FILE: path.join(root, 'models.json'),
+    JANGSEUNG_MODE: 'claude-code',
+    JANGSEUNG_BACKENDS: 'claude-code,codex',
+    JANGSEUNG_AUTH: 'none',
+    JANGSEUNG_EXPERIMENTAL: '1',
+    JANGSEUNG_SESSIONS_DIR: path.join(root, 'sessions'),
+    JANGSEUNG_PROJECTS_DIR: projects,
+    JANGSEUNG_PROJECT_REGISTRY: path.join(root, 'projects.json'),
+    JANGSEUNG_LOCAL_TOKEN_FILE: path.join(root, 'local-token'),
+    JANGSEUNG_BACKEND_RULES_FILE: path.join(root, 'rules.json'),
+    JANGSEUNG_MODEL_DEFAULTS_FILE: path.join(root, 'models.json'),
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
   });
-  delete process.env.B_STUDIO_TERMINAL;
+  delete process.env.JANGSEUNG_TERMINAL;
 
-  server = createServer(createStudioHandler({ routes, env: { B_STUDIO_AUTH: 'none' } }));
+  server = createServer(createStudioHandler({ routes, env: { JANGSEUNG_AUTH: 'none' } }));
   if (viaFront) {
     // 유닉스 소켓 경로는 길이 상한이 있어 짧은 /tmp 아래에 둔다
     socketDir = await mkdtemp(path.join('/tmp', 'bs-'));
@@ -451,7 +451,7 @@ beforeAll(async () => {
       server.once('error', reject);
       server.listen(socketPath, resolve);
     });
-    front = await startFront(frontBinary, ['--port', '0', '--hostname', '127.0.0.1', '--upstream-socket', socketPath], { PATH: originalPath, B_STUDIO_LOCAL_TOKEN_FILE: process.env.B_STUDIO_LOCAL_TOKEN_FILE }, 60_000);
+    front = await startFront(frontBinary, ['--port', '0', '--hostname', '127.0.0.1', '--upstream-socket', socketPath], { PATH: originalPath, JANGSEUNG_LOCAL_TOKEN_FILE: process.env.JANGSEUNG_LOCAL_TOKEN_FILE }, 60_000);
     origin = front.origin;
   } else {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -461,7 +461,7 @@ beforeAll(async () => {
   await call('GET', '/api/health', undefined, { cookie: false });
   const { localToken } = await import('@/lib/server/local-token');
   localToken();
-  token = (await readFile(process.env.B_STUDIO_LOCAL_TOKEN_FILE!, 'utf8')).trim();
+  token = (await readFile(process.env.JANGSEUNG_LOCAL_TOKEN_FILE!, 'utf8')).trim();
 }, viaFront ? 300_000 : 60_000);
 
 afterAll(async () => {

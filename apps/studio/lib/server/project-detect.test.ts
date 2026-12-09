@@ -798,8 +798,8 @@ describe('폴더 등록', () => {
     const stateDir = await repo({});
 
     // registerFolder는 서비스 선택을 기본 상태 폴더(~/.cache/b-studio/projects)에 쓰므로, 테스트는 사용자 홈을 건드리지 않도록 바꿔 끼운다
-    const previous = process.env.B_STUDIO_PROJECTS_STATE_DIR;
-    process.env.B_STUDIO_PROJECTS_STATE_DIR = stateDir;
+    const previous = process.env.JANGSEUNG_PROJECTS_STATE_DIR;
+    process.env.JANGSEUNG_PROJECTS_STATE_DIR = stateDir;
     try {
       const root2 = await repo(files);
       const byDefault = await registerFolder(root2, new Set(), registry, {});
@@ -812,8 +812,8 @@ describe('폴더 등록', () => {
       const chosenSelection = await readServiceSelection(withCache.id, stateDir);
       expect(chosenSelection?.selected).toEqual(expect.arrayContaining(['db', 'cache']));
     } finally {
-      if (previous === undefined) delete process.env.B_STUDIO_PROJECTS_STATE_DIR;
-      else process.env.B_STUDIO_PROJECTS_STATE_DIR = previous;
+      if (previous === undefined) delete process.env.JANGSEUNG_PROJECTS_STATE_DIR;
+      else process.env.JANGSEUNG_PROJECTS_STATE_DIR = previous;
     }
   });
 
@@ -1183,15 +1183,15 @@ describe('detectProject: 두 단계 탐색(apps/services/packages, 이미 찾은
     const registry = path.join(await repo({}), 'registry.json');
     const stateDir = await repo({});
 
-    const previous = process.env.B_STUDIO_PROJECTS_STATE_DIR;
-    process.env.B_STUDIO_PROJECTS_STATE_DIR = stateDir;
+    const previous = process.env.JANGSEUNG_PROJECTS_STATE_DIR;
+    process.env.JANGSEUNG_PROJECTS_STATE_DIR = stateDir;
     try {
       const { id } = await registerFolder(root, new Set(), registry);
       const selection = await readServiceSelection(id, stateDir);
       expect(selection?.selected).toEqual(['commerce']);
     } finally {
-      if (previous === undefined) delete process.env.B_STUDIO_PROJECTS_STATE_DIR;
-      else process.env.B_STUDIO_PROJECTS_STATE_DIR = previous;
+      if (previous === undefined) delete process.env.JANGSEUNG_PROJECTS_STATE_DIR;
+      else process.env.JANGSEUNG_PROJECTS_STATE_DIR = previous;
     }
   });
 });

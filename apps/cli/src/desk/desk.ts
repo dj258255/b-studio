@@ -41,6 +41,7 @@ import { DEFAULT_THEME, type ThemeName } from './theme';
 import type { DeskAccount, DeskItem, DeskLoginProgress, DeskTerminalMessage } from './types';
 import { accountSprite, sessionLimits, usageAccounts, usageScreen, usageSpriteKey } from './usage';
 import { autoNotice, cachedNotice } from '../update-runtime';
+import { isOwnEnvName, readEnv } from '@jangseung/spec/env';
 
 /** 사이드바를 새로 받는 주기 */
 const POLL_MS = 1_500;
@@ -232,7 +233,7 @@ export function browsable(url: string): boolean {
 
 export interface DeskOptions {
   port?: number;
-  /** 인증을 켠 원격 스튜디오의 주소(--url, B_STUDIO_URL). 주면 로그인하고 이 컴퓨터의 로컬 토큰은 쓰지 않는다 */
+  /** 인증을 켠 원격 스튜디오의 주소(--url, JANGSEUNG_URL). 주면 로그인하고 이 컴퓨터의 로컬 토큰은 쓰지 않는다 */
   url?: string;
   /** false면 벨과 OS 알림을 내지 않는다(--no-notify). 설정 파일보다 앞선다. 사이드바 표시와 아래 줄 알림은 그대로다 */
   notify?: boolean;
@@ -258,14 +259,14 @@ const spawnWithNodePty: SpawnShell = async (file, args, options) => {
 };
 
 /**
- * 셸 칸에 넘길 환경. desk의 환경에서 B_STUDIO_로 시작하는 것을 모두 뺀다:
- * 관문·MCP·인증 토큰과 비밀(B_STUDIO_GATE_TOKEN, B_STUDIO_GATEWAY_TOKEN, B_STUDIO_MCP_TOKEN, B_STUDIO_AUTH_*, B_STUDIO_SECRET_* …)이 이 이름 아래 있고,
+ * 셸 칸에 넘길 환경. desk의 환경에서 JANGSEUNG_와 옛 이름 B_STUDIO_로 시작하는 것을 모두 뺀다(옛 이름도 읽는 동안은 옛 이름 아래에도 같은 값이 있다):
+ * 관문·MCP·인증 토큰과 비밀(JANGSEUNG_GATE_TOKEN, JANGSEUNG_GATEWAY_TOKEN, JANGSEUNG_MCP_TOKEN, JANGSEUNG_AUTH_*, JANGSEUNG_SECRET_* …)이 이 이름 아래 있고,
  * 셸 칸은 관문 밖이다. desk를 세션 터미널 안에서 띄웠을 때 그 세션의 토큰이 관문 밖 셸로 새지 않게 한다
  */
 export function shellEnvOf(env: Record<string, string | undefined>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
-    if (value === undefined || name.startsWith('B_STUDIO_')) continue;
+    if (value === undefined || isOwnEnvName(name)) continue;
     out[name] = value;
   }
   return { ...out, TERM: 'xterm-256color', COLORTERM: 'truecolor' };
@@ -330,7 +331,7 @@ export interface DeskAppOptions {
   updateNotice?: string;
   /** 셸 칸을 띄우는 자리(기본은 node-pty, #873) */
   spawnShell?: SpawnShell;
-  /** 셸 칸에 넘길 환경의 바탕(기본은 desk의 환경. B_STUDIO_로 시작하는 것은 뺀다) */
+  /** 셸 칸에 넘길 환경의 바탕(기본은 desk의 환경. JANGSEUNG_로 시작하는 것은 뺀다) */
   shellEnv?: Record<string, string | undefined>;
   /** 셸 칸의 폴더(기본은 desk를 띄운 폴더) */
   shellCwd?: string;
@@ -456,7 +457,7 @@ export async function desk(options: DeskOptions, env: NodeJS.ProcessEnv = proces
     return 2;
   }
   const dir = deskConfigDir(env);
-  const url = options.url ?? env.B_STUDIO_URL?.trim() ?? '';
+  const url = options.url ?? readEnv(env, 'JANGSEUNG_URL')?.trim() ?? '';
   let client: StudioClient;
   let first: DeskState['items'];
   if (url) {

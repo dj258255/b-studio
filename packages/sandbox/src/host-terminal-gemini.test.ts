@@ -61,7 +61,7 @@ describe('Gemini 관문 파일', () => {
       expect(hook.type).toBe('command');
       expect(hook.command).toContain(shellQuote(path.join(dir, GEMINI_HOOK_NAME)));
       // 빈 환경으로 절대 경로의 node를 띄운다. 넘기는 것은 환경 이름 목록 둘뿐이다(CLI 프로세스 안의 환경 확인, 값이 아니라 이름)
-      expect(hook.command.startsWith(`${shellQuote('/usr/bin/env')} -i B_STUDIO_ENV_NAMES="$(compgen -e | tr '\\n' ' ')" B_STUDIO_ENV_BASELINE="$B_STUDIO_ENV_BASELINE" ${shellQuote(cli.nodePath)} `)).toBe(true);
+      expect(hook.command.startsWith(`${shellQuote('/usr/bin/env')} -i JANGSEUNG_ENV_NAMES="$(compgen -e | tr '\\n' ' ')" JANGSEUNG_ENV_BASELINE="$JANGSEUNG_ENV_BASELINE" ${shellQuote(cli.nodePath)} `)).toBe(true);
     }
     expect(settings.hooks.BeforeTool![0]!.hooks[0]).toMatchObject({ timeout: 1_800_000, command: expect.stringContaining('pre-tool || {') });
     expect(settings.hooks.BeforeAgent![0]!.hooks[0]!.command).toContain('prompt || {');
@@ -103,7 +103,7 @@ describe('Gemini 감싸개(진짜 셸로 돌린다)', () => {
         '#!/bin/sh',
         'printf "HOME_ENV=%s\\n" "$GEMINI_CLI_HOME"',
         'printf "SYS=%s|%s|%s|%s\\n" "${GEMINI_CLI_SYSTEM_SETTINGS_PATH-unset}" "${GEMINI_CLI_SYSTEM_DEFAULTS_PATH-unset}" "${GEMINI_RESTRICTED_MODE-unset}" "${GEMINI_CLI_TRUST_WORKSPACE-unset}"',
-        'printf "USER_HOME=%s\\n" "$B_STUDIO_GEMINI_USER_HOME"',
+        'printf "USER_HOME=%s\\n" "$JANGSEUNG_GEMINI_USER_HOME"',
         `for v in ${sandboxNames}; do if env | grep -q "^$v="; then printf "SBX_%s=set\\n" "$v"; else printf "SBX_%s=unset\\n" "$v"; fi; done`,
         'for v in NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS BASH_ENV ENV LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT OPENSSL_CONF OPENSSL_MODULES PS4 PROMPT_COMMAND DYLD_INSERT_LIBRARIES DYLD_LIBRARY_PATH; do if env | grep -q "^$v="; then printf "CODE_%s=set\\n" "$v"; else printf "CODE_%s=unset\\n" "$v"; fi; done',
         'for a in "$@"; do printf "ARG=%s\\n" "$a"; done',
@@ -212,7 +212,7 @@ describe('Gemini 감싸개(진짜 셸로 돌린다)', () => {
     const { gateway, real, wrapper } = await setup();
     await writeFile(path.join(real, '.gemini', 'oauth_creds.json'), 'creds');
     expect((await exec(wrapper, [], { HOME: real })).code).toBe(0);
-    const again = await exec(wrapper, [], { HOME: real, GEMINI_CLI_HOME: geminiHomePath(gateway), B_STUDIO_GEMINI_USER_HOME: real });
+    const again = await exec(wrapper, [], { HOME: real, GEMINI_CLI_HOME: geminiHomePath(gateway), JANGSEUNG_GEMINI_USER_HOME: real });
     expect(again.code).toBe(0);
     expect(again.stdout).toContain(`USER_HOME=${real}`);
     expect(await readlink(path.join(geminiHomePath(gateway), '.gemini/oauth_creds.json'))).toBe(path.join(real, '.gemini/oauth_creds.json'));
@@ -225,7 +225,7 @@ describe('Gemini 감싸개(진짜 셸로 돌린다)', () => {
 });
 
 describe('Gemini CLI 찾기와 모델 거절', () => {
-  it('findHostCli: B_STUDIO_GEMINI_BIN 또는 PATH에서 찾고 링크는 풀어 진짜 파일로 띄운다(감시가 패키지 자리로 알아본다)', async () => {
+  it('findHostCli: JANGSEUNG_GEMINI_BIN 또는 PATH에서 찾고 링크는 풀어 진짜 파일로 띄운다(감시가 패키지 자리로 알아본다)', async () => {
     const root = await tempDir('b-studio-gm-bin-');
     const real = path.join(root, 'lib/node_modules/@google/gemini-cli/bundle/gemini.js');
     await mkdir(path.dirname(real), { recursive: true });
@@ -235,7 +235,7 @@ describe('Gemini CLI 찾기와 모델 거절', () => {
     const link = path.join(root, 'bin/gemini');
     await symlink(real, link);
     expect((await findHostCli({ PATH: path.join(root, 'bin') }, 'gemini')).cliPath).toBe(real);
-    expect((await findHostCli({ B_STUDIO_GEMINI_BIN: link, PATH: '/nonexistent' }, 'gemini')).cliPath).toBe(real);
+    expect((await findHostCli({ JANGSEUNG_GEMINI_BIN: link, PATH: '/nonexistent' }, 'gemini')).cliPath).toBe(real);
     await expect(findHostCli({ PATH: '/nonexistent' }, 'gemini')).rejects.toThrow('gemini');
   });
 

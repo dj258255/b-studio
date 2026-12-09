@@ -70,6 +70,7 @@ import { terminalClosedMessage } from './terminal-allowed';
 import { runTerminalTask, terminalLaneDriver } from './terminal-lane';
 import { cardsToPlan, type TaskCardDone } from './task-cards';
 import { findAiAccount } from './ai-accounts';
+import { readEnv } from '@jangseung/spec/env';
 
 /**
  * 한 요청을 작업 계획으로 나눠 실행한다.
@@ -152,7 +153,7 @@ export interface CoordinationInput {
 }
 
 /**
- * 이 서버의 계획 상한. 시작할 때 설정에서 한 번 읽는다(B_STUDIO_MAX_LANES·B_STUDIO_MAX_PLAN_TASKS).
+ * 이 서버의 계획 상한. 시작할 때 설정에서 한 번 읽는다(JANGSEUNG_MAX_LANES·JANGSEUNG_MAX_PLAN_TASKS).
  * 잘못된 값은 기본값(3·6)으로 돌리고 경고를 남긴다 — 화면도 이 값을 보여 준다.
  */
 export const PLAN_LIMITS: PlanLimits = planLimitsFromEnv();
@@ -165,7 +166,7 @@ export const PLANNER_MODES = ['api', 'claude-code'] as const;
 
 /** 로컬 Claude Code 계획 호출에 쓸 모델. 없으면 로그인 계정의 기본 모델을 쓴다 */
 function claudeCodePlanModel(): string | undefined {
-  return process.env.B_STUDIO_CLAUDE_CODE_MODEL?.trim() || undefined;
+  return readEnv(process.env, 'JANGSEUNG_CLAUDE_CODE_MODEL')?.trim() || undefined;
 }
 
 /** 로컬 CLI로 만든 계획의 기록용 모델 id 접두어. 벤치의 `local-cli:` 규칙과 같다 */
@@ -218,7 +219,7 @@ export async function createTaskPlan(input: {
   presetPlan?: unknown;
   /**
    * 사람이 쓴 작업 카드들(#B6a). HTTP 라우트가 받는다. 모델을 부르지 않고 카드를 레인으로 묶어,
-   * 레인마다 세션 터미널에서 돌린다. 세션 터미널을 쓸 수 있을 때만 받는다(B_STUDIO_EXPERIMENTAL=1, 개인 PC 모드).
+   * 레인마다 세션 터미널에서 돌린다. 세션 터미널을 쓸 수 있을 때만 받는다(JANGSEUNG_EXPERIMENTAL=1, 개인 PC 모드).
    * presetPlan과 함께 줄 수 없다
    */
   cards?: unknown;
@@ -246,25 +247,25 @@ export async function createTaskPlan(input: {
    */
   runner?: string;
 }): Promise<TaskPlanView> {
-  const mode = process.env.B_STUDIO_MODE?.trim() || 'api';
+  const mode = readEnv(process.env, 'JANGSEUNG_MODE')?.trim() || 'api';
   const preset = input.presetPlan;
   const cards = input.cards;
   if (cards !== undefined && preset !== undefined) throw new StudioError(400, '작업 카드(cards)와 고정 계획(presetPlan)을 함께 넘길 수 없습니다');
   if (input.runner === 'chat') throw new StudioError(400, '채팅식 작업 분해는 더 이상 지원하지 않습니다. 레인은 세션 터미널에서 돌립니다(runner를 빼거나 terminal로 보내세요)');
   if (input.runner !== undefined && input.runner !== 'terminal') throw new StudioError(400, 'runner는 terminal이어야 합니다');
-  // 카드 계획은 모델을 부르지 않으므로 B_STUDIO_MODE 검사(PLANNER_MODES)를 하지 않는다. 세션 터미널 확인은 아래에서 한다
+  // 카드 계획은 모델을 부르지 않으므로 JANGSEUNG_MODE 검사(PLANNER_MODES)를 하지 않는다. 세션 터미널 확인은 아래에서 한다
   if (cards === undefined) {
     if (preset === undefined) {
       // 모델이 만드는 계획은 모델을 부를 수 있는 모드에서만 만든다(유료 API 또는 이 PC에 로그인한 Claude Code 구독)
       if (!(PLANNER_MODES as readonly string[]).includes(mode)) {
         throw new StudioError(
           409,
-          `모델이 만드는 작업 계획은 B_STUDIO_MODE=${PLANNER_MODES.join(' 또는 ')}에서만 만들 수 있습니다 (지금 모드: ${mode}). 이 모드에서는 고정 계획만 쓸 수 있습니다`,
+          `모델이 만드는 작업 계획은 JANGSEUNG_MODE=${PLANNER_MODES.join(' 또는 ')}에서만 만들 수 있습니다 (지금 모드: ${mode}). 이 모드에서는 고정 계획만 쓸 수 있습니다`,
         );
       }
     } else if (mode !== 'api' && mode !== 'claude-code' && mode !== 'codex' && mode !== 'commandcode' && mode !== 'opencode') {
       // 고정 계획은 모델을 부르지 않으므로 claude-code·codex·commandcode·opencode 모드에서도 쓴다. demo는 지금처럼 거부한다
-      throw new StudioError(409, '고정 계획은 B_STUDIO_MODE=api, claude-code, codex, commandcode 또는 opencode에서만 사용할 수 있습니다');
+      throw new StudioError(409, '고정 계획은 JANGSEUNG_MODE=api, claude-code, codex, commandcode 또는 opencode에서만 사용할 수 있습니다');
     }
     // 카드가 아닌 계획의 거절은 모델을 부르거나 세션·계획을 만들기 전에 동기로 한다(조용히 빠뜨리지 않는다). 모드 검사 다음에 해서 모드의 안내가 먼저 나온다
     assertPlanTerminalRunnable(input);
@@ -277,7 +278,7 @@ export async function createTaskPlan(input: {
   let modelId = input.modelId?.trim() ?? '';
   if (cards !== undefined) {
     // 카드 계획은 모델을 부르지 않는다. 세션 터미널을 쓸 수 있을 때만 만들고, 기록용 모델 id는 'terminal'이다
-    if (!sessionTerminalAllowed()) throw new StudioError(409, `작업 카드는 세션 터미널을 쓸 수 있을 때(개인 PC 모드, 컨테이너 방식이면 B_STUDIO_EXPERIMENTAL=1도) 씁니다. ${terminalClosedMessage()}`);
+    if (!sessionTerminalAllowed()) throw new StudioError(409, `작업 카드는 세션 터미널을 쓸 수 있을 때(개인 PC 모드, 컨테이너 방식이면 JANGSEUNG_EXPERIMENTAL=1도) 씁니다. ${terminalClosedMessage()}`);
     // 카드 계획도 통합이 서버가 쓰는 길 하나뿐이다. 그 길에 못 싣는 확인·조율·방식은 만들기 전에 거절한다
     assertIntegrationRunnable(input);
     modelId = 'terminal';
@@ -375,7 +376,7 @@ export async function createTaskPlan(input: {
  * 레인을 띄울 백엔드는 모델 계획이면 서버 기본(레인 작업의 backend는 버려진다), 고정 계획이면 레인이 고른 값(없으면 서버 기본)이다
  */
 function assertPlanTerminalRunnable(input: { presetPlan?: unknown; coordination?: CoordinationInput; verify?: VerifyMode; integrationChecks?: { pageChecks?: WorkflowPageCheck[] }; effort?: string }): void {
-  if (!sessionTerminalAllowed()) throw new StudioError(409, `터미널 방식 작업 분해는 세션 터미널을 쓸 수 있을 때(개인 PC 모드, 컨테이너 방식이면 B_STUDIO_EXPERIMENTAL=1도) 씁니다. ${terminalClosedMessage()}`);
+  if (!sessionTerminalAllowed()) throw new StudioError(409, `터미널 방식 작업 분해는 세션 터미널을 쓸 수 있을 때(개인 PC 모드, 컨테이너 방식이면 JANGSEUNG_EXPERIMENTAL=1도) 씁니다. ${terminalClosedMessage()}`);
   // 허용 목록(모르는 전략도 거절). S2·S3·S5·S7은 게시판 도구를 레인 터미널에 붙이고(S7의 중계는 레인 실행기와 무관), S4는 통합 세션 터미널에 수리를 보낸다.
   // S6은 트레이스가 모델 글·도구 결과·턴 경계로 만들어지는데 터미널 훅에는 도구 호출뿐이라, 줄인 트레이스로 돌리면 벤치 비교가 달라져 받지 않는다
   const strategy = input.coordination?.strategy;
@@ -741,7 +742,7 @@ function taskIssueBody(plan: TaskPlanView, lane: TaskPlanLaneView, task: TaskPla
 
 /**
  * 레인 백엔드로 고를 수 있는 값(화면 드롭다운이 이 목록을 보여 준다). demo는 뺀다(데모는 섞지 않는다) —
- * 세션을 만들 때 쓰는 allowedBackends()(sessions.ts, B_STUDIO_MODE·B_STUDIO_BACKENDS)와 같은 규칙이다.
+ * 세션을 만들 때 쓰는 allowedBackends()(sessions.ts, JANGSEUNG_MODE·JANGSEUNG_BACKENDS)와 같은 규칙이다.
  */
 export function selectableLaneBackends(): PlanBackend[] {
   return [...allowedBackends()].filter((backend): backend is PlanBackend => backend !== 'demo');
@@ -957,7 +958,7 @@ async function execute(plan: TaskPlanView, preset?: unknown, cards?: ReturnType<
  * 벤치가 coordination을 넘기면(고정 계약) 그쪽이 우선이라 여기서는 모델을 부르지 않는다.
  */
 function contractsSetting(): boolean {
-  return process.env.B_STUDIO_PLAN_CONTRACTS?.trim().toLowerCase() === 'on';
+  return readEnv(process.env, 'JANGSEUNG_PLAN_CONTRACTS')?.trim().toLowerCase() === 'on';
 }
 
 /**
@@ -1270,7 +1271,7 @@ async function readLaneFile(lane: TaskPlanLaneView, file: string): Promise<LaneF
 }
 
 /**
- * commandcode·opencode 모드는 세션 모델을 고른 모델(`B_STUDIO_CMD_MODEL`·`B_STUDIO_OPENCODE_MODEL`)이나 세션 선택에서 정한다.
+ * commandcode·opencode 모드는 세션 모델을 고른 모델(`JANGSEUNG_CMD_MODEL`·`JANGSEUNG_OPENCODE_MODEL`)이나 세션 선택에서 정한다.
  * 계획의 `modelId`(`local-cli-commandcode:...` 같은 기록용 id)를 세션 모델로 넘기면 그 값이 CLI `-m`으로 나가므로 넘기지 않는다.
  *
  * 로컬 Claude Code 계획의 기록용 id(`local-cli:sonnet`)는 그 자체로는 실제 모델 이름이 아니다 — 접두어가 붙은 채로
@@ -1280,7 +1281,7 @@ async function readLaneFile(lane: TaskPlanLaneView, file: string): Promise<LaneF
 function sessionModelOption(plan: TaskPlanView): { modelId?: string; effort?: Effort } {
   // 터미널 레인의 통합은 스크립트 턴이라 모델을 부르지 않는다 — 모델 옵션을 넘기지 않는다
   if (plan.runner === 'terminal') return {};
-  const mode = process.env.B_STUDIO_MODE?.trim();
+  const mode = readEnv(process.env, 'JANGSEUNG_MODE')?.trim();
   if (mode === 'commandcode' || mode === 'opencode') return {};
   const resolved = planModelAlias(plan.modelId);
   return { ...(resolved ? { modelId: resolved } : {}), ...(plan.effort ? { effort: plan.effort } : {}) };
@@ -1720,7 +1721,7 @@ function persist(plan: TaskPlanView): void {
 }
 
 function root(): string {
-  return path.resolve(process.env.B_STUDIO_TASK_PLANS_DIR ?? path.join(homedir(), '.cache', 'b-studio', 'task-plans'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_TASK_PLANS_DIR') ?? path.join(homedir(), '.cache', 'b-studio', 'task-plans'));
 }
 
 function clone(plan: TaskPlanView): TaskPlanView {

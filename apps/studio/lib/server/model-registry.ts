@@ -14,6 +14,7 @@ import {
   type RoutingDecision,
 } from '@jangseung/agent';
 import { observations } from './model-observations';
+import { readEnv } from '@jangseung/spec/env';
 
 export interface ModelOption extends ModelProfile {
   configured: boolean;
@@ -47,7 +48,7 @@ export function clientForModel(model: ModelProfile, effort?: Effort): ModelClien
 }
 
 function loadModels(): ModelProfile[] {
-  const configuredPath = process.env.B_STUDIO_MODEL_REGISTRY?.trim();
+  const configuredPath = readEnv(process.env, 'JANGSEUNG_MODEL_REGISTRY')?.trim();
   if (!configuredPath) return [defaultAnthropic()];
   const file = path.resolve(configuredPath);
   const stamp = statSync(file).mtimeMs;
@@ -62,10 +63,10 @@ function defaultAnthropic(): ModelProfile {
   return {
     id: 'anthropic-default',
     provider: 'anthropic',
-    model: process.env.B_STUDIO_ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL,
+    model: readEnv(process.env, 'JANGSEUNG_ANTHROPIC_MODEL')?.trim() || DEFAULT_MODEL,
     label: 'Claude 기본 모델',
     capabilities: ['tools', 'reasoning', 'long-context', 'json'],
-    contextWindow: numberEnv('B_STUDIO_ANTHROPIC_CONTEXT', 200_000),
+    contextWindow: numberEnv('JANGSEUNG_ANTHROPIC_CONTEXT', 200_000),
     // 가격은 공급자가 바꿀 수 있으므로 기본값을 추정하지 않는다. 라우팅에 비용을 쓰려면 레지스트리에 명시한다
     pricing: { inputPerMillion: 0, outputPerMillion: 0 },
     baselineQuality: 0.9,
@@ -90,6 +91,6 @@ function credentialsConfigured(model: ModelProfile): boolean {
 }
 
 function numberEnv(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
+  const value = Number(readEnv(process.env, name));
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }

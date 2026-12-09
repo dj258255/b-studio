@@ -119,7 +119,7 @@ fn 이_서버의_오늘_날짜는_date_명령과_같다() {
 fn 한도_설정_값은_진짜_parse_함수와_같게_읽고_던진다() {
     for case in vectors()["limit"].as_array().unwrap() {
         let value = case["value"].as_str();
-        let got = parse_positive_integer(value, "B_STUDIO_USER_TOKEN_LIMIT");
+        let got = parse_positive_integer(value, "JANGSEUNG_USER_TOKEN_LIMIT");
         match (case.get("ok"), case.get("throws")) {
             (Some(Value::Null), _) => assert_eq!(got, Ok(None), "{case}"),
             (Some(Value::String(text)), _) => {
@@ -161,11 +161,11 @@ fn 한도_설정이_없을_때만_건너뛰고_설정_오류는_던진다() {
     assert_eq!(user_limit_setting(&none, Some("kim")), Ok(None));
     let env = |pairs: Vec<(&'static str, &'static str)>| move |name: &str| pairs.iter().find(|(key, _)| *key == name).map(|(_, value)| (*value).to_owned());
     // 누가 보냈는지 모르면 설정을 읽지도 않는다(Node의 `if (!by) return undefined`)
-    assert_eq!(user_limit_setting(&env(vec![("B_STUDIO_USER_TOKEN_LIMIT", "abc")]), None), Ok(None));
-    assert_eq!(user_limit_setting(&env(vec![("B_STUDIO_USER_TOKEN_LIMIT", "abc")]), Some("")), Ok(None));
-    assert!(user_limit_setting(&env(vec![("B_STUDIO_USER_TOKEN_LIMIT", "abc")]), Some("kim")).is_err());
-    assert!(user_limit_setting(&env(vec![("B_STUDIO_USER_TOKEN_LIMIT", "5"), ("B_STUDIO_USER_TOKEN_WINDOW", "week")]), Some("kim")).is_err());
-    let set = user_limit_setting(&env(vec![("B_STUDIO_USER_TOKEN_LIMIT", "5"), ("B_STUDIO_USER_TOKEN_WINDOW", "Month")]), Some("kim")).unwrap().unwrap();
+    assert_eq!(user_limit_setting(&env(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "abc")]), None), Ok(None));
+    assert_eq!(user_limit_setting(&env(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "abc")]), Some("")), Ok(None));
+    assert!(user_limit_setting(&env(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "abc")]), Some("kim")).is_err());
+    assert!(user_limit_setting(&env(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "5"), ("JANGSEUNG_USER_TOKEN_WINDOW", "week")]), Some("kim")).is_err());
+    let set = user_limit_setting(&env(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "5"), ("JANGSEUNG_USER_TOKEN_WINDOW", "Month")]), Some("kim")).unwrap().unwrap();
     assert_eq!((set.limit, set.window), (5.0, UsageWindow::Month));
 }
 
@@ -198,34 +198,34 @@ fn 한도_글은_세션_사람_순서로_정하고_세션이_먼저면_파일을
     let now = 1_800_000_000_000_u64;
     // 세션 한도에 닿음: 파일을 읽지 않고, 사람 설정이 틀려도 세션 글이 먼저다
     let usage = Counting::new(Ok(0.0));
-    let text = start_limit_message(&get(vec![("B_STUDIO_USER_TOKEN_LIMIT", "abc")]), now, 1500.0, Some(1500.0), Some("kim"), &*usage).unwrap().unwrap();
+    let text = start_limit_message(&get(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "abc")]), now, 1500.0, Some(1500.0), Some("kim"), &*usage).unwrap().unwrap();
     assert_eq!(text, "이 세션은 토큰 한도(1.5천)에 도달해 새 요청을 받지 않습니다. 새 세션을 시작해 이어서 작업하세요");
     assert_eq!(usage.reads(), 0);
     // 세션 한도 아래 + 사람 한도에 닿음
     let usage = Counting::new(Ok(100.0));
-    let text = start_limit_message(&get(vec![("B_STUDIO_USER_TOKEN_LIMIT", "100"), ("B_STUDIO_USER_TOKEN_WINDOW", "month")]), now, 5.0, Some(1500.0), Some("kim"), &*usage).unwrap().unwrap();
+    let text = start_limit_message(&get(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "100"), ("JANGSEUNG_USER_TOKEN_WINDOW", "month")]), now, 5.0, Some(1500.0), Some("kim"), &*usage).unwrap().unwrap();
     assert_eq!(text, "이번 달 쓸 수 있는 토큰 한도(100)에 도달해 새 요청을 받지 않습니다. 기간이 바뀐 뒤에 다시 요청하세요");
     let asked = guard(&usage.asked).clone();
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].0, "kim");
     assert_eq!(asked[0].1.len(), 7, "month는 YYYY-MM: {asked:?}");
     let day_usage = Counting::new(Ok(100.0));
-    let day = start_limit_message(&get(vec![("B_STUDIO_USER_TOKEN_LIMIT", "100")]), now, 5.0, None, Some("kim"), &*day_usage).unwrap().unwrap();
+    let day = start_limit_message(&get(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "100")]), now, 5.0, None, Some("kim"), &*day_usage).unwrap().unwrap();
     assert!(day.starts_with("오늘 쓸 수 있는 토큰 한도(100)"), "{day}");
     assert_eq!(guard(&day_usage.asked)[0].1.len(), 10);
     // 넘지 않음, 한도 없음, 보낸 사람을 모름: 통과
     let under = Counting::new(Ok(99.0));
-    assert_eq!(start_limit_message(&get(vec![("B_STUDIO_USER_TOKEN_LIMIT", "100")]), now, 5.0, None, Some("kim"), &*under), Ok(None));
+    assert_eq!(start_limit_message(&get(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "100")]), now, 5.0, None, Some("kim"), &*under), Ok(None));
     let nobody = Counting::new(Ok(1e9));
-    assert_eq!(start_limit_message(&get(vec![("B_STUDIO_USER_TOKEN_LIMIT", "100")]), now, 5.0, None, None, &*nobody), Ok(None));
+    assert_eq!(start_limit_message(&get(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "100")]), now, 5.0, None, None, &*nobody), Ok(None));
     assert_eq!(start_limit_message(&get(vec![]), now, 5.0, None, Some("kim"), &*nobody), Ok(None));
     assert_eq!(nobody.reads(), 0, "설정이 없거나 보낸 사람을 모르면 파일을 읽지 않는다");
     // 읽지 못함은 통과가 아니다: 사용량 읽기 실패, 설정 오류
     let broken = Counting::new(Err("tokens.json을 읽지 못했습니다".to_owned()));
-    assert!(start_limit_message(&get(vec![("B_STUDIO_USER_TOKEN_LIMIT", "100")]), now, 5.0, None, Some("kim"), &*broken).is_err());
-    assert!(start_limit_message(&get(vec![("B_STUDIO_USER_TOKEN_LIMIT", "1e3")]), now, 5.0, None, Some("kim"), &*nobody).is_err());
+    assert!(start_limit_message(&get(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "100")]), now, 5.0, None, Some("kim"), &*broken).is_err());
+    assert!(start_limit_message(&get(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "1e3")]), now, 5.0, None, Some("kim"), &*nobody).is_err());
     // 한도 값이 무한(읽을 수 없는 한도)이면 닿은 것으로 본다. 글로 쓸 수 없어 Err다: 어느 쪽이든 요청은 막힌다
-    assert!(start_limit_message(&get(vec![("B_STUDIO_USER_TOKEN_LIMIT", "99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999")]), now, 5.0, None, Some("kim"), &*Counting::new(Ok(0.0))).is_err());
+    assert!(start_limit_message(&get(vec![("JANGSEUNG_USER_TOKEN_LIMIT", "99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999")]), now, 5.0, None, Some("kim"), &*Counting::new(Ok(0.0))).is_err());
     // 세션 합계의 값이 수가 아니면 NaN이라 한도가 있을 때 닿은 것으로 본다
     let broken_tokens = js_json::parse(r#"{"inputTokens":1,"outputTokens":"x","cacheReadTokens":0,"cacheWriteTokens":0}"#).unwrap();
     assert!(total_tokens(Some(&broken_tokens)).is_nan());
@@ -245,10 +245,10 @@ fn 스냅샷의_세션_한도는_수만_받고_모르는_꼴은_읽지_못한_�
 #[test]
 fn 사용량_폴더는_절대_경로만_받는다() {
     let env = |pairs: &[(&str, &str)]| Env::from_pairs(pairs.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())));
-    assert_eq!(usage_dir(&env(&[("B_STUDIO_USAGE_DIR", "/tmp/u/../u2")])).unwrap(), PathBuf::from("/tmp/u2"));
+    assert_eq!(usage_dir(&env(&[("JANGSEUNG_USAGE_DIR", "/tmp/u/../u2")])).unwrap(), PathBuf::from("/tmp/u2"));
     assert_eq!(usage_dir(&env(&[("HOME", "/home/x")])).unwrap(), PathBuf::from("/home/x/.cache/b-studio/usage"));
-    assert!(usage_dir(&env(&[("B_STUDIO_USAGE_DIR", "relative/dir")])).is_err());
-    assert!(usage_dir(&env(&[("B_STUDIO_USAGE_DIR", "")])).is_err());
+    assert!(usage_dir(&env(&[("JANGSEUNG_USAGE_DIR", "relative/dir")])).is_err());
+    assert!(usage_dir(&env(&[("JANGSEUNG_USAGE_DIR", "")])).is_err());
     assert!(usage_dir(&env(&[("HOME", "rel")])).is_err());
 }
 
@@ -582,15 +582,15 @@ async fn 토큰_한도에_닿으면_거절하고_읽지_못하면_허용하지_�
     // 사람 한도: 닿음 → 거절, 읽기 실패 → Err, 설정 오류 → Err, 설정 없음 → 열림
     *guard(&host.token_limit) = Ok(None);
     *guard(&host.tokens) = None;
-    host.set_env("B_STUDIO_USER_TOKEN_LIMIT", "100");
+    host.set_env("JANGSEUNG_USER_TOKEN_LIMIT", "100");
     *guard(&usage.total) = Ok(100.0);
     let reached = submit(&host, &effects, &usage, Some("고쳐 주세요")).await.unwrap();
     assert_eq!(reached.blocked.as_deref(), Some("오늘 쓸 수 있는 토큰 한도(100)에 도달해 새 요청을 받지 않습니다. 기간이 바뀐 뒤에 다시 요청하세요"));
     *guard(&usage.total) = Err("tokens.json이 깨졌습니다".to_owned());
     assert!(submit(&host, &effects, &usage, Some("고쳐 주세요")).await.is_err());
-    host.set_env("B_STUDIO_USER_TOKEN_LIMIT", "백");
+    host.set_env("JANGSEUNG_USER_TOKEN_LIMIT", "백");
     assert!(submit(&host, &effects, &usage, Some("고쳐 주세요")).await.is_err());
-    host.set_env("B_STUDIO_USER_TOKEN_LIMIT", "100");
+    host.set_env("JANGSEUNG_USER_TOKEN_LIMIT", "100");
     *guard(&usage.total) = Ok(99.0);
     assert_eq!(submit(&host, &effects, &usage, Some("고쳐 주세요")).await.unwrap().blocked, None);
     assert!(host.runs().current().is_some());
@@ -600,16 +600,16 @@ async fn 토큰_한도에_닿으면_거절하고_읽지_못하면_허용하지_�
 async fn 한도는_앞_칸에서_판정이_끝나면_읽지_않는다() {
     // 열린 실행(이어 붙임)·바쁨·슬래시에서는 한도를 읽지 않는다(오류도 나지 않는다)
     let (host, effects, usage) = rig();
-    host.set_env("B_STUDIO_USER_TOKEN_LIMIT", "백");
+    host.set_env("JANGSEUNG_USER_TOKEN_LIMIT", "백");
     assert!(submit(&host, &effects, &usage, Some("/clear")).await.unwrap().blocked.is_none(), "슬래시는 한도를 읽지 않는다");
     let ticket = host.state().begin_terminal_run("other").unwrap();
     assert!(submit(&host, &effects, &usage, Some("고쳐 주세요")).await.unwrap().blocked.is_some(), "바쁨은 한도를 읽지 않는다");
     host.state().release(ticket);
-    host.set_env("B_STUDIO_USER_TOKEN_LIMIT", "100");
+    host.set_env("JANGSEUNG_USER_TOKEN_LIMIT", "100");
     *guard(&usage.total) = Ok(0.0);
     submit(&host, &effects, &usage, Some("첫 요청")).await.unwrap();
     let reads = usage.reads();
-    host.set_env("B_STUDIO_USER_TOKEN_LIMIT", "백");
+    host.set_env("JANGSEUNG_USER_TOKEN_LIMIT", "백");
     submit(&host, &effects, &usage, Some("이어 붙임")).await.unwrap();
     assert_eq!(usage.reads(), reads, "이어 붙임은 한도를 읽지 않는다");
 }
@@ -817,14 +817,14 @@ impl World {
     fn env(&self, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut pairs = vec![
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
-            ("B_STUDIO_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
-            ("B_STUDIO_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
-            ("B_STUDIO_MODE".to_owned(), "claude-code".to_owned()),
-            ("B_STUDIO_USAGE_DIR".to_owned(), self.usage.to_string_lossy().into_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_USAGE_DIR".to_owned(), self.usage.to_string_lossy().into_owned()),
         ];
         for (key, value) in extra {
             pairs.retain(|(existing, _)| existing != key);
@@ -842,8 +842,8 @@ impl World {
             ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
             ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
             ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
-            ("B_STUDIO_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
-            ("B_STUDIO_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
         ]
     }
 
@@ -1135,7 +1135,7 @@ async fn 진짜_세션에서_사람별_한도는_환경_스냅샷의_이름_목�
     let _serial = SERIAL.lock().await;
     let world = World::new();
     // 한도 설정은 엔진 환경(`Env`)에 있다. 이 이름들이 목록에 없었다면 한도는 조용히 꺼진다
-    let engine = start(&world, &[("B_STUDIO_USER_TOKEN_LIMIT", "100")]).await;
+    let engine = start(&world, &[("JANGSEUNG_USER_TOKEN_LIMIT", "100")]).await;
     let id = make_session(&world, &engine).await;
     let host = host_of(&engine, &id).await;
     let owner = host.owner().expect("세션의 주인");
@@ -1172,7 +1172,7 @@ async fn 진짜_세션에서_사람별_한도는_환경_스냅샷의_이름_목�
 async fn 진짜_세션에서_세션_한도는_스냅샷에서_읽는다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start(&world, &[("B_STUDIO_SESSION_TOKEN_LIMIT", "1500")]).await;
+    let engine = start(&world, &[("JANGSEUNG_SESSION_TOKEN_LIMIT", "1500")]).await;
     let id = make_session(&world, &engine).await;
     let host = host_of(&engine, &id).await;
     assert_eq!(host.session_token_limit(), Ok(Some(1500.0)));
@@ -1193,7 +1193,7 @@ async fn 진짜_세션에서_세션_한도는_스냅샷에서_읽는다() {
 async fn 진짜_세션에서_한도_설정이_틀리면_허용하지_않고_막는_답이다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
-    let engine = start(&world, &[("B_STUDIO_USER_TOKEN_LIMIT", "백")]).await;
+    let engine = start(&world, &[("JANGSEUNG_USER_TOKEN_LIMIT", "백")]).await;
     let id = make_session(&world, &engine).await;
     assert!(prompt(&engine, &id, "고쳐 주세요").await.is_err());
     let host = host_of(&engine, &id).await;
@@ -1262,11 +1262,11 @@ async fn 훅_연결이_끊겨_처리기_future를_버려도_열기는_끝까지_
 #[test]
 fn 환경_스냅샷에_한도_이름이_있다() {
     // `Env::from_process`는 목록의 이름만 담는다. 목록에서 이름이 빠지면 값이 늘 없음으로 읽혀 한도가 꺼진다: 이 시험이 이름을 고정한다(`auth.rs`의 단위 시험과 둘이 본다)
-    std::env::set_var("B_STUDIO_USER_TOKEN_LIMIT", "77");
-    std::env::set_var("B_STUDIO_USER_TOKEN_WINDOW", "month");
-    std::env::set_var("B_STUDIO_USAGE_DIR", "/tmp/b-studio-prompt-env-check");
+    std::env::set_var("JANGSEUNG_USER_TOKEN_LIMIT", "77");
+    std::env::set_var("JANGSEUNG_USER_TOKEN_WINDOW", "month");
+    std::env::set_var("JANGSEUNG_USAGE_DIR", "/tmp/b-studio-prompt-env-check");
     let env = Env::from_process();
-    for (name, value) in [("B_STUDIO_USER_TOKEN_LIMIT", "77"), ("B_STUDIO_USER_TOKEN_WINDOW", "month"), ("B_STUDIO_USAGE_DIR", "/tmp/b-studio-prompt-env-check")] {
+    for (name, value) in [("JANGSEUNG_USER_TOKEN_LIMIT", "77"), ("JANGSEUNG_USER_TOKEN_WINDOW", "month"), ("JANGSEUNG_USAGE_DIR", "/tmp/b-studio-prompt-env-check")] {
         assert_eq!(env.get(name), Some(value), "{name}");
         std::env::remove_var(name);
     }

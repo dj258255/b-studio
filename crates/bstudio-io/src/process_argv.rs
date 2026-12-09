@@ -461,13 +461,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("sleepcopy");
         std::fs::copy("/bin/sleep", &exe).unwrap();
-        let mut child = std::process::Command::new(&exe).arg("5").env_clear().env("B_STUDIO_PROCENV_TEST", "a b=c").spawn().unwrap();
+        let mut child = std::process::Command::new(&exe).arg("5").env_clear().env("JANGSEUNG_PROCENV_TEST", "a b=c").spawn().unwrap();
         let pid = i64::from(child.id());
         // exec 직후에는 아직 부모의 환경일 수 있어 잠깐 기다린다
         let mut found = false;
         for _ in 0..50 {
             if let Ok(Some(env)) = process_env(pid) {
-                if env == pairs(&[("B_STUDIO_PROCENV_TEST", "a b=c")]) {
+                if env == pairs(&[("JANGSEUNG_PROCENV_TEST", "a b=c")]) {
                     found = true;
                     break;
                 }

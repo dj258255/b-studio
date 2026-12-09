@@ -16,7 +16,7 @@ import { createWorld, Driver, startNodeTarget, type World } from './harness';
 /** 이 환경에서 Bash의 쓰기를 실제로 가둘 수 있는지 */
 const sandboxed = planSandbox('true', os.tmpdir()).kind === 'wrapped';
 
-const KEY_ENV = 'B_STUDIO_FAKE_API_TERMINAL_KEY';
+const KEY_ENV = 'JANGSEUNG_FAKE_API_TERMINAL_KEY';
 const KEY = 'sk-fake-api-terminal-secret';
 
 interface FakeProvider {
@@ -75,7 +75,7 @@ async function fakeProvider(file: string, content: string, call?: FakeCall | Fak
 }
 
 async function apiWorld(provider: FakeProvider, env: Record<string, string>, docker?: { logs?: string[] }): Promise<World> {
-  const world = await createWorld({ terminal: true, env: { B_STUDIO_MODE: 'api', ...env }, ...(docker ? { docker } : {}) });
+  const world = await createWorld({ terminal: true, env: { JANGSEUNG_MODE: 'api', ...env }, ...(docker ? { docker } : {}) });
   const registry = [
     {
       id: 'api-term-fake',
@@ -93,7 +93,7 @@ async function apiWorld(provider: FakeProvider, env: Record<string, string>, doc
   ];
   const file = path.join(world.root, 'models.json');
   await writeFile(file, JSON.stringify(registry), { mode: 0o600 });
-  world.env.B_STUDIO_MODEL_REGISTRY = file;
+  world.env.JANGSEUNG_MODEL_REGISTRY = file;
   return world;
 }
 

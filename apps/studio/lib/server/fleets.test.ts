@@ -97,11 +97,11 @@ import type { TerminalTaskDeps } from './terminal-lane';
 
 const directory = mkdtempSync(path.join(tmpdir(), 'b-studio-fleets-'));
 const saved = {
-  mode: process.env.B_STUDIO_MODE,
-  backends: process.env.B_STUDIO_BACKENDS,
-  dir: process.env.B_STUDIO_FLEETS_DIR,
-  terminal: process.env.B_STUDIO_TERMINAL,
-  experimental: process.env.B_STUDIO_EXPERIMENTAL,
+  mode: process.env.JANGSEUNG_MODE,
+  backends: process.env.JANGSEUNG_BACKENDS,
+  dir: process.env.JANGSEUNG_FLEETS_DIR,
+  terminal: process.env.JANGSEUNG_TERMINAL,
+  experimental: process.env.JANGSEUNG_EXPERIMENTAL,
 };
 
 beforeEach(() => {
@@ -113,21 +113,21 @@ beforeEach(() => {
   fake.setTerminalCheckChanges.mockClear();
   // Fleet은 늘 세션 터미널에서 돈다. 진짜 터미널(PTY)을 열지 않게 모든 시험이 가짜 터미널로 시작한다(필요한 시험이 harness를 다시 만든다)
   terminalHarness();
-  delete process.env.B_STUDIO_TERMINAL;
-  delete process.env.B_STUDIO_EXPERIMENTAL;
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_FLEETS_DIR = directory;
+  delete process.env.JANGSEUNG_TERMINAL;
+  delete process.env.JANGSEUNG_EXPERIMENTAL;
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_FLEETS_DIR = directory;
   // 허용 목록은 서버 모드 하나뿐이다. 넓히는 테스트만 직접 세운다
-  delete process.env.B_STUDIO_BACKENDS;
+  delete process.env.JANGSEUNG_BACKENDS;
 });
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_BACKENDS', saved.backends],
-    ['B_STUDIO_FLEETS_DIR', saved.dir],
-    ['B_STUDIO_TERMINAL', saved.terminal],
-    ['B_STUDIO_EXPERIMENTAL', saved.experimental],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_BACKENDS', saved.backends],
+    ['JANGSEUNG_FLEETS_DIR', saved.dir],
+    ['JANGSEUNG_TERMINAL', saved.terminal],
+    ['JANGSEUNG_EXPERIMENTAL', saved.experimental],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -178,7 +178,7 @@ describe('Agent Fleet', () => {
   });
 
   it('CLI 후보는 그 백엔드로 멤버 세션을 만들고, 만들기 전에 로그인을 한 번 확인한다', async () => {
-    process.env.B_STUDIO_BACKENDS = 'claude-code';
+    process.env.JANGSEUNG_BACKENDS = 'claude-code';
     const preflights = { claudeCode: vi.fn(async () => ({ ok: true as const })) };
 
     const fleet = await createFleet({
@@ -201,7 +201,7 @@ describe('Agent Fleet', () => {
   });
 
   it('CLI 후보에 계정을 고르면 그 계정의 설정 폴더로 로그인을 확인하고 멤버 세션에 계정을 싣는다', async () => {
-    process.env.B_STUDIO_BACKENDS = 'codex';
+    process.env.JANGSEUNG_BACKENDS = 'codex';
     const codex = vi.fn<(options?: { env?: NodeJS.ProcessEnv }) => Promise<{ ok: true }>>(async () => ({ ok: true }));
 
     const fleet = await createFleet({
@@ -228,7 +228,7 @@ describe('Agent Fleet', () => {
   });
 
   it('목록에 없는 계정이나 api 후보의 계정은 세션을 만들기 전에 거부한다', async () => {
-    process.env.B_STUDIO_BACKENDS = 'codex';
+    process.env.JANGSEUNG_BACKENDS = 'codex';
     const preflights = { codex: async () => ({ ok: true as const }) };
 
     await expect(createFleet({ projectId: 'orders', request: '요청', candidates: [{ backend: 'codex', accountId: 'acct-none' }, { backend: 'codex' }], owner: 'kyle', preflights })).rejects.toMatchObject({ status: 400 });
@@ -250,7 +250,7 @@ describe('Agent Fleet', () => {
   });
 
   it('CLI 로그인 확인에 실패하면 Fleet을 만들지 않는다(절반만 뜬 비교를 남기지 않는다)', async () => {
-    process.env.B_STUDIO_BACKENDS = 'claude-code';
+    process.env.JANGSEUNG_BACKENDS = 'claude-code';
     const error = await createFleet({
       projectId: 'orders',
       request: '요청',
@@ -280,7 +280,7 @@ describe('Agent Fleet', () => {
   });
 
   it('후보를 주지 않으면 허용 백엔드마다 하나씩 만든다', async () => {
-    process.env.B_STUDIO_BACKENDS = 'claude-code,codex';
+    process.env.JANGSEUNG_BACKENDS = 'claude-code,codex';
 
     const fleet = await createFleet({
       projectId: 'orders',
@@ -293,7 +293,7 @@ describe('Agent Fleet', () => {
   });
 
   it('데모 모드에서는 여러 후보 비교를 만들지 않는다', async () => {
-    process.env.B_STUDIO_MODE = 'demo';
+    process.env.JANGSEUNG_MODE = 'demo';
 
     await expect(createFleet({ projectId: 'orders', request: '요청', modelIds: ['model-a', 'model-b'], owner: 'iris' })).rejects.toThrow(/데모가 아닌 모드/);
     expect(fake.createSession).not.toHaveBeenCalled();
@@ -435,7 +435,7 @@ const USAGE = { inputTokens: 10, outputTokens: 2, cacheReadTokens: 0, cacheWrite
 
 describe('터미널 Fleet', () => {
   async function terminalFleet(overrides: { allowBreaking?: boolean; owner?: string } = {}) {
-    process.env.B_STUDIO_BACKENDS = 'claude-code';
+    process.env.JANGSEUNG_BACKENDS = 'claude-code';
     return createFleet({
       projectId: 'orders',
       request: '검색을 추가해줘',
@@ -499,9 +499,9 @@ describe('터미널 Fleet', () => {
     ['컨테이너 방식의 api 후보', { backends: 'api', terminal: 'container', experimental: '1', candidates: [{ backend: 'api' as const, model: 'model-a' }, { backend: 'api' as const, model: 'model-b' }], message: '아직 터미널에서 띄우지 못하는 백엔드입니다: api' }],
     ['터미널을 쓸 수 없는 서버', { backends: 'claude-code', terminal: 'container', experimental: undefined, candidates: [{ backend: 'claude-code' as const }, { backend: 'claude-code' as const }], message: '세션 터미널' }],
   ])('%s는 400으로 거절하고 세션을 만들지 않는다', async (_name, setup) => {
-    process.env.B_STUDIO_BACKENDS = setup.backends;
-    if (setup.terminal) process.env.B_STUDIO_TERMINAL = setup.terminal;
-    if (setup.experimental) process.env.B_STUDIO_EXPERIMENTAL = setup.experimental;
+    process.env.JANGSEUNG_BACKENDS = setup.backends;
+    if (setup.terminal) process.env.JANGSEUNG_TERMINAL = setup.terminal;
+    if (setup.experimental) process.env.JANGSEUNG_EXPERIMENTAL = setup.experimental;
     const error = await createFleet({
       projectId: 'orders',
       request: '요청',
@@ -523,7 +523,7 @@ describe('터미널 Fleet', () => {
 
   it('이 컴퓨터 방식이면 api 후보도 받는다(자체 CLI가 터미널에서 돈다)', async () => {
     terminalHarness();
-    process.env.B_STUDIO_BACKENDS = 'api';
+    process.env.JANGSEUNG_BACKENDS = 'api';
     const fleet = await createFleet({
       projectId: 'orders',
       request: '요청',
@@ -538,9 +538,9 @@ describe('터미널 Fleet', () => {
 
   it('컨테이너 방식(실험)도 codex 후보를 받는다(에이전트 이미지의 codex, ADR-245)', async () => {
     terminalHarness();
-    process.env.B_STUDIO_TERMINAL = 'container';
-    process.env.B_STUDIO_EXPERIMENTAL = '1';
-    process.env.B_STUDIO_BACKENDS = 'codex';
+    process.env.JANGSEUNG_TERMINAL = 'container';
+    process.env.JANGSEUNG_EXPERIMENTAL = '1';
+    process.env.JANGSEUNG_BACKENDS = 'codex';
     const fleet = await createFleet({
       projectId: 'orders',
       request: '요청',
@@ -554,7 +554,7 @@ describe('터미널 Fleet', () => {
 
   it('이 컴퓨터 방식이면 codex 후보도 받는다', async () => {
     terminalHarness();
-    process.env.B_STUDIO_BACKENDS = 'codex';
+    process.env.JANGSEUNG_BACKENDS = 'codex';
     const fleet = await createFleet({
       projectId: 'orders',
       request: '요청',
@@ -635,11 +635,11 @@ describe('터미널 Fleet', () => {
     const globals = globalThis as typeof globalThis & { __bStudioFleets?: { fleets: Map<string, unknown>; subscribed: Set<string>; loaded: boolean } };
     const store = globals.__bStudioFleets!;
     const restartDir = mkdtempSync(path.join(tmpdir(), 'b-studio-fleets-restart-'));
-    const previousDir = process.env.B_STUDIO_FLEETS_DIR;
+    const previousDir = process.env.JANGSEUNG_FLEETS_DIR;
     const member = (sessionId: string) => ({ sessionId, backend: 'claude-code', label: 'x', provider: 'claude-code', status: 'running', runId: 'r1' });
     const base = { owner: 'tess', projectId: 'orders', projectName: 'Orders', request: '요청', allowBreaking: false, createdAt: new Date().toISOString() };
     try {
-      process.env.B_STUDIO_FLEETS_DIR = restartDir;
+      process.env.JANGSEUNG_FLEETS_DIR = restartDir;
       writeFileSync(path.join(restartDir, 'term0001.json'), JSON.stringify({ ...base, id: 'term0001', runner: 'terminal', members: [member('s-term')] }));
       writeFileSync(path.join(restartDir, 'chat0001.json'), JSON.stringify({ ...base, id: 'chat0001', members: [member('s-chat')] }));
       fake.getSnapshot.mockImplementation((() => ({ status: 'ready' })) as never);
@@ -656,7 +656,7 @@ describe('터미널 Fleet', () => {
       fake.getSnapshot.mockImplementation((() => undefined) as never);
       store.fleets.clear();
       store.subscribed.clear();
-      process.env.B_STUDIO_FLEETS_DIR = previousDir;
+      process.env.JANGSEUNG_FLEETS_DIR = previousDir;
       rmSync(restartDir, { recursive: true, force: true });
     }
   });

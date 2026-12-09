@@ -34,7 +34,7 @@ function isAdmin(user: string): boolean {
 }
 
 export interface PhoneView {
-  /** 이 서버가 짝짓기를 허용하는가(인증을 켠 서버는 운영자가 B_STUDIO_PHONE=1을 적어야 한다) */
+  /** 이 서버가 짝짓기를 허용하는가(인증을 켠 서버는 운영자가 JANGSEUNG_PHONE=1을 적어야 한다) */
   allowed: boolean;
   enabled: boolean;
   /** 귀가 열린 주소들(host:port). 꺼져 있으면 빈 목록 */

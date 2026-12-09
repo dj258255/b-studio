@@ -92,11 +92,11 @@ const VECTOR_FILE = new URL('../../../../crates/bstudio-server/tests/vectors/clo
 
 let root: string;
 const saved = {
-  mode: process.env.B_STUDIO_MODE,
-  sessions: process.env.B_STUDIO_SESSIONS_DIR,
-  limit: process.env.B_STUDIO_USER_TOKEN_LIMIT,
-  window: process.env.B_STUDIO_USER_TOKEN_WINDOW,
-  observations: process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE,
+  mode: process.env.JANGSEUNG_MODE,
+  sessions: process.env.JANGSEUNG_SESSIONS_DIR,
+  limit: process.env.JANGSEUNG_USER_TOKEN_LIMIT,
+  window: process.env.JANGSEUNG_USER_TOKEN_WINDOW,
+  observations: process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE,
 };
 
 function restore(name: string, value: string | undefined): void {
@@ -106,25 +106,25 @@ function restore(name: string, value: string | undefined): void {
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'b-studio-close-text-vec-'));
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
 afterAll(async () => {
-  restore('B_STUDIO_MODE', saved.mode);
-  restore('B_STUDIO_SESSIONS_DIR', saved.sessions);
-  restore('B_STUDIO_USER_TOKEN_LIMIT', saved.limit);
-  restore('B_STUDIO_USER_TOKEN_WINDOW', saved.window);
-  restore('B_STUDIO_MODEL_OBSERVATIONS_FILE', saved.observations);
+  restore('JANGSEUNG_MODE', saved.mode);
+  restore('JANGSEUNG_SESSIONS_DIR', saved.sessions);
+  restore('JANGSEUNG_USER_TOKEN_LIMIT', saved.limit);
+  restore('JANGSEUNG_USER_TOKEN_WINDOW', saved.window);
+  restore('JANGSEUNG_MODEL_OBSERVATIONS_FILE', saved.observations);
   if (root) await rm(root, { recursive: true, force: true });
 });
 
@@ -206,13 +206,13 @@ interface StopInput {
 }
 
 function withLimitEnv<T>(env: StopInput['env'], call: () => T): T {
-  restore('B_STUDIO_USER_TOKEN_LIMIT', env.limit);
-  restore('B_STUDIO_USER_TOKEN_WINDOW', env.window);
+  restore('JANGSEUNG_USER_TOKEN_LIMIT', env.limit);
+  restore('JANGSEUNG_USER_TOKEN_WINDOW', env.window);
   try {
     return call();
   } finally {
-    restore('B_STUDIO_USER_TOKEN_LIMIT', saved.limit);
-    restore('B_STUDIO_USER_TOKEN_WINDOW', saved.window);
+    restore('JANGSEUNG_USER_TOKEN_LIMIT', saved.limit);
+    restore('JANGSEUNG_USER_TOKEN_WINDOW', saved.window);
   }
 }
 
@@ -404,7 +404,7 @@ function filled(count: number): unknown[] {
 async function observationCases(): Promise<unknown[]> {
   const out: unknown[] = [];
   const file = path.join(root, 'observations', 'model-observations.json');
-  process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE = file;
+  process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE = file;
   const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
     for (const item of OBSERVATION_CASES) {
@@ -436,7 +436,7 @@ async function observationCases(): Promise<unknown[]> {
     }
   } finally {
     quiet.mockRestore();
-    delete process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE;
+    delete process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE;
   }
   return out;
 }

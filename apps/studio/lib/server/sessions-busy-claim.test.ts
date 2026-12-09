@@ -81,7 +81,7 @@ interface Internals {
 }
 
 let root: string;
-const saved = { mode: process.env.B_STUDIO_MODE, backend: process.env.B_STUDIO_BACKENDS, sessions: process.env.B_STUDIO_SESSIONS_DIR, usage: process.env.B_STUDIO_USAGE_DIR };
+const saved = { mode: process.env.JANGSEUNG_MODE, backend: process.env.JANGSEUNG_BACKENDS, sessions: process.env.JANGSEUNG_SESSIONS_DIR, usage: process.env.JANGSEUNG_USAGE_DIR };
 const opened: Array<() => void> = [];
 const ids: string[] = [];
 
@@ -122,12 +122,12 @@ review:
   fake.root = path.join(root, 'project');
   fake.destroyCalls = 0;
   fake.destroyGate = undefined;
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_BACKENDS = 'claude-code';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_BACKENDS = 'claude-code';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
   // 사람별 토큰 사용량도 이 시험의 임시 폴더에만 쓴다
-  process.env.B_STUDIO_USAGE_DIR = path.join(root, 'usage');
+  process.env.JANGSEUNG_USAGE_DIR = path.join(root, 'usage');
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'busy', GIT_AUTHOR_EMAIL: 'busy@example.com', GIT_COMMITTER_NAME: 'busy', GIT_COMMITTER_EMAIL: 'busy@example.com' });
 });
 
@@ -137,7 +137,7 @@ afterEach(async () => {
 });
 
 afterAll(() => {
-  for (const [key, value] of [['B_STUDIO_MODE', saved.mode], ['B_STUDIO_BACKENDS', saved.backend], ['B_STUDIO_SESSIONS_DIR', saved.sessions], ['B_STUDIO_USAGE_DIR', saved.usage]] as const) {
+  for (const [key, value] of [['JANGSEUNG_MODE', saved.mode], ['JANGSEUNG_BACKENDS', saved.backend], ['JANGSEUNG_SESSIONS_DIR', saved.sessions], ['JANGSEUNG_USAGE_DIR', saved.usage]] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

@@ -151,8 +151,8 @@ export const createScenarios: CreateScenario[] = [
   },
   {
     name: 'create-backends-env',
-    covers: 'B_STUDIO_BACKENDS가 허용 목록을 넓힌다: 서버 모드가 먼저, 공백·빈 항목·겹침은 정리하고 거절 글에 그 순서로 싣는다. 허용한 백엔드는 다음 판정(프로젝트 404)까지 간다',
-    options: { env: { B_STUDIO_BACKENDS: ' codex ,, gemini,codex, claude-code' } },
+    covers: 'JANGSEUNG_BACKENDS가 허용 목록을 넓힌다: 서버 모드가 먼저, 공백·빈 항목·겹침은 정리하고 거절 글에 그 순서로 싣는다. 허용한 백엔드는 다음 판정(프로젝트 404)까지 간다',
+    options: { env: { JANGSEUNG_BACKENDS: ' codex ,, gemini,codex, claude-code' } },
     run: async (driver) => {
       await driver.post('허용 목록 밖 백엔드(글에 허용 목록)', { projectId: 'no-such', backend: 'api' });
       await driver.post('허용한 codex(프로젝트 404까지 간다)', { projectId: 'no-such', backend: 'codex' });
@@ -166,7 +166,7 @@ export const createScenarios: CreateScenario[] = [
   {
     name: 'create-accounts',
     covers: '계정 확인: 목록에 없으면 400, 다른 CLI의 계정이면 400(이름·CLI·고른 AI), 기본 계정(파일에 없어도)·이름을 붙인 기본 계정·더한 계정, 꼴이 틀린 id, 빈 id는 무시. 계정 확인은 프로젝트 404보다 앞이다',
-    options: { env: { B_STUDIO_BACKENDS: 'codex' } },
+    options: { env: { JANGSEUNG_BACKENDS: 'codex' } },
     fixtures: async (world) => {
       const file = path.join(world.home, '.config', 'b-studio', 'accounts.json');
       await mkdir(path.dirname(file), { recursive: true });
@@ -253,7 +253,7 @@ export const createScenarios: CreateScenario[] = [
           ],
         }),
       );
-      world.env.B_STUDIO_PROJECT_REGISTRY = registry;
+      world.env.JANGSEUNG_PROJECT_REGISTRY = registry;
     },
     run: async (driver) => {
       // 찾았으면 400(백엔드 허용 판정까지 갔다), 못 찾았으면 404
@@ -345,7 +345,7 @@ export const createScenarios: CreateScenario[] = [
   {
     name: 'create-routed-terminal-reasons',
     covers: '직접 고른 AI를 터미널로 띄울 수 없는 까닭(실험 기능이 꺼진 상태의 Gemini·OpenCode·Command Code, 터미널로 띄울 수 없는 AI): 프로젝트를 찾은 뒤 400과 까닭 글',
-    options: { env: { B_STUDIO_BACKENDS: 'gemini,opencode,commandcode,codex' } },
+    options: { env: { JANGSEUNG_BACKENDS: 'gemini,opencode,commandcode,codex' } },
     run: async (driver) => {
       const post = (step: string, backend: string) => driver.post(step, { projectId: 'demo', route: 'direct', backend, request: '확인', terminal: true });
       await post('Gemini는 실험 기능이 필요하다', 'gemini');
@@ -359,7 +359,7 @@ export const createScenarios: CreateScenario[] = [
   {
     name: 'create-terminal-access',
     covers: '터미널 접근(terminal: true): 이 컴퓨터의 주소가 아니면 403(앞단이 허용한 이름이어도), 터미널을 쓸 수 없는 서버(컨테이너 방식은 실험 기능 필요, 방식 글자가 틀림)는 route 검사 뒤 400. 접근 검사는 본문 검사(projectId)보다 앞이다',
-    options: { env: { B_STUDIO_ALLOWED_HOSTS: 'remote.test', B_STUDIO_TERMINAL: 'container' } },
+    options: { env: { JANGSEUNG_ALLOWED_HOSTS: 'remote.test', JANGSEUNG_TERMINAL: 'container' } },
     run: async (driver) => {
       const remote = { headers: { host: 'remote.test' } };
       await driver.post('허용한 다른 이름으로 온 터미널 요청: 403(본문이 틀려도 접근이 앞이다)', { terminal: true }, remote);
@@ -374,8 +374,8 @@ export const createScenarios: CreateScenario[] = [
   },
   {
     name: 'create-terminal-typo',
-    covers: 'B_STUDIO_TERMINAL의 글자가 틀리면 터미널을 쓸 수 없는 서버로 닫는다: 이 컴퓨터 주소의 터미널 요청은 접근 검사를 지나 route 검사 뒤 400',
-    options: { env: { B_STUDIO_TERMINAL: 'kontainer', B_STUDIO_EXPERIMENTAL: '1' } },
+    covers: 'JANGSEUNG_TERMINAL의 글자가 틀리면 터미널을 쓸 수 없는 서버로 닫는다: 이 컴퓨터 주소의 터미널 요청은 접근 검사를 지나 route 검사 뒤 400',
+    options: { env: { JANGSEUNG_TERMINAL: 'kontainer', JANGSEUNG_EXPERIMENTAL: '1' } },
     run: async (driver) => {
       await driver.post('글자가 틀린 방식에서 터미널 요청', { projectId: 'demo', route: 'direct', backend: 'claude-code', request: 'x', terminal: true });
       await driver.post('일반 세션 만들기는 터미널 방식을 보지 않는다(프로젝트 404)', { projectId: 'no-such' });
@@ -384,7 +384,7 @@ export const createScenarios: CreateScenario[] = [
   {
     name: 'create-proxy-auth',
     covers: '인증(프록시)을 켠 서버: 사용자를 확인한 요청만, 내 폴더(local)는 403(프로젝트 404보다 앞), 서버 방식 터미널이 꺼져 있으면 터미널 요청은 이 컴퓨터 주소가 아닐 때 403·맞을 때 400(까닭 글), 터미널이 아닌 요청은 주소를 보지 않는다',
-    options: { env: { B_STUDIO_AUTH: 'proxy', B_STUDIO_AUTH_PROXY_SECRET: PROXY_SECRET, B_STUDIO_AUTH_ADMINS: 'root' } },
+    options: { env: { JANGSEUNG_AUTH: 'proxy', JANGSEUNG_AUTH_PROXY_SECRET: PROXY_SECRET, JANGSEUNG_AUTH_ADMINS: 'root' } },
     run: async (driver) => {
       const as = (user: string, extra: Record<string, string> = {}) => ({ headers: { ...proxyHeaders(user), ...extra }, localToken: false });
       await driver.post('서명 없는 요청은 앞단이 거절한다(401)', { projectId: 'no-such' }, { localToken: false });
@@ -400,8 +400,8 @@ export const createScenarios: CreateScenario[] = [
   },
   {
     name: 'create-config-token-limit',
-    covers: 'B_STUDIO_SESSION_TOKEN_LIMIT가 양의 정수가 아니면 500(계정·백엔드 검사 뒤, 프로젝트 404 앞): 만들기 전에 거절한다',
-    options: { env: { B_STUDIO_SESSION_TOKEN_LIMIT: ' 0_0 ' } },
+    covers: 'JANGSEUNG_SESSION_TOKEN_LIMIT가 양의 정수가 아니면 500(계정·백엔드 검사 뒤, 프로젝트 404 앞): 만들기 전에 거절한다',
+    options: { env: { JANGSEUNG_SESSION_TOKEN_LIMIT: ' 0_0 ' } },
     run: async (driver) => {
       await driver.post('한도 설정이 틀림(프로젝트가 없어도 500)', { projectId: 'no-such' });
       await driver.post('백엔드 거절이 설정 거절보다 앞이다', { projectId: 'no-such', backend: 'gemini' });
@@ -410,8 +410,8 @@ export const createScenarios: CreateScenario[] = [
   },
   {
     name: 'create-config-preview',
-    covers: 'B_STUDIO_PREVIEW_DOMAIN을 정했는데 호스트 이름이나 포트가 틀리면 500(토큰 한도 검사 뒤, 내 폴더 403·프로젝트 404 앞)',
-    options: { env: { B_STUDIO_PREVIEW_DOMAIN: ' Preview ', B_STUDIO_PREVIEW_PORT: '70000' } },
+    covers: 'JANGSEUNG_PREVIEW_DOMAIN을 정했는데 호스트 이름이나 포트가 틀리면 500(토큰 한도 검사 뒤, 내 폴더 403·프로젝트 404 앞)',
+    options: { env: { JANGSEUNG_PREVIEW_DOMAIN: ' Preview ', JANGSEUNG_PREVIEW_PORT: '70000' } },
     run: async (driver) => {
       await driver.post('미리보기 설정이 틀림(프로젝트가 없어도 500)', { projectId: 'no-such' });
       await driver.post('내 폴더 검사보다 앞이다', { projectId: 'no-such', workspace: 'local' });

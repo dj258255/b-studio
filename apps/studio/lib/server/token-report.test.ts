@@ -258,7 +258,7 @@ describe('buildTokenReports', () => {
   });
 
   it('단가 표 JSON을 읽지 못하면 경고를 남기고 단가 없음으로 취급한다', () => {
-    const [report] = buildTokenReports(modelEvents(), tokenPricing({ B_STUDIO_TOKEN_PRICES_JSON: '{' }));
+    const [report] = buildTokenReports(modelEvents(), tokenPricing({ JANGSEUNG_TOKEN_PRICES_JSON: '{' }));
 
     expect(report!.priceSource).toBe('none');
     expect(report!.warnings.find((warning) => warning.kind === 'price_table')?.message).toContain('단가 표를 읽지 못했습니다');
@@ -269,11 +269,11 @@ describe('tokenPricing', () => {
   it('모델별 표 JSON과 단일 단가를 함께 싣는다', () => {
     const json = JSON.stringify({ haiku: { inputPerM: 1, outputPerM: 5, cacheReadPerM: 0, cacheWritePerM: 0 } });
     const pricing = tokenPricing({
-      B_STUDIO_TOKEN_PRICES_JSON: json,
-      B_STUDIO_PRICE_INPUT_PER_M: '3',
-      B_STUDIO_PRICE_OUTPUT_PER_M: '15',
-      B_STUDIO_PRICE_CACHE_READ_PER_M: '0.3',
-      B_STUDIO_PRICE_CACHE_WRITE_PER_M: '3.75',
+      JANGSEUNG_TOKEN_PRICES_JSON: json,
+      JANGSEUNG_PRICE_INPUT_PER_M: '3',
+      JANGSEUNG_PRICE_OUTPUT_PER_M: '15',
+      JANGSEUNG_PRICE_CACHE_READ_PER_M: '0.3',
+      JANGSEUNG_PRICE_CACHE_WRITE_PER_M: '3.75',
     });
 
     expect(pricing.byModel).toEqual({ haiku: { inputPerM: 1, outputPerM: 5, cacheReadPerM: 0, cacheWritePerM: 0 } });
@@ -282,7 +282,7 @@ describe('tokenPricing', () => {
   });
 
   it('잘못된 JSON이면 서버를 죽이지 않고 error에 이유를 담는다', () => {
-    const pricing = tokenPricing({ B_STUDIO_TOKEN_PRICES_JSON: '{ not json' });
+    const pricing = tokenPricing({ JANGSEUNG_TOKEN_PRICES_JSON: '{ not json' });
     expect(pricing.error).toContain('단가 표를 읽지 못했습니다');
     expect(pricing.byModel).toBeUndefined();
   });
@@ -371,10 +371,10 @@ describe('터미널 실행의 텔레메트리 (run_usage, 이슈 #726)', () => {
 
 describe('pricesFromEnv', () => {
   it('네 단가가 모두 있어야 하고, 잘못된 값은 없는 것으로 본다', () => {
-    const complete = { B_STUDIO_PRICE_INPUT_PER_M: '3', B_STUDIO_PRICE_OUTPUT_PER_M: '15', B_STUDIO_PRICE_CACHE_READ_PER_M: '0.3', B_STUDIO_PRICE_CACHE_WRITE_PER_M: '3.75' };
+    const complete = { JANGSEUNG_PRICE_INPUT_PER_M: '3', JANGSEUNG_PRICE_OUTPUT_PER_M: '15', JANGSEUNG_PRICE_CACHE_READ_PER_M: '0.3', JANGSEUNG_PRICE_CACHE_WRITE_PER_M: '3.75' };
     expect(pricesFromEnv(complete)).toEqual({ inputPerM: 3, outputPerM: 15, cacheReadPerM: 0.3, cacheWritePerM: 3.75 });
-    expect(pricesFromEnv({ ...complete, B_STUDIO_PRICE_CACHE_WRITE_PER_M: undefined })).toBeUndefined();
-    expect(pricesFromEnv({ ...complete, B_STUDIO_PRICE_OUTPUT_PER_M: '-1' })).toBeUndefined();
+    expect(pricesFromEnv({ ...complete, JANGSEUNG_PRICE_CACHE_WRITE_PER_M: undefined })).toBeUndefined();
+    expect(pricesFromEnv({ ...complete, JANGSEUNG_PRICE_OUTPUT_PER_M: '-1' })).toBeUndefined();
     expect(pricesFromEnv({})).toBeUndefined();
   });
 });

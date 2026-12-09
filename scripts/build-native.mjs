@@ -10,8 +10,9 @@ import { installNative } from './install-native.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // 운영 이미지의 node 단계에는 cargo가 없다. 앞 단계에서 빌드한 파일을 복사해 넣는다(apps/studio/Dockerfile)
-if (process.env.B_STUDIO_SKIP_NATIVE_BUILD === '1') {
-  console.log('[build-native] B_STUDIO_SKIP_NATIVE_BUILD=1 — 빌드를 건너뜁니다');
+// 새 이름을 먼저 보고, 없으면 옛 이름(B_STUDIO_SKIP_NATIVE_BUILD)을 읽는다(이름 바꾸기 6단계)
+if ((process.env.JANGSEUNG_SKIP_NATIVE_BUILD ?? process.env.B_STUDIO_SKIP_NATIVE_BUILD) === '1') {
+  console.log('[build-native] JANGSEUNG_SKIP_NATIVE_BUILD=1 — 빌드를 건너뜁니다');
   process.exit(0);
 }
 

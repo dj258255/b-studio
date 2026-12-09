@@ -513,7 +513,7 @@ function phoneKey(state: SettingsState, key: string, effects: SettingsEffect[]):
   }
   if (!view) return state;
   if (state.row === 0 && (ENTER.includes(key) || key === ' ' || LEFT.includes(key) || RIGHT.includes(key))) {
-    if (!view.allowed) return { ...state, note: '이 서버는 휴대폰 연결을 허용하지 않습니다(운영자가 B_STUDIO_PHONE=1을 적어야 합니다)' };
+    if (!view.allowed) return { ...state, note: '이 서버는 휴대폰 연결을 허용하지 않습니다(운영자가 JANGSEUNG_PHONE=1을 적어야 합니다)' };
     effects.push({ type: 'phone-toggle', enabled: !view.enabled });
     return { ...state, phone: { ...state.phone, loading: true }, note: view.enabled ? '휴대폰 연결을 끄는 중…' : '휴대폰 연결을 켜는 중…' };
   }

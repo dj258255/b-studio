@@ -215,7 +215,7 @@ describe('runClaudeCodeExploreQa: CLI 실행 방식', { timeout: 30_000 }, () =>
     // 토큰은 파일에 쓰지 않고 환경 변수로만 간다. MCP 설정 파일은 0600이고 이름만 적는다
     expect(log.env.hasMcpToken).toBe(true);
     expect(log.mcp?.mode).toBe(0o600);
-    expect(log.mcp?.text).toContain('${B_STUDIO_MCP_TOKEN}');
+    expect(log.mcp?.text).toContain('${JANGSEUNG_MCP_TOKEN}');
     expect(log.systemPrompt?.mode).toBe(0o600);
     // 목표 글은 인자가 아니라 표준 입력으로 간다
     expect(fake.prompts()).toHaveLength(1);

@@ -31,7 +31,7 @@ fn blocked(public: &'static str, log: impl Into<String>) -> Trust {
     Trust::Blocked { public, log: log.into() }
 }
 
-/// `claudeConfigFile(configDir, env, home)`: `path.join(configDir || B_STUDIO_CLAUDE_CONFIG_DIR?.trim() || (B_STUDIO_TERMINAL_ENV에 CLAUDE_CONFIG_DIR이 적혔을 때만) CLAUDE_CONFIG_DIR?.trim() || home, '.claude.json')`.
+/// `claudeConfigFile(configDir, env, home)`: `path.join(configDir || JANGSEUNG_CLAUDE_CONFIG_DIR?.trim() || (JANGSEUNG_TERMINAL_ENV에 CLAUDE_CONFIG_DIR이 적혔을 때만) CLAUDE_CONFIG_DIR?.trim() || home, '.claude.json')`.
 /// 이 확인은 계정별 `configDir`을 모른다(`config_dir`는 늘 없다). 상대 경로면 Node의 작업 폴더에 달려 있어 같은 파일이라고 확신할 수 없다
 pub fn claude_config_file(env: &Env) -> Result<PathBuf, String> {
     claude_config_file_in(None, env)
@@ -41,9 +41,9 @@ pub fn claude_config_file(env: &Env) -> Result<PathBuf, String> {
 /// 쓰기 모듈(`trust_write`, ADR-262)이 쓴다: 읽는 쪽과 쓰는 쪽이 같은 파일을 가리키게 위치를 정하는 곳은 여기 한 곳이다
 pub fn claude_config_file_in(config_dir: Option<&str>, env: &Env) -> Result<PathBuf, String> {
     let trimmed = |name: &str| env.get(name).map(|value| auth::js_trim(value).to_owned()).filter(|value| !value.is_empty());
-    let passed = env.get("B_STUDIO_TERMINAL_ENV").unwrap_or("").split(',').any(|name| auth::js_trim(name) == "CLAUDE_CONFIG_DIR");
+    let passed = env.get("JANGSEUNG_TERMINAL_ENV").unwrap_or("").split(',').any(|name| auth::js_trim(name) == "CLAUDE_CONFIG_DIR");
     let from_env = if passed { trimmed("CLAUDE_CONFIG_DIR") } else { None };
-    let dir = match config_dir.filter(|dir| !dir.is_empty()).map(str::to_owned).or_else(|| trimmed("B_STUDIO_CLAUDE_CONFIG_DIR")).or(from_env) {
+    let dir = match config_dir.filter(|dir| !dir.is_empty()).map(str::to_owned).or_else(|| trimmed("JANGSEUNG_CLAUDE_CONFIG_DIR")).or(from_env) {
         Some(dir) => dir,
         None => auth::home_dir(env).ok_or("홈 폴더를 알 수 없습니다")?,
     };
@@ -178,19 +178,19 @@ mod tests {
     fn 설정_파일_위치는_node의_claude_config_file과_같은_순서다() {
         let at = |pairs: &[(&str, &str)]| claude_config_file(&env(pairs)).map(|p| p.to_string_lossy().into_owned());
         assert_eq!(at(&[("HOME", "/h")]).unwrap(), "/h/.claude.json");
-        assert_eq!(at(&[("HOME", "/h"), ("B_STUDIO_CLAUDE_CONFIG_DIR", " /c/ ")]).unwrap(), "/c/.claude.json");
+        assert_eq!(at(&[("HOME", "/h"), ("JANGSEUNG_CLAUDE_CONFIG_DIR", " /c/ ")]).unwrap(), "/c/.claude.json");
         // 빈 값은 다음으로 넘어간다(`||`)
-        assert_eq!(at(&[("HOME", "/h"), ("B_STUDIO_CLAUDE_CONFIG_DIR", "  ")]).unwrap(), "/h/.claude.json");
-        // 서버의 CLAUDE_CONFIG_DIR은 B_STUDIO_TERMINAL_ENV에 적었을 때만 따른다
+        assert_eq!(at(&[("HOME", "/h"), ("JANGSEUNG_CLAUDE_CONFIG_DIR", "  ")]).unwrap(), "/h/.claude.json");
+        // 서버의 CLAUDE_CONFIG_DIR은 JANGSEUNG_TERMINAL_ENV에 적었을 때만 따른다
         assert_eq!(at(&[("HOME", "/h"), ("CLAUDE_CONFIG_DIR", "/e")]).unwrap(), "/h/.claude.json");
-        assert_eq!(at(&[("HOME", "/h"), ("CLAUDE_CONFIG_DIR", "/e"), ("B_STUDIO_TERMINAL_ENV", "A, CLAUDE_CONFIG_DIR")]).unwrap(), "/e/.claude.json");
-        assert_eq!(at(&[("HOME", "/h"), ("CLAUDE_CONFIG_DIR", "/e"), ("B_STUDIO_CLAUDE_CONFIG_DIR", "/c"), ("B_STUDIO_TERMINAL_ENV", "CLAUDE_CONFIG_DIR")]).unwrap(), "/c/.claude.json");
+        assert_eq!(at(&[("HOME", "/h"), ("CLAUDE_CONFIG_DIR", "/e"), ("JANGSEUNG_TERMINAL_ENV", "A, CLAUDE_CONFIG_DIR")]).unwrap(), "/e/.claude.json");
+        assert_eq!(at(&[("HOME", "/h"), ("CLAUDE_CONFIG_DIR", "/e"), ("JANGSEUNG_CLAUDE_CONFIG_DIR", "/c"), ("JANGSEUNG_TERMINAL_ENV", "CLAUDE_CONFIG_DIR")]).unwrap(), "/c/.claude.json");
         // `path.join`은 `..`를 정리한다
         assert_eq!(at(&[("HOME", "/h/x/../y")]).unwrap(), "/h/y/.claude.json");
         // 상대 경로·빈 홈은 Node의 작업 폴더에 달려 있다
         assert!(at(&[("HOME", "rel")]).is_err());
         assert!(at(&[("HOME", "")]).is_err());
-        assert!(at(&[("HOME", "/h"), ("B_STUDIO_CLAUDE_CONFIG_DIR", "rel")]).is_err());
+        assert!(at(&[("HOME", "/h"), ("JANGSEUNG_CLAUDE_CONFIG_DIR", "rel")]).is_err());
     }
 
     #[test]

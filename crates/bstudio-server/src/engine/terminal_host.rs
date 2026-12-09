@@ -52,22 +52,22 @@ const NOT_LOCAL_MESSAGE: &str = "이 컴퓨터 방식 세션 터미널은 인증
 
 /// 환경에서 이름으로 값을 찾는다(서버 환경 스냅샷은 이름이 겹치지 않는다)
 fn env_get<'a>(env: &'a [(String, String)], name: &str) -> Option<&'a str> {
-    env.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str())
+    bstudio_guard::env_name::lookup_env_pairs(env, name)
 }
 
 fn cli_not_found(kind: CliKind) -> String {
     let name = kind.as_str();
-    format!("이 컴퓨터에서 {name} CLI를 찾지 못했습니다\n{name}를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 B_STUDIO_CLAUDE_BIN에 절대 경로를 적습니다. B_STUDIO_TERMINAL=container로 띄우면 컨테이너 안에 설치해 씁니다")
+    format!("이 컴퓨터에서 {name} CLI를 찾지 못했습니다\n{name}를 설치하고 로그인한 뒤 다시 여세요. 다른 자리에 있으면 JANGSEUNG_CLAUDE_BIN에 절대 경로를 적습니다. JANGSEUNG_TERMINAL=container로 띄우면 컨테이너 안에 설치해 씁니다")
 }
 
-/// 이 컴퓨터의 claude CLI의 절대 경로를 찾는다(옛 `findHostCli`). `B_STUDIO_CLAUDE_BIN`이 절대 경로면 그것을(있는지는 보지 않는다. 옛 코드와 같다),
+/// 이 컴퓨터의 claude CLI의 절대 경로를 찾는다(옛 `findHostCli`). `JANGSEUNG_CLAUDE_BIN`이 절대 경로면 그것을(있는지는 보지 않는다. 옛 코드와 같다),
 /// 아니면 PATH에서 `sh -c 'command -v -- "$1"' sh claude`로 찾는다. 이름은 인자로 넘기고 셸 글에 잇지 않는다.
 /// 찾지 못하면 던진다(오류 글은 사람이 읽을 글): 터미널을 열어 놓고 "명령을 찾을 수 없음"을 보이는 것보다 먼저 알린다
 pub async fn find_host_cli(env: &[(String, String)], kind: CliKind) -> Result<String, String> {
     if kind != CliKind::Claude {
         return Err(format!("이 컴퓨터에서 {} CLI를 찾는 것은 이 엔진이 아직 지원하지 않습니다(실험)", kind.as_str()));
     }
-    let configured = env_get(env, "B_STUDIO_CLAUDE_BIN").map(js::trim).filter(|path| Path::new(path).is_absolute());
+    let configured = env_get(env, "JANGSEUNG_CLAUDE_BIN").map(js::trim).filter(|path| Path::new(path).is_absolute());
     if let Some(path) = configured {
         return Ok(path.to_owned());
     }

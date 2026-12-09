@@ -280,7 +280,7 @@ describe('오늘·최근 7일 쓴 양(#925)', () => {
     const plain = screen.lines.map(stripAnsi);
     for (const line of plain) expect(stringWidth(line)).toBe(rect.w);
     expect(plain[1]).toMatch(/오늘 +300만 토큰 · 합계 비용 없음 +7일 +\$6\.00 추정 포함 · 400만 토큰/);
-    expect(plain.join('\n')).toContain('B_STUDIO_TOKEN_PRICES_JSON');
+    expect(plain.join('\n')).toContain('JANGSEUNG_TOKEN_PRICES_JSON');
     const card = plain.slice(plain.findIndex((line) => line.includes('╭'))).join('\n');
     expect(card).toMatch(/Claude 전체 +오늘 +\$3\.00 · 100만 토큰/);
     expect(card).toMatch(/claude-opus-5-5 +100만 +\$3\.00/);

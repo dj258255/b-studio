@@ -147,11 +147,11 @@ import { createSession, getSnapshot, stopSession } from './sessions';
 let root: string;
 let sessionsDir: string;
 const saved = {
-  mode: process.env.B_STUDIO_MODE,
-  auth: process.env.B_STUDIO_AUTH,
-  backends: process.env.B_STUDIO_BACKENDS,
-  sessions: process.env.B_STUDIO_SESSIONS_DIR,
-  previewDomain: process.env.B_STUDIO_PREVIEW_DOMAIN,
+  mode: process.env.JANGSEUNG_MODE,
+  auth: process.env.JANGSEUNG_AUTH,
+  backends: process.env.JANGSEUNG_BACKENDS,
+  sessions: process.env.JANGSEUNG_SESSIONS_DIR,
+  previewDomain: process.env.JANGSEUNG_PREVIEW_DOMAIN,
 };
 
 interface Internals {
@@ -202,16 +202,16 @@ beforeEach(async () => {
     forcedUuid: undefined,
     duringCreate: undefined,
   });
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_BACKENDS = 'claude-code';
-  process.env.B_STUDIO_SESSIONS_DIR = sessionsDir;
-  delete process.env.B_STUDIO_PREVIEW_DOMAIN;
-  Object.assign(process.env, { GIT_AUTHOR_NAME: 'cf', GIT_AUTHOR_EMAIL: 'cf@example.com', GIT_COMMITTER_NAME: 'cf', GIT_COMMITTER_EMAIL: 'cf@example.com', B_STUDIO_GIT_AUTHOR_NAME: 'cf', B_STUDIO_GIT_AUTHOR_EMAIL: 'cf@example.com' });
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_BACKENDS = 'claude-code';
+  process.env.JANGSEUNG_SESSIONS_DIR = sessionsDir;
+  delete process.env.JANGSEUNG_PREVIEW_DOMAIN;
+  Object.assign(process.env, { GIT_AUTHOR_NAME: 'cf', GIT_AUTHOR_EMAIL: 'cf@example.com', GIT_COMMITTER_NAME: 'cf', GIT_COMMITTER_EMAIL: 'cf@example.com', JANGSEUNG_GIT_AUTHOR_NAME: 'cf', JANGSEUNG_GIT_AUTHOR_EMAIL: 'cf@example.com' });
 });
 
 afterEach(async () => {
-  delete process.env.B_STUDIO_PREVIEW_DOMAIN;
+  delete process.env.JANGSEUNG_PREVIEW_DOMAIN;
   // 이 파일의 시험이 만든 세션을 정리한다(맵은 프로세스 전역이다)
   for (const id of [...liveSessions().keys()]) await stopSession(id).catch(() => {});
   liveSessions().clear();
@@ -219,11 +219,11 @@ afterEach(async () => {
 
 afterAll(() => {
   for (const [key, value] of [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_AUTH', saved.auth],
-    ['B_STUDIO_BACKENDS', saved.backends],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_PREVIEW_DOMAIN', saved.previewDomain],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_AUTH', saved.auth],
+    ['JANGSEUNG_BACKENDS', saved.backends],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_PREVIEW_DOMAIN', saved.previewDomain],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -305,7 +305,7 @@ describe('작업 복사본 세션: 만들다 실패하면 이 호출이 만든 �
   });
 
   it('세션을 맵에 넣은 뒤에 실패하면 샌드박스를 치우고 맵·레지스트리에서 빼고 폴더를 지운다', async () => {
-    process.env.B_STUDIO_PREVIEW_DOMAIN = 'preview.example.test';
+    process.env.JANGSEUNG_PREVIEW_DOMAIN = 'preview.example.test';
     fake.gatewayFails = true;
     const error = await failure(createSession('failproj', 'kim', 'copy'));
     expect(error.message).toBe('미리보기 게이트웨이를 만들지 못했습니다(가짜)');
@@ -316,7 +316,7 @@ describe('작업 복사본 세션: 만들다 실패하면 이 호출이 만든 �
   });
 
   it('맵에 넣은 뒤 저장이 예약된 채 실패해도, 지운 세션 폴더에 저장 파일이 다시 생기지 않는다(다음 시작 때 유령 세션이 되지 않는다)', async () => {
-    process.env.B_STUDIO_PREVIEW_DOMAIN = 'preview.example.test';
+    process.env.JANGSEUNG_PREVIEW_DOMAIN = 'preview.example.test';
     fake.gatewayFails = true;
     // 게이트웨이가 던지기 직전에, 맵에 든 세션의 저장을 예약해 둔다(이벤트 하나가 저장을 예약한 것과 같다)
     fake.beforeGatewayFails = () => {
@@ -330,7 +330,7 @@ describe('작업 복사본 세션: 만들다 실패하면 이 호출이 만든 �
   });
 
   it('샌드박스를 치우다 실패해도 원래 오류를 던지고, 그래도 폴더는 지운다', async () => {
-    process.env.B_STUDIO_PREVIEW_DOMAIN = 'preview.example.test';
+    process.env.JANGSEUNG_PREVIEW_DOMAIN = 'preview.example.test';
     fake.gatewayFails = true;
     fake.destroyFails = true;
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -376,7 +376,7 @@ describe('내 폴더 세션: 상태 폴더만 치우고 사용자 폴더는 그�
   }, 60_000);
 
   it('세션을 맵에 넣은 뒤에 실패해도 사용자 폴더는 그대로이고 상태 폴더만 지운다', async () => {
-    process.env.B_STUDIO_PREVIEW_DOMAIN = 'preview.example.test';
+    process.env.JANGSEUNG_PREVIEW_DOMAIN = 'preview.example.test';
     fake.gatewayFails = true;
     const before = await snapshotTree(userDir);
     await failure(createSession('failproj', 'kim', 'local'));
@@ -460,7 +460,7 @@ describe('경계: 이 호출이 만들지 않은 것은 지우지 않는다', ()
     await mkdir(real, { recursive: true });
     await writeFile(path.join(real, 'other-session-file.txt'), 'keep\n');
     await symlink(real, sessionsDir);
-    process.env.B_STUDIO_SESSIONS_DIR = sessionsDir;
+    process.env.JANGSEUNG_SESSIONS_DIR = sessionsDir;
     const created = await createSession('failproj', 'kim', 'copy');
     expect(await entries(real)).toEqual(expect.arrayContaining([`failproj-${created.id}`, 'other-session-file.txt']));
     await stopSession(created.id).catch(() => {});

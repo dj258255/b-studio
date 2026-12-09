@@ -48,7 +48,7 @@ const WRAP_UP_REFUSALS = 3;
 /** 끊은 뒤 result(사용량)를 기다리는 시간 */
 const DRAIN_MS = 15_000;
 
-const MCP_TOKEN_ENV = 'B_STUDIO_MCP_TOKEN';
+const MCP_TOKEN_ENV = 'JANGSEUNG_MCP_TOKEN';
 
 export interface ClaudeCodeExploreQaOptions {
   goal: ExploreQaGoal;

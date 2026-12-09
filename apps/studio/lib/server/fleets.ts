@@ -13,6 +13,7 @@ import { isTerminalRunnableBackend } from './session-terminal';
 import { terminalClosedMessage } from './terminal-allowed';
 import { allowedBackends, assertBackendReady, createSession, resolveSessionBackend, sessionTerminalAllowed, stopAndDeleteSession, subscribe, type BackendPreflights } from './sessions';
 import { runTerminalTask, terminalLaneDriver, type TerminalTaskDeps } from './terminal-lane';
+import { readEnv } from '@jangseung/spec/env';
 
 const MAX_MEMBERS = 4;
 const MAX_REQUEST = 20_000;
@@ -78,7 +79,7 @@ export async function createFleet(input: {
   /** 서버 안에서만 넘긴다(테스트). CLI 로그인 확인을 바꿔 끼운다 */
   preflights?: BackendPreflights;
 }): Promise<FleetView> {
-  const mode = process.env.B_STUDIO_MODE?.trim() || 'api';
+  const mode = readEnv(process.env, 'JANGSEUNG_MODE')?.trim() || 'api';
   if (!(FLEET_MODES as readonly string[]).includes(mode)) throw new StudioError(409, `여러 후보를 나란히 비교하는 Fleet은 데모가 아닌 모드에서만 쓸 수 있습니다 (지금 모드: ${mode})`);
   const request = input.request.trim();
   if (!request) throw new StudioError(400, '요청 내용을 입력하세요');
@@ -447,7 +448,7 @@ function persist(fleet: FleetView): void {
 }
 
 function root(): string {
-  return path.resolve(process.env.B_STUDIO_FLEETS_DIR ?? path.join(homedir(), '.cache', 'b-studio', 'fleets'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_FLEETS_DIR') ?? path.join(homedir(), '.cache', 'b-studio', 'fleets'));
 }
 
 function terminal(status: FleetMemberView['status']): boolean {

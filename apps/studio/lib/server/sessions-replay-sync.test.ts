@@ -88,10 +88,10 @@ import { completeTerminalRun } from './test-support/terminal-run';
 
 let root: string;
 const saved = {
-  mode: process.env.B_STUDIO_MODE,
-  sessions: process.env.B_STUDIO_SESSIONS_DIR,
-  gitName: process.env.B_STUDIO_GIT_AUTHOR_NAME,
-  gitEmail: process.env.B_STUDIO_GIT_AUTHOR_EMAIL,
+  mode: process.env.JANGSEUNG_MODE,
+  sessions: process.env.JANGSEUNG_SESSIONS_DIR,
+  gitName: process.env.JANGSEUNG_GIT_AUTHOR_NAME,
+  gitEmail: process.env.JANGSEUNG_GIT_AUTHOR_EMAIL,
 };
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
@@ -132,25 +132,25 @@ beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'b-studio-replay-sync-'));
   fake.canCreatePullRequest = false;
 
-  process.env.B_STUDIO_MODE = 'api';
-  process.env.B_STUDIO_AUTH = 'none';
-  process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
+  process.env.JANGSEUNG_MODE = 'api';
+  process.env.JANGSEUNG_AUTH = 'none';
+  process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
   Object.assign(process.env, {
     GIT_AUTHOR_NAME: 'verify',
     GIT_AUTHOR_EMAIL: 'verify@example.com',
     GIT_COMMITTER_NAME: 'verify',
     GIT_COMMITTER_EMAIL: 'verify@example.com',
-    B_STUDIO_GIT_AUTHOR_NAME: 'verify',
-    B_STUDIO_GIT_AUTHOR_EMAIL: 'verify@example.com',
+    JANGSEUNG_GIT_AUTHOR_NAME: 'verify',
+    JANGSEUNG_GIT_AUTHOR_EMAIL: 'verify@example.com',
   });
 });
 
 afterAll(() => {
   const entries: Array<[string, string | undefined]> = [
-    ['B_STUDIO_MODE', saved.mode],
-    ['B_STUDIO_SESSIONS_DIR', saved.sessions],
-    ['B_STUDIO_GIT_AUTHOR_NAME', saved.gitName],
-    ['B_STUDIO_GIT_AUTHOR_EMAIL', saved.gitEmail],
+    ['JANGSEUNG_MODE', saved.mode],
+    ['JANGSEUNG_SESSIONS_DIR', saved.sessions],
+    ['JANGSEUNG_GIT_AUTHOR_NAME', saved.gitName],
+    ['JANGSEUNG_GIT_AUTHOR_EMAIL', saved.gitEmail],
   ];
   for (const [key, value] of entries) {
     if (value === undefined) delete process.env[key];

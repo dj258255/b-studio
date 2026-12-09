@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * 휴대폰 암호 통로의 시험. 가짜 휴대폰(tweetnacl로 직접 쓴 클라이언트, docs/phone-protocol.md의 틀을 따로 구현)이 127.0.0.1의 임시 포트에 연 귀로
  * 실제 HTTP 왕복을 한다. 라우트 표는 진짜 터미널 라우트와 접근 검사(access.ts, terminal-access.ts)를 쓰고 세션 표와 터미널 동작만 가짜다.
- * 실제 LAN 주소에는 바인드하지 않는다(B_STUDIO_PHONE_HOSTS=127.0.0.1). "밖에서 온 것처럼"은 판정 함수(isPrivatePeer, phoneHosts)로 본다
+ * 실제 LAN 주소에는 바인드하지 않는다(JANGSEUNG_PHONE_HOSTS=127.0.0.1). "밖에서 온 것처럼"은 판정 함수(isPrivatePeer, phoneHosts)로 본다
  */
 const mocks = vi.hoisted(() => ({
   sessions: new Map<string, { owner?: string; projectId: string }>(),
@@ -60,26 +60,26 @@ const routes = [
 ];
 
 function personalPc(): void {
-  vi.stubEnv('B_STUDIO_AUTH', 'none');
+  vi.stubEnv('JANGSEUNG_AUTH', 'none');
 }
 
 function serverMode(): void {
-  vi.stubEnv('B_STUDIO_AUTH', 'token');
-  vi.stubEnv('B_STUDIO_AUTH_SECRET', SECRET);
-  vi.stubEnv('B_STUDIO_AUTH_TOKENS', `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`);
-  vi.stubEnv('B_STUDIO_AUTH_ADMINS', 'root');
-  vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '1');
-  vi.stubEnv('B_STUDIO_TERMINAL', 'container');
-  vi.stubEnv('B_STUDIO_EXPERIMENTAL', '1');
-  vi.stubEnv('B_STUDIO_PHONE', '1');
+  vi.stubEnv('JANGSEUNG_AUTH', 'token');
+  vi.stubEnv('JANGSEUNG_AUTH_SECRET', SECRET);
+  vi.stubEnv('JANGSEUNG_AUTH_TOKENS', `kim:${'k'.repeat(32)},lee:${'l'.repeat(32)},root:${'r'.repeat(32)}`);
+  vi.stubEnv('JANGSEUNG_AUTH_ADMINS', 'root');
+  vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', '1');
+  vi.stubEnv('JANGSEUNG_TERMINAL', 'container');
+  vi.stubEnv('JANGSEUNG_EXPERIMENTAL', '1');
+  vi.stubEnv('JANGSEUNG_PHONE', '1');
 }
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'b-studio-phone-test-'));
-  vi.stubEnv('B_STUDIO_PHONE_DIR', path.join(dir, 'phone'));
-  vi.stubEnv('B_STUDIO_LOCAL_TOKEN_FILE', path.join(dir, 'local-token'));
-  vi.stubEnv('B_STUDIO_AUTH_STATE_DIR', path.join(dir, 'auth'));
-  vi.stubEnv('B_STUDIO_PHONE_HOSTS', '127.0.0.1');
+  vi.stubEnv('JANGSEUNG_PHONE_DIR', path.join(dir, 'phone'));
+  vi.stubEnv('JANGSEUNG_LOCAL_TOKEN_FILE', path.join(dir, 'local-token'));
+  vi.stubEnv('JANGSEUNG_AUTH_STATE_DIR', path.join(dir, 'auth'));
+  vi.stubEnv('JANGSEUNG_PHONE_HOSTS', '127.0.0.1');
   resetPhoneState();
   mocks.sessions.clear();
   mocks.sessions.set('kimses01', { owner: 'kim', projectId: 'orders' });
@@ -257,7 +257,7 @@ describe('스위치와 주소: 짝짓기를 켰을 때만 사설 주소에 귀�
     const iface = (address: string, internal = false) => ({ address, family: 'IPv4' as const, internal, netmask: '', mac: '', cidr: null });
     const interfaces = { en0: [iface('192.168.0.5'), iface('8.8.8.8')], lo0: [iface('127.0.0.1', true)], utun: [iface('100.101.102.103'), iface('10.0.0.2'), iface('172.32.0.1'), iface('169.254.3.4')] };
     expect(phoneHosts({}, interfaces)).toEqual(['192.168.0.5', '100.101.102.103', '10.0.0.2', '169.254.3.4']);
-    expect(phoneHosts({ B_STUDIO_PHONE_HOSTS: '10.9.9.9, 10.9.9.9' }, interfaces)).toEqual(['10.9.9.9']);
+    expect(phoneHosts({ JANGSEUNG_PHONE_HOSTS: '10.9.9.9, 10.9.9.9' }, interfaces)).toEqual(['10.9.9.9']);
     expect(phoneHosts({}, { lo0: [iface('127.0.0.1', true)] })).toEqual([]);
   });
 
@@ -267,19 +267,19 @@ describe('스위치와 주소: 짝짓기를 켰을 때만 사설 주소에 귀�
     expect(isPrivateIPv4('192.168.001.9')).toBe(true);
   });
 
-  it('인증을 켠 서버는 운영자가 B_STUDIO_PHONE=1을 적어야 켤 수 있다', async () => {
-    vi.stubEnv('B_STUDIO_AUTH', 'token');
-    vi.stubEnv('B_STUDIO_AUTH_SECRET', SECRET);
-    vi.stubEnv('B_STUDIO_AUTH_TOKENS', `kim:${'k'.repeat(32)}`);
+  it('인증을 켠 서버는 운영자가 JANGSEUNG_PHONE=1을 적어야 켤 수 있다', async () => {
+    vi.stubEnv('JANGSEUNG_AUTH', 'token');
+    vi.stubEnv('JANGSEUNG_AUTH_SECRET', SECRET);
+    vi.stubEnv('JANGSEUNG_AUTH_TOKENS', `kim:${'k'.repeat(32)}`);
     await expect(setPhoneEnabled(true)).rejects.toThrow('허용하지 않습니다');
     expect(readSettings().enabled).toBe(false);
-    vi.stubEnv('B_STUDIO_PHONE', 'yes');
+    vi.stubEnv('JANGSEUNG_PHONE', 'yes');
     await expect(setPhoneEnabled(true)).rejects.toThrow('허용하지 않습니다');
   });
 
   it('귀를 열지 못하면 스위치를 켜지 않는다', async () => {
     personalPc();
-    vi.stubEnv('B_STUDIO_PHONE_HOSTS', '203.0.113.77');
+    vi.stubEnv('JANGSEUNG_PHONE_HOSTS', '203.0.113.77');
     await expect(setPhoneEnabled(true)).rejects.toThrow();
     expect(readSettings().enabled).toBe(false);
   });
@@ -672,7 +672,7 @@ describe('권한: 기기는 짝 맺은 사용자의 권한만 갖는다(서버 �
   });
 
   it('인증 설정이 틀리면 기기를 받지 않는다', () => {
-    vi.stubEnv('B_STUDIO_AUTH', 'bogus');
+    vi.stubEnv('JANGSEUNG_AUTH', 'bogus');
     expect(defaultUserValid({ id: 'a'.repeat(32), name: 'x', publicKey: '', tokenHash: '', user: 'kim', createdAt: 1, lastSeenAt: 1 })).toBe(false);
   });
 });
@@ -682,7 +682,7 @@ describe('서버 방식: 터미널 관문이 닫혀 있으면 휴대폰 통로�
 
   it('관문이 닫히면 입력·흐름은 terminal_closed이고 세션 목록은 된다. 열리면 된다(만든 사람만은 그대로)', async () => {
     serverMode();
-    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
+    vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', '');
     const phone = await pairedPhone('kim');
     expect(await terminalWrite(phone)).toEqual({ ok: false, error: 'terminal_closed' });
     expect(await phone.rpc({ op: 'stream.open', path: '/api/sessions/kimses01/terminal' })).toEqual({ ok: false, error: 'terminal_closed' });
@@ -690,25 +690,25 @@ describe('서버 방식: 터미널 관문이 닫혀 있으면 휴대폰 통로�
     expect(mocks.writeSessionTerminal).not.toHaveBeenCalled();
     expect(mocks.subscribers.size).toBe(0);
     // 운영자가 관문을 열면 판정은 요청 때마다 다시 본다
-    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '1');
+    vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', '1');
     expect(await terminalWrite(phone)).toMatchObject({ ok: true, status: 200 });
     expect(await terminalWrite(phone, 'leeses01')).toMatchObject({ ok: true, status: 403 });
     expect(await phone.rpc({ op: 'stream.open', path: '/api/sessions/kimses01/terminal' })).toMatchObject({ ok: true });
     // 다시 닫으면 그다음 입력은 거절된다
-    vi.stubEnv('B_STUDIO_SERVER_TERMINAL', '');
+    vi.stubEnv('JANGSEUNG_SERVER_TERMINAL', '');
     expect(await terminalWrite(phone)).toEqual({ ok: false, error: 'terminal_closed' });
     expect(mocks.writeSessionTerminal).toHaveBeenCalledTimes(1);
   });
 
   it('터미널 설정이 틀려도(오타) 닫힌 것으로 본다', async () => {
     serverMode();
-    vi.stubEnv('B_STUDIO_TERMINAL', 'contianer');
+    vi.stubEnv('JANGSEUNG_TERMINAL', 'contianer');
     const phone = await pairedPhone('kim');
     expect(await terminalWrite(phone)).toEqual({ ok: false, error: 'terminal_closed' });
   });
 
   it('판정 함수: 인증 설정이 틀리면 닫힘, 개인 PC는 열림, 터미널 경로만 가린다', () => {
-    vi.stubEnv('B_STUDIO_AUTH', 'bogus');
+    vi.stubEnv('JANGSEUNG_AUTH', 'bogus');
     expect(terminalGateOpen(process.env)).toBe(false);
     personalPc();
     expect(terminalGateOpen(process.env)).toBe(true);
@@ -727,7 +727,7 @@ describe('서버 방식: 터미널 관문이 닫혀 있으면 휴대폰 통로�
 describe('본 서버는 그대로: 밖 주소로 온 요청과 휴대폰 경로', () => {
   it('본 서버(인증 없음)는 사설 주소의 Host로 온 요청을 지금처럼 거절한다', async () => {
     personalPc();
-    const server: Server = createServer(createStudioHandler({ routes, env: { B_STUDIO_AUTH: 'none' } }));
+    const server: Server = createServer(createStudioHandler({ routes, env: { JANGSEUNG_AUTH: 'none' } }));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
       const port = (server.address() as AddressInfo).port;

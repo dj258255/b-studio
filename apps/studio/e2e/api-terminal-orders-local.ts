@@ -25,7 +25,7 @@ import { ORDERS_DEMO_SCENARIOS } from './orders-scenarios';
 type FileCall = { name: string; input: { path: string; content?: string; old_text?: string; new_text?: string } };
 type ChatMessage = { role?: string; content?: unknown };
 
-const KEY_ENV = 'B_STUDIO_E2E_API_TERMINAL_KEY';
+const KEY_ENV = 'JANGSEUNG_E2E_API_TERMINAL_KEY';
 const KEY = 'sk-fake-e2e-api-terminal-secret';
 const MODEL_ID = 'api-term-orders';
 
@@ -91,15 +91,15 @@ async function main(): Promise<void> {
     await mkdir(path.join(root, 'sessions'), { recursive: true });
     const gatewayRoot = path.join(root, 'gateway');
 
-    process.env.B_STUDIO_MODE = 'api';
-    process.env.B_STUDIO_TERMINAL = 'host';
+    process.env.JANGSEUNG_MODE = 'api';
+    process.env.JANGSEUNG_TERMINAL = 'host';
     process.env[KEY_ENV] = KEY;
-    process.env.B_STUDIO_MODEL_REGISTRY = registryFile;
+    process.env.JANGSEUNG_MODEL_REGISTRY = registryFile;
     // 사용자의 관문 폴더를 건드리지 않는다
-    process.env.B_STUDIO_AGENT_GATEWAY_DIR = gatewayRoot;
-    process.env.B_STUDIO_PROJECTS_DIR = path.resolve(import.meta.dirname, '../../../examples');
-    process.env.B_STUDIO_SESSIONS_DIR = path.join(root, 'sessions');
-    process.env.B_STUDIO_MODEL_OBSERVATIONS_FILE = path.join(root, 'model-observations.json');
+    process.env.JANGSEUNG_AGENT_GATEWAY_DIR = gatewayRoot;
+    process.env.JANGSEUNG_PROJECTS_DIR = path.resolve(import.meta.dirname, '../../../examples');
+    process.env.JANGSEUNG_SESSIONS_DIR = path.join(root, 'sessions');
+    process.env.JANGSEUNG_MODEL_OBSERVATIONS_FILE = path.join(root, 'model-observations.json');
     // 자체 CLI의 진입점과 로더는 스튜디오가 저장소의 apps/studio에서 돈다는 기준으로 찾는다(session-terminal.ts)
     process.chdir(path.resolve(import.meta.dirname, '..'));
 

@@ -398,7 +398,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): gemini"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): gemini"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -409,7 +409,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): nope"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): nope"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -420,7 +420,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): demo"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): demo"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -431,7 +431,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): Claude-Code"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): Claude-Code"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -442,7 +442,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS):  claude-code"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS):  claude-code"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -453,7 +453,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): \"\\\u0001"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): \"\\\u0001"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -464,7 +464,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): 백엔드😀"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): 백엔드😀"
       },
       "contentType": "application/json",
       "method": "POST",

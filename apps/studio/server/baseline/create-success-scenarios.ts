@@ -31,9 +31,9 @@ export function assertWorldIsolated(world: World): void {
     if (place === undefined) return;
     if (path.resolve(place) !== place || !(place === world.root || place.startsWith(`${world.root}${path.sep}`))) throw new Error(`${name}가 임시 세계 밖입니다: ${place}`);
   };
-  for (const name of ['HOME', 'TMPDIR', 'B_STUDIO_SESSIONS_DIR', 'B_STUDIO_PROJECTS_DIR', 'B_STUDIO_MODEL_DEFAULTS_FILE', 'B_STUDIO_LOCAL_TOKEN_FILE', 'B_STUDIO_AGENT_GATEWAY_DIR']) inside(world.env[name], name);
+  for (const name of ['HOME', 'TMPDIR', 'JANGSEUNG_SESSIONS_DIR', 'JANGSEUNG_PROJECTS_DIR', 'JANGSEUNG_MODEL_DEFAULTS_FILE', 'JANGSEUNG_LOCAL_TOKEN_FILE', 'JANGSEUNG_AGENT_GATEWAY_DIR']) inside(world.env[name], name);
   // 이 둘은 세계가 정하지 않는다: 있으면 진짜 claude 설정 위치를 가리킬 수 있어 쓰지 않는다
-  for (const name of ['CLAUDE_CONFIG_DIR', 'B_STUDIO_CLAUDE_CONFIG_DIR', 'B_STUDIO_PROJECTS_STATE_DIR']) {
+  for (const name of ['CLAUDE_CONFIG_DIR', 'JANGSEUNG_CLAUDE_CONFIG_DIR', 'JANGSEUNG_PROJECTS_STATE_DIR']) {
     if (world.env[name] !== undefined) inside(world.env[name], name);
   }
   if (!world.env.PATH?.startsWith(world.binDir)) throw new Error('PATH의 맨 앞이 가짜 bin이 아닙니다(진짜 claude·docker를 부를 수 있습니다)');
@@ -166,7 +166,7 @@ export const createSuccessScenarios: CreateSuccessScenario[] = [
     name: 'create-success-basic',
     covers: '좁은 대상(작업 복사본·기본 계정·claude-code)의 만들기 201: 응답 스냅샷, 만든 뒤의 목록·상세·이벤트 되감기, 세션 저장 파일, 체크포인트 저장소, 샌드박스 작업 폴더의 override 파일, docker 호출(만들 때 읽기 하나, 종료 때 정리)',
     fixtures: async (world) => {
-      await writeFile(world.env.B_STUDIO_MODEL_DEFAULTS_FILE!, JSON.stringify({ 'demo:claude-code': 'remembered-model', 'demo:claude-code:effort': 'high' }));
+      await writeFile(world.env.JANGSEUNG_MODEL_DEFAULTS_FILE!, JSON.stringify({ 'demo:claude-code': 'remembered-model', 'demo:claude-code:effort': 'high' }));
     },
     run: async (driver) => {
       await driver.get('처음 목록(세션 없음)', '/api/sessions');
@@ -216,7 +216,7 @@ export const createSuccessScenarios: CreateSuccessScenario[] = [
   {
     name: 'create-success-no-terminal',
     covers: '세션 터미널을 열 수 없는 서버(컨테이너 방식인데 실험 기능이 꺼져 있다): 스냅샷의 terminal이 false이고 폴더 신뢰를 적지 않으며, 종료 때 compose down만 부른다(터미널 컨테이너 지우기는 하지 않는다)',
-    options: { env: { B_STUDIO_TERMINAL: 'container' } },
+    options: { env: { JANGSEUNG_TERMINAL: 'container' } },
     run: async (driver) => {
       const { world } = driver;
       await writeClaudeConfig(world, trustOf(world.projectRoot));

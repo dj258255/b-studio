@@ -80,7 +80,7 @@ let id = '';
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'b-studio-draft-flow-'));
   // 도장 열쇠는 임시 폴더에 만든다(실제 홈을 건드리지 않는다)
-  process.env.B_STUDIO_LOCAL_TOKEN_FILE = path.join(dir, 'launch', 'local-token');
+  process.env.JANGSEUNG_LOCAL_TOKEN_FILE = path.join(dir, 'launch', 'local-token');
   delete (globalThis as { __bStudioDraftKey?: unknown }).__bStudioDraftKey;
   file = path.join(dir, '.git', 'b-studio', 'terminal-draft.json');
   id = `draft-flow-${++counter}`;
@@ -88,7 +88,7 @@ beforeEach(async () => {
 afterEach(async () => {
   // 닫는 중인 쓰다 만 글 저장이 끝난 뒤에 임시 폴더를 지운다
   await settleDraftStops();
-  delete process.env.B_STUDIO_LOCAL_TOKEN_FILE;
+  delete process.env.JANGSEUNG_LOCAL_TOKEN_FILE;
   await rm(dir, { recursive: true, force: true });
 });
 

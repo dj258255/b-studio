@@ -57,7 +57,7 @@ describe('자체 CLI 파일', () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'b-studio-self-'));
     try {
       // 서버 환경에 키를 심어 둔다(서버 프로세스는 키를 갖고, 컨테이너로 가는 것은 아무것도 읽지 않는다는 것을 본다)
-      process.env.B_STUDIO_MODEL_PROXY_API_KEY = KEY;
+      process.env.JANGSEUNG_MODEL_PROXY_API_KEY = KEY;
       process.env.ANTHROPIC_API_KEY = KEY;
       const written = await writeAgentGatewayConfig('studio-s-2', address, dir, agentSelfFiles(proxy));
       const outputs: string[] = [];
@@ -77,7 +77,7 @@ describe('자체 CLI 파일', () => {
       const envs = args.flatMap((arg, i) => (args[i - 1] === '--env' ? [arg.split('=')[0]] : []));
       expect(envs.sort()).toEqual(['HOME', 'LANG', 'NPM_CONFIG_PREFIX', 'PATH']);
     } finally {
-      delete process.env.B_STUDIO_MODEL_PROXY_API_KEY;
+      delete process.env.JANGSEUNG_MODEL_PROXY_API_KEY;
       delete process.env.ANTHROPIC_API_KEY;
       await rm(dir, { recursive: true, force: true });
     }

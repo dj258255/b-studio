@@ -5,7 +5,7 @@
  *   읽기다. 창은 슬롯 이름(primary·secondary)이 아니라 창 길이(300분·10080분)로 가른다.
  * - Claude: Claude Code의 `/usage`가 부르는 사용량 API(`/api/oauth/usage`)를 그 계정의 OAuth 토큰으로 부른다. 문서가 없는
  *   API라 바뀌거나 막힐 수 있고, 구독 토큰을 Claude Code 밖에서 쓰는 것이라 약관상 회색지대다. 그래서 계정마다 10분에 한 번만
- *   묻고, 429면 간격을 두 배씩 늘리고, `B_STUDIO_CLAUDE_USAGE_API=0`이면 끈다. 토큰은 읽기만 한다 — 갱신하거나 자격 저장소에
+ *   묻고, 429면 간격을 두 배씩 늘리고, `JANGSEUNG_CLAUDE_USAGE_API=0`이면 끈다. 토큰은 읽기만 한다 — 갱신하거나 자격 저장소에
  *   다시 쓰지 않는다(만료됐으면 그 계정으로 Claude를 한 번 쓰면 CLI가 갱신한다). 토큰과 응답 원문은 오류·기록에 싣지 않는다.
  * - Gemini CLI에는 5시간·주간 한도가 없어 "해당 없음"으로 둔다.
  *
@@ -17,6 +17,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { readEnv } from '@jangseung/spec/env';
 
 export interface UsageAccount {
   id: string;
@@ -323,8 +324,8 @@ export function createUsageLimits(deps: UsageLimitDeps) {
   async function readOne(account: UsageAccount, refresh: boolean): Promise<AccountLimits> {
     const kind = account.backend === 'claude-code' || account.backend === 'codex' ? account.backend : undefined;
     if (!kind) return { id: account.id, backend: account.backend, status: 'unsupported', windows: [], source: 'none' };
-    if (kind === 'claude-code' && deps.env.B_STUDIO_CLAUDE_USAGE_API === '0') {
-      return { id: account.id, backend: account.backend, status: 'unknown', windows: [], source: 'disabled', error: 'Claude 사용량 API를 꺼 두었습니다(B_STUDIO_CLAUDE_USAGE_API=0)' };
+    if (kind === 'claude-code' && readEnv(deps.env, 'JANGSEUNG_CLAUDE_USAGE_API') === '0') {
+      return { id: account.id, backend: account.backend, status: 'unknown', windows: [], source: 'disabled', error: 'Claude 사용량 API를 꺼 두었습니다(JANGSEUNG_CLAUDE_USAGE_API=0)' };
     }
     const key = `${account.backend}\0${account.id}\0${account.configDir ?? ''}`;
     const entry = cache.get(key) ?? { lastAttempt: -Infinity, nextAllowed: -Infinity, failures: 0 };
@@ -399,7 +400,7 @@ export function usageLimits(): ReturnType<typeof createUsageLimits> {
     env: process.env,
     fetch: (url, init) => fetch(url, init),
     readKeychain,
-    readCodex: (account) => readCodexLimits({ command: process.env.B_STUDIO_CODEX_BIN?.trim() || 'codex', codexHome: account.configDir }),
+    readCodex: (account) => readCodexLimits({ command: readEnv(process.env, 'JANGSEUNG_CODEX_BIN')?.trim() || 'codex', codexHome: account.configDir }),
   });
   return holder[GLOBAL_KEY];
 }

@@ -205,7 +205,7 @@ fn 기본_엔진에서는_앞단이_로컬_토큰_파일을_만들지_않는다(
         .arg(fake_node())
         .env("FAKE_NODE_MODE", "ok")
         .env("FAKE_NODE_PID_FILE", dir.path().join("pid"))
-        .env("B_STUDIO_LOCAL_TOKEN_FILE", &token_file)
+        .env("JANGSEUNG_LOCAL_TOKEN_FILE", &token_file)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()

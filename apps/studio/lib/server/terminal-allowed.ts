@@ -6,6 +6,7 @@ import { experimentalEnabled } from '@jangseung/agent';
 import { authConfig } from './auth';
 import { StudioError } from './errors';
 import { modelProxyReady, modelProxyResolution } from './model-proxy-config';
+import { readEnv } from '@jangseung/spec/env';
 
 export type TerminalMode = 'container' | 'host';
 
@@ -20,26 +21,26 @@ export type TerminalModeResolution = { allowed: true; mode: TerminalMode } | { a
  * 서버 방식 터미널은 실제 환경에서 재 본 기록이 아직 없어서(AGENTS.md "지원 범위와 실험 기능") 기본이 꺼짐이다.
  * 인증을 끈 개인 PC는 이 값을 보지 않는다
  */
-export const SERVER_TERMINAL_ENV = 'B_STUDIO_SERVER_TERMINAL';
+export const SERVER_TERMINAL_ENV = 'JANGSEUNG_SERVER_TERMINAL';
 
 /**
- * 세션 터미널 판정의 유일한 자리. 인증 방식, B_STUDIO_TERMINAL, 실험 기능 스위치, 서버 방식 스위치를 여기서 한 번만 읽는다.
+ * 세션 터미널 판정의 유일한 자리. 인증 방식, JANGSEUNG_TERMINAL, 실험 기능 스위치, 서버 방식 스위치를 여기서 한 번만 읽는다.
  * "열 수 있는가"(sessionTerminalAllowed)와 "어느 방식으로 여는가"(sessionTerminalMode, 백엔드 선택, 관문 바인딩)가 같은 입력을 다르게 읽지 않도록 모두 이 함수에서 나온다.
  *
  * 허용 목록이다 — 아래에 적은 조합만 열고, 모르는 값·망가진 설정은 모두 닫는다.
  * - 인증을 끈 개인 PC(none):
- *   - B_STUDIO_TERMINAL이 비었거나 host면 이 컴퓨터 방식(지원 경로, 실험 기능 없이 연다, ADR-200·ADR-173 덧붙임).
- *   - container는 실험이라 B_STUDIO_EXPERIMENTAL을 켰을 때만 연다.
+ *   - JANGSEUNG_TERMINAL이 비었거나 host면 이 컴퓨터 방식(지원 경로, 실험 기능 없이 연다, ADR-200·ADR-173 덧붙임).
+ *   - container는 실험이라 JANGSEUNG_EXPERIMENTAL을 켰을 때만 연다.
  * - 인증을 켠 서버 방식(token·proxy): 셋이 모두 맞을 때만 연다. 이 컴퓨터 방식(host)은 서버 컴퓨터에서 사용자의 CLI를 돌리게 되므로 어떤 경우에도 닫는다.
- *   1. 운영자가 B_STUDIO_SERVER_TERMINAL=1을 적었다.
- *   2. B_STUDIO_TERMINAL=container를 **적었다**(비어 있어서 host로 읽히는 것을 컨테이너로 바꿔 읽지 않는다).
- *   3. B_STUDIO_EXPERIMENTAL=1(컨테이너 방식은 실험이다).
- * - 인증 설정이 틀리면(authConfig가 던짐) 닫는다. B_STUDIO_TERMINAL의 오타도 닫는다: 조용히 이 컴퓨터 방식으로 떨어지지 않고, 실험 기능을 켜도 열지 않는다
+ *   1. 운영자가 JANGSEUNG_SERVER_TERMINAL=1을 적었다.
+ *   2. JANGSEUNG_TERMINAL=container를 **적었다**(비어 있어서 host로 읽히는 것을 컨테이너로 바꿔 읽지 않는다).
+ *   3. JANGSEUNG_EXPERIMENTAL=1(컨테이너 방식은 실험이다).
+ * - 인증 설정이 틀리면(authConfig가 던짐) 닫는다. JANGSEUNG_TERMINAL의 오타도 닫는다: 조용히 이 컴퓨터 방식으로 떨어지지 않고, 실험 기능을 켜도 열지 않는다
  */
 export function resolveTerminalMode(env: Record<string, string | undefined> = process.env): TerminalModeResolution {
-  const value = env.B_STUDIO_TERMINAL?.trim();
+  const value = readEnv(env, 'JANGSEUNG_TERMINAL')?.trim();
   const mode: TerminalMode | undefined = !value || value === 'host' ? 'host' : value === 'container' ? 'container' : undefined;
-  if (!mode) return { allowed: false, reason: `B_STUDIO_TERMINAL은 container, host 중 하나여야 합니다 (지금 값: ${value})` };
+  if (!mode) return { allowed: false, reason: `JANGSEUNG_TERMINAL은 container, host 중 하나여야 합니다 (지금 값: ${value})` };
   let authMode: string | undefined;
   try {
     authMode = authConfig(env).mode;
@@ -47,24 +48,24 @@ export function resolveTerminalMode(env: Record<string, string | undefined> = pr
     authMode = undefined;
   }
   if (authMode === 'none') {
-    if (mode === 'container' && !experimentalEnabled(env)) return { allowed: false, reason: '컨테이너 방식 세션 터미널은 B_STUDIO_EXPERIMENTAL=1이 필요합니다', mode };
+    if (mode === 'container' && !experimentalEnabled(env)) return { allowed: false, reason: '컨테이너 방식 세션 터미널은 JANGSEUNG_EXPERIMENTAL=1이 필요합니다', mode };
     return { allowed: true, mode };
   }
   if (authMode !== 'token' && authMode !== 'proxy') return { allowed: false, reason: '세션 터미널은 개인 PC 모드에서만 씁니다(인증 설정을 읽지 못했습니다)', mode };
   // 인증을 켠 서버 방식. 앞 순서에서 틀린 쪽의 까닭부터 알린다
   if (!serverTerminalEnabled(env)) {
-    return { allowed: false, reason: `세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 ${SERVER_TERMINAL_ENV}=1로 켜야 합니다(컨테이너 방식, B_STUDIO_TERMINAL=container, B_STUDIO_EXPERIMENTAL=1도 필요합니다)`, mode, server: true };
+    return { allowed: false, reason: `세션 터미널은 개인 PC 모드에서만 씁니다. 인증을 켠 서버 방식에서는 운영자가 ${SERVER_TERMINAL_ENV}=1로 켜야 합니다(컨테이너 방식, JANGSEUNG_TERMINAL=container, JANGSEUNG_EXPERIMENTAL=1도 필요합니다)`, mode, server: true };
   }
   if (!value || value !== 'container') {
-    return { allowed: false, reason: '인증을 켠 서버 방식의 세션 터미널은 컨테이너 안에서만 돕니다. B_STUDIO_TERMINAL=container를 적으세요(이 컴퓨터 방식은 서버 방식에서 쓰지 않습니다)', mode, server: true };
+    return { allowed: false, reason: '인증을 켠 서버 방식의 세션 터미널은 컨테이너 안에서만 돕니다. JANGSEUNG_TERMINAL=container를 적으세요(이 컴퓨터 방식은 서버 방식에서 쓰지 않습니다)', mode, server: true };
   }
-  if (!experimentalEnabled(env)) return { allowed: false, reason: '서버 방식의 컨테이너 세션 터미널은 B_STUDIO_EXPERIMENTAL=1이 필요합니다', mode, server: true };
+  if (!experimentalEnabled(env)) return { allowed: false, reason: '서버 방식의 컨테이너 세션 터미널은 JANGSEUNG_EXPERIMENTAL=1이 필요합니다', mode, server: true };
   return { allowed: true, mode: 'container' };
 }
 
 /** 운영자가 서버 방식 세션 터미널을 켰는가. 정확히 `1`만 켠다(true·yes·0은 켜지 않는다) */
 export function serverTerminalEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env[SERVER_TERMINAL_ENV]?.trim() === '1';
+  return readEnv(env, SERVER_TERMINAL_ENV)?.trim() === '1';
 }
 
 /**
@@ -74,7 +75,7 @@ export function serverTerminalEnabled(env: Record<string, string | undefined> = 
 export function terminalClosedMessage(env: Record<string, string | undefined> = process.env): string {
   const resolved = resolveTerminalMode(env);
   if (!resolved.allowed && resolved.server) return resolved.reason;
-  return '세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 B_STUDIO_EXPERIMENTAL=1도 필요합니다)';
+  return '세션 터미널은 개인 PC 모드에서만 씁니다(컨테이너 방식은 JANGSEUNG_EXPERIMENTAL=1도 필요합니다)';
 }
 
 /**
@@ -92,39 +93,39 @@ export function containerRunnableBackend(backend: string, env: Record<string, st
 export function containerApiRefusal(env: Record<string, string | undefined> = process.env): string | undefined {
   const resolution = modelProxyResolution(env);
   if (resolution.ready) return undefined;
-  return `컨테이너 방식 터미널은 모델 프록시를 설정하기 전에는 api 세션을 띄우지 못합니다(${resolution.reason}). 운영자가 B_STUDIO_MODEL_PROXY=1과 상류 주소·키·모델 목록을 정하세요`;
+  return `컨테이너 방식 터미널은 모델 프록시를 설정하기 전에는 api 세션을 띄우지 못합니다(${resolution.reason}). 운영자가 JANGSEUNG_MODEL_PROXY=1과 상류 주소·키·모델 목록을 정하세요`;
 }
 
 /**
  * Command Code 세션을 터미널로 띄울 수 없는 까닭(실험, ADR-233). 띄울 수 있으면 undefined다. 열린 것은 둘이 모두 맞을 때뿐이다:
- * 이 컴퓨터 방식(컨테이너에는 commandcode가 없고 mod를 붙이는 길도 없다)이고 실험 기능 스위치(B_STUDIO_EXPERIMENTAL)가 켜져 있다.
+ * 이 컴퓨터 방식(컨테이너에는 commandcode가 없고 mod를 붙이는 길도 없다)이고 실험 기능 스위치(JANGSEUNG_EXPERIMENTAL)가 켜져 있다.
  * 방식은 부르는 쪽이 정한 값을 받는다(`sessionTerminalMode`가 모르는 방식은 던진다) — 이 판정은 그 값을 다시 읽지 않는다
  */
 export function commandCodeTerminalReason(mode: TerminalMode, env: Record<string, string | undefined> = process.env): string | undefined {
-  if (mode !== 'host') return 'Command Code 세션은 이 컴퓨터 방식 터미널(B_STUDIO_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다';
-  if (!experimentalEnabled(env)) return 'Command Code 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다';
+  if (mode !== 'host') return 'Command Code 세션은 이 컴퓨터 방식 터미널(JANGSEUNG_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다';
+  if (!experimentalEnabled(env)) return 'Command Code 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다';
   return undefined;
 }
 
 /**
  * Gemini CLI 세션을 터미널로 띄울 수 없는 까닭(실험, ADR-242). 띄울 수 있으면 undefined다. 열린 것은 둘이 모두 맞을 때뿐이다:
- * 이 컴퓨터 방식(컨테이너에는 gemini가 없고 훅을 붙이는 길도 없다)이고 실험 기능 스위치(B_STUDIO_EXPERIMENTAL)가 켜져 있다.
+ * 이 컴퓨터 방식(컨테이너에는 gemini가 없고 훅을 붙이는 길도 없다)이고 실험 기능 스위치(JANGSEUNG_EXPERIMENTAL)가 켜져 있다.
  * 방식은 부르는 쪽이 정한 값을 받는다(`sessionTerminalMode`가 모르는 방식은 던진다) — 이 판정은 그 값을 다시 읽지 않는다
  */
 export function geminiTerminalReason(mode: TerminalMode, env: Record<string, string | undefined> = process.env): string | undefined {
-  if (mode !== 'host') return 'Gemini 세션은 이 컴퓨터 방식 터미널(B_STUDIO_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다';
-  if (!experimentalEnabled(env)) return 'Gemini 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다';
+  if (mode !== 'host') return 'Gemini 세션은 이 컴퓨터 방식 터미널(JANGSEUNG_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다';
+  if (!experimentalEnabled(env)) return 'Gemini 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다';
   return undefined;
 }
 
 /**
  * OpenCode 세션을 터미널로 띄울 수 없는 까닭(실험, ADR-241). 띄울 수 있으면 undefined다. 열린 것은 둘이 모두 맞을 때뿐이다:
- * 이 컴퓨터 방식(컨테이너에는 opencode가 없고 플러그인을 붙이는 길도 없다)이고 실험 기능 스위치(B_STUDIO_EXPERIMENTAL)가 켜져 있다.
+ * 이 컴퓨터 방식(컨테이너에는 opencode가 없고 플러그인을 붙이는 길도 없다)이고 실험 기능 스위치(JANGSEUNG_EXPERIMENTAL)가 켜져 있다.
  * 방식은 부르는 쪽이 정한 값을 받는다(`sessionTerminalMode`가 모르는 방식은 던진다) — 이 판정은 그 값을 다시 읽지 않는다
  */
 export function openCodeTerminalReason(mode: TerminalMode, env: Record<string, string | undefined> = process.env): string | undefined {
-  if (mode !== 'host') return 'OpenCode 세션은 이 컴퓨터 방식 터미널(B_STUDIO_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다';
-  if (!experimentalEnabled(env)) return 'OpenCode 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다';
+  if (mode !== 'host') return 'OpenCode 세션은 이 컴퓨터 방식 터미널(JANGSEUNG_TERMINAL=host)에서만 띄웁니다. 컨테이너 방식은 지원하지 않습니다';
+  if (!experimentalEnabled(env)) return 'OpenCode 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다';
   return undefined;
 }
 

@@ -1,6 +1,6 @@
 /**
  * desk가 인증을 켠 원격 서버에 붙는 흐름: 저장된 세션 쿠키가 있으면 쓰고, 없거나 서버가 401로 거절하면 이름과 접근 토큰으로 로그인한다.
- * 이름·토큰은 B_STUDIO_USER·B_STUDIO_TOKEN 환경 변수가 있으면 그것을, 없으면 터미널에서 묻는다(토큰은 화면에 찍지 않는다).
+ * 이름·토큰은 JANGSEUNG_USER·JANGSEUNG_TOKEN 환경 변수가 있으면 그것을, 없으면 터미널에서 묻는다(토큰은 화면에 찍지 않는다).
  * 토큰을 명령 인자로 받는 길은 없다(프로세스 목록에 남는다). 저장하는 것은 세션 쿠키뿐이다
  */
 import { StudioClient, StudioRequestError } from './client';
@@ -8,6 +8,7 @@ import { askLine } from './prompt';
 import { loginRemote, normalizeOrigin, plainHttpWarning, plainText, RemoteLoginError } from './remote';
 import { loadStoredSession, removeStoredSession, saveStoredSession, type StoreOptions } from './remote-store';
 import type { DeskOverview } from './types';
+import { readEnv } from '@jangseung/spec/env';
 
 export interface RemoteDeps {
   env: Record<string, string | undefined>;
@@ -37,7 +38,7 @@ function reach(origin: string, error: unknown): string {
 /** 서버(url)에 붙어 첫 목록까지 받는다. 오류면 종료 코드와 함께 까닭을 돌려준다(쿠키 값·토큰은 싣지 않는다) */
 export async function connectRemote(url: string, deps: RemoteDeps): Promise<RemoteResult> {
   const origin = normalizeOrigin(url);
-  if (!origin) return { error: `--url(B_STUDIO_URL)은 http://주소:포트 꼴이어야 합니다 (지금 값: ${plainText(url)})`, code: 2 };
+  if (!origin) return { error: `--url(JANGSEUNG_URL)은 http://주소:포트 꼴이어야 합니다 (지금 값: ${plainText(url)})`, code: 2 };
   const warning = plainHttpWarning(origin);
   if (warning) deps.say(warning);
 
@@ -66,8 +67,8 @@ export async function connectRemote(url: string, deps: RemoteDeps): Promise<Remo
 
 async function login(origin: string, deps: RemoteDeps, make: (cookie: string) => StudioClient): Promise<RemoteResult> {
   const ask = deps.ask ?? ((question: string, secret: boolean) => askLine(question, { secret }));
-  let userFromEnv = deps.env.B_STUDIO_USER?.trim() || undefined;
-  let tokenFromEnv = deps.env.B_STUDIO_TOKEN || undefined;
+  let userFromEnv = readEnv(deps.env, 'JANGSEUNG_USER')?.trim() || undefined;
+  let tokenFromEnv = readEnv(deps.env, 'JANGSEUNG_TOKEN') || undefined;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const prompted = userFromEnv === undefined || tokenFromEnv === undefined;
     const user = userFromEnv ?? (await ask('이름: ', false))?.trim();
@@ -103,7 +104,7 @@ async function login(origin: string, deps: RemoteDeps, make: (cookie: string) =>
 export async function logoutRemote(url: string, deps: RemoteDeps): Promise<number> {
   const origin = normalizeOrigin(url);
   if (!origin) {
-    deps.say(`--url(B_STUDIO_URL)은 http://주소:포트 꼴이어야 합니다 (지금 값: ${plainText(url)})`);
+    deps.say(`--url(JANGSEUNG_URL)은 http://주소:포트 꼴이어야 합니다 (지금 값: ${plainText(url)})`);
     return 2;
   }
   const stored = loadStoredSession(deps.configDir, origin, { ...storeOptions(deps) });

@@ -314,7 +314,7 @@ export type Effect =
 
 /** 실험 기능을 끈 서버에서 실험 화면 키를 눌렀을 때의 알림(ADR-166·200) */
 function experimentalNote(screen: string): string {
-  return `${screen}는 실험 기능입니다(B_STUDIO_EXPERIMENTAL=1로 띄우세요)`;
+  return `${screen}는 실험 기능입니다(JANGSEUNG_EXPERIMENTAL=1로 띄우세요)`;
 }
 
 export function initialState(): DeskState {

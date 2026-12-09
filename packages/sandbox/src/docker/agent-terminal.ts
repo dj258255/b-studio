@@ -11,6 +11,7 @@ import { defaultEvaluationAssetRoot, evaluationAssetCopies } from './evaluation-
 import { computeGitMask, findMissingMasks, selectEvaluationAssetVolumes, type InspectedMount, type MaskVolume } from './git-mask';
 import { assertSandboxId } from '../sandbox-id';
 import { openExecSession } from '../stream-exec';
+import { readEnv } from '@jangseung/spec/env';
 
 
 /**
@@ -66,7 +67,7 @@ const NPM_PREFIX = `${AGENT_HOME}/.npm-global`;
  */
 export const AGENT_PATH = `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${NPM_PREFIX}/bin:${AGENT_HOME}/.local/bin`;
 /** 첫 요청을 컨테이너 안으로 넘기는 환경 변수. 호스트 방식과 같은 이름이다(host-terminal의 FIRST_PROMPT_ENV) */
-export const AGENT_FIRST_PROMPT_ENV = 'B_STUDIO_FIRST_PROMPT';
+export const AGENT_FIRST_PROMPT_ENV = 'JANGSEUNG_FIRST_PROMPT';
 /** 셸이 환경 변수에서 옮겨 담는 셸 변수(내보내지 않는다) */
 export const AGENT_FIRST_PROMPT_VAR = 'BSTUDIO_FIRST_PROMPT_VALUE';
 const FIRST_PROMPT_VAR = AGENT_FIRST_PROMPT_VAR;
@@ -337,12 +338,12 @@ request.end(body);
 
 /**
  * Codex CLI용 훅 스크립트(#825). AGENT_HOOK_SCRIPT와 같고, 관문 주소 파일을 자기 옆이 아니라 감싸개가 넘긴
- * `B_STUDIO_GATEWAY_DIR`(세션의 관문 폴더)에서 읽는다. Codex는 훅 명령 글의 해시로 사용자의 신뢰를 기억하므로,
+ * `JANGSEUNG_GATEWAY_DIR`(세션의 관문 폴더)에서 읽는다. Codex는 훅 명령 글의 해시로 사용자의 신뢰를 기억하므로,
  * 훅 명령이 세션마다 같은 경로(관문 루트의 이 스크립트)를 가리켜야 세션마다 다시 믿게 하지 않는다.
  * 넘겨받은 폴더는 이 스크립트가 놓인 폴더(관문 루트)의 바로 아래 폴더일 때만 쓴다(링크를 푼 진짜 경로로 견준다)
  */
 /** Codex 감싸개가 세션의 관문 폴더를 훅 스크립트에 알리는 환경 변수 */
-export const CODEX_GATEWAY_DIR_ENV = 'B_STUDIO_GATEWAY_DIR';
+export const CODEX_GATEWAY_DIR_ENV = 'JANGSEUNG_GATEWAY_DIR';
 /** 관문 루트에 두는 Codex 훅 스크립트의 이름(모든 세션이 같이 쓴다) */
 export const CODEX_HOOK_SCRIPT_NAME = 'b-studio-codex-hook.mjs';
 const BESIDE_ADDRESS_LINE = `  const address = JSON.parse(readFileSync(new URL('./${GATEWAY_FILE_NAME}', import.meta.url), 'utf8'));`;
@@ -476,7 +477,7 @@ const GATEWAY_EXTRA_NAMES: ReadonlySet<string> = new Set([
 
 /** 관문 설정을 두는 호스트 폴더의 상위 폴더. 기본 ~/.cache/b-studio/agent-gateway */
 export function defaultAgentGatewayRoot(): string {
-  return path.resolve(process.env.B_STUDIO_AGENT_GATEWAY_DIR ?? path.join(homedir(), '.cache/b-studio/agent-gateway'));
+  return path.resolve(readEnv(process.env, 'JANGSEUNG_AGENT_GATEWAY_DIR') ?? path.join(homedir(), '.cache/b-studio/agent-gateway'));
 }
 
 export function gatewayDirFor(sandboxId: string, root: string): string {
@@ -657,13 +658,13 @@ export function agentTerminalArgs(
     '--workdir', AGENT_WORKSPACE,
     '--env', 'TERM=xterm-256color',
     '--env', 'COLORTERM=truecolor',
-    '--env', `B_STUDIO_TTY_FILE=${ttyFile(id)}`,
-    '--env', `B_STUDIO_TTY_SIZE=rows ${rows} cols ${cols}`,
-    '--env', `B_STUDIO_TERMINAL_COMMAND=${command}`,
+    '--env', `JANGSEUNG_TTY_FILE=${ttyFile(id)}`,
+    '--env', `JANGSEUNG_TTY_SIZE=rows ${rows} cols ${cols}`,
+    '--env', `JANGSEUNG_TERMINAL_COMMAND=${command}`,
     // 첫 요청은 이름만 적는다(`--env NAME`). 값은 이 인자 배열이 아니라 docker 프로세스의 환경에서 가져간다 — 호스트의 `ps`에 요청 글이 보이지 않는다
     ...(firstPrompt ? ['--env', AGENT_FIRST_PROMPT_ENV] : []),
     name,
-    'script', '--quiet', '--flush', '--command', 'stty $B_STUDIO_TTY_SIZE; tty > "$B_STUDIO_TTY_FILE"; exec sh -c "$B_STUDIO_TERMINAL_COMMAND"', '/dev/null',
+    'script', '--quiet', '--flush', '--command', 'stty $JANGSEUNG_TTY_SIZE; tty > "$JANGSEUNG_TTY_FILE"; exec sh -c "$JANGSEUNG_TERMINAL_COMMAND"', '/dev/null',
   ];
 }
 
@@ -671,7 +672,7 @@ export function agentTerminalArgs(
 export function agentResizeArgs(name: string, id: string, size: TerminalSize): string[] {
   assertTerminalId(id);
   const { cols, rows } = clampTerminalSize(size);
-  return ['exec', '--env', `B_STUDIO_TTY_FILE=${ttyFile(id)}`, name, 'sh', '-c', `stty -F "$(cat "$B_STUDIO_TTY_FILE")" rows ${rows} cols ${cols}`];
+  return ['exec', '--env', `JANGSEUNG_TTY_FILE=${ttyFile(id)}`, name, 'sh', '-c', `stty -F "$(cat "$JANGSEUNG_TTY_FILE")" rows ${rows} cols ${cols}`];
 }
 
 export interface AgentContainerOptions {

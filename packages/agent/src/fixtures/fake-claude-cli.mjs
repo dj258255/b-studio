@@ -41,7 +41,7 @@ const log = {
   env: {
     window: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW ?? null,
     clientApp: process.env.CLAUDE_AGENT_SDK_CLIENT_APP ?? null,
-    hasMcpToken: Boolean(process.env.B_STUDIO_MCP_TOKEN),
+    hasMcpToken: Boolean(process.env.JANGSEUNG_MCP_TOKEN),
     configDir: process.env.CLAUDE_CONFIG_DIR ?? null,
   },
   mcp: fileOf('--mcp-config'),
@@ -86,8 +86,8 @@ const sessionId = inv.sessionId ?? (args.includes('--resume') ? '00000000-0000-4
 /** 모델이 부른 도구를 HTTP MCP 서버에 실제로 요청한다(진짜 CLI가 --mcp-config로 하는 일) */
 async function callTool(name, input) {
   const config = JSON.parse(log.mcp.text).mcpServers[serverName];
-  const token = process.env.B_STUDIO_MCP_TOKEN ?? '';
-  const headers = Object.fromEntries(Object.entries(config.headers ?? {}).map(([key, value]) => [key, String(value).replaceAll('${B_STUDIO_MCP_TOKEN}', token)]));
+  const token = process.env.JANGSEUNG_MCP_TOKEN ?? '';
+  const headers = Object.fromEntries(Object.entries(config.headers ?? {}).map(([key, value]) => [key, String(value).replaceAll('${JANGSEUNG_MCP_TOKEN}', token)]));
   const response = await fetch(config.url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },

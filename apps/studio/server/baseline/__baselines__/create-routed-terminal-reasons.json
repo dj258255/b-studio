@@ -2,7 +2,7 @@
   "http": [
     {
       "body": {
-        "error": "gemini: Gemini 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다"
+        "error": "gemini: Gemini 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -13,7 +13,7 @@
     },
     {
       "body": {
-        "error": "opencode: OpenCode 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다"
+        "error": "opencode: OpenCode 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -24,7 +24,7 @@
     },
     {
       "body": {
-        "error": "commandcode: Command Code 세션 터미널은 실험 기능이라 B_STUDIO_EXPERIMENTAL=1이 필요합니다"
+        "error": "commandcode: Command Code 세션 터미널은 실험 기능이라 JANGSEUNG_EXPERIMENTAL=1이 필요합니다"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -35,7 +35,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): demo"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): demo"
       },
       "contentType": "application/json",
       "method": "POST",
@@ -46,7 +46,7 @@
     },
     {
       "body": {
-        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(B_STUDIO_BACKENDS): api"
+        "error": "이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): api"
       },
       "contentType": "application/json",
       "method": "POST",
