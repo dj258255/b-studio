@@ -63,7 +63,7 @@ export function sessionLimits(items: readonly DeskItem[], accounts: readonly Des
     const account = id ? byId.get(id) : undefined;
     const limits = account ? toDeskLimits(account) : undefined;
     const notice = concurrentUsageOf(item, notices);
-    if (limits) result[item.id] = notice ? { ...limits, concurrent: notice.running.length } : limits;
+    if (limits) result[item.id] = notice ? { ...limits, concurrent: notice.running.length, concurrentWindow: notice.window } : limits;
   }
   return result;
 }
