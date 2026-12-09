@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { afterEach, describe, expect, it } from 'vitest';
 import { periodKey } from '@/lib/usage';
 import { judgeLimits } from './session-limits';

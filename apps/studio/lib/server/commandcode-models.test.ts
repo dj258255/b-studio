@@ -1,4 +1,4 @@
-import type { CommandCodeModel } from '@b-studio/agent';
+import type { CommandCodeModel } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import {
   checkCommandCodeModelId,

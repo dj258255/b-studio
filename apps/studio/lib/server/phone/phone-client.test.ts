@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryPhoneStore, PhoneClient, PhoneClientError, PhoneSessions, ScreenText, type AgentItem, type TerminalEvent } from '@b-studio/phone-client';
+import { MemoryPhoneStore, PhoneClient, PhoneClientError, PhoneSessions, ScreenText, type AgentItem, type TerminalEvent } from '@jangseung/phone-client';
 
 /**
  * 휴대폰 앱의 통신 클라이언트(packages/phone-client)를 진짜 서버 통로(PhoneGateway + 127.0.0.1 임시 포트의 귀)에 붙여 왕복한다.

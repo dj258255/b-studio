@@ -36,16 +36,16 @@ importers:
 
   apps/cli:
     dependencies:
-      '@b-studio/agent':
+      '@jangseung/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@b-studio/phone-client':
+      '@jangseung/phone-client':
         specifier: workspace:*
         version: link:../../packages/phone-client
-      '@b-studio/sandbox':
+      '@jangseung/sandbox':
         specifier: workspace:*
         version: link:../../packages/sandbox
-      '@b-studio/spec':
+      '@jangseung/spec':
         specifier: workspace:*
         version: link:../../packages/spec
       '@lydell/node-pty':
@@ -63,13 +63,13 @@ importers:
 
   apps/studio:
     dependencies:
-      '@b-studio/agent':
+      '@jangseung/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@b-studio/sandbox':
+      '@jangseung/sandbox':
         specifier: workspace:*
         version: link:../../packages/sandbox
-      '@b-studio/spec':
+      '@jangseung/spec':
         specifier: workspace:*
         version: link:../../packages/spec
       '@xterm/addon-unicode11':
@@ -91,7 +91,7 @@ importers:
       '@anthropic-ai/claude-agent-sdk':
         specifier: 0.3.267
         version: 0.3.267(@anthropic-ai/sdk@0.124.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.1(zod@4.6.7))(zod@4.6.7)
-      '@b-studio/phone-client':
+      '@jangseung/phone-client':
         specifier: workspace:*
         version: link:../../packages/phone-client
       '@types/node':
@@ -112,10 +112,10 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^0.124.0
         version: 0.124.0(zod@4.6.7)
-      '@b-studio/sandbox':
+      '@jangseung/sandbox':
         specifier: workspace:*
         version: link:../sandbox
-      '@b-studio/spec':
+      '@jangseung/spec':
         specifier: workspace:*
         version: link:../spec
       '@modelcontextprotocol/sdk':
@@ -142,7 +142,7 @@ importers:
 
   packages/sandbox:
     dependencies:
-      '@b-studio/spec':
+      '@jangseung/spec':
         specifier: workspace:*
         version: link:../spec
       dotenv:

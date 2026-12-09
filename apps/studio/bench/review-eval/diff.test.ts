@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkFindingLocations } from '@b-studio/agent';
+import { checkFindingLocations } from '@jangseung/agent';
 import { buildDiff, lineNumberOf } from './diff';
 
 describe('buildDiff', () => {

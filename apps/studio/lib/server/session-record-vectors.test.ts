@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { StudioEvent } from '@/lib/studio-events';
 import { SessionRecord, encodeEvent } from './session-record';

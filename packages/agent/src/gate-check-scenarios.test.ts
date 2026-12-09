@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { SandboxError, type ExecResult, type LoadRequest, type LoadResult, type Sandbox } from '@b-studio/sandbox';
-import { SPEC_FILE, type LoadedProject, type WorkflowLoadCheck, type WorkflowSpec } from '@b-studio/spec';
+import { SandboxError, type ExecResult, type LoadRequest, type LoadResult, type Sandbox } from '@jangseung/sandbox';
+import { SPEC_FILE, type LoadedProject, type WorkflowLoadCheck, type WorkflowSpec } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import type { OpenApiDocument } from './contract-diff';
 import { VerificationGate } from './gate';

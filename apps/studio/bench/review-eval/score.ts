@@ -10,7 +10,7 @@
  *  - 결함 없는 diff(기대 지적이 없음)의 지적은 전부 오탐이다
  *  - notInDiff: 지적의 파일·줄이 리뷰한 diff에 없는 수. 제품이 쓰는 위치 대조(review-finding-check.ts, #1440)를 그대로 쓴다. 확인 못 함은 세지 않는다
  */
-import { checkFindingLocations, parsePrReviewReply, type PrReviewFinding } from '@b-studio/agent';
+import { checkFindingLocations, parsePrReviewReply, type PrReviewFinding } from '@jangseung/agent';
 import { DEFECT_TAGS, EVAL_LANGUAGES, type DefectTag, type EvalCase, type EvalLanguage, type ExpectedFinding } from './types';
 
 export interface ExpectedResult extends ExpectedFinding {

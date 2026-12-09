@@ -1,4 +1,4 @@
-import type { AgentUsage, RunMetrics } from '@b-studio/agent';
+import type { AgentUsage, RunMetrics } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import { summarizeTaskPlan } from './task-plan-metrics';
 import type { TaskPlanRunMetricsView, TaskPlanTaskView, TaskPlanView } from './task-plan-types';

@@ -6805,7 +6805,7 @@ fn json_array(events: &[&str]) -> String {
     out
 }
 
-// ── spec의 순수 계산(ADR-195 4e 뒤, 3단계 (a)). `@b-studio/spec`의 `service-selection`·`public-url.findPublicUrlRefs`·
+// ── spec의 순수 계산(ADR-195 4e 뒤, 3단계 (a)). `@jangseung/spec`의 `service-selection`·`public-url.findPublicUrlRefs`·
 // `system-packages`·`compose-import`를 옮긴 것. 객체는 JSON 문자열(encodeNative·decodeNative)로 주고받고,
 // YAML 글자를 받는 함수는 Rust가 직접 읽는다. TS 껍데기: packages/spec/src/{service-selection,public-url,system-packages,compose-import}.ts
 use bstudio_guard::js_json::JsObject;

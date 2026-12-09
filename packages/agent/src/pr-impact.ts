@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import type { SessionCommit } from './checkpoints';
 import type { PullRequestImpact } from './repository';
 import { servicesForFiles } from './services';

@@ -1,6 +1,6 @@
 import { watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
-import { native, RELAY_PREFIX } from '@b-studio/sandbox';
+import { native, RELAY_PREFIX } from '@jangseung/sandbox';
 
 const GENERATED = new Set(['.git', 'node_modules', '.next', 'build', '.gradle', '.venv', '__pycache__']);
 

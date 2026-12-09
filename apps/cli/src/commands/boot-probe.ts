@@ -1,5 +1,5 @@
-import { formatBytes, type BootNetwork } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import { formatBytes, type BootNetwork } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import { runSandboxSession } from '../session';
 
 /**

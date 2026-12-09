@@ -47,7 +47,7 @@ use tokio::sync::Mutex;
 
 use super::sandbox_create::{error as sandbox_error, load_problem_error, override_input, CreatedSandbox, SandboxConfig};
 
-/// `STUDIO_CALLER`(`@b-studio/spec`)
+/// `STUDIO_CALLER`(`@jangseung/spec`)
 const STUDIO_CALLER: &str = "studio";
 const SERVICE_LABEL: &str = "com.docker.compose.service";
 /// 포트 충돌 재시도의 시도 횟수(`PORT_RETRY_ATTEMPTS`)

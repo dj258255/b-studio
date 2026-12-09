@@ -1,4 +1,4 @@
-import { STUDIO_CALLER } from '@b-studio/spec';
+import { STUDIO_CALLER } from '@jangseung/spec';
 import { native } from '../native';
 
 /**

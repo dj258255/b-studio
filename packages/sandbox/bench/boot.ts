@@ -6,7 +6,7 @@
  * - 준비 판정 시각은 호스트 시계 기준이다.
  * - 로그 속 단계 시각은 컨테이너 로그 타임스탬프 기준이라 VM 시계 차이만큼 어긋날 수 있다.
  */
-import { loadProject } from '@b-studio/spec';
+import { loadProject } from '@jangseung/spec';
 import { describeSnapshotEvent, LocalDockerProvider } from '../src/index';
 import type { LogLine, ServiceStatusEvent, SnapshotEvent } from '../src/types';
 

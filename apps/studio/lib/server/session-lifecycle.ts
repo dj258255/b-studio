@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import type { SessionSnapshot } from '../studio-events';
 import { StudioError } from './errors';
 import { isProcessAlive } from './session-store';

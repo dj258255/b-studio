@@ -12,7 +12,7 @@
  *
  * 판정은 Rust(`crates/bstudio-guard/src/doc_lint.rs`, ADR-191 3단계 3j)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
  */
-import { decodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, native } from '@jangseung/sandbox';
 
 export interface DocLintFinding {
   /** 1부터 시작하는 줄 번호 */

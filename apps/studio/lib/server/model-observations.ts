@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { ModelObservation } from '@b-studio/agent';
+import type { ModelObservation } from '@jangseung/agent';
 
 const LIMIT = 5_000;
 

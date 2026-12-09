@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { GIT_HARDENING, readProjectFileSync, type DocEvidence } from '@b-studio/agent';
+import { GIT_HARDENING, readProjectFileSync, type DocEvidence } from '@jangseung/agent';
 
 const execFileAsync = promisify(execFile);
 
@@ -883,7 +883,7 @@ function sectionMatchesKeywords(section: DocSection, keywords: readonly string[]
 /**
  * 요구사항의 인수 조건마다 docs(README.md·docs/**\/*.md)에서 그 내용을 설명하는 제목·문단을 찾는다(ADR-103).
  * 키워드가 하나도 안 남는 조건(불용어뿐인 아주 짧은 문장)은 찾을 수 없으므로 "빠진 조건"으로 둔다 — 억지로
- * 통과시키지 않는다. @b-studio/agent의 RequirementEvidence.docEvidence 모양 그대로 돌려준다.
+ * 통과시키지 않는다. @jangseung/agent의 RequirementEvidence.docEvidence 모양 그대로 돌려준다.
  */
 export function matchAcceptanceAgainstDocs(acceptance: readonly string[], docs: readonly DocMatchSource[]): DocEvidence {
   const sources = docs.map((doc) => ({ path: doc.path, sections: splitDocSections(doc.content) }));

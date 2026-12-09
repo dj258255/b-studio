@@ -1,4 +1,4 @@
-import type { BootNetwork } from '@b-studio/sandbox';
+import type { BootNetwork } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { bootProbeJson, describeBootProbe } from './boot-probe';
 

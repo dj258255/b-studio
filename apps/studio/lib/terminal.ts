@@ -1,6 +1,6 @@
 /**
  * 읽기만 요청의 표시. 요청 글이 이것으로 시작하면 플랫폼이 그 실행에서 파일을 바꾸거나 명령을 돌리는 도구를 모두 거절한다.
- * 문장으로 부탁하는 것이 아니라 훅이 막는다. 표시를 알아보는 규칙은 서버 쪽 한 곳에만 있다(@b-studio/sandbox의 isReadOnlyPrompt) —
+ * 문장으로 부탁하는 것이 아니라 훅이 막는다. 표시를 알아보는 규칙은 서버 쪽 한 곳에만 있다(@jangseung/sandbox의 isReadOnlyPrompt) —
  * 화면은 글 앞에 이 표시를 붙이기만 한다. 값은 그쪽의 AGENT_READ_ONLY_MARK와 같아야 한다(테스트가 묶어 둔다)
  */
 export const TERMINAL_READ_ONLY_MARK = '[읽기만]';

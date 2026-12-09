@@ -1,6 +1,6 @@
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../text';
-import { gateOf, GATE_LABEL, phaseOf, PHASE_LABEL, type AgentItem } from '@b-studio/phone-client';
+import { gateOf, GATE_LABEL, phaseOf, PHASE_LABEL, type AgentItem } from '@jangseung/phone-client';
 import { usePhone } from '../phone';
 import { color, GATE_COLOR, PHASE_COLOR, font } from '../theme';
 import { Button, Header } from './ui';

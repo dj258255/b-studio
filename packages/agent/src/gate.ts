@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { decodeNative, encodeLoneSurrogates, encodeNative, native, type Sandbox, type StartOptions } from '@b-studio/sandbox';
-import { SPEC_FILE, type AutoPageChecks, type ConcurrencyExpect, type LoadedProject, type WorkflowPageCheck, type WorkflowSpec, type WorkflowStage } from '@b-studio/spec';
+import { decodeNative, encodeLoneSurrogates, encodeNative, native, type Sandbox, type StartOptions } from '@jangseung/sandbox';
+import { SPEC_FILE, type AutoPageChecks, type ConcurrencyExpect, type LoadedProject, type WorkflowPageCheck, type WorkflowSpec, type WorkflowStage } from '@jangseung/spec';
 import { BrowserUnavailableError, StepFailedError, type BrowserPageResult, type BrowserPageStep, type BrowserRunner, type ViewportTextFinding, type ViewportTextReport } from './browser-check';
 import { runInBrowserNative } from './browser-check-native';
 import { ChangeTracker, rejectedChangeFeedback, type Fingerprinter } from './change-tracker';

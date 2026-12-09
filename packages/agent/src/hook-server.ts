@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { encodeLoneSurrogates, native } from '@b-studio/sandbox';
+import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
 
 /**
  * 에이전트 CLI의 훅 명령이 부르는 서버(이슈 #670·#673).

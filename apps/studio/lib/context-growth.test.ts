@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentEvent } from '@b-studio/agent';
+import type { AgentEvent } from '@jangseung/agent';
 import type { StudioEvent } from './studio-events';
 import { JUMP_MIN_RATIO, JUMP_MIN_TOKENS, analyzeContextGrowth, isContextJump } from './context-growth';
 

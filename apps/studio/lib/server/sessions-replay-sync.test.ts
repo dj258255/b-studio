@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { Sandbox } from '@b-studio/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import type { StudioEvent } from '@/lib/studio-events';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,8 +28,8 @@ const fake = vi.hoisted(() => ({
   canCreatePullRequest: false,
 }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-replay-sync-fake',
     name: 'fake',
@@ -72,12 +72,12 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
 });
 
 vi.mock('./projects', () => ({
-  findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root),
+  findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root),
 }));
 
 // gh CLI 토큰 찾기(canCreatePullRequest)만 통제한다. 나머지(parseRemote·describeRepository 본문 등)는 실제 코드 그대로 쓴다
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return { ...actual, canCreatePullRequest: () => fake.canCreatePullRequest };
 });
 

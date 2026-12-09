@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { afterAll, describe, expect, it } from 'vitest';
 import { as, randomBody, randomEvent, rng } from './session-persist-fixtures';
 import { SessionPersist } from './session-persist';

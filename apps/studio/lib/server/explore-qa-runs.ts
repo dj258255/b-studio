@@ -12,8 +12,8 @@ import {
   type QaExpectedRejection,
   type QaFinding,
   type QaViewport,
-} from '@b-studio/agent';
-import { SPEC_FILE } from '@b-studio/spec';
+} from '@jangseung/agent';
+import { SPEC_FILE } from '@jangseung/spec';
 import { EXPLORE_QA_RUN_FILE, readExploreQaRunFile, writeExploreQaRunFile } from './explore-qa-run-file';
 import { exploreQaAllowedOrigins, exploreQaBackendFor, exploreQaPreviewUrl, saveExploreQaArtifact, sessionStateDir } from './sessions';
 

@@ -31,8 +31,8 @@ jobs:
       - run: cargo test --workspace --locked
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm --filter @b-studio/studio lint
-      - run: pnpm --filter @b-studio/studio build
+      - run: pnpm --filter @jangseung/studio lint
+      - run: pnpm --filter @jangseung/studio build
 
   images:
     name: 운영 이미지 빌드 (${{ matrix.name }})

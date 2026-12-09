@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { Gen, readEnvNumber } from './differential-kit';
 import { hostAllowed, tokenMatches } from './mcp-http-server';

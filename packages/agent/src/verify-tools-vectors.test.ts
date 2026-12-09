@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { asRecord, boolean, clamp, httpOriginError, httpPathError, integer, optionalStringArray, serviceName, serviceOrAddonName, string, stringArray, summarizeApproval } from './tools';
 import { formatVerificationReport, mentionsDeletedFile, platformFailureOf } from './verify';

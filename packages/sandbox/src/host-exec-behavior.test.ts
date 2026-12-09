@@ -2,7 +2,7 @@ import { chmod, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { loadDependsOn } from './docker/compose-deps';
 import { LocalDockerProvider } from './docker/compose-provider';
 import { pruneSandboxLeftovers } from './docker/prune';

@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /** 문서 요약(첫 제목 뽑기)과 경로 상수. 새 문서 템플릿·색인·번호 계산은 웹 화면과 함께 지웠다(#1560). 판정은 Rust(crates/bstudio-guard/src/docs.rs)가 한다 */
 

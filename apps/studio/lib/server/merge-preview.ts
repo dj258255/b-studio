@@ -1,4 +1,4 @@
-import { decodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, native } from '@jangseung/sandbox';
 import type { MergePreviewEntry } from '../studio-events';
 
 /**

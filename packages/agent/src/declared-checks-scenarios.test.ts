@@ -1,8 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { decodeLoneSurrogates } from './lone-surrogates';
-import { encodeLoneSurrogates, native, SandboxError, type ExecResult, type LoadRequest, type LoadResult, type Sandbox, type ServiceUsage } from '@b-studio/sandbox';
-import { SPEC_FILE, type LoadedProject, type WorkflowConcurrencyCheck, type WorkflowLoadCheck, type WorkflowPageCheck, type WorkflowSpec, type WorkflowTest } from '@b-studio/spec';
+import { encodeLoneSurrogates, native, SandboxError, type ExecResult, type LoadRequest, type LoadResult, type Sandbox, type ServiceUsage } from '@jangseung/sandbox';
+import { SPEC_FILE, type LoadedProject, type WorkflowConcurrencyCheck, type WorkflowLoadCheck, type WorkflowPageCheck, type WorkflowSpec, type WorkflowTest } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import type { BrowserPageResult, BrowserRunner } from './browser-check';
 import { readJsonPath, VerificationGate, type PageFetcher, type ServiceRequest } from './gate';

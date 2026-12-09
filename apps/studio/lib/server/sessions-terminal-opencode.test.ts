@@ -3,8 +3,8 @@ import { createServer, type Server } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { OPENCODE_PLUGIN, OPENCODE_PLUGIN_NAME } from '@b-studio/sandbox';
-import type { Sandbox } from '@b-studio/sandbox';
+import { OPENCODE_PLUGIN, OPENCODE_PLUGIN_NAME } from '@jangseung/sandbox';
+import type { Sandbox } from '@jangseung/sandbox';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioEvent } from '../studio-events';
 
@@ -22,8 +22,8 @@ const fake = vi.hoisted(() => ({
   cli: [] as boolean[],
 }));
 
-vi.mock('@b-studio/sandbox', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/sandbox')>();
+vi.mock('@jangseung/sandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/sandbox')>();
   const sandbox = {
     id: 'studio-termoc-fake',
     name: 'fake',
@@ -68,9 +68,9 @@ vi.mock('@b-studio/sandbox', async (importOriginal) => {
   return { ...actual, providerFromEnv: () => ({ name: 'fake', isolation: undefined, create: async () => sandbox }) };
 });
 
-vi.mock('./projects', () => ({ findProject: async () => (await import('@b-studio/spec')).loadProject(fake.root) }));
+vi.mock('./projects', () => ({ findProject: async () => (await import('@jangseung/spec')).loadProject(fake.root) }));
 // opencode 백엔드 세션은 만들 때 실제 CLI 로그인을 확인한다. 여기서는 CLI를 부르지 않고 통과시킨다
-vi.mock('@b-studio/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@b-studio/agent')>()), preflightOpenCode: async () => ({ ok: true as const }) }));
+vi.mock('@jangseung/agent', async (importOriginal) => ({ ...(await importOriginal<typeof import('@jangseung/agent')>()), preflightOpenCode: async () => ({ ok: true as const }) }));
 vi.mock('./session-terminal', () => ({
   disposeSessionTerminal: async () => {},
   interruptSessionTerminal: () => {},

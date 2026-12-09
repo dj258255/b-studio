@@ -5,7 +5,7 @@
  * 호출이 실패하면 그 항목은 "응답 못 읽음"으로 남기고 다음 항목으로 간다(통과로 세지 않는다).
  */
 import { createHash } from 'node:crypto';
-import { buildPrReviewSystemPrompt, buildPrReviewUserPrompt, type ModelAsk } from '@b-studio/agent';
+import { buildPrReviewSystemPrompt, buildPrReviewUserPrompt, type ModelAsk } from '@jangseung/agent';
 import { EVAL_CASES, EVAL_SET_VERSION, evalSetHash } from './cases';
 import { scoreCase, summarize, type CaseResult, type Totals } from './score';
 import type { EvalCase } from './types';

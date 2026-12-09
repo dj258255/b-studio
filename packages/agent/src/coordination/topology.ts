@@ -5,7 +5,7 @@
  * mesh는 모든 레인을 연다. 검증기(플랫폼)가 쓴 메모는 어느 topology에서도 읽힌다 —
  * 실패 서명은 모든 레인에 공통인 사실이기 때문이다.
  */
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import type { Note } from './notes';
 
 export type Topology = 'star' | 'hierarchical' | 'mesh';

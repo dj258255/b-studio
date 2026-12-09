@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   beginTerminalClose,

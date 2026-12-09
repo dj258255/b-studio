@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Sandbox } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import type { Sandbox } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { buildTools, executeTool, LOCAL_TOOLS, type ToolContext } from './tools';
 import { Workspace } from './workspace';

@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { runSandboxSession } from '../session';
 import { print } from '../ui';
 

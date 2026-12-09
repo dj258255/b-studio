@@ -47,7 +47,7 @@ import {
   type ProcessEntry,
   type SelfAgent,
   type TerminalSize,
-} from '@b-studio/sandbox';
+} from '@jangseung/sandbox';
 import { notifyAgentsChanged } from './agents-pulse';
 import { revokeModelProxyToken } from './model-proxy';
 import { StudioError } from './errors';

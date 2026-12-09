@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * 세션 터미널의 사용량 귀속·정체 판정(ADR-213, 4f B4d). 판정은 Rust `crates/bstudio-session`의 `terminal::usage`가 한다(순수 함수).

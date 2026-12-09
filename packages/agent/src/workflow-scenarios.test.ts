@@ -1,5 +1,5 @@
-import { encodeNative, native } from '@b-studio/sandbox';
-import { AUTO_PAGE_MAX } from '@b-studio/spec';
+import { encodeNative, native } from '@jangseung/sandbox';
+import { AUTO_PAGE_MAX } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 
 /**

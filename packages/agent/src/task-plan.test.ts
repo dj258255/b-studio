@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { describe, expect, it, vi } from 'vitest';
 import type { ModelClient } from './agent-types';
 import {

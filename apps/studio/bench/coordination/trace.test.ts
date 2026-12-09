@@ -1,4 +1,4 @@
-import { normalizeMessage, signatureKey, type VerificationReport } from '@b-studio/agent';
+import { normalizeMessage, signatureKey, type VerificationReport } from '@jangseung/agent';
 import { describe, expect, it } from 'vitest';
 import type { StudioEvent } from '../../lib/studio-events';
 import { planBriefsFromEvents, traceFromEvents } from './trace';

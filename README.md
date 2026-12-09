@@ -177,9 +177,9 @@ flowchart LR
   G -->|실패| A
 ```
 
-1. `@b-studio/spec`이 `studio.yaml`과 `compose.yaml`의 일관성을 확인합니다.
-2. `@b-studio/sandbox`가 서비스별 격리 환경과 edge 프록시를 만듭니다.
-3. `@b-studio/agent`가 제한된 파일·명령·HTTP 도구로 작업합니다.
+1. `@jangseung/spec`이 `studio.yaml`과 `compose.yaml`의 일관성을 확인합니다.
+2. `@jangseung/sandbox`가 서비스별 격리 환경과 edge 프록시를 만듭니다.
+3. `@jangseung/agent`가 제한된 파일·명령·HTTP 도구로 작업합니다.
 4. 검증 게이트가 바뀐 서비스를 재시작하고 준비 상태와 API 계약을 확인합니다.
 5. 통과한 파일과 DB 상태만 체크포인트로 저장합니다.
 
@@ -308,8 +308,8 @@ managed/external 서비스, 네트워크 정책, 시크릿, 스냅샷은 [`studi
 pnpm install
 pnpm test
 pnpm typecheck
-pnpm --filter @b-studio/studio lint
-pnpm --filter @b-studio/studio build
+pnpm --filter @jangseung/studio lint
+pnpm --filter @jangseung/studio build
 ```
 
 기능 변경에는 테스트와 문서 수정을 함께 넣어 주세요. 샌드박스·네트워크·시크릿·인증 경계를 바꾸는 변경은 [보안 정책](SECURITY.md)과 관련 ADR도 확인해야 합니다.

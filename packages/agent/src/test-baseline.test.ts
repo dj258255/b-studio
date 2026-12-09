@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { ExecResult } from '@b-studio/sandbox';
+import type { ExecResult } from '@jangseung/sandbox';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PendingChange } from './checkpoints';
 import { BASELINE_READY_MARK, baselineFromCheckpoints, MAX_BASELINE_BYTES, runAtBaseline, type BaselineFile, type BaselineSnapshot } from './test-baseline';

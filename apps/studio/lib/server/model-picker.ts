@@ -31,7 +31,7 @@
  *    클라이언트(provider-clients.ts)는 이 옵션을 보내는 자리가 없어 지원하지 않는다고 그대로 알린다.
  *  - demo: 모델을 부르지 않으므로 지원하지 않는다.
  */
-import { CLAUDE_CODE_MODELS_UNSUPPORTED, DEFAULT_CLAUDE_CODE_EFFORT, type Effort, type ModelInfo, type ModelPricing } from '@b-studio/agent';
+import { CLAUDE_CODE_MODELS_UNSUPPORTED, DEFAULT_CLAUDE_CODE_EFFORT, type Effort, type ModelInfo, type ModelPricing } from '@jangseung/agent';
 import type { SessionMode } from '../studio-events';
 import { loadClaudeCodeModels } from './claude-code-models';
 import { listStudioCommandCodeModels } from './commandcode-models';

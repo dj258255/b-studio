@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto';
 import { access, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { query, type HookCallback, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import { ClaudeCodeUsageTracker, describeResultFailure, guardBuiltinTool, Workspace, type AgentUsage } from '@b-studio/agent';
+import { ClaudeCodeUsageTracker, describeResultFailure, guardBuiltinTool, Workspace, type AgentUsage } from '@jangseung/agent';
 import { isRateLimited } from './classify';
 import type { BenchTask } from './tasks';
 import { TurnRecorder, type TurnRecord } from './turns';

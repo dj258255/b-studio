@@ -4,7 +4,7 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 import { spawnClaudeCli } from './claude-cli-process';
 import type { ClaudeCliProcess, CliExit, CliMessage, CliStopOptions } from './claude-cli-process';
 import { fakeClaudeCli } from './fake-claude-cli';

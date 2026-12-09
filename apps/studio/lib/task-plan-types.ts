@@ -1,4 +1,4 @@
-import type { AgentUsage, BoardStats, Effort, NoteKind, PlanBackend, RequestMismatch, RunMetrics, Topology } from '@b-studio/agent';
+import type { AgentUsage, BoardStats, Effort, NoteKind, PlanBackend, RequestMismatch, RunMetrics, Topology } from '@jangseung/agent';
 import type { TaskPlanMetrics } from './task-plan-metrics';
 
 /** 로컬 CLI 계획의 기록용 모델 id 접두어(task-plans.ts와 같은 값). 여기 둬 화면 쪽도 서버 파일을 몰라도 쓸 수 있게 한다 */

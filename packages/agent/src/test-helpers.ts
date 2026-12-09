@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { ContainerState, LogLine, Sandbox, ServiceEndpoint } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import type { ContainerState, LogLine, Sandbox, ServiceEndpoint } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import type { OpenApiDocument } from './contract-diff';
 
 /** 단위 테스트 전용. 서비스 하나(api)짜리 주문 프로젝트를 임시 폴더에 만든다 */

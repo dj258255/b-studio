@@ -16,7 +16,7 @@
  * 기억에만 둔다(스튜디오를 다시 띄우면 비어 있다가 다음 훅에서 다시 찬다). 이 파일은 순수 함수만 둔다.
  */
 import path from 'node:path';
-import { native, stripAnsi } from '@b-studio/sandbox';
+import { native, stripAnsi } from '@jangseung/sandbox';
 
 /** 대상 한 줄의 상한 */
 const TARGET_CHARS = 120;

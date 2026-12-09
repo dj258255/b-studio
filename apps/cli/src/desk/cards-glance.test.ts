@@ -128,7 +128,7 @@ describe('낱말 경계 말줄임', () => {
   });
 
   it('긴 대상은 카드 폭 안에서 …로 끝난다', () => {
-    const plain = draw(item('a', { state: 'working', now: { tool: 'Bash', target: 'pnpm --filter @b-studio/studio test -- --run apps/studio/lib/server/sessions-terminal-gateway.test.ts', at: ago(5) } }), {}, 60);
+    const plain = draw(item('a', { state: 'working', now: { tool: 'Bash', target: 'pnpm --filter @jangseung/studio test -- --run apps/studio/lib/server/sessions-terminal-gateway.test.ts', at: ago(5) } }), {}, 60);
     for (const line of plain) expect(stringWidth(line)).toBe(60);
     expect(plain[2]).toMatch(/…/);
   });

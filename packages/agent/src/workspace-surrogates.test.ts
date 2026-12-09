@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import nodePath from 'node:path';
-import { encodeLoneSurrogates, native } from '@b-studio/sandbox';
+import { encodeLoneSurrogates, native } from '@jangseung/sandbox';
 import { describe, expect, it } from 'vitest';
 import { Gen, readEnvNumber } from './differential-kit';
 

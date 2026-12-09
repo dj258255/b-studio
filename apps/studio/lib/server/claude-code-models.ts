@@ -10,7 +10,7 @@
  * 동시에 여러 요청이 들어와도(화면을 여러 탭에서 열거나 모델·노력 단계를 연달아 확인할 때) CLI를 두 번 부르지 않도록
  * 진행 중인 호출 하나를 공유한다(in-flight 중복 제거).
  */
-import { fetchClaudeCodeModels, type ModelInfo } from '@b-studio/agent';
+import { fetchClaudeCodeModels, type ModelInfo } from '@jangseung/agent';
 
 /** 목록을 다시 불러오기까지의 간격 */
 export const CLAUDE_CODE_MODELS_TTL_MS = 60 * 60_000;

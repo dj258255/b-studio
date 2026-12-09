@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * 세션 터미널 턴 끝의 나머지(ADR-217, 4f B5c): 예외 경로 분류, 게이트 밖 사유, 남은 체크포인트·저장 중 실행·다시 붙이기의 조건, 게이트 시간 상한.

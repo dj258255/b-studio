@@ -9,7 +9,7 @@
  *
  * 집계는 Rust(`crates/bstudio-guard/src/project_status.rs`, ADR-191 3단계 3h)가 한다. 여기에는 타입과, 같은 이름·시그니처로 네이티브 모듈을 부르는 얇은 껍데기만 남았다.
  */
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 
 export interface ProjectStatusRequirementRef {
   id: string;

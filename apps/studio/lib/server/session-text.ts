@@ -1,7 +1,7 @@
-import type { AgentResult, AgentUsage, GateOutcome, WorkflowCheck } from '@b-studio/agent';
-import { AGENT_READ_ONLY_MARK } from '@b-studio/sandbox';
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
-import { SPEC_FILE } from '@b-studio/spec';
+import type { AgentResult, AgentUsage, GateOutcome, WorkflowCheck } from '@jangseung/agent';
+import { AGENT_READ_ONLY_MARK } from '@jangseung/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
+import { SPEC_FILE } from '@jangseung/spec';
 import type { PreToolDeny } from './session-terminal-prompt';
 
 /**

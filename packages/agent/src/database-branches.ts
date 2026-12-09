@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { access, mkdir, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { encodeLoneSurrogates, native, type Sandbox } from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+import { encodeLoneSurrogates, native, type Sandbox } from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 import { decodeLoneSurrogates } from './lone-surrogates';
 
 export type DatabaseAction = 'saved' | 'restored' | 'unchanged' | 'missing' | 'failed';

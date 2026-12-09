@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { decodeNative, encodeNative, native, type LoadRequest, type Sandbox } from '@b-studio/sandbox';
-import { SPEC_FILE, type LoadedProject, type WorkflowPageCheck, type WorkflowStage } from '@b-studio/spec';
+import { decodeNative, encodeNative, native, type LoadRequest, type Sandbox } from '@jangseung/sandbox';
+import { SPEC_FILE, type LoadedProject, type WorkflowPageCheck, type WorkflowStage } from '@jangseung/spec';
 import { BrowserUnavailableError, StepFailedError, type BrowserPageResult, type BrowserPageStep, type BrowserRunner } from './browser-check';
 import { TEST_TIMEOUT_MS, type GateOutcome, type PageFetcher, type ServiceRequest } from './gate';
 import type { AgentEvent } from './agent-types';

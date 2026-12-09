@@ -47,7 +47,7 @@ export async function buildAgentBundle({ outDir = DEFAULT_OUT_DIR, managedDir = 
     metafile: true,
   });
   const { version } = JSON.parse(readFileSync(path.join(root, 'apps/cli/package.json'), 'utf8'));
-  writeFileSync(path.join(outDir, 'package.json'), `${JSON.stringify({ name: '@b-studio/agent-bundle', version, private: true, type: 'module' }, null, 2)}\n`);
+  writeFileSync(path.join(outDir, 'package.json'), `${JSON.stringify({ name: '@jangseung/agent-bundle', version, private: true, type: 'module' }, null, 2)}\n`);
   return { file: path.join(outDir, 'agent-tty.mjs'), inputs: Object.keys(result.metafile.inputs).length };
 }
 

@@ -1,6 +1,6 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { apiKeyEnvName, validateModelProfiles, type ModelProfile } from '@b-studio/agent';
+import { apiKeyEnvName, validateModelProfiles, type ModelProfile } from '@jangseung/agent';
 
 export const MODEL_FILE_NAME = 'agent-model.json';
 

@@ -6,7 +6,7 @@ import { cp, lstat, open, readdir, readFile, realpath, rm, stat, writeFile } fro
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { experimentalEnabled, AssumptionSchema, attachResults, buildAddTestPrefill, buildAllMustHavesPrefill, buildFixTestPrefill, buildPrReviewExternalContext, buildPrReviewResolvedContext, buildPullRequest, buildRequirementsAddendum, buildRequirementWorkPrefill, buildReviewRequirementsContext, buildReviewResolutionComment, buildTestRunPlan, reportRootsForIncludes, canCreatePullRequest, captureBaselines, alignScenarioIds, carryForwardRequirementRevision, CheckpointError, CheckpointStore, compareUrl, computeRequirementStatus, countByStatus, createPullRequest, generateCommitSubject, DatabaseBranches, describeDatabaseState, detectRunner, diffFilePaths, discardRevisionIfNeverSaved, discoverTestsInFile, extractDiffReferencedNames, extractImplementsTrailers, extractRequirementIdsWithSuites, extractRequirementMentions, findMentionedIds, fetchIssue, fetchPullRequestDetail, findCheckpointMentions, findGateCheckMentions, findUnexecutedTests, findUnverifiedScenarioIds, flattenDiscoveredFile, formatVerifyTrailer, isBlockingFinding, isDocCheckpointPath, isInScope, isLikelyTestFile, listIssues, ManualStepItemSchema, MAX_ASSUMPTIONS, MAX_MANUAL_STEPS, MAX_REQUIREMENTS, mergeManagedPullRequestBody, parseJestLikeJson, parseJUnitXml, parsePullRequestNumber, parseRemote, parseRequirementsMarkdown, partitionManualSteps, planAskFromClient, postComment, PR_REVIEW_EXTERNAL_CONTEXT_MAX_FILES, REQUIREMENTS_FILE, describeVerificationTamper, diffVerificationRecords, hasVerificationTamper, restoreVerificationRecords, RequirementSchema, requirementConfidence, requirementVerificationSource, reviseRequirementIfChanged, runnerLabel, updatePullRequestBody, scanTestFilesForRequirementId, serializeRequirementsMarkdown, splitCollectedReports, summarizeCoverage, preflightClaudeCode, preflightCodex, preflightCommandCode, preflightOpenCode, preflightGemini, pullRequestImpactFor, RemoteConflictError, reviewIndependence, scopedExecutionPolicy, maxTurnsFor, restartServicesFor, classifyTask, verifyChanges, workflowStages, WORKFLOW_TRAILER, readProjectFileSync, Workspace, baselineFromCheckpoints, ChangeTracker, createToolResultCache, executeTool, fetchContract, gatewayToolSpecs, runBoardMcpTool, rejectedChangeFeedback, serialQueue, StagedMismatchError, HeadMovedError, terminalGatewayNote, VerificationGate, type GateOutcome, type HookInput, type ToolContext, type ToolOutcome, buildDocSummary, buildProjectStatus, DOCS_README_PATH, ROADMAP_PATH, type ProjectStatusInput, type ProjectStatusView, type AgentEvent, type AgentResult, type AgentUsage, type BaseStatus, type BoardAccess, type BoardMcpToolSpec, type CheckpointRef, type Checkpoint, type DatabaseState, type DiscardBackup, type DocEvidence, type Effort, type GateCheckResult, type GitAuthor, type ImplementedRequirementRef, type ManualVerification, type MatrixTestRunRow, type ModelAsk, type ModelClient, type PullRequestDraft, type PullRequestTarget, type ReferencedFile, type Recommendation, type RemoteLocation, type Requirement, type RequirementCoverage, type RequirementDiffEntry, type RequirementEvidence, type RequirementStatus, type RepositoryInfo, type RunMetrics, type ParsedTestCase, type ParsedTestRun, type RemoteSyncResult, type Runner, type ScannedFile, type ServiceCheck, type SessionCommit, type VerificationReport, type SelfCheckMode, type TestFramework, type TestRow, type TestRunEvidence, type WorkflowCheck, lintRequirement, requirementIsReady, requirementsReadyBadge, type RequirementLintWarning, apiKeyEnvName, keylessLocal, type ModelProfile, isProtectedPath } from '@b-studio/agent';
+import { experimentalEnabled, AssumptionSchema, attachResults, buildAddTestPrefill, buildAllMustHavesPrefill, buildFixTestPrefill, buildPrReviewExternalContext, buildPrReviewResolvedContext, buildPullRequest, buildRequirementsAddendum, buildRequirementWorkPrefill, buildReviewRequirementsContext, buildReviewResolutionComment, buildTestRunPlan, reportRootsForIncludes, canCreatePullRequest, captureBaselines, alignScenarioIds, carryForwardRequirementRevision, CheckpointError, CheckpointStore, compareUrl, computeRequirementStatus, countByStatus, createPullRequest, generateCommitSubject, DatabaseBranches, describeDatabaseState, detectRunner, diffFilePaths, discardRevisionIfNeverSaved, discoverTestsInFile, extractDiffReferencedNames, extractImplementsTrailers, extractRequirementIdsWithSuites, extractRequirementMentions, findMentionedIds, fetchIssue, fetchPullRequestDetail, findCheckpointMentions, findGateCheckMentions, findUnexecutedTests, findUnverifiedScenarioIds, flattenDiscoveredFile, formatVerifyTrailer, isBlockingFinding, isDocCheckpointPath, isInScope, isLikelyTestFile, listIssues, ManualStepItemSchema, MAX_ASSUMPTIONS, MAX_MANUAL_STEPS, MAX_REQUIREMENTS, mergeManagedPullRequestBody, parseJestLikeJson, parseJUnitXml, parsePullRequestNumber, parseRemote, parseRequirementsMarkdown, partitionManualSteps, planAskFromClient, postComment, PR_REVIEW_EXTERNAL_CONTEXT_MAX_FILES, REQUIREMENTS_FILE, describeVerificationTamper, diffVerificationRecords, hasVerificationTamper, restoreVerificationRecords, RequirementSchema, requirementConfidence, requirementVerificationSource, reviseRequirementIfChanged, runnerLabel, updatePullRequestBody, scanTestFilesForRequirementId, serializeRequirementsMarkdown, splitCollectedReports, summarizeCoverage, preflightClaudeCode, preflightCodex, preflightCommandCode, preflightOpenCode, preflightGemini, pullRequestImpactFor, RemoteConflictError, reviewIndependence, scopedExecutionPolicy, maxTurnsFor, restartServicesFor, classifyTask, verifyChanges, workflowStages, WORKFLOW_TRAILER, readProjectFileSync, Workspace, baselineFromCheckpoints, ChangeTracker, createToolResultCache, executeTool, fetchContract, gatewayToolSpecs, runBoardMcpTool, rejectedChangeFeedback, serialQueue, StagedMismatchError, HeadMovedError, terminalGatewayNote, VerificationGate, type GateOutcome, type HookInput, type ToolContext, type ToolOutcome, buildDocSummary, buildProjectStatus, DOCS_README_PATH, ROADMAP_PATH, type ProjectStatusInput, type ProjectStatusView, type AgentEvent, type AgentResult, type AgentUsage, type BaseStatus, type BoardAccess, type BoardMcpToolSpec, type CheckpointRef, type Checkpoint, type DatabaseState, type DiscardBackup, type DocEvidence, type Effort, type GateCheckResult, type GitAuthor, type ImplementedRequirementRef, type ManualVerification, type MatrixTestRunRow, type ModelAsk, type ModelClient, type PullRequestDraft, type PullRequestTarget, type ReferencedFile, type Recommendation, type RemoteLocation, type Requirement, type RequirementCoverage, type RequirementDiffEntry, type RequirementEvidence, type RequirementStatus, type RepositoryInfo, type RunMetrics, type ParsedTestCase, type ParsedTestRun, type RemoteSyncResult, type Runner, type ScannedFile, type ServiceCheck, type SessionCommit, type VerificationReport, type SelfCheckMode, type TestFramework, type TestRow, type TestRunEvidence, type WorkflowCheck, lintRequirement, requirementIsReady, requirementsReadyBadge, type RequirementLintWarning, apiKeyEnvName, keylessLocal, type ModelProfile, isProtectedPath } from '@jangseung/agent';
 import {
   commandCodeConfigPathBlocked,
   geminiConfigPathBlocked,
@@ -21,8 +21,8 @@ import {
   type Sandbox,
   type ServiceStatusEvent,
   type StartOptions,
-} from '@b-studio/sandbox';
-import { dependentsOf, loadProject, SpecError, SPEC_FILE, type LoadedProject, type WorkflowPageCheck } from '@b-studio/spec';
+} from '@jangseung/sandbox';
+import { dependentsOf, loadProject, SpecError, SPEC_FILE, type LoadedProject, type WorkflowPageCheck } from '@jangseung/spec';
 import { skipAlreadySeen } from '@/lib/logs';
 import { serviceNotReadyMessage, storedResultNotice } from '@/lib/test-run-state';
 import {
@@ -159,7 +159,7 @@ import {
   type AgentGatewayAddress,
   type AgentSelfProxy,
   type HostCliKind,
-} from '@b-studio/sandbox';
+} from '@jangseung/sandbox';
 import { issueModelProxyToken } from './model-proxy';
 import { modelProxyReady, modelProxyResolution, type ModelProxyConfig } from './model-proxy-config';
 import { ensureModelProxyListener, modelProxyContainerUrl } from './model-proxy-listener';
@@ -5215,7 +5215,7 @@ export function buildChecklistTestEvidence(services: readonly TestServiceView[],
 }
 
 /**
- * 요구사항 하나의 테스트 탭 증거(RequirementEvidence.testRun, @b-studio/agent). 지금 체크포인트에서 돈 실행
+ * 요구사항 하나의 테스트 탭 증거(RequirementEvidence.testRun, @jangseung/agent). 지금 체크포인트에서 돈 실행
  * 중에서 이 요구사항 id가 붙은 행만 모아 통과·실패 수를 센다. 하나도 없으면(테스트가 없거나 실행한 적이
  * 없거나 체크포인트가 다르면) undefined — computeRequirementStatus가 "증거 없음"으로 받아들인다.
  */
@@ -5244,7 +5244,7 @@ export function buildRequirementTestRunEvidence(
 }
 
 /**
- * 추적 매트릭스의 테스트 열(MatrixTestRunRow, @b-studio/agent)이 쓸, 지금 체크포인트에서 돈 테스트 탭 실행 결과를
+ * 추적 매트릭스의 테스트 열(MatrixTestRunRow, @jangseung/agent)이 쓸, 지금 체크포인트에서 돈 테스트 탭 실행 결과를
  * 테스트 하나하나 단위로 펼친 목록. buildRequirementTestRunEvidence와 같은 "지금 체크포인트와 맞는 실행만 증거로
  * 친다" 규칙(testRunMatchesHead)을 쓰되, 집계한 통과·실패 수가 아니라 테스트 한 줄 한 줄의 결과를 그대로 남긴다 —
  * 매트릭스는 "이 테스트가 통과했는지 실패했는지"를 보여줘야 하지, 요구사항 전체의 통과 개수만으로는 부족하다.

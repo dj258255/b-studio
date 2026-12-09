@@ -10,7 +10,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { ModelAsk } from '@b-studio/agent';
+import type { ModelAsk } from '@jangseung/agent';
 import { parseArgs } from './args';
 import { EVAL_CASES } from './cases';
 import { oracleAsk, runEval } from './run-core';

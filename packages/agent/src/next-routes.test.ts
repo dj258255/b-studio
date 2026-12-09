@@ -1,4 +1,4 @@
-import { AUTO_PAGE_MAX } from '@b-studio/spec';
+import { AUTO_PAGE_MAX } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { isIdLikeSegment, routesFromCandidates, routesFromChangedFiles } from './next-routes';
 

@@ -8,7 +8,7 @@
  *  - **측정값**: 기록에 남은 사실(토큰, 환산 비용, 잘라낸 글자, 비운 글자, 반복 대체 횟수).
  *  - **추정**: 잘린 결과가 남은 호출마다 다시 읽혔을 양. 글자 수를 4로 나눈 근사라서 화면·마크다운에서 따로 표시한다.
  */
-import type { AgentUsage, Effort } from '@b-studio/agent';
+import type { AgentUsage, Effort } from '@jangseung/agent';
 import {
   MAX_REQUEST_ROWS,
   PRICE_DISCLAIMER,

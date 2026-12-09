@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import type { Phase, GateState } from '@b-studio/phone-client';
+import type { Phase, GateState } from '@jangseung/phone-client';
 
 export const color = {
   bg: '#0e1116',

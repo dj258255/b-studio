@@ -1,4 +1,4 @@
-import { WorkflowPageCheckSchema, type WorkflowPageCheck } from '@b-studio/spec';
+import { WorkflowPageCheckSchema, type WorkflowPageCheck } from '@jangseung/spec';
 import { parseDocument, type YAMLSeq } from 'yaml';
 import type { ExploreQaGoal, QaActionRecord } from './explore-qa';
 import { toPageCheckSteps } from './explore-qa';

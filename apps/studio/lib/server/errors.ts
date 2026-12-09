@@ -1,6 +1,6 @@
-import { CheckpointError, WorkspaceError } from '@b-studio/agent';
-import { SecretError } from '@b-studio/sandbox';
-import { SpecError, SystemPackageError } from '@b-studio/spec';
+import { CheckpointError, WorkspaceError } from '@jangseung/agent';
+import { SecretError } from '@jangseung/sandbox';
+import { SpecError, SystemPackageError } from '@jangseung/spec';
 
 /** 라우트 핸들러가 HTTP 상태로 바꿔 돌려줄 수 있는 오류 */
 export class StudioError extends Error {

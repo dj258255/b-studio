@@ -2,7 +2,7 @@
  * 세션 터미널을 열 수 있는 서버인지 가르는 판정. sessions.ts(여는 자리)와 /api/health(`pnpm studio`가 desk를 열기 전에 보는 표시)가
  * 같은 판정을 쓰도록 이 작은 모듈에 둔다 — health는 sessions.ts·session-terminal.ts의 무거운 의존(sandbox, child_process)을 끌어오지 않는다.
  */
-import { experimentalEnabled } from '@b-studio/agent';
+import { experimentalEnabled } from '@jangseung/agent';
 import { authConfig } from './auth';
 import { StudioError } from './errors';
 import { modelProxyReady, modelProxyResolution } from './model-proxy-config';

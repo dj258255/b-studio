@@ -12,7 +12,7 @@ import {
   type ModelProfile,
   type RouteIntent,
   type RoutingDecision,
-} from '@b-studio/agent';
+} from '@jangseung/agent';
 import { observations } from './model-observations';
 
 export interface ModelOption extends ModelProfile {

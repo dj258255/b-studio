@@ -12,7 +12,7 @@
  *   · 도구 없이 한 번만 묻고 JSON 하나만 받는다 — 리뷰어는 diff와 요청 문구만 보고, 파일 쓰기·명령 실행 도구가 없다
  *   · 실패해도 그때까지 쓴 토큰·시간은 오류에 남겨 둔다
  */
-import { encodeNative, native } from '@b-studio/sandbox';
+import { encodeNative, native } from '@jangseung/sandbox';
 import { z } from 'zod';
 import type { AgentUsage } from './agent-types';
 import { AGENT_LANGUAGE_INSTRUCTION } from './prompts';

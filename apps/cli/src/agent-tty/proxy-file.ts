@@ -1,6 +1,6 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { validateModelProfiles, type ModelProfile } from '@b-studio/agent';
+import { validateModelProfiles, type ModelProfile } from '@jangseung/agent';
 
 /**
  * 컨테이너 방식 자체 CLI의 모델 설정(`agent-proxy.json`). 컨테이너에는 모델 키가 없다 — 이 파일에 든 것은 모델 설정, 서버 프록시 주소, 이 세션에서만 통하는 토큰뿐이다.

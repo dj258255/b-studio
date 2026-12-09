@@ -1,4 +1,4 @@
-import type { RepositoryListState } from '@b-studio/agent';
+import type { RepositoryListState } from '@jangseung/agent';
 import { StudioError } from './errors';
 
 /** `?state=` 쿼리 값을 검증한다. 생략하면 열림만 본다(기본값) */

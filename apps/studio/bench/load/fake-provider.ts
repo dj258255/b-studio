@@ -22,8 +22,8 @@ import type {
   StartOptions,
   SyncResult,
   ExecResult,
-} from '@b-studio/sandbox';
-import type { LoadedProject } from '@b-studio/spec';
+} from '@jangseung/sandbox';
+import type { LoadedProject } from '@jangseung/spec';
 
 const DEFAULT_RATE = 50;
 

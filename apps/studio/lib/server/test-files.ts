@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { isTestFilePath, type PackageJsonInfo } from '@b-studio/agent';
+import { isTestFilePath, type PackageJsonInfo } from '@jangseung/agent';
 
 /** 테스트 스캔이 들어가지 않는 폴더. 생성물·의존성 폴더는 훑을 필요가 없고 아주 커서 느려질 수 있다 */
 const IGNORED_DIRS = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.gradle', '.venv', 'venv', '__pycache__', 'coverage', '.turbo']);

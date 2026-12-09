@@ -48,7 +48,7 @@ fn nibble(n: u32) -> char {
     char::from_u32(0xE000 + n).expect("예약 구간")
 }
 
-/// 예약 구간(U+E000..U+E01F)의 글자를 `@b-studio/sandbox`의 `encodeLoneSurrogates`가 쓰는 꼴(U+E011 + 니블 둘)로 바꾼다.
+/// 예약 구간(U+E000..U+E01F)의 글자를 `@jangseung/sandbox`의 `encodeLoneSurrogates`가 쓰는 꼴(U+E011 + 니블 둘)로 바꾼다.
 /// Rust 문자열에는 짝 없는 서로게이트가 없으므로 TS가 보낸 쪽(짝 없는 서로게이트는 U+E010 + 니블 셋)과 합쳐지지 않는다
 pub fn encode_reserved(s: &str) -> String {
     if !s.chars().any(|c| ('\u{E000}'..='\u{E01F}').contains(&c)) {

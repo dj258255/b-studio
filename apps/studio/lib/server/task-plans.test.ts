@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BoardAccess } from '@b-studio/agent';
-import type { WorkflowPageCheck } from '@b-studio/spec';
+import type { BoardAccess } from '@jangseung/agent';
+import type { WorkflowPageCheck } from '@jangseung/spec';
 import type { StudioEvent } from '../studio-events';
 import type { TaskPlanView } from '../task-plan-types';
 import { addAiAccount } from './ai-accounts';
@@ -149,8 +149,8 @@ const fake = vi.hoisted(() => ({
 // 원격 이슈 올리기는 실제 API를 부르므로 CheckpointStore.inspectSource와 createIssue·addSubIssue만 바꿔 끼운다.
 // 통합은 레인 작업 폴더로 CheckpointStore를 만들어 blobAt으로 커밋된 파일을 꺼내므로(이슈 #744), 가짜 저장소는
 // 그 세션의 체크포인트에 스냅샷한 내용을 돌려준다 — 작업 폴더의 지금 파일(링크로 바뀌었을 수 있다)은 보지 않는다
-vi.mock('@b-studio/agent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@b-studio/agent')>();
+vi.mock('@jangseung/agent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jangseung/agent')>();
   return {
     ...actual,
     CheckpointStore: class {
@@ -2201,7 +2201,7 @@ describe('게시판 외부 에이전트 토큰', () => {
     const resolved = resolveBoardToken(created.id, `Bearer ${minted.token}`);
     expect(resolved?.access.lane).toBe('guest-codex');
 
-    const { runBoardMcpTool } = await import('@b-studio/agent');
+    const { runBoardMcpTool } = await import('@jangseung/agent');
     const posted = await runBoardMcpTool('post_note', { kind: 'fact', body: '외부 에이전트가 남긴 메모', refs: [] }, resolved!.access);
     expect(posted.ok).toBe(true);
 
@@ -2227,7 +2227,7 @@ describe('게시판 외부 에이전트 토큰', () => {
     });
     await awaiting(created.id);
 
-    const { runBoardMcpTool } = await import('@b-studio/agent');
+    const { runBoardMcpTool } = await import('@jangseung/agent');
     // Board는 레인이든 외부 토큰이든 같은 "lane" 문자열로 다룬다 — 다른 신원 하나를 "다른 레인"으로 세워 본다
     const otherMinted = mintBoardToken(created.id, 'kim', { lane: 'guest-other' });
     const readerMinted = mintBoardToken(created.id, 'kim', { lane: 'guest-reader' });

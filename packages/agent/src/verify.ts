@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { decodeNative, encodeLoneSurrogates, encodeNative, formatBytes, native, SandboxError, type Sandbox, type StartOptions } from '@b-studio/sandbox';
-import { loadProject, SpecError, SPEC_FILE, type LoadedProject } from '@b-studio/spec';
+import { decodeNative, encodeLoneSurrogates, encodeNative, formatBytes, native, SandboxError, type Sandbox, type StartOptions } from '@jangseung/sandbox';
+import { loadProject, SpecError, SPEC_FILE, type LoadedProject } from '@jangseung/spec';
 import { diffContracts, formatContractChanges, type ContractChange, type OpenApiDocument } from './contract-diff';
 import { decodeLoneSurrogates } from './lone-surrogates';
 import { isComposeFile, servicesForFiles } from './services';

@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { SandboxError } from '../errors';
 import type { EvaluationAssetCopy } from './evaluation-assets';
 import type { BindMount } from './relay';

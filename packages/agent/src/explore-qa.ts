@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { decodeNative, encodeLoneSurrogates, encodeNative, native } from '@b-studio/sandbox';
-import type { WorkflowPageStep } from '@b-studio/spec';
+import { decodeNative, encodeLoneSurrogates, encodeNative, native } from '@jangseung/sandbox';
+import type { WorkflowPageStep } from '@jangseung/spec';
 import type { Browser, Page } from 'playwright-core';
 import { launchBrowser, restrictPageToOrigins, type OriginBlockEvent } from './browser-check';
 import type { AgentUsage, ModelClient } from './agent-types';

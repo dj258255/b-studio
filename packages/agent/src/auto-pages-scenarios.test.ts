@@ -1,7 +1,7 @@
 import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { type Sandbox } from '@b-studio/sandbox';
-import { SPEC_FILE, SpecError, type AutoPageChecks, type LoadedProject, type WorkflowPageCheck, type WorkflowSpec } from '@b-studio/spec';
+import { type Sandbox } from '@jangseung/sandbox';
+import { SPEC_FILE, SpecError, type AutoPageChecks, type LoadedProject, type WorkflowPageCheck, type WorkflowSpec } from '@jangseung/spec';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VerificationGate, type PageFetcher } from './gate';
 import type { AgentEvent } from './agent-types';

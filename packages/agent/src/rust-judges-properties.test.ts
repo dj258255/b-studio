@@ -1,4 +1,4 @@
-import type { LoadedProject } from '@b-studio/spec';
+import type { LoadedProject } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 import { checkDesignApproval, type DesignDocRecord } from './design-pipeline';
 import { judge, toPageCheckSteps, type QaActionRecord, type QaDiagnostics, type QaReview } from './explore-qa';

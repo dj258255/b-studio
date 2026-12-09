@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { diffWaits, type AgentItem, type WaitMemory } from '@b-studio/phone-client';
+import { diffWaits, type AgentItem, type WaitMemory } from '@jangseung/phone-client';
 
 /**
  * 로컬 알림만 쓴다(앱이 열려 있거나 뒤에서 아직 살아 있을 때). 원격 푸시는 Apple·Expo 계정이 필요해 만들지 않았다(docs/phone-app.md의 다음 단계).

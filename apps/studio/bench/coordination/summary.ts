@@ -6,7 +6,7 @@
 import type { TaskPlanCoordinationMetrics, TaskPlanMetrics } from '../../lib/task-plan-metrics';
 import type { TaskPlanRunMetricsView, TaskPlanTaskView } from '../../lib/task-plan-types';
 import type { AcceptanceResult } from './acceptance';
-import type { RequestMismatch, SelfCheckMode } from '@b-studio/agent';
+import type { RequestMismatch, SelfCheckMode } from '@jangseung/agent';
 import type { BenchVerify } from './backends';
 import type { FailureCategory } from './classify';
 import type { Strategy } from './tasks';

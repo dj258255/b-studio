@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import type { ExecResult } from './types';
-import { nativeLoadMessage } from '@b-studio/spec';
+import { nativeLoadMessage } from '@jangseung/spec';
 
 export interface BytesResult {
   exitCode?: number | null;

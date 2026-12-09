@@ -1,4 +1,4 @@
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 
 /**
  * 모델 선택(ADR-047). 점수 계산·정렬·선택, 비용·토큰 추정, 복잡도·위험도 분류, 실측 통계, 모델 설정 검증의 판정은

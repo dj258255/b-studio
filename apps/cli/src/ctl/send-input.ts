@@ -5,7 +5,7 @@
  */
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
-import { pasteText } from '@b-studio/phone-client/shared';
+import { pasteText } from '@jangseung/phone-client/shared';
 import { EXIT } from './phase';
 import { CtlError } from './connect';
 

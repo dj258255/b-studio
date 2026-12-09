@@ -1,5 +1,5 @@
-import type { AgentUsage } from '@b-studio/agent';
-import { native } from '@b-studio/sandbox';
+import type { AgentUsage } from '@jangseung/agent';
+import { native } from '@jangseung/sandbox';
 import { hasTokens, parseUsageWindow, parseUserTokenLimit, totalTokens, type UsageWindow } from '@/lib/usage';
 import { addUserUsageSync, userTokens } from './usage-state';
 

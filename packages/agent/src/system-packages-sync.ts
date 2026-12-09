@@ -6,7 +6,7 @@
  * 켜져 있는 동안 에이전트가 studio.yaml에 systemPackages를 더해도 자동으로 반영되지 않는다. 이 함수는 그 틈을
  * 메운다 — restartServicesFor(어떤 파일이 바뀌어 서비스를 다시 띄우는 모든 경로: 게이트 검증, 되돌리기,
  * 체크포인트 복원)가 실제로 `docker compose build`를 부르기 전에 호출해, 다시 띄우는 서비스의 Dockerfile을
- * 지금 studio.yaml 선언과 같게 맞춘다. 결과는 멱등적이다(@b-studio/spec의 applySystemPackages) — 선언이 그대로면
+ * 지금 studio.yaml 선언과 같게 맞춘다. 결과는 멱등적이다(@jangseung/spec의 applySystemPackages) — 선언이 그대로면
  * 파일도 그대로이므로 매번 호출해도 안전하고, 선언을 지우면 Dockerfile의 설치 블록도 함께 사라진다.
  *
  * b-studio가 만든 Dockerfile.b-studio가 없는 서비스(사용자가 직접 다른 이름의 Dockerfile을 쓰는 경우)는
@@ -14,7 +14,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { applySystemPackages, type LoadedProject } from '@b-studio/spec';
+import { applySystemPackages, type LoadedProject } from '@jangseung/spec';
 
 /** project-detect.ts(GENERATED_DOCKERFILE)와 이름이 같아야 한다. 값 자체가 안정적인 상수라 중복 선언한다(패키지 경계를 넘는 의존을 늘리지 않는다) */
 export const GENERATED_DOCKERFILE = 'Dockerfile.b-studio';

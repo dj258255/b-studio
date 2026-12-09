@@ -5,7 +5,7 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "baseUrl": ".",
-    "paths": { "@b-studio/phone-client": ["../../packages/phone-client/src/index.ts"] }
+    "paths": { "@jangseung/phone-client": ["../../packages/phone-client/src/index.ts"] }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts"],
   "exclude": ["node_modules"]

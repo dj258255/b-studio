@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentEvent } from '@b-studio/agent';
+import type { AgentEvent } from '@jangseung/agent';
 import type { StudioEvent } from '../studio-events';
 import { TRIM_ESTIMATE_METHOD, UNKNOWN_MODEL } from '../project-token-types';
 import type { TokenPrices } from '../token-types';

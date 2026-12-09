@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadProject } from '@b-studio/spec';
+import { loadProject } from '@jangseung/spec';
 import { describe, expect, it } from 'vitest';
 
 // allowedTools를 적은 프로젝트는 목록에 없는 도구를 모델에게 보이지도 않는다.

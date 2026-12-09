@@ -5,7 +5,7 @@
  * 실패 메모는 검증기만, 계약은 산출물 참조 필수, 받는 쪽은 필요할 때 읽는다(pull).
  * 저장은 하지 않는다. 상태가 바뀌면 onChange(snapshot)으로 호출자에게 넘겨 호출자가 남긴다.
  */
-import { decodeNative, encodeNative, native } from '@b-studio/sandbox';
+import { decodeNative, encodeNative, native } from '@jangseung/sandbox';
 import { DEFAULT_BOARD_LIMITS, NOTE_PRIORITY, noteBytes, type BoardLimits, type Note, type NoteKind } from './notes';
 import { canRead, type Reader, type Topology } from './topology';
 

@@ -1,4 +1,4 @@
-import { native } from '@b-studio/sandbox';
+import { native } from '@jangseung/sandbox';
 
 /**
  * Git 맞추기·기억·되돌리기 조합·직접 수정 가르기(ADR-218, 4f B5d). 판정은 Rust `crates/bstudio-session`의 `git_realign`이 한다(순수 함수).
