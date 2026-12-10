@@ -106,7 +106,7 @@ describe('체크포인트 실행의 바깥 동작(git·tar)', () => {
       bin,
       `#!/bin/sh
 ${extra}
-{ printf 'ARGS:'; for a in "$@"; do printf ' [%s]' "$a"; done; printf '\\n'; printf 'ENV:%s|%s|%s|%s\\n' "$GIT_TERMINAL_PROMPT" "$GIT_OPTIONAL_LOCKS" "$GIT_ATTR_NOSYSTEM" "\${GIT_DIR:-unset}"; } >> "${log}"
+{ printf 'ARGS:'; for a in "$@"; do printf ' [%s]' "$a"; done; printf '\\n'; printf 'ENV:%s|%s|%s|%s|%s\\n' "$GIT_TERMINAL_PROMPT" "$GIT_OPTIONAL_LOCKS" "$GIT_ATTR_NOSYSTEM" "$GIT_GRAFT_FILE" "\${GIT_DIR:-unset}"; } >> "${log}"
 case " $* " in *" check-ignore "*) tee "${dir}/stdin" | exec "${realGit}" "$@" ;; *) exec "${realGit}" "$@" ;; esac
 `,
       { mode: 0o755 },
@@ -127,8 +127,8 @@ case " $* " in *" check-ignore "*) tee "${dir}/stdin" | exec "${realGit}" "$@" ;
     const lines = (await readFile(log, 'utf8')).split('\n').filter(Boolean);
     const args = lines.filter((line) => line.startsWith('ARGS:'));
     expect(args.length).toBeGreaterThan(3);
-    for (const line of args) expect(line).toMatch(/^ARGS: \[-c\] \[core\.hooksPath=\/dev\/null\] \[-c\] \[core\.fsmonitor=false\] \[-c\] \[core\.attributesFile=\/dev\/null\] \[-C\] /);
-    for (const line of lines.filter((item) => item.startsWith('ENV:'))) expect(line).toBe('ENV:0|0|1|unset');
+    for (const line of args) expect(line).toMatch(/^ARGS: \[--no-replace-objects\] \[-c\] \[core\.commitGraph=false\] \[-c\] \[core\.hooksPath=\/dev\/null\] \[-c\] \[core\.fsmonitor=false\] \[-c\] \[core\.attributesFile=\/dev\/null\] \[-C\] /);
+    for (const line of lines.filter((item) => item.startsWith('ENV:'))) expect(line).toBe('ENV:0|0|1|/dev/null|unset');
   });
 
   it('check-ignore: 경로는 NUL로 이어 stdin으로만 간다(인자에 없다)', async () => {

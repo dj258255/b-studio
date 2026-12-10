@@ -1632,6 +1632,40 @@ describe('jangseung이 부르는 git은 저장소 훅을 쓰지 않는다 (이�
   });
 });
 
+describe('jangseung이 부르는 git은 replace refs를 믿지 않는다 (이슈 #1786)', () => {
+  it('에이전트가 replace ref로 커밋의 부모를 바꿔치기해도 조상 판정은 실제 그래프를 본다', async () => {
+    const store = new CheckpointStore(root);
+    await store.init();
+    await write('api/src/Order.java', 'class Order { String a; }\n');
+    const a = (await store.commit('요청: A'))!.sha;
+    await write('api/src/Order.java', 'class Order { String b; }\n');
+    const c = (await store.commit('요청: B'))!.sha;
+    const tree = (await git(root, 'rev-parse', `${c}^{tree}`)).trim();
+    const orphan = (await git(root, 'commit-tree', tree, '-m', 'orphan')).trim();
+    await git(root, 'replace', '--graft', c, orphan);
+    // 하드닝 없는 git은 속는다(시험이 헛돌지 않는지 먼저 본다)
+    await expect(git(root, 'merge-base', '--is-ancestor', a, c)).rejects.toThrow();
+    expect(await store.isAncestorOf(a, c)).toBe(true);
+  });
+});
+
+describe('jangseung이 부르는 git은 info/grafts를 믿지 않는다 (이슈 #1786)', () => {
+  it('에이전트가 .git/info/grafts로 커밋의 부모를 바꿔치기해도 조상 판정은 실제 그래프를 본다', async () => {
+    const store = new CheckpointStore(root);
+    await store.init();
+    await write('api/src/Order.java', 'class Order { String a; }\n');
+    const a = (await store.commit('요청: A'))!.sha;
+    await write('api/src/Order.java', 'class Order { String b; }\n');
+    const c = (await store.commit('요청: B'))!.sha;
+    const tree = (await git(root, 'rev-parse', `${c}^{tree}`)).trim();
+    const orphan = (await git(root, 'commit-tree', tree, '-m', 'orphan')).trim();
+    await mkdir(path.join(root, '.git/info'), { recursive: true });
+    await writeFile(path.join(root, '.git/info/grafts'), `${c} ${orphan}\n`);
+    await expect(git(root, 'merge-base', '--is-ancestor', a, c)).rejects.toThrow();
+    expect(await store.isAncestorOf(a, c)).toBe(true);
+  });
+});
+
 describe('올리기 전에 작업 복사본의 Git을 믿지 않는다 (이슈 #699)', () => {
   /** 원격(bare)의 세션 브랜치 끝 sha. 없으면 undefined */
   const remoteBranch = (remote: string) => git(remote, 'rev-parse', '--verify', '--quiet', `refs/heads/${BRANCH}`).catch(() => undefined);

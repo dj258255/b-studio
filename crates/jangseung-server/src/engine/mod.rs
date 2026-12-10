@@ -39,6 +39,7 @@
 //! - `close_run`: 터미널 실행 닫기의 조립(`abandonTerminalRun`·`settleTerminalRun`·`finishTerminalClose`·`detachTerminalRun`·`announceTerminalRun`). 되돌리기·끝 글·관측 기록을 코어가 정한 순서로 잇는다. 어디에도 잇지 않았다(H6a-4b, ADR-301)
 //! - `gate_sandbox`: `gate_effects`의 샌드박스 효과(서비스 안 명령·다시 띄우기·자원·로그·주소·HTTP)의 본체. 어디에도 잇지 않았다(H6e-2b, ADR-331)
 //! - `gate_effects`: 게이트 호스트에 꽂을 진짜 `GateEffects`의 읽기 효과(`emit`·`redact`·`test_changes`·`baseline_snapshot`·`find_secrets`·자동 읽기 셋). 나머지는 `missing` 그대로. 어디에도 잇지 않았다(H6e-2a, ADR-328)
+//! - `turn_front`: 터미널 턴 끝 본체의 앞쪽(감시 확인·1단계 nothing·위반·Git 맞추기·지문·읽기만·2단계 바뀐 것 없음·답 글·턴 상한·`checking`). 게이트로 넘기거나 닫는다. 어디에도 잇지 않았다(H6e-5a, ADR-332)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
@@ -98,6 +99,7 @@ pub mod terminal_watch;
 pub mod test_reports_run;
 pub mod trust;
 pub mod trust_write;
+pub mod turn_front;
 pub mod turn_signals;
 pub mod violation_run;
 pub mod watch_run;

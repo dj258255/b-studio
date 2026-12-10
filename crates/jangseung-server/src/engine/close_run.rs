@@ -496,11 +496,11 @@ impl EngineCloseHost {
         self.run.boot()
     }
 
-    fn shared(&self) -> &Shared {
+    pub(super) fn shared(&self) -> &Shared {
         self.run.shared()
     }
 
-    fn id(&self) -> &str {
+    pub(super) fn id(&self) -> &str {
         self.run.session_id()
     }
 }
