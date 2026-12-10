@@ -1,0 +1,3023 @@
+{
+ "generator": "gen-change-size-vectors.ts",
+ "measure": [
+  {
+   "name": "empty",
+   "numstat": "",
+   "expected": {
+    "files": 0,
+    "lines": 0
+   }
+  },
+  {
+   "name": "only-nul",
+   "numstat": "\u0000",
+   "expected": null
+  },
+  {
+   "name": "one-row",
+   "numstat": "3\t4\tsrc/a.ts\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 7,
+    "top": "src/a.ts"
+   }
+  },
+  {
+   "name": "two-rows",
+   "numstat": "3\t4\tsrc/a.ts\u000010\t0\tb.txt\u0000",
+   "expected": {
+    "files": 2,
+    "lines": 17,
+    "top": "b.txt"
+   }
+  },
+  {
+   "name": "no-final-nul",
+   "numstat": "3\t4\tsrc/a.ts",
+   "expected": {
+    "files": 1,
+    "lines": 7,
+    "top": "src/a.ts"
+   }
+  },
+  {
+   "name": "double-nul",
+   "numstat": "1\t1\ta\u0000\u00001\t1\tb\u0000",
+   "expected": null
+  },
+  {
+   "name": "binary",
+   "numstat": "-\t-\timg.png\u00002\t2\ta.txt\u0000",
+   "expected": {
+    "files": 2,
+    "lines": 4,
+    "top": "a.txt"
+   }
+  },
+  {
+   "name": "binary-half",
+   "numstat": "-\t5\todd.bin\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 5,
+    "top": "odd.bin"
+   }
+  },
+  {
+   "name": "rename",
+   "numstat": "5\t6\t\u0000old/name.ts\u0000new/name.ts\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 11,
+    "top": "new/name.ts"
+   }
+  },
+  {
+   "name": "rename-then-row",
+   "numstat": "5\t6\t\u0000old.ts\u0000new.ts\u00001\t2\tc.ts\u0000",
+   "expected": {
+    "files": 2,
+    "lines": 14,
+    "top": "new.ts"
+   }
+  },
+  {
+   "name": "rename-missing-new",
+   "numstat": "5\t6\t\u0000old.ts\u0000",
+   "expected": null
+  },
+  {
+   "name": "rename-empty-new",
+   "numstat": "5\t6\t\u0000old.ts\u0000\u0000",
+   "expected": null
+  },
+  {
+   "name": "rename-missing-both",
+   "numstat": "5\t6\t\u0000",
+   "expected": null
+  },
+  {
+   "name": "rename-zero-lines",
+   "numstat": "0\t0\t\u0000a.ts\u0000b.ts\u00001\t0\tx\u0000",
+   "expected": {
+    "files": 2,
+    "lines": 1,
+    "top": "x"
+   }
+  },
+  {
+   "name": "malformed-no-tab",
+   "numstat": "abc\u0000",
+   "expected": null
+  },
+  {
+   "name": "malformed-two-fields",
+   "numstat": "1\t2\u0000",
+   "expected": null
+  },
+  {
+   "name": "malformed-letters",
+   "numstat": "a\tb\tc\u0000",
+   "expected": null
+  },
+  {
+   "name": "malformed-fullwidth-digit",
+   "numstat": "１\t2\tc\u0000",
+   "expected": null
+  },
+  {
+   "name": "malformed-sign",
+   "numstat": "+1\t2\tc\u0000",
+   "expected": null
+  },
+  {
+   "name": "malformed-after-good",
+   "numstat": "1\t1\tok\u0000garbage\u0000",
+   "expected": null
+  },
+  {
+   "name": "malformed-after-rename",
+   "numstat": "1\t1\t\u0000a\u0000b\u0000x\u0000",
+   "expected": null
+  },
+  {
+   "name": "path-with-tab",
+   "numstat": "1\t2\ta\tb\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 3,
+    "top": "a\tb"
+   }
+  },
+  {
+   "name": "path-with-newline",
+   "numstat": "1\t2\ta\nb\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 3,
+    "top": "a\nb"
+   }
+  },
+  {
+   "name": "path-with-quote",
+   "numstat": "1\t2\ta\"b c.txt\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 3,
+    "top": "a\"b c.txt"
+   }
+  },
+  {
+   "name": "path-unicode",
+   "numstat": "7\t0\t한글/파일.ts\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 7,
+    "top": "한글/파일.ts"
+   }
+  },
+  {
+   "name": "path-whitespace-only",
+   "numstat": "2\t0\t   \u0000",
+   "expected": {
+    "files": 1,
+    "lines": 2,
+    "top": "   "
+   }
+  },
+  {
+   "name": "leading-zeros",
+   "numstat": "007\t010\tz\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 17,
+    "top": "z"
+   }
+  },
+  {
+   "name": "huge-number",
+   "numstat": "99999999999999999999\t1\thuge\u0000",
+   "expected": null
+  },
+  {
+   "name": "max-safe-ok",
+   "numstat": "9007199254740991\t0\tedge\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 9007199254740991,
+    "top": "edge"
+   }
+  },
+  {
+   "name": "max-safe-overflow",
+   "numstat": "9007199254740991\t1\tedge\u0000",
+   "expected": null
+  },
+  {
+   "name": "lines-sum-over-safe",
+   "numstat": "9007199254740991\t0\ta\u00001\t0\tb\u0000",
+   "expected": null
+  },
+  {
+   "name": "lock-only",
+   "numstat": "900\t900\tpnpm-lock.yaml\u00005\t5\tsub/Cargo.lock\u0000",
+   "expected": {
+    "files": 0,
+    "lines": 0
+   }
+  },
+  {
+   "name": "lock-case",
+   "numstat": "10\t10\tPACKAGE-LOCK.JSON\u000010\t10\tdir/YARN.LOCK\u000010\t10\tx.MIN.JS\u000010\t10\tx.MIN.CSS\u000010\t10\tapp.js.MAP\u000010\t10\tGO.SUM\u0000",
+   "expected": {
+    "files": 0,
+    "lines": 0
+   }
+  },
+  {
+   "name": "lock-names",
+   "numstat": "1\t1\tbun.lockb\u00001\t1\tpackages.lock.json\u00001\t1\tnpm-shrinkwrap.json\u00001\t1\tgradle.lockfile\u00001\t1\ta/b/pnpm-lock.yaml\u0000",
+   "expected": {
+    "files": 0,
+    "lines": 0
+   }
+  },
+  {
+   "name": "not-lock-names",
+   "numstat": "1\t1\tlock.txt\u00001\t1\tpnpm-lock.yaml.bak\u00001\t1\tmin.js\u00001\t1\ta.min.jsx\u00001\t1\tgo.sum.txt\u0000",
+   "expected": {
+    "files": 5,
+    "lines": 10,
+    "top": "lock.txt"
+   }
+  },
+  {
+   "name": "lock-dir-not-name",
+   "numstat": "1\t1\tyarn.lock/readme.md\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 2,
+    "top": "yarn.lock/readme.md"
+   }
+  },
+  {
+   "name": "lock-rename-new-counts",
+   "numstat": "3\t3\t\u0000a.txt\u0000a.lock\u00001\t1\tb.txt\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 2,
+    "top": "b.txt"
+   }
+  },
+  {
+   "name": "top-first-wins-tie",
+   "numstat": "5\t5\tfirst\u000010\t0\tsecond\u00000\t10\tthird\u0000",
+   "expected": {
+    "files": 3,
+    "lines": 30,
+    "top": "first"
+   }
+  },
+  {
+   "name": "top-later-bigger",
+   "numstat": "1\t1\ta\u00009\t9\tb\u0000",
+   "expected": {
+    "files": 2,
+    "lines": 20,
+    "top": "b"
+   }
+  },
+  {
+   "name": "top-ignores-zero",
+   "numstat": "0\t0\tzero\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 0
+   }
+  },
+  {
+   "name": "top-binary-never",
+   "numstat": "-\t-\tbin\u00000\t0\tz\u0000",
+   "expected": {
+    "files": 2,
+    "lines": 0
+   }
+  },
+  {
+   "name": "top-skips-lock",
+   "numstat": "500\t500\tpnpm-lock.yaml\u00001\t0\treal.ts\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 1,
+    "top": "real.ts"
+   }
+  },
+  {
+   "name": "top-rename-new-name",
+   "numstat": "9\t9\t\u0000old\u0000new\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 18,
+    "top": "new"
+   }
+  },
+  {
+   "name": "twenty-files",
+   "numstat": "1\t0\tf0.ts\u00001\t0\tf1.ts\u00001\t0\tf2.ts\u00001\t0\tf3.ts\u00001\t0\tf4.ts\u00001\t0\tf5.ts\u00001\t0\tf6.ts\u00001\t0\tf7.ts\u00001\t0\tf8.ts\u00001\t0\tf9.ts\u00001\t0\tf10.ts\u00001\t0\tf11.ts\u00001\t0\tf12.ts\u00001\t0\tf13.ts\u00001\t0\tf14.ts\u00001\t0\tf15.ts\u00001\t0\tf16.ts\u00001\t0\tf17.ts\u00001\t0\tf18.ts\u00001\t0\tf19.ts\u0000",
+   "expected": {
+    "files": 20,
+    "lines": 20,
+    "top": "f0.ts"
+   }
+  },
+  {
+   "name": "nineteen-files",
+   "numstat": "1\t0\tf0.ts\u00001\t0\tf1.ts\u00001\t0\tf2.ts\u00001\t0\tf3.ts\u00001\t0\tf4.ts\u00001\t0\tf5.ts\u00001\t0\tf6.ts\u00001\t0\tf7.ts\u00001\t0\tf8.ts\u00001\t0\tf9.ts\u00001\t0\tf10.ts\u00001\t0\tf11.ts\u00001\t0\tf12.ts\u00001\t0\tf13.ts\u00001\t0\tf14.ts\u00001\t0\tf15.ts\u00001\t0\tf16.ts\u00001\t0\tf17.ts\u00001\t0\tf18.ts\u0000",
+   "expected": {
+    "files": 19,
+    "lines": 19,
+    "top": "f0.ts"
+   }
+  },
+  {
+   "name": "many-files-many-lines",
+   "numstat": "1\t0\tdir/f0.ts\u00002\t1\tdir/f1.ts\u00003\t2\tdir/f2.ts\u00004\t3\tdir/f3.ts\u00005\t4\tdir/f4.ts\u00006\t5\tdir/f5.ts\u00007\t6\tdir/f6.ts\u00008\t7\tdir/f7.ts\u00009\t8\tdir/f8.ts\u000010\t9\tdir/f9.ts\u000011\t10\tdir/f10.ts\u000012\t11\tdir/f11.ts\u000013\t12\tdir/f12.ts\u000014\t13\tdir/f13.ts\u000015\t14\tdir/f14.ts\u000016\t15\tdir/f15.ts\u000017\t16\tdir/f16.ts\u000018\t17\tdir/f17.ts\u000019\t18\tdir/f18.ts\u000020\t19\tdir/f19.ts\u000021\t20\tdir/f20.ts\u000022\t21\tdir/f21.ts\u000023\t22\tdir/f22.ts\u000024\t23\tdir/f23.ts\u000025\t24\tdir/f24.ts\u000026\t25\tdir/f25.ts\u000027\t26\tdir/f26.ts\u000028\t27\tdir/f27.ts\u000029\t28\tdir/f28.ts\u000030\t29\tdir/f29.ts\u000031\t30\tdir/f30.ts\u000032\t31\tdir/f31.ts\u000033\t32\tdir/f32.ts\u000034\t33\tdir/f33.ts\u000035\t34\tdir/f34.ts\u000036\t35\tdir/f35.ts\u000037\t36\tdir/f36.ts\u000038\t37\tdir/f37.ts\u000039\t38\tdir/f38.ts\u000040\t39\tdir/f39.ts\u000041\t40\tdir/f40.ts\u000042\t41\tdir/f41.ts\u000043\t42\tdir/f42.ts\u000044\t43\tdir/f43.ts\u000045\t44\tdir/f44.ts\u000046\t45\tdir/f45.ts\u000047\t46\tdir/f46.ts\u000048\t47\tdir/f47.ts\u000049\t48\tdir/f48.ts\u000050\t49\tdir/f49.ts\u000051\t50\tdir/f50.ts\u000052\t51\tdir/f51.ts\u000053\t52\tdir/f52.ts\u000054\t53\tdir/f53.ts\u000055\t54\tdir/f54.ts\u000056\t55\tdir/f55.ts\u000057\t56\tdir/f56.ts\u000058\t57\tdir/f57.ts\u000059\t58\tdir/f58.ts\u000060\t59\tdir/f59.ts\u000061\t60\tdir/f60.ts\u000062\t61\tdir/f61.ts\u000063\t62\tdir/f62.ts\u000064\t63\tdir/f63.ts\u000065\t64\tdir/f64.ts\u000066\t65\tdir/f65.ts\u000067\t66\tdir/f66.ts\u000068\t67\tdir/f67.ts\u000069\t68\tdir/f68.ts\u000070\t69\tdir/f69.ts\u000071\t70\tdir/f70.ts\u000072\t71\tdir/f71.ts\u000073\t72\tdir/f72.ts\u000074\t73\tdir/f73.ts\u000075\t74\tdir/f74.ts\u000076\t75\tdir/f75.ts\u000077\t76\tdir/f76.ts\u000078\t77\tdir/f77.ts\u000079\t78\tdir/f78.ts\u000080\t79\tdir/f79.ts\u000081\t80\tdir/f80.ts\u000082\t81\tdir/f81.ts\u000083\t82\tdir/f82.ts\u000084\t83\tdir/f83.ts\u000085\t84\tdir/f84.ts\u000086\t85\tdir/f85.ts\u000087\t86\tdir/f86.ts\u000088\t87\tdir/f87.ts\u000089\t88\tdir/f88.ts\u000090\t89\tdir/f89.ts\u000091\t90\tdir/f90.ts\u000092\t91\tdir/f91.ts\u000093\t92\tdir/f92.ts\u000094\t93\tdir/f93.ts\u000095\t94\tdir/f94.ts\u000096\t95\tdir/f95.ts\u000097\t96\tdir/f96.ts\u000098\t97\tdir/f97.ts\u000099\t98\tdir/f98.ts\u0000100\t99\tdir/f99.ts\u0000101\t100\tdir/f100.ts\u0000102\t101\tdir/f101.ts\u0000103\t102\tdir/f102.ts\u0000104\t103\tdir/f103.ts\u0000105\t104\tdir/f104.ts\u0000106\t105\tdir/f105.ts\u0000107\t106\tdir/f106.ts\u0000108\t107\tdir/f107.ts\u0000109\t108\tdir/f108.ts\u0000110\t109\tdir/f109.ts\u0000111\t110\tdir/f110.ts\u0000112\t111\tdir/f111.ts\u0000113\t112\tdir/f112.ts\u0000114\t113\tdir/f113.ts\u0000115\t114\tdir/f114.ts\u0000116\t115\tdir/f115.ts\u0000117\t116\tdir/f116.ts\u0000118\t117\tdir/f117.ts\u0000119\t118\tdir/f118.ts\u0000120\t119\tdir/f119.ts\u0000121\t120\tdir/f120.ts\u0000122\t121\tdir/f121.ts\u0000123\t122\tdir/f122.ts\u0000124\t123\tdir/f123.ts\u0000125\t124\tdir/f124.ts\u0000126\t125\tdir/f125.ts\u0000127\t126\tdir/f126.ts\u0000128\t127\tdir/f127.ts\u0000129\t128\tdir/f128.ts\u0000130\t129\tdir/f129.ts\u0000131\t130\tdir/f130.ts\u0000132\t131\tdir/f131.ts\u0000133\t132\tdir/f132.ts\u0000134\t133\tdir/f133.ts\u0000135\t134\tdir/f134.ts\u0000136\t135\tdir/f135.ts\u0000137\t136\tdir/f136.ts\u0000138\t137\tdir/f137.ts\u0000139\t138\tdir/f138.ts\u0000140\t139\tdir/f139.ts\u0000141\t140\tdir/f140.ts\u0000142\t141\tdir/f141.ts\u0000143\t142\tdir/f142.ts\u0000144\t143\tdir/f143.ts\u0000145\t144\tdir/f144.ts\u0000146\t145\tdir/f145.ts\u0000147\t146\tdir/f146.ts\u0000148\t147\tdir/f147.ts\u0000149\t148\tdir/f148.ts\u0000150\t149\tdir/f149.ts\u0000151\t150\tdir/f150.ts\u0000152\t151\tdir/f151.ts\u0000153\t152\tdir/f152.ts\u0000154\t153\tdir/f153.ts\u0000155\t154\tdir/f154.ts\u0000156\t155\tdir/f155.ts\u0000157\t156\tdir/f156.ts\u0000158\t157\tdir/f157.ts\u0000159\t158\tdir/f158.ts\u0000160\t159\tdir/f159.ts\u0000161\t160\tdir/f160.ts\u0000162\t161\tdir/f161.ts\u0000163\t162\tdir/f162.ts\u0000164\t163\tdir/f163.ts\u0000165\t164\tdir/f164.ts\u0000166\t165\tdir/f165.ts\u0000167\t166\tdir/f166.ts\u0000168\t167\tdir/f167.ts\u0000169\t168\tdir/f168.ts\u0000170\t169\tdir/f169.ts\u0000171\t170\tdir/f170.ts\u0000172\t171\tdir/f171.ts\u0000173\t172\tdir/f172.ts\u0000174\t173\tdir/f173.ts\u0000175\t174\tdir/f174.ts\u0000176\t175\tdir/f175.ts\u0000177\t176\tdir/f176.ts\u0000178\t177\tdir/f177.ts\u0000179\t178\tdir/f178.ts\u0000180\t179\tdir/f179.ts\u0000181\t180\tdir/f180.ts\u0000182\t181\tdir/f181.ts\u0000183\t182\tdir/f182.ts\u0000184\t183\tdir/f183.ts\u0000185\t184\tdir/f184.ts\u0000186\t185\tdir/f185.ts\u0000187\t186\tdir/f186.ts\u0000188\t187\tdir/f187.ts\u0000189\t188\tdir/f188.ts\u0000190\t189\tdir/f189.ts\u0000191\t190\tdir/f190.ts\u0000192\t191\tdir/f191.ts\u0000193\t192\tdir/f192.ts\u0000194\t193\tdir/f193.ts\u0000195\t194\tdir/f194.ts\u0000196\t195\tdir/f195.ts\u0000197\t196\tdir/f196.ts\u0000198\t197\tdir/f197.ts\u0000199\t198\tdir/f198.ts\u0000200\t199\tdir/f199.ts\u0000201\t200\tdir/f200.ts\u0000202\t201\tdir/f201.ts\u0000203\t202\tdir/f202.ts\u0000204\t203\tdir/f203.ts\u0000205\t204\tdir/f204.ts\u0000206\t205\tdir/f205.ts\u0000207\t206\tdir/f206.ts\u0000208\t207\tdir/f207.ts\u0000209\t208\tdir/f208.ts\u0000210\t209\tdir/f209.ts\u0000211\t210\tdir/f210.ts\u0000212\t211\tdir/f211.ts\u0000213\t212\tdir/f212.ts\u0000214\t213\tdir/f213.ts\u0000215\t214\tdir/f214.ts\u0000216\t215\tdir/f215.ts\u0000217\t216\tdir/f216.ts\u0000218\t217\tdir/f217.ts\u0000219\t218\tdir/f218.ts\u0000220\t219\tdir/f219.ts\u0000221\t220\tdir/f220.ts\u0000222\t221\tdir/f221.ts\u0000223\t222\tdir/f222.ts\u0000224\t223\tdir/f223.ts\u0000225\t224\tdir/f224.ts\u0000226\t225\tdir/f225.ts\u0000227\t226\tdir/f226.ts\u0000228\t227\tdir/f227.ts\u0000229\t228\tdir/f228.ts\u0000230\t229\tdir/f229.ts\u0000231\t230\tdir/f230.ts\u0000232\t231\tdir/f231.ts\u0000233\t232\tdir/f232.ts\u0000234\t233\tdir/f233.ts\u0000235\t234\tdir/f234.ts\u0000236\t235\tdir/f235.ts\u0000237\t236\tdir/f236.ts\u0000238\t237\tdir/f237.ts\u0000239\t238\tdir/f238.ts\u0000240\t239\tdir/f239.ts\u0000241\t240\tdir/f240.ts\u0000242\t241\tdir/f241.ts\u0000243\t242\tdir/f242.ts\u0000244\t243\tdir/f243.ts\u0000245\t244\tdir/f244.ts\u0000246\t245\tdir/f245.ts\u0000247\t246\tdir/f246.ts\u0000248\t247\tdir/f247.ts\u0000249\t248\tdir/f248.ts\u0000250\t249\tdir/f249.ts\u0000251\t250\tdir/f250.ts\u0000252\t251\tdir/f251.ts\u0000253\t252\tdir/f252.ts\u0000254\t253\tdir/f253.ts\u0000255\t254\tdir/f254.ts\u0000256\t255\tdir/f255.ts\u0000257\t256\tdir/f256.ts\u0000258\t257\tdir/f257.ts\u0000259\t258\tdir/f258.ts\u0000260\t259\tdir/f259.ts\u0000261\t260\tdir/f260.ts\u0000262\t261\tdir/f261.ts\u0000263\t262\tdir/f262.ts\u0000264\t263\tdir/f263.ts\u0000265\t264\tdir/f264.ts\u0000266\t265\tdir/f265.ts\u0000267\t266\tdir/f266.ts\u0000268\t267\tdir/f267.ts\u0000269\t268\tdir/f268.ts\u0000270\t269\tdir/f269.ts\u0000271\t270\tdir/f270.ts\u0000272\t271\tdir/f271.ts\u0000273\t272\tdir/f272.ts\u0000274\t273\tdir/f273.ts\u0000275\t274\tdir/f274.ts\u0000276\t275\tdir/f275.ts\u0000277\t276\tdir/f276.ts\u0000278\t277\tdir/f277.ts\u0000279\t278\tdir/f278.ts\u0000280\t279\tdir/f279.ts\u0000281\t280\tdir/f280.ts\u0000282\t281\tdir/f281.ts\u0000283\t282\tdir/f282.ts\u0000284\t283\tdir/f283.ts\u0000285\t284\tdir/f284.ts\u0000286\t285\tdir/f285.ts\u0000287\t286\tdir/f286.ts\u0000288\t287\tdir/f287.ts\u0000289\t288\tdir/f288.ts\u0000290\t289\tdir/f289.ts\u0000291\t290\tdir/f290.ts\u0000292\t291\tdir/f291.ts\u0000293\t292\tdir/f292.ts\u0000294\t293\tdir/f293.ts\u0000295\t294\tdir/f294.ts\u0000296\t295\tdir/f295.ts\u0000297\t296\tdir/f296.ts\u0000298\t297\tdir/f297.ts\u0000299\t298\tdir/f298.ts\u0000300\t299\tdir/f299.ts\u0000",
+   "expected": {
+    "files": 300,
+    "lines": 90000,
+    "top": "dir/f299.ts"
+   }
+  },
+  {
+   "name": "crlf-in-path",
+   "numstat": "1\t1\ta\r\nb\u0000",
+   "expected": {
+    "files": 1,
+    "lines": 2,
+    "top": "a\r\nb"
+   }
+  },
+  {
+   "name": "nul-trailing-pairs",
+   "numstat": "1\t1\t\u0000a\u0000b\u00002\t2\t\u0000c\u0000d\u0000",
+   "expected": {
+    "files": 2,
+    "lines": 6,
+    "top": "d"
+   }
+  }
+ ],
+ "notice": [
+  {
+   "name": "size-19-files",
+   "size": {
+    "files": 19,
+    "lines": 399
+   },
+   "sha": "sha-x",
+   "view": null,
+   "text": null
+  },
+  {
+   "name": "size-20-files",
+   "size": {
+    "files": 20,
+    "lines": 5
+   },
+   "sha": "sha-x",
+   "view": {
+    "sha": "sha-x",
+    "files": 20,
+    "lines": 5
+   },
+   "text": "이번 체크포인트가 파일 20개, 5줄(추가+삭제)을 바꿨습니다. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "size-400-lines",
+   "size": {
+    "files": 1,
+    "lines": 400
+   },
+   "sha": "sha-x",
+   "view": {
+    "sha": "sha-x",
+    "files": 1,
+    "lines": 400
+   },
+   "text": "이번 체크포인트가 파일 1개, 400줄(추가+삭제)을 바꿨습니다. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "size-399-lines",
+   "size": {
+    "files": 3,
+    "lines": 399
+   },
+   "sha": "sha-x",
+   "view": null,
+   "text": null
+  },
+  {
+   "name": "size-zero",
+   "size": {
+    "files": 0,
+    "lines": 0
+   },
+   "sha": "sha-x",
+   "view": null,
+   "text": null
+  },
+  {
+   "name": "top-none",
+   "size": {
+    "files": 25,
+    "lines": 700
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-plain",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "src/app/page.tsx"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "src/app/page.tsx"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: src/app/page.tsx. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: src/app/page.tsx. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-empty",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": ""
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-spaces-only",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "  \t  "
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-esc-color",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "\u001b[31mred.txt"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "red.txt"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: red.txt. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: red.txt. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-esc-color-tail",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b[0m"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "a"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-esc-lone",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001bb"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "ab"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-esc-unterminated-csi",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b[31"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "a[31"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a[31. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a[31. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-esc-csi-intermediate",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b[1 qb"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "ab"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-esc-csi-question",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b[?25lb"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "ab"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-esc-csi-bad-final",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b[1\u0001b"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "a[1b"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a[1b. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a[1b. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-osc-bel",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b]0;title\u0007b"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "ab"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-osc-st",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b]0;title\u001b\\b"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "ab"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: ab. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-osc-unterminated",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b]0;title"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "a]0;title"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a]0;title. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a]0;title. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-osc-nested-esc",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u001b]0;ti\u001b[31mtle\u0007b"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "a]0;titleb"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a]0;titleb. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a]0;titleb. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-two-esc",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "\u001b[1m\u001b[2mx\u001b[0m"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "x"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: x. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: x. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-bidi-rlo",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "evil‮txt.exe"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "eviltxt.exe"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: eviltxt.exe. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: eviltxt.exe. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-bidi-isolates",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "⁦a⁧b⁨c⁩"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abc"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-zero-width",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a​b‌c‍d‎e‏f"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abcdef"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcdef. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcdef. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-bom-word-joiner",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "﻿a⁠b⁤c"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abc"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-line-sep",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a b c"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abc"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-controls",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\u0000b\u0007c\bd\u000be\u001ff"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abcdef"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcdef. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcdef. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-newline-tab",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a\nb\tc\r\nd"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "a bc d"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a bc d. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a bc d. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-del-c1",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "abcd"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abcd"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcd. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcd. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-alm-mongolian",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a؜b᠎c"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abc"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-interlinear",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a￹b￺c￻d"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abcd"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcd. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcd. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-soft-hyphen-kept",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a­b"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "a­b"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a­b. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a­b. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-nbsp-spaces",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a  b　c d"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "a b c d"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a b c d. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: a b c d. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-private-use",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "abcd"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "abcd"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcd. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: abcd. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-long-ascii",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/file.ts"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "…/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/file.ts"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/file.ts. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/file.ts. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-exactly-60",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-61",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "…yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-61-leading-space-after-cut",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "a bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "…bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-long-with-spaces",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word end"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "…d word word word word word word word word word word word end"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …d word word word word word word word word word word word end. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …d word word word word word word word word word word word end. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-long-korean",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "…카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-emoji-fits",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-emoji-pair-boundary",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "x😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "…😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-esc-long",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "\u001b[31mzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\u001b[0m"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "…zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  },
+  {
+   "name": "top-ellipsis-in-name",
+   "size": {
+    "files": 25,
+    "lines": 700,
+    "top": "…leading-ellipsis.txt"
+   },
+   "sha": "abc123",
+   "view": {
+    "sha": "abc123",
+    "files": 25,
+    "lines": 700,
+    "top": "…leading-ellipsis.txt"
+   },
+   "text": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …leading-ellipsis.txt. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다",
+   "rawText": "이번 체크포인트가 파일 25개, 700줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …leading-ellipsis.txt. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+  }
+ ],
+ "strip": [
+  {
+   "input": "",
+   "expected": ""
+  },
+  {
+   "input": "plain",
+   "expected": "plain"
+  },
+  {
+   "input": "\u001b[31mred\u001b[0m",
+   "expected": "red"
+  },
+  {
+   "input": "\u001b[1;31;42mx",
+   "expected": "x"
+  },
+  {
+   "input": "\u001b[?25l",
+   "expected": ""
+  },
+  {
+   "input": "\u001b[ q",
+   "expected": ""
+  },
+  {
+   "input": "\u001b[!p",
+   "expected": ""
+  },
+  {
+   "input": "\u001b[",
+   "expected": "\u001b["
+  },
+  {
+   "input": "\u001b[31",
+   "expected": "\u001b[31"
+  },
+  {
+   "input": "\u001b[31\n",
+   "expected": "\u001b[31\n"
+  },
+  {
+   "input": "\u001b[~x",
+   "expected": "x"
+  },
+  {
+   "input": "\u001b[@x",
+   "expected": "x"
+  },
+  {
+   "input": "\u001b[0;1;;2m",
+   "expected": ""
+  },
+  {
+   "input": "\u001b]0;t\u0007",
+   "expected": ""
+  },
+  {
+   "input": "\u001b]0;t\u001b\\",
+   "expected": ""
+  },
+  {
+   "input": "\u001b]",
+   "expected": "\u001b]"
+  },
+  {
+   "input": "\u001b]\u0007",
+   "expected": ""
+  },
+  {
+   "input": "\u001b]x",
+   "expected": "\u001b]x"
+  },
+  {
+   "input": "\u001b]x\u001bx",
+   "expected": "\u001b]x\u001bx"
+  },
+  {
+   "input": "\u001b]x\u001b\\y\u001b]z\u0007",
+   "expected": "y"
+  },
+  {
+   "input": "\u001b\u001b[31m",
+   "expected": "\u001b"
+  },
+  {
+   "input": "\u001b[31\u001b[32m",
+   "expected": "\u001b[31"
+  },
+  {
+   "input": "\u001bc",
+   "expected": "\u001bc"
+  },
+  {
+   "input": "a\u001b",
+   "expected": "a\u001b"
+  },
+  {
+   "input": "\u001b[38;2;1;2;3mabc\u001b[K",
+   "expected": "abc"
+  },
+  {
+   "input": "한글\u001b[31m가\u001b[0m나",
+   "expected": "한글가나"
+  },
+  {
+   "input": "\u001b]8;;http://x\u0007link\u001b]8;;\u0007",
+   "expected": "link"
+  }
+ ],
+ "cleanRanges": [
+  [
+   0,
+   9
+  ],
+  [
+   11,
+   31
+  ],
+  [
+   127,
+   159
+  ],
+  [
+   1564,
+   1564
+  ],
+  [
+   6158,
+   6158
+  ],
+  [
+   8203,
+   8207
+  ],
+  [
+   8232,
+   8238
+  ],
+  [
+   8288,
+   8292
+  ],
+  [
+   8294,
+   8297
+  ],
+  [
+   65279,
+   65279
+  ],
+  [
+   65529,
+   65531
+  ]
+ ],
+ "repo": [
+  {
+   "name": "first-commit",
+   "ref": "first",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": null,
+    "size": null,
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "first-commit-via-head-single",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": null,
+    "size": null,
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "empty-diff",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "empty"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "",
+    "size": {
+     "files": 0,
+     "lines": 0
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "small-modify",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 2;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "small"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "1\t1\tsrc/a.ts\u0000",
+    "size": {
+     "files": 1,
+     "lines": 2,
+     "top": "src/a.ts"
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "binary-add",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "img.bin",
+     "base64": "AAECAwD/AAc="
+    },
+    {
+     "op": "write",
+     "path": "t.txt",
+     "content": "x\ny\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "bin"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "-\t-\timg.bin\u00002\t0\tt.txt\u0000",
+    "size": {
+     "files": 2,
+     "lines": 2,
+     "top": "t.txt"
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "rename-similar",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "rename",
+     "from": "src/a.ts",
+     "to": "src/b.ts"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "rename"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "0\t0\t\u0000src/a.ts\u0000src/b.ts\u0000",
+    "size": {
+     "files": 1,
+     "lines": 0
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "rename-with-edit",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "write",
+     "path": "big.ts",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base2"
+     ]
+    },
+    {
+     "op": "rename",
+     "from": "big.ts",
+     "to": "moved/big2.ts"
+    },
+    {
+     "op": "write",
+     "path": "moved/big2.ts",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nextra\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "mv"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "1\t0\t\u0000big.ts\u0000moved/big2.ts\u0000",
+    "size": {
+     "files": 1,
+     "lines": 1,
+     "top": "moved/big2.ts"
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "rename-with-renames-config-off",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "diff.renames",
+      "false"
+     ]
+    },
+    {
+     "op": "rename",
+     "from": "src/a.ts",
+     "to": "src/b.ts"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "rename"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "0\t0\t\u0000src/a.ts\u0000src/b.ts\u0000",
+    "size": {
+     "files": 1,
+     "lines": 0
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "delete-file",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "rm",
+     "path": "README.md"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "del"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "0\t1\tREADME.md\u0000",
+    "size": {
+     "files": 1,
+     "lines": 1,
+     "top": "README.md"
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "odd-names",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "a\"b c.txt",
+     "content": "x\n"
+    },
+    {
+     "op": "write",
+     "path": "tab\there.txt",
+     "content": "y\n"
+    },
+    {
+     "op": "write",
+     "path": "한글/파일.txt",
+     "content": "z\n"
+    },
+    {
+     "op": "write",
+     "path": "new\nline.txt",
+     "content": "q\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "names"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "1\t0\ta\"b c.txt\u00001\t0\tnew\nline.txt\u00001\t0\ttab\there.txt\u00001\t0\t한글/파일.txt\u0000",
+    "size": {
+     "files": 4,
+     "lines": 4,
+     "top": "a\"b c.txt"
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "control-and-bidi-names",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "\u001b[31mred.txt",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\nl201\nl202\nl203\nl204\nl205\nl206\nl207\nl208\nl209\nl210\nl211\nl212\nl213\nl214\nl215\nl216\nl217\nl218\nl219\nl220\nl221\nl222\nl223\nl224\nl225\nl226\nl227\nl228\nl229\nl230\nl231\nl232\nl233\nl234\nl235\nl236\nl237\nl238\nl239\nl240\nl241\nl242\nl243\nl244\nl245\nl246\nl247\nl248\nl249\nl250\nl251\nl252\nl253\nl254\nl255\nl256\nl257\nl258\nl259\nl260\nl261\nl262\nl263\nl264\nl265\nl266\nl267\nl268\nl269\nl270\nl271\nl272\nl273\nl274\nl275\nl276\nl277\nl278\nl279\nl280\nl281\nl282\nl283\nl284\nl285\nl286\nl287\nl288\nl289\nl290\nl291\nl292\nl293\nl294\nl295\nl296\nl297\nl298\nl299\nl300\nl301\nl302\nl303\nl304\nl305\nl306\nl307\nl308\nl309\nl310\nl311\nl312\nl313\nl314\nl315\nl316\nl317\nl318\nl319\nl320\nl321\nl322\nl323\nl324\nl325\nl326\nl327\nl328\nl329\nl330\nl331\nl332\nl333\nl334\nl335\nl336\nl337\nl338\nl339\nl340\nl341\nl342\nl343\nl344\nl345\nl346\nl347\nl348\nl349\nl350\nl351\nl352\nl353\nl354\nl355\nl356\nl357\nl358\nl359\nl360\nl361\nl362\nl363\nl364\nl365\nl366\nl367\nl368\nl369\nl370\nl371\nl372\nl373\nl374\nl375\nl376\nl377\nl378\nl379\nl380\nl381\nl382\nl383\nl384\nl385\nl386\nl387\nl388\nl389\nl390\nl391\nl392\nl393\nl394\nl395\nl396\nl397\nl398\nl399\nl400\nl401\nl402\nl403\nl404\nl405\nl406\nl407\nl408\nl409\nl410\nl411\nl412\nl413\nl414\nl415\nl416\nl417\nl418\nl419\nl420\nl421\nl422\nl423\nl424\nl425\nl426\nl427\nl428\nl429\nl430\nl431\nl432\nl433\nl434\nl435\nl436\nl437\nl438\nl439\nl440\nl441\nl442\nl443\nl444\nl445\nl446\nl447\nl448\nl449\nl450\nl451\nl452\nl453\nl454\nl455\nl456\nl457\nl458\nl459\nl460\nl461\nl462\nl463\nl464\nl465\nl466\nl467\nl468\nl469\nl470\nl471\nl472\nl473\nl474\nl475\nl476\nl477\nl478\nl479\nl480\nl481\nl482\nl483\nl484\nl485\nl486\nl487\nl488\nl489\nl490\nl491\nl492\nl493\nl494\nl495\nl496\nl497\nl498\nl499\n"
+    },
+    {
+     "op": "write",
+     "path": "evil‮txt.exe",
+     "content": "x\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "ctl"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "500\t0\t\u001b[31mred.txt\u00001\t0\tevil‮txt.exe\u0000",
+    "size": {
+     "files": 2,
+     "lines": 501,
+     "top": "\u001b[31mred.txt"
+    },
+    "view": {
+     "sha": "sha-v",
+     "files": 2,
+     "lines": 501,
+     "top": "red.txt"
+    },
+    "text": "이번 체크포인트가 파일 2개, 501줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: red.txt. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+   }
+  },
+  {
+   "name": "lock-only-big",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "pnpm-lock.yaml",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\nl201\nl202\nl203\nl204\nl205\nl206\nl207\nl208\nl209\nl210\nl211\nl212\nl213\nl214\nl215\nl216\nl217\nl218\nl219\nl220\nl221\nl222\nl223\nl224\nl225\nl226\nl227\nl228\nl229\nl230\nl231\nl232\nl233\nl234\nl235\nl236\nl237\nl238\nl239\nl240\nl241\nl242\nl243\nl244\nl245\nl246\nl247\nl248\nl249\nl250\nl251\nl252\nl253\nl254\nl255\nl256\nl257\nl258\nl259\nl260\nl261\nl262\nl263\nl264\nl265\nl266\nl267\nl268\nl269\nl270\nl271\nl272\nl273\nl274\nl275\nl276\nl277\nl278\nl279\nl280\nl281\nl282\nl283\nl284\nl285\nl286\nl287\nl288\nl289\nl290\nl291\nl292\nl293\nl294\nl295\nl296\nl297\nl298\nl299\nl300\nl301\nl302\nl303\nl304\nl305\nl306\nl307\nl308\nl309\nl310\nl311\nl312\nl313\nl314\nl315\nl316\nl317\nl318\nl319\nl320\nl321\nl322\nl323\nl324\nl325\nl326\nl327\nl328\nl329\nl330\nl331\nl332\nl333\nl334\nl335\nl336\nl337\nl338\nl339\nl340\nl341\nl342\nl343\nl344\nl345\nl346\nl347\nl348\nl349\nl350\nl351\nl352\nl353\nl354\nl355\nl356\nl357\nl358\nl359\nl360\nl361\nl362\nl363\nl364\nl365\nl366\nl367\nl368\nl369\nl370\nl371\nl372\nl373\nl374\nl375\nl376\nl377\nl378\nl379\nl380\nl381\nl382\nl383\nl384\nl385\nl386\nl387\nl388\nl389\nl390\nl391\nl392\nl393\nl394\nl395\nl396\nl397\nl398\nl399\nl400\nl401\nl402\nl403\nl404\nl405\nl406\nl407\nl408\nl409\nl410\nl411\nl412\nl413\nl414\nl415\nl416\nl417\nl418\nl419\nl420\nl421\nl422\nl423\nl424\nl425\nl426\nl427\nl428\nl429\nl430\nl431\nl432\nl433\nl434\nl435\nl436\nl437\nl438\nl439\nl440\nl441\nl442\nl443\nl444\nl445\nl446\nl447\nl448\nl449\nl450\nl451\nl452\nl453\nl454\nl455\nl456\nl457\nl458\nl459\nl460\nl461\nl462\nl463\nl464\nl465\nl466\nl467\nl468\nl469\nl470\nl471\nl472\nl473\nl474\nl475\nl476\nl477\nl478\nl479\nl480\nl481\nl482\nl483\nl484\nl485\nl486\nl487\nl488\nl489\nl490\nl491\nl492\nl493\nl494\nl495\nl496\nl497\nl498\nl499\nl500\nl501\nl502\nl503\nl504\nl505\nl506\nl507\nl508\nl509\nl510\nl511\nl512\nl513\nl514\nl515\nl516\nl517\nl518\nl519\nl520\nl521\nl522\nl523\nl524\nl525\nl526\nl527\nl528\nl529\nl530\nl531\nl532\nl533\nl534\nl535\nl536\nl537\nl538\nl539\nl540\nl541\nl542\nl543\nl544\nl545\nl546\nl547\nl548\nl549\nl550\nl551\nl552\nl553\nl554\nl555\nl556\nl557\nl558\nl559\nl560\nl561\nl562\nl563\nl564\nl565\nl566\nl567\nl568\nl569\nl570\nl571\nl572\nl573\nl574\nl575\nl576\nl577\nl578\nl579\nl580\nl581\nl582\nl583\nl584\nl585\nl586\nl587\nl588\nl589\nl590\nl591\nl592\nl593\nl594\nl595\nl596\nl597\nl598\nl599\nl600\nl601\nl602\nl603\nl604\nl605\nl606\nl607\nl608\nl609\nl610\nl611\nl612\nl613\nl614\nl615\nl616\nl617\nl618\nl619\nl620\nl621\nl622\nl623\nl624\nl625\nl626\nl627\nl628\nl629\nl630\nl631\nl632\nl633\nl634\nl635\nl636\nl637\nl638\nl639\nl640\nl641\nl642\nl643\nl644\nl645\nl646\nl647\nl648\nl649\nl650\nl651\nl652\nl653\nl654\nl655\nl656\nl657\nl658\nl659\nl660\nl661\nl662\nl663\nl664\nl665\nl666\nl667\nl668\nl669\nl670\nl671\nl672\nl673\nl674\nl675\nl676\nl677\nl678\nl679\nl680\nl681\nl682\nl683\nl684\nl685\nl686\nl687\nl688\nl689\nl690\nl691\nl692\nl693\nl694\nl695\nl696\nl697\nl698\nl699\nl700\nl701\nl702\nl703\nl704\nl705\nl706\nl707\nl708\nl709\nl710\nl711\nl712\nl713\nl714\nl715\nl716\nl717\nl718\nl719\nl720\nl721\nl722\nl723\nl724\nl725\nl726\nl727\nl728\nl729\nl730\nl731\nl732\nl733\nl734\nl735\nl736\nl737\nl738\nl739\nl740\nl741\nl742\nl743\nl744\nl745\nl746\nl747\nl748\nl749\nl750\nl751\nl752\nl753\nl754\nl755\nl756\nl757\nl758\nl759\nl760\nl761\nl762\nl763\nl764\nl765\nl766\nl767\nl768\nl769\nl770\nl771\nl772\nl773\nl774\nl775\nl776\nl777\nl778\nl779\nl780\nl781\nl782\nl783\nl784\nl785\nl786\nl787\nl788\nl789\nl790\nl791\nl792\nl793\nl794\nl795\nl796\nl797\nl798\nl799\nl800\nl801\nl802\nl803\nl804\nl805\nl806\nl807\nl808\nl809\nl810\nl811\nl812\nl813\nl814\nl815\nl816\nl817\nl818\nl819\nl820\nl821\nl822\nl823\nl824\nl825\nl826\nl827\nl828\nl829\nl830\nl831\nl832\nl833\nl834\nl835\nl836\nl837\nl838\nl839\nl840\nl841\nl842\nl843\nl844\nl845\nl846\nl847\nl848\nl849\nl850\nl851\nl852\nl853\nl854\nl855\nl856\nl857\nl858\nl859\nl860\nl861\nl862\nl863\nl864\nl865\nl866\nl867\nl868\nl869\nl870\nl871\nl872\nl873\nl874\nl875\nl876\nl877\nl878\nl879\nl880\nl881\nl882\nl883\nl884\nl885\nl886\nl887\nl888\nl889\nl890\nl891\nl892\nl893\nl894\nl895\nl896\nl897\nl898\nl899\n"
+    },
+    {
+     "op": "write",
+     "path": "Cargo.lock",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "lock"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "50\t0\tCargo.lock\u0000900\t0\tpnpm-lock.yaml\u0000",
+    "size": {
+     "files": 0,
+     "lines": 0
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "twenty-files",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "pkg/f0.ts",
+     "content": "x0\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f1.ts",
+     "content": "x1\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f2.ts",
+     "content": "x2\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f3.ts",
+     "content": "x3\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f4.ts",
+     "content": "x4\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f5.ts",
+     "content": "x5\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f6.ts",
+     "content": "x6\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f7.ts",
+     "content": "x7\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f8.ts",
+     "content": "x8\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f9.ts",
+     "content": "x9\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f10.ts",
+     "content": "x10\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f11.ts",
+     "content": "x11\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f12.ts",
+     "content": "x12\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f13.ts",
+     "content": "x13\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f14.ts",
+     "content": "x14\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f15.ts",
+     "content": "x15\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f16.ts",
+     "content": "x16\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f17.ts",
+     "content": "x17\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f18.ts",
+     "content": "x18\n"
+    },
+    {
+     "op": "write",
+     "path": "pkg/f19.ts",
+     "content": "x19\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "many"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "1\t0\tpkg/f0.ts\u00001\t0\tpkg/f1.ts\u00001\t0\tpkg/f10.ts\u00001\t0\tpkg/f11.ts\u00001\t0\tpkg/f12.ts\u00001\t0\tpkg/f13.ts\u00001\t0\tpkg/f14.ts\u00001\t0\tpkg/f15.ts\u00001\t0\tpkg/f16.ts\u00001\t0\tpkg/f17.ts\u00001\t0\tpkg/f18.ts\u00001\t0\tpkg/f19.ts\u00001\t0\tpkg/f2.ts\u00001\t0\tpkg/f3.ts\u00001\t0\tpkg/f4.ts\u00001\t0\tpkg/f5.ts\u00001\t0\tpkg/f6.ts\u00001\t0\tpkg/f7.ts\u00001\t0\tpkg/f8.ts\u00001\t0\tpkg/f9.ts\u0000",
+    "size": {
+     "files": 20,
+     "lines": 20,
+     "top": "pkg/f0.ts"
+    },
+    "view": {
+     "sha": "sha-v",
+     "files": 20,
+     "lines": 20,
+     "top": "pkg/f0.ts"
+    },
+    "text": "이번 체크포인트가 파일 20개, 20줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: pkg/f0.ts. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+   }
+  },
+  {
+   "name": "four-hundred-lines",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\nl201\nl202\nl203\nl204\nl205\nl206\nl207\nl208\nl209\nl210\nl211\nl212\nl213\nl214\nl215\nl216\nl217\nl218\nl219\nl220\nl221\nl222\nl223\nl224\nl225\nl226\nl227\nl228\nl229\nl230\nl231\nl232\nl233\nl234\nl235\nl236\nl237\nl238\nl239\nl240\nl241\nl242\nl243\nl244\nl245\nl246\nl247\nl248\nl249\nl250\nl251\nl252\nl253\nl254\nl255\nl256\nl257\nl258\nl259\nl260\nl261\nl262\nl263\nl264\nl265\nl266\nl267\nl268\nl269\nl270\nl271\nl272\nl273\nl274\nl275\nl276\nl277\nl278\nl279\nl280\nl281\nl282\nl283\nl284\nl285\nl286\nl287\nl288\nl289\nl290\nl291\nl292\nl293\nl294\nl295\nl296\nl297\nl298\nl299\nl300\nl301\nl302\nl303\nl304\nl305\nl306\nl307\nl308\nl309\nl310\nl311\nl312\nl313\nl314\nl315\nl316\nl317\nl318\nl319\nl320\nl321\nl322\nl323\nl324\nl325\nl326\nl327\nl328\nl329\nl330\nl331\nl332\nl333\nl334\nl335\nl336\nl337\nl338\nl339\nl340\nl341\nl342\nl343\nl344\nl345\nl346\nl347\nl348\nl349\nl350\nl351\nl352\nl353\nl354\nl355\nl356\nl357\nl358\nl359\nl360\nl361\nl362\nl363\nl364\nl365\nl366\nl367\nl368\nl369\nl370\nl371\nl372\nl373\nl374\nl375\nl376\nl377\nl378\nl379\nl380\nl381\nl382\nl383\nl384\nl385\nl386\nl387\nl388\nl389\nl390\nl391\nl392\nl393\nl394\nl395\nl396\nl397\nl398\nl399\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "big"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "400\t1\tsrc/a.ts\u0000",
+    "size": {
+     "files": 1,
+     "lines": 401,
+     "top": "src/a.ts"
+    },
+    "view": {
+     "sha": "sha-v",
+     "files": 1,
+     "lines": 401,
+     "top": "src/a.ts"
+    },
+    "text": "이번 체크포인트가 파일 1개, 401줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: src/a.ts. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+   }
+  },
+  {
+   "name": "long-name-top",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/file-with-a-long-name.ts",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\nl201\nl202\nl203\nl204\nl205\nl206\nl207\nl208\nl209\nl210\nl211\nl212\nl213\nl214\nl215\nl216\nl217\nl218\nl219\nl220\nl221\nl222\nl223\nl224\nl225\nl226\nl227\nl228\nl229\nl230\nl231\nl232\nl233\nl234\nl235\nl236\nl237\nl238\nl239\nl240\nl241\nl242\nl243\nl244\nl245\nl246\nl247\nl248\nl249\nl250\nl251\nl252\nl253\nl254\nl255\nl256\nl257\nl258\nl259\nl260\nl261\nl262\nl263\nl264\nl265\nl266\nl267\nl268\nl269\nl270\nl271\nl272\nl273\nl274\nl275\nl276\nl277\nl278\nl279\nl280\nl281\nl282\nl283\nl284\nl285\nl286\nl287\nl288\nl289\nl290\nl291\nl292\nl293\nl294\nl295\nl296\nl297\nl298\nl299\nl300\nl301\nl302\nl303\nl304\nl305\nl306\nl307\nl308\nl309\nl310\nl311\nl312\nl313\nl314\nl315\nl316\nl317\nl318\nl319\nl320\nl321\nl322\nl323\nl324\nl325\nl326\nl327\nl328\nl329\nl330\nl331\nl332\nl333\nl334\nl335\nl336\nl337\nl338\nl339\nl340\nl341\nl342\nl343\nl344\nl345\nl346\nl347\nl348\nl349\nl350\nl351\nl352\nl353\nl354\nl355\nl356\nl357\nl358\nl359\nl360\nl361\nl362\nl363\nl364\nl365\nl366\nl367\nl368\nl369\nl370\nl371\nl372\nl373\nl374\nl375\nl376\nl377\nl378\nl379\nl380\nl381\nl382\nl383\nl384\nl385\nl386\nl387\nl388\nl389\nl390\nl391\nl392\nl393\nl394\nl395\nl396\nl397\nl398\nl399\nl400\nl401\nl402\nl403\nl404\nl405\nl406\nl407\nl408\nl409\nl410\nl411\nl412\nl413\nl414\nl415\nl416\nl417\nl418\nl419\nl420\nl421\nl422\nl423\nl424\nl425\nl426\nl427\nl428\nl429\nl430\nl431\nl432\nl433\nl434\nl435\nl436\nl437\nl438\nl439\nl440\nl441\nl442\nl443\nl444\nl445\nl446\nl447\nl448\nl449\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "long"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "450\t0\tdeep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/file-with-a-long-name.ts\u0000",
+    "size": {
+     "files": 1,
+     "lines": 450,
+     "top": "deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/file-with-a-long-name.ts"
+    },
+    "view": {
+     "sha": "sha-v",
+     "files": 1,
+     "lines": 450,
+     "top": "…/deep/deep/deep/deep/deep/deep/deep/file-with-a-long-name.ts"
+    },
+    "text": "이번 체크포인트가 파일 1개, 450줄(추가+삭제)을 바꿨습니다. 가장 많이 바뀐 파일: …/deep/deep/deep/deep/deep/deep/deep/file-with-a-long-name.ts. 한 번에 리뷰하기에는 큰 변경일 수 있어 요청을 나눠 체크포인트를 작게 남기는 것을 권합니다. 잠금 파일은 세지 않았고, 게이트와 체크포인트는 그대로입니다"
+   }
+  },
+  {
+   "name": "merge-commit-first-parent",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "checkout",
+      "-q",
+      "-b",
+      "side"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "side/s.ts",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "side"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "checkout",
+      "-q",
+      "main"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "main.ts",
+     "content": "m\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "merge",
+      "-q",
+      "--no-ff",
+      "--no-edit",
+      "side"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "10\t0\tside/s.ts\u0000",
+    "size": {
+     "files": 1,
+     "lines": 10,
+     "top": "side/s.ts"
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "subdir-scope",
+   "ref": "head",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "b-studio.subdir",
+      "pkg"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "pkg/in.ts",
+     "content": "a\n"
+    },
+    {
+     "op": "write",
+     "path": "out.ts",
+     "content": "o\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "pkg/in.ts",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\n"
+    },
+    {
+     "op": "write",
+     "path": "out.ts",
+     "content": "l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "both"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": false,
+    "numstat": "7\t1\tin.ts\u0000",
+    "size": {
+     "files": 1,
+     "lines": 8,
+     "top": "in.ts"
+    },
+    "view": null,
+    "text": null
+   }
+  },
+  {
+   "name": "bogus-sha",
+   "ref": "bogus",
+   "steps": [
+    {
+     "op": "git",
+     "args": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.ignorecase",
+      "false"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "config",
+      "core.precomposeunicode",
+      "false"
+     ]
+    },
+    {
+     "op": "write",
+     "path": "README.md",
+     "content": "# demo\n"
+    },
+    {
+     "op": "write",
+     "path": "src/a.ts",
+     "content": "export const a = 1;\n"
+    },
+    {
+     "op": "git",
+     "args": [
+      "add",
+      "-A"
+     ]
+    },
+    {
+     "op": "git",
+     "args": [
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base"
+     ]
+    }
+   ],
+   "expected": {
+    "failed": true,
+    "numstat": null,
+    "size": null,
+    "view": null,
+    "text": null
+   }
+  }
+ ]
+}

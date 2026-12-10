@@ -331,7 +331,7 @@ impl Repo {
     // ── 읽기 ────────────────────────────────────────────────────────────
 
     /// 커밋 하나의 부모(첫 번째). 없으면 없다(옛 `#firstParent`)
-    async fn first_parent(&self, sha: &str) -> Res<Option<String>> {
+    pub(crate) async fn first_parent(&self, sha: &str) -> Res<Option<String>> {
         let output = self.git(g!["rev-list", "--parents", "-n", "1", sha]).await?;
         Ok(js::trim(&output).split(' ').nth(1).map(str::to_owned))
     }
