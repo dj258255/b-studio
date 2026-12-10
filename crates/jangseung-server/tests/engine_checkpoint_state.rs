@@ -872,7 +872,7 @@ mod save_body {
         Ctx { boot, shared, id: id.to_owned(), ticket, reconciles: Arc::new(AtomicUsize::new(0)), violation: Arc::new(Mutex::new(None)) }
     }
 
-    pub fn effects(ctx: &Ctx, reconciled: Reconciled) -> EngineSaveEffects {
+    pub fn effects(ctx: &Ctx, engine: &Engine, reconciled: Reconciled) -> EngineSaveEffects {
         let counter = ctx.reconciles.clone();
         let violation = ctx.violation.clone();
         EngineSaveEffects::with_parts(
@@ -886,6 +886,7 @@ mod save_body {
                 let reconciled = reconciled.clone();
                 Box::pin(async move { reconciled })
             }),
+            engine.app.merge_preview_wire(),
         )
     }
 
@@ -944,11 +945,15 @@ mod save_body {
         pub fail_records: AtomicUsize,
         pub head_state_fails: bool,
         pub records_seen: AtomicUsize,
+        /// 병합 미리보기를 부른 순간의 (부른 sha, 그때 스냅샷의 맨 앞 체크포인트)
+        pub previews: Mutex<Vec<(String, Option<String>)>>,
+        /// 이슈 동기화 자리를 부른 횟수
+        pub syncs: AtomicUsize,
     }
 
     impl Faulty {
         pub fn new(inner: EngineSaveEffects, fail_records: usize, head_state_fails: bool) -> Self {
-            Faulty { inner, fail_records: AtomicUsize::new(fail_records), head_state_fails, records_seen: AtomicUsize::new(0) }
+            Faulty { inner, fail_records: AtomicUsize::new(fail_records), head_state_fails, records_seen: AtomicUsize::new(0), previews: Mutex::new(Vec::new()), syncs: AtomicUsize::new(0) }
         }
     }
 
@@ -992,6 +997,14 @@ mod save_body {
         fn schedule_change_size(&self, sha: &str) {
             self.inner.schedule_change_size(sha)
         }
+        fn schedule_merge_preview(&self, sha: &str) {
+            self.previews.lock().unwrap().push((sha.to_owned(), self.inner.snapshot_head().unwrap()));
+            self.inner.schedule_merge_preview(sha)
+        }
+        fn schedule_issue_sync(&self) {
+            self.syncs.fetch_add(1, Ordering::SeqCst);
+            self.inner.schedule_issue_sync()
+        }
         fn note_gate_checks(&self, checks: Vec<JsValue>) {
             self.inner.note_gate_checks(checks)
         }
@@ -1016,7 +1029,7 @@ async fn 저장을_두_번_연달아_해도_두_기억이_같아_두_번째가_�
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     let first = first_checkpoint_sha(&engine, &session.id);
     let tap = EventTap::open(&engine, &session.id).await;
 
@@ -1120,7 +1133,7 @@ async fn 커밋이_실패하면_목록_게이트_기록_git_기억_이벤트가_
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     let before = (list_shas(&engine, &session.id), ctx.boot.git_memory(), head(&world, &session.id), commits(&world, &session.id));
     // 기억한 Git을 스냅샷과 어긋나게 해 d-2a의 확인이 커밋을 거절하게 한다
     let other = "2".repeat(40);
@@ -1148,7 +1161,7 @@ async fn 게이트가_도는_사이_head가_움직였으면_되붙이고_되돌�
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, Reconciled { failed: true, summary: "되돌려 실패로 닫았습니다".to_owned() });
+    let effects = effects(&ctx, &engine, Reconciled { failed: true, summary: "되돌려 실패로 닫았습니다".to_owned() });
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
     let tracked = tracked(&ctx, &world, &["note.txt"]).await;
     // 에이전트가 직접 커밋해 HEAD가 기억한 곳에서 움직였다
@@ -1172,7 +1185,7 @@ async fn 되돌리기가_닫지_않았으면_오류를_다시_던지고_남은_�
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
     let tracked = tracked(&ctx, &world, &["note.txt"]).await;
     git_in(&world, &session.id, &["-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "끼어든 커밋"]);
@@ -1190,7 +1203,7 @@ async fn 통과시킨_뒤_내용이_바뀌었으면_되붙이고_돌려보낸다
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "검증한 내용\n").unwrap();
     let tracked = tracked(&ctx, &world, &["note.txt"]).await;
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "검증 뒤에 바뀐 내용\n").unwrap();
@@ -1210,7 +1223,7 @@ async fn 닫기를_시작한_실행은_되붙이지_않는다() {
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     // 닫기가 먼저 시작됐다(예: 세션 중지가 닫았다)
     assert!(engine.app.close_terminal_run_for_test(&session.id, ctx.ticket));
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "검증한 내용\n").unwrap();
@@ -1229,7 +1242,7 @@ async fn 커밋은_올랐는데_목록_기록이_한_번_실패하면_git으로_
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let faulty = Faulty::new(effects(&ctx, ok_reconcile()), 1, false);
+    let faulty = Faulty::new(effects(&ctx, &engine, ok_reconcile()), 1, false);
     let first = first_checkpoint_sha(&engine, &session.id);
     let tap = EventTap::open(&engine, &session.id).await;
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
@@ -1256,7 +1269,7 @@ async fn 커밋은_올랐는데_목록을_끝내_못_맞추면_모르는_것이�
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let faulty = Faulty::new(effects(&ctx, ok_reconcile()), 10, false);
+    let faulty = Faulty::new(effects(&ctx, &engine, ok_reconcile()), 10, false);
     let first = first_checkpoint_sha(&engine, &session.id);
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
     let tracked = tracked(&ctx, &world, &["note.txt"]).await;
@@ -1278,7 +1291,7 @@ async fn git_기억을_정하지_못하면_목록은_적고_통과가_아니며_
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let faulty = Faulty::new(effects(&ctx, ok_reconcile()), 0, true);
+    let faulty = Faulty::new(effects(&ctx, &engine, ok_reconcile()), 0, true);
     let first = first_checkpoint_sha(&engine, &session.id);
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "첫째\n").unwrap();
     let tracked_a = tracked(&ctx, &world, &["note.txt"]).await;
@@ -1290,7 +1303,7 @@ async fn git_기억을_정하지_못하면_목록은_적고_통과가_아니며_
     assert_eq!(memories(&ctx), (landed_sha.clone(), first.clone()));
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "둘째\n").unwrap();
     let tracked_b = tracked(&ctx, &world, &["note.txt"]).await;
-    let real = effects(&ctx, ok_reconcile());
+    let real = effects(&ctx, &engine, ok_reconcile());
     let result = save(&real, &tracked_b).await;
     let SaveResult::Failed(failed) = result else { panic!("{result:?}") };
     assert_eq!(failed.commit_error.unwrap().failure, CommitFailure::Other(OtherFailure::MemoryDisagrees { memory: first, snapshot: landed_sha.clone() }));
@@ -1306,7 +1319,7 @@ async fn 올라간_커밋을_알려_주고_뒤_단계가_던진_경우를_진짜
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
     let tracked_files = tracked(&ctx, &world, &["note.txt"]).await;
     // 커밋만 하고(목록·기억은 그대로) 알림으로 받은 sha를 쥔다: 뒤 단계가 던지기 전의 상태다
@@ -1340,7 +1353,7 @@ async fn studio_yaml이_바뀐_저장은_체크포인트를_남기고_프로젝�
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     let old = ctx.boot.project();
     std::fs::write(world.work_dir(&session.id).join("studio.yaml"), RELOADED_YAML).unwrap();
     let tracked = tracked(&ctx, &world, &["studio.yaml"]).await;
@@ -1361,7 +1374,7 @@ async fn 다시_읽은_값이_켜기_거름에_걸리면_값은_갈아_끼우고
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     let dir = world.work_dir(&session.id);
     std::fs::write(dir.join("note.txt"), "메모\n").unwrap();
     std::fs::write(dir.join("studio.yaml"), format!("{STUDIO_YAML}secrets:\n  API_KEY:\n    services: [app]\n")).unwrap();
@@ -1388,7 +1401,7 @@ async fn 저장하는_동안_위반이_접수되었으면_체크포인트는_남
     let _serial = SERIAL.lock().await;
     let (world, engine, session) = fresh().await;
     let ctx = ctx(&engine, &session.id);
-    let effects = effects(&ctx, ok_reconcile());
+    let effects = effects(&ctx, &engine, ok_reconcile());
     *ctx.violation.lock().unwrap() = Some("금지 경로를 건드렸습니다".to_owned());
     std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
     let tracked = tracked(&ctx, &world, &["note.txt"]).await;
@@ -1396,4 +1409,192 @@ async fn 저장하는_동안_위반이_접수되었으면_체크포인트는_남
     assert_eq!(passed.after, SavedStep::FailViolation);
     assert_eq!(list_shas(&engine, &session.id).len(), 2, "체크포인트는 그대로 둔다");
     stop(&engine, &session.id).await;
+}
+
+// ── H6d-5(ADR-325): 병합 미리보기를 저장 순서에 잇고, 요구사항 이슈 발행 기록 판정을 같은 자리에 둔다 ──
+
+fn preview_peers(engine: &Engine, id: &str) -> Vec<String> {
+    let (_, shared) = engine.app.live_session(id).unwrap();
+    let table = shared.lock().unwrap();
+    match table.get(id).unwrap().snapshot().prop("mergePreview") {
+        Some(JsValue::Arr(list)) => list.iter().map(|entry| entry.prop("peer").and_then(JsValue::as_str).unwrap().to_owned()).collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[tokio::test]
+async fn 병합_미리보기는_체크포인트가_목록_맨_앞에_오른_뒤_불리고_상대_세션에_항목을_싣는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, a) = fresh().await;
+    let b = make_session(&world, &engine, success_answers()).await;
+    let ctx = ctx(&engine, &a.id);
+    let faulty = Faulty::new(effects(&ctx, &engine, ok_reconcile()), 0, false);
+    std::fs::write(world.work_dir(&a.id).join("note.txt"), "메모\n").unwrap();
+    let tracked_files = tracked(&ctx, &world, &["note.txt"]).await;
+    let SaveResult::Passed(passed) = save(&faulty, &tracked_files).await else { panic!("통과해야 합니다") };
+    let sha = passed.checkpoint.unwrap()["sha"].as_str().unwrap().to_owned();
+    assert_eq!(*faulty.previews.lock().unwrap(), [(sha.clone(), Some(sha.clone()))], "부른 순간 스냅샷의 맨 앞 체크포인트가 이 체크포인트였다");
+    faulty.inner.join_merge_preview().await;
+    assert_eq!(preview_peers(&engine, &a.id), vec![b.id.clone()], "진짜 재생이 돌아 항목이 실렸다");
+    assert_eq!(preview_peers(&engine, &b.id), vec![a.id.clone()]);
+    assert_eq!(ctx.boot.merge_preview_slot().flags(), (false, false), "끝나면 도는 중 표시가 풀린다");
+    stop(&engine, &a.id).await;
+    stop(&engine, &b.id).await;
+}
+
+#[tokio::test]
+async fn 목록에_오르지_못했거나_Git_기억을_못_정하면_병합_미리보기를_목록에_오르기_전에_부르지_않는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, a) = fresh().await;
+    let _b = make_session(&world, &engine, success_answers()).await;
+    let ctx = ctx(&engine, &a.id);
+    // 목록을 적지 못한 저장: 뒤에 남은 체크포인트를 맞출 때(`landed`) 목록에 오른 다음에만 부른다
+    let failing = Faulty::new(effects(&ctx, &engine, ok_reconcile()), 1, false);
+    std::fs::write(world.work_dir(&a.id).join("note.txt"), "첫째\n").unwrap();
+    let tracked_a = tracked(&ctx, &world, &["note.txt"]).await;
+    assert!(matches!(save(&failing, &tracked_a).await, SaveResult::Failed(_)));
+    let landed_sha = head(&world, &a.id);
+    assert_eq!(*failing.previews.lock().unwrap(), [(landed_sha.clone(), Some(landed_sha))], "저장이 목록에 적지 못한 동안에는 부르지 않고, 맞춘 뒤에 한 번");
+    assert_eq!(failing.syncs.load(Ordering::SeqCst), 0, "저장이 실패했으면 이슈 동기화 자리도 부르지 않는다");
+    failing.inner.join_merge_preview().await;
+    stop(&engine, &a.id).await;
+
+    // Git 기억을 정하지 못한 저장: 통과가 아니고 병합 미리보기도 부르지 않는다
+    let (world, engine, a) = fresh().await;
+    let _b = make_session(&world, &engine, success_answers()).await;
+    let ctx2 = save_body::ctx(&engine, &a.id);
+    let unreadable = Faulty::new(effects(&ctx2, &engine, ok_reconcile()), 0, true);
+    std::fs::write(world.work_dir(&a.id).join("note.txt"), "첫째\n").unwrap();
+    let tracked_a = tracked(&ctx2, &world, &["note.txt"]).await;
+    assert!(matches!(save(&unreadable, &tracked_a).await, SaveResult::Failed(_)));
+    assert!(unreadable.previews.lock().unwrap().is_empty());
+    assert_eq!(unreadable.syncs.load(Ordering::SeqCst), 0);
+    stop(&engine, &a.id).await;
+}
+
+#[tokio::test]
+async fn 남길_변경이_없으면_병합_미리보기도_이슈_동기화_자리도_부르지_않는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, a) = fresh().await;
+    let ctx = ctx(&engine, &a.id);
+    let faulty = Faulty::new(effects(&ctx, &engine, ok_reconcile()), 0, false);
+    write_issue_file(&world, &a.id, r#"{"byId":{"REQ-1":{"issue":3}}}"#);
+    let tracked_files = tracked(&ctx, &world, &[ISSUES]).await;
+    let SaveResult::Passed(passed) = save(&faulty, &tracked_files).await else { panic!("통과해야 합니다") };
+    assert!(passed.checkpoint.is_some());
+    assert_eq!((faulty.previews.lock().unwrap().len(), faulty.syncs.load(Ordering::SeqCst)), (1, 1));
+    // 바뀐 것이 없는 두 번째 저장
+    let tracked_none = tracked(&ctx, &world, &[]).await;
+    let SaveResult::Passed(passed) = save(&faulty, &tracked_none).await else { panic!("통과해야 합니다") };
+    assert!(passed.checkpoint.is_none(), "남길 변경이 없었다");
+    assert_eq!((faulty.previews.lock().unwrap().len(), faulty.syncs.load(Ordering::SeqCst)), (1, 1), "부르지 않았다");
+    faulty.inner.join_issue_sync().await;
+    faulty.inner.join_merge_preview().await;
+    stop(&engine, &a.id).await;
+}
+
+const ISSUES: &str = "docs/requirements.issues.json";
+
+fn write_issue_file(world: &World, id: &str, text: &str) {
+    let docs = world.work_dir(id).join("docs");
+    std::fs::create_dir_all(&docs).unwrap();
+    let _ = std::fs::remove_file(docs.join("requirements.issues.json"));
+    std::fs::write(docs.join("requirements.issues.json"), text).unwrap();
+}
+
+/// 같은 세션에서 체크포인트를 `rounds`번 남기고 이슈 동기화 알림이 몇 번 나갔는지 센다(저장은 매번 통과해야 한다).
+/// `prepare`는 라운드마다 저장 앞에서 불린다. 이번 라운드에 체크포인트에 넣을 일반 파일로 발행 기록을 새로 썼으면 `true`를 돌려준다
+async fn issue_notices_after(engine: &Engine, world: &World, id: &str, prepare: impl Fn(&World, &str, usize) -> bool, rounds: usize) -> usize {
+    use save_body::*;
+    let ctx = ctx(engine, id);
+    let effects = effects(&ctx, engine, ok_reconcile());
+    let tap = EventTap::open(engine, id).await;
+    for round in 0..rounds {
+        let wrote = prepare(world, id, round);
+        std::fs::write(world.work_dir(id).join("note.txt"), format!("메모 {round}\n")).unwrap();
+        let files: Vec<&str> = if wrote { vec!["note.txt", ISSUES] } else { vec!["note.txt"] };
+        let tracked_files = tracked(&ctx, world, &files).await;
+        let result = save(&effects, &tracked_files).await;
+        let SaveResult::Passed(passed) = result else { panic!("이슈 동기화 판정이 저장 결과를 바꿨습니다: {result:?}") };
+        assert!(passed.checkpoint.is_some(), "체크포인트가 남았다");
+        effects.join_issue_sync().await;
+    }
+    effects.join_merge_preview().await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    tap.notices().iter().filter(|text| text.contains(jangseung_server::engine::issue_sync_skip::NOTICE)).count()
+}
+
+fn issue_file_at(at: usize, text: &'static str) -> impl Fn(&World, &str, usize) -> bool {
+    move |world, id, now| {
+        if now == at {
+            write_issue_file(world, id, text);
+            return true;
+        }
+        false
+    }
+}
+
+#[tokio::test]
+async fn 발행_기록_파일이_없거나_by_id가_비면_알리지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, a) = fresh().await;
+    assert_eq!(issue_notices_after(&engine, &world, &a.id, |_, _, _| false, 2).await, 0, "파일 없음");
+    stop(&engine, &a.id).await;
+    let (world, engine, a) = fresh().await;
+    assert_eq!(issue_notices_after(&engine, &world, &a.id, issue_file_at(0, r#"{"byId":{}}"#), 2).await, 0, "byId 빈 객체");
+    stop(&engine, &a.id).await;
+}
+
+#[tokio::test]
+async fn 발행_기록에_항목이_있으면_세션당_한_번_알리고_저장은_그대로_통과한다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, a) = fresh().await;
+    let count = issue_notices_after(&engine, &world, &a.id, issue_file_at(0, r#"{"byId":{"REQ-1":{"issue":3}}}"#), 3).await;
+    assert_eq!(count, 1, "체크포인트를 세 번 남겨도 알림은 한 번");
+    stop(&engine, &a.id).await;
+}
+
+#[tokio::test]
+async fn 처음엔_없다가_나중에_생긴_발행_기록도_그때_알린다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, a) = fresh().await;
+    let count = issue_notices_after(&engine, &world, &a.id, issue_file_at(1, r#"{"byId":{"REQ-1":{"issue":3}}}"#), 3).await;
+    assert_eq!(count, 1, "없던 동안 알림을 쓴 것으로 치지 않는다");
+    stop(&engine, &a.id).await;
+}
+
+#[tokio::test]
+async fn 읽지_못하는_발행_기록은_있는_것으로_보고_알린다() {
+    let _serial = SERIAL.lock().await;
+    for (label, prepare) in [
+        ("모양이 틀림", Box::new(issue_file_at(0, "not json")) as Box<dyn Fn(&World, &str, usize) -> bool>),
+        ("byId가 배열", Box::new(issue_file_at(0, r#"{"byId":[]}"#))),
+        ("너무 큼", Box::new(|world: &World, id: &str, round: usize| {
+            if round == 0 {
+                write_issue_file(world, id, &format!("{{\"byId\":{{}},\"pad\":\"{}\"}}", "a".repeat(2 << 20)));
+            }
+            round == 0
+        })),
+        ("링크", Box::new(|world: &World, id: &str, round: usize| {
+            if round == 0 {
+                let docs = world.work_dir(id).join("docs");
+                std::fs::create_dir_all(&docs).unwrap();
+                let target = world.root.join("outside.json");
+                std::fs::write(&target, r#"{"byId":{}}"#).unwrap();
+                std::os::unix::fs::symlink(&target, docs.join("requirements.issues.json")).unwrap();
+                // 링크는 체크포인트에 넣지 않는다(게이트가 본 지문과 같게 하려고 제외한다)
+                let exclude = world.work_dir(id).join(".git/info/exclude");
+                std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+                std::fs::write(exclude, "docs/requirements.issues.json\n").unwrap();
+            }
+            false
+        })),
+    ] {
+        let (world, engine, a) = fresh().await;
+        assert_eq!(issue_notices_after(&engine, &world, &a.id, |w, i, r| prepare(w, i, r), 2).await, 1, "{label}");
+        stop(&engine, &a.id).await;
+    }
 }

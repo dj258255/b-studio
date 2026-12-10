@@ -282,6 +282,11 @@ impl EngineApp {
         &self.merge_preview
     }
 
+    /// 체크포인트 저장이 병합 미리보기를 띄울 때 쓰는 기억·재생(H6d-5)
+    pub fn merge_preview_wire(&self) -> super::merge_preview_run::MergePreviewWire {
+        super::merge_preview_run::MergePreviewWire { world: self.merge_preview.clone(), replay: super::merge_preview_run::git_replay(self.git_bin()) }
+    }
+
     /// 시험용: 터미널 구독 연결마다 쌓아 둘 수 있는 조각 수(넘으면 그 연결을 끊는다)
     pub fn with_terminal_queue(mut self, limit: usize) -> Self {
         self.terminal_queue = limit;

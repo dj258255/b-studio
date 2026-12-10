@@ -51,6 +51,13 @@ impl Default for PreviewWorld {
     }
 }
 
+/// 체크포인트 저장이 병합 미리보기를 띄울 때 쓰는 것: 서버 전체의 기억·상한과 재생 방법(H6d-5, ADR-325). 저장 효과가 쥔다
+#[derive(Clone)]
+pub struct MergePreviewWire {
+    pub world: Arc<PreviewWorld>,
+    pub replay: Arc<dyn Replay>,
+}
+
 /// 세션 하나의 "도는 중"·"한 번 더" 표시(`session.mergePreviewBusy`·`mergePreviewAgain`). 메모리에만 있다
 #[derive(Default)]
 pub struct PreviewSlot {

@@ -48,6 +48,8 @@ use super::checkpoint_commit::{commit_session_checkpoint, CommitError, CommitFac
 use super::checkpoint_hooks::OnCommitted;
 use super::checkpoint_state::{is_sha, record_checkpoint_with_memory};
 use super::close_revert::{EngineRevertEffects, HeadState, RevertEffects};
+use super::issue_sync_skip::notify_if_published;
+use super::merge_preview_run::{spawn_merge_preview, MergePreviewWire};
 use super::serve::{locked, Shared};
 use super::terminal_core::BoxFut;
 use super::terminal_run::ActiveRun;
@@ -100,8 +102,10 @@ pub trait SaveEffects: Send + Sync {
     fn screen_project(&self) -> Result<(), Vec<String>>;
     /// 변경 크기 세기를 띄운다(`scheduleChangeSize`). 기다리지 않는다
     fn schedule_change_size(&self, sha: &str);
-    /// 병합 미리보기를 예약한다(`scheduleMergePreview`). **빈 훅**: 이 조각은 하지 않는다(#1771의 범위 밖)
+    /// 병합 미리보기를 예약한다(`scheduleMergePreview`). 기다리지 않는다. 기본은 빈 훅이고 진짜 효과는 [`spawn_merge_preview`]를 부른다(H6d-5)
     fn schedule_merge_preview(&self, _sha: &str) {}
+    /// 요구사항 이슈 동기화 자리(`syncRequirementIssuesInBackground`). 기다리지 않는다. 기본은 빈 훅이다(H6d-5)
+    fn schedule_issue_sync(&self) {}
     /// 시험 보고 수거를 띄운다(`collectGateTestReportsInBackground`). **빈 훅**
     fn collect_test_reports(&self, _checks: &[JsValue]) {}
     /// `session.lastGateChecks = passed.checks`
@@ -246,6 +250,7 @@ pub async fn save_checkpoint(effects: &dyn SaveEffects, request: &SaveRequest<'_
                     effects.note_gate_checks(checks.clone());
                     effects.collect_test_reports(checks);
                 }
+                effects.schedule_issue_sync();
             }
             // 이 판정은 저장이 끝난 뒤 **마지막으로** 읽는다(저장하는 동안 접수된 위반이 늦게 와도 통과로 닫지 않는다)
             let violation = effects.violation();
@@ -356,18 +361,39 @@ pub struct EngineSaveEffects {
     reader: EngineRevertEffects,
     reconcile: ReconcileFn,
     background: Mutex<Vec<tokio::task::JoinHandle<Option<Outcome>>>>,
+    /// 병합 미리보기의 기억·재생(H6d-5)
+    merge: MergePreviewWire,
+    /// 따로 띄운 병합 미리보기·이슈 동기화 판정(시험이 끝을 기다린다)
+    preview_background: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    issue_background: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl EngineSaveEffects {
-    pub fn new(boot: Arc<LiveBoot>, shared: Shared, id: &str, run: Arc<ActiveRun>, reconcile: ReconcileFn) -> Self {
+    pub fn new(boot: Arc<LiveBoot>, shared: Shared, id: &str, run: Arc<ActiveRun>, reconcile: ReconcileFn, merge: MergePreviewWire) -> Self {
         let ticket = run.ticket;
-        Self::with_parts(boot, shared, id, ticket, Arc::new(move || run.terminal().violation.clone()), reconcile)
+        Self::with_parts(boot, shared, id, ticket, Arc::new(move || run.terminal().violation.clone()), reconcile, merge)
     }
 
     /// 실행 대신 표와 위반을 읽는 자리를 받는다(시험은 `ActiveRun`을 만들 수 없다)
-    pub fn with_parts(boot: Arc<LiveBoot>, shared: Shared, id: &str, ticket: jangseung_session::claim::Ticket, violation: ViolationFn, reconcile: ReconcileFn) -> Self {
+    pub fn with_parts(boot: Arc<LiveBoot>, shared: Shared, id: &str, ticket: jangseung_session::claim::Ticket, violation: ViolationFn, reconcile: ReconcileFn, merge: MergePreviewWire) -> Self {
         let reader = EngineRevertEffects::new(boot.clone(), shared.clone(), id);
-        EngineSaveEffects { boot, shared, id: id.to_owned(), ticket, violation, reader, reconcile, background: Mutex::new(Vec::new()) }
+        EngineSaveEffects { boot, shared, id: id.to_owned(), ticket, violation, reader, reconcile, background: Mutex::new(Vec::new()), merge, preview_background: Mutex::new(Vec::new()), issue_background: Mutex::new(Vec::new()) }
+    }
+
+    /// 따로 띄운 병합 미리보기가 모두 끝나기를 기다린다(시험이 쓴다)
+    pub async fn join_merge_preview(&self) {
+        let handles = std::mem::take(&mut *self.preview_background.lock().unwrap_or_else(PoisonError::into_inner));
+        for handle in handles {
+            let _ = handle.await;
+        }
+    }
+
+    /// 따로 띄운 이슈 동기화 판정이 모두 끝나기를 기다린다(시험이 쓴다)
+    pub async fn join_issue_sync(&self) {
+        let handles = std::mem::take(&mut *self.issue_background.lock().unwrap_or_else(PoisonError::into_inner));
+        for handle in handles {
+            let _ = handle.await;
+        }
     }
 
     /// 따로 띄운 변경 크기 일이 모두 끝나기를 기다린다(시험이 쓴다)
@@ -432,6 +458,20 @@ impl SaveEffects for EngineSaveEffects {
             Err(super::boot_run::BootRunError::Unsupported(reason)) => Err(vec![reason]),
             Err(super::boot_run::BootRunError::Failed { message, .. }) => Err(vec![message]),
         }
+    }
+
+    fn schedule_merge_preview(&self, _sha: &str) {
+        // 체크포인트가 목록 맨 앞에 오르고 Git 기억이 적힌 뒤에 불린다(`after_commit`·`landed_checkpoint`). 기다리지 않는다
+        // (재생은 세션 표의 최신 체크포인트를 읽는다: 인자 sha는 쓰지 않는다)
+        if let Some(handle) = spawn_merge_preview(self.merge.world.clone(), self.merge.replay.clone(), self.shared.clone(), self.boot.clone(), &self.id) {
+            self.preview_background.lock().unwrap_or_else(PoisonError::into_inner).push(handle);
+        }
+    }
+
+    fn schedule_issue_sync(&self) {
+        let (boot, shared, id) = (self.boot.clone(), self.shared.clone(), self.id.clone());
+        let handle = tokio::task::spawn_blocking(move || notify_if_published(&boot, &shared, &id));
+        self.issue_background.lock().unwrap_or_else(PoisonError::into_inner).push(handle);
     }
 
     fn schedule_change_size(&self, sha: &str) {
