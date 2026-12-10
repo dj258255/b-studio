@@ -1,0 +1,192 @@
+{
+  "http": [
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"open\",\"cols\":80,\"rows\":24}",
+      "status": 200,
+      "step": "열기"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 200,
+      "step": "닫기"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"open\",\"cols\":100,\"rows\":30}",
+      "status": 200,
+      "step": "닫은 뒤 다시 열기"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"input\",\"data\":\"y\\n\"}",
+      "status": 200,
+      "step": "다시 입력"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 200,
+      "step": "다시 닫기"
+    }
+  ],
+  "events": {
+    "streams": [
+      {
+        "frames": [
+          {
+            "kind": "status",
+            "state": "closed"
+          },
+          {
+            "alive": false,
+            "kind": "cli"
+          },
+          {
+            "kind": "status",
+            "state": "opening"
+          },
+          {
+            "kind": "status",
+            "state": "open"
+          },
+          {
+            "kind": "status",
+            "state": "closed"
+          },
+          {
+            "kind": "status",
+            "state": "opening"
+          },
+          {
+            "kind": "status",
+            "state": "open"
+          },
+          {
+            "kind": "status",
+            "state": "closed"
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/sessions/<s>/terminal",
+        "status": 200,
+        "step": "첫 구독"
+      },
+      {
+        "frames": [
+          {
+            "kind": "status",
+            "size": {
+              "cols": 100,
+              "rows": 30
+            },
+            "state": "open"
+          },
+          {
+            "alive": false,
+            "kind": "cli"
+          },
+          {
+            "kind": "status",
+            "state": "closed"
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/sessions/<s>/terminal",
+        "status": 200,
+        "step": "열린 동안 늦게 붙은 구독"
+      },
+      {
+        "frames": [
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "size": {
+                "cols": 100,
+                "rows": 30
+              },
+              "state": "open"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "alive": false,
+              "kind": "cli"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=<s>",
+        "status": 200,
+        "step": "열린 동안 늦게 붙은 묶음 통로"
+      }
+    ]
+  },
+  "disk": {
+    "changed": [
+      "gateway/<sandbox>/b-studio-gateway.json",
+      "gateway/<sandbox>/b-studio-hook.mjs",
+      "gateway/<sandbox>/bin/claude",
+      "gateway/<sandbox>/mcp.json",
+      "gateway/<sandbox>/settings.json",
+      "gateway/<sandbox>/shell/bashrc",
+      "gateway/<sandbox>/shell/zsh/.zlogin",
+      "gateway/<sandbox>/shell/zsh/.zprofile",
+      "gateway/<sandbox>/shell/zsh/.zshenv",
+      "gateway/<sandbox>/shell/zsh/.zshrc"
+    ]
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}

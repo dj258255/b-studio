@@ -10,7 +10,8 @@ import { assertWorldIsolated, SuccessDriver } from './create-success-scenarios';
  * 세션 터미널 라우트(`GET /api/sessions/:id/terminal`, `GET /api/terminals/stream`, `POST /api/sessions/:id/terminal`)가 **터미널을 열지 않는 요청**에 내는 답의 기준 사진(ADR-278, #1601, T5).
  * 같은 요청을 Node 서버(앞단 + Node)와 Rust 엔진(`--engine rust`, Node 없음)에 보내 상태 코드·글(zod의 400 글자 포함)·판정 순서·구독의 첫 조각을 고정한다.
  *
- * 사진에 **없는** 요청: 열기(`action:'open'`)의 성공 길. Node는 진짜 PTY를 띄우고 Rust 엔진은 열기가 시작될 자리에서 501이라 견줄 수 없다(`crates/jangseung-server/tests/engine_terminal_route.rs`가 501과 "아무것도 만들지 않음"을 본다).
+ * 열기(`action:'open'`)의 성공 길은 이 컴퓨터 방식(`JANGSEUNG_TERMINAL=host`) + claude-code에서만 사진에 있다(`terminal-route-open-*`, `opens:true`, H8e): Rust 엔진이 이 조합에서 열기를 켜므로(H8c) 두 대상이 같은 가짜 claude(`fake-claude-terminal.mjs`)를 PTY에 띄운다.
+ * 사진에 없는 것: PTY 출력 조각(`kind:'data'`, 셸의 글이라 타이밍·바이트 경계에 달림), Node만 만드는 `draft-key` 파일(쓰다 만 글 도장 열쇠). 컨테이너 방식·서버 방식의 열기 성공 길과 claude-code 밖의 백엔드(Command Code 등)는 사진에 없다.
  * 크기가 틀린 열기(400)는 열기까지 가지 않으므로 사진에 있다. 터미널이 한 번도 열리지 않으므로 입력은 409, 크기·닫기는 조용히 200이다(Node의 `resizeSessionTerminal`·`closeSessionTerminal`).
  *
  * 세션은 `POST /api/sessions`로 만들되 그 응답은 사진에 넣지 않는다(만들기 사진이 따로 있다). 터미널 요청이 세션 폴더를 바꾸지 않았는지(`disk.changed`)와 docker를 부르지 않았는지(`docker`)는 사진에 든다.
@@ -20,6 +21,8 @@ export interface TerminalRouteScenario {
   name: string;
   covers: string;
   options?: WorldOptions;
+  /** 터미널을 실제로 여는 시나리오: 열면 관문·세션 폴더에 파일이 생기므로 `disk.changed`가 비지 않는 것이 맞고, 그 목록도 사진에 남는다 */
+  opens?: boolean;
   run: (driver: TerminalDriver) => Promise<void>;
 }
 
@@ -152,6 +155,68 @@ export class TerminalDriver extends SuccessDriver {
     this.streams.push({ step, path: this.#shown(pathname), status: raw.status, headers: { 'content-type': header('content-type'), 'cache-control': header('cache-control'), 'x-accel-buffering': header('x-accel-buffering') }, frames: parsed });
   }
 
+  /**
+   * 구독을 열어 두고 조각을 모은다. 닫을 때(`close`) 모은 조각을 사진에 남긴다.
+   * 사진에서 뺀 것: 출력 조각(`kind:'data'`)은 가짜 claude와 셸이 쓴 글이라 타이밍·바이트 경계에 달려 있어 남기지 않는다(상태·CLI 조각만 순서대로 남긴다).
+   */
+  async watch(step: string, pathname: string): Promise<TerminalWatch> {
+    const frames: unknown[] = [];
+    const waiters: Array<() => void> = [];
+    let status = 0;
+    const headers: http.IncomingHttpHeaders = {};
+    let buffer = '';
+    const token = `b_studio_local=${await readLocalToken(this.world)}`;
+    const url = new URL(this.#real(pathname), this.origin);
+    let request!: http.ClientRequest;
+    const ready = new Promise<void>((resolve, reject) => {
+      request = http.request({ host: url.hostname, port: url.port, path: `${url.pathname}${url.search}`, method: 'GET', headers: { host: 'localhost:3000', cookie: token } }, (response) => {
+        status = response.statusCode ?? 0;
+        Object.assign(headers, response.headers);
+        response.on('error', () => {});
+        response.on('data', (chunk: Buffer) => {
+          buffer += chunk.toString('utf8');
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop() ?? '';
+          for (const part of parts) {
+            if (!part.startsWith('data: ')) continue;
+            const frame = JSON.parse(this.#scrubText(part.slice(6))) as { kind?: string; message?: { kind?: string } };
+            if ((frame.message ?? frame).kind === 'data') continue;
+            frames.push(frame);
+          }
+          for (const waiter of waiters.splice(0)) waiter();
+        });
+        resolve();
+      });
+      request.on('error', (error) => {
+        if ((error as NodeJS.ErrnoException).code === 'ECONNRESET') return;
+        reject(error);
+      });
+      request.end();
+    });
+    await ready;
+    const watch: TerminalWatch = {
+      frames,
+      waitFor: async (label, test, timeoutMs = 20_000) => {
+        const deadline = Date.now() + timeoutMs;
+        while (!test(frames)) {
+          if (Date.now() > deadline) throw new Error(`구독 조각을 기다리다 시간이 지났습니다(${label}): ${JSON.stringify(frames)}`);
+          await new Promise<void>((resolve) => {
+            waiters.push(resolve);
+            setTimeout(resolve, 200);
+          });
+        }
+      },
+      close: async () => {
+        // 끊기 전에 잠깐 더 받는다: 더 오는 조각이 있으면 사진에 남아 견줄 수 있다
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        request.destroy();
+        const header = (name: string) => (typeof headers[name] === 'string' ? (headers[name] as string) : null);
+        this.streams.push({ step, path: this.#shown(pathname), status, headers: { 'content-type': header('content-type'), 'cache-control': header('cache-control'), 'x-accel-buffering': header('x-accel-buffering') }, frames });
+      },
+    };
+    return watch;
+  }
+
   /** 만든 세션 하나(응답은 사진에 넣지 않는다) */
   async make(alias: string, headers: Record<string, string> = {}, localToken = true): Promise<string> {
     const raw = await this.#send('POST', '/api/sessions', { headers, localToken, body: JSON.stringify({ projectId: this.world.projectId }) });
@@ -161,6 +226,24 @@ export class TerminalDriver extends SuccessDriver {
     return id;
   }
 }
+
+export interface TerminalWatch {
+  frames: unknown[];
+  waitFor: (label: string, test: (frames: unknown[]) => boolean, timeoutMs?: number) => Promise<void>;
+  close: () => Promise<void>;
+}
+
+const OPEN = { action: 'open', cols: 80, rows: 24 };
+
+/** 구독 조각이 `state` 상태 조각인가(한 세션 통로는 조각 그대로, 묶음 통로는 `message` 안) */
+const stateOf = (frame: unknown): string | undefined => {
+  const entry = frame as { kind?: string; state?: string; message?: { kind?: string; state?: string } };
+  const body = entry.message ?? entry;
+  return body.kind === 'status' ? body.state : undefined;
+};
+const countStates = (frames: unknown[], state: string) => frames.filter((frame) => stateOf(frame) === state).length;
+/** 지금까지 받은 `state` 상태 조각이 `count`개 이상이다. 구독을 열면 그 순간의 상태가 첫 조각으로 오므로 닫힌 터미널은 `closed`가 먼저 하나 있다 */
+const hasState = (state: string, count = 1) => (frames: unknown[]) => countStates(frames, state) >= count;
 
 const TERMINAL_REQUEST = 'zod가 거절하는 본문';
 
@@ -309,6 +392,58 @@ export const terminalRouteScenarios: TerminalRouteScenario[] = [
     },
   },
   {
+    name: 'terminal-route-open-lifecycle',
+    covers: '이 컴퓨터 방식 열기 성공 길: 열기 200과 구독의 상태 조각(opening, open), 이미 열린 터미널 다시 열기는 200이고 새 조각이 없다, 입력·크기 200, 닫기 200과 closed 조각, 닫은 뒤 입력은 409. 열면 관문 폴더가 생기고 docker는 부르지 않는다',
+    opens: true,
+    options: { terminal: true },
+    run: async (driver) => {
+      await driver.make('s');
+      await driver.mark();
+      const one = await driver.watch('열기 전 한 세션 통로', '/api/sessions/{s}/terminal');
+      const many = await driver.watch('열기 전 묶음 통로', '/api/terminals/stream?ids={s}');
+      await driver.post('열기', 's', OPEN);
+      await one.waitFor('open', hasState('open'));
+      await many.waitFor('open', hasState('open'));
+      await driver.post('이미 열린 터미널 다시 열기', 's', OPEN);
+      await driver.post('입력', 's', { action: 'input', data: 'x\n' });
+      await driver.post('크기 바꾸기', 's', { action: 'resize', cols: 100, rows: 30 });
+      await driver.post('닫기', 's', { action: 'close' });
+      await one.waitFor('closed', hasState('closed', 2));
+      await many.waitFor('closed', hasState('closed', 2));
+      await driver.post('닫은 뒤 입력', 's', { action: 'input', data: 'x\n' });
+      await driver.post('닫은 뒤 닫기', 's', { action: 'close' });
+      await one.close();
+      await many.close();
+    },
+  },
+  {
+    name: 'terminal-route-open-reopen',
+    covers: '이 컴퓨터 방식: 닫은 뒤 다시 열면 같은 세션에서 opening, open 조각이 다시 오고 입력이 다시 된다. 열린 동안 늦게 붙은 구독은 현재 상태(open)를 첫 조각으로 받는다',
+    opens: true,
+    options: { terminal: true },
+    run: async (driver) => {
+      await driver.make('s');
+      await driver.mark();
+      const first = await driver.watch('첫 구독', '/api/sessions/{s}/terminal');
+      await driver.post('열기', 's', OPEN);
+      await first.waitFor('open', hasState('open'));
+      await driver.post('닫기', 's', { action: 'close' });
+      await first.waitFor('closed', hasState('closed', 2));
+      await driver.post('닫은 뒤 다시 열기', 's', { action: 'open', cols: 100, rows: 30 });
+      await first.waitFor('다시 open', hasState('open', 2));
+      const late = await driver.watch('열린 동안 늦게 붙은 구독', '/api/sessions/{s}/terminal');
+      const lateMany = await driver.watch('열린 동안 늦게 붙은 묶음 통로', '/api/terminals/stream?ids={s}');
+      await late.waitFor('open', hasState('open'));
+      await lateMany.waitFor('open', hasState('open'));
+      await driver.post('다시 입력', 's', { action: 'input', data: 'y\n' });
+      await driver.post('다시 닫기', 's', { action: 'close' });
+      await first.waitFor('다시 closed', hasState('closed', 3));
+      await late.waitFor('closed', hasState('closed'));
+      await lateMany.waitFor('closed', hasState('closed'));
+      for (const sub of [first, late, lateMany]) await sub.close();
+    },
+  },
+  {
     name: 'terminal-route-stream',
     covers: '구독의 첫 조각: 열린 적 없는 세션은 상태 closed와 CLI false(재생 없음), 모르는 id는 그 id만 closed와 까닭, id는 네 개까지·빈 값과 중복은 거르고 쉼표·공백·인코딩을 JS와 같게 나눈다, 한 세션 통로는 id 없이',
     run: async (driver) => {
@@ -363,7 +498,10 @@ export async function runTerminalRouteScenario(scenario: TerminalRouteScenario, 
     return {
       http: driver.exchanges,
       events: { streams: driver.streams },
-      disk: { changed },
+      // 관문 폴더 이름의 샌드박스 id(`studio-demo-xxxxxx`)는 실행마다 달라 `<sandbox>`로 바꾼다
+      // 뺀 것: `draft-key`. Node는 터미널을 열 때 쓰다 만 글의 저장 파일에 찍는 도장의 열쇠(ADR-237)를 로컬 토큰 옆에 만들고, Rust 엔진은 쓰다 만 글 저장을 아직 옮기지 않아 만들지 않는다.
+      // 열기 응답·구독 조각·관문 폴더와는 무관한 Node의 부수 효과라 사진에서 뺀다(차이는 이슈 #1819 보고에 적었다)
+      disk: { changed: changed.map((file) => n.text(file)).filter((file) => file !== 'draft-key').sort() },
       docker: summarizeDocker(calls.slice(driver.marked.dockerCalls), n),
     };
   } finally {
