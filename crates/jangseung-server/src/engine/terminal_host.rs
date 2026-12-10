@@ -341,6 +341,12 @@ impl HostTerminalBackend {
         *self.node_guard.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(guard);
     }
 
+    /// 정해 둔 node가 지금도 그 파일인가(검사를 달지 않았으면 참). 열기 맨 앞의 확인 뒤 관문·파일·ping이 지나는 사이에 바뀌었으면, ping이 통과해도 PTY를 열지 않는다
+    pub fn node_unchanged(&self) -> bool {
+        let guard = self.node_guard.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        guard.is_none_or(|guard| guard().is_ok())
+    }
+
     #[doc(hidden)]
     pub fn __set_probe_hook(&self, hook: Arc<dyn Fn(&str) + Send + Sync>) {
         *self.probe_hook.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(hook);
@@ -431,6 +437,10 @@ impl HostTerminalBackend {
             return Err("관문 없이 준비한 터미널은 이 엔진이 아직 열지 못합니다".to_owned());
         }
         let saved = self.gateways.get(place).ok_or_else(|| "준비한 관문을 찾지 못했습니다. 터미널을 닫았다가 다시 여세요".to_owned())?;
+        // ping 뒤 PTY를 띄우기 직전에도 본다: 그 사이에 바뀐 node가 CLI의 첫 훅을 돌리지 않게
+        if !self.node_unchanged() {
+            return Err("훅을 돌리는 node가 바뀌어 열지 않았습니다. 서버를 다시 띄우세요".to_owned());
+        }
         let launch = host_files::pty_launch(
             Some(place),
             saved.cli.kind,
@@ -488,7 +498,8 @@ impl HostTerminalBackend {
             return false;
         };
         match tokio::time::timeout(Duration::from_secs(HOST_PING_SECONDS + 10), child.wait()).await {
-            Ok(Ok(status)) => status.success(),
+            // ping을 돌린 node가 정해 둔 그 파일이어야 닿은 것이다(ping 사이에 바뀌었으면 바뀐 node로 얻은 답이다)
+            Ok(Ok(status)) => status.success() && self.node_unchanged(),
             _ => false,
         }
     }

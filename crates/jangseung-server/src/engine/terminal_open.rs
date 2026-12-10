@@ -305,18 +305,24 @@ impl EngineApp {
                 Arc::new(move || boot.terminal_conversation().filter(|(cli, _)| cli == "claude").map(|(_, conversation)| conversation))
             }),
             on_violation: Some({
-                let (weak, id) = (weak, id.to_owned());
+                let (weak, id, backend) = (weak, id.to_owned(), backend.clone());
                 Arc::new(move |reason: &str| {
                     // 감시가 찾은 위반(관문 파일 변조·훅 없이 뜬 CLI·훅 node가 바뀜)은 세션 쪽에서 처리한다(Node `terminalViolation(id, reason)`)
                     let (Some(app), Ok(runtime)) = (weak.upgrade(), tokio::runtime::Handle::try_current()) else {
                         eprintln!("[b-studio] 감시가 찾은 위반을 세션에 알리지 못했습니다(서버가 끝나는 중이거나 실행기를 찾지 못했습니다): {reason}");
                         return;
                     };
-                    let (id, reason) = (id.clone(), reason.to_owned());
+                    let (id, reason, backend) = (id.clone(), reason.to_owned(), backend.clone());
                     runtime.spawn(async move {
                         match app.terminal_violation_host(&id).await {
                             Ok(violation_host) => super::violation_run::terminal_violation(&violation_host, &reason).await,
                             Err(message) => eprintln!("[b-studio] 감시가 찾은 위반을 받을 세션이 없습니다({message}): {reason}"),
+                        }
+                        // 훅을 돌리는 node가 바뀌었으면 터미널을 닫는다: 바뀐 node가 도는 훅은 관문에 닿지 않을 수 있어(위반을 받을 길이 그 훅뿐이다)
+                        // 세션에 담은 위반만으로는 CLI를 멈추지 못한다. 새 열기는 `host_backend`가 서버를 다시 띄울 때까지 거절한다
+                        let node_changed = tokio::task::spawn_blocking(move || !backend.node_unchanged()).await.unwrap_or(true);
+                        if node_changed {
+                            app.terminals().close(&id);
                         }
                     });
                 })
@@ -351,10 +357,21 @@ impl EngineApp {
 /// 열기가 실패한 뒤 만들던 것을 되돌린다: 관문 서버, 관문 폴더의 파일(토큰 포함), 기억한 관문. **코어가 열기 표시를 쥔 채 부른다**(`on_open_failed`):
 /// 그 사이의 새 열기는 기다리므로 여기서 지우는 것은 이 실패한 열기의 것뿐이다(PTY·감시 등록은 코어가 실패 때 거둔다). 서버가 끝나는 중이어도 폴더는 지운다. 하나가 실패해도 다음을 한다
 async fn undo_open(app: Option<Arc<EngineApp>>, id: &str, sandbox_id: &str, backend: &Arc<HostTerminalBackend>) {
-    if let Some(app) = app {
-        app.gateways().close(id).await;
+    // 토큰이 든 폴더와 기억한 관문을 먼저 지운다. 단계마다 패닉을 따로 잡아 한 단계가 죽어도 다음을 한다(독립 검토 L1)
+    match CatchPanic::new(TerminalBackend::remove(backend.as_ref(), sandbox_id)).await {
+        Ok(Ok(())) => {}
+        Ok(Err(message)) => eprintln!("[b-studio] 열기에 실패한 터미널의 관문 설정을 지우지 못했습니다: {message}"),
+        Err(()) => eprintln!("[b-studio] 열기에 실패한 터미널의 관문 설정을 지우다 내부 오류가 났습니다"),
     }
-    if let Err(message) = TerminalBackend::remove(backend.as_ref(), sandbox_id).await {
-        eprintln!("[b-studio] 열기에 실패한 터미널의 관문 설정을 지우지 못했습니다: {message}");
+    // 관문 서버 닫기는 상한을 둔다: 열기 표시를 쥔 채 부르므로 여기서 매달리면 이 세션의 새 열기가 모두 기다린다
+    if let Some(app) = app {
+        match tokio::time::timeout(UNDO_CLOSE_LIMIT, CatchPanic::new(async { app.gateways().close(id).await })).await {
+            Ok(Ok(())) => {}
+            Ok(Err(())) => eprintln!("[b-studio] 열기에 실패한 터미널의 관문 서버를 닫다 내부 오류가 났습니다"),
+            Err(_) => eprintln!("[b-studio] 열기에 실패한 터미널의 관문 서버를 상한 안에 닫지 못했습니다"),
+        }
     }
 }
+
+/// 되돌림에서 관문 서버를 닫기를 기다리는 상한
+const UNDO_CLOSE_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);

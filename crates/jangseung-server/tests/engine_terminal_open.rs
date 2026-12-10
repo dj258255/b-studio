@@ -393,6 +393,70 @@ async fn ping이_통과하지_못하면_터미널을_열지_않고_관문과_파
     stop(&engine, &id).await;
 }
 
+#[tokio::test]
+async fn ping_사이에_node가_바뀌면_터미널을_열지_않는다() {
+    // 신원은 열기 맨 앞에서 본다. 그 뒤 관문·파일·ping이 지나는 사이에 바뀐 node로 ping이 통과해도 PTY를 열지 않는다(독립 검토 L2)
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let node = put_node(&world.bin);
+    let engine = start(&world, &[], world.process_env()).await;
+    let id = make_session(&world, &engine).await;
+    let backend = engine.app.host_backend().unwrap();
+    let bytes = std::fs::read(&node).unwrap();
+    backend.__set_probe_hook(Arc::new(move |_place: &str| {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        // 같은 내용으로 다시 쓴다: ping은 그대로 통과하지만 같은 파일이 아니다(ctime)
+        std::fs::write(&node, &bytes).unwrap();
+    }));
+    let (status, message) = answer(&open(&engine, &id, OPEN).await);
+    assert_eq!(status, 502, "{message}");
+    assert!(launched(&world).is_empty(), "바뀐 node로 CLI를 띄웠다");
+    // 바뀐 뒤에는 서버가 백엔드를 다시 내주지 않으므로(`host_backend` 거절) 미리 쥔 백엔드로 남은 것을 본다
+    assert!(engine.app.gateways().is_empty(), "관문 서버가 남았다");
+    assert_eq!(gateway_dir_entries(&world), Vec::<String>::new(), "관문 폴더의 파일이 남았다");
+    assert!(backend.watches().is_empty() && backend.gateways().is_empty(), "감시나 기억한 관문이 남았다");
+    assert!(engine.app.host_backend().is_err(), "바뀐 node로 다음 열기를 받는다");
+    stop(&engine, &id).await;
+}
+
+#[tokio::test]
+async fn 백엔드는_ping_뒤와_pty_직전에_각각_node를_다시_본다() {
+    // 두 확인은 서로를 받친다. 하나씩 따로 잡히도록 백엔드의 닿음 확인과 열기를 직접 부른다
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let node = put_node(&world.bin);
+    let engine = start(&world, &[], world.process_env()).await;
+    let id = make_session(&world, &engine).await;
+    assert_eq!(open(&engine, &id, OPEN).await.status(), 200);
+    let backend = engine.app.host_backend().unwrap();
+    assert_eq!(open(&engine, &id, r#"{"action":"close"}"#).await.status(), 200);
+    // 닫아도 기억한 관문(자리)은 멈출 때까지 남는다
+    let names = gateway_dir_entries(&world);
+    assert_eq!(names.len(), 1, "{names:?}");
+    let dir = world.root.join("gateway").join(&names[0]);
+    let place = [dir.clone(), dir.canonicalize().unwrap()]
+        .into_iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .find(|place| backend.gateways().get(place).is_some())
+        .expect("기억한 관문의 자리");
+    use jangseung_server::engine::terminal_core::{OpenOptions, TerminalBackend, TerminalSize};
+    assert!(TerminalBackend::reachable(backend.as_ref(), &place).await, "바뀌기 전에는 닿는다");
+    // 같은 내용으로 다시 쓴다: ping은 통과하지만 같은 파일이 아니다
+    std::fs::write(&node, std::fs::read(&node).unwrap()).unwrap();
+    assert!(!TerminalBackend::reachable(backend.as_ref(), &place).await, "바뀐 node로 돌린 ping을 닿았다고 봤다");
+    let options = OpenOptions {
+        id: id.clone(),
+        size: TerminalSize { cols: 80, rows: 24 },
+        initial_prompt: None,
+        resume_conversation: None,
+        on_data: Arc::new(|_| {}),
+        on_exit: Arc::new(|_| {}),
+    };
+    let opened = TerminalBackend::open(backend.as_ref(), &place, options).await;
+    assert!(opened.as_ref().is_err_and(|message| message.contains("node")), "바뀐 node로 PTY를 띄웠다: {:?}", opened.as_ref().err());
+    stop(&engine, &id).await;
+}
+
 // ───────────────────────── 열린 뒤 node가 바뀌면 ─────────────────────────
 
 #[tokio::test]
@@ -425,6 +489,8 @@ async fn 열린_뒤_node가_덮어써지면_감시가_위반으로_잡고_다음
     assert!(warned, "화면에 경고가 가지 않았다");
     let (boot, _) = engine.app.live_session(&id).unwrap();
     wait_until("위반이 담김", || boot.has_pending_violation()).await;
+    // 바뀐 node가 도는 훅은 관문에 닿지 않을 수 있다(위반을 받을 길이 그 훅뿐이다): 터미널을 닫아 CLI를 멈춘다(독립 검토 M1)
+    wait_until("터미널이 닫힘", || !engine.app.terminals().is_active(&id)).await;
     // 열린 터미널의 다음 요청 시작도 위반을 받는다(처리기가 살아 있는 위반을 읽는다)
     let address = engine.app.gateways().ensure(&id, start_with_handlers(|| unreachable!("관문은 이미 떠 있다"), "127.0.0.1".to_owned())).await.unwrap();
     let port: u16 = address.hook_url.rsplit(':').next().unwrap().split('/').next().unwrap().parse().unwrap();
@@ -433,7 +499,8 @@ async fn 열린_뒤_node가_덮어써지면_감시가_위반으로_잡고_다음
     assert_eq!(raw_request(port, &head).await.status(), 200);
     let host = engine.app.terminal_run_host(&id).await.unwrap();
     let run = open_terminal_run(&host).expect("실행이 열렸다");
-    assert!(run.terminal().violation.as_deref().is_some_and(|text| text.contains("node")), "{:?}", run.terminal().violation);
+    // 터미널을 닫으며 감시도 내려갔으므로 살아 있는 위반은 "감시 없음"이다. 어느 글이든 위반이 실린다(통과로 접히지 않는다)
+    assert!(run.terminal().violation.as_deref().is_some_and(|text| text.contains("node") || text.contains("감시")), "{:?}", run.terminal().violation);
     assert!(release_ticket(&host, run.ticket));
     host.runs().clear_if(run.ticket);
     // 서버는 같은 node로 새 터미널을 열어 주지 않는다(바뀐 뒤에는 서버를 다시 띄울 때까지 거절)
