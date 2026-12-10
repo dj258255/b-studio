@@ -200,6 +200,8 @@ pub struct TerminalTarget {
     pub on_violation: Option<Arc<dyn Fn(&str) + Send + Sync>>,
     /// 출력 바이트 갈고리(T7)
     pub tap: Option<Arc<dyn OutputTap>>,
+    /// 열기가 실패하면(패닉 포함) 열기 표시를 풀기 **전에** 부른다: 부르는 쪽이 만든 것(관문·폴더)을 되돌린다. 표시를 쥔 채라 그 사이의 새 열기는 기다린다
+    pub on_open_failed: Option<Arc<dyn Fn() -> BoxFut<'static, ()> + Send + Sync>>,
 }
 
 pub struct OpenOptions {
@@ -944,6 +946,14 @@ impl TerminalCore {
         Some(Presence { cli_alive: state.cli, start_pending_since: state.start_pending_since })
     }
 
+    /// 이 세션의 터미널이 지금 떠 있거나 여는 중인가(열기가 실패한 뒤 되돌려도 되는지 가리는 데 쓴다: 살아 있거나 다른 열기가 도는 것은 건드리지 않는다)
+    pub fn is_active(&self, session: &str) -> bool {
+        self.get(session).is_some_and(|cell| {
+            let state = cell.lock();
+            state.live.is_some() || state.opening.is_some()
+        })
+    }
+
     pub fn cli_alive(&self, session: &str) -> bool {
         self.presence(session).is_some_and(|presence| presence.cli_alive)
     }
@@ -1018,6 +1028,7 @@ impl OpenWork {
     async fn run(self, guard: OpeningGuard) {
         let core = self.core.clone();
         let cell = self.cell.clone();
+        let undo = self.target.on_open_failed.clone();
         let gen_slot = Arc::new(AtomicU64::new(0));
         let outcome = CatchPanic::new(self.work(gen_slot.clone())).await;
         let failure = match outcome {
@@ -1043,6 +1054,12 @@ impl OpenWork {
             state.emit(&TerminalMessage::Status { state: StatusState::Closed, message: Some(failure.message.clone()), size: None });
         }
         effects.run(&core);
+        // 부르는 쪽이 만든 것(관문·폴더)을 열기 표시를 쥔 채 되돌린다: 그 사이의 새 열기는 기다리므로 되돌림이 새 열기의 것을 지우지 않는다
+        if let Some(undo) = undo {
+            if CatchPanic::new(undo()).await.is_err() {
+                eprintln!("[b-studio] 열기에 실패한 터미널을 되돌리다 내부 오류가 났습니다");
+            }
+        }
         let error = if failure.refused { TerminalError::new(409, failure.message) } else { TerminalError::new(502, format!("터미널을 열지 못했습니다: {}", failure.message)) };
         guard.finish(Err(error));
     }

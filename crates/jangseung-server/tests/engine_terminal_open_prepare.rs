@@ -1,5 +1,5 @@
 //! 열기 앞 준비(H8a+b, ADR-337, #1807): 엔진이 이 컴퓨터 방식 터미널 백엔드를 쥐고, 훅 스크립트를 돌릴 node 경로를 정하고, 처리기에 감시 등록부를 꽂고, 열기 범위를 claude-code + 이 컴퓨터 방식으로 좁힌다.
-//! 열기 라우트는 아직 501이다(켜는 것은 H8c). 진짜 docker·모델·CLI·진짜 PTY를 쓰지 않는다. 모든 폴더는 임시 폴더다. 세션은 `POST /api/sessions`로 만든다(가짜 docker).
+//! 열기 성공 길(H8c, ADR-339)은 `engine_terminal_open.rs`가 시험한다. 이 파일은 준비만 본다. 진짜 docker·모델·CLI·진짜 PTY를 쓰지 않는다. 모든 폴더는 임시 폴더다. 세션은 `POST /api/sessions`로 만든다(가짜 docker).
 //! 기계에 달린 값(임시 경로·포트)은 기대값에 넣지 않는다.
 mod common;
 
@@ -418,7 +418,7 @@ async fn 감시_등록_키와_처리기_조회_키는_같은_샌드박스_id다(
     stop_watch();
     assert!(!prepared.backend.watches().has(&sandbox));
     assert_eq!(violation_after_prompt(prepared.handlers.clone()).await.as_deref(), Some(jangseung_server::engine::turn_front::WATCH_MISSING));
-    // 세션 id로 등록한 것은 (샌드박스 id와 다를 때) 이 세션의 감시가 아니다는 점을 고정하지 않는다: 코어가 조회하는 둘째 열쇠(`registry.get(id)`)는 옛 호환일 뿐이다
+    // 세션 id로 등록한 감시는 이 세션의 감시가 아니다(둘째 열쇠는 지웠다, ADR-339): `engine_terminal_open.rs`가 고정한다
     stop(&engine, &id).await;
 }
 
@@ -493,15 +493,13 @@ async fn 컨테이너_방식이면_준비를_거절한다() {
 }
 
 #[tokio::test]
-async fn 준비가_끝나도_열기_라우트는_여전히_501이고_아무것도_만들지_않는다() {
+async fn 준비만_부르면_관문도_터미널도_파일도_만들지_않는다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     put_node(&world.bin);
     let engine = start(&world, &[], world.process_env()).await;
     let id = make_session(&world, &engine).await;
     engine.app.prepare_terminal_open(&id).await.unwrap_or_else(|refusal| panic!("{refusal:?}"));
-    let response = send(&engine, "POST", &format!("/api/sessions/{id}/terminal"), Some(r#"{"action":"open","cols":80,"rows":24}"#)).await;
-    assert_eq!(response.status(), 501, "{}", String::from_utf8_lossy(&response.body));
     assert!(engine.app.gateways().is_empty());
     assert!(engine.app.terminals().presence(&id).is_none());
     assert_eq!(std::fs::read_dir(world.root.join("gateway")).unwrap().count(), 0);

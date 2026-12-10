@@ -976,3 +976,52 @@ async fn closing_while_the_watch_is_starting_ends_closed_and_stops_the_watch() {
     assert!(fake.calls().contains(&"watch:stop".to_string()));
     assert_eq!(core.write("s", "x").unwrap_err().status, 409);
 }
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_failed_opens_undo_runs_while_the_opening_mark_is_held() {
+    // 열기가 실패한 뒤의 되돌림(관문·폴더 지우기)은 열기 표시를 쥔 채 돈다: 그 사이에 온 새 열기는 새로 열지 않고 기다린다.
+    // 표시를 먼저 풀면 새 열기가 관문을 띄운 뒤에 옛 되돌림이 그 관문을 지울 수 있다(커밋 보안 검토 지적, ADR-339)
+    let core = TerminalCore::default();
+    let bad = Fake::new(FakeOpts { unreachable: true, ..Default::default() });
+    let (entered, release) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let mut failing = (*target("sb", None, &bad.log, true, None)).clone();
+    failing.on_open_failed = Some({
+        let (entered, release) = (entered.clone(), release.clone());
+        Arc::new(move || {
+            let (entered, release) = (entered.clone(), release.clone());
+            Box::pin(async move {
+                entered.notify_one();
+                release.notified().await;
+            })
+        })
+    });
+    let first = tokio::spawn(core.open("a", Arc::new(failing), dflt(), bad.clone(), None));
+    tokio::time::timeout(Duration::from_secs(5), entered.notified()).await.expect("열기가 실패했는데 되돌림을 부르지 않았다");
+    assert!(core.is_active("a"), "되돌림이 도는 동안 열기 표시가 서 있어야 한다");
+    let good = Fake::new(FakeOpts::default());
+    let second = tokio::spawn(core.open("a", open_target("sb"), dflt(), good.clone(), None));
+    settle().await;
+    assert!(good.calls().is_empty(), "되돌림이 끝나기 전에 새 열기가 시작됐다: {:?}", good.calls());
+    release.notify_one();
+    assert_eq!(first.await.unwrap().unwrap_err().status, 502);
+    assert_eq!(second.await.unwrap().unwrap_err().status, 502, "기다리던 쪽은 같은 실패를 받는다");
+    // 되돌림이 끝난 뒤에는 다시 열 수 있다
+    core.open("a", open_target("sb"), dflt(), good.clone(), None).await.unwrap();
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_panic_while_opening_still_runs_the_undo_before_releasing_the_mark() {
+    let core = TerminalCore::default();
+    let bad = Fake::new(FakeOpts { prepare_panics: true, ..Default::default() });
+    let undone = Arc::new(AtomicBool::new(false));
+    let mut failing = (*target("sb", None, &bad.log, true, None)).clone();
+    failing.on_open_failed = Some({
+        let undone = undone.clone();
+        Arc::new(move || {
+            let undone = undone.clone();
+            Box::pin(async move { undone.store(true, Ordering::SeqCst) })
+        })
+    });
+    assert_eq!(core.open("a", Arc::new(failing), dflt(), bad.clone(), None).await.unwrap_err().status, 502);
+    assert!(undone.load(Ordering::SeqCst), "패닉한 열기도 되돌림을 돌려야 한다");
+}

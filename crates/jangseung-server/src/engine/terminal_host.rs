@@ -34,7 +34,7 @@ use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 use super::terminal_core::{spawn_host_pty, BoxFut, OpenOptions, PtyHandle, TerminalBackend, TerminalTarget, WatchStop};
-use super::terminal_watch::{GatewayFiles, HostWatch, ProcessExpect, ProcessSource, SystemProcesses, WatchConfig, WatchRegistry, WatchSetup};
+use super::terminal_watch::{GatewayFiles, HostWatch, NodeGuard, ProcessExpect, ProcessSource, SystemProcesses, WatchConfig, WatchRegistry, WatchSetup};
 
 /// 상태 줄 설정 파일을 읽는 상한. 정상 설정 파일은 이보다 훨씬 작다
 const SETTINGS_READ_CAP: u64 = 1024 * 1024;
@@ -300,6 +300,8 @@ pub struct HostTerminalBackend {
     watch_source: Mutex<(Arc<dyn ProcessSource>, WatchConfig)>,
     /// 열린 터미널의 감시(열기·턴 끝이 묻는 자리). 열쇠는 `target.sandbox_id`다
     watches: Arc<WatchRegistry>,
+    /// 훅을 돌리는 node가 정한 그 파일인지 보는 검사(H8c, ADR-339). 엔진이 백엔드를 만들 때 단다(`EngineApp::host_backend`). 감시가 주기마다 부른다. 없으면 감시는 node를 보지 않는다
+    node_guard: Mutex<Option<NodeGuard>>,
 }
 
 fn parse_gateway_address(text: &str) -> Result<GatewayAddress, String> {
@@ -325,7 +327,24 @@ impl HostTerminalBackend {
             probe_hook: Mutex::new(None),
             watch_source: Mutex::new((Arc::new(SystemProcesses::new()), WatchConfig::default())),
             watches: Arc::new(WatchRegistry::default()),
+            node_guard: Mutex::new(None),
         }
+    }
+
+    /// 그 세션이 기억한 관문(토큰이 든 기대 파일)을 잊는다. 세션이 멈출 때 부른다(폴더를 지우기 **전에**: 잊은 관문은 감시가 복구하지 않는다). 없으면 아무 일도 없다
+    pub fn forget_sandbox(&self, sandbox_id: &str) {
+        self.gateways.forget_sandbox(sandbox_id);
+    }
+
+    /// 감시가 주기마다 부르는 node 신원 검사를 단다. 이미 열린 터미널의 감시에는 닿지 않는다(감시를 시작할 때 쥔다): 백엔드를 만든 직후, 첫 열기 전에 단다
+    pub fn set_node_guard(&self, guard: NodeGuard) {
+        *self.node_guard.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(guard);
+    }
+
+    /// 정해 둔 node가 지금도 그 파일인가(검사를 달지 않았으면 참). 열기 맨 앞의 확인 뒤 관문·파일·ping이 지나는 사이에 바뀌었으면, ping이 통과해도 PTY를 열지 않는다
+    pub fn node_unchanged(&self) -> bool {
+        let guard = self.node_guard.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        guard.is_none_or(|guard| guard().is_ok())
     }
 
     #[doc(hidden)]
@@ -418,6 +437,10 @@ impl HostTerminalBackend {
             return Err("관문 없이 준비한 터미널은 이 엔진이 아직 열지 못합니다".to_owned());
         }
         let saved = self.gateways.get(place).ok_or_else(|| "준비한 관문을 찾지 못했습니다. 터미널을 닫았다가 다시 여세요".to_owned())?;
+        // ping 뒤 PTY를 띄우기 직전에도 본다: 그 사이에 바뀐 node가 CLI의 첫 훅을 돌리지 않게
+        if !self.node_unchanged() {
+            return Err("훅을 돌리는 node가 바뀌어 열지 않았습니다. 서버를 다시 띄우세요".to_owned());
+        }
         let launch = host_files::pty_launch(
             Some(place),
             saved.cli.kind,
@@ -475,7 +498,8 @@ impl HostTerminalBackend {
             return false;
         };
         match tokio::time::timeout(Duration::from_secs(HOST_PING_SECONDS + 10), child.wait()).await {
-            Ok(Ok(status)) => status.success(),
+            // ping을 돌린 node가 정해 둔 그 파일이어야 닿은 것이다(ping 사이에 바뀌었으면 바뀐 node로 얻은 답이다)
+            Ok(Ok(status)) => status.success() && self.node_unchanged(),
             _ => false,
         }
     }
@@ -525,8 +549,9 @@ impl TerminalBackend for HostTerminalBackend {
             Some(_) if tokio::runtime::Handle::try_current().is_err() => HostWatch::missing(report, "관문 감시를 시작하지 못했습니다(실행기를 찾지 못했습니다)"),
             Some(saved) => {
                 let (procs, config) = self.watch_source.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+                let node_guard = self.node_guard.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
                 HostWatch::spawn(WatchSetup {
-                    files: Arc::new(GatewayFiles::new(saved.clone(), Some(self.gateways.clone()))),
+                    files: Arc::new(GatewayFiles::new(saved.clone(), Some(self.gateways.clone())).with_node_guard(node_guard)),
                     expect: ProcessExpect::of(&saved),
                     // PTY의 pid. 모르면 프로세스 검사는 "할 수 없음"이다(0으로 바꾸지 않는다)
                     root_pid: handle.pid().map(i64::from),

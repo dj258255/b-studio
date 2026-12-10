@@ -1111,8 +1111,8 @@ impl ProcessSource for HookedCli {
     }
 }
 
-/// 믿을 수 있는 진짜 감시(가짜 파일·프로세스 검사)를 만들어 세션 id로 등록한다
-async fn healthy_watch(id: &str) -> (Arc<WatchRegistry>, HostWatch, jangseung_server::engine::terminal_watch::WatchRegistration) {
+/// 믿을 수 있는 진짜 감시(가짜 파일·프로세스 검사)를 만들어 샌드박스 id로 등록한다(처리기가 찾는 열쇠다, ADR-339)
+async fn healthy_watch(sandbox_id: &str) -> (Arc<WatchRegistry>, HostWatch, jangseung_server::engine::terminal_watch::WatchRegistration) {
     let expect = ProcessExpect { kind: CliKind::Claude, cli_path: WATCH_CLI.to_owned(), settings_path: WATCH_SETTINGS.to_owned(), mcp_path: WATCH_MCP.to_owned() };
     let config = WatchConfig { file_interval: Duration::from_secs(3600), ps_interval: Duration::from_secs(3600), ..WatchConfig::default() };
     let watch = HostWatch::spawn(WatchSetup { files: Arc::new(CleanFiles), expect, root_pid: Some(100), procs: Arc::new(HookedCli), report: Arc::new(|_| {}), config });
@@ -1120,7 +1120,7 @@ async fn healthy_watch(id: &str) -> (Arc<WatchRegistry>, HostWatch, jangseung_se
     tokio::time::timeout(Duration::from_secs(10), control.recheck()).await.expect("감시 검사가 끝나지 않았습니다");
     assert!(control.view().problems.is_empty() && control.view().live.is_empty(), "{:?}", control.view());
     let registry = Arc::new(WatchRegistry::default());
-    let registration = registry.register(id, control);
+    let registration = registry.register(sandbox_id, control);
     (registry, watch, registration)
 }
 
@@ -1142,7 +1142,7 @@ async fn 턴_끝_앞쪽은_읽기만_실행이_바뀌지_않았을_때만_통과
     let engine = start(&world, false).await;
     let session = make_session(&world, &engine, success_answers()).await;
     let work = world.work_dir(&session.id);
-    let (registry, _watch, _registration) = healthy_watch(&session.id).await;
+    let (registry, _watch, _registration) = healthy_watch(world.stored(&session.id)["sandbox"]["id"].as_str().unwrap()).await;
     let host = engine.app.terminal_front_host(&session.id, Some(registry.clone())).await.unwrap();
 
     let same = open_real(&engine, &session.id, "읽기만", true, &registry).await;
@@ -1169,7 +1169,7 @@ async fn 턴_끝_앞쪽은_감시_등록이_없으면_통과시키지_않고_미
     let engine = start(&world, false).await;
     let session = make_session(&world, &engine, success_answers()).await;
     let work = world.work_dir(&session.id);
-    let (registry, _watch, _registration) = healthy_watch(&session.id).await;
+    let (registry, _watch, _registration) = healthy_watch(world.stored(&session.id)["sandbox"]["id"].as_str().unwrap()).await;
     let (boot, _) = engine.app.live_session(&session.id).expect("세션");
     let missing = engine.app.terminal_front_host(&session.id, None).await.unwrap();
     let healthy = engine.app.terminal_front_host(&session.id, Some(registry.clone())).await.unwrap();

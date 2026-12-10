@@ -515,7 +515,6 @@ pub struct EngineFrontHost {
     violation: EngineViolationHost,
     revert: EngineRevertEffects,
     boot: Arc<LiveBoot>,
-    id: String,
     /// 열린 터미널의 감시 등록부. 이어지지 않았으면(`None`) 감시를 읽을 수 없는 것이고 [`verify_watch`]가 문제로 읽는다
     watches: Option<Arc<WatchRegistry>>,
 }
@@ -538,8 +537,8 @@ impl FrontHost for EngineFrontHost {
 
     fn watch(&self) -> Option<Arc<dyn WatchProbe>> {
         let registry = self.watches.as_ref()?;
-        // 감시는 샌드박스 id를 열쇠로 등록된다(`target.sandbox_id`)
-        let control = registry.get(self.boot.sandbox_id()).or_else(|| registry.get(&self.id))?;
+        // 감시는 샌드박스 id를 열쇠로 등록된다(`target.sandbox_id`). 세션 id로 한 번 더 찾지 않는다(틀린 열쇠의 감시는 "등록 없음"이다, ADR-339)
+        let control = registry.get(self.boot.sandbox_id())?;
         Some(control)
     }
 
@@ -581,6 +580,6 @@ impl EngineApp {
         let violation = self.terminal_violation_host(id).await?;
         let (boot, shared) = (violation.close_host().boot().clone(), violation.close_host().shared().clone());
         let revert = EngineRevertEffects::new(boot.clone(), shared, id);
-        Ok(EngineFrontHost { violation, revert, boot, id: id.to_owned(), watches })
+        Ok(EngineFrontHost { violation, revert, boot, watches })
     }
 }
