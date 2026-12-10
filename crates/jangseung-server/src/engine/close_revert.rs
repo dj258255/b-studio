@@ -363,7 +363,7 @@ impl EngineRevertEffects {
     }
 
     /// 체크포인트 저장소(`session.checkpoints`): 작업 복사본의 Git + a1의 훅 세트
-    fn repo(&self) -> Repo {
+    pub(super) fn repo(&self) -> Repo {
         let mut repo = session_repo(self.boot.state_dir());
         repo.hook = Some(self.boot.checkpoint_hook(None));
         repo

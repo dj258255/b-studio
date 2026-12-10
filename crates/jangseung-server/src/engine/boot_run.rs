@@ -453,6 +453,11 @@ impl LiveBoot {
         *git = Some(GitMemory { branch: memory.branch, last_checkpoint: memory.last_checkpoint, origin_url });
     }
 
+    /// 만들 때 시크릿 값을 받았는가(시크릿 훅과 게이트 효과가 같은 값을 본다)
+    pub(super) fn has_secrets(&self) -> bool {
+        self.has_secrets
+    }
+
     /// 체크포인트 저장소의 훅 세트(`excludedFiles`·`backupIdentity`·`findSecrets`·`redact`·`onCommitted`, H6a-1). 시크릿 값을 넣어 만든 세션이면 시크릿 훅은 답하지 않는다(빈 목록으로 읽지 않는다)
     pub fn checkpoint_hook(&self, on_committed: Option<super::checkpoint_hooks::OnCommitted>) -> jangseung_io::checkpoint_remote::Hook {
         super::checkpoint_hooks::checkpoint_hook(self.backup_ids.clone(), self.has_secrets, on_committed)
