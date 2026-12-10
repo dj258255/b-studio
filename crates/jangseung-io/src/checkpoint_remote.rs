@@ -188,6 +188,8 @@ fn git_env_from(vars: Vec<(String, String)>) -> Vec<(String, String)> {
     set("GIT_TERMINAL_PROMPT", "0".into());
     set("GIT_OPTIONAL_LOCKS", "0".into());
     set("GIT_ATTR_NOSYSTEM", "1".into());
+    // 옛 grafts 파일(`.git/info/grafts`)을 읽지 않는다: 에이전트가 쓸 수 있어 조상 판정·개수를 속인다. `--no-replace-objects`는 이것을 끄지 않는다(#1786)
+    set("GIT_GRAFT_FILE", "/dev/null".into());
     set("GIT_SSH_COMMAND", ssh);
     env
 }
@@ -1123,7 +1125,7 @@ mod tests {
         let has = |name: &str| env.iter().any(|(k, _)| k == name);
         assert!(!has("GIT_INDEX_FILE") && !has("GIT_CONFIG_PARAMETERS") && has("PATH"));
         assert_eq!(env.iter().find(|(k, _)| k == "GIT_AUTHOR_NAME").map(|(_, v)| v.as_str()), Some("keep"));
-        for (name, value) in [("GIT_TERMINAL_PROMPT", "0"), ("GIT_OPTIONAL_LOCKS", "0"), ("GIT_ATTR_NOSYSTEM", "1")] {
+        for (name, value) in [("GIT_TERMINAL_PROMPT", "0"), ("GIT_OPTIONAL_LOCKS", "0"), ("GIT_ATTR_NOSYSTEM", "1"), ("GIT_GRAFT_FILE", "/dev/null")] {
             assert_eq!(env.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str()), Some(value), "{name}");
         }
     }
@@ -1248,6 +1250,20 @@ mod tests {
         // 하드닝 없는 git은 속는다(시험이 헛돌지 않는다는 확인)
         assert!(!std::process::Command::new("git").arg("-C").arg(dir.path()).args(["merge-base", "--is-ancestor", &a, &c]).status().unwrap().success());
         assert_eq!(git_out(dir.path(), &["rev-list", "--count", &format!("{a}..{c}")]), "2");
+        let repo = repo(dir.path(), "git", None);
+        assert!(repo.is_ancestor(&a, &c).await, "실제로 a는 c의 조상이다");
+        assert!(!repo.is_ancestor(&x, &c).await, "실제로 x는 c의 조상이 아니다");
+        assert_eq!(trim(&repo.git(g!["rev-list", "--count", format!("{a}..{c}")]).await.unwrap()), "2");
+    }
+
+    #[tokio::test]
+    async fn 위조한_info_grafts가_조상_판정과_개수를_속이지_못한다() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, c, x) = chain_and_orphan(dir.path());
+        // 옛 grafts 파일로 c의 부모를 x로 바꿔치기한다(`--no-replace-objects`는 이것을 끄지 않는다: 커밋 보안 검토 지적)
+        std::fs::create_dir_all(dir.path().join(".git/info")).unwrap();
+        std::fs::write(dir.path().join(".git/info/grafts"), format!("{c} {x}\n")).unwrap();
+        assert!(!std::process::Command::new("git").arg("-C").arg(dir.path()).args(["--no-replace-objects", "merge-base", "--is-ancestor", &a, &c]).status().unwrap().success(), "하드닝 인자만으로는 속는다");
         let repo = repo(dir.path(), "git", None);
         assert!(repo.is_ancestor(&a, &c).await, "실제로 a는 c의 조상이다");
         assert!(!repo.is_ancestor(&x, &c).await, "실제로 x는 c의 조상이 아니다");

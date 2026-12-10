@@ -309,7 +309,18 @@ const DEFAULT_AUTHOR: GitAuthor = { name: 'b-studio', email: 'checkpoints@b-stud
  * 것이 달라진다. hooksPath를 /dev/null로 두면 `<hooksPath>/<훅 이름>`이 없어 어떤 훅도 돌지 않는다.
  * 모든 git 호출의 인자 맨 앞(하위 명령보다 앞)에 붙인다
  */
-export const GIT_HARDENING = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'core.attributesFile=/dev/null'];
+export const GIT_HARDENING = [
+  // 에이전트가 쓸 수 있는 replace ref·commit-graph로 조상 판정·개수를 속이지 못하게 한다(이슈 #1786, Rust와 같은 목록)
+  '--no-replace-objects',
+  '-c',
+  'core.commitGraph=false',
+  '-c',
+  'core.hooksPath=/dev/null',
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'core.attributesFile=/dev/null',
+];
 /** Rust로 보낼 기억한 Git 상태. 짝 없는 서로게이트가 napi 경계에서 U+FFFD로 합쳐져 다른 값이 같아지지 않게 단사 변환한다(Rust가 git이 낸 글자도 같은 규칙으로 바꿔 견준다) */
 function rememberedInput(remembered: RememberedGit): Record<string, string | undefined> {
   return {
@@ -1562,6 +1573,8 @@ export function gitEnvFrom(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     GIT_TERMINAL_PROMPT: '0',
     GIT_OPTIONAL_LOCKS: '0',
     GIT_ATTR_NOSYSTEM: '1',
+    // 옛 grafts 파일을 읽지 않는다(이슈 #1786, Rust `git_env`와 같다)
+    GIT_GRAFT_FILE: '/dev/null',
     GIT_SSH_COMMAND: source.GIT_SSH_COMMAND ?? 'ssh -o BatchMode=yes',
   };
 }
