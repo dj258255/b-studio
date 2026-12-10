@@ -452,8 +452,8 @@ pub struct EnginePreToolEffects {
 }
 
 impl EnginePreToolEffects {
-    pub fn new(app: Arc<super::serve::EngineApp>, boot: Arc<LiveBoot>, id: &str, watches: Option<Arc<super::terminal_watch::WatchRegistry>>) -> Self {
-        EnginePreToolEffects { inner: EnginePromptEffects::new(boot, id, watches), app, id: id.to_owned() }
+    pub fn new(app: Arc<super::serve::EngineApp>, boot: Arc<LiveBoot>, shared: super::serve::Shared, id: &str, watches: Option<Arc<super::terminal_watch::WatchRegistry>>) -> Self {
+        EnginePreToolEffects { inner: EnginePromptEffects::new(boot, shared, id, watches), app, id: id.to_owned() }
     }
 }
 

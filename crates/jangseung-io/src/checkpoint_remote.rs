@@ -547,6 +547,11 @@ impl Repo {
     /// 지금 HEAD가 체크포인트 sha보다 앞서 있을 때 그 뒤의 커밋을 풀어 변경으로 되돌린다(`reset --soft`, 이슈 #699). 푼 커밋 수를 돌려준다
     pub async fn uncommit_to(&self, sha: &str) -> Res<Value> {
         let resolved = self.resolve(sha).await?;
+        // 막는 쪽: 체크포인트가 HEAD의 조상이 아니면(되감기·다른 가지) 풀지 않는다. `reset --soft`가 HEAD를 체크포인트 밖으로 옮기지 않게 부르는 쪽의 확인과 별개로 여기서도 본다.
+        // 읽지 못하면 조상이 아닌 것이다(`is_ancestor`는 실패를 거짓으로 읽는다)
+        if !self.is_ancestor(&resolved, "HEAD").await {
+            return fail("체크포인트가 지금 HEAD의 조상이 아니어서 풀지 않았습니다");
+        }
         let count = js::to_number(&self.git(g!["rev-list", "--count", format!("{resolved}..HEAD")]).await?);
         if count == 0.0 {
             return Ok(json!(0));
@@ -877,6 +882,14 @@ async fn dispatch(repo: &mut Repo, op: &str, input: &Value, remembered: Option<&
         "headState" => repo.head_state_value().await,
         "remoteUrl" => Ok(repo.remote_url_value().await),
         "uncommitTo" => repo.uncommit_to(&str_field(input, "sha").unwrap_or_default()).await,
+        // 풀기(`uncommitTo`) 앞의 조상 확인(H6e-4). 인자는 둘 다 체크포인트 ID 꼴(`is_sha`)이어야 하고 아니면 거짓이다(옵션으로 읽히는 값이 git에 닿지 않는다). 거짓은 되돌리는 쪽이다
+        "isAncestor" => {
+            let (ancestor, descendant) = (str_field(input, "ancestor").unwrap_or_default(), str_field(input, "descendant").unwrap_or_default());
+            // 40자 16진수만 받는다: 줄임 sha는 에이전트가 같은 접두의 객체·이름을 만들어 두면 모호해진다(독립 검토 지적)
+            let full = |sha: &str| sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit());
+            let both = full(&ancestor) && full(&descendant);
+            Ok(json!(both && repo.is_ancestor(&ancestor, &descendant).await))
+        }
         "recordPullRequest" => repo.record_pull_request(&str_field(input, "url").unwrap_or_default()).await,
         "assertTrustedGit" => repo.assert_trusted_git(need()?).await.map(|()| Value::Null),
         "assertSafeLocalGit" => repo.assert_safe_local_git().await.map(|()| Value::Null),
@@ -1127,5 +1140,72 @@ mod tests {
         let repo_flaky = repo(dir.path(), &flaky, None);
         assert!(repo_flaky.git(g!["rev-parse", "HEAD"]).await.is_ok());
         assert_eq!(std::fs::read_to_string(log).unwrap().lines().count(), 2);
+    }
+    fn rev(dir: &Path, name: &str) -> String {
+        String::from_utf8(std::process::Command::new("git").arg("-C").arg(dir).args(["rev-parse", name]).output().unwrap().stdout).unwrap().trim().to_owned()
+    }
+
+    #[tokio::test]
+    async fn 풀기는_조상일_때만_하고_소프트_리셋이라_내용을_잃지_않는다() {
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path());
+        let first = rev(dir.path(), "HEAD");
+        std::fs::write(dir.path().join("b.txt"), "b\n").unwrap();
+        sh(dir.path(), &["add", "-A"]);
+        sh(dir.path(), &["commit", "-q", "-m", "agent"]);
+        let repo = repo(dir.path(), "git", None);
+        assert_eq!(repo.uncommit_to(&first).await.unwrap(), json!(1));
+        assert_eq!(rev(dir.path(), "HEAD"), first);
+        assert_eq!(std::fs::read_to_string(dir.path().join("b.txt")).unwrap(), "b\n");
+        let staged = String::from_utf8(std::process::Command::new("git").arg("-C").arg(dir.path()).args(["diff", "--cached", "--name-only"]).output().unwrap().stdout).unwrap();
+        assert_eq!(staged.trim(), "b.txt");
+        // 이미 같은 곳이면 0
+        assert_eq!(repo.uncommit_to(&first).await.unwrap(), json!(0));
+    }
+
+    #[tokio::test]
+    async fn 풀기는_조상이_아닌_체크포인트로는_head를_옮기지_않는다() {
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path());
+        sh(dir.path(), &["checkout", "-q", "-b", "side"]);
+        std::fs::write(dir.path().join("side.txt"), "s\n").unwrap();
+        sh(dir.path(), &["add", "-A"]);
+        sh(dir.path(), &["commit", "-q", "-m", "side"]);
+        let side = rev(dir.path(), "HEAD");
+        sh(dir.path(), &["checkout", "-q", "main"]);
+        std::fs::write(dir.path().join("m.txt"), "m\n").unwrap();
+        sh(dir.path(), &["add", "-A"]);
+        sh(dir.path(), &["commit", "-q", "-m", "main"]);
+        let main = rev(dir.path(), "HEAD");
+        let repo = repo(dir.path(), "git", None);
+        let Err(Fail::Checkpoint(message)) = repo.uncommit_to(&side).await else { panic!("풀면 안 된다") };
+        assert!(message.contains("조상이 아니어서 풀지 않았습니다"), "{message}");
+        assert_eq!(rev(dir.path(), "HEAD"), main, "HEAD가 그대로다");
+        // 없는 sha도 풀지 않는다
+        assert!(repo.uncommit_to(&"a".repeat(40)).await.is_err());
+        assert_eq!(rev(dir.path(), "HEAD"), main);
+    }
+
+    #[tokio::test]
+    async fn is_ancestor_연산은_40자_체크포인트_꼴이_아니면_git에_닿지_않고_거짓이다() {
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path());
+        let first = rev(dir.path(), "HEAD");
+        std::fs::write(dir.path().join("b.txt"), "b\n").unwrap();
+        sh(dir.path(), &["add", "-A"]);
+        sh(dir.path(), &["commit", "-q", "-m", "next"]);
+        let second = rev(dir.path(), "HEAD");
+        let (bin, log) = spy(dir.path(), "");
+        let mut repo = repo(dir.path(), &bin, None);
+        let ask = |a: &str, d: &str| json!({ "ancestor": a, "descendant": d });
+        assert_eq!(dispatch(&mut repo, "isAncestor", &ask(&first, &second), None).await.unwrap(), json!(true));
+        assert_eq!(dispatch(&mut repo, "isAncestor", &ask(&first, &first), None).await.unwrap(), json!(true), "같으면 참");
+        assert_eq!(dispatch(&mut repo, "isAncestor", &ask(&second, &first), None).await.unwrap(), json!(false));
+        let calls_before = std::fs::read_to_string(&log).unwrap().lines().count();
+        for (a, d) in [("--all", second.as_str()), (first.as_str(), "HEAD"), ("-h", "-h"), ("", ""), ("ABCDEF1", "ABCDEF1"), (&first[..7], second.as_str()), (first.as_str(), &second[..12])] {
+            assert_eq!(dispatch(&mut repo, "isAncestor", &ask(a, d), None).await.unwrap(), json!(false), "{a:?} {d:?}");
+        }
+        assert_eq!(dispatch(&mut repo, "isAncestor", &json!({}), None).await.unwrap(), json!(false));
+        assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), calls_before, "꼴이 아닌 값은 git을 부르지 않는다");
     }
 }
