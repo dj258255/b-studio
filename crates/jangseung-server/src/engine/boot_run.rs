@@ -379,12 +379,17 @@ impl LiveBoot {
         let Some(memory) = head.and_then(|head| jangseung_session::git_realign::decide_remember(head, branch, created)) else {
             return Remembered { remembered: false, persist: None };
         };
-        {
-            let mut git = lock(&self.git);
-            let origin_url = git.as_ref().and_then(|have| have.origin_url.clone()).filter(|url| !url.is_empty());
-            *git = Some(GitMemory { branch: memory.branch, last_checkpoint: memory.last_checkpoint, origin_url });
-        }
+        self.set_git_memory(memory);
         Remembered { remembered: true, persist: super::session_effects::schedule_persist(self, shared, id) }
+    }
+
+    /// 기억한 Git을 `memory`로 바꾼다(원격 주소는 그대로, 빈 글자는 버린다). 저장은 예약하지 않는다: 부르는 쪽이 한다.
+    /// 체크포인트 저장은 이것을 **표 잠금을 쥔 채** 부른다(`record_checkpoint_with_memory`): 스냅샷의 체크포인트 목록과 이 기억이 같은 잠금 안에서 함께 바뀐다(H6d-2b, 결정 D3).
+    /// 잠금 순서는 표 → 기억이다(기억의 잠금은 잎이다)
+    pub(super) fn set_git_memory(&self, memory: jangseung_session::git_realign::Memory) {
+        let mut git = lock(&self.git);
+        let origin_url = git.as_ref().and_then(|have| have.origin_url.clone()).filter(|url| !url.is_empty());
+        *git = Some(GitMemory { branch: memory.branch, last_checkpoint: memory.last_checkpoint, origin_url });
     }
 
     /// 체크포인트 저장소의 훅 세트(`excludedFiles`·`backupIdentity`·`findSecrets`·`redact`·`onCommitted`, H6a-1). 시크릿 값을 넣어 만든 세션이면 시크릿 훅은 답하지 않는다(빈 목록으로 읽지 않는다)
@@ -438,7 +443,7 @@ impl LiveBoot {
     }
 
     /// 켜기 전 거름. **상태 코어를 건드리기 전에** 본다(걸리면 아무것도 바뀌지 않는다). 거름이 보는 프로젝트와 켜기 모듈이 쓰는 프로젝트는 같은 값이다(`self.project`)
-    fn screen(&self) -> Result<(), BootRunError> {
+    pub(super) fn screen(&self) -> Result<(), BootRunError> {
         if let Err(reasons) = screen_project(&self.project(), &self.request()) {
             return Err(BootRunError::Unsupported(format!("이 프로젝트는 Rust 엔진이 아직 켜지 못합니다: {}", reasons.join("; "))));
         }
@@ -860,6 +865,31 @@ impl EngineApp {
         let table = locked(&shared);
         let boot = table.get(session_id).and_then(|entry| entry.live_boot()).ok_or("살아 있는 세션이 아닙니다")?;
         boot.state.begin_terminal_run(run_id)
+    }
+
+    /// 시험용: 이 세션의 터미널 실행 하나의 단계를 바꾼다(`set_phase`). 바뀌었으면 `true`
+    pub fn set_terminal_phase_for_test(&self, session_id: &str, ticket: u64, phase: jangseung_session::claim::Phase) -> bool {
+        let Some(shared) = self.table() else { return false };
+        let table = locked(&shared);
+        table.get(session_id).and_then(|entry| entry.live_boot()).is_some_and(|boot| boot.state.set_phase(ticket, phase))
+    }
+
+    /// 시험용: 이 세션의 터미널 실행 하나가 (열려 있는가, 저장 중인가, 닫기를 시작했는가)와 점유의 단계. 살아 있는 세션이 아니면 `None`
+    pub fn terminal_run_flags_for_test(&self, session_id: &str, ticket: u64) -> Option<((bool, bool, bool), Option<jangseung_session::claim::Phase>)> {
+        let shared = self.table()?;
+        let table = locked(&shared);
+        let boot = table.get(session_id)?.live_boot()?;
+        Some(((boot.state.terminal_run_open(ticket), boot.state.terminal_run_saving(ticket), boot.state.terminal_run_closed(ticket)), boot.state.claim_view().phase))
+    }
+
+    /// 시험용: 이 세션의 터미널 실행 하나의 닫기를 시작한다(`begin_terminal_close`, 끝 상태는 완료). 처음 시작했으면 `true`
+    pub fn close_terminal_run_for_test(&self, session_id: &str, ticket: u64) -> bool {
+        let Some(shared) = self.table() else { return false };
+        let table = locked(&shared);
+        table
+            .get(session_id)
+            .and_then(|entry| entry.live_boot())
+            .is_some_and(|boot| boot.state.begin_terminal_close(ticket, jangseung_session::terminal::CloseKind::Settle(jangseung_session::outcome::FinishedStatus::Done)).is_some())
     }
 
     /// 시험용: 스냅샷에 "사람을 기다림" 표시(`terminalAttention`)를 건다(이 엔진에는 알림 훅이 없어 표시를 거는 길이 없다). 세션이 없으면 `false`

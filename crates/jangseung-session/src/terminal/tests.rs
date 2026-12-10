@@ -414,3 +414,29 @@ fn saving_run_of_an_unknown_or_replaced_ticket_is_never_accepted() {
     assert!(!state.terminal_run_saving(first));
     assert!(state.terminal_run_saving(second));
 }
+
+#[test]
+fn reattach_reopens_only_a_saving_run_that_has_not_started_closing() {
+    use crate::claim::Phase;
+    let state = ready();
+    let ticket = state.begin_terminal_run("run1").unwrap();
+    // 이미 붙어 있는 실행(진행·취소 중)은 다시 붙이지 않는다
+    assert!(!state.reattach_terminal_run(ticket));
+    assert!(state.set_phase(ticket, Phase::Cancelling));
+    assert!(!state.reattach_terminal_run(ticket));
+    assert_eq!(state.claim_view().phase, Some(Phase::Cancelling), "바꾸지 않았다");
+    // 저장 중이고 닫기를 시작하지 않았으면 진행으로 돌아온다
+    assert!(state.set_phase(ticket, Phase::Saving));
+    assert!(!state.reattach_terminal_run(ticket + 1), "다른 표는 아니다");
+    assert!(state.reattach_terminal_run(ticket));
+    assert!(state.terminal_run_open(ticket));
+    // 저장 중에 닫기가 시작되면 되붙이지 않는다(닫힌 실행이 진행으로 돌아오지 않는다)
+    assert!(state.set_phase(ticket, Phase::Saving));
+    assert!(state.begin_terminal_close(ticket, CloseKind::Settle(FinishedStatus::Done)).is_some());
+    assert!(!state.reattach_terminal_run(ticket));
+    assert_eq!(state.claim_view().phase, Some(Phase::Saving));
+    // 점유가 풀렸거나 모르는 표면 아무것도 하지 않는다
+    assert!(state.release(ticket));
+    assert!(!state.reattach_terminal_run(ticket));
+    assert!(!state.reattach_terminal_run(0));
+}

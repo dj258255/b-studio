@@ -8,7 +8,8 @@
 #![allow(dead_code, unused_imports)]
 mod common;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
+use std::sync::Mutex;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,6 +17,7 @@ use jangseung_server::auth::Env;
 use jangseung_server::engine::sandbox_boot::{screen_project, BootOptions, BootRequest, ReadinessOverride};
 use jangseung_server::engine::session_effects::{emit_notice, schedule_persist};
 use jangseung_server::engine::serve::EngineApp;
+use jangseung_server::engine::checkpoint_save::{landed_checkpoint, Reconciled, SaveResult};
 use jangseung_server::engine::terminal_gateway::{GatewayHandlers, ToolOutcome};
 use jangseung_server::proxy::{engine_router, serve, AuthGate};
 use common::{raw_request, RawResponse};
@@ -834,5 +836,564 @@ async fn 세션의_git_기억이_스냅샷과_다르면_커밋하지_않는다()
     assert_eq!(error.failure, CommitFailure::Other(OtherFailure::MemoryDisagrees { memory: other, snapshot: first }));
     let after = std::process::Command::new("git").arg("-C").arg(world.work_dir(&session.id)).args(["rev-parse", "HEAD"]).output().unwrap();
     assert_eq!(before.stdout, after.stdout, "커밋하지 않았다");
+    stop(&engine, &session.id).await;
+}
+
+// ── 진짜 세션 + 진짜 git: 저장 본체(H6d-2b, ADR-324). 커밋 뒤 순서와 실패 갈래 ──
+
+mod save_body {
+    use std::collections::BTreeMap;
+    use jangseung_guard::js_json::JsValue;
+    use jangseung_server::engine::boot_run::LiveBoot;
+    use jangseung_server::engine::checkpoint_commit::{CommitError, CommitOutcome};
+    use jangseung_server::engine::checkpoint_save::{save_checkpoint, EngineSaveEffects, SaveEffects, SaveRequest, SaveResult};
+    use jangseung_server::engine::close_revert::HeadState;
+    use jangseung_server::engine::serve::Shared;
+    use jangseung_server::engine::terminal_core::BoxFut;
+    use jangseung_session::git_realign::Memory;
+    use serde_json::Value;
+
+    use super::*;
+
+    pub struct Ctx {
+        pub boot: Arc<LiveBoot>,
+        pub shared: Shared,
+        pub id: String,
+        pub ticket: u64,
+        pub reconciles: Arc<AtomicUsize>,
+        pub violation: Arc<Mutex<Option<String>>>,
+    }
+
+    pub fn ctx(engine: &Engine, id: &str) -> Ctx {
+        let (boot, shared) = engine.app.live_session(id).unwrap();
+        let ticket = engine.app.begin_terminal_run_for_test(id, "run-1").unwrap();
+        // 게이트가 끝나 저장 단계로 넘어간 실행이다
+        assert!(engine.app.set_terminal_phase_for_test(id, ticket, jangseung_session::claim::Phase::Saving));
+        Ctx { boot, shared, id: id.to_owned(), ticket, reconciles: Arc::new(AtomicUsize::new(0)), violation: Arc::new(Mutex::new(None)) }
+    }
+
+    pub fn effects(ctx: &Ctx, reconciled: Reconciled) -> EngineSaveEffects {
+        let counter = ctx.reconciles.clone();
+        let violation = ctx.violation.clone();
+        EngineSaveEffects::with_parts(
+            ctx.boot.clone(),
+            ctx.shared.clone(),
+            &ctx.id,
+            ctx.ticket,
+            Arc::new(move || violation.lock().unwrap().clone()),
+            Arc::new(move || {
+                counter.fetch_add(1, Ordering::SeqCst);
+                let reconciled = reconciled.clone();
+                Box::pin(async move { reconciled })
+            }),
+        )
+    }
+
+    pub fn ok_reconcile() -> Reconciled {
+        Reconciled { failed: false, summary: String::new() }
+    }
+
+    pub async fn tracked(ctx: &Ctx, world: &World, files: &[&str]) -> BTreeMap<String, String> {
+        let mut repo = jangseung_server::engine::terminal_verification::session_repo(world.work_dir(&ctx.id).to_str().unwrap());
+        repo.hook = Some(ctx.boot.checkpoint_hook(None));
+        let list: Vec<String> = files.iter().map(|file| (*file).to_owned()).collect();
+        jangseung_io::checkpoint_pending::staged_fingerprints(&mut repo, &list).await.unwrap()
+    }
+
+    pub async fn save(effects: &dyn SaveEffects, tracked: &BTreeMap<String, String>) -> SaveResult {
+        let facts = commit_facts();
+        let provide = || tracked.clone();
+        let request = SaveRequest { run_id: "run-1", request: "메모를 남겨 줘", request_is_answer: false, facts: &facts, tracked: &provide, on_committed: None, gate_checks: Some(vec![js_json::object(vec![("name", Some(JsValue::str("run")))])]) };
+        save_checkpoint(effects, &request).await
+    }
+
+    pub fn head(world: &World, id: &str) -> String {
+        let out = std::process::Command::new("git").arg("-C").arg(world.work_dir(id)).args(["rev-parse", "HEAD"]).output().unwrap();
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    }
+
+    pub fn commits(world: &World, id: &str) -> usize {
+        let out = std::process::Command::new("git").arg("-C").arg(world.work_dir(id)).args(["rev-list", "--count", "HEAD"]).output().unwrap();
+        String::from_utf8(out.stdout).unwrap().trim().parse().unwrap()
+    }
+
+    pub fn git_in(world: &World, id: &str, args: &[&str]) {
+        let status = std::process::Command::new("git").arg("-C").arg(world.work_dir(id)).args(args).status().unwrap();
+        assert!(status.success(), "{args:?}");
+    }
+
+    pub fn list_shas(engine: &Engine, id: &str) -> Vec<String> {
+        snapshot_checkpoints(engine, id).iter().map(|item| item.prop("sha").and_then(JsValue::as_str).unwrap().to_owned()).collect()
+    }
+
+    /// 두 기억이 같은 순간만 보이는가를 읽는다: 스냅샷의 마지막 체크포인트와 Git 기억을 **표 잠금 안에서 함께** 읽는다
+    pub fn memories(ctx: &Ctx) -> (String, String) {
+        let table = ctx.shared.lock().unwrap();
+        let snapshot = table.get(&ctx.id).unwrap().snapshot();
+        let listed = match snapshot.prop("checkpoints") {
+            Some(JsValue::Arr(list)) => list.first().and_then(|item| item.prop("sha")).and_then(JsValue::as_str).unwrap_or("").to_owned(),
+            _ => String::new(),
+        };
+        (listed, ctx.boot.git_memory().map(|memory| memory.last_checkpoint).unwrap_or_default())
+    }
+
+    /// 실패 주입: 진짜 효과를 감싸 일부 호출만 일부러 실패시킨다
+    pub struct Faulty {
+        pub inner: EngineSaveEffects,
+        /// 처음 몇 번의 `record_checkpoint`를 실패시키는가
+        pub fail_records: AtomicUsize,
+        pub head_state_fails: bool,
+        pub records_seen: AtomicUsize,
+    }
+
+    impl Faulty {
+        pub fn new(inner: EngineSaveEffects, fail_records: usize, head_state_fails: bool) -> Self {
+            Faulty { inner, fail_records: AtomicUsize::new(fail_records), head_state_fails, records_seen: AtomicUsize::new(0) }
+        }
+    }
+
+    impl SaveEffects for Faulty {
+        fn commit<'a>(&'a self, request: &'a SaveRequest<'a>) -> BoxFut<'a, Result<CommitOutcome, CommitError>> {
+            self.inner.commit(request)
+        }
+        fn head_state(&self) -> BoxFut<'_, Result<HeadState, String>> {
+            if self.head_state_fails {
+                return Box::pin(async { Err("HEAD를 읽지 못함".to_owned()) });
+            }
+            self.inner.head_state()
+        }
+        fn latest_checkpoint(&self) -> BoxFut<'_, Result<Option<Value>, String>> {
+            self.inner.latest_checkpoint()
+        }
+        fn snapshot_head(&self) -> Result<Option<String>, String> {
+            self.inner.snapshot_head()
+        }
+        fn record_checkpoint<'a>(&'a self, run_id: &'a str, checkpoint: &'a Value, trailers: &'a [String], memory: Option<Memory>) -> BoxFut<'a, Result<(), String>> {
+            self.records_seen.fetch_add(1, Ordering::SeqCst);
+            let remaining = self.fail_records.load(Ordering::SeqCst);
+            if remaining > 0 {
+                self.fail_records.store(remaining - 1, Ordering::SeqCst);
+                return Box::pin(async { Err("일부러 실패".to_owned()) });
+            }
+            self.inner.record_checkpoint(run_id, checkpoint, trailers, memory)
+        }
+        fn ignored_changed_since<'a>(&'a self, sha: &'a str) -> BoxFut<'a, Result<Vec<String>, String>> {
+            self.inner.ignored_changed_since(sha)
+        }
+        fn notice(&self, text: &str) {
+            self.inner.notice(text)
+        }
+        fn reload_project(&self) -> BoxFut<'_, bool> {
+            self.inner.reload_project()
+        }
+        fn screen_project(&self) -> Result<(), Vec<String>> {
+            self.inner.screen_project()
+        }
+        fn schedule_change_size(&self, sha: &str) {
+            self.inner.schedule_change_size(sha)
+        }
+        fn note_gate_checks(&self, checks: Vec<JsValue>) {
+            self.inner.note_gate_checks(checks)
+        }
+        fn stopped(&self) -> bool {
+            self.inner.stopped()
+        }
+        fn reattach(&self) -> bool {
+            self.inner.reattach()
+        }
+        fn reconcile_terminal_git(&self) -> BoxFut<'_, Reconciled> {
+            self.inner.reconcile_terminal_git()
+        }
+        fn violation(&self) -> Option<String> {
+            self.inner.violation()
+        }
+    }
+}
+
+#[tokio::test]
+async fn 저장을_두_번_연달아_해도_두_기억이_같아_두_번째가_기억_불일치로_거절되지_않는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    let first = first_checkpoint_sha(&engine, &session.id);
+    let tap = EventTap::open(&engine, &session.id).await;
+
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "첫째\n").unwrap();
+    let tracked_a = tracked(&ctx, &world, &["note.txt"]).await;
+    let SaveResult::Passed(passed) = save(&effects, &tracked_a).await else { panic!("첫 저장이 통과해야 합니다") };
+    let sha_a = passed.checkpoint.as_ref().unwrap()["sha"].as_str().unwrap().to_owned();
+    assert_eq!(sha_a, head(&world, &session.id));
+    // 저장이 끝난 직후: 스냅샷·Git 기억·게이트 기록이 모두 새 체크포인트다
+    assert_eq!(memories(&ctx), (sha_a.clone(), sha_a.clone()));
+    assert_eq!(ctx.boot.gated_checkpoints(), [sha_a.clone()]);
+    assert_eq!(list_shas(&engine, &session.id), [sha_a.clone(), first.clone()]);
+    assert_eq!(ctx.boot.last_gate_checks().map(|checks| checks.len()), Some(1));
+    // 저장 파일에도 같은 값이 실렸다(영속 본문도 두 기억이 같다)
+    let stored = world.stored(&session.id);
+    assert_eq!(stored["snapshot"]["checkpoints"][0]["sha"], sha_a);
+    assert_eq!(stored["git"]["lastCheckpoint"], sha_a);
+    assert_eq!(stored["gatedCheckpoints"], serde_json::json!([sha_a]));
+    wait_until("checkpoint 이벤트", || tap.frames().iter().any(|frame| frame["type"] == "checkpoint" && frame["checkpoint"]["sha"] == sha_a)).await;
+
+    // 두 번째 저장: 기억이 같아 거절되지 않는다
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "둘째\n").unwrap();
+    let tracked_b = tracked(&ctx, &world, &["note.txt"]).await;
+    let result = save(&effects, &tracked_b).await;
+    let SaveResult::Passed(passed) = result else { panic!("두 번째 저장이 기억 불일치 등으로 실패했습니다: {result:?}") };
+    let sha_b = passed.checkpoint.unwrap()["sha"].as_str().unwrap().to_owned();
+    assert_ne!(sha_a, sha_b);
+    assert_eq!(memories(&ctx), (sha_b.clone(), sha_b.clone()));
+    assert_eq!(list_shas(&engine, &session.id), [sha_b.clone(), sha_a.clone(), first]);
+    assert_eq!(ctx.boot.gated_checkpoints(), [sha_a, sha_b]);
+    let outcomes = effects.join_background().await;
+    assert_eq!(outcomes.len(), 2, "변경 크기를 체크포인트마다 띄웠다");
+    assert!(outcomes.iter().all(|outcome| matches!(outcome, Some(jangseung_server::engine::change_size_run::Outcome::Stored { .. }))), "{outcomes:?}");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 다른_스레드가_잠금_안에서_읽으면_두_기억이_다른_순간은_한_번도_보이지_않는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (_world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let seen = Arc::new(AtomicUsize::new(0));
+    let reads = Arc::new(AtomicUsize::new(0));
+    // 읽는 쪽은 저장 입력을 읽는 함수(`read_heads`) 그대로다. 잠깐도 쉬지 않고 돌려 사이를 파고든다
+    let readers: Vec<_> = (0..2)
+        .map(|_| {
+            let (boot, shared, id) = (ctx.boot.clone(), ctx.shared.clone(), ctx.id.clone());
+            let (flag, seen, reads) = (stop_flag.clone(), seen.clone(), reads.clone());
+            std::thread::spawn(move || {
+                while !flag.load(Ordering::SeqCst) {
+                    let (listed, memory) = jangseung_server::engine::checkpoint_commit::read_heads(&boot, &shared, &id).ok().unwrap();
+                    if Some(listed) != memory.map(|memory| memory.last_checkpoint) {
+                        seen.fetch_add(1, Ordering::SeqCst);
+                    }
+                    reads.fetch_add(1, Ordering::SeqCst);
+                    std::thread::yield_now();
+                }
+            })
+        })
+        .collect();
+    let mut persists = Vec::new();
+    for round in 1..=400u32 {
+        let sha = format!("{round:040x}");
+        let checkpoint = serde_json::json!({"sha": sha, "shortSha": &sha[..8], "message": "요청: 시험", "at": "2026-12-10T00:00:00.000Z", "files": ["a"]});
+        let memory = jangseung_session::git_realign::Memory { branch: "main".to_owned(), last_checkpoint: sha.clone() };
+        persists.extend(jangseung_server::engine::checkpoint_state::record_checkpoint_with_memory(&ctx.boot, &ctx.shared, &ctx.id, "run-1", &checkpoint, &[], Some(memory)).unwrap());
+    }
+    stop_flag.store(true, Ordering::SeqCst);
+    for reader in readers {
+        reader.join().unwrap();
+    }
+    for persist in persists {
+        persist.await.unwrap();
+    }
+    assert!(reads.load(Ordering::SeqCst) > 100, "읽는 쪽이 충분히 돌았다: {}", reads.load(Ordering::SeqCst));
+    assert_eq!(seen.load(Ordering::SeqCst), 0, "두 기억이 다른 순간이 밖에 보였다");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 기억할_sha가_기록하는_체크포인트와_다르면_거절하고_아무것도_바꾸지_않는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (_world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let before = (list_shas(&engine, &session.id), ctx.boot.git_memory());
+    let sha = "a".repeat(40);
+    let checkpoint = serde_json::json!({"sha": sha, "shortSha": "aaaaaaaa", "files": []});
+    let memory = jangseung_session::git_realign::Memory { branch: "main".to_owned(), last_checkpoint: "b".repeat(40) };
+    assert!(jangseung_server::engine::checkpoint_state::record_checkpoint_with_memory(&ctx.boot, &ctx.shared, &ctx.id, "run-1", &checkpoint, &["Workflow-Passed: run".to_owned()], Some(memory)).is_err());
+    assert_eq!((list_shas(&engine, &session.id), ctx.boot.git_memory()), before);
+    assert!(ctx.boot.gated_checkpoints().is_empty());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 커밋이_실패하면_목록_게이트_기록_git_기억_이벤트가_모두_그대로다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    let before = (list_shas(&engine, &session.id), ctx.boot.git_memory(), head(&world, &session.id), commits(&world, &session.id));
+    // 기억한 Git을 스냅샷과 어긋나게 해 d-2a의 확인이 커밋을 거절하게 한다
+    let other = "2".repeat(40);
+    ctx.boot.remember_git(&ctx.shared, &ctx.id, Some(&other), Some("main"), Some(&other));
+    let tap = EventTap::open(&engine, &session.id).await;
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = tracked(&ctx, &world, &["note.txt"]).await;
+    let result = save(&effects, &tracked).await;
+    let SaveResult::Failed(failed) = result else { panic!("{result:?}") };
+    assert!(failed.committed_sha.is_none());
+    assert_eq!(list_shas(&engine, &session.id), before.0);
+    assert_eq!(ctx.boot.git_memory().unwrap().last_checkpoint, other, "기억은 시험이 바꾼 그대로다(저장이 건드리지 않았다)");
+    assert!(ctx.boot.gated_checkpoints().is_empty());
+    assert_eq!((head(&world, &session.id), commits(&world, &session.id)), (before.2, before.3));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(!tap.frames().iter().any(|frame| frame["type"] == "checkpoint"), "체크포인트 이벤트가 나갔다");
+    assert!(ctx.boot.last_gate_checks().is_none());
+    assert!(effects.join_background().await.is_empty(), "변경 크기를 세지 않았다");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 게이트가_도는_사이_head가_움직였으면_되붙이고_되돌리기_효과를_부르고_상태는_그대로다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, Reconciled { failed: true, summary: "되돌려 실패로 닫았습니다".to_owned() });
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = tracked(&ctx, &world, &["note.txt"]).await;
+    // 에이전트가 직접 커밋해 HEAD가 기억한 곳에서 움직였다
+    git_in(&world, &session.id, &["-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "끼어든 커밋"]);
+    let moved = head(&world, &session.id);
+    let before = (list_shas(&engine, &session.id), ctx.boot.git_memory());
+    assert_eq!(engine.app.terminal_run_flags_for_test(&session.id, ctx.ticket), Some(((false, true, false), Some(jangseung_session::claim::Phase::Saving))), "시험의 전제: 저장 중이다");
+    let result = save(&effects, &tracked).await;
+    assert_eq!(result, SaveResult::Closed { summary: "되돌려 실패로 닫았습니다".to_owned() });
+    assert_eq!(ctx.reconciles.load(Ordering::SeqCst), 1);
+    assert_eq!(engine.app.terminal_run_flags_for_test(&session.id, ctx.ticket), Some(((true, false, false), Some(jangseung_session::claim::Phase::Running))), "되붙였다(진행)");
+    assert_eq!((list_shas(&engine, &session.id), ctx.boot.git_memory()), before);
+    assert_eq!(head(&world, &session.id), moved, "끼어든 커밋 위에 체크포인트를 쌓지 않았다");
+    assert!(ctx.boot.gated_checkpoints().is_empty());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 되돌리기가_닫지_않았으면_오류를_다시_던지고_남은_체크포인트는_없다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = tracked(&ctx, &world, &["note.txt"]).await;
+    git_in(&world, &session.id, &["-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "끼어든 커밋"]);
+    let result = save(&effects, &tracked).await;
+    let SaveResult::Failed(failed) = result else { panic!("{result:?}") };
+    assert_eq!(failed.landed, jangseung_session::terminal::turn_end_rest::Landed::No);
+    assert!(failed.committed_sha.is_none());
+    assert_eq!(ctx.reconciles.load(Ordering::SeqCst), 1);
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 통과시킨_뒤_내용이_바뀌었으면_되붙이고_돌려보낸다_체크포인트는_없고_되돌리기도_없다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "검증한 내용\n").unwrap();
+    let tracked = tracked(&ctx, &world, &["note.txt"]).await;
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "검증 뒤에 바뀐 내용\n").unwrap();
+    let before = (list_shas(&engine, &session.id), ctx.boot.git_memory(), head(&world, &session.id));
+    let result = save(&effects, &tracked).await;
+    assert_eq!(result, SaveResult::Moved { files: vec!["note.txt".to_owned()] });
+    assert_eq!(ctx.reconciles.load(Ordering::SeqCst), 0, "내용이 바뀐 것은 되돌리지 않는다(작업 복사본 그대로)");
+    assert_eq!(engine.app.terminal_run_flags_for_test(&session.id, ctx.ticket), Some(((true, false, false), Some(jangseung_session::claim::Phase::Running))));
+    assert_eq!((list_shas(&engine, &session.id), ctx.boot.git_memory(), head(&world, &session.id)), before);
+    assert_eq!(std::fs::read_to_string(world.work_dir(&session.id).join("note.txt")).unwrap(), "검증 뒤에 바뀐 내용\n");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 닫기를_시작한_실행은_되붙이지_않는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    // 닫기가 먼저 시작됐다(예: 세션 중지가 닫았다)
+    assert!(engine.app.close_terminal_run_for_test(&session.id, ctx.ticket));
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "검증한 내용\n").unwrap();
+    let tracked = tracked(&ctx, &world, &["note.txt"]).await;
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "바뀐 내용\n").unwrap();
+    let result = save(&effects, &tracked).await;
+    assert!(matches!(result, SaveResult::Moved { .. }), "{result:?}");
+    let flags = engine.app.terminal_run_flags_for_test(&session.id, ctx.ticket).unwrap();
+    assert_eq!(flags, ((false, false, true), Some(jangseung_session::claim::Phase::Saving)), "닫은 실행은 진행으로 돌아오지 않는다: ((열림, 저장 중, 닫힘), 단계)");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 커밋은_올랐는데_목록_기록이_한_번_실패하면_git으로_확인해_목록과_기억을_맞추고_통과로_접지_않는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let faulty = Faulty::new(effects(&ctx, ok_reconcile()), 1, false);
+    let first = first_checkpoint_sha(&engine, &session.id);
+    let tap = EventTap::open(&engine, &session.id).await;
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = tracked(&ctx, &world, &["note.txt"]).await;
+    let result = save(&faulty, &tracked).await;
+    let SaveResult::Failed(failed) = result else { panic!("통과로 접혔습니다: {result:?}") };
+    let landed_sha = head(&world, &session.id);
+    assert_ne!(landed_sha, first, "커밋은 올랐다");
+    assert_eq!(failed.committed_sha.as_deref(), Some(landed_sha.as_str()));
+    assert_eq!(failed.landed, jangseung_session::terminal::turn_end_rest::Landed::Yes);
+    assert_eq!(failed.landed_checkpoint.unwrap()["sha"], landed_sha);
+    // 목록과 기억이 HEAD로 맞았다
+    assert_eq!(memories(&ctx), (landed_sha.clone(), landed_sha.clone()));
+    assert_eq!(list_shas(&engine, &session.id), [landed_sha.clone(), first]);
+    wait_until("맞춘 체크포인트의 이벤트", || tap.frames().iter().filter(|frame| frame["type"] == "checkpoint" && frame["checkpoint"]["sha"] == landed_sha).count() == 1).await;
+    assert!(ctx.boot.gated_checkpoints().is_empty(), "맞춘 체크포인트는 게이트 기록에 적지 않는다(Node와 같다: 닫는 쪽)");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 커밋은_올랐는데_목록을_끝내_못_맞추면_모르는_것이고_목록은_옛것으로_남는다() {
+    use save_body::*;
+    use jangseung_session::terminal::turn_end_rest::Landed;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let faulty = Faulty::new(effects(&ctx, ok_reconcile()), 10, false);
+    let first = first_checkpoint_sha(&engine, &session.id);
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = tracked(&ctx, &world, &["note.txt"]).await;
+    let result = save(&faulty, &tracked).await;
+    let SaveResult::Failed(failed) = result else { panic!("{result:?}") };
+    assert_eq!(failed.landed, Landed::Unknown, "남았다고 보지 않는다");
+    assert!(failed.committed_sha.is_some());
+    assert_eq!(list_shas(&engine, &session.id), [first.clone()], "기록이 실패했으니 목록은 그대로다(반쯤 적지 않는다)");
+    assert_eq!(ctx.boot.git_memory().unwrap().last_checkpoint, first);
+    assert!(ctx.boot.gated_checkpoints().is_empty());
+    assert!(ctx.boot.last_gate_checks().is_none(), "통과가 아니므로 게이트 검사를 기억하지 않는다");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn git_기억을_정하지_못하면_목록은_적고_통과가_아니며_다음_저장은_기억_불일치로_거절된다() {
+    use save_body::*;
+    use jangseung_server::engine::checkpoint_commit::{CommitFailure, OtherFailure};
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let faulty = Faulty::new(effects(&ctx, ok_reconcile()), 0, true);
+    let first = first_checkpoint_sha(&engine, &session.id);
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "첫째\n").unwrap();
+    let tracked_a = tracked(&ctx, &world, &["note.txt"]).await;
+    let result = save(&faulty, &tracked_a).await;
+    let SaveResult::Failed(failed) = result else { panic!("통과로 접혔습니다: {result:?}") };
+    let landed_sha = head(&world, &session.id);
+    assert_eq!(failed.committed_sha.as_deref(), Some(landed_sha.as_str()));
+    // 목록은 적었고 기억은 옛것이다. 이 어긋남이 다음 저장에서 닫힌다
+    assert_eq!(memories(&ctx), (landed_sha.clone(), first.clone()));
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "둘째\n").unwrap();
+    let tracked_b = tracked(&ctx, &world, &["note.txt"]).await;
+    let real = effects(&ctx, ok_reconcile());
+    let result = save(&real, &tracked_b).await;
+    let SaveResult::Failed(failed) = result else { panic!("{result:?}") };
+    assert_eq!(failed.commit_error.unwrap().failure, CommitFailure::Other(OtherFailure::MemoryDisagrees { memory: first, snapshot: landed_sha.clone() }));
+    assert_eq!(head(&world, &session.id), landed_sha, "두 번째는 커밋하지 않았다");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 올라간_커밋을_알려_주고_뒤_단계가_던진_경우를_진짜_git으로_맞춘다() {
+    use save_body::*;
+    use jangseung_server::engine::checkpoint_commit::{commit_session_checkpoint, CommitOutcome};
+    use jangseung_session::terminal::turn_end_rest::Landed;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked_files = tracked(&ctx, &world, &["note.txt"]).await;
+    // 커밋만 하고(목록·기억은 그대로) 알림으로 받은 sha를 쥔다: 뒤 단계가 던지기 전의 상태다
+    let seen = Arc::new(Mutex::new(None::<String>));
+    let sink = seen.clone();
+    let on_committed: jangseung_server::engine::checkpoint_hooks::OnCommitted = Arc::new(move |sha: &str| {
+        *sink.lock().unwrap() = Some(sha.to_owned());
+        Ok(())
+    });
+    let facts = commit_facts();
+    let outcome = commit_session_checkpoint(&ctx.boot, &ctx.shared, &ctx.id, "메모", false, &facts, &|| tracked_files.clone(), Some(on_committed)).await.unwrap();
+    let CommitOutcome::Committed { sha, .. } = outcome else { panic!() };
+    assert_eq!(seen.lock().unwrap().as_deref(), Some(sha.as_str()));
+    // 다른 sha를 알려 주면 HEAD가 아니므로 없다(목록을 건드리지 않는다)
+    let other = "3".repeat(40);
+    assert_eq!(landed_checkpoint(&effects, "run-1", Some(&other)).await.state, Landed::No);
+    assert_eq!(list_shas(&engine, &session.id).len(), 1, "남지 않은 것을 목록에 적지 않았다");
+    // 알려 준 sha가 HEAD면 맞춘다
+    let landed = landed_checkpoint(&effects, "run-1", Some(&sha)).await;
+    assert_eq!(landed.state, Landed::Yes);
+    assert_eq!(memories(&ctx), (sha.clone(), sha.clone()));
+    // 다시 불러도 같다(이미 맞으면 또 적지 않는다)
+    assert_eq!(landed_checkpoint(&effects, "run-1", Some(&sha)).await.state, Landed::Yes);
+    assert_eq!(list_shas(&engine, &session.id).len(), 2);
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn studio_yaml이_바뀐_저장은_체크포인트를_남기고_프로젝트를_다시_읽는다() {
+    use save_body::*;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    let old = ctx.boot.project();
+    std::fs::write(world.work_dir(&session.id).join("studio.yaml"), RELOADED_YAML).unwrap();
+    let tracked = tracked(&ctx, &world, &["studio.yaml"]).await;
+    let SaveResult::Passed(passed) = save(&effects, &tracked).await else { panic!() };
+    let checkpoint = passed.checkpoint.expect("세션의 studio.yaml은 추적하는 파일이라 체크포인트에 든다");
+    assert_eq!(checkpoint["files"], serde_json::json!(["studio.yaml"]), "{checkpoint}");
+    assert!(!Arc::ptr_eq(&old, &ctx.boot.project()), "다시 읽어 갈아 끼웠다(F3)");
+    let name = ctx.boot.project().prop("spec").and_then(|spec| spec.prop("name")).and_then(JsValue::as_str).map(str::to_owned);
+    assert_eq!(name.as_deref(), Some("renamed"));
+    assert_eq!(memories(&ctx).0, memories(&ctx).1);
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 다시_읽은_값이_켜기_거름에_걸리면_값은_갈아_끼우고_알리고_다음_실행_열기가_막는다() {
+    use save_body::*;
+    use jangseung_server::engine::boot_run::BootRunError;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    let dir = world.work_dir(&session.id);
+    std::fs::write(dir.join("note.txt"), "메모\n").unwrap();
+    std::fs::write(dir.join("studio.yaml"), format!("{STUDIO_YAML}secrets:\n  API_KEY:\n    services: [app]\n")).unwrap();
+    std::fs::write(dir.join("compose.yaml"), "services:\n  app:\n    image: busybox:1.37\n    command: [\"sleep\", \"3600\"]\n    environment:\n      API_KEY: \"${API_KEY}\"\n").unwrap();
+    assert!(screen_project(&ctx.boot.project(), &BootRequest { services: None }).is_ok(), "시험의 전제: 처음 값은 거름을 지난다");
+    let tracked = tracked(&ctx, &world, &["note.txt", "studio.yaml", "compose.yaml"]).await;
+    let tap = EventTap::open(&engine, &session.id).await;
+    let SaveResult::Passed(passed) = save(&effects, &tracked).await else { panic!("저장 자체는 통과다") };
+    assert!(passed.checkpoint.is_some());
+    // 값은 갈아 끼웠고 거름에는 걸린다
+    assert!(screen_project(&ctx.boot.project(), &BootRequest { services: None }).is_err());
+    // 알렸다
+    wait_until("거름 알림", || tap.notices().iter().any(|text| text.contains("다음 요청부터 막힙니다"))).await;
+    // 다음 실행 열기가 거름을 다시 봐 막는다: 켜기 진입이 `Unsupported`로 거절한다
+    let refused = engine.app.ensure_booted(&session.id).await;
+    assert!(matches!(refused, Err(BootRunError::Unsupported(_))), "{refused:?}");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 저장하는_동안_위반이_접수되었으면_체크포인트는_남고_실패_판정이다() {
+    use save_body::*;
+    use jangseung_session::terminal::turn_end::SavedStep;
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let ctx = ctx(&engine, &session.id);
+    let effects = effects(&ctx, ok_reconcile());
+    *ctx.violation.lock().unwrap() = Some("금지 경로를 건드렸습니다".to_owned());
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = tracked(&ctx, &world, &["note.txt"]).await;
+    let SaveResult::Passed(passed) = save(&effects, &tracked).await else { panic!() };
+    assert_eq!(passed.after, SavedStep::FailViolation);
+    assert_eq!(list_shas(&engine, &session.id).len(), 2, "체크포인트는 그대로 둔다");
     stop(&engine, &session.id).await;
 }

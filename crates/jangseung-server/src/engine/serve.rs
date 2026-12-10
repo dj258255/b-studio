@@ -56,7 +56,7 @@ pub enum Access {
 const PING_EVERY: Duration = Duration::from_secs(15);
 
 /// 표는 정리 작업이 뒤에서 고친다(스냅샷의 `error`, 저장 상태). 잠금은 짧게만 잡고 잠금을 든 채 기다리지 않는다
-pub(super) type Shared = Arc<Mutex<Engine>>;
+pub type Shared = Arc<Mutex<Engine>>;
 
 pub(super) enum State {
     Ready(Shared),
