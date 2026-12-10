@@ -1,0 +1,322 @@
+[
+{
+"text": "",
+"readOnly": false,
+"expected": ""
+},
+{
+"text": "",
+"readOnly": true,
+"expected": ""
+},
+{
+"text": " ",
+"readOnly": false,
+"expected": ""
+},
+{
+"text": " ",
+"readOnly": true,
+"expected": ""
+},
+{
+"text": "hello",
+"readOnly": false,
+"expected": "hello"
+},
+{
+"text": "hello",
+"readOnly": true,
+"expected": "[읽기만] hello"
+},
+{
+"text": "  hello  ",
+"readOnly": false,
+"expected": "hello"
+},
+{
+"text": "  hello  ",
+"readOnly": true,
+"expected": "[읽기만] hello"
+},
+{
+"text": "a\r\nb",
+"readOnly": false,
+"expected": "a\nb"
+},
+{
+"text": "a\r\nb",
+"readOnly": true,
+"expected": "[읽기만] a\nb"
+},
+{
+"text": "a\rb",
+"readOnly": false,
+"expected": "a\nb"
+},
+{
+"text": "a\rb",
+"readOnly": true,
+"expected": "[읽기만] a\nb"
+},
+{
+"text": "a\r\rb",
+"readOnly": false,
+"expected": "a\n\nb"
+},
+{
+"text": "a\r\rb",
+"readOnly": true,
+"expected": "[읽기만] a\n\nb"
+},
+{
+"text": "a\n\rb",
+"readOnly": false,
+"expected": "a\n\nb"
+},
+{
+"text": "a\n\rb",
+"readOnly": true,
+"expected": "[읽기만] a\n\nb"
+},
+{
+"text": "a b c",
+"readOnly": false,
+"expected": "a\nb\nc"
+},
+{
+"text": "a b c",
+"readOnly": true,
+"expected": "[읽기만] a\nb\nc"
+},
+{
+"text": "a\tb",
+"readOnly": false,
+"expected": "a  b"
+},
+{
+"text": "a\tb",
+"readOnly": true,
+"expected": "[읽기만] a  b"
+},
+{
+"text": "\tstart",
+"readOnly": false,
+"expected": "start"
+},
+{
+"text": "\tstart",
+"readOnly": true,
+"expected": "[읽기만] start"
+},
+{
+"text": "a\u0000b",
+"readOnly": false,
+"expected": "ab"
+},
+{
+"text": "a\u0000b",
+"readOnly": true,
+"expected": "[읽기만] ab"
+},
+{
+"text": "a\u0001b\bc\u000bd\fe\u000ef\u001fg",
+"readOnly": false,
+"expected": "abcdefg"
+},
+{
+"text": "a\u0001b\bc\u000bd\fe\u000ef\u001fg",
+"readOnly": true,
+"expected": "[읽기만] abcdefg"
+},
+{
+"text": "abcde f",
+"readOnly": false,
+"expected": "abcde f"
+},
+{
+"text": "abcde f",
+"readOnly": true,
+"expected": "[읽기만] abcde f"
+},
+{
+"text": "a‪b‮c d",
+"readOnly": false,
+"expected": "abc d"
+},
+{
+"text": "a‪b‮c d",
+"readOnly": true,
+"expected": "[읽기만] abc d"
+},
+{
+"text": "a⁦b⁩c⁪d",
+"readOnly": false,
+"expected": "abc⁪d"
+},
+{
+"text": "a⁦b⁩c⁪d",
+"readOnly": true,
+"expected": "[읽기만] abc⁪d"
+},
+{
+"text": "!ls",
+"readOnly": false,
+"expected": "요청: !ls"
+},
+{
+"text": "!ls",
+"readOnly": true,
+"expected": "[읽기만] !ls"
+},
+{
+"text": "/model",
+"readOnly": false,
+"expected": "요청: /model"
+},
+{
+"text": "/model",
+"readOnly": true,
+"expected": "[읽기만] /model"
+},
+{
+"text": " /model",
+"readOnly": false,
+"expected": "요청: /model"
+},
+{
+"text": " /model",
+"readOnly": true,
+"expected": "[읽기만] /model"
+},
+{
+"text": "\u0001/model",
+"readOnly": false,
+"expected": "요청: /model"
+},
+{
+"text": "\u0001/model",
+"readOnly": true,
+"expected": "[읽기만] /model"
+},
+{
+"text": "-x y",
+"readOnly": false,
+"expected": "-x y"
+},
+{
+"text": "-x y",
+"readOnly": true,
+"expected": "[읽기만] -x y"
+},
+{
+"text": "update",
+"readOnly": false,
+"expected": "update"
+},
+{
+"text": "update",
+"readOnly": true,
+"expected": "[읽기만] update"
+},
+{
+"text": "﻿ hello",
+"readOnly": false,
+"expected": "hello"
+},
+{
+"text": "﻿ hello",
+"readOnly": true,
+"expected": "[읽기만] hello"
+},
+{
+"text": " hello ",
+"readOnly": false,
+"expected": "hello"
+},
+{
+"text": " hello ",
+"readOnly": true,
+"expected": "[읽기만] hello"
+},
+{
+"text": "　hello　",
+"readOnly": false,
+"expected": "hello"
+},
+{
+"text": "　hello　",
+"readOnly": true,
+"expected": "[읽기만] hello"
+},
+{
+"text": "a​b",
+"readOnly": false,
+"expected": "a​b"
+},
+{
+"text": "a​b",
+"readOnly": true,
+"expected": "[읽기만] a​b"
+},
+{
+"text": "😀",
+"readOnly": false,
+"expected": "😀"
+},
+{
+"text": "😀",
+"readOnly": true,
+"expected": "[읽기만] 😀"
+},
+{
+"text": "\u0001\u0002",
+"readOnly": false,
+"expected": ""
+},
+{
+"text": "\u0001\u0002",
+"readOnly": true,
+"expected": ""
+},
+{
+"text": "[읽기만] 이미 표시",
+"readOnly": false,
+"expected": "[읽기만] 이미 표시"
+},
+{
+"text": "[읽기만] 이미 표시",
+"readOnly": true,
+"expected": "[읽기만] [읽기만] 이미 표시"
+},
+{
+"text": "x  y",
+"readOnly": false,
+"expected": "x\n\ny"
+},
+{
+"text": "x  y",
+"readOnly": true,
+"expected": "[읽기만] x\n\ny"
+},
+{
+"text": "ab c",
+"readOnly": false,
+"expected": "ab\nc"
+},
+{
+"text": "ab c",
+"readOnly": true,
+"expected": "[읽기만] ab\nc"
+},
+{
+"text": "한글\t탭\n줄",
+"readOnly": false,
+"expected": "한글  탭\n줄"
+},
+{
+"text": "한글\t탭\n줄",
+"readOnly": true,
+"expected": "[읽기만] 한글  탭\n줄"
+}
+]

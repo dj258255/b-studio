@@ -20,7 +20,11 @@ use axum::response::Response;
 use jangseung_guard::js_json::{self, JsObject, JsValue, LoneParseError};
 use hyper::body::Bytes;
 
+use super::backend_ready::{assert_backend_ready, PreflightRequest, DEFAULT_PREFLIGHT_TIMEOUT};
+use super::create_reads::ReadFailure;
 use super::create_run::{self, Plan};
+use super::first_request::Routed;
+use super::terminal_open;
 use super::projects::{self, Find, FoundProject};
 use super::serve::{error_json, experimental_enabled, not_implemented, EngineApp};
 use crate::auth::{self, Env};
@@ -94,7 +98,7 @@ async fn check(app: &EngineApp, headers: &HeaderMap, raw: Bytes) -> Check<Plan> 
 
     // 6) route가 있으면 규칙·직접 고름 길(`startRoutedSession`)
     if let Some(route) = field("route") {
-        return check_routed(env, &body, route, project_id, account_id, terminal_requested).await;
+        return check_routed(app, &body, route, project_id, account_id, local, terminal_requested).await;
     }
     check_plain(app, &body, project_id, account_id, local).await
 }
@@ -412,13 +416,15 @@ async fn check_plain(app: &EngineApp, body: &JsValue, project_id: &str, account_
         Some(JsValue::Str(text)) => Some(text.as_str()),
         _ => None,
     };
-    create_run::plan(app, project_id, session_mode(env)?, requested, *found).await
+    create_run::plan(app, project_id, session_mode(env)?, requested, *found, None).await
 }
 
 // ───────────────────────── route가 있으면: 규칙·직접 고름 ─────────────────────────
 
-/// `route`가 있는 요청. 라우트의 검사 → `startRoutedSession`(터미널로만) → `findProject`. 그 뒤 규칙 읽기와 CLI 로그인 확인(`chooseBackend`·`chooseDirect`의 `ready`)은 옮기지 않는다
-async fn check_routed(env: &Env, body: &JsValue, route: &JsValue, project_id: &str, account_id: Option<&str>, terminal_requested: bool) -> Check<Plan> {
+/// `route`가 있는 요청. 라우트의 검사 → `startRoutedSession`(터미널로만) → `findProject` → `chooseDirect`(허용 → 터미널로 띄울 수 있는가 → CLI 로그인 확인) → `createSession`.
+/// 규칙으로 고르기(규칙 파일을 읽고 후보마다 CLI 로그인을 확인한다)는 옮기지 않는다. 직접 고른 claude-code는 좁은 대상(복사본·기본 계정·이 컴퓨터 방식 터미널)이면 만든 뒤 터미널을 열며 첫 요청을 넘긴다(T9, ADR-340)
+async fn check_routed(app: &EngineApp, body: &JsValue, route: &JsValue, project_id: &str, account_id: Option<&str>, local: bool, terminal_requested: bool) -> Check<Plan> {
+    let env = app.env();
     let rules = match route {
         JsValue::Str(value) if value == "rules" => true,
         JsValue::Str(value) if value == "direct" => false,
@@ -441,15 +447,19 @@ async fn check_routed(env: &Env, body: &JsValue, route: &JsValue, project_id: &s
             return Err(bad(400, "직접 고를 때는 modelId 대신 model을 씁니다"));
         }
     }
-    let request_ok = matches!(field("request"), Some(JsValue::Str(text)) if !auth::js_trim(text).is_empty());
-    if !request_ok {
+    let request_text = match field("request") {
+        Some(JsValue::Str(text)) if !auth::js_trim(text).is_empty() => Some(auth::js_trim(text)),
+        _ => None,
+    };
+    let Some(request_text) = request_text else {
         return Err(bad(400, "규칙이나 직접 고름으로 보낼 때는 request(첫 요청)가 필요합니다"));
-    }
-    match field("intent") {
-        None | Some(JsValue::Null) => {}
-        Some(JsValue::Str(value)) if value == "build" || value == "ask" => {}
+    };
+    let ask = match field("intent") {
+        None | Some(JsValue::Null) => false,
+        Some(JsValue::Str(value)) if value == "build" => false,
+        Some(JsValue::Str(value)) if value == "ask" => true,
         Some(_) => return Err(bad(400, "intent는 build나 ask여야 합니다")),
-    }
+    };
     if field("terminal").is_some_and(|value| !matches!(value, JsValue::Bool(true))) {
         return Err(bad(400, "terminal은 true만 받습니다"));
     }
@@ -464,12 +474,12 @@ async fn check_routed(env: &Env, body: &JsValue, route: &JsValue, project_id: &s
     if !terminal.allowed {
         return Err(bad(400, &format!("터미널로 보낼 수 없는 서버입니다. {}", terminal_closed_message(env))));
     }
-    require_project(env, project_id).await?;
+    let found = require_project(env, project_id).await?;
     // 규칙으로 고르면 규칙 파일을 읽고 후보마다 CLI 로그인을 확인한다(CLI를 실행한다): 옮기지 않는다
     let Some(backend) = direct_backend else {
         return Err(unknown("규칙으로 AI를 고르려면 규칙 파일을 읽고 CLI 로그인을 확인해야 해서 이 엔진이 판정하지 않습니다"));
     };
-    // `chooseDirect`: 허용 목록(400) → 터미널로 띄울 수 있는가(400) → CLI 로그인 확인(옮기지 않는다)
+    // `chooseDirect`: 허용 목록(400) → 터미널로 띄울 수 있는가(400) → CLI 로그인 확인
     let allowed = allowed_backends(env, session_mode(env)?)?;
     if !allowed.contains(&backend) {
         return Err(bad(400, &format!("이 스튜디오가 허용하지 않는 백엔드입니다(JANGSEUNG_BACKENDS): {}", echoable(backend)?)));
@@ -478,7 +488,53 @@ async fn check_routed(env: &Env, body: &JsValue, route: &JsValue, project_id: &s
     if let Some(reason) = terminal_backend_reason(env, mode, backend) {
         return Err(bad(400, &format!("{}: {reason}", echoable(backend)?)));
     }
-    Err(unknown("고른 AI의 CLI 로그인을 확인해야 해서(CLI를 실행한다) 이 엔진이 판정하지 않습니다"))
+    // 여기부터는 이 엔진이 만들고 여는 좁은 대상만 간다. 그 밖은 **아무것도 만들거나 실행하기 전에** 501이다(허용 목록: 모르는 것은 닫는다).
+    // 대상은 작업 복사본 + 기본 계정 + claude-code + 이 컴퓨터 방식 터미널이다. 계정을 고른 요청은 기본 계정(CLI 이름과 같은 id)이어도 만들지 않는다(`create_run`과 같은 까닭)
+    if backend != "claude-code" {
+        return Err(unknown("첫 요청과 함께 만들기는 claude-code만 옮겼습니다"));
+    }
+    if local || account_id.is_some_and(|id| !id.is_empty()) {
+        return Err(unknown("첫 요청과 함께 만들기는 작업 복사본 방식과 기본 계정만 옮겼습니다"));
+    }
+    // 확인 선언 변경 허용은 만들기 실행의 첫 요청에서만 켠다(Node: `allowCheckChanges === true && intent === 'build'`). 이 엔진은 그 표시를 읽는 게이트가 없다
+    if matches!(field("allowCheckChanges"), Some(JsValue::Bool(true))) && !ask {
+        return Err(unknown("확인 선언의 변경을 받아들이는 첫 요청(allowCheckChanges)은 이 엔진이 아직 판정하지 않습니다"));
+    }
+    let requested_model = match field("model") {
+        Some(JsValue::Str(text)) => Some(text.as_str()),
+        _ => None,
+    };
+    let routed = Routed::new(&request_text, ask, requested_model);
+    // 요구사항 id(`R4.1` 같은 토큰)가 든 요청은 설계 문서의 승인 상태를 읽어 막을 수 있다(`assertDesignApprovedForRequest`). 그 판정은 옮기지 않았다.
+    // 읽기만 요청도 같다(Node는 만들기 의도에서만 보지만, 의도로 가르지 않고 닫는다: 넓게 닫는 쪽으로 틀린다).
+    // **원문과 CLI로 갈 다듬은 글을 모두 본다**: 원문만 보면 `R` 뒤에 제어 문자를 끼운 글이 검사를 비켜 가고 다듬은 뒤 `R4.1`이 되어 CLI로 간다(독립 검토 지적, Node도 같은 틈)
+    let ids_in = |text: &str| !jangseung_guard::test_discovery::extract_requirement_ids(text).is_empty();
+    if ids_in(&request_text) || ids_in(routed.paste()) {
+        return Err(unknown("요구사항 id가 든 첫 요청은 설계 문서의 승인 상태를 읽어야 해서 이 엔진이 아직 판정하지 않습니다"));
+    }
+    // 만든 뒤 터미널을 열 수 있어야 한다(이 컴퓨터 방식 + 훅을 돌릴 node). 열 수 없는 서버에서 세션만 만들고 501로 답하지 않는다
+    if terminal_open::host_mode_of(env) != Some(true) {
+        return Err(unknown("첫 요청과 함께 만들기는 이 컴퓨터 방식 터미널만 옮겼습니다"));
+    }
+    if let Err(reason) = app.host_backend() {
+        eprintln!("[b-studio 앞단] 첫 요청과 함께 만들기를 501로 답합니다(터미널을 열 준비): {reason}");
+        return Err(not_implemented(&reason));
+    }
+    // `chooseDirect`의 로그인 확인: `claude auth status`(원본 프로젝트 폴더에서). 안 되면 409, 확신할 수 없으면 501. 세션을 만들기 전이다
+    let request = PreflightRequest { command: "claude".to_owned(), command_args: Vec::new(), cwd: found.project.prop("root").and_then(JsValue::as_str).map(str::to_owned).unwrap_or_default(), env: app.process_env(), timeout: DEFAULT_PREFLIGHT_TIMEOUT };
+    match assert_backend_ready("claude-code", &request).await {
+        Ok(()) => {}
+        Err(ReadFailure::Failed { message, .. }) => return Err(bad(409, &format!("고른 AI를 쓸 수 없어 요청을 보내지 않았습니다. {backend}: {message}"))),
+        Err(ReadFailure::Unknown(reason)) => {
+            eprintln!("[b-studio 앞단] 첫 요청과 함께 만들기를 501로 답합니다(로그인 확인): {reason}");
+            return Err(unknown("고른 AI의 CLI 로그인을 Node와 같게 확인한다고 확신할 수 없습니다(서버 로그에 까닭)"));
+        }
+    }
+    let model = routed.model().map(str::to_owned);
+    // 이 뒤는 일반 만들기와 같다(`createSession`): 계정(고르지 않음) → 토큰 한도(500) → 미리보기 설정(500) → 모델 기본값 → 작업 복사본·샌드박스
+    check_token_limit(env)?;
+    check_preview(env)?;
+    create_run::plan(app, project_id, session_mode(env)?, model.as_deref(), *found, Some(routed)).await
 }
 
 #[cfg(test)]

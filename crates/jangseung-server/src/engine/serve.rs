@@ -123,6 +123,8 @@ pub struct EngineApp {
     turn_tasks: Arc<super::turn_tasks::TurnTasks>,
     /// 이 컴퓨터 방식 터미널 백엔드(감시 등록부와 준비한 관문의 기억을 쥔다, H8a+b, ADR-337). 서버가 시작할 때(이 컴퓨터 방식이면) 또는 처음 필요할 때 만든다(`EngineApp::host_backend`). 정한 node의 신원을 함께 쥔다. 서버마다 하나다. 어디에도 잇지 않았다(열기는 501)
     host_backend: Mutex<Option<(Arc<super::terminal_host::HostTerminalBackend>, super::terminal_open::NodeIdentity)>>,
+    /// 첫 요청과 함께 만들 때 그 요청의 실행이 시작되기를 기다리는 상한과 확인 간격(Node `RoutedTerminalDeps`의 `startTimeoutMs`·`pollMs`, 기본 10초·250ms). 시험이 줄인다
+    first_request_wait: (Duration, Duration),
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(JANGSEUNG_SESSIONS_DIR ?? pickCachePath(homedir(), 'sessions'))`.
@@ -284,7 +286,18 @@ impl EngineApp {
             merge_preview: Arc::default(),
             turn_tasks: Arc::default(),
             host_backend: Mutex::new(None),
+            first_request_wait: (Duration::from_millis(10_000), Duration::from_millis(250)),
         }
+    }
+
+    /// 시험용: 첫 요청의 실행 시작을 기다리는 상한과 확인 간격
+    pub fn with_first_request_wait(mut self, timeout: Duration, poll: Duration) -> Self {
+        self.first_request_wait = (timeout, poll);
+        self
+    }
+
+    pub(super) fn first_request_wait(&self) -> (Duration, Duration) {
+        self.first_request_wait
     }
 
     pub(super) fn host_backend_cell(&self) -> &Mutex<Option<(Arc<super::terminal_host::HostTerminalBackend>, super::terminal_open::NodeIdentity)>> {

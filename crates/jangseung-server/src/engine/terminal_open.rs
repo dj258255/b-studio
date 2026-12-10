@@ -270,6 +270,14 @@ impl EngineApp {
     /// 기억한 관문을 지운다. PTY·감시 등록은 코어가 실패 때 거둔다. 터미널이 이미 살아 있거나 다른 열기가 도는 중이면 건드리지 않는다(그 터미널의 것이다).
     /// 남는 한계: 종료 신호 뒤 프로세스가 곧바로 끝나면 되돌리는 작업이 돌 틈이 없어 관문 폴더(0700)가 남을 수 있다(다음 시작의 정리가 치운다).
     pub async fn open_terminal(self: &Arc<Self>, id: &str, size: SizeRequest) -> Result<(), OpenFailure> {
+        self.open_terminal_with(id, size, None).await.map(|_| ())
+    }
+
+    /// `open_terminal`에 첫 요청(`initial_prompt`)을 CLI 실행 인자로 넘기는 길을 더한 것(Node `openSessionTerminal(..., { initialPrompt })`, T9, ADR-340).
+    /// 돌려주는 값은 첫 요청을 실제로 넘겼는가: 터미널이 이미 살아 있거나 다른 열기가 도는 중이면 코어가 새로 열지 않아 넘기지 못하고 `false`다.
+    /// **첫 요청이 들어오는 길은 이 인자뿐이다**: 열기 라우트는 `None`을 넘기고, 본문에서 첫 요청을 읽지 않는다. 글을 다듬는 일은 부르는 쪽(`first_request::terminal_paste_text`)이 하고
+    /// 이 함수는 받은 글을 그대로(다시 정규화하지 않고) 코어에 넘긴다. CLI 인자로 조립하는 자리(`pty_launch`)가 `first_prompt_arg`로 마지막 검사를 건다(NUL·빈 글·길이)
+    pub async fn open_terminal_with(self: &Arc<Self>, id: &str, size: SizeRequest, initial_prompt: Option<String>) -> Result<bool, OpenFailure> {
         let PreparedOpen { backend, handlers, host } = self.prepare_terminal_open(id).await.map_err(|refusal| OpenFailure { status: refusal.status, message: refusal.message })?;
         let host = Arc::new(host);
         let boot = host.boot().clone();
@@ -344,8 +352,8 @@ impl EngineApp {
         // 기다리던 쪽(다른 열기가 실패)·이미 열린 터미널 갈래는 되돌리지 않는다: 그 관문은 이 요청의 것이 아니다
         let work = tokio::spawn(async move {
             let core = app.terminals().clone();
-            match CatchPanic::new(async { core.open(&session, Arc::new(target), size, backend_for_open, None).await }).await {
-                Ok(Ok(_)) => Ok(()),
+            match CatchPanic::new(async { core.open(&session, Arc::new(target), size, backend_for_open, initial_prompt).await }).await {
+                Ok(Ok(outcome)) => Ok(outcome.initial_prompt_used),
                 Ok(Err(error)) => Err(OpenFailure { status: error.status, message: error.message }),
                 Err(()) => Err(OpenFailure { status: 500, message: "터미널을 여는 중 내부 오류가 났습니다".to_owned() }),
             }
