@@ -17757,3 +17757,34 @@ Node는 체크포인트를 남긴 턴 끝마다 `syncRequirementIssuesInBackgrou
 - 수거 명령이 읽는 순간과 다음 게이트의 시험 실행이 겹치면(체크포인트가 아직 없는 사이) 다음 실행의 보고서가 이 sha로 남을 수 있다. Node와 같고 이 조각은 막지 못한다.
 - 링크 확인과 쓰기 사이에 폴더가 링크로 바뀌는 경쟁은 막지 못한다(`.git`은 컨테이너 밖에서만 쓰는 자리라는 신뢰 경계에 기댄다).
 - 다른 러너 다섯 개는 계획 글(벡터)로만 확인했고 Gradle·Maven·pytest의 실제 컨테이너 실행은 확인하지 않았다. 실험 경로는 확인하지 않았다.
+
+## ADR-327 Rust 엔진이 턴 끝의 신호를 같은 Arc로 쥐고 시간 상한은 상한이 지난 값을 돌려주지 않으며 담은 위반은 다음 실행이 한 번만 가져가고 검사 중 표시는 어떤 끝에서도 내린다
+
+상태: 채택([H6e 조사](https://github.com/dj258255/b-studio/issues/1780)의 H6e-1, 이슈 #1781). **어디에도 잇지 않았다**(시험이 부른다. 부르는 자리는 턴 끝 본체·위반 접수이고 뒤 조각이다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-217(턴 시간 상한, Node `deadline`), ADR-281(`ActiveRun`), ADR-310~319(게이트 호스트·`GateSignals`), ADR-324(저장 순서), 트러블슈팅 681, 조사 `local-notes/조사/2026-12-10 H6e 턴 끝 조립 조각.md`
+
+### 맥락
+게이트 호스트의 `GateSignals`는 `Arc<Cancel>` 셋(세션 멈춤·실행 취소·턴 상한)을 받는데 엔진의 `ActiveRun.cancel`·`deadline`·`LiveBoot.cancel`은 `Arc` 없는 `Cancel`이었다. 전달 작업으로 복사본을 만들면 신호가 서고 복사본이 설 때까지 틈이 생겨 그 사이 게이트가 새 일을 시작한다. 턴 끝(`finishTerminalTurn`)은 이 외에 시간 상한, 열린 실행이 없을 때 담아 두는 위반(`session.pendingViolation`), 검사 중 표시(`state.checking`)를 쥔다. 모두 **막는 쪽**의 토대라 틀리면 "통과해서는 안 되는 것이 통과"로 번진다.
+
+### 결정
+1. **신호는 복사하지 않고 같은 `Arc`를 쥔다.** `ActiveRun.cancel`·`deadline`과 `LiveBoot`의 종료 신호를 `Arc<Cancel>`로 바꾼다(호출부는 바뀌지 않는다: `.cancel()`·`.is_cancelled()`·`&Cancel` 인자 그대로). `turn_signals::gate_signals(session_stop, run)`과 `LiveBoot::gate_signals(run)`이 셋을 `Arc::clone`해 `GateSignals`로 만든다. 시험은 `Arc::ptr_eq`와 "취소한 같은 호출에서 `aborted()`가 보인다"로 고정한다.
+2. **턴 시간 상한 `within(signals, limit, fut)`.** 값을 돌려주는 길은 하나다: 시작 전에 선 신호가 없고, 도는 동안 신호가 서지 않았고, 끝난 뒤에도 신호가 없고 시계가 `limit`에 닿지 않았다. 상한이 먼저 오면 **턴 상한 신호를 세우고** Future를 버리며 `Err(TurnDeadline)`. 도는 중에 취소·세션 멈춤이 오면 Future를 버리고 그 신호를 돌려주되 상한 신호는 세우지 않는다(원인을 바꿔 적지 않는다). 끝난 뒤의 재확인(신호·시계 `>=`)은 상한 타이머가 돌 틈이 없었던 값(상한과 같은 순간, 몸통이 시계를 못 본 채 끝남)을 걸러 낸다. 선택은 `biased`이고 신호·상한·Future 순이라 이미 선 신호가 있으면 Future는 한 번도 폴링되지 않는다(시작 전 확인은 같은 뜻을 poll 순서에 기대지 않고 코드로 적은 이중 장치다).
+3. **담은 위반 `LiveBoot::pending_violation`.** 잠금은 `Mutex<Option<String>>` 하나이고 쥔 채 다른 잠금을 잡지 않는다. `put`은 이미 담긴 것이 있으면 **새것이 덮고 앞의 것을 돌려준다**(Node `session.pendingViolation = reason`이 단순 대입이다. 사유 하나만 남는다). `take`는 한 잠금에서 읽고 비운다(두 실행이 같은 위반을 가져가지 못하고, 담은 것이 사라지지도 않는다). `is_set`은 가져가지 않는 읽기(Node `turnEndFacts`의 `session.pendingViolation !== undefined`), `clear`는 세션이 멈출 때 쓴다(Node `clear_violation` 단계. 이 엔진의 멈추기 단계에 잇는 것은 위반 접수를 옮기는 e-3이다. 지금은 담는 곳이 없어 지울 것도 없다).
+4. **`checking` 보호자 `CheckingGuard`.** `enter`가 `TerminalRunState.checking`(Node `state.checking`)을 세우고 `Drop`이 내린다. 정상·`?`·패닉·Future 버림 모두 `Drop`이 내리고, 잠금이 독이 되어 있어도 내린다. 이미 서 있으면 `enter`는 `None`을 돌려주고 남의 표시를 건드리지 않는다.
+5. **`gate_repeat` 자리는 만들지 않는다**(알림만이라 틀려도 열리지 않는다. 뒤 조각).
+
+### Node와 다른 점
+1. `CheckingGuard::enter`는 이미 검사 중이면 거절한다(Node는 `serial` 큐가 한 번에 하나만 돌려 겹치지 않았고 같은 자리에서 그냥 `true`를 다시 썼다). 더 막는 쪽이다.
+2. `within`은 Future가 값을 낸 뒤에도 신호·시계를 다시 본다(Node `startTurnDeadline`은 상한이 지나면 `deadline`을 세우고, 끝난 검사가 체크포인트를 남기지 않도록 소비자가 신호를 본다). 이 엔진은 값을 버리는 것까지 `within`이 맡는다.
+3. 위반을 `take`하는 쪽은 하나의 잠금 안에서 읽고 비운다. Node는 읽기와 대입이 한 동기 구간이라 쪼개질 수 없었다.
+
+### 검증
+- `engine_turn_signals` 19개(`start_paused` 가짜 시계: 같은 `Arc`, 시간 안에 끝남, 상한이 먼저, 상한과 같은 순간, 몸통이 시계를 상한 너머로 민 채 끝남, 이미 선 신호 셋, 도는 중 취소, 값을 내는 순간 취소, 보호자의 정상·이미 검사 중·패닉·Future 버림·독이 된 잠금), `engine_pending_violation` 6개(진짜 세션: 한 번만 가져감, 덮기, 지우기, 동시 `take` 8×50번 하나만, 동시 `put` 8개, 종료 신호 공유).
+- 변이 18개를 파일 복사본으로 확인했다: 17개 잡힘, 1개 살아남음(같은 뜻의 이중 장치. 아래).
+- `Cargo.toml`의 개발 의존성에 tokio `test-util`을 더했다(가짜 시계, 시험에서만).
+
+### 남은 한계·돌리지 않은 검증
+- 시작 전 신호 확인을 지워도 시험이 통과한다(같은 뜻의 이중 장치: `biased` 선택이 신호를 먼저 봐 Future를 폴링하지 않는다). 선택 순서를 바꾸면서 이 확인도 지우면 시험이 잡는다(변이로 확인).
+- `clear_pending_violation`을 멈추기 단계에 잇지 않았다(위반을 담는 곳이 아직 없다). 접수(e-3)가 담는 곳을 만들 때 같이 잇는다.
+- 닫는 중에 들어온 위반을 담을지 저장 중 실행에 적을지 가르는 규칙(조사 R1′의 한 잠금)은 이 조각이 정하지 않는다. `put`의 덮기는 Node와 같은 규칙이다.
+- `gate_repeat` 자리와 연결은 만들지 않았다. 실험 경로·진짜 docker·모델은 쓰지 않았다.

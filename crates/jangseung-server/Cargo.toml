@@ -45,6 +45,8 @@ serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
 unicode-normalization = "0.1.26"
 
 [dev-dependencies]
+# 턴 시간 상한 시험이 가짜 시계(`start_paused`)로 돈다(H6e-1). 시험에서만 켠다
+tokio = { version = "1", features = ["test-util"] }
 tempfile = "3"
 # 샌드박스 벡터 시험(ADR-260)이 흔들리는 값(id·작업 폴더 이름·포트)을 자리표시자로 바꾼다. 다른 크레이트와 같은 버전(Cargo.lock)
 regex = "1"
