@@ -154,7 +154,7 @@ impl<'a> Call<'a> {
         self.run_with(&|| tracked.clone()).await
     }
 
-    async fn run_with(&self, tracked: &dyn Fn() -> BTreeMap<String, String>) -> Result<CommitOutcome, jangseung_server::engine::checkpoint_commit::CommitError> {
+    async fn run_with(&self, tracked: &(dyn Fn() -> BTreeMap<String, String> + Sync)) -> Result<CommitOutcome, jangseung_server::engine::checkpoint_commit::CommitError> {
         let input = CommitInput {
             request: "버튼 색을 바꿔 줘",
             request_is_answer: false,
@@ -199,13 +199,15 @@ async fn 정상_저장은_게이트가_본_내용만_한_커밋으로_남기고_
         sink.lock().unwrap().push(sha.to_owned());
         Ok(())
     }));
-    let CommitOutcome::Committed { checkpoint, sha, committed_sha, subject, spec_changed, excluded_changed, reload_project } = call.run(tracked).await.unwrap() else { panic!("체크포인트가 남아야 합니다") };
+    let CommitOutcome::Committed { checkpoint, sha, committed_sha, subject, trailers, previous_head, spec_changed, excluded_changed, reload_project } = call.run(tracked).await.unwrap() else { panic!("체크포인트가 남아야 합니다") };
     assert_eq!(sha, rig.head(), "HEAD가 새 체크포인트다");
     assert_eq!(committed_sha, sha);
     assert_eq!(*committed.lock().unwrap(), vec![sha.clone()], "바깥 콜백이 커밋 직후 한 번 불린다");
     assert_eq!(checkpoint["sha"], sha);
     assert_eq!(git(&rig.root, &["rev-parse", "HEAD^"]).unwrap().trim(), before, "부모는 기억한 체크포인트다");
     assert!(!spec_changed && excluded_changed.is_empty() && !reload_project);
+    assert_eq!(previous_head, before, "커밋 앞의 스냅샷 마지막 체크포인트");
+    assert_eq!(trailers, ["Workflow-Passed: implement, run"], "게이트 기록은 커밋에 실제로 붙인 트레일러를 읽는다");
     let message = git(&rig.root, &["log", "-1", "--format=%B"]).unwrap();
     assert!(message.starts_with(&format!("{subject}\n")), "{message}");
     assert!(message.contains("에이전트 요약:\n버튼을 고쳤습니다"), "{message}");

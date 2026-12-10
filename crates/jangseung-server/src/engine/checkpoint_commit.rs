@@ -87,6 +87,10 @@ pub enum CommitOutcome {
         /// `onCommitted`가 알려 준 sha(`checkpoint.sha`와 같다)
         committed_sha: String,
         subject: String,
+        /// 커밋에 실제로 붙인 트레일러(`Workflow-Passed` 등). 게이트 기록(`gatedCheckpoints`)은 **다시 만들지 않고 이것을** 읽는다(근거를 읽는 대상과 내보낸 대상이 같다)
+        trailers: Vec<String>,
+        /// 커밋 앞의 스냅샷 마지막 체크포인트(`head`). 무시된 파일 알림의 기준이다
+        previous_head: String,
         /// `studio.yaml`이 바뀐 변경에 들었다(`specChanged`)
         spec_changed: bool,
         /// 생성 파일 중 바뀐 것(`excludedChanged`)
@@ -294,9 +298,9 @@ fn read_committed(value: &Value, landed: Option<String>) -> Result<(String, Stri
 /// 같은 sha는 반환값에도 실린다.
 pub async fn commit_checkpoint(
     mut repo: Repo,
-    build_hook: &dyn Fn(OnCommitted) -> Hook,
+    build_hook: &(dyn Fn(OnCommitted) -> Hook + Sync),
     input: &CommitInput<'_>,
-    tracked: &dyn Fn() -> BTreeMap<String, String>,
+    tracked: &(dyn Fn() -> BTreeMap<String, String> + Sync),
     on_committed: Option<OnCommitted>,
 ) -> Result<CommitOutcome, CommitError> {
     // 1. 확인하지 못한 상태는 통과가 아니다: 기억한 Git이 없거나 스냅샷과 다르면 커밋하지 않는다
@@ -364,12 +368,24 @@ pub async fn commit_checkpoint(
     }
     let (sha, committed_sha) = read_committed(&value, landed_sha())?;
     let reload_project = spec_changed || excluded_changed.iter().any(|file| file == SPEC_FILE);
-    Ok(CommitOutcome::Committed { checkpoint: value, sha, committed_sha, subject, spec_changed, excluded_changed, reload_project })
+    Ok(CommitOutcome::Committed { checkpoint: value, sha, committed_sha, subject, trailers, previous_head: input.head.to_owned(), spec_changed, excluded_changed, reload_project })
 }
 
 /// `studio.yaml`의 `checkpoints.conventionalCommits`. 켜기 거름을 지난 프로젝트 값은 스키마 기본값(`true`)이 채워져 있다. **꺼 있음(`false`)일 때만** 끈다
 pub fn conventional_commits(project: &JsValue) -> bool {
     !matches!(project.prop("spec").and_then(|spec| spec.prop("checkpoints")).and_then(|checkpoints| checkpoints.prop("conventionalCommits")), Some(JsValue::Bool(false)))
+}
+
+/// 스냅샷의 마지막 체크포인트와 Git 기억을 **같은 표 잠금 안에서** 함께 읽는다(결정 D3). 저장 본체가 둘을 같은 잠금 안에서 함께 바꾸므로 한쪽만 새것인 순간을 읽지 않는다
+pub fn read_heads(boot: &Arc<LiveBoot>, shared: &Shared, id: &str) -> Result<(String, Option<super::create_reads::GitMemory>), CommitError> {
+    let table = locked(shared);
+    let head = table
+        .get(id)
+        .map(|entry| last_checkpoint_sha(entry.snapshot()))
+        .ok_or_else(|| CommitError::other(OtherFailure::Checkpoint("세션이 표에 없습니다".to_owned())))?
+        .map_err(|reason| CommitError::other(OtherFailure::Checkpoint(reason)))?
+        .ok_or_else(|| CommitError::other(OtherFailure::Checkpoint("세션 스냅샷에 체크포인트가 없습니다".to_owned())))?;
+    Ok((head, boot.git_memory()))
 }
 
 /// 진짜 세션의 체크포인트 저장 입력을 읽어 커밋한다(`saveCheckpoint`의 앞부분). 작업 복사본(`boot.state_dir()`)의 Git·a1의 훅 세트를 쓰고,
@@ -382,16 +398,10 @@ pub async fn commit_session_checkpoint(
     request: &str,
     request_is_answer: bool,
     facts: &CommitFacts,
-    tracked: &dyn Fn() -> BTreeMap<String, String>,
+    tracked: &(dyn Fn() -> BTreeMap<String, String> + Sync),
     on_committed: Option<OnCommitted>,
 ) -> Result<CommitOutcome, CommitError> {
-    let snapshot_head = locked(shared)
-        .get(id)
-        .map(|entry| last_checkpoint_sha(entry.snapshot()))
-        .ok_or_else(|| CommitError::other(OtherFailure::Checkpoint("세션이 표에 없습니다".to_owned())))?
-        .map_err(|reason| CommitError::other(OtherFailure::Checkpoint(reason)))?
-        .ok_or_else(|| CommitError::other(OtherFailure::Checkpoint("세션 스냅샷에 체크포인트가 없습니다".to_owned())))?;
-    let memory = boot.git_memory();
+    let (snapshot_head, memory) = read_heads(boot, shared, id)?;
     let input = CommitInput {
         request,
         request_is_answer,
