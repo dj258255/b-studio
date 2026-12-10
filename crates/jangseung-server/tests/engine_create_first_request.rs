@@ -113,7 +113,9 @@ impl World {
     /// 가짜 claude가 받은 인자들(떴을 때마다 한 줄)
     fn launches(&self) -> Vec<Vec<String>> {
         let bytes = std::fs::read(self.root.join("claude.log")).unwrap_or_default();
-        bytes
+        // 가짜 claude는 인자를 하나씩 덧붙이고 끝에 0x1e를 쓴다. 끝 표시가 아직 없는 마지막 조각은 쓰는 중이라 세지 않는다(세면 잘린 인자를 읽는다)
+        let complete = bytes.iter().rposition(|byte| *byte == 0x1e).map_or(&bytes[..0], |end| &bytes[..end]);
+        complete
             .split(|byte| *byte == 0x1e)
             .filter(|record| !record.is_empty())
             .map(|record| record.split(|byte| *byte == 0).filter(|arg| !arg.is_empty()).map(|arg| String::from_utf8_lossy(arg).into_owned()).collect())
@@ -421,6 +423,9 @@ async fn 이_엔진이_판정하지_못하는_요청은_아무것도_만들기_�
         ("계정을 고름", routed(&json!("고쳐 주세요"), r#""accountId":"claude-code""#)),
         // 설계 승인이 걸릴 수 있는 요구사항 id: 설계 문서를 읽는 판정은 옮기지 않았다
         ("요구사항 id", routed(&json!("R4.1을 구현해 주세요"), "")),
+        // 원문에는 id가 없지만 다듬은 글(CLI로 가는 글)에는 생긴다: 제어 문자·방향 제어 문자를 지우면 `R4.1`이 된다(독립 검토 지적)
+        ("다듬으면 생기는 요구사항 id(제어 문자)", routed(&json!("R\u{1}4.1 구현해 줘"), "")),
+        ("다듬으면 생기는 요구사항 id(방향 제어 문자)", routed(&json!("R\u{202e}4.1 구현해 줘"), "")),
     ] {
         let response = send(&engine, "POST", "/api/sessions", Some(&body)).await;
         assert_eq!(response.status(), 501, "{name}: {}", text_of(&response));

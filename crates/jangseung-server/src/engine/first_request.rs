@@ -98,6 +98,11 @@ impl Routed {
     pub(super) fn model(&self) -> Option<&str> {
         self.model.as_deref()
     }
+
+    /// CLI로 실제로 넘어갈 글(다듬은 것). 요청에 근거한 검사(요구사항 id 등)는 원문이 아니라 이 글도 읽어야 한다: 제어 문자를 끼운 원문은 검사를 비켜 가고 다듬은 뒤에 id가 된다
+    pub(super) fn paste(&self) -> &str {
+        &self.paste
+    }
 }
 
 /// 터미널 쪽 결과(`RoutedTerminal`)
@@ -156,7 +161,11 @@ async fn open_with_first_request(app: &Arc<EngineApp>, shared: &Shared, id: &str
 
 /// 세션을 만든 뒤의 길: 열고 → 기다리고 → 답한다. `created`는 만든 직후의 스냅샷이다(표에서 읽지 못할 때만 쓴다)
 pub(super) async fn finish(app: &Arc<EngineApp>, shared: &Shared, id: &str, routed: &Routed, created: JsValue) -> Response {
-    let outcome = open_with_first_request(app, shared, id, routed).await;
+    // 세션은 이미 만들어졌다. 열기·기다림에서 패닉해도 세션을 실은 201로 답한다(화면이 그 세션을 찾게: 패닉을 501로 답하면 id가 없어 고아가 된다, 독립 검토 지적)
+    let outcome = match super::create_run::CatchPanic::new(open_with_first_request(app, shared, id, routed)).await {
+        Ok(outcome) => outcome,
+        Err(()) => Err("터미널을 여는 중 내부 오류가 났습니다".to_owned()),
+    };
     // Node의 `session`은 살아 있는 스냅샷이라 응답에는 기다림이 끝난 뒤의 값(실행이 시작됐으면 `running`)이 실린다
     let session = locked(shared).snapshot(id).cloned().unwrap_or(created);
     let tail = match outcome {

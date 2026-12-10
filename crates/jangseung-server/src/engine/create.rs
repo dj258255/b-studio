@@ -500,9 +500,16 @@ async fn check_routed(app: &EngineApp, body: &JsValue, route: &JsValue, project_
     if matches!(field("allowCheckChanges"), Some(JsValue::Bool(true))) && !ask {
         return Err(unknown("확인 선언의 변경을 받아들이는 첫 요청(allowCheckChanges)은 이 엔진이 아직 판정하지 않습니다"));
     }
+    let requested_model = match field("model") {
+        Some(JsValue::Str(text)) => Some(text.as_str()),
+        _ => None,
+    };
+    let routed = Routed::new(&request_text, ask, requested_model);
     // 요구사항 id(`R4.1` 같은 토큰)가 든 요청은 설계 문서의 승인 상태를 읽어 막을 수 있다(`assertDesignApprovedForRequest`). 그 판정은 옮기지 않았다.
-    // 읽기만 요청도 같다(Node는 만들기 의도에서만 보지만, 의도로 가르지 않고 닫는다: 넓게 닫는 쪽으로 틀린다)
-    if !jangseung_guard::test_discovery::extract_requirement_ids(&request_text).is_empty() {
+    // 읽기만 요청도 같다(Node는 만들기 의도에서만 보지만, 의도로 가르지 않고 닫는다: 넓게 닫는 쪽으로 틀린다).
+    // **원문과 CLI로 갈 다듬은 글을 모두 본다**: 원문만 보면 `R` 뒤에 제어 문자를 끼운 글이 검사를 비켜 가고 다듬은 뒤 `R4.1`이 되어 CLI로 간다(독립 검토 지적, Node도 같은 틈)
+    let ids_in = |text: &str| !jangseung_guard::test_discovery::extract_requirement_ids(text).is_empty();
+    if ids_in(&request_text) || ids_in(routed.paste()) {
         return Err(unknown("요구사항 id가 든 첫 요청은 설계 문서의 승인 상태를 읽어야 해서 이 엔진이 아직 판정하지 않습니다"));
     }
     // 만든 뒤 터미널을 열 수 있어야 한다(이 컴퓨터 방식 + 훅을 돌릴 node). 열 수 없는 서버에서 세션만 만들고 501로 답하지 않는다
@@ -523,11 +530,6 @@ async fn check_routed(app: &EngineApp, body: &JsValue, route: &JsValue, project_
             return Err(unknown("고른 AI의 CLI 로그인을 Node와 같게 확인한다고 확신할 수 없습니다(서버 로그에 까닭)"));
         }
     }
-    let requested_model = match field("model") {
-        Some(JsValue::Str(text)) => Some(text.as_str()),
-        _ => None,
-    };
-    let routed = Routed::new(&request_text, ask, requested_model);
     let model = routed.model().map(str::to_owned);
     // 이 뒤는 일반 만들기와 같다(`createSession`): 계정(고르지 않음) → 토큰 한도(500) → 미리보기 설정(500) → 모델 기본값 → 작업 복사본·샌드박스
     check_token_limit(env)?;
