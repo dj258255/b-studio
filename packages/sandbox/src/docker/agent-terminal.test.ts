@@ -604,6 +604,63 @@ describe('훅 스크립트 (컨테이너 안에서 CLI의 훅이 실행한다)',
     const refusing = await gateway(() => ({ status: 403, body: '{}' }));
     expect((await run(await script({ url: refusing.url, token: 'tok' }), 'ping', '')).code).not.toBe(0);
   });
+
+  // H8f(#1808): 관문의 답이 열린 쪽으로 새는 길. 막는 훅(pre-tool, 읽기만 prompt)은 어떤 답에서도 허용으로 가지 않는다
+  describe('관문의 답이 이상할 때 막는 훅은 열리지 않는다 (H8f)', () => {
+    const LIMIT = 5; // 훅 상한을 5초로 줄인 사본으로 잰다. 스크립트가 거는 상한은 5-3=2초다
+
+    async function shortScript(gw: { url: string; token: string }): Promise<string> {
+      const file = await script(gw);
+      const text = (await readFile(file, 'utf8')).replace(/const TIMEOUT_SECONDS = \{.*?\};/, `const TIMEOUT_SECONDS = {"prompt":${LIMIT},"pre-tool":${LIMIT},"stop":${LIMIT}};`);
+      expect(text).toContain(`"pre-tool":${LIMIT}`);
+      await writeFile(file, text);
+      return file;
+    }
+    async function raw(handler: (request: IncomingMessage, response: import('node:http').ServerResponse) => void): Promise<string> {
+      const server = createServer((request, response) => {
+        request.resume();
+        request.on('end', () => handler(request, response));
+      });
+      servers.push(server);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      return `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    }
+    const readOnly = JSON.stringify({ prompt: '[읽기만] 보여 줘' });
+
+    it.each([['null'], ['[]'], ['123'], ['"allow"'], ['true']])('JSON이긴 하지만 객체가 아닌 답(%s)은 관문에 닿지 못한 것으로 다룬다: pre-tool은 deny, 읽기만 prompt는 block', async (body) => {
+      const { url } = await gateway(() => ({ status: 200, body }));
+      const file = await script({ url, token: 'tok' });
+      expect(denied((await run(file, 'pre-tool', '{}')).stdout).permissionDecision).toBe('deny');
+      expect(JSON.parse((await run(file, 'prompt', readOnly)).stdout)).toMatchObject({ decision: 'block' });
+      expect(JSON.parse((await run(file, 'prompt', '{"prompt":"고쳐 줘"}')).stdout)).toHaveProperty('systemMessage');
+      expect((await run(file, 'stop', '{}')).stdout).toBe('');
+    });
+
+    it('답을 조금씩 흘려 보내 연결이 계속 살아 있어도 상한(전체 시간)에서 끊고 막는다', async () => {
+      const url = await raw((_request, response) => {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        const timer = setInterval(() => response.write(' '), 300);
+        response.on('close', () => clearInterval(timer));
+      });
+      const file = await shortScript({ url, token: 'tok' });
+      const started = Date.now();
+      const result = await run(file, 'pre-tool', '{}');
+      expect(Date.now() - started).toBeLessThan(LIMIT * 1000);
+      expect(denied(result.stdout).permissionDecision).toBe('deny');
+      expect(JSON.parse((await run(file, 'prompt', readOnly)).stdout)).toMatchObject({ decision: 'block' });
+    });
+
+    it('답이 오지 않거나 본문 중간에 끊기면 상한 안에 막는다', async () => {
+      const silent = await shortScript({ url: await raw(() => {}), token: 'tok' });
+      const cut = await shortScript({ url: await raw((_request, response) => { response.writeHead(200, { 'content-length': 100 }); response.write('{"decision":'); setTimeout(() => response.destroy(), 50); }), token: 'tok' });
+      for (const file of [silent, cut]) {
+        const started = Date.now();
+        expect(denied((await run(file, 'pre-tool', '{}')).stdout).permissionDecision).toBe('deny');
+        expect(Date.now() - started).toBeLessThan(LIMIT * 1000);
+        expect(JSON.parse((await run(file, 'prompt', readOnly)).stdout)).toMatchObject({ decision: 'block' });
+      }
+    });
+  });
 });
 
 // 가짜 docker(셸 스크립트)를 여러 번 띄운다. 전체 테스트가 함께 도는 부하에서는 기본 5초를 넘긴 적이 있다(단독으로는 1초 안팎)

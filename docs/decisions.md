@@ -18278,3 +18278,15 @@ Node `terminalGatewayHandlers`의 `stop`(`terminalTurnEnded`), `stopFailure`(`te
 - 위 "남은 한계"의 복구 문장을 사실대로 고쳤다.
 - 사용자 취소(`cancel_run`)를 서버에서 부르는 곳이 없어 그 경로의 턴 끝은 시험하지 못했다.
 - 다른 CLI의 끝 갈래(reload·dispose 등 실험)와 컨테이너 방식(`pause`)은 확인하지 않았다(실험·범위 밖). `Err`로 거절하는 갈래는 그대로다.
+
+
+## ADR-338 관문 훅 스크립트는 관문의 답이 객체가 아니거나 조금씩 흘러 와도 닫힌 쪽으로 끝낸다(객체가 아닌 답은 닿지 못한 것으로, 전체 시간에 상한)
+
+- 날짜: 2026-12-11 · 상태: 채택 · 이슈 #1808(추적 #1806, H8f)
+- 맥락: 이 컴퓨터 방식 CLI는 `settings.json`의 훅으로 `b-studio-hook.mjs`를 부르고, 스크립트가 관문(HTTP)에 묻는다. 막는 훅은 `pre-tool`의 deny와 읽기만 `prompt`의 block이다. 훅이 CLI의 상한을 넘기면 CLI가 훅을 죽이고 그때는 막지 못한다. 진짜 claude 없이 가짜 HTTP 서버로 훅 열 종류 × 연결 거부·무응답·헤더만 보내고 끊김·본문 중간 끊김·5xx·본문이 JSON이 아님·잘림·객체가 아닌 JSON을 쟀다(트러블슈팅 810).
+- 결정:
+  1. 200이어도 JSON이 객체(배열 제외)가 아니면 `unreachable('응답이 객체가 아닙니다')`로 보낸다. 고치기 전에는 `null`·`[]`·숫자가 그대로 출력돼 `pre-tool`이 결정 없이 끝났다(CLI는 허용으로 읽는다). 정상 허용 답 `{}`는 그대로다.
+  2. 요청의 `setTimeout`은 소켓이 조용한 시간이라 답을 조금씩 흘리면 계속 미뤄졌다. 같은 값(`훅 상한-3`초)의 전체 시간 타이머를 하나 더 두어 `unreachable('시간 초과')`로 끝낸다. 고치기 전 흘리는 서버에서는 훅 상한까지 매달렸다.
+  3. 스크립트 본문은 TS `AGENT_HOOK_SCRIPT`와 Rust 파일(`crates/jangseung-session/src/terminal/b-studio-hook.mjs`)이 같은 바이트여야 하므로 둘과 고정 벡터(`host-terminal-text-vectors.json`)를 함께 고쳤다. Node 서버와 Rust 엔진, 컨테이너 방식이 같은 스크립트를 쓴다.
+- 막는 쪽인지 여는 쪽인지: 바뀐 두 곳 모두 닿지 못함 갈래(`unreachable`)로 더 보낼 뿐이라 막는 훅은 더 막고 안 막는 훅(stop·session-end 등)은 빈 출력(전과 같음)이다. 허용을 넓히는 입력은 없다.
+- 한계: `stdin`을 읽는 단계(CLI가 입력을 닫지 않으면)에는 상한이 없다. CLI가 입력을 닫지 않는 경우는 진짜 claude로만 볼 수 있어 재지 않았다. 훅이 시간 상한으로 죽은 뒤 CLI가 도구를 허용하는지, deny·block 출력을 어떻게 보이는지도 진짜 claude로만 확인한다.

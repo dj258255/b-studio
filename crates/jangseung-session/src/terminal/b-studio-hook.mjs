@@ -101,15 +101,21 @@ const request = http.request(url, { method: 'POST', headers: { 'content-type': '
   response.on('error', () => unreachable('응답이 끊겼습니다'));
   response.on('end', () => {
     if (response.statusCode !== 200) unreachable('HTTP ' + response.statusCode);
+    let answer;
     try {
-      finish(JSON.parse(Buffer.concat(parts).toString('utf8')));
+      answer = JSON.parse(Buffer.concat(parts).toString('utf8'));
     } catch {
       unreachable('응답을 읽지 못했습니다');
     }
+    // 객체가 아닌 답(null, 배열, 숫자…)은 CLI가 결정으로 읽지 못해 막는 훅이 허용으로 풀린다. 관문의 답은 늘 객체다
+    if (answer === null || typeof answer !== 'object' || Array.isArray(answer)) unreachable('응답이 객체가 아닙니다');
+    finish(answer);
   });
 });
 // 훅의 상한보다 조금 먼저 끊는다. CLI가 훅을 죽이기 전에 스스로 끝나야 출력이 남는다
 request.setTimeout(Math.max(1, TIMEOUT_SECONDS[event] - 3) * 1000, () => request.destroy(new Error('시간 초과')));
+// 위의 시간 제한은 소켓이 조용한 시간이다. 답을 조금씩 흘리면 계속 미뤄져 CLI가 훅을 죽일 때까지(그러면 막는 훅도 허용으로 풀린다) 가므로 전체 시간에도 상한을 둔다
+setTimeout(() => unreachable('시간 초과'), Math.max(1, TIMEOUT_SECONDS[event] - 3) * 1000);
 request.on('error', (error) => unreachable(error.code ?? error.message));
 request.end(body);
 }
