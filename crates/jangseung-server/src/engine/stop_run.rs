@@ -129,12 +129,19 @@ impl StopCtx {
 
     /// 터미널에서 연 실행은 기다리는 러너가 없다. 여기서 닫아 두지 않으면 세션에 걸린 채 남는다. `settle(cancelled, "세션을 멈췄습니다.")`(Node와 같은 글).
     /// 열린 실행(`진행`)만 닫는다: 저장 중이거나 취소 중인 실행은 닫는 쪽이 따로 있다(턴 끝 본체·취소). 멈추는 중이라 끝났다는 알림(`run_finished`)은 내지 않는다.
-    /// 던지는 단계(`Throw`)다: 열린 실행이 있는데 닫기 호스트를 만들지 못하면 `Err`로 멈추기가 500으로 끝난다(상태 코어가 "멈추는 중"을 풀어 다시 멈출 수 있다)
+    /// 닫기 호스트를 만들지 못하면(샌드박스 설정을 읽지 못함 등) 로그만 남기고 이어 간다: 여기서 멈추기를 실패시키면 `destroy_sandbox`까지 가지 못해
+    /// 설정 오류가 이어지는 동안 세션을 멈출 수 없고 컨테이너가 남는다(#1790 독립 검토). 세션이 멈추므로 남은 실행이 통과로 새지는 않는다
     async fn settle_terminal_run(&self) -> Result<(), String> {
         if self.boot.run_slot().current().is_none() {
             return Ok(());
         }
-        let host = self.app.terminal_close_host(&self.id).await?;
+        let host = match self.app.terminal_close_host(&self.id).await {
+            Ok(host) => host,
+            Err(error) => {
+                eprintln!("[b-studio] 멈추기: 터미널 실행을 닫을 준비를 하지 못해 건너뜁니다: {error}");
+                return Ok(());
+            }
+        };
         let rh = super::close_run::CloseHost::run_host(&host);
         if let Some(run) = rh.runs().open_run(rh.state()) {
             super::close_run::settle_terminal_run(&host, &run, &super::close_run::Settled { status: jangseung_session::outcome::FinishedStatus::Cancelled, summary: "세션을 멈췄습니다.", incomplete: None, unguarded_writes: false }).await;
