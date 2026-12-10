@@ -43,6 +43,7 @@ pub mod safe_fs;
 pub mod snapshot_io;
 pub mod stream_exec;
 pub mod sync_relay;
+pub mod test_report_plan;
 pub mod up_loop;
 pub mod verify_io;
 pub mod workspace_io;

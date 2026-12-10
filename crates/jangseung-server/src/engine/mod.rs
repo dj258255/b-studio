@@ -88,6 +88,7 @@ pub mod terminal_tools;
 pub mod terminal_run;
 pub mod terminal_verification;
 pub mod terminal_watch;
+pub mod test_reports_run;
 pub mod trust;
 pub mod trust_write;
 pub mod watch_run;

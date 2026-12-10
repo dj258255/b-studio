@@ -1,0 +1,2050 @@
+{
+  "now": "2026-01-01T00:00:00.000Z",
+  "passed": [
+    {
+      "label": "empty",
+      "tests": [],
+      "checks": [],
+      "expected": []
+    },
+    {
+      "label": "no-checks",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [],
+      "expected": []
+    },
+    {
+      "label": "wrong-stage",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "browser_check",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "expected": []
+    },
+    {
+      "label": "one-pass",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "expected": [
+        "api"
+      ]
+    },
+    {
+      "label": "partial",
+      "tests": [
+        {
+          "name": "a1",
+          "service": "api"
+        },
+        {
+          "name": "a2",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "a1",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "a2",
+          "ok": false
+        }
+      ],
+      "expected": []
+    },
+    {
+      "label": "missing-one",
+      "tests": [
+        {
+          "name": "a1",
+          "service": "api"
+        },
+        {
+          "name": "a2",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "a1",
+          "ok": true
+        }
+      ],
+      "expected": []
+    },
+    {
+      "label": "both-pass",
+      "tests": [
+        {
+          "name": "a1",
+          "service": "api"
+        },
+        {
+          "name": "a2",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "a1",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "a2",
+          "ok": true
+        }
+      ],
+      "expected": [
+        "api"
+      ]
+    },
+    {
+      "label": "two-services",
+      "tests": [
+        {
+          "name": "a1",
+          "service": "api"
+        },
+        {
+          "name": "w1",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "w1",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "a1",
+          "ok": true
+        }
+      ],
+      "expected": [
+        "api",
+        "web"
+      ]
+    },
+    {
+      "label": "duplicate-check-one-fails",
+      "tests": [
+        {
+          "name": "a1",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "a1",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "a1",
+          "ok": false
+        }
+      ],
+      "expected": []
+    },
+    {
+      "label": "undeclared-check",
+      "tests": [
+        {
+          "name": "a1",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "other",
+          "ok": true
+        }
+      ],
+      "expected": []
+    },
+    {
+      "label": "same-name-two-services",
+      "tests": [
+        {
+          "name": "unit",
+          "service": "api"
+        },
+        {
+          "name": "unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "unit",
+          "ok": true
+        }
+      ],
+      "expected": [
+        "api",
+        "web"
+      ]
+    },
+    {
+      "label": "order-by-first-declaration",
+      "tests": [
+        {
+          "name": "z",
+          "service": "zeta"
+        },
+        {
+          "name": "a",
+          "service": "alpha"
+        },
+        {
+          "name": "z2",
+          "service": "zeta"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "a",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "z",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "z2",
+          "ok": true
+        }
+      ],
+      "expected": [
+        "zeta",
+        "alpha"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "label": "gradle-junit-two-files",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "wrapper": "#!/bin/sh\n"
+        }
+      ],
+      "exec": {
+        "api": "@@@b-studio-test-report@@@build/test-results/test/A.xml\n<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>\n@@@b-studio-test-report@@@build/test-results/test/B.xml\n<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.B\" name=\"two\"/></testsuite>\n"
+      },
+      "expected": {
+        "label": "gradle-junit-two-files",
+        "calls": [
+          {
+            "service": "api",
+            "command": [
+              "sh",
+              "-c",
+              "for f in build/test-results/test/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done"
+            ]
+          }
+        ],
+        "memory": {
+          "api": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "gradle",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "com.A",
+                  "name": "ok",
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 500
+                  }
+                },
+                {
+                  "classOrFile": "com.A",
+                  "name": "bad",
+                  "result": {
+                    "status": "fail",
+                    "durationMs": 100,
+                    "failureMessage": "boom",
+                    "stack": [
+                      "trace line"
+                    ]
+                  }
+                },
+                {
+                  "classOrFile": "com.B",
+                  "name": "two",
+                  "result": {
+                    "status": "pass"
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"api\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"gradle\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"ok\",\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 500\n            }\n          },\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"bad\",\n            \"result\": {\n              \"status\": \"fail\",\n              \"durationMs\": 100,\n              \"failureMessage\": \"boom\",\n              \"stack\": [\n                \"trace line\"\n              ]\n            }\n          },\n          {\n            \"classOrFile\": \"com.B\",\n            \"name\": \"two\",\n            \"result\": {\n              \"status\": \"pass\"\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "gradle-without-wrapper",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot"
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>"
+      },
+      "expected": {
+        "label": "gradle-without-wrapper",
+        "calls": [
+          {
+            "service": "api",
+            "command": [
+              "sh",
+              "-c",
+              "for f in build/test-results/test/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done"
+            ]
+          }
+        ],
+        "memory": {
+          "api": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "gradle",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "com.A",
+                  "name": "ok",
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 500
+                  }
+                },
+                {
+                  "classOrFile": "com.A",
+                  "name": "bad",
+                  "result": {
+                    "status": "fail",
+                    "durationMs": 100,
+                    "failureMessage": "boom",
+                    "stack": [
+                      "trace line"
+                    ]
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"api\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"gradle\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"ok\",\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 500\n            }\n          },\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"bad\",\n            \"result\": {\n              \"status\": \"fail\",\n              \"durationMs\": 100,\n              \"failureMessage\": \"boom\",\n              \"stack\": [\n                \"trace line\"\n              ]\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "maven-with-includes",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "includes": [
+            "shared",
+            "lib/core",
+            "bad;name"
+          ],
+          "pom": true
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>"
+      },
+      "expected": {
+        "label": "maven-with-includes",
+        "calls": [
+          {
+            "service": "api",
+            "command": [
+              "sh",
+              "-c",
+              "for f in target/surefire-reports/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done; for f in '/workspace/shared'/target/surefire-reports/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done; for f in '/workspace/lib/core'/target/surefire-reports/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done"
+            ]
+          }
+        ],
+        "memory": {
+          "api": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "maven",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "com.A",
+                  "name": "ok",
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 500
+                  }
+                },
+                {
+                  "classOrFile": "com.A",
+                  "name": "bad",
+                  "result": {
+                    "status": "fail",
+                    "durationMs": 100,
+                    "failureMessage": "boom",
+                    "stack": [
+                      "trace line"
+                    ]
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"api\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"maven\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"ok\",\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 500\n            }\n          },\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"bad\",\n            \"result\": {\n              \"status\": \"fail\",\n              \"durationMs\": 100,\n              \"failureMessage\": \"boom\",\n              \"stack\": [\n                \"trace line\"\n              ]\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "vitest-json",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "web": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}"
+      },
+      "expected": {
+        "label": "vitest-json",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "/workspace/web/a.test.ts",
+                  "name": "works",
+                  "suitePath": [
+                    "suite"
+                  ],
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 12
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"/workspace/web/a.test.ts\",\n            \"name\": \"works\",\n            \"suitePath\": [\n              \"suite\"\n            ],\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 12\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "jest-by-script",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"scripts\":{\"test\":\"jest --ci\"}}"
+        }
+      ],
+      "exec": {
+        "web": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}"
+      },
+      "expected": {
+        "label": "jest-by-script",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "jest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "/workspace/web/a.test.ts",
+                  "name": "works",
+                  "suitePath": [
+                    "suite"
+                  ],
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 12
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"jest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"/workspace/web/a.test.ts\",\n            \"name\": \"works\",\n            \"suitePath\": [\n              \"suite\"\n            ],\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 12\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "pytest",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "py",
+          "service": "svc"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "py",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "svc",
+          "path": "svc",
+          "template": "fastapi"
+        }
+      ],
+      "exec": {
+        "svc": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>"
+      },
+      "expected": {
+        "label": "pytest",
+        "calls": [
+          {
+            "service": "svc",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.xml"
+            ]
+          }
+        ],
+        "memory": {
+          "svc": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "pytest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "com.A",
+                  "name": "ok",
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 500
+                  }
+                },
+                {
+                  "classOrFile": "com.A",
+                  "name": "bad",
+                  "result": {
+                    "status": "fail",
+                    "durationMs": 100,
+                    "failureMessage": "boom",
+                    "stack": [
+                      "trace line"
+                    ]
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"svc\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"pytest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"ok\",\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 500\n            }\n          },\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"bad\",\n            \"result\": {\n              \"status\": \"fail\",\n              \"durationMs\": 100,\n              \"failureMessage\": \"boom\",\n              \"stack\": [\n                \"trace line\"\n              ]\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "partial-pass-not-collected",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "a1",
+          "service": "api"
+        },
+        {
+          "name": "a2",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "a1",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "a2",
+          "ok": false
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "wrapper": "#!/bin/sh\n"
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>"
+      },
+      "expected": {
+        "label": "partial-pass-not-collected",
+        "calls": [],
+        "memory": null,
+        "sidecar": null,
+        "events": [],
+        "testsRevision": null,
+        "testsRunning": null
+      }
+    },
+    {
+      "label": "undeclared-service-not-collected",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "wrapper": "#!/bin/sh\n"
+        },
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>",
+        "web": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}"
+      },
+      "expected": {
+        "label": "undeclared-service-not-collected",
+        "calls": [
+          {
+            "service": "api",
+            "command": [
+              "sh",
+              "-c",
+              "for f in build/test-results/test/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done"
+            ]
+          }
+        ],
+        "memory": {
+          "api": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "gradle",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "com.A",
+                  "name": "ok",
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 500
+                  }
+                },
+                {
+                  "classOrFile": "com.A",
+                  "name": "bad",
+                  "result": {
+                    "status": "fail",
+                    "durationMs": 100,
+                    "failureMessage": "boom",
+                    "stack": [
+                      "trace line"
+                    ]
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"api\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"gradle\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"ok\",\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 500\n            }\n          },\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"bad\",\n            \"result\": {\n              \"status\": \"fail\",\n              \"durationMs\": 100,\n              \"failureMessage\": \"boom\",\n              \"stack\": [\n                \"trace line\"\n              ]\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "service-not-ready",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "wrapper": "#!/bin/sh\n",
+          "state": "starting"
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>"
+      },
+      "expected": {
+        "label": "service-not-ready",
+        "calls": [],
+        "memory": null,
+        "sidecar": null,
+        "events": [],
+        "testsRevision": null,
+        "testsRunning": null
+      }
+    },
+    {
+      "label": "runner-unknown",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "x",
+          "service": "x"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "x",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "x",
+          "path": "x",
+          "template": "static-site"
+        }
+      ],
+      "exec": {
+        "x": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>"
+      },
+      "expected": {
+        "label": "runner-unknown",
+        "calls": [],
+        "memory": null,
+        "sidecar": null,
+        "events": [],
+        "testsRevision": null,
+        "testsRunning": null
+      }
+    },
+    {
+      "label": "status-not-ready",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "stopped",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "wrapper": "#!/bin/sh\n"
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>"
+      },
+      "expected": {
+        "label": "status-not-ready",
+        "calls": [],
+        "memory": null,
+        "sidecar": null,
+        "events": [],
+        "testsRevision": null,
+        "testsRunning": null
+      }
+    },
+    {
+      "label": "no-report-writes-not-found",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "web": ""
+      },
+      "expected": {
+        "label": "no-report-writes-not-found",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": []
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "error": "게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(Vitest가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": []\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"error\": \"게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(Vitest가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "malformed-json-writes-not-found",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "web": "{not json"
+      },
+      "expected": {
+        "label": "malformed-json-writes-not-found",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": []
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "error": "게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(Vitest가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": []\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"error\": \"게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(Vitest가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "zero-cases-writes-not-found",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "wrapper": "#!/bin/sh\n"
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"></testsuite>"
+      },
+      "expected": {
+        "label": "zero-cases-writes-not-found",
+        "calls": [
+          {
+            "service": "api",
+            "command": [
+              "sh",
+              "-c",
+              "for f in build/test-results/test/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done"
+            ]
+          }
+        ],
+        "memory": {
+          "api": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "gradle",
+            "run": {
+              "cases": []
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "error": "게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(Gradle (JUnit)가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"api\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"gradle\",\n      \"run\": {\n        \"cases\": []\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"error\": \"게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(Gradle (JUnit)가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "not-found-keeps-previous-success",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "web": ""
+      },
+      "previous": {
+        "version": 1,
+        "savedAt": "2025-12-31T00:00:00.000Z",
+        "results": {
+          "web": {
+            "at": "2025-12-31T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "name": "old",
+                  "classOrFile": "a.test.ts",
+                  "result": {
+                    "status": "pass"
+                  }
+                }
+              ]
+            },
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        }
+      },
+      "expected": {
+        "label": "not-found-keeps-previous-success",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2025-12-31T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "name": "old",
+                  "classOrFile": "a.test.ts",
+                  "result": {
+                    "status": "pass"
+                  }
+                }
+              ]
+            },
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2025-12-31T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2025-12-31T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"name\": \"old\",\n            \"classOrFile\": \"a.test.ts\",\n            \"result\": {\n              \"status\": \"pass\"\n            }\n          }\n        ]\n      },\n      \"sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  }\n}",
+        "events": [],
+        "testsRevision": null,
+        "testsRunning": null
+      }
+    },
+    {
+      "label": "not-found-replaces-previous-error",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "web": ""
+      },
+      "previous": {
+        "version": 1,
+        "savedAt": "2025-12-31T00:00:00.000Z",
+        "results": {
+          "web": {
+            "at": "2025-12-31T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": []
+            },
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "error": "이전 안내"
+          }
+        }
+      },
+      "expected": {
+        "label": "not-found-replaces-previous-error",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": []
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "error": "게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(Vitest가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": []\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"error\": \"게이트가 돌린 테스트 명령의 보고서를 찾지 못했습니다(Vitest가 기대하는 경로에 아무것도 남지 않았습니다) — workflow.tests의 명령이 JSON/XML 보고서를 남기는지 확인하세요(Vitest/Jest는 사용자 스크립트가 --reporter=json --outputFile을 쓰지 않으면 jangseung이 찾는 자리에 남지 않습니다)\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "success-replaces-previous",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "web": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}"
+      },
+      "previous": {
+        "version": 1,
+        "savedAt": "2025-12-31T00:00:00.000Z",
+        "results": {
+          "web": {
+            "at": "2025-12-31T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "name": "old",
+                  "classOrFile": "a.test.ts",
+                  "result": {
+                    "status": "pass"
+                  }
+                }
+              ]
+            },
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "other": {
+            "at": "2025-12-31T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "name": "old",
+                  "classOrFile": "a.test.ts",
+                  "result": {
+                    "status": "pass"
+                  }
+                }
+              ]
+            },
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        }
+      },
+      "expected": {
+        "label": "success-replaces-previous",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "/workspace/web/a.test.ts",
+                  "name": "works",
+                  "suitePath": [
+                    "suite"
+                  ],
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 12
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "other": {
+            "at": "2025-12-31T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "name": "old",
+                  "classOrFile": "a.test.ts",
+                  "result": {
+                    "status": "pass"
+                  }
+                }
+              ]
+            },
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"/workspace/web/a.test.ts\",\n            \"name\": \"works\",\n            \"suitePath\": [\n              \"suite\"\n            ],\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 12\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    \"other\": {\n      \"at\": \"2025-12-31T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"name\": \"old\",\n            \"classOrFile\": \"a.test.ts\",\n            \"result\": {\n              \"status\": \"pass\"\n            }\n          }\n        ]\n      },\n      \"sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "uncollected-service-untouched",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "wrapper": "#!/bin/sh\n"
+        },
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>"
+      },
+      "previous": {
+        "version": 1,
+        "savedAt": "2025-12-31T00:00:00.000Z",
+        "results": {
+          "web": {
+            "at": "2025-12-31T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "name": "old",
+                  "classOrFile": "a.test.ts",
+                  "result": {
+                    "status": "pass"
+                  }
+                }
+              ]
+            },
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        }
+      },
+      "expected": {
+        "label": "uncollected-service-untouched",
+        "calls": [
+          {
+            "service": "api",
+            "command": [
+              "sh",
+              "-c",
+              "for f in build/test-results/test/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2025-12-31T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "name": "old",
+                  "classOrFile": "a.test.ts",
+                  "result": {
+                    "status": "pass"
+                  }
+                }
+              ]
+            },
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "api": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "gradle",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "com.A",
+                  "name": "ok",
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 500
+                  }
+                },
+                {
+                  "classOrFile": "com.A",
+                  "name": "bad",
+                  "result": {
+                    "status": "fail",
+                    "durationMs": 100,
+                    "failureMessage": "boom",
+                    "stack": [
+                      "trace line"
+                    ]
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2025-12-31T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"name\": \"old\",\n            \"classOrFile\": \"a.test.ts\",\n            \"result\": {\n              \"status\": \"pass\"\n            }\n          }\n        ]\n      },\n      \"sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    },\n    \"api\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"gradle\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"ok\",\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 500\n            }\n          },\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"bad\",\n            \"result\": {\n              \"status\": \"fail\",\n              \"durationMs\": 100,\n              \"failureMessage\": \"boom\",\n              \"stack\": [\n                \"trace line\"\n              ]\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "two-services-both-collected",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "api-test",
+          "service": "api"
+        },
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "api-test",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "api",
+          "path": "api",
+          "template": "spring-boot",
+          "wrapper": "#!/bin/sh\n"
+        },
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "api": "<?xml version=\"1.0\"?><testsuite name=\"s\" tests=\"2\"><testcase classname=\"com.A\" name=\"ok\" time=\"0.5\"/><testcase classname=\"com.A\" name=\"bad\" time=\"0.1\"><failure message=\"boom\">trace line</failure></testcase></testsuite>",
+        "web": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}"
+      },
+      "expected": {
+        "label": "two-services-both-collected",
+        "calls": [
+          {
+            "service": "api",
+            "command": [
+              "sh",
+              "-c",
+              "for f in build/test-results/test/*.xml; do [ -f \"$f\" ] && { echo '@@@b-studio-test-report@@@'\"$f\"; cat \"$f\"; echo; }; done"
+            ]
+          },
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "api": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "gradle",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "com.A",
+                  "name": "ok",
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 500
+                  }
+                },
+                {
+                  "classOrFile": "com.A",
+                  "name": "bad",
+                  "result": {
+                    "status": "fail",
+                    "durationMs": 100,
+                    "failureMessage": "boom",
+                    "stack": [
+                      "trace line"
+                    ]
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "/workspace/web/a.test.ts",
+                  "name": "works",
+                  "suitePath": [
+                    "suite"
+                  ],
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 12
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"api\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"gradle\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"ok\",\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 500\n            }\n          },\n          {\n            \"classOrFile\": \"com.A\",\n            \"name\": \"bad\",\n            \"result\": {\n              \"status\": \"fail\",\n              \"durationMs\": 100,\n              \"failureMessage\": \"boom\",\n              \"stack\": [\n                \"trace line\"\n              ]\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"/workspace/web/a.test.ts\",\n            \"name\": \"works\",\n            \"suitePath\": [\n              \"suite\"\n            ],\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 12\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "numeric-service-names-order",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "t10",
+          "service": "10"
+        },
+        {
+          "name": "t9",
+          "service": "9"
+        },
+        {
+          "name": "ta",
+          "service": "a"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "t10",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "t9",
+          "ok": true
+        },
+        {
+          "stage": "test",
+          "name": "ta",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "a",
+          "path": "a",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        },
+        {
+          "name": "10",
+          "path": "n10",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        },
+        {
+          "name": "9",
+          "path": "n9",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "9": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}",
+        "10": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}",
+        "a": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}"
+      },
+      "expected": {
+        "label": "numeric-service-names-order",
+        "calls": [
+          {
+            "service": "a",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          },
+          {
+            "service": "10",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          },
+          {
+            "service": "9",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "9": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "/workspace/web/a.test.ts",
+                  "name": "works",
+                  "suitePath": [
+                    "suite"
+                  ],
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 12
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "10": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "/workspace/web/a.test.ts",
+                  "name": "works",
+                  "suitePath": [
+                    "suite"
+                  ],
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 12
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "a": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "/workspace/web/a.test.ts",
+                  "name": "works",
+                  "suitePath": [
+                    "suite"
+                  ],
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 12
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"9\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"/workspace/web/a.test.ts\",\n            \"name\": \"works\",\n            \"suitePath\": [\n              \"suite\"\n            ],\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 12\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    \"10\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"/workspace/web/a.test.ts\",\n            \"name\": \"works\",\n            \"suitePath\": [\n              \"suite\"\n            ],\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 12\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    \"a\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"/workspace/web/a.test.ts\",\n            \"name\": \"works\",\n            \"suitePath\": [\n              \"suite\"\n            ],\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 12\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "previous-file-broken-is-ignored",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "web": "{\"testResults\":[{\"name\":\"/workspace/web/a.test.ts\",\"assertionResults\":[{\"title\":\"works\",\"ancestorTitles\":[\"suite\"],\"status\":\"passed\",\"duration\":12}]}]}"
+      },
+      "previousRaw": "{broken",
+      "expected": {
+        "label": "previous-file-broken-is-ignored",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "/workspace/web/a.test.ts",
+                  "name": "works",
+                  "suitePath": [
+                    "suite"
+                  ],
+                  "result": {
+                    "status": "pass",
+                    "durationMs": 12
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"/workspace/web/a.test.ts\",\n            \"name\": \"works\",\n            \"suitePath\": [\n              \"suite\"\n            ],\n            \"result\": {\n              \"status\": \"pass\",\n              \"durationMs\": 12\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    },
+    {
+      "label": "korean-and-escapes",
+      "verifiedSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tests": [
+        {
+          "name": "web-unit",
+          "service": "web"
+        }
+      ],
+      "checks": [
+        {
+          "stage": "test",
+          "name": "web-unit",
+          "ok": true
+        }
+      ],
+      "services": [
+        {
+          "name": "web",
+          "path": "web",
+          "template": "nextjs",
+          "packageJson": "{\"devDependencies\":{\"vitest\":\"^2\"}}"
+        }
+      ],
+      "exec": {
+        "web": "{\"testResults\":[{\"name\":\"a.test.ts\",\"assertionResults\":[{\"title\":\"한글 \\\"따옴표\\\" \\\\ 줄\\n바꿈 😀\",\"ancestorTitles\":[\"묶음\"],\"status\":\"failed\",\"duration\":3,\"failureMessages\":[\"<oops>\\n  at x\"]}]}]}"
+      },
+      "expected": {
+        "label": "korean-and-escapes",
+        "calls": [
+          {
+            "service": "web",
+            "command": [
+              "cat",
+              "/tmp/b-studio-test-report.json"
+            ]
+          }
+        ],
+        "memory": {
+          "web": {
+            "at": "2026-01-01T00:00:00.000Z",
+            "source": "gate",
+            "runner": "vitest",
+            "run": {
+              "cases": [
+                {
+                  "classOrFile": "a.test.ts",
+                  "name": "한글 \"따옴표\" \\ 줄\n바꿈 😀",
+                  "suitePath": [
+                    "묶음"
+                  ],
+                  "result": {
+                    "status": "fail",
+                    "durationMs": 3,
+                    "failureMessage": "<oops>",
+                    "stack": [
+                      "<oops>",
+                      "  at x"
+                    ]
+                  }
+                }
+              ]
+            },
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "sidecar": "{\n  \"version\": 1,\n  \"savedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"results\": {\n    \"web\": {\n      \"at\": \"2026-01-01T00:00:00.000Z\",\n      \"source\": \"gate\",\n      \"runner\": \"vitest\",\n      \"run\": {\n        \"cases\": [\n          {\n            \"classOrFile\": \"a.test.ts\",\n            \"name\": \"한글 \\\"따옴표\\\" \\\\ 줄\\n바꿈 😀\",\n            \"suitePath\": [\n              \"묶음\"\n            ],\n            \"result\": {\n              \"status\": \"fail\",\n              \"durationMs\": 3,\n              \"failureMessage\": \"<oops>\",\n              \"stack\": [\n                \"<oops>\",\n                \"  at x\"\n              ]\n            }\n          }\n        ]\n      },\n      \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  }\n}",
+        "events": [
+          {
+            "type": "tests_changed",
+            "revision": 1,
+            "running": []
+          }
+        ],
+        "testsRevision": 1,
+        "testsRunning": []
+      }
+    }
+  ]
+}
