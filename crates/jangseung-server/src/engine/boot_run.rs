@@ -134,7 +134,7 @@ pub struct LiveBoot {
     has_secrets: bool,
     created: tokio::sync::Mutex<CreatedSandbox>,
     /// `session.stop`: 종료 신호가 올린다. 한 번 올라가면 이 세션의 켜기는 모두 조용히 끝난다
-    cancel: Cancel,
+    cancel: Arc<Cancel>,
     persist: PersistBase,
     /// `session.git`: 세션 브랜치·마지막 체크포인트·원격 주소의 기억(`rememberGit`이 바꾼다). 저장 본문이 같은 값을 읽는다. 잠금은 맨 끝이다(이것을 쥔 채 다른 잠금을 잡지 않는다)
     git: Mutex<Option<GitMemory>>,
@@ -165,6 +165,8 @@ pub struct LiveBoot {
     issue_sync_notified: AtomicBool,
     /// 게이트를 거친 체크포인트 sha(`session.gatedCheckpoints`)와 마지막 게이트 검사(`session.lastGateChecks`, H6d-1). 앞의 것은 저장 파일에 실린다. 잠금은 맨 끝이다(이것을 쥔 채 다른 잠금을 잡지 않는다)
     checkpoint_memory: Mutex<super::checkpoint_state::CheckpointMemory>,
+    /// 열린 실행이 없을 때 감시가 찾은 위반(`session.pendingViolation`, H6e-1). 다음 실행이 한 번 가져간다. 메모리에만 있다. 잠금은 잎이다(쥔 채 다른 잠금을 잡지 않는다)
+    pending_violation: super::turn_signals::PendingViolation,
 }
 
 /// `LiveBoot::remember_git`의 결과
@@ -208,7 +210,7 @@ impl LiveBoot {
             project: RwLock::new(Arc::new(project)),
             selection,
             created: tokio::sync::Mutex::new(created),
-            cancel: Cancel::default(),
+            cancel: Arc::default(),
             persist,
             git,
             backup_ids: Arc::new(super::checkpoint_hooks::BackupIds::new()),
@@ -226,6 +228,7 @@ impl LiveBoot {
             test_reports: super::test_reports_run::TestReportsState::default(),
             issue_sync_notified: AtomicBool::new(false),
             checkpoint_memory: Mutex::new(super::checkpoint_state::CheckpointMemory::default()),
+            pending_violation: super::turn_signals::PendingViolation::default(),
         }
     }
 
@@ -247,6 +250,36 @@ impl LiveBoot {
     /// 종료 신호(`session.stop.signal`). 변경 전 기준 만들기가 기다리는 세 신호의 하나다
     pub(super) fn stop_signal(&self) -> &Cancel {
         &self.cancel
+    }
+
+    /// 종료 신호의 공유 쥠(`session.stop.signal`). 게이트 호스트가 같은 신호를 쥐어야 해서 `Arc`로 준다(H6e-1)
+    pub fn stop_arc(&self) -> Arc<Cancel> {
+        self.cancel.clone()
+    }
+
+    /// 이 세션과 그 실행의 신호 셋을 게이트 호스트에 줄 `GateSignals`로 만든다(H6e-1). 셋 모두 복사본이 아니라 같은 `Arc`다
+    pub fn gate_signals(&self, run: &super::terminal_run::ActiveRun) -> jangseung_io::gate_host::GateSignals {
+        super::turn_signals::gate_signals(&self.cancel, run)
+    }
+
+    /// 감시가 찾은 위반을 담는다(열린 실행이 없을 때). 이미 담긴 것이 있으면 새것이 덮고 앞의 것을 돌려준다(Node `session.pendingViolation = reason`)
+    pub fn put_pending_violation(&self, reason: &str) -> Option<String> {
+        self.pending_violation.put(reason)
+    }
+
+    /// 담긴 위반을 가져가며 비운다. 두 곳이 동시에 불러도 하나만 받는다
+    pub fn take_pending_violation(&self) -> Option<String> {
+        self.pending_violation.take()
+    }
+
+    /// 담긴 위반이 있는가(가져가지 않는다: `turnEndFacts`의 읽기)
+    pub fn has_pending_violation(&self) -> bool {
+        self.pending_violation.is_set()
+    }
+
+    /// 담긴 위반을 지운다(세션이 멈출 때, Node `clear_violation`)
+    pub fn clear_pending_violation(&self) {
+        self.pending_violation.clear();
     }
 
     pub(super) fn watchers(&self) -> &Watchers {

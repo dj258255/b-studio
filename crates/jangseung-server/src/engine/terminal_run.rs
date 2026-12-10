@@ -216,10 +216,10 @@ pub struct ActiveRun {
     /// 수명 코어의 점유 표. 이 실행이 잡은 점유를 이 표로만 푼다
     pub ticket: Ticket,
     pub started_at: String,
-    /// 사용자의 취소와 닫기가 올린다
-    pub cancel: Cancel,
-    /// 턴 끝 검증의 시간 상한이 지났을 때 서는 신호
-    pub deadline: Cancel,
+    /// 사용자의 취소와 닫기가 올린다. `Arc`인 까닭: 게이트 호스트(`GateSignals`)가 **같은 신호**를 쥔다(H6e-1). 복사본을 만들어 전달하면 신호가 서고 복사본이 설 때까지 틈이 생긴다
+    pub cancel: Arc<Cancel>,
+    /// 턴 끝 검증의 시간 상한이 지났을 때 서는 신호(`cancel`과 같은 까닭으로 `Arc`)
+    pub deadline: Arc<Cancel>,
     pub base_tokens: Option<JsValue>,
     pub by: Option<String>,
     terminal: Mutex<TerminalRunState>,
@@ -559,8 +559,8 @@ pub async fn begin_terminal_run(host: &dyn RunHost, effects: &dyn RunEffects, re
         id: id.clone(),
         ticket,
         started_at: host.iso_now(),
-        cancel: Cancel::default(),
-        deadline: Cancel::default(),
+        cancel: Arc::default(),
+        deadline: Arc::default(),
         base_tokens: host.tokens(),
         by: host.owner(),
         terminal: Mutex::new(terminal),
