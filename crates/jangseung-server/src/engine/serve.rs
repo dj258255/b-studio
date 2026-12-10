@@ -113,6 +113,8 @@ pub struct EngineApp {
     gateways: SessionGateways,
     /// 터미널 구독 연결마다 쌓아 둘 수 있는 조각 수(ADR-278)
     terminal_queue: usize,
+    /// 병합 미리보기의 쌍 기억과 동시 재생 상한(H6d-3b, ADR-323). 서버마다 하나다. 어디에도 잇지 않았다
+    merge_preview: Arc<super::merge_preview_run::PreviewWorld>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(JANGSEUNG_SESSIONS_DIR ?? pickCachePath(homedir(), 'sessions'))`.
@@ -271,7 +273,13 @@ impl EngineApp {
             terminals: TerminalCore::default(),
             gateways: SessionGateways::new(),
             terminal_queue: super::terminal_route::STREAM_QUEUE,
+            merge_preview: Arc::default(),
         }
+    }
+
+    /// 병합 미리보기의 서버 전체 기억·상한(H6d-3b)
+    pub fn merge_preview(&self) -> &Arc<super::merge_preview_run::PreviewWorld> {
+        &self.merge_preview
     }
 
     /// 시험용: 터미널 구독 연결마다 쌓아 둘 수 있는 조각 수(넘으면 그 연결을 끊는다)

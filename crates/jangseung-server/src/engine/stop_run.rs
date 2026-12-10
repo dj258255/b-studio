@@ -297,6 +297,8 @@ impl EngineApp {
                         snapshot.remove("allowCheckChangesNext");
                     }
                 }
+                // 병합 미리 재생(ADR-267, H6d-3b): 이 세션의 표시를 지우고 다른 세션의 항목에서도 이 세션을 뺀다. 알림 기능이라 실패해도 멈추기를 막지 않는다
+                super::merge_preview_run::forget_on_stop(shared, id);
                 let ctx = Arc::new(StopCtx { app: self.clone(), shared: shared.clone(), id: id.to_owned(), boot: boot.clone(), config, limits: self.stop_limits(), panic_step: self.take_stop_panic(), pending: self.pending_down() });
                 let task = tokio::spawn(run_steps(ctx));
                 match task.await {

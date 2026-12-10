@@ -51,6 +51,7 @@ pub mod create_reads;
 pub mod create_run;
 pub mod json_out;
 pub mod local_token;
+pub mod merge_preview_run;
 pub mod model_observation;
 pub mod mutate;
 pub mod projects;

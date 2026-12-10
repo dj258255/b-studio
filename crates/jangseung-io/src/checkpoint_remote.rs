@@ -209,7 +209,7 @@ fn iso_from_ms(ms: i64) -> String {
 }
 
 /// `toISOString`이 만드는 꼴(`YYYY-MM-DDTHH:mm:ss.sssZ`)만 읽는다. 그 밖은 `None`
-fn parse_iso_ms(text: &str) -> Option<i64> {
+pub(crate) fn parse_iso_ms(text: &str) -> Option<i64> {
     let b = text.as_bytes();
     if b.len() != 24 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' || b[19] != b'.' || b[23] != b'Z' {
         return None;
@@ -403,7 +403,7 @@ impl Repo {
     }
 
     /// 체크포인트 저장소 위치. 따로 정하지 않으면 작업 폴더의 `.git`이다(옛 `gitDir` getter)
-    pub(crate) fn git_dir_path(&self) -> String {
+    pub fn git_dir_path(&self) -> String {
         match &self.git_dir {
             Some(dir) => dir.clone(),
             None => node_path::join(&[&self.root, ".git"]),
