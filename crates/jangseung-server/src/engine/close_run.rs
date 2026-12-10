@@ -194,6 +194,17 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// 통과하지 못한 채 끝나는 실행을 닫는다. 이미 닫기를 시작한 실행이면 아무것도 하지 않고 빈 글을 돌려준다.
 /// 돌려주는 글은 부른 쪽에 알리는 글이다: 멈추는 중이면 끝 글은 정해진 글("세션을 멈췄습니다.")이지만 돌려주는 값은 사유 그대로다
 pub async fn abandon_terminal_run(host: &dyn CloseHost, run: &Arc<ActiveRun>, input: &Abandon<'_>) -> String {
+    abandon_inner(host, run, input, false).await.unwrap_or_default()
+}
+
+/// 감시가 찾은 위반으로 실행을 닫는다(H6e-3). `abandon_terminal_run`과 같되 **닫기를 시작하는 그 잠금에서 실행에 적힌 위반을 가져간다**(`run.terminal().violation = None`).
+/// 닫기를 시작했으면 `Some(글)`, 다른 쪽이 먼저 닫았으면 `None`이다(아무것도 하지 않는다). 부른 쪽은 `None`일 때 `violation`이 아직 남아 있는지 보고
+/// (남았으면 위반을 처리한 쪽이 없다) 다음 실행의 몫으로 담는다. 위반으로 닫는 쪽은 모두 이 함수를 쓴다: 가져가는 일과 닫기 시작이 한 잠금이라 위반이 둘 사이에서 사라지거나 두 번 처리되지 않는다
+pub async fn abandon_for_violation(host: &dyn CloseHost, run: &Arc<ActiveRun>, input: &Abandon<'_>) -> Option<String> {
+    abandon_inner(host, run, input, true).await
+}
+
+async fn abandon_inner(host: &dyn CloseHost, run: &Arc<ActiveRun>, input: &Abandon<'_>, take_violation: bool) -> Option<String> {
     let platform_failure = input.platform_failure.filter(|text| !text.is_empty());
     let reason = input.reason.filter(|text| !text.is_empty());
     // 판정은 수명 코어가 한다(ADR-210): 닫기를 시작하는 이 순간의 사실로 한 번만 정한다. 이미 닫았으면 아무것도 하지 않는다
@@ -208,7 +219,18 @@ pub async fn abandon_terminal_run(host: &dyn CloseHost, run: &Arc<ActiveRun>, in
         has_reason: reason.is_some(),
     };
     let rh = host.run_host();
-    let Some(decision) = rh.state().begin_terminal_close(run.ticket, CloseKind::Abandon(facts)) else { return String::new() };
+    let decision = if take_violation {
+        // 닫기 시작과 위반 가져가기를 `run.terminal()` 한 잠금에서 한다: 접수(`terminal_violation`)가 같은 잠금에서 닫기를 시작했는지 보고 적는다(R1′)
+        let mut state = run.terminal();
+        let decision = rh.state().begin_terminal_close(run.ticket, CloseKind::Abandon(facts));
+        if decision.is_some() {
+            state.violation = None;
+        }
+        decision
+    } else {
+        rh.state().begin_terminal_close(run.ticket, CloseKind::Abandon(facts))
+    };
+    let decision = decision?;
     let stopped = decision.text == CloseText::Stopped;
     let cancelled = input.status == EndStatus::Cancelled;
     // 부른 쪽에 돌려주는 글. 멈추는 중이면 끝 글은 정해진 글이지만 돌려주는 것은 사유 그대로다
@@ -260,7 +282,7 @@ pub async fn abandon_terminal_run(host: &dyn CloseHost, run: &Arc<ActiveRun>, in
     })
     .await;
     let result = lock(&summary).clone();
-    result
+    Some(result)
 }
 
 /// 되돌리고 그 결과를 모은다. 되돌리기가 `Err`이면 그 이유를 글로 남긴다(예외로 넘기지 않는다). 파일을 되돌렸으면 다음 요청의 에이전트에게 알리는 글을 쌓는다
@@ -292,6 +314,53 @@ pub async fn settle_terminal_run(host: &dyn CloseHost, run: &Arc<ActiveRun>, fin
     if host.run_host().state().begin_terminal_close(run.ticket, CloseKind::Settle(finished.status)).is_none() {
         return;
     }
+    finish_settled(host, run, finished).await;
+}
+
+/// `settle_terminal_run`의 결과(H6e-3)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SettleOutcome {
+    /// 닫기를 시작해 끝까지 닫았다
+    Closed,
+    /// 다른 쪽이 먼저 닫았거나 모르는 실행이다. 아무것도 하지 않았다
+    AlreadyClosed,
+    /// 실행에 위반이 적혀 있다. **닫기를 시작하지 않았다**(통과로 닫지 않는다). 부른 쪽이 `abandon_for_violation`으로 실패로 닫는다
+    Violation(String),
+}
+
+/// 통과로 닫기를 시작하되 **위반이 적혀 있으면 시작하지 않는다**(H6e-3, R1′). 위반 읽기와 닫기 시작이 `run.terminal()` 한 잠금 아래라서,
+/// 접수(`terminal_violation`)가 어느 순서로 오든 (1) 접수가 먼저면 여기서 위반을 보고 닫지 않고, (2) 여기가 먼저면 접수가 닫는 중인 실행을 보고 다음 실행의 몫으로 담는다.
+/// 위반이 통과한 실행에 붙지 않고 사라지는 순서가 없다. 막는 쪽이다: 위반을 읽을 수 있는 한 통과로 닫지 않는다.
+/// 턴 끝 본체(H6e-5)가 `decide_after_checkpoint`가 `Settle`을 낸 뒤 `settle_terminal_run` 대신 이것을 부른다
+pub async fn settle_terminal_run_unless_violation(host: &dyn CloseHost, run: &Arc<ActiveRun>, finished: &Settled<'_>) -> SettleOutcome {
+    settle_terminal_run_gap(host, run, finished, || {}).await
+}
+
+/// `settle_terminal_run_unless_violation`의 시험용 틈: 위반을 읽은 뒤 닫기를 시작하기 전에 `gap`을 부른다(잠금을 쥔 채다).
+/// 시험이 이 틈에 접수를 끼워 넣어 접수가 잠금에서 기다리는지 본다
+#[doc(hidden)]
+pub async fn settle_terminal_run_gap(host: &dyn CloseHost, run: &Arc<ActiveRun>, finished: &Settled<'_>, gap: impl FnOnce()) -> SettleOutcome {
+    let began = {
+        let state = run.terminal();
+        match state.violation.clone() {
+            Some(reason) => Err(reason),
+            None => {
+                gap();
+                Ok(host.run_host().state().begin_terminal_close(run.ticket, CloseKind::Settle(finished.status)).is_some())
+            }
+        }
+    };
+    match began {
+        Err(reason) => SettleOutcome::Violation(reason),
+        Ok(false) => SettleOutcome::AlreadyClosed,
+        Ok(true) => {
+            finish_settled(host, run, finished).await;
+            SettleOutcome::Closed
+        }
+    }
+}
+
+async fn finish_settled(host: &dyn CloseHost, run: &Arc<ActiveRun>, finished: &Settled<'_>) {
     finish_terminal_close(host, run, |step, _arg| async move {
         match step {
             DETACH_RUN => detach_terminal_run(host, run),
@@ -423,7 +492,7 @@ pub struct EngineCloseHost {
 }
 
 impl EngineCloseHost {
-    fn boot(&self) -> &Arc<LiveBoot> {
+    pub(super) fn boot(&self) -> &Arc<LiveBoot> {
         self.run.boot()
     }
 

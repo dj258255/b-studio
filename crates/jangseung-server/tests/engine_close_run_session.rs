@@ -931,3 +931,144 @@ async fn head를_읽지_못하면_통과로_두지_않고_실패로_닫는다() 
     assert!(closing.close.current_run().is_none(), "닫았다");
     stop(&engine, &session.id).await;
 }
+
+
+// ═════════════════════════ 감시 위반 접수와 멈추기의 터미널 실행 닫기(H6e-3, ADR-330) ═════════════════════════
+
+use jangseung_server::engine::violation_run::{terminal_cli_ended, terminal_violation};
+
+/// 열린 실행이 있는 채 멈추면 그 실행을 취소로 닫는다(되돌리지 않고, 끝났다는 알림도 내지 않는다). 담아 둔 위반은 지운다. 세션에 걸린 실행과 점유가 남지 않는다
+#[tokio::test]
+async fn 멈추면_열린_터미널_실행을_취소로_닫고_담아_둔_위반을_지운다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let closing = open(&engine, &session.id, "요청").await;
+    write_file(&work, "app/readme.txt", "바뀐 데모\n");
+    let (boot, _) = engine.app.live_session(&session.id).expect("살아 있는 세션");
+    boot.put_pending_violation("담아 둔 위반");
+    let tap = EventTap::open(&engine, &session.id).await;
+    assert!(closing.run_host.state().busy());
+
+    stop(&engine, &session.id).await;
+
+    assert_eq!(boot.take_pending_violation(), None, "멈춘 세션에 담아 둔 위반이 남았다");
+    assert!(closing.close.current_run().is_none(), "세션에 걸린 실행이 남았다");
+    assert!(!closing.run_host.state().busy());
+    assert_eq!(engine.app.terminal_run_flags_for_test(&session.id, closing.run.ticket).map(|(flags, _)| flags), Some((false, false, true)), "실행을 닫지 않았다");
+    assert!(closing.run.cancel.is_cancelled(), "기다리던 훅과 도구가 풀려야 한다");
+    // 멈추는 중에는 되돌리지 않는다(Node와 같다)
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "바뀐 데모\n");
+    // 끝났다는 알림은 내지 않는다(멈춘 세션의 실행은 기록을 읽을 때 중단으로 본다)
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(tap.of_type("run_finished").is_empty(), "{:?}", tap.of_type("run_finished"));
+    let stored = world.stored(&session.id);
+    assert_eq!(stored["snapshot"]["status"], "stopped");
+}
+
+/// 열린 실행이 없으면 멈추기는 닫을 것이 없다. 저장 중인 실행은 열린 실행이 아니라 멈추기가 닫지 않는다(턴 끝 본체의 몫이다)
+#[tokio::test]
+async fn 저장_중인_실행은_멈추기가_닫지_않고_멈추기는_끝까지_간다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let closing = open(&engine, &session.id, "요청").await;
+    assert!(engine.app.set_terminal_phase_for_test(&session.id, closing.run.ticket, jangseung_session::claim::Phase::Saving));
+    stop(&engine, &session.id).await;
+    assert!(!closing.run_host.state().busy(), "멈추기가 점유를 비웠다");
+    let tap_flags = engine.app.terminal_run_flags_for_test(&session.id, closing.run.ticket).map(|(flags, _)| flags);
+    // 열린 것도 저장 중인 것도 아니고(점유가 비었다) 닫기를 시작한 쪽도 없다: 멈추기가 닫은 것이 아니다. 저장을 하던 턴 끝 본체가 `stopped` 갈래로 취소로 닫는다(R7, H6e-5)
+    assert_eq!(tap_flags, Some((false, false, false)));
+    assert!(closing.close.current_run().is_some(), "저장 중인 실행의 자리는 턴 끝 본체가 뗀다");
+}
+
+/// 열린 실행이 없을 때 멈추기는 호스트를 만들지 않고 지나간다
+#[tokio::test]
+async fn 열린_실행이_없으면_멈추기는_그냥_지나간다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    stop(&engine, &session.id).await;
+    assert_eq!(world.stored(&session.id)["snapshot"]["status"], "stopped");
+}
+
+/// 진짜 세션: 열린 실행에 위반이 오면 실패로 닫고 진짜 git으로 되돌리고 `run_finished`를 알린다. 다음 실행의 몫은 남지 않는다
+#[tokio::test]
+async fn 열린_실행에_위반이_오면_실패로_닫고_되돌리고_알린다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let closing = open(&engine, &session.id, "요청").await;
+    write_file(&work, "app/readme.txt", "바뀐 데모\n");
+    let (boot, _) = engine.app.live_session(&session.id).expect("살아 있는 세션");
+    let tap = EventTap::open(&engine, &session.id).await;
+    let host = engine.app.terminal_violation_host(&session.id).await.unwrap();
+
+    tokio::time::timeout(Duration::from_secs(60), terminal_violation(&host, "관문 파일이 바뀌었습니다")).await.expect("접수가 끝나지 않았습니다");
+
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "데모\n", "되돌려야 한다");
+    wait_until("run_finished 이벤트", || !tap.of_type("run_finished").is_empty()).await;
+    let finished = &tap.of_type("run_finished")[0];
+    assert_eq!(finished["status"], "failed");
+    assert!(finished["summary"].as_str().unwrap().starts_with("[jangseung] 검증을 우회할 수 있는 일이 감지되어 이 요청을 실패로 닫습니다: 관문 파일이 바뀌었습니다"), "{}", finished["summary"]);
+    let warnings: Vec<String> = tap.of_type("agent").iter().filter(|frame| frame["event"]["type"] == "warning").map(|frame| frame["event"]["message"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(warnings, vec!["[jangseung] 검증을 우회할 수 있는 일이 감지되었습니다: 관문 파일이 바뀌었습니다".to_owned()]);
+    assert!(closing.close.current_run().is_none());
+    assert!(!closing.run_host.state().busy());
+    assert_eq!(boot.take_pending_violation(), None);
+    assert_eq!(closing.run.terminal().violation, None);
+    stop(&engine, &session.id).await;
+}
+
+/// 실행이 없으면 알림을 내고 세션에 담는다. 다음 실행이 한 번만 가져간다. 멈춘 세션에는 담지 않는다
+#[tokio::test]
+async fn 실행이_없을_때_온_위반은_세션에_담기고_멈춘_세션에는_담기지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let (boot, _) = engine.app.live_session(&session.id).expect("살아 있는 세션");
+    let tap = EventTap::open(&engine, &session.id).await;
+    let host = engine.app.terminal_violation_host(&session.id).await.unwrap();
+
+    terminal_violation(&host, "훅 없이 뜬 CLI").await;
+
+    wait_until("notice 이벤트", || !tap.of_type("notice").is_empty()).await;
+    assert_eq!(tap.of_type("notice")[0]["text"], "[jangseung] 검증을 우회할 수 있는 일이 감지되었습니다: 훅 없이 뜬 CLI");
+    assert!(boot.has_pending_violation());
+    assert_eq!(boot.take_pending_violation().as_deref(), Some("훅 없이 뜬 CLI"));
+    assert_eq!(boot.take_pending_violation(), None, "같은 위반이 두 실행에 갔다");
+
+    stop(&engine, &session.id).await;
+    terminal_violation(&host, "멈춘 뒤의 위반").await;
+    assert!(!boot.has_pending_violation(), "멈춘 세션에 위반이 남았다");
+}
+
+/// 진짜 세션: CLI가 끝나면 열린 실행을 취소로 닫고 되돌린다
+#[tokio::test]
+async fn cli가_끝나면_진짜_세션의_열린_실행을_취소로_닫고_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let closing = open(&engine, &session.id, "요청").await;
+    write_file(&work, "app/readme.txt", "바뀐 데모\n");
+    let tap = EventTap::open(&engine, &session.id).await;
+    let host = engine.app.terminal_violation_host(&session.id).await.unwrap();
+
+    tokio::time::timeout(Duration::from_secs(60), terminal_cli_ended(&host)).await.expect("닫기가 끝나지 않았습니다");
+
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "데모\n");
+    wait_until("run_finished 이벤트", || !tap.of_type("run_finished").is_empty()).await;
+    assert_eq!(tap.of_type("run_finished")[0]["status"], "cancelled");
+    assert!(closing.close.current_run().is_none());
+    assert!(!closing.run_host.state().busy());
+    stop(&engine, &session.id).await;
+}
