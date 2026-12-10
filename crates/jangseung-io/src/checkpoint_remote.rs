@@ -54,8 +54,12 @@ const MAX_PATCH_CHARS: usize = 200_000;
 const PUSH_TIMEOUT_MS: u64 = 120_000;
 const GIT_MAX_BUFFER: usize = 64 * 1024 * 1024;
 const INDEX_LOCK_RETRY_DELAYS_MS: [u64; 7] = [25, 50, 100, 200, 400, 800, 1400];
-/// b-studio가 부르는 git은 저장소의 훅과 fsmonitor·전역 속성 파일을 쓰지 않는다(이슈 #699). 모든 호출의 맨 앞에 붙인다
-pub(crate) const GIT_HARDENING: [&str; 6] = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.attributesFile=/dev/null"];
+/// b-studio가 부르는 git은 저장소의 훅과 fsmonitor·전역 속성 파일을 쓰지 않는다(이슈 #699). 또 `refs/replace/*`(바꿔치기)와 commit-graph 파일을
+/// 믿지 않는다(이슈 #1786): 에이전트가 작업 복사본의 `.git`에 써 두면 조상 판정(`merge-base --is-ancestor`)·개수(`rev-list --count`)가 실제 커밋
+/// 그래프와 달라진다. `--no-replace-objects`는 전역 옵션이라 환경 변수(`GIT_NO_REPLACE_OBJECTS`, `git_env`가 걸러 낸다) 대신 인자로 넣는다.
+/// 모든 호출의 맨 앞에 붙인다
+pub(crate) const GIT_HARDENING: [&str; 9] =
+    ["--no-replace-objects", "-c", "core.commitGraph=false", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.attributesFile=/dev/null"];
 
 /// TS 콜백. 요청(JSON 글)을 받아 응답(JSON 글)을 돌려준다. 호출이 실패하면 `None`(TS가 던진 오류는 TS가 들고 있다)
 pub type Hook = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Option<String>> + Send>> + Send + Sync>;
@@ -1207,5 +1211,81 @@ mod tests {
         }
         assert_eq!(dispatch(&mut repo, "isAncestor", &json!({}), None).await.unwrap(), json!(false));
         assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), calls_before, "꼴이 아닌 값은 git을 부르지 않는다");
+    }
+
+    // ── 위조된 replace ref·commit-graph(이슈 #1786) ─────────────────────────
+
+    fn git_out(dir: &Path, args: &[&str]) -> String {
+        String::from_utf8(std::process::Command::new("git").arg("-C").arg(dir).args(args).output().unwrap().stdout).unwrap().trim().to_owned()
+    }
+
+    /// main: a - b - c, 따로 선 고아 커밋 x. (a, c, x)의 sha
+    fn chain_and_orphan(dir: &Path) -> (String, String, String) {
+        init(dir);
+        let a = rev(dir, "HEAD");
+        for name in ["b.txt", "c.txt"] {
+            std::fs::write(dir.join(name), name).unwrap();
+            sh(dir, &["add", "-A"]);
+            sh(dir, &["commit", "-q", "-m", name]);
+        }
+        let c = rev(dir, "HEAD");
+        sh(dir, &["checkout", "-q", "--orphan", "other"]);
+        sh(dir, &["rm", "-rfq", "."]);
+        std::fs::write(dir.join("x.txt"), "x").unwrap();
+        sh(dir, &["add", "-A"]);
+        sh(dir, &["commit", "-q", "-m", "x"]);
+        let x = rev(dir, "HEAD");
+        sh(dir, &["checkout", "-q", "main"]);
+        (a, c, x)
+    }
+
+    #[tokio::test]
+    async fn 위조한_replace_ref가_조상_판정과_개수를_속이지_못한다() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, c, x) = chain_and_orphan(dir.path());
+        // c의 부모를 고아 커밋 x로 바꿔치기한다(에이전트가 .git에 쓸 수 있는 것)
+        sh(dir.path(), &["replace", "--graft", &c, &x]);
+        // 하드닝 없는 git은 속는다(시험이 헛돌지 않는다는 확인)
+        assert!(!std::process::Command::new("git").arg("-C").arg(dir.path()).args(["merge-base", "--is-ancestor", &a, &c]).status().unwrap().success());
+        assert_eq!(git_out(dir.path(), &["rev-list", "--count", &format!("{a}..{c}")]), "2");
+        let repo = repo(dir.path(), "git", None);
+        assert!(repo.is_ancestor(&a, &c).await, "실제로 a는 c의 조상이다");
+        assert!(!repo.is_ancestor(&x, &c).await, "실제로 x는 c의 조상이 아니다");
+        assert_eq!(trim(&repo.git(g!["rev-list", "--count", format!("{a}..{c}")]).await.unwrap()), "2");
+    }
+
+    /// commit-graph의 `c`의 첫째 부모 칸을 `x`의 위치로 고쳐 쓴다(체크섬은 읽을 때 보지 않는다)
+    fn forge_commit_graph(dir: &Path, c: &str, x: &str) {
+        let path = dir.join(".git/objects/info/commit-graph");
+        let mut bytes = std::fs::read(&path).unwrap();
+        let chunks = bytes[6] as usize;
+        let table = |id: &[u8; 4]| -> usize {
+            (0..=chunks).find(|i| &bytes[8 + 12 * i..12 + 12 * i] == id).map(|i| u64::from_be_bytes(bytes[12 + 12 * i..20 + 12 * i].try_into().unwrap()) as usize).unwrap()
+        };
+        let (fan, lookup, data) = (table(b"OIDF"), table(b"OIDL"), table(b"CDAT"));
+        let count = u32::from_be_bytes(bytes[fan + 1020..fan + 1024].try_into().unwrap()) as usize;
+        let index = |sha: &str| (0..count).find(|i| lookup_hex(&bytes[lookup + 20 * i..lookup + 20 * i + 20]) == sha).unwrap();
+        let (ci, xi) = (index(c), index(x));
+        let at = data + 36 * ci + 20;
+        bytes[at..at + 4].copy_from_slice(&(xi as u32).to_be_bytes());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::write(&path, bytes).unwrap();
+    }
+
+    fn lookup_hex(raw: &[u8]) -> String {
+        raw.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[tokio::test]
+    async fn 위조한_commit_graph가_개수를_속이지_못한다() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, c, x) = chain_and_orphan(dir.path());
+        sh(dir.path(), &["commit-graph", "write", "--reachable"]);
+        forge_commit_graph(dir.path(), &c, &x);
+        // 하드닝 없는 git은 속는다: c에서 닿는 커밋이 3개가 아니라 2개(c, x)로 읽힌다
+        assert_eq!(git_out(dir.path(), &["rev-list", "--count", &c]), "2");
+        let repo = repo(dir.path(), "git", None);
+        assert_eq!(trim(&repo.git(g!["rev-list", "--count", c.clone()]).await.unwrap()), "3");
+        assert_eq!(trim(&repo.git(g!["rev-list", "--count", "--first-parent", format!("{a}..{c}")]).await.unwrap()), "2");
     }
 }

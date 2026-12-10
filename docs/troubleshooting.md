@@ -11092,3 +11092,11 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 재현: HEAD를 앞선 커밋 하나 만든 뒤 작업 복사본을 건드리지 않고 `baseline_snapshot`을 부름.
 - 고침: 앞선 HEAD 위에서 같은 파일을 한 번 더 고쳐 목록에 들게 하고, 내용이 HEAD가 아니라 스냅샷의 체크포인트 판인지 본다. sha를 버리는 변이(`None`)가 이 시험으로 잡힌다.
 - 교훈: 기준을 HEAD와 다르게 잡는 효과의 시험은 목록과 내용을 읽는 기준이 다름을 전제로 설계한다. 살아남은 변이 다섯(숨긴 이름 이중 장치, 경쟁이 있어야 닿는 확인 셋, macOS가 만들지 못하는 UTF-8 아닌 이름)은 위 ADR-328에 적었다.
+
+
+## 760. 위조한 replace ref·commit-graph가 조상 판정과 개수를 속일 수 있었다(#1786)
+- 증상: 하드닝(`GIT_HARDENING`)이 hooksPath·fsmonitor·attributesFile만 꺼서, 에이전트가 작업 복사본의 `.git`에 쓴 `refs/replace/*`나 `objects/info/commit-graph`가 `merge-base --is-ancestor`·`rev-list --count`의 답을 실제 커밋 그래프와 다르게 만들 수 있었다. 풀기·되돌리기 결정, 개수, 알림이 틀린다(풀기에서 내용은 스테이징에 남아 검증을 비켜 가지는 않는다).
+- 재현: `git replace --graft <c> <고아 커밋>`로 c의 부모를 바꾸면 `is_ancestor(a, c)`가 거짓이고 `rev-list --count a..c`가 2가 된다(실제 3). commit-graph는 `commit-graph write` 뒤 CDAT 청크에서 c의 첫째 부모 칸을 고아 커밋의 위치로 고쳐 쓰면 `rev-list --count c`가 2가 된다(실제 3, 체크섬은 읽을 때 보지 않는다). 고치기 전 두 시험 모두 실패했다.
+- 고침: `GIT_HARDENING` 맨 앞에 `--no-replace-objects`, `-c core.commitGraph=false`를 더했다. `--no-replace-objects`는 환경 변수가 아니라 인자로 넣는다(`git_env`가 GIT_* 변수를 걸러 내므로). 이 상수는 `exec_git`·`check-ignore`·병합 미리보기가 모두 쓴다. 호출은 모두 "막는 쪽"이다(위조 입력을 믿지 않으면 조상이 아닌 쪽으로 기운다).
+- 한계: `merge-base --is-ancestor`는 내 CDAT 위조(부모 칸·세대 수)로는 속지 않았다(GDA2 청크 등 다른 위조는 만들지 못했다). Node `packages/agent/src/checkpoints.ts`의 `GIT_HARDENING`은 아직 같은 틈이다.
+- 교훈: 판정이 읽는 입력(.git 안 파일)을 에이전트가 쓸 수 있으면 그 입력을 믿지 않는 인자를 모든 호출에 붙인다. 비용: commit-graph를 끄면 큰 저장소에서 느려진다.
