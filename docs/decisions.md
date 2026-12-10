@@ -17871,3 +17871,45 @@ Node는 턴 끝 1단계 `need_git`에서 읽기만이 아닌 실행이면 `allow
 - 빈 저장소(커밋 없음)는 시험하지 않았다. 세션은 항상 시작 체크포인트가 있고, HEAD를 읽지 못하면 위 `Err` 갈래로 닫힌다(시험: HEAD 파일을 알아볼 수 없는 글로 바꿈).
 - 푼 커밋의 작성자·트레일러(b-studio가 흉내 낼 수 있는 표식)는 버려지고 게이트가 처음부터 다시 검증한다. 표식이 있는 커밋을 통과로 믿는 길은 없다.
 - 진짜 docker·모델·GitHub를 쓰지 않았다(가짜 docker로 세션만 만들었다). `reset --soft`가 저장소 설정의 `filter.*.clean`을 부르지 않는지는 실측하지 않았다(인덱스·작업 트리를 읽지 않으므로 안 부른다고 본다[추정]. 훅·`fsmonitor`는 모든 git 호출의 하드닝이 끈다). 복원 쪽 `assert_safe_local_git`은 `restore_remembered_head`가 이미 한다. 실험 경로(다른 러너·컨테이너 방식)는 확인하지 않았다.
+
+## ADR-331 Rust 엔진이 게이트 호스트의 샌드박스 효과를 이 세션 프로젝트의 서비스에만 감싸고 읽지 못한 것은 빈 값이 아니라 오류로, 버려지면 자식을 끊고, 요청은 발급한 주소 밖으로 나가지 않게 한다
+
+상태: 채택([H6e 조사](https://github.com/dj258255/b-studio/issues/1780)의 H6e-2b, 이슈 #1789). **어디에도 잇지 않았다**(시험이 효과를 직접 부른다. 턴 끝 본체와 연결은 뒤 조각이다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(가짜 docker로 시험만 돌렸다)
+관련: ADR-328(읽기 효과, `EngineGateEffects`), ADR-293~296(터미널 도구 `run_in_service`·`service_logs`·`service_stats`·`http_request`·`restart_service`), ADR-299(되돌린 뒤 다시 띄우기), ADR-310~319(게이트 호스트의 효과 계약), 트러블슈팅 720~722, 조사 `local-notes/조사/2026-12-10 H6e 턴 끝 조립 조각.md` R2·6절 e-2b
+
+### 맥락
+`GateEffects`의 샌드박스 효과 열 개(`stray_processes`·`sync`·`restart`·`stats`·`logs`·`exec`·`exec_with_input`·`endpoint`·`request_service`·`fetch_page`)가 엔진에서 `missing`이었다(e-2a는 읽기 효과만 채웠다). 이 효과들의 답은 통과를 정하는 근거다(반영 확인·OOM 없음·모르는 프로세스 없음·시험 종료 코드·서비스 응답). 읽지 못한 것이 빈 값으로 나가면 통과가 되므로 새 판정을 만들지 않고 기존 부품을 감싸되 닫는 쪽으로 틀리게 했다. 화면·부하 효과(`run_browser`·`save_artifact`·`run_load` 등)는 e-2c이고 `missing` 그대로다.
+
+### 결정
+1. **서비스 이름은 여는 쪽(허용 목록)이다**(`check_service`). 이 세션 프로젝트의 managed 서비스와 글자 그대로 같을 때만 쓴다. 비어 있거나 `-`로 시작하거나 목록에 없으면(부가 서비스·edge·남의 이름) docker를 부르지 않고 오류다. 모든 docker 호출은 이 세션의 compose 프로젝트 이름(샌드박스 id)으로만 나간다. 이름이나 라벨로 다른 프로젝트의 컨테이너를 짚는 인자가 없다.
+2. **감싼 부품**: `stray_processes`→`readiness_io::stray_processes`(기준선은 세션의 `Baselines`), `sync`→`sync_relay::sync_files`+`terminal_restart_tool::sync_result`, `restart`→`sandbox_boot::restart_sandbox_service`(켜기와 같은 줄·마스크·포트 상태)+기준선 기록, `stats`→`snapshot_io::read_stats`, `logs`→`docker compose logs --tail 60`(`service_logs`와 같은 줄 해석), `exec`·`exec_with_input`→`docker compose exec -T <서비스> <인자 배열>`(`run_command_with_limit_flagged`), `endpoint`→`readiness_io::read_edge_port`(`http_request`·준비 확인과 같은 함수), HTTP→`terminal_http_tool::fetch_with`(`fetch`에 요청 머리를 더한 판).
+3. **읽지 못한 것은 오류다.** `stats`는 managed 서비스의 행이 하나라도 빠지거나 OOM 여부·메모리 상한의 모양을 읽지 못하면 오류다("컨테이너 없음"을 "OOM 없음"으로 읽지 않는다. Node는 빈 목록을 돌려준다). `logs`는 docker 실패·상한 초과를 줄과 함께 `failure`로 돌려준다. `exec`은 출력이 상한을 넘으면 잘라서 성공하지 않고 오류다. `endpoint`는 TCP 포트가 아닌 값·읽지 못한 값이 오류다. 세션이 멈췄으면 모든 효과가 docker를 부르지 않고 오류다.
+4. **상한은 읽는 중에 본다.** `exec`·`exec_with_input`·`logs`는 스트림마다 16MiB에서 자식을 죽이고, 표준 입력은 보내기 전에 4MiB를 본다. HTTP 본문은 서비스 요청 1MiB·페이지 4MiB까지만 읽고 연결을 닫으며, 넘치면 잘린 본문이 아니라 오류다(끝나지 않는 본문도 상한에서 끊긴다). 동시에 나가는 요청은 스펙의 동시 요청 최대(20)로 묶어 호스트에서 전달 포트로 부하를 주는 구조가 되지 않게 한다.
+5. **HTTP는 발급한 주소 밖으로 나가지 않는다**(여는 쪽). 연결 주소·포트·요청 줄·`Host`가 모두 **확인한 URL을 파싱한 값 하나**에서 나온다. `http`·사용자 정보 없음·호스트가 IPv4 `127.0.0.1`(이름·IPv6·`0.0.0.0`은 거절)·포트가 `endpoint`가 이 효과에게 발급한 (서비스, 포트)일 때만 연결한다. 서비스를 다시 띄우면 그 서비스의 발급을 지운다(옛 포트를 다른 프로그램이 쥐었을 수 있다). 리다이렉트는 따라가지 않는다(3xx를 그대로 돌려준다). 연결을 정하는 머리(`Host`·`Connection`·`Content-Length`·`Transfer-Encoding`·`Upgrade` 등)와 올바르지 않은 머리 이름·값은 **연결하기 전에** 거절한다. 메서드는 다섯 개만.
+6. **버려지면 자식이 남지 않는다.** 호스트가 시간 상한·세 신호로 효과의 Future를 버리면 `docker` 자식은 `kill_on_drop`으로 죽는다(`exec`·`exec_with_input`·`logs`·`sync`·`stray_processes`·`stats`·`endpoint`). 세션 종료 신호는 효과도 직접 보고 서면 자식을 죽이고 오류를 돌려준다. `restart`는 포트·마스크를 override 파일에 쓰므로 **띄운 작업**에서 돌리고 Future가 버려지면 취소 신호만 올린다(`CancelOnDrop`): 작업은 취소로 끝나며 `boot_in_flight` 표시를 지워 다음 재시작이 거절되지 않는다(터미널 도구 본체와 되돌린 뒤 다시 띄우기는 버려지면 표시가 남는 판이다. 이 효과는 그 한계를 덜었다).
+7. **`sync`의 경로**는 여는 쪽(`Done`이 통과)이라 프로젝트 밖을 가리킬 수 있는 모양(빈 글·NUL·절대 경로·`..` 조각·역슬래시)을 docker를 부르기 전에 거절한다.
+
+### Node와 다른 점
+① `stats`가 managed 서비스 행이 빠지면 오류(Node는 빈 목록). ② `exec`·`logs`가 상한 초과를 오류·실패로(Node는 256MiB 상한에서 같은 일이 난다). ③ `request_service`·`fetch_page`가 발급한 주소가 아니면 거절(Node는 아무 주소나 받는다). ④ 응답 본문 상한(Node는 없다). ⑤ `restart`가 버려져도 표시를 지운다. ⑥ 서비스 이름을 managed로 좁힌다(Node의 `exec`은 compose 서비스 아무거나).
+
+### 열린 쪽 자리와 닫은 곳
+| 자리 | 닫은 곳 |
+| --- | --- |
+| 남의 서비스·부가 서비스·옵션으로 읽히는 이름 | `gate_sandbox.rs::check_service`(docker를 부르기 전) |
+| 확인한 주소와 실제로 연결하는 주소가 다름·리다이렉트·IPv6·이름·사용자 정보 | `gate_sandbox.rs::sb_http`(파싱한 값 하나에서 연결·요청 줄·`Host`를 만든다), `terminal_http_tool::fetch_with`(리다이렉트를 따르지 않는다) |
+| 다시 띄운 뒤 옛 포트 | `sb_restart`(발급 지움), `sb_endpoint`(서비스마다 최신 하나) |
+| 읽지 못한 자원 사용·로그·주소가 빈 값으로 나감 | `sb_stats`(행 빠짐·모양 오류), `sb_logs`(`failure`), `sb_endpoint` |
+| 잘린 출력·본문이 성공으로 나감 | `sb_exec`(`overflowed`), `sb_http`(`truncated`), `sb_logs` |
+| 반영 확인이 프로젝트 밖을 가리킴 | `sb_sync`(`escapes_project`) |
+| 버려진 Future가 자식·표시를 남김 | `kill_on_drop`(자식), `CancelOnDrop`+띄운 작업(`restart`), 시험 아래 |
+| 멈춘 세션에서 도는 효과 | `live()`(모든 메서드 첫머리) |
+
+### 확인
+시험 `engine_gate_sandbox`(36개, 가짜 docker `boot-fake-docker.sh`와 127.0.0.1 임시 포트 서버): 고치기 전 27개 실패(8개는 `missing`이 오류라서 통과). 변이: 열네 개를 파일 복사본으로 되돌렸다(파이썬 `subprocess`·`start_new_session`·`os.killpg` 시간 제한, 되돌린 뒤 `os.utime`). 열한 개가 잡혔다: 서비스 허용 목록 검사 제거·발급 포트 검사 제거·루프백 호스트 검사 제거·HTTP 본문 상한 오류 제거·`exec` 출력 상한 오류 제거·`CancelOnDrop`의 취소 신호 제거·`stats`의 행 빠짐 오류 제거·`sync` 경로 거름 제거·연결을 정하는 머리 거름 제거·`stray_processes`의 기준선 읽기를 끊음·표준 입력 상한 제거. 셋이 살아남았다: (a) 재시작 시작 때 발급을 지우는 줄을 뺀 변이는 처음에 살아남았다(끝에서도 지우므로 끝까지 가는 재시작만 시험했다). 재시작이 버려지는 시험(`다시_띄우다_버려져도_옛_주소는…`)을 더하자 잡혔다(트러블슈팅 722). (b) `live()`(세션이 멈췄으면 시작하지 않음)를 뺀 변이는 살아남았다: 각 메서드가 종료 신호도 직접 보고 서면 자식을 곧바로 죽이므로 결과(오류)는 같고, 이미 선 신호에 자식이 뜨자마자 죽는지 지나가기 전에 호출 기록을 남기는지는 경쟁이라 시험으로 가를 수 없었다(깊이 방어로 둔다). (c) `logs`의 "상한 초과" 갈래를 뺀 변이는 살아남았다: 넘쳐 죽인 자식의 종료 코드가 1이라 바로 뒤 "docker 실패" 갈래가 같은 실패를 낸다(글만 다르다).
+
+### 남은 한계·돌리지 않은 검증
+- 컨테이너 안에서 돌던 프로세스는 호스트의 `docker compose exec` 클라이언트가 죽어도 계속 돈다(`docker exec`의 성질, Node도 같다). 남은 프로세스는 다음 `stray_processes`가 모르는 프로세스로 잡는다. `sync`의 확인용 `docker run --rm`도 클라이언트만 죽고 짧은 컨테이너는 스크립트가 끝나면 사라진다.
+- `exec`의 종료 코드는 spawn 실패·시그널 종료를 1로 합친 `run_command`의 규칙을 따른다(통과로 읽히지는 않는다).
+- 진짜 docker로 확인하지 않았다: `docker compose exec`가 서비스 이름 뒤 `-`로 시작하는 인자를 옵션으로 읽지 않는다는 것(ADR-293은 소스 읽기로만 확인), `compose port`의 실제 출력, 큰 출력에서 자식 종료 시간, `read_stats`의 실제 `stats --no-stream`. 호스트에서 전달 포트로 부하를 주는 시험은 하지 않았다.
+- `request_service`는 `Accept-Encoding`을 보내지 않는다(압축 응답은 풀지 않는다, ADR-295과 같다).
+- 연결하지 않았다: 호스트가 이 효과를 `GateHost`에 꽂고 신호를 넘기는 일은 e-5b·e-6이다. 화면·부하 효과는 e-2c다.
