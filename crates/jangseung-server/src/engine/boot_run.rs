@@ -24,6 +24,7 @@ use jangseung_guard::compose_args::{compose_command_args, compose_logs_args};
 use jangseung_guard::docker_format::parse_log_line;
 use jangseung_guard::js_json::{self, object, JsObject, JsValue};
 use jangseung_guard::stray_processes::ScannedProcess;
+use jangseung_io::change_size::ChangeSizeView;
 use jangseung_io::container_verify::Cancel;
 use jangseung_io::log_stream::run_command_log_stream;
 use jangseung_session::status::{BootOutcome, BootRequest as CoreRequest, Change, SessionState, SessionStatus};
@@ -155,6 +156,8 @@ pub struct LiveBoot {
     usage_silent: AtomicBool,
     /// 텔레메트리 처리가 기억하는 것: 센 요청 번호·실행에 붙인 번호·막 닫힌 실행·사람 몫에 쓰지 못한 양(H7, ADR-290). 메모리에만 있다
     telemetry: super::terminal_telemetry::TelemetryMemory,
+    /// `session.changeSize`: 가장 최근에 센 체크포인트의 변경 크기(알릴 만큼 컸을 때만 있다, H6d-3a, ADR-321). 메모리에만 있다. 다른 잠금을 쥔 채 잡는 잠금은 있어도 이것을 쥔 채 다른 잠금을 잡지 않는다
+    change_size: Mutex<Option<ChangeSizeView>>,
     /// 게이트를 거친 체크포인트 sha(`session.gatedCheckpoints`)와 마지막 게이트 검사(`session.lastGateChecks`, H6d-1). 앞의 것은 저장 파일에 실린다. 잠금은 맨 끝이다(이것을 쥔 채 다른 잠금을 잡지 않는다)
     checkpoint_memory: Mutex<super::checkpoint_state::CheckpointMemory>,
 }
@@ -213,6 +216,7 @@ impl LiveBoot {
             terminal_memory: Mutex::new(TerminalMemory::default()),
             usage_silent: AtomicBool::new(false),
             telemetry: super::terminal_telemetry::TelemetryMemory::default(),
+            change_size: Mutex::new(None),
             checkpoint_memory: Mutex::new(super::checkpoint_state::CheckpointMemory::default()),
         }
     }
@@ -325,6 +329,16 @@ impl LiveBoot {
     /// 텔레메트리 처리의 기억(`session.countedUsageIds`·`seenUsageIds`·`terminalRun`·`ownerUnsaved`)
     pub(super) fn telemetry_memory(&self) -> &super::terminal_telemetry::TelemetryMemory {
         &self.telemetry
+    }
+
+    /// 기억한 변경 크기(`session.changeSize`). 보이는 쪽(desk·상태)은 `sha`가 지금 최신 체크포인트와 같을 때만 보여 준다(옛 `sessionChangeSize`)
+    pub fn change_size(&self) -> Option<ChangeSizeView> {
+        lock(&self.change_size).clone()
+    }
+
+    /// 변경 크기 기억을 바꾸고 앞 값을 돌려준다(`const before = session.changeSize; session.changeSize = view`)
+    pub(super) fn replace_change_size(&self, view: Option<ChangeSizeView>) -> Option<ChangeSizeView> {
+        std::mem::replace(&mut *lock(&self.change_size), view)
     }
 
     /// `session.terminalUsageSilent = true | undefined`

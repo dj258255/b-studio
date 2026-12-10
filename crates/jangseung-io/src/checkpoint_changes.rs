@@ -435,3 +435,29 @@ mod tests {
         assert_eq!(std::fs::read_to_string(outside.path().join("keep.txt")).unwrap(), "keep", "링크 너머가 지워졌다");
     }
 }
+
+// ── 변경 크기(H6d-3a, ADR-321) ───────────────────────────────────────
+
+/// `git diff --numstat -z -M`을 부를 때 쓰는 제한 시간(옛 `changeNumstat`의 `timeout: 10_000`)
+const CHANGE_NUMSTAT_TIMEOUT_MS: u64 = 10_000;
+
+/// 체크포인트 하나가 앞 체크포인트(첫 부모) 대비 바꾼 파일별 줄 수. `git diff --numstat -z -M` 출력 그대로다(경로 규칙은 git이 정하고 해석은 부르는 쪽이 한다. 옛 `CheckpointStore.changeNumstat`).
+/// 앞 체크포인트가 없으면(세션 시작) `Ok(None)`, git이 실패하면 오류다 — 부르는 쪽(변경 크기 알림, ADR-269)은 둘 다 "모름"으로 읽는다. 경로는 프로젝트 폴더로 한정한다(`--relative`).
+/// 읽기 전용이다(저장소를 바꾸지 않는다). diff에는 `Repo`가 외부 diff·textconv를 끄는 인자를 붙인다.
+///
+/// **Node와 다른 것**: 체크포인트 sha가 16진수 4~64자가 아니면 git을 부르지 않고 오류다(Node는 아무 글자나 git 인자에 넘겨 `HEAD` 같은 이름도 받고 `-`로 시작하는 글은 옵션으로 읽혔다).
+/// 호출자는 체크포인트 sha만 넘긴다. 출력은 `Repo::git`과 같은 인코딩이다(되돌리려면 `js::well_formed_from_encoded`)
+pub async fn change_numstat(repo: &mut Repo, sha: &str) -> Res<Option<String>> {
+    change_numstat_within(repo, sha, CHANGE_NUMSTAT_TIMEOUT_MS).await
+}
+
+/// [`change_numstat`]에 제한 시간을 정해 부른다. 시험이 짧은 제한 시간으로 시간 초과가 오류가 되는지 본다
+pub async fn change_numstat_within(repo: &mut Repo, sha: &str, timeout_ms: u64) -> Res<Option<String>> {
+    if !(4..=64).contains(&sha.len()) || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return fail("체크포인트 sha가 16진수 4~64자가 아닙니다");
+    }
+    let Some(parent) = repo.first_parent(sha).await? else { return Ok(None) };
+    let relative = repo.relative().await;
+    let output = repo.run_git_bytes(cat(vec![g!["diff", "--numstat", "-z", "-M"], relative, g![parent, sha]]), Some(timeout_ms)).await?;
+    Ok(Some(enc(&String::from_utf8_lossy(&output))))
+}

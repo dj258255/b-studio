@@ -5,6 +5,7 @@
 //! 이 크레이트를 붙이고, 4단계(ADR-191·192)에서 Rust HTTP 서버가 같은 크레이트를 직접 쓴다.
 
 pub mod browser;
+pub mod change_size;
 pub mod change_tracker;
 pub mod checkpoint_changes;
 pub mod checkpoint_clone;

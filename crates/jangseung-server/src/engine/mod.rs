@@ -39,6 +39,7 @@
 
 pub mod backend_ready;
 pub mod boot_run;
+pub mod change_size_run;
 pub mod checkpoint_hooks;
 pub mod checkpoint_state;
 pub mod close_revert;
