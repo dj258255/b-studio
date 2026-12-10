@@ -1444,7 +1444,7 @@ async fn 병합_미리보기는_체크포인트가_목록_맨_앞에_오른_뒤_
 }
 
 #[tokio::test]
-async fn 목록에_오르지_못했거나_Git_기억을_못_정하면_병합_미리보기를_목록에_오르기_전에_부르지_않는다() {
+async fn 목록에_오르지_못했거나_git_기억을_못_정하면_병합_미리보기를_목록에_오르기_전에_부르지_않는다() {
     use save_body::*;
     let _serial = SERIAL.lock().await;
     let (world, engine, a) = fresh().await;
