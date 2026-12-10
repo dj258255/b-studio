@@ -24,13 +24,14 @@ use jangseung_guard::test_weakening::Change;
 use jangseung_guard::workspace_guard::is_denied;
 use jangseung_io::checkpoint_changes::{baseline_from_checkpoints, pending_test_changes, BaselineSnapshot};
 use jangseung_io::checkpoint_remote::Repo;
-use jangseung_io::gate_host::{AutoDirEntry, AutoFileRead, AutoNode, EffectFuture, ExecOutput, GateEffects, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
+use jangseung_io::gate_host::{BrowserFuture, BrowserRunRequest, LoadRequest, AutoDirEntry, AutoFileRead, AutoNode, EffectFuture, ExecOutput, GateEffects, SandboxFailure, SandboxFuture, ServiceLogs, ServiceRequest, ServiceResponse, ServiceUsage};
 use jangseung_io::workspace_io::{self, FileRead, Kind};
 
 use super::boot_run::LiveBoot;
 use super::checkpoint_hooks::{find_secrets_rule, redact_rule};
 use super::cleanup::iso_now;
 use super::close_revert::EngineRevertEffects;
+use super::gate_browser::{browser_future, save_future, BrowserRunner, BrowserSetup};
 use super::gate_sandbox::{SandboxLimits, SandboxPart};
 use super::sandbox_boot::BootOptions;
 use super::sandbox_create::SandboxConfig;
@@ -48,7 +49,7 @@ pub struct EngineGateEffects {
     pub(super) boot: Arc<LiveBoot>,
     pub(super) shared: Shared,
     pub(super) id: String,
-    run_id: String,
+    pub(super) run_id: String,
     /// 시험이 어긋난 프로젝트 루트를 흉내 내려고 쓴다(없으면 세션의 프로젝트 값에서 읽는다)
     project_root: Option<String>,
     /// 시험이 시크릿을 쥔 세션을 흉내 내려고 쓴다. **닫는 쪽으로만** 바꾼다(켜 두면 세션이 시크릿을 쥐지 않아도 쥔 것으로 읽는다. 끄는 길은 없다)
@@ -57,12 +58,14 @@ pub struct EngineGateEffects {
     /// 샌드박스 효과가 쓰는 값(H6e-2b). 잇지 않았으면(`None`) 샌드박스 효과는 모두 `missing`이다. 설정을 읽지 못했으면 그 까닭이 들어 있다
     pub(super) sandbox: Option<Result<Arc<SandboxPart>, String>>,
     pub(super) limits: SandboxLimits,
+    /// 화면 확인 러너(H6e-2c). 시험이 가짜로 바꾼다
+    pub(super) browser: BrowserSetup,
 }
 
 impl EngineGateEffects {
     pub fn new(boot: Arc<LiveBoot>, shared: Shared, id: &str, run_id: &str) -> Self {
         let reader = Arc::new(EngineRevertEffects::new(boot.clone(), shared.clone(), id));
-        EngineGateEffects { boot, shared, id: id.to_owned(), run_id: run_id.to_owned(), project_root: None, secrets_held: false, reader, sandbox: None, limits: SandboxLimits::default() }
+        EngineGateEffects { boot, shared, id: id.to_owned(), run_id: run_id.to_owned(), project_root: None, secrets_held: false, reader, sandbox: None, limits: SandboxLimits::default(), browser: BrowserSetup::default() }
     }
 
     /// 프로젝트 루트를 고정한다(시험: 작업 복사본과 다른 폴더를 가리키게 해 모든 읽기가 닫히는지 본다)
@@ -88,6 +91,13 @@ impl EngineGateEffects {
     #[must_use]
     pub fn with_sandbox_limits(mut self, limits: SandboxLimits) -> Self {
         self.limits = limits;
+        self
+    }
+
+    /// 화면 확인 러너와 실행 파일 목록을 바꾼다(시험이 진짜 Chromium을 띄우지 않으려고 쓴다)
+    #[must_use]
+    pub fn with_browser(mut self, executables: Option<Vec<String>>, runner: BrowserRunner) -> Self {
+        self.browser = BrowserSetup { executables, runner };
         self
     }
 
@@ -244,6 +254,27 @@ impl GateEffects for EngineGateEffects {
             let cap = this.limits.page_body_cap;
             this.sb_http(ServiceRequest { href, method: "GET".to_owned(), headers: Vec::new(), body: None }, cap).await
         })
+    }
+
+    fn run_browser(&self, request: BrowserRunRequest) -> BrowserFuture {
+        browser_future(self.clone(), request)
+    }
+
+    fn saves_artifacts(&self) -> bool {
+        self.br_saves_artifacts()
+    }
+
+    fn save_artifact(&self, name: String, data: Vec<u8>) -> SandboxFuture<String> {
+        save_future(self.clone(), name, data)
+    }
+
+    fn load_supported(&self) -> Result<bool, SandboxFailure> {
+        self.ld_supported()
+    }
+
+    fn run_load(&self, request: LoadRequest) -> SandboxFuture<JsValue> {
+        let this = self.clone();
+        Box::pin(async move { this.ld_run(request).await })
     }
 
     fn auto_lstat(&self, path: String) -> SandboxFuture<AutoNode> {
