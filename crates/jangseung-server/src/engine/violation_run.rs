@@ -118,6 +118,11 @@ pub fn intake_gap(host: &dyn ViolationHost, reason: &str, gap: impl FnOnce()) ->
     }
 }
 
+/// 위반으로 실행을 닫을 때의 사유 글(`failTerminalRunForViolation`). 턴 끝(`turn_front`)이 같은 글을 쓴다
+pub fn violation_close_reason(reason: &str) -> String {
+    format!("[jangseung] 검증을 우회할 수 있는 일이 감지되어 이 요청을 실패로 닫습니다: {reason}")
+}
+
 /// `terminalViolation(id, reason)`. 활동 기록에 남기는 일은 이 엔진에 없다(활동 기록을 만드는 훅이 없다)
 pub async fn terminal_violation(host: &dyn ViolationHost, reason: &str) {
     let message = format!("[jangseung] 검증을 우회할 수 있는 일이 감지되었습니다: {reason}");
@@ -130,7 +135,7 @@ pub async fn terminal_violation(host: &dyn ViolationHost, reason: &str) {
             // 되돌리는 동안에도 실행은 세션에 걸려 있어 다른 요청이 끼어들지 못한다. 이미 닫혔으면 아무것도 하지 않는다
             let closed = {
                 let _serial = run.serial.lock().await;
-                let close_reason = format!("[jangseung] 검증을 우회할 수 있는 일이 감지되어 이 요청을 실패로 닫습니다: {reason}");
+                let close_reason = violation_close_reason(reason);
                 abandon_for_violation(host.close(), &run, &Abandon { status: EndStatus::Failed, reason: Some(&close_reason), platform_failure: None, outcome_known: false }).await
             };
             if closed.is_none() {
@@ -247,6 +252,13 @@ impl ViolationHost for EngineViolationHost {
 
     fn clear_pending(&self) {
         self.close.boot().clear_pending_violation();
+    }
+}
+
+impl EngineViolationHost {
+    /// 닫기 호스트(턴 끝의 엔진 호스트가 같은 세션의 효과를 꺼낼 때 쓴다)
+    pub(super) fn close_host(&self) -> &EngineCloseHost {
+        &self.close
     }
 }
 
