@@ -24,17 +24,15 @@ describe('세션 터미널 라우트의 거절·구독 시나리오', () => {
       async ({ expect }) => {
         const node = await runTerminalRouteScenario(scenario, startNode);
         // 터미널 요청은 세계의 파일을 바꾸지 않고 docker를 부르지 않는다. 사진과 별개로 먼저 본다
-        if (!scenario.opens) {
-          expect(node.disk).toEqual({ changed: [] });
-          expect(node.docker).toMatchObject({ unknown: [], mutating: [], atShutdown: [] });
-        }
+        // 열기 시나리오는 관문 폴더를 만들므로 `disk.changed`가 비지 않는다(목록은 사진에 든다). docker는 어느 시나리오도 부르지 않는다
+        if (!scenario.opens) expect(node.disk).toEqual({ changed: [] });
+        expect(node.docker).toMatchObject({ unknown: [], mutating: [], atShutdown: [] });
         await expect(photoText(node)).toMatchFileSnapshot(baselinePath(scenario.name));
 
         const rust = await runTerminalRouteScenario(scenario, startRustTarget);
-        if (!scenario.opens) {
-          expect(rust.disk).toEqual({ changed: [] });
-          expect(rust.docker).toMatchObject({ unknown: [], mutating: [], atShutdown: [] });
-        }
+        // 열기 시나리오는 관문 폴더를 만들므로 `disk.changed`가 비지 않는다(목록은 사진에 든다). docker는 어느 시나리오도 부르지 않는다
+        if (!scenario.opens) expect(rust.disk).toEqual({ changed: [] });
+        expect(rust.docker).toMatchObject({ unknown: [], mutating: [], atShutdown: [] });
         // Rust 엔진의 사진은 Node 서버가 낸 사진 파일과 같아야 한다
         expect(photoText(rust)).toBe(await readBaseline(scenario.name));
       },
