@@ -414,7 +414,7 @@ fn requirements_from_answer(answer: &str) -> Result<Option<String>, String> {
 }
 
 /// 작업 공간(프로젝트 루트)과 변경을 읽는 저장소(작업 복사본)가 같은 폴더여야 같은 이름으로 읽힌다. 실제 위치(링크를 푼 것)가 같지 않으면, 읽지 못해도 `Err`다
-async fn check_same_folder(project_root: &str, repo_root: &str) -> Result<(), String> {
+pub(super) async fn check_same_folder(project_root: &str, repo_root: &str) -> Result<(), String> {
     let (project_real, repo_real) = (tokio::fs::canonicalize(project_root).await, tokio::fs::canonicalize(repo_root).await);
     match (project_real, repo_real) {
         (Ok(a), Ok(b)) if a == b => Ok(()),

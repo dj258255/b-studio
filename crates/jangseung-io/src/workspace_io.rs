@@ -599,6 +599,16 @@ mod imp {
 
     /// 폴더의 항목(이름과 종류). 숨긴 이름은 돌려주지 않고 링크를 따라가지 않는다. 순서는 정하지 않는다
     pub fn read_dir(root: &Path, relative: &str) -> Result<Vec<DirEntry>, Failure> {
+        read_dir_inner(root, relative, None)
+    }
+
+    /// `read_dir`과 같되 **읽는 도중에 항목 수를 센다**(H6e-2a): 숨긴 이름까지 센 항목이 `limit`개를 넘으면 더 읽지 않고 `Err`다(잘라서 돌려주지 않는다. 상한은 다 읽은 뒤가 아니라 읽으면서 본다).
+    /// UTF-8이 아닌 이름이 하나라도 있으면 `Err`다(손실 변환한 이름은 그 이름으로 다시 열 수 없어, 있는 파일이 "없음"으로 읽힌다)
+    pub fn read_dir_limited(root: &Path, relative: &str, limit: usize) -> Result<Vec<DirEntry>, Failure> {
+        read_dir_inner(root, relative, Some(limit))
+    }
+
+    fn read_dir_inner(root: &Path, relative: &str, limit: Option<usize>) -> Result<Vec<DirEntry>, Failure> {
         let parts = components(relative)?;
         deny_check(&parts)?;
         let (_, root_fd) = open_root(root)?;
@@ -610,6 +620,8 @@ mod imp {
             return Err(Failure::Os(errno_name(errno())));
         }
         let mut entries = Vec::new();
+        let mut seen = 0usize;
+        let mut failure: Option<Failure> = None;
         loop {
             // SAFETY: stream은 열린 DIR이다
             let entry = unsafe { libc::readdir(stream) };
@@ -617,8 +629,29 @@ mod imp {
                 break;
             }
             // SAFETY: readdir이 돌려준 항목은 다음 readdir·closedir 전까지 유효하다
-            let (name, d_type) = unsafe { (CStr::from_ptr((*entry).d_name.as_ptr()).to_string_lossy().into_owned(), (*entry).d_type) };
-            if name == "." || name == ".." || jangseung_guard::workspace_guard::is_denied(&name) {
+            let (raw_name, d_type) = unsafe { (CStr::from_ptr((*entry).d_name.as_ptr()).to_bytes().to_vec(), (*entry).d_type) };
+            if raw_name == b"." || raw_name == b".." {
+                continue;
+            }
+            if let Some(limit) = limit {
+                seen += 1;
+                if seen > limit {
+                    failure = Some(Failure::Other(format!("항목이 {limit}개를 넘습니다")));
+                    break;
+                }
+            }
+            let name = match limit {
+                // 상한을 건 읽기는 이름을 그대로 다시 열 수 있어야 한다
+                Some(_) => match String::from_utf8(raw_name) {
+                    Ok(name) => name,
+                    Err(_) => {
+                        failure = Some(Failure::Other("UTF-8이 아닌 이름이 있습니다".to_owned()));
+                        break;
+                    }
+                },
+                None => String::from_utf8_lossy(&raw_name).into_owned(),
+            };
+            if jangseung_guard::workspace_guard::is_denied(&name) {
                 continue;
             }
             let kind = match d_type {
@@ -635,7 +668,10 @@ mod imp {
         }
         // SAFETY: stream은 열린 DIR이고 한 번만 닫는다
         unsafe { libc::closedir(stream) };
-        Ok(entries)
+        match failure {
+            Some(failure) => Err(failure),
+            None => Ok(entries),
+        }
     }
 
     /// 링크를 따라가지 않는 종류·크기. 경로가 루트 자신이면 루트 폴더의 것이다
@@ -909,6 +945,10 @@ mod imp {
         Err(unsupported())
     }
 
+    pub fn read_dir_limited(_root: &Path, _relative: &str, _limit: usize) -> Result<Vec<DirEntry>, Failure> {
+        Err(unsupported())
+    }
+
     pub fn lstat(_root: &Path, _relative: &str) -> Result<Stat, Failure> {
         Err(unsupported())
     }
@@ -951,7 +991,7 @@ mod imp {
 }
 
 pub use imp::{
-    fingerprint, hash_project_file, lstat, lstat_project_file, read_dir, read_file, read_project_file, read_regular_file, readlink_project_file, remove_file, remove_project_file, resolve, symlink_project_file,
+    fingerprint, hash_project_file, lstat, lstat_project_file, read_dir, read_dir_limited, read_file, read_project_file, read_regular_file, readlink_project_file, remove_file, remove_project_file, resolve, symlink_project_file,
     write_file, write_project_file,
 };
 
@@ -1339,5 +1379,56 @@ mod hash_tests {
         assert!(matches!(hash_project_file(root, "dl/f"), FileHash::Irregular(_)));
         assert!(matches!(hash_project_file(root, "d"), FileHash::Irregular(_)));
         assert_eq!(hash_project_file(root, "nope"), FileHash::Missing);
+    }
+    #[test]
+    fn 상한을_건_폴더_읽기는_상한까지는_돌려주고_넘으면_자르지_않고_오류다() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for index in 0..5 {
+            std::fs::write(root.join(format!("f{index}.txt")), "x").unwrap();
+        }
+        assert_eq!(read_dir_limited(root, ".", 5).unwrap().len(), 5, "정확히 상한이면 돌려준다");
+        assert!(matches!(read_dir_limited(root, ".", 4), Err(Failure::Other(message)) if message.contains("4개를 넘습니다")));
+        assert!(matches!(read_dir_limited(root, ".", 0), Err(Failure::Other(_))));
+    }
+
+    #[test]
+    fn 상한은_숨긴_이름까지_센다() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(root.join("a.txt"), "x").unwrap();
+        std::fs::write(root.join(".env"), "SECRET=1").unwrap();
+        std::fs::write(root.join(".env.local"), "SECRET=2").unwrap();
+        // 보이는 항목은 하나지만 읽은 항목은 셋이다: 상한 2는 넘었다
+        assert!(read_dir_limited(root, ".", 2).is_err());
+        let entries = read_dir_limited(root, ".", 3).unwrap();
+        assert_eq!(entries.iter().map(|entry| entry.name.as_str()).collect::<Vec<_>>(), ["a.txt"], "숨긴 이름은 돌려주지 않는다");
+    }
+
+    #[test]
+    fn 상한을_건_폴더_읽기도_링크와_루트_밖과_숨긴_폴더를_따라가지_않는다() {
+        let (root, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        std::os::unix::fs::symlink(outside.path(), root.path().join("out")).unwrap();
+        std::fs::write(root.path().join("real.txt"), "x").unwrap();
+        std::os::unix::fs::symlink("real.txt", root.path().join("flink")).unwrap();
+        assert_eq!(read_dir_limited(root.path(), "out", 100), Err(Failure::Link));
+        assert_eq!(read_dir_limited(root.path(), "..", 100), Err(Failure::Outside));
+        assert_eq!(read_dir_limited(root.path(), ".git", 100), Err(Failure::Denied));
+        let entries = read_dir_limited(root.path(), ".", 100).unwrap();
+        assert_eq!(entries.iter().find(|entry| entry.name == "out").unwrap().kind, Kind::Link, "링크는 링크로 보인다");
+        assert_eq!(entries.iter().find(|entry| entry.name == "flink").unwrap().kind, Kind::Link);
+    }
+
+    #[test]
+    fn 상한을_건_폴더_읽기는_utf8이_아닌_이름을_손실_변환하지_않고_오류로_닫는다() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let name = std::ffi::OsStr::from_bytes(b"bad\xff.txt");
+        // 이 파일 시스템이 UTF-8이 아닌 이름을 받지 않으면(기본 macOS 볼륨 등) 이 시험은 볼 것이 없다
+        if std::fs::write(root.join(name), "x").is_err() {
+            return;
+        }
+        assert!(matches!(read_dir_limited(root, ".", 100), Err(Failure::Other(message)) if message.contains("UTF-8")));
     }
 }
