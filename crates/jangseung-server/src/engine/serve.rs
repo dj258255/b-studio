@@ -121,6 +121,8 @@ pub struct EngineApp {
     merge_preview: Arc<super::merge_preview_run::PreviewWorld>,
     /// 훅 연결이 끊겨도 끝까지 도는 닫기 태스크(턴 끝·턴 실패·CLI 종료)의 추적기. 종료 신호 때 남은 것을 상한까지 기다린다(H6e-6, ADR-336)
     turn_tasks: Arc<super::turn_tasks::TurnTasks>,
+    /// 이 컴퓨터 방식 터미널 백엔드(감시 등록부와 준비한 관문의 기억을 쥔다, H8a+b, ADR-337). 서버가 시작할 때(이 컴퓨터 방식이면) 또는 처음 필요할 때 만든다(`EngineApp::host_backend`). 정한 node의 신원을 함께 쥔다. 서버마다 하나다. 어디에도 잇지 않았다(열기는 501)
+    host_backend: Mutex<Option<(Arc<super::terminal_host::HostTerminalBackend>, super::terminal_open::NodeIdentity)>>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(JANGSEUNG_SESSIONS_DIR ?? pickCachePath(homedir(), 'sessions'))`.
@@ -281,7 +283,12 @@ impl EngineApp {
             terminal_queue: super::terminal_route::STREAM_QUEUE,
             merge_preview: Arc::default(),
             turn_tasks: Arc::default(),
+            host_backend: Mutex::new(None),
         }
+    }
+
+    pub(super) fn host_backend_cell(&self) -> &Mutex<Option<(Arc<super::terminal_host::HostTerminalBackend>, super::terminal_open::NodeIdentity)>> {
+        &self.host_backend
     }
 
     /// 닫기 태스크 추적기(`TerminalHooks`가 태스크를 띄울 때 표를 받는다)

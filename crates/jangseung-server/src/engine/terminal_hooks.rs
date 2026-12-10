@@ -472,11 +472,25 @@ pub async fn finish_terminal_turn(stage: &dyn SaveStageHost, run: &Arc<ActiveRun
 impl EngineApp {
     /// 세션 하나의 관문 처리기. 터미널 열기를 켜는 조각이 `start_with_handlers(|| handlers, host)`에 넘긴다(ADR-279). 세션 표를 읽지 못하는 서버는 처리기를 만들지 않는다
     pub async fn terminal_handlers(self: &Arc<Self>, id: &str) -> Result<Arc<TerminalHooks>, String> {
+        self.build_terminal_handlers(id, None).await
+    }
+
+    /// 감시 등록부를 꽂은 처리기(`terminal_handlers(id)` + `with_watches`). 열기 준비(`prepare_terminal_open`, H8a+b)만 부른다.
+    /// 꽂지 않은 처리기는 모든 요청 시작·턴 끝을 "감시 등록 없음"으로 막는다(열린 쪽으로 틀리지 않게)
+    pub(super) async fn terminal_handlers_watched(self: &Arc<Self>, id: &str, watches: Arc<WatchRegistry>) -> Result<Arc<TerminalHooks>, String> {
+        self.build_terminal_handlers(id, Some(watches)).await
+    }
+
+    async fn build_terminal_handlers(self: &Arc<Self>, id: &str, watches: Option<Arc<WatchRegistry>>) -> Result<Arc<TerminalHooks>, String> {
         let shared = match &*self.state().await {
             State::Ready(shared) => shared.clone(),
             State::Refused(reason) => return Err(reason.clone()),
         };
-        Ok(Arc::new(TerminalHooks::new(self.clone(), shared, self.terminals().clone(), self.env().clone(), id)))
+        let hooks = TerminalHooks::new(self.clone(), shared, self.terminals().clone(), self.env().clone(), id);
+        Ok(Arc::new(match watches {
+            Some(watches) => hooks.with_watches(watches),
+            None => hooks,
+        }))
     }
 }
 
