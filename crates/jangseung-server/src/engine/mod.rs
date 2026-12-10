@@ -40,6 +40,7 @@
 //! - `gate_sandbox`: `gate_effects`의 샌드박스 효과(서비스 안 명령·다시 띄우기·자원·로그·주소·HTTP)의 본체. 어디에도 잇지 않았다(H6e-2b, ADR-331)
 //! - `gate_effects`: 게이트 호스트에 꽂을 진짜 `GateEffects`의 읽기 효과(`emit`·`redact`·`test_changes`·`baseline_snapshot`·`find_secrets`·자동 읽기 셋). 나머지는 `missing` 그대로. 어디에도 잇지 않았다(H6e-2a, ADR-328)
 //! - `turn_front`: 터미널 턴 끝 본체의 앞쪽(감시 확인·1단계 nothing·위반·Git 맞추기·지문·읽기만·2단계 바뀐 것 없음·답 글·턴 상한·`checking`). 게이트로 넘기거나 닫는다. 어디에도 잇지 않았다(H6e-5a, ADR-332)
+//! - `turn_save`: 터미널 턴 끝의 통과 뒤 저장(`Saving` 단계로 넘기기·커밋 사실 조립·`save_checkpoint`·`Moved` 재시도·통과로 닫기)과 `catch`의 남은 체크포인트(`landed`). 실행을 통과로 닫는 유일한 자리다. 어디에도 잇지 않았다(H6e-5b-2, ADR-335)
 //! - `turn_gate`: 터미널 턴 끝 본체의 게이트 단계(검증 준비·`gate_reached`·게이트 반복·재시도·소진·`catch`의 기본 갈래). 통과는 저장 단계(e-5b-2)에 넘기고 이 조각은 실행을 통과로 닫지 않는다. 어디에도 잇지 않았다(H6e-5b-1, ADR-334)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
@@ -102,6 +103,7 @@ pub mod trust;
 pub mod trust_write;
 pub mod turn_front;
 pub mod turn_gate;
+pub mod turn_save;
 pub mod turn_signals;
 pub mod violation_run;
 pub mod watch_run;

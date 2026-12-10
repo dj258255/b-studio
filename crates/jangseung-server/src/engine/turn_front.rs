@@ -279,7 +279,15 @@ pub(super) async fn close_failed(host: &dyn FrontHost, run: &Arc<ActiveRun>, rea
 /// 위반으로 실패로 닫는다(`failTerminalRunForViolation`). `taken_pending`은 이 닫기가 가져온 미룬 위반이다:
 /// 다른 쪽이 먼저 닫아 위반을 처리하지 못했으면(`None`) 되돌려 담는다(사라지지 않는다). 실행에 남은 위반도 넘긴다
 pub(super) async fn close_for_violation(host: &dyn FrontHost, run: &Arc<ActiveRun>, reason: &str, taken_pending: bool) -> StopOutcome {
-    let close_reason = violation_close_reason(reason);
+    close_for_violation_kept(host, run, reason, taken_pending, None).await
+}
+
+/// [`close_for_violation`]에 사유 뒤에 덧붙일 글(`failTerminalRunForViolation`의 `kept`)을 더한 것. 저장 중 위반이 와서 남긴 체크포인트를 그대로 둘 때 그 사실을 적는다
+pub(super) async fn close_for_violation_kept(host: &dyn FrontHost, run: &Arc<ActiveRun>, reason: &str, taken_pending: bool, kept: Option<&str>) -> StopOutcome {
+    let close_reason = match kept.filter(|text| !text.is_empty()) {
+        Some(kept) => format!("{}\n\n{kept}", violation_close_reason(reason)),
+        None => violation_close_reason(reason),
+    };
     let closed = abandon_for_violation(host.close(), run, &Abandon { status: EndStatus::Failed, reason: Some(&close_reason), platform_failure: None, outcome_known: false }).await;
     match closed {
         Some(summary) => reply(&summary),

@@ -1,7 +1,7 @@
 //! 터미널 턴 끝 본체의 게이트 단계(검증 준비·게이트 반복·재시도·소진, H6e-5b-1, ADR-334, #1796). `apps/studio/lib/server/sessions.ts`의 `finishTerminalTurn` 가운데
 //! `terminalVerification` 호출부터 `decideGateOutcome`의 갈래(`throw_cancel`·`fail_violation`·`retry`·`exhaust`)까지와 `retryOrClose`, `catch`의 기본 갈래를 옮겼다.
 //! **어디에도 잇지 않았다**: 부르는 자리는 `TerminalHooks::stop`(H6e-6)이고 시험이 [`turn_end_gate`]를 직접 부른다. 통과 뒤 저장(`set_phase(Saving)`·`save_checkpoint`·`settle`)과
-//! 저장 중 오류의 `landed` 처리는 e-5b-2의 몫이다.
+//! 저장 중 오류의 `landed` 처리는 `turn_save`(e-5b-2, ADR-335)가 한다.
 //!
 //! **이 조각은 어떤 경우에도 실행을 통과로 닫지 않는다.** 통과는 [`GateStageOutcome::Pass`]로 e-5b-2에 넘기고, `checking` 보호자를 쥔 채 넘긴다(저장이 끝날 때까지).
 //!
@@ -29,7 +29,7 @@
 //! 4. 컨테이너 일시정지(`duringAgentContainerPause`)·완료 검사(카드)는 옮기지 않았다([실험]): `pause_failed`는 늘 거짓, 완료 검사 칸은 "없음"으로 고정한다. 코어가 `PauseFailed`·`DoneTestsFailed`를 내면 알아보지 못한 판정으로 닫는다.
 //! 5. 게이트 호출의 오류(`GateRunError`)가 `catch`로 가는 길이 구조를 갖는다: 중단 신호는 신호 종류로, 나머지는 글로 `catch`에 간다. Node는 던져진 값을 `catch`가 읽는다.
 //! 6. 통과를 넘길 때 `tracker.tracked()`를 마지막 동기화 직후에 한 번 읽어 함께 넘긴다(R14: 이후 다른 동기화가 표를 바꿔도 저장이 견주는 것은 게이트 뒤 확인한 표다).
-//! 7. `catch`는 기본 갈래만 옮겼다. 남은 체크포인트(`landed`)는 늘 "없음"으로 두므로 `KeepLanded` 갈래는 서지 않는다(e-5b-2의 저장 중 오류가 `landed`를 읽는다).
+//! 7. 이 모듈이 부르는 `catch`의 남은 체크포인트(`landed`)는 늘 "없음"이다(저장 앞이다). 저장 중 오류의 `landed`와 `KeepLanded` 갈래는 `turn_save`가 같은 `catch`에 읽어 넘긴다(H6e-5b-2, ADR-335).
 //! 8. `TerminalRunState.gate_attempts`(거울)는 갱신하지 않는다. 판정은 읽지 않으므로 거울이 낡아도 판정은 같다(남은 읽는 쪽은 e-5a의 카드 갈래로 늘 꺼져 있다).
 
 use std::collections::BTreeMap;
@@ -143,13 +143,13 @@ impl std::fmt::Debug for GateStageOutcome {
 
 /// `catch`로 가는 것: 던져진 오류의 글과, 켜기 실패에서 난 오류면 그 표시
 #[derive(Debug, Clone)]
-struct Thrown {
-    message: String,
-    boot: Option<BootFailure>,
+pub(super) struct Thrown {
+    pub(super) message: String,
+    pub(super) boot: Option<BootFailure>,
 }
 
 impl Thrown {
-    fn plain(message: impl Into<String>) -> Self {
+    pub(super) fn plain(message: impl Into<String>) -> Self {
         Thrown { message: message.into(), boot: None }
     }
 
@@ -162,7 +162,7 @@ impl Thrown {
         Thrown::plain(format!("{cause}으로 검증이 중단되었습니다"))
     }
 
-    fn cancelled() -> Self {
+    pub(super) fn cancelled() -> Self {
         Thrown::plain("실행이 취소되어 검증이 중단되었습니다")
     }
 }
@@ -181,14 +181,14 @@ fn gate_error_text(error: &GateRunError) -> Thrown {
 }
 
 /// 안쪽 흐름의 끝. 바깥 [`turn_end_gate`]가 `Threw`를 `catch`로 보낸다
-enum Inner {
+pub(super) enum Inner {
     Pass(PassData),
     Closed(StopOutcome),
     Feedback(StopOutcome),
     Threw(Thrown),
 }
 
-struct PassData {
+pub(super) struct PassData {
     verification: Arc<Verification>,
     gate: GateSnapshot,
     tracked: BTreeMap<String, String>,
@@ -233,7 +233,7 @@ fn js_text(value: Option<&JsValue>) -> String {
     value.map_or_else(|| "undefined".to_owned(), JsValue::to_js_string)
 }
 
-fn truthy(value: Option<&JsValue>) -> bool {
+pub(super) fn truthy(value: Option<&JsValue>) -> bool {
     match value {
         None | Some(JsValue::Null) => false,
         Some(JsValue::Bool(flag)) => *flag,
@@ -346,25 +346,25 @@ fn agent_failed(run_id: &str, result: JsValue) -> JsValue {
 // ───────────────────────── 닫는 길 ─────────────────────────
 
 /// 상한이 지나 닫는다(`closeOnDeadline`): 실패로 닫고 되돌린다. 닫은 뒤 남은 위반은 다음 실행의 몫으로 넘긴다
-async fn close_on_deadline(front: &dyn FrontHost, run: &Arc<ActiveRun>, entry: &GateEntry) -> StopOutcome {
+pub(super) async fn close_on_deadline(front: &dyn FrontHost, run: &Arc<ActiveRun>, entry: &GateEntry) -> StopOutcome {
     close_failed(front, run, &entry.deadline.reason()).await
 }
 
 /// 취소된 실행을 통과로 닫지 않는다. 앞쪽의 `settle_done`과 같은 글이다
-async fn close_cancelled(front: &dyn FrontHost, run: &Arc<ActiveRun>) -> StopOutcome {
+pub(super) async fn close_cancelled(front: &dyn FrontHost, run: &Arc<ActiveRun>) -> StopOutcome {
     let summary = abandon_terminal_run(front.close(), run, &Abandon { status: EndStatus::Cancelled, reason: Some(CANCELLED_REASON), platform_failure: None, outcome_known: false }).await;
     carry_run_violation(front.violation(), run).await;
     reply(&summary)
 }
 
 /// 알아보지 못한 판정이라 통과시키지 않고 실패로 닫는다
-async fn close_unknown_verdict(front: &dyn FrontHost, run: &Arc<ActiveRun>) -> StopOutcome {
+pub(super) async fn close_unknown_verdict(front: &dyn FrontHost, run: &Arc<ActiveRun>) -> StopOutcome {
     close_failed(front, run, UNKNOWN_VERDICT_REASON).await
 }
 
 /// `retryOrClose`: 검사가 재시도로 끝났다. 피드백을 돌려주고 실행을 연 채 둔다. 다만 검사가 도는 동안 CLI가 끝났다면(미뤄 둔 표시) 피드백을 받을 CLI가 없으므로 실패로 닫고 되돌린다(ADR-210).
 /// 실행이 이미 닫혔으면 피드백을 보내지 않는다(Node와 다른 점 2)
-async fn retry_or_close(front: &dyn FrontHost, run: &Arc<ActiveRun>, feedback: String) -> Inner {
+pub(super) async fn retry_or_close(front: &dyn FrontHost, run: &Arc<ActiveRun>, feedback: String) -> Inner {
     run.terminal().last_feedback = Some(feedback.clone());
     let state = front.close().run_host().state();
     if state.terminal_run_closed(run.ticket) {
@@ -380,7 +380,7 @@ async fn retry_or_close(front: &dyn FrontHost, run: &Arc<ActiveRun>, feedback: S
 
 /// 소진: 요약을 만들고 `failed` 이벤트를 낸 뒤 실패로 닫고 되돌린다. 플랫폼 실패가 적힌 게이트면 그 글도 넘긴다
 #[allow(clippy::too_many_arguments)]
-async fn exhaust(
+pub(super) async fn exhaust(
     host: &dyn GateStageHost,
     run: &Arc<ActiveRun>,
     verification: &Arc<Verification>,
@@ -432,7 +432,7 @@ async fn timed<T, F: Future<Output = T>>(entry: &GateEntry, work: F) -> Result<O
 
 /// 통과를 돌려주기 직전의 재확인(#1780 조건 6): 세션의 미룬 위반 → 세션 멈춤 → 실행 취소 → 턴 상한 → 실행의 위반. 하나라도 서 있으면 통과가 아니다.
 /// 확인과 반환 사이에 기다림이 없다. 이후(저장 앞)의 같은 확인은 e-5b-2의 몫이다
-async fn recheck_before_pass(front: &dyn FrontHost, run: &Arc<ActiveRun>, entry: &GateEntry) -> Option<Inner> {
+pub(super) async fn recheck_before_pass(front: &dyn FrontHost, run: &Arc<ActiveRun>, entry: &GateEntry) -> Option<Inner> {
     if front.pending_violation_set() {
         return Some(Inner::Closed(fail_pending(front, run).await));
     }
@@ -560,13 +560,7 @@ async fn gate_inner(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: &Gate
             let shown = rejected_paths.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
             unsettled(run, format!("게이트가 검증할 수 없는 경로가 남아 통과시키지 않았습니다: {shown}"), rejected_change_feedback(&rejected_paths))
         }
-        StageFinal::Unsettled(Unsettled::Moved) => {
-            let shown = moved_paths.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
-            let mut lines = vec!["[jangseung 검증 게이트] 검증하는 동안 바뀐 파일이 있어 통과로 인정하지 않았습니다.".to_owned()];
-            lines.extend(moved_paths.iter().take(20).map(|file| format!("- {file}")));
-            lines.push("뒤에서 파일을 바꾸는 명령이 돌고 있으면 끝낸 뒤 턴을 끝내세요.".to_owned());
-            unsettled(run, format!("검증하는 동안 파일이 계속 바뀌어 통과시키지 않았습니다: {shown}"), lines.join("\n"))
-        }
+        StageFinal::Unsettled(Unsettled::Moved) => moved_unsettled(run, &moved_paths),
         // 컨테이너 일시정지·완료 검사는 옮기지 않았다: 코어가 이 칸을 내면 알아보지 못한 판정이다(닫는 쪽)
         StageFinal::Unsettled(Unsettled::PauseFailed | Unsettled::DoneTestsFailed) => return Inner::Closed(close_unknown_verdict(front, run).await),
     };
@@ -621,6 +615,15 @@ async fn gate_inner(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: &Gate
     }
 }
 
+/// `moved(files)`: 검증하는 동안(또는 통과시킨 뒤 커밋하기 전에) 파일이 바뀌어 통과시키지 않았다. 게이트 밖 사유 한 번을 센다. 게이트 단계와 저장 뒤 `Moved`가 같은 글을 쓴다
+pub(super) fn moved_unsettled(run: &ActiveRun, paths: &[String]) -> (GateOutcome, Option<String>) {
+    let shown = paths.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
+    let mut lines = vec!["[jangseung 검증 게이트] 검증하는 동안 바뀐 파일이 있어 통과로 인정하지 않았습니다.".to_owned()];
+    lines.extend(paths.iter().take(20).map(|file| format!("- {file}")));
+    lines.push("뒤에서 파일을 바꾸는 명령이 돌고 있으면 끝낸 뒤 턴을 끝내세요.".to_owned());
+    unsettled(run, format!("검증하는 동안 파일이 계속 바뀌어 통과시키지 않았습니다: {shown}"), lines.join("\n"))
+}
+
 /// 게이트 밖 사유로 통과시키지 않았다. 센 뒤 돌려준다(상한에 닿았는지는 게이트 쪽 횟수와 합쳐 코어가 정한다). 상한에 닿았을 때 쓸 글을 결과에 붙여 둔다
 fn unsettled(run: &ActiveRun, summary: String, feedback: String) -> (GateOutcome, Option<String>) {
     run.terminal().unsettled_attempts += 1;
@@ -628,7 +631,7 @@ fn unsettled(run: &ActiveRun, summary: String, feedback: String) -> (GateOutcome
 }
 
 /// 패닉을 값으로 바꾸는 Future 감싸개(`gate_host`의 것과 같은 모양)
-struct CatchPanic<F>(std::pin::Pin<Box<F>>);
+pub(super) struct CatchPanic<F>(pub(super) std::pin::Pin<Box<F>>);
 
 impl<F: Future> Future for CatchPanic<F> {
     type Output = Result<F::Output, String>;
@@ -662,23 +665,36 @@ pub async fn turn_end_gate(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry
         }),
         Inner::Closed(answer) => GateStageOutcome::Closed(answer),
         Inner::Feedback(answer) => GateStageOutcome::Feedback(answer),
-        Inner::Threw(thrown) => GateStageOutcome::Closed(catch(host, run, &entry, thrown).await),
+        Inner::Threw(thrown) => GateStageOutcome::Closed(catch(host, run, &entry, thrown, &Landing::none()).await),
     }
 }
 
 /// 앞쪽이 `Threw`로 돌려준 오류(2단계의 바뀐 파일 읽기 실패)를 잡는다. 실패로 닫고 `entry`를 떨어뜨려 `checking`을 내린다(#1780 조건 7)
 pub async fn turn_end_threw(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: GateEntry, error: &str) -> StopOutcome {
-    catch(host, run, &entry, Thrown::plain(error)).await
+    catch(host, run, &entry, Thrown::plain(error), &Landing::none()).await
 }
 
-/// `catch`의 기본 갈래(멈춤 → 남은 체크포인트 → 취소 → 시간 상한 → 플랫폼 실패 → 오류). 분류는 코어(`decide_turn_end_error`)가 한다. 사실은 이 순간의 신호로 읽는다.
-/// 남은 체크포인트는 이 조각에서 늘 "없음"이다(Node와 다른 점 7)
-async fn catch(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: &GateEntry, thrown: Thrown) -> StopOutcome {
+/// 저장이 남긴 체크포인트를 알아본 결과(`landedCheckpoint`). 게이트 단계의 오류는 저장 앞이라 늘 "없음"이고, 저장 중 오류는 [`super::turn_save`]가 읽어 채운다
+pub(super) struct Landing {
+    pub(super) state: Landed,
+    /// `state`가 `Yes`일 때 그 체크포인트의 짧은 sha(`checkpoint.shortSha`)
+    pub(super) short_sha: Option<String>,
+}
+
+impl Landing {
+    pub(super) fn none() -> Self {
+        Landing { state: Landed::No, short_sha: None }
+    }
+}
+
+/// `catch`(멈춤 → 남은 체크포인트 → 취소 → 시간 상한 → 플랫폼 실패 → 오류). 분류는 코어(`decide_turn_end_error`)가 한다. 사실은 이 순간의 신호로 읽는다.
+/// 남은 체크포인트(`landed`)는 부르는 쪽이 읽어 넘긴다: 게이트 단계는 늘 "없음", 저장 단계는 `on_committed`로 받은 sha로 읽은 결과다(R9)
+pub(super) async fn catch(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: &GateEntry, thrown: Thrown, landing: &Landing) -> StopOutcome {
     let front = host.front();
     let stopped = front.session_stop().is_cancelled();
     let close = decide_turn_end_error(&ErrorFacts {
         stopped,
-        landed: Landed::No,
+        landed: landing.state,
         run_cancelled: run.cancel.is_cancelled(),
         deadline_exceeded: run.deadline.is_cancelled() || entry.deadline.signals().turn_deadline.is_cancelled(),
         // 플랫폼 실패는 이번 오류가 이번 실행에서 샌드박스를 켜지 못해 난 오류일 때만 인정한다
@@ -704,10 +720,21 @@ async fn catch(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: &GateEntry
             carry_run_violation(front.violation(), run).await;
             reply(&summary)
         }
-        // 남은 체크포인트는 늘 없음이라 이 갈래는 서지 않는다. 서더라도 닫는 쪽(오류로 닫고 되돌림)으로 읽는다
-        ErrorClose::KeepLanded | ErrorClose::Failure { .. } => {
+        ErrorClose::KeepLanded => {
+            // 체크포인트를 남긴 뒤(또는 남기는 도중 커밋이 끝난 뒤)에 던졌으면 그 체크포인트는 이미 검증을 지난 내용이다. 낡은 기준으로 되돌리지 않고 알리고 실행만 닫는다(S14)
+            eprintln!("[b-studio] 체크포인트를 남긴 뒤 단계가 실패했습니다: {}", thrown.message);
+            let short = landing.short_sha.as_deref().unwrap_or("(알 수 없음)");
+            let summary = format!("검증을 통과해 체크포인트 {short}를 남겼지만 그 뒤 단계에서 오류가 나 실행을 실패로 닫습니다. 체크포인트와 작업 복사본은 되돌리지 않았습니다: {}", thrown.message);
+            front.close().notice(&format!("[jangseung] {summary}"));
+            settle_terminal_run(front.close(), run, &Settled { status: FinishedStatus::Failed, summary: &summary, incomplete: None, unguarded_writes: false }).await;
+            carry_run_violation(front.violation(), run).await;
+            reply(&summary)
+        }
+        ErrorClose::Failure { landed_unknown } => {
             eprintln!("[b-studio] 터미널 실행의 검증 실패: {}", thrown.message);
-            let reason = format!("{VERIFY_FAILED_PREFIX}{}", thrown.message);
+            // 체크포인트가 남았는지 Git에서 읽지 못했으면 그 사실을 사유에 적는다(남았다고 보지 않고 지금까지처럼 닫는다)
+            let note = if landed_unknown { " (저장이 남긴 체크포인트가 있는지 Git에서 읽지 못해 확인하지 못했습니다)" } else { "" };
+            let reason = format!("{VERIFY_FAILED_PREFIX}{}{note}", thrown.message);
             let summary = abandon_terminal_run(front.close(), run, &Abandon { status: EndStatus::Error, reason: Some(&reason), platform_failure: None, outcome_known: false }).await;
             carry_run_violation(front.violation(), run).await;
             reply(&summary)

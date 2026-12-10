@@ -18149,3 +18149,63 @@ Node `finishTerminalTurn`의 가운데 토막이다: 검증 준비(`terminalVeri
 - Future가 버려지거나 패닉하면 실행이 열린 채 남는다(`checking`은 내려간다). e-6이 턴 끝 전체를 `tokio::spawn`한 태스크에서 끝까지 돌려야 한다.
 - 새 감시 재확인 호출은 더하지 않았다(ADR-332의 30초 `WATCH_RECHECK_LIMIT`이 그대로다).
 - 다른 CLI의 끝 갈래, 카드(완료 검사)·컨테이너 일시정지는 확인하지 않았다(실험). 진짜 docker·모델·GitHub를 쓰지 않았다.
+
+## ADR-335 Rust 엔진이 턴 끝의 통과 뒤 저장(저장 앞 재확인·체크포인트 저장·통과로 닫기·잡기)을 조립하되 저장 앞 판정과 단계 바꾸기를 한 동기 구간에 두고 저장 뒤 닫기 직전에 다시 보며 실행을 통과로 닫는 길을 하나로 줄인다
+
+상태: 채택([H6e 조사](https://github.com/dj258255/b-studio/issues/1780)의 H6e-5b-2, 이슈 #1800). **어디에도 잇지 않았다**(시험이 `turn_end_save`를 직접 부른다. 부르는 자리는 e-6이다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(가짜 호스트와 임시 폴더 진짜 git으로 시험만 돌렸고 진짜 샌드박스·모델은 쓰지 않았다)
+관련: ADR-334(게이트 단계, `PassEntry`), ADR-332(앞쪽, `GateEntry`·`CheckingGuard`), ADR-330(`abandon_for_violation`·`carry_run_violation`·위반 접수와 닫기 시작의 한 잠금), ADR-335가 쓰는 저장 부품(`save_checkpoint`·`landed_checkpoint`·`EngineSaveEffects`), ADR-201~219(`decide_after_checkpoint`·`decide_gate_outcome`·`decide_turn_end_error`), 트러블슈팅 770~772, 조사 `local-notes/조사/2026-12-10 H6e 턴 끝 조립 조각.md` e-5b
+
+### 맥락
+Node `finishTerminalTurn`의 통과 갈래(`terminalSaving` → `expectStaged`·`expectExcluded` → `saveCheckpoint(onCommitted)` → 저장 뒤 판정 → `done` 이벤트 → `settleTerminalRun`)와 `catch`의 `landed`다. **실행을 통과로 닫는 유일한 자리**라서 잘못 열면 검증하지 않은 내용이 "통과"로 남는다. 앞 조각(ADR-334)은 통과를 `PassEntry`로 넘길 뿐 닫지 않았다.
+
+### 결정
+1. **`turn_end_save(host, run, pass) -> StopOutcome`(`engine/turn_save.rs`)**. `PassEntry`를 받아 끝까지 쥔다. 어떤 끝에서도 `checking`이 내려가고, 열린 실행에 단계가 `저장 중`으로 남지 않는다(`SavingGuard`가 버려진 Future에서도 되붙인다). 전체를 `CatchPanic`으로 감싸 패닉도 `catch`로 간다.
+2. **통과 판정에서 `set_phase(Saving)`까지 한 동기 구간**(R3, `await` 없음): 세션의 미룬 위반 → 세션 멈춤 → 실행 취소 → 턴 상한 → (`run.terminal()` 잠금 아래) 실행의 위반 → 한도로 멈추는 중(`limit_reason == budget`) → 이미 닫힘 → `set_phase`. 저장 효과 만들기(기다림)는 이 구간 **앞**에 한다. 하나라도 서 있으면 단계를 바꾸지 않고 위반·취소·상한으로 닫는다.
+3. **`CommitFacts`는 `PassEntry`의 게이트 스냅샷과 `tracked`에서 한 번만 만든다**(R14). 저장 앞에서 `sync`를 다시 돌리지 않는다. 파일 표는 클로저가 같은 값을 돌려준다. 턴 상한 도달은 `incomplete: max_turns`로 싣는다. 이 컴퓨터 방식이라 `unguarded_writes`는 늘 참이다.
+4. **저장 결과**: `Passed`는 코어 판정(`SavedStep`)이 `FailViolation`이면 **체크포인트는 두고** 위반으로 닫고, 아니면 닫기 직전에 미룬 위반·실행 취소를 다시 본 뒤 `done` 이벤트(위반이 적혀 있지 않을 때만)와 `settle_terminal_run_unless_violation`으로 닫는다. 이것이 실행을 통과로 닫는 **유일한 호출**이다(위반 읽기와 닫기 시작이 한 잠금). `Moved`는 `unsettled_attempts`를 하나 더하고 `decide_gate_outcome`으로 재시도·소진한다(R8, 돌려주기 전에 재확인). `Closed`(저장 중 HEAD가 움직여 되돌리고 닫았다)는 닫은 글을 돌려주고 남은 위반을 넘긴다. `Failed`는 `catch`로 간다.
+5. **`catch`의 `landed`**(R9): 저장이 던진 오류의 남은 체크포인트는 `on_committed`로 받은 sha로만 `landed_checkpoint`가 읽는다. 읽은 뒤에도 남았다고 보는 것은 **그 sha가 지금 HEAD일 때뿐**이다. 읽지 못하면 "모름"이고, 남았다고 보지 않으며 글에 "확인하지 못했습니다"를 적는다. 남았으면(`KeepLanded`) 되돌리지 않고 체크포인트를 지킨 채 실패로 닫는다. 세션이 멈췄으면 읽지 않는다. 각 저장 시도의 처음에 `committed_sha`를 비워 앞 시도의 낡은 sha를 읽지 않는다.
+6. **풀기를 허용하지 않는다**(R4): 저장 중 HEAD 이동 대응(`ReconcileFn`)은 `save_reconcile_fn`(`allow_unwind: false`)이다. 에이전트의 커밋 위에 체크포인트를 쌓지 않고 되돌려 실패로 닫는다.
+7. **위반이 사라지지 않는다**(조건 1·2): 위반으로 닫는 길은 `abandon_for_violation`(`close_for_violation_kept`), 위반이 아닌 이유로 닫은 뒤에는 모두 `carry_run_violation`으로 실행에 남은 위반을 다음 실행에 넘긴다.
+8. **`catch` 호출자(게이트 단계)와 `catch`를 같이 쓴다**: `turn_gate`의 `catch`에 `Landing`(남은 체크포인트)을 받게 했다. 게이트 단계는 `Landing::none()`이다(저장 앞이다).
+
+### Node와 다른 점
+① 저장 앞 재확인에 한도로 멈추는 중을 더했다(한도 판정은 단계를 `취소 중`으로 바꾼 뒤 취소 신호를 세우고, `취소 중 → 저장 중` 전이가 허용되므로 신호만 보면 놓친다). ② 닫기 직전에 미룬 위반·실행 취소를 다시 본다. ③ 이미 다른 쪽이 닫은 실행은 "검증 통과" 글을 돌려주지 않는다(Node는 낸다). ④ `Moved`도 돌려주기 전에 다시 본다. ⑤ 위반이 적혀 있으면 `done` 이벤트를 내지 않는다. ⑥ 저장 효과를 만들지 못하면 `catch`로 간다. ⑦ 패닉을 잡아 `catch`로 보내고 남은 체크포인트도 읽는다. ⑧ `SavingGuard`. ⑨ `gateRepeat` 알림·컨테이너 방식은 옮기지 않았다. ⑩ 남은 체크포인트를 읽지 못하면 "모름"을 글에 적는다(Node는 오류가 곧 닫는 글이다).
+
+### 닫는 글 대조(Node와 같은가)
+| 갈래 | 상태 | 글 | Node와 |
+| --- | --- | --- | --- |
+| 통과 + 체크포인트 | `done` | 돌려주는 글 `[jangseung] 검증 통과 — 체크포인트 <짧은 sha>` | 같다 |
+| 통과 + 남길 변경 없음 | `done` | `[jangseung] 검증 통과 — 남길 변경이 없어 체크포인트는 만들지 않았습니다` | 같다 |
+| 저장 중 위반 | `failed` | 위반 접두 + 사유, 체크포인트가 있으면 "검증을 통과한 내용은 체크포인트 …로 남겼고 …" | 같다 |
+| 저장 앞 위반·취소·상한·멈춤 | 앞 조각과 같다 | 앞 조각과 같다 | 같다(더 막는다) |
+| 바뀜(재시도) | 열림 | 거절 피드백 | 같다 |
+| 바뀜(소진) | `failed` | 소진 글 | 같다 |
+| HEAD 이동(되돌림) | `failed` | 되돌리기 글 | 같다 |
+| 커밋 실패 | `error` | "검증을 끝내지 못했습니다: …" | 같다 |
+| 커밋 뒤 실패(`KeepLanded`) | `failed` | "검증을 통과해 체크포인트 …를 남겼지만 …" | 같다 |
+| 남은 체크포인트를 읽지 못함 | `error` | 위 글 + "(저장이 남긴 체크포인트가 있는지 Git에서 읽지 못해 확인하지 못했습니다)" | 다르다(더한 글) |
+| 이미 다른 쪽이 닫음 | 닫은 쪽의 글 | 빈 답 | 다르다(Node는 통과 글) |
+
+### 열린 쪽 자리와 닫은 곳
+| 자리 | 닫은 곳 |
+| --- | --- |
+| 통과 판정과 `Saving` 사이에 위반·취소가 낌 | 한 동기 구간(`await` 없음, 잠금 아래 위반·닫힘 읽기) |
+| 저장하는 동안 위반이 접수됨 | 코어 `FailViolation`(체크포인트는 두고 위반으로 닫음) + 닫기 시작 잠금 안의 위반 읽기 |
+| 저장 뒤 닫기 직전 미룬 위반·취소 | 닫기 직전 재확인 |
+| 게이트 뒤 파일이 바뀜 | 커밋 안 양방향 대조 `StagedMismatch` → `Moved` |
+| 낡은 `committed_sha` | 시도 처음에 비움 |
+| 모르는 남은 체크포인트를 "없음"으로 읽음 | `Landed::Unknown`을 글에 적고 남았다고 보지 않음 |
+| 버려진 Future가 `Saving`을 남김 | `SavingGuard` |
+| 패닉 | `CatchPanic` → `catch` |
+| 다른 쪽이 닫은 실행에 통과 글 | 빈 답 |
+
+### 확인
+- 시험 `engine_turn_save` 49개(가짜 저장 효과·가짜 닫기, 임시 폴더), `engine_close_run_session` 진짜 세션·진짜 git 3개(통과→체크포인트와 트레일러, 검증 뒤 바뀐 파일→커밋하지 않고 돌려보냄, 게이트 사이 HEAD 이동→되돌리고 닫음).
+- **고치기 전**: 새 모듈이 없어 `error[E0432]: unresolved import jangseung_server::engine::turn_save`(`could not find turn_save in engine`)로 시험이 컴파일되지 않는다.
+- 변이 36개(파일 복사본, 파이썬 `subprocess`+`start_new_session`+`os.killpg` 시간 제한): 첫 묶음에서 29개가 잡히고 일곱이 남았다(컴파일 오류 하나는 변이를 고쳐 다시 돌려 잡힘). 시험 셋을 더해 셋(이미 닫힌 실행에 통과 글, 멈춘 세션의 남은 체크포인트 읽기, 소진)을 잡았다. 남은 넷은 이중 장치다: ① 저장 앞의 닫힘 확인(`set_phase`가 닫힌 실행을 거절한다), ② `FailViolation` 분기(닫기를 시작하는 잠금이 같은 위반을 읽는다), ③④ 이미 닫힌 갈래의 위반 넘기기(위반이 적혀 있었다면 위반 읽기가 먼저 서서 이 갈래에 오지 않는다).
+
+### 남은 한계·돌리지 않은 검증
+- **연결하지 않았다.** `EngineSaveStageHost`는 진짜 세션 시험 셋에서만 썼다(`terminal_save_stage_host`). 부르는 자리는 e-6이다.
+- Future가 버려지면 실행이 열린 채 남을 수 있다(`checking`과 단계는 정리한다). e-6이 턴 끝 전체를 `tokio::spawn`한 태스크로 끝까지 돌려야 한다.
+- 저장 앞 쓰기는 `Saving`(쓰기 훅의 `terminal_busy`)과 커밋 안 대조가 막는다. 진짜 모델·진짜 훅 프로세스로는 확인하지 않았다.
+- 다른 CLI의 끝 갈래, 컨테이너 방식(`pause`), 진짜 docker·모델·GitHub는 확인하지 않았다(실험·범위 밖).
