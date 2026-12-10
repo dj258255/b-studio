@@ -322,33 +322,38 @@ impl EngineApp {
                 })
             }),
             tap: None,
+            // 코어가 열기 표시를 쥔 채 부른다(실패·패닉): 되돌림과 새 열기가 겹치지 않는다
+            on_open_failed: Some({
+                let (weak, id, sandbox_id, backend) = (Arc::downgrade(self), id.to_owned(), sandbox_id.clone(), backend.clone());
+                Arc::new(move || {
+                    let (weak, id, sandbox_id, backend) = (weak.clone(), id.clone(), sandbox_id.clone(), backend.clone());
+                    Box::pin(async move { undo_open(weak.upgrade(), &id, &sandbox_id, &backend).await })
+                })
+            }),
         };
 
         let (app, session) = (self.clone(), id.to_owned());
-        let backend_for_open: Arc<dyn TerminalBackend> = backend.clone();
-        // 부른 쪽이 끊겨도 끝까지 가는 별도 작업이다. 패닉은 오류로 바꿔 같은 되돌림을 탄다
+        let backend_for_open: Arc<dyn TerminalBackend> = backend;
+        // 부른 쪽이 끊겨도 끝까지 가는 별도 작업이다. 되돌림은 코어가 열기 표시를 쥔 채 `on_open_failed`로 한다(여기서 하면 새 열기와 겹친다).
+        // 기다리던 쪽(다른 열기가 실패)·이미 열린 터미널 갈래는 되돌리지 않는다: 그 관문은 이 요청의 것이 아니다
         let work = tokio::spawn(async move {
             let core = app.terminals().clone();
-            let outcome = CatchPanic::new(async { core.open(&session, Arc::new(target), size, backend_for_open, None).await }).await;
-            let failure = match outcome {
-                Ok(Ok(_)) => return Ok(()),
-                Ok(Err(error)) => OpenFailure { status: error.status, message: error.message },
-                Err(()) => OpenFailure { status: 500, message: "터미널을 여는 중 내부 오류가 났습니다".to_owned() },
-            };
-            undo_open(&app, &session, &sandbox_id, &backend).await;
-            Err(failure)
+            match CatchPanic::new(async { core.open(&session, Arc::new(target), size, backend_for_open, None).await }).await {
+                Ok(Ok(_)) => Ok(()),
+                Ok(Err(error)) => Err(OpenFailure { status: error.status, message: error.message }),
+                Err(()) => Err(OpenFailure { status: 500, message: "터미널을 여는 중 내부 오류가 났습니다".to_owned() }),
+            }
         });
         work.await.unwrap_or_else(|_| Err(OpenFailure { status: 500, message: "터미널을 여는 작업이 끝나지 못했습니다".to_owned() }))
     }
 }
 
-/// 열기가 실패한 뒤 만들던 것을 되돌린다: 관문 서버, 관문 폴더의 파일(토큰 포함), 기억한 관문. 터미널이 살아 있거나 다른 열기가 도는 중이면 그 터미널의 것이라 건드리지 않는다
-/// (PTY·감시 등록은 코어가 실패 때 거둔다). 서버가 끝나는 중이어도 한다. 하나가 실패해도 다음을 한다
-async fn undo_open(app: &Arc<EngineApp>, id: &str, sandbox_id: &str, backend: &Arc<HostTerminalBackend>) {
-    if app.terminals().is_active(id) {
-        return;
+/// 열기가 실패한 뒤 만들던 것을 되돌린다: 관문 서버, 관문 폴더의 파일(토큰 포함), 기억한 관문. **코어가 열기 표시를 쥔 채 부른다**(`on_open_failed`):
+/// 그 사이의 새 열기는 기다리므로 여기서 지우는 것은 이 실패한 열기의 것뿐이다(PTY·감시 등록은 코어가 실패 때 거둔다). 서버가 끝나는 중이어도 폴더는 지운다. 하나가 실패해도 다음을 한다
+async fn undo_open(app: Option<Arc<EngineApp>>, id: &str, sandbox_id: &str, backend: &Arc<HostTerminalBackend>) {
+    if let Some(app) = app {
+        app.gateways().close(id).await;
     }
-    app.gateways().close(id).await;
     if let Err(message) = TerminalBackend::remove(backend.as_ref(), sandbox_id).await {
         eprintln!("[b-studio] 열기에 실패한 터미널의 관문 설정을 지우지 못했습니다: {message}");
     }
