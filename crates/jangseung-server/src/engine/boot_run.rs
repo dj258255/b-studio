@@ -158,6 +158,8 @@ pub struct LiveBoot {
     telemetry: super::terminal_telemetry::TelemetryMemory,
     /// `session.changeSize`: 가장 최근에 센 체크포인트의 변경 크기(알릴 만큼 컸을 때만 있다, H6d-3a, ADR-321). 메모리에만 있다. 다른 잠금을 쥔 채 잡는 잠금은 있어도 이것을 쥔 채 다른 잠금을 잡지 않는다
     change_size: Mutex<Option<ChangeSizeView>>,
+    /// 병합 미리보기의 "도는 중"·"한 번 더" 표시(`session.mergePreviewBusy`·`mergePreviewAgain`, H6d-3b, ADR-323). 메모리에만 있다. 잠금은 잎이다
+    merge_preview: super::merge_preview_run::PreviewSlot,
     /// 게이트를 거친 체크포인트 sha(`session.gatedCheckpoints`)와 마지막 게이트 검사(`session.lastGateChecks`, H6d-1). 앞의 것은 저장 파일에 실린다. 잠금은 맨 끝이다(이것을 쥔 채 다른 잠금을 잡지 않는다)
     checkpoint_memory: Mutex<super::checkpoint_state::CheckpointMemory>,
 }
@@ -217,6 +219,7 @@ impl LiveBoot {
             usage_silent: AtomicBool::new(false),
             telemetry: super::terminal_telemetry::TelemetryMemory::default(),
             change_size: Mutex::new(None),
+            merge_preview: super::merge_preview_run::PreviewSlot::default(),
             checkpoint_memory: Mutex::new(super::checkpoint_state::CheckpointMemory::default()),
         }
     }
@@ -334,6 +337,11 @@ impl LiveBoot {
     /// 기억한 변경 크기(`session.changeSize`). 보이는 쪽(desk·상태)은 `sha`가 지금 최신 체크포인트와 같을 때만 보여 준다(옛 `sessionChangeSize`)
     pub fn change_size(&self) -> Option<ChangeSizeView> {
         lock(&self.change_size).clone()
+    }
+
+    /// 병합 미리보기의 "도는 중" 표시(H6d-3b)
+    pub fn merge_preview_slot(&self) -> &super::merge_preview_run::PreviewSlot {
+        &self.merge_preview
     }
 
     /// 변경 크기 기억을 바꾸고 앞 값을 돌려준다(`const before = session.changeSize; session.changeSize = view`)
