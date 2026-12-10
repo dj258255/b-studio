@@ -885,7 +885,9 @@ async fn dispatch(repo: &mut Repo, op: &str, input: &Value, remembered: Option<&
         // 풀기(`uncommitTo`) 앞의 조상 확인(H6e-4). 인자는 둘 다 체크포인트 ID 꼴(`is_sha`)이어야 하고 아니면 거짓이다(옵션으로 읽히는 값이 git에 닿지 않는다). 거짓은 되돌리는 쪽이다
         "isAncestor" => {
             let (ancestor, descendant) = (str_field(input, "ancestor").unwrap_or_default(), str_field(input, "descendant").unwrap_or_default());
-            let both = cg::is_sha(&ancestor) && cg::is_sha(&descendant);
+            // 40자 16진수만 받는다: 줄임 sha는 에이전트가 같은 접두의 객체·이름을 만들어 두면 모호해진다(독립 검토 지적)
+            let full = |sha: &str| sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit());
+            let both = full(&ancestor) && full(&descendant);
             Ok(json!(both && repo.is_ancestor(&ancestor, &descendant).await))
         }
         "recordPullRequest" => repo.record_pull_request(&str_field(input, "url").unwrap_or_default()).await,
@@ -1185,7 +1187,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn is_ancestor_연산은_체크포인트_꼴이_아니면_git에_닿지_않고_거짓이다() {
+    async fn is_ancestor_연산은_40자_체크포인트_꼴이_아니면_git에_닿지_않고_거짓이다() {
         let dir = tempfile::tempdir().unwrap();
         init(dir.path());
         let first = rev(dir.path(), "HEAD");
@@ -1200,7 +1202,7 @@ mod tests {
         assert_eq!(dispatch(&mut repo, "isAncestor", &ask(&first, &first), None).await.unwrap(), json!(true), "같으면 참");
         assert_eq!(dispatch(&mut repo, "isAncestor", &ask(&second, &first), None).await.unwrap(), json!(false));
         let calls_before = std::fs::read_to_string(&log).unwrap().lines().count();
-        for (a, d) in [("--all", second.as_str()), (first.as_str(), "HEAD"), ("-h", "-h"), ("", ""), ("ABCDEF1", "ABCDEF1")] {
+        for (a, d) in [("--all", second.as_str()), (first.as_str(), "HEAD"), ("-h", "-h"), ("", ""), ("ABCDEF1", "ABCDEF1"), (&first[..7], second.as_str()), (first.as_str(), &second[..12])] {
             assert_eq!(dispatch(&mut repo, "isAncestor", &ask(a, d), None).await.unwrap(), json!(false), "{a:?} {d:?}");
         }
         assert_eq!(dispatch(&mut repo, "isAncestor", &json!({}), None).await.unwrap(), json!(false));
