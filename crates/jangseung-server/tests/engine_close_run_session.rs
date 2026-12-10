@@ -1072,3 +1072,128 @@ async fn cli가_끝나면_진짜_세션의_열린_실행을_취소로_닫고_되
     assert!(!closing.run_host.state().busy());
     stop(&engine, &session.id).await;
 }
+
+// ═════════════════════════ 턴 끝 본체의 앞쪽(H6e-5a, ADR-332) ═════════════════════════
+
+use jangseung_server::engine::terminal_prompt::EnginePromptEffects;
+use jangseung_server::engine::terminal_watch::{FileInspector, HostWatch, ProcessExpect, ProcessSource, WatchConfig, WatchRegistry, WatchSetup};
+use jangseung_server::engine::turn_front::{turn_end_front, FrontOutcome, WATCH_MISSING};
+use jangseung_session::terminal::gateway::CliKind;
+use jangseung_session::terminal::watch::{FileCheck, Process};
+
+struct CleanFiles;
+
+impl FileInspector for CleanFiles {
+    fn inspect(&self) -> FileCheck {
+        FileCheck::Clean
+    }
+}
+
+/// 루트(pid 100)의 자식으로 훅이 붙은 CLI 하나만 도는 목록
+struct HookedCli;
+
+const WATCH_CLI: &str = "/opt/bin/claude";
+const WATCH_SETTINGS: &str = "/g/a/settings.json";
+const WATCH_MCP: &str = "/g/a/mcp.json";
+
+impl ProcessSource for HookedCli {
+    fn list(&self) -> BoxFut<'_, Result<Vec<Process>, String>> {
+        Box::pin(async {
+            Ok(vec![
+                Process { pid: 1, ppid: 0, args: "/sbin/init".to_owned() },
+                Process { pid: 100, ppid: 1, args: "/bin/zsh -l".to_owned() },
+                Process { pid: 101, ppid: 100, args: format!("{WATCH_CLI} --mcp-config {WATCH_MCP} --settings {WATCH_SETTINGS}") },
+            ])
+        })
+    }
+    fn argv(&self, pid: i64) -> Result<Option<Vec<String>>, String> {
+        Ok((pid == 101).then(|| [WATCH_CLI, "--mcp-config", WATCH_MCP, "--settings", WATCH_SETTINGS].iter().map(|text| (*text).to_owned()).collect()))
+    }
+}
+
+/// 믿을 수 있는 진짜 감시(가짜 파일·프로세스 검사)를 만들어 세션 id로 등록한다
+async fn healthy_watch(id: &str) -> (Arc<WatchRegistry>, HostWatch, jangseung_server::engine::terminal_watch::WatchRegistration) {
+    let expect = ProcessExpect { kind: CliKind::Claude, cli_path: WATCH_CLI.to_owned(), settings_path: WATCH_SETTINGS.to_owned(), mcp_path: WATCH_MCP.to_owned() };
+    let config = WatchConfig { file_interval: Duration::from_secs(3600), ps_interval: Duration::from_secs(3600), ..WatchConfig::default() };
+    let watch = HostWatch::spawn(WatchSetup { files: Arc::new(CleanFiles), expect, root_pid: Some(100), procs: Arc::new(HookedCli), report: Arc::new(|_| {}), config });
+    let control = watch.control();
+    tokio::time::timeout(Duration::from_secs(10), control.recheck()).await.expect("감시 검사가 끝나지 않았습니다");
+    assert!(control.view().problems.is_empty() && control.view().live.is_empty(), "{:?}", control.view());
+    let registry = Arc::new(WatchRegistry::default());
+    let registration = registry.register(id, control);
+    (registry, watch, registration)
+}
+
+async fn open_real(engine: &Engine, id: &str, request: &str, read_only: bool, registry: &Arc<WatchRegistry>) -> Closing {
+    let run_host = engine.app.terminal_run_host(id).await.unwrap();
+    let (boot, shared) = engine.app.live_session(id).expect("세션");
+    let effects = EnginePromptEffects::new(boot, shared, id, Some(registry.clone()));
+    let begun = tokio::time::timeout(Duration::from_secs(60), begin_terminal_run(&run_host, &effects, request, BeginOptions { from_prompt: true, read_only: Some(read_only) })).await.unwrap().unwrap();
+    let Begun::Opened(run) = begun else { panic!("열려야 한다") };
+    let close = engine.app.terminal_close_host(id).await.unwrap();
+    Closing { run_host, close, run }
+}
+
+/// 진짜 세션·진짜 git·진짜 감시: 읽기만 실행이 바꾼 것이 없으면 게이트 없이 통과로 닫는다. 바꿨으면 실패로 닫고 되돌린다
+#[tokio::test]
+async fn 턴_끝_앞쪽은_읽기만_실행이_바뀌지_않았을_때만_통과로_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let (registry, _watch, _registration) = healthy_watch(&session.id).await;
+    let host = engine.app.terminal_front_host(&session.id, Some(registry.clone())).await.unwrap();
+
+    let same = open_real(&engine, &session.id, "읽기만", true, &registry).await;
+    let outcome = tokio::time::timeout(Duration::from_secs(60), turn_end_front(&host, &same.run, "답입니다", tokio::time::Instant::now())).await.unwrap();
+    assert!(matches!(outcome, FrontOutcome::Closed(ref reply) if reply.message.is_none()), "{outcome:?}");
+    assert!(same.close.current_run().is_none(), "통과로 닫혀 슬롯이 비어야 한다");
+    assert!(!same.run_host.state().busy());
+
+    let changed = open_real(&engine, &session.id, "읽기만", true, &registry).await;
+    write_file(&work, "app/readme.txt", "읽기만인데 바꾼 데모\n");
+    let outcome = tokio::time::timeout(Duration::from_secs(60), turn_end_front(&host, &changed.run, "답", tokio::time::Instant::now())).await.unwrap();
+    let FrontOutcome::Closed(reply) = outcome else { panic!("닫혀야 한다") };
+    assert!(reply.message.as_deref().unwrap().contains("읽기만 요청인데 파일이 바뀌었습니다"), "{reply:?}");
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "데모\n", "되돌려야 한다");
+    assert!(changed.close.current_run().is_none());
+    stop(&engine, &session.id).await;
+}
+
+/// 진짜 세션: 감시 등록이 없으면 바뀐 것이 없어도 통과하지 못하고, 바뀐 것은 되돌린다. 미룬 위반은 한 번만 가져간다
+#[tokio::test]
+async fn 턴_끝_앞쪽은_감시_등록이_없으면_통과시키지_않고_미룬_위반을_한_번만_가져간다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let (registry, _watch, _registration) = healthy_watch(&session.id).await;
+    let (boot, _) = engine.app.live_session(&session.id).expect("세션");
+    let missing = engine.app.terminal_front_host(&session.id, None).await.unwrap();
+    let healthy = engine.app.terminal_front_host(&session.id, Some(registry.clone())).await.unwrap();
+
+    let first = open_real(&engine, &session.id, "요청", false, &registry).await;
+    write_file(&work, "app/readme.txt", "바뀐 데모\n");
+    let outcome = tokio::time::timeout(Duration::from_secs(60), turn_end_front(&missing, &first.run, "답", tokio::time::Instant::now())).await.unwrap();
+    let FrontOutcome::Closed(reply) = outcome else { panic!("닫혀야 한다") };
+    assert!(reply.message.as_deref().unwrap().contains(WATCH_MISSING), "{reply:?}");
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "데모\n");
+
+    let second = open_real(&engine, &session.id, "요청", false, &registry).await;
+    boot.put_pending_violation("훅 없이 뜬 CLI");
+    let outcome = tokio::time::timeout(Duration::from_secs(60), turn_end_front(&healthy, &second.run, "", tokio::time::Instant::now())).await.unwrap();
+    let FrontOutcome::Closed(reply) = outcome else { panic!("닫혀야 한다") };
+    assert!(reply.message.as_deref().unwrap().contains("훅 없이 뜬 CLI"), "{reply:?}");
+    assert!(!boot.has_pending_violation(), "가져간 위반이 남았다");
+
+    let third = open_real(&engine, &session.id, "요청", false, &registry).await;
+    write_file(&work, "app/readme.txt", "또 바뀐 데모\n");
+    let outcome = tokio::time::timeout(Duration::from_secs(60), turn_end_front(&healthy, &third.run, "", tokio::time::Instant::now())).await.unwrap();
+    assert!(matches!(outcome, FrontOutcome::ToGate(_)), "{outcome:?}");
+    assert!(third.run.terminal().checking);
+    drop(outcome);
+    assert!(!third.run.terminal().checking);
+    stop(&engine, &session.id).await;
+}
