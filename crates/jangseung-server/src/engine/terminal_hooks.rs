@@ -35,7 +35,7 @@ use super::terminal_tools::{self, SERVER};
 use super::terminal_telemetry::{terminal_telemetry, EngineTelemetryEffects, TelemetryEffects, TelemetryHost};
 use super::terminal_watch::WatchRegistry;
 use super::turn_front::{turn_end_front, FrontOutcome};
-use super::turn_gate::{turn_end_gate, turn_end_threw, GateStageOutcome};
+use super::turn_gate::{close_unknown_verdict, turn_end_gate, turn_end_threw, CatchPanic, GateStageOutcome};
 use super::turn_save::{turn_end_save, SaveStageHost};
 use super::violation_run::{terminal_cli_ended, terminal_turn_failed};
 use super::terminal_gateway::StopOutcome;
@@ -450,7 +450,16 @@ impl GatewayHandlers for TerminalHooks {
 pub async fn finish_terminal_turn(stage: &dyn SaveStageHost, run: &Arc<ActiveRun>, text: &str, arrived: Instant) -> StopOutcome {
     let _serial = run.serial.lock().await;
     let gate_host = stage.gate_host();
-    match turn_end_front(gate_host.front(), run, text, arrived).await {
+    // 게이트·저장은 안에서 패닉을 잡지만 앞쪽은 아니다. 앞쪽이 패닉하면 `checking`만 내려가고, 그 사이 CLI 종료가 미룸만 남겼다면 아무도 닫지 않는다:
+    // 잡아서 알아보지 못한 판정으로 실패로 닫는다(#1803 독립 검토)
+    let front = match CatchPanic(Box::pin(turn_end_front(gate_host.front(), run, text, arrived))).await {
+        Ok(front) => front,
+        Err(message) => {
+            eprintln!("[b-studio] 턴 끝의 앞쪽이 비정상으로 끝났습니다: {message}");
+            return close_unknown_verdict(gate_host.front(), run).await;
+        }
+    };
+    match front {
         FrontOutcome::Closed(reply) => reply,
         FrontOutcome::Threw(entry, error) => turn_end_threw(gate_host, run, entry, &error).await,
         FrontOutcome::ToGate(entry) => match turn_end_gate(gate_host, run, entry).await {

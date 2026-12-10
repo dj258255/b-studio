@@ -472,7 +472,7 @@ struct Rig {
     work: PathBuf,
     hooks: Arc<TerminalHooks>,
     _watch: HostWatch,
-    _registration: WatchRegistration,
+    _registration: Option<WatchRegistration>,
     entered: Arc<tokio::sync::Notify>,
     hold: Arc<tokio::sync::Notify>,
     reached: Arc<std::sync::atomic::AtomicBool>,
@@ -510,7 +510,7 @@ async fn rig(opts: Opts) -> Rig {
     let hooks = Arc::new(hooks);
     let handlers: Arc<dyn GatewayHandlers> = hooks.clone();
     let address = engine.app.gateways().ensure(&id, start_with_handlers(move || handlers, "127.0.0.1".to_owned())).await.unwrap();
-    Rig { world, engine, id, work, hooks, _watch: watch, _registration: registration, entered, hold, reached, address }
+    Rig { world, engine, id, work, hooks, _watch: watch, _registration: Some(registration), entered, hold, reached, address }
 }
 
 fn address_port(url: &str) -> u16 {
@@ -919,4 +919,23 @@ async fn 게이트_옵션은_샌드박스_설정과_같은_작업_폴더를_쓴�
     assert_eq!(options.cwd, std::env::current_dir().unwrap().to_string_lossy());
     assert!(Arc::ptr_eq(&options.signals.session_stop, &signals.session_stop), "신호는 같은 Arc여야 한다");
     stop(&engine, &session.id).await;
+}
+
+
+// ═════════════════════════ 독립 검토 지적(#1803) ═════════════════════════
+
+/// 요청 시작에서도 감시 등록이 없으면 "모른다"로 읽어 실행에 위반으로 적는다(턴 끝 `verify_watch`와 같은 규칙)
+#[tokio::test]
+async fn 요청_시작에서_감시_등록이_없으면_위반으로_적는다() {
+    let _serial = SERIAL.lock().await;
+    let mut rig = rig(Opts::default()).await;
+    drop(rig._registration.take());
+
+    let (status, answer) = rig.post("/prompt", serde_json::json!({ "prompt": "버튼을 고쳐 줘" })).await;
+    assert_eq!(status, 200, "{answer}");
+
+    let run = rig.open_run().await.expect("실행이 열려야 한다");
+    let violation = run.terminal().violation.clone();
+    assert!(violation.as_deref().is_some_and(|text| text.contains(jangseung_server::engine::turn_front::WATCH_MISSING)), "{violation:?}");
+    rig.finish().await;
 }

@@ -1871,3 +1871,18 @@ async fn 닫히지_않았는데_저장_단계로_못_넘기면_열어_두지_않
     assert_eq!(s.commits(), 0, "저장하지 않아야 한다");
     assert!(s.w.front.closed(&s.w.run), "열린 채 남았다");
 }
+
+
+// ═════════════════════════ 독립 검토 지적(#1803) ═════════════════════════
+
+#[tokio::test]
+async fn 턴_끝의_앞쪽이_패닉해도_실행을_열린_채_두지_않고_실패로_닫는다() {
+    let s = Sw::new().await;
+    s.w.front.hook("pending_set", || panic!("앞쪽이 패닉했다"));
+
+    let answer = tokio::time::timeout(TIMEOUT, jangseung_server::engine::terminal_hooks::finish_terminal_turn(&*s.host, &s.w.run, "끝", Instant::now())).await.expect("턴 끝이 끝나지 않았습니다");
+
+    assert!(s.w.front.closed(&s.w.run), "패닉 뒤에 실행이 열린 채 남았다: {answer:?}");
+    assert_eq!(status_of(&s.w.front), "failed");
+    assert!(!s.w.run.terminal().checking);
+}
