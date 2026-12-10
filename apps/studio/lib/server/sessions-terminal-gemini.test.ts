@@ -494,9 +494,11 @@ describe('Gemini 터미널: 훅이 불러와졌다는 신호(session-start)는 �
     const session = await open();
     const cli = await launchCli(session);
     const violations: string[] = [];
-    armModClock(session.id, (reason) => violations.push(reason), 150, 'gemini');
+    // 창은 진짜 훅 명령(node를 새로 띄운다)이 신호를 보낼 만큼 넉넉히 두고, 창보다 길게 기다린 뒤 본다:
+    // 신호가 시계를 멈추지 못하면 창이 끝날 때 위반이 생겨 잡힌다. 창이 짧으면(150ms) 느린 CI에서 node가 뜨기 전에 시계가 울린다(#1824)
+    armModClock(session.id, (reason) => violations.push(reason), 3_000, 'gemini');
     await cli.hook('session-start', { hook_event_name: 'SessionStart', source: 'startup' });
-    await wait(300);
+    await wait(3_300);
     expect(violations).toEqual([]);
     // 대조: 신호가 없다(믿지 않는 폴더라 훅이 하나도 등록되지 않은 경우)
     armModClock(session.id, (reason) => violations.push(reason), 120, 'gemini');
