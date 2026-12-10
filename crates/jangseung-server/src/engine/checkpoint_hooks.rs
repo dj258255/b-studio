@@ -73,6 +73,16 @@ fn base36_padded(mut value: u64) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
+/// 시크릿 찾기의 규칙: 시크릿을 쥐지 않는 세션만 "없음"(빈 목록)으로 답한다. 쥔 세션이면 모른다(`None`). 훅 세트와 게이트 효과(`gate_effects`)가 **같은 규칙**을 쓴다
+pub(super) fn find_secrets_rule(has_secrets: bool) -> Option<Vec<String>> {
+    (!has_secrets).then(Vec::new)
+}
+
+/// 가림의 규칙: 시크릿을 쥐지 않는 세션만 원문 그대로 돌려준다(가릴 값이 없다). 쥔 세션이면 모른다(`None`)
+pub(super) fn redact_rule(has_secrets: bool, text: &str) -> Option<String> {
+    (!has_secrets).then(|| text.to_owned())
+}
+
 /// 훅 세트. `has_secrets`가 참이면 시크릿 훅은 답하지 않는다
 pub fn checkpoint_hook(ids: Arc<BackupIds>, has_secrets: bool, on_committed: Option<OnCommitted>) -> Hook {
     let excluded = excluded_hook();
@@ -87,9 +97,13 @@ pub fn checkpoint_hook(ids: Arc<BackupIds>, has_secrets: bool, on_committed: Opt
                     Some(json!({ "ok": true, "id": id, "createdAt": created_at }).to_string())
                 }
                 // 이 세션은 시크릿을 쥐지 않는다. 쥔 세션이면 모른다
-                "findSecrets" if !has_secrets => Some(json!({ "ok": true, "secrets": [] }).to_string()),
-                "redact" if !has_secrets => {
+                "findSecrets" => {
+                    let secrets = find_secrets_rule(has_secrets)?;
+                    Some(json!({ "ok": true, "secrets": secrets }).to_string())
+                }
+                "redact" => {
                     let text = parsed.get("text").and_then(Value::as_str)?;
+                    let text = redact_rule(has_secrets, text)?;
                     Some(json!({ "ok": true, "text": text }).to_string())
                 }
                 "onCommitted" => {

@@ -37,6 +37,7 @@
 //! - `revert_restart`: 되돌린 뒤 서비스 다시 띄우기(`restartServicesFor`의 훅 연산)와 `reverted` 이벤트. 어디에도 잇지 않았다(H6a-3, ADR-299)
 //! - `close_text`·`model_observation`: 터미널 실행을 닫을 때의 글(되돌린 결과·멈춘 이유·알림)과 `run_finished` 이벤트·모델 이름 다듬기, 모델 관측 파일 기록. 어디에도 잇지 않았다(H6a-4a, ADR-300)
 //! - `close_run`: 터미널 실행 닫기의 조립(`abandonTerminalRun`·`settleTerminalRun`·`finishTerminalClose`·`detachTerminalRun`·`announceTerminalRun`). 되돌리기·끝 글·관측 기록을 코어가 정한 순서로 잇는다. 어디에도 잇지 않았다(H6a-4b, ADR-301)
+//! - `gate_effects`: 게이트 호스트에 꽂을 진짜 `GateEffects`의 읽기 효과(`emit`·`redact`·`test_changes`·`baseline_snapshot`·`find_secrets`·자동 읽기 셋). 나머지는 `missing` 그대로. 어디에도 잇지 않았다(H6e-2a, ADR-328)
 //! - `json_out`: `JSON.stringify`와 같은 글자, 키를 정렬한 비교용 글자
 
 pub mod backend_ready;
@@ -54,6 +55,7 @@ pub mod create;
 pub mod create_reads;
 pub mod create_run;
 pub mod issue_sync_skip;
+pub mod gate_effects;
 pub mod json_out;
 pub mod local_token;
 pub mod merge_preview_run;
