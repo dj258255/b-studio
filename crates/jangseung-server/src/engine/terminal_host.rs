@@ -343,6 +343,11 @@ impl HostTerminalBackend {
         self.watches.clone()
     }
 
+    /// 훅 스크립트를 돌릴 node의 절대 경로(설정으로 받은 값 그대로)
+    pub fn node_path(&self) -> &str {
+        &self.config.node_path
+    }
+
     /// 기억 맵. 감시(T4)와 복구가 같은 `expected`를 읽는다
     pub fn gateways(&self) -> Arc<HostGateways> {
         self.gateways.clone()

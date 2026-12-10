@@ -18278,3 +18278,29 @@ Node `terminalGatewayHandlers`의 `stop`(`terminalTurnEnded`), `stopFailure`(`te
 - 위 "남은 한계"의 복구 문장을 사실대로 고쳤다.
 - 사용자 취소(`cancel_run`)를 서버에서 부르는 곳이 없어 그 경로의 턴 끝은 시험하지 못했다.
 - 다른 CLI의 끝 갈래(reload·dispose 등 실험)와 컨테이너 방식(`pause`)은 확인하지 않았다(실험·범위 밖). `Err`로 거절하는 갈래는 그대로다.
+
+## ADR-337 Rust 엔진이 열기 앞 준비: Rust 엔진이 이 컴퓨터 방식 터미널 백엔드를 쥐고 훅 스크립트를 돌릴 node 경로를 정하며 처리기에 감시 등록부를 꽂고 열기 범위를 claude-code + 이 컴퓨터 방식으로 좁힌다
+
+상태: 채택([H8 추적](https://github.com/dj258255/b-studio/issues/1806)의 H8a+b, 이슈 #1807). **열기 라우트는 여전히 501이다**(켜는 것은 H8c). 이 조각의 함수를 부르는 곳은 시험뿐이다. 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(가짜 docker·임시 폴더·가짜 node 파일로 시험만 돌렸다)
+관련: ADR-274(`HostTerminalBackend`), ADR-277(감시 등록부), ADR-279(`terminal_handlers`), ADR-281(`check_eligibility`), ADR-336, 트러블슈팅 800~802, 조사 `local-notes/조사/2026-12-10 H8 열기 켜기 조각.md` 2·3절
+
+### 맥락
+백엔드·관문·처리기는 모두 있었지만 제품 코드가 만들지 않았다. 처리기에 감시 등록부를 꽂지 않으면 모든 요청 시작이 "감시 등록 없음"으로 막히고, 훅 스크립트를 돌릴 node 경로는 어디서도 정해지지 않았으며, 열기 앞에 범위를 거르는 함수가 없었다(`terminal_backend_reason`은 이 컴퓨터 방식의 codex·api를 통과시킨다).
+
+### 결정
+1. **엔진이 백엔드를 하나 쥔다**(`EngineApp::host_backend`, `engine/terminal_open.rs`). 처음 부를 때 만들고 그 뒤로는 같은 것을 준다(감시 등록부와 준비한 관문의 기억이 한 곳). 설정: `local_folder_allowed` = 인증 모드가 `none`, `gateway_root` = 정리(`CleanupConfig`)가 읽는 폴더와 같은 값, `env` = 프로세스 환경, 기본 계정만. 만들지 못하면 기억하지 않고 매번 다시 정한다. 만든 뒤에도 부를 때마다 node가 같은 실행 파일인지 다시 보고 아니면 거절한다(백엔드는 바꾸지 않는다: 열린 터미널의 감시 등록부를 잃지 않게).
+2. **node 경로**: Node 엔진은 `process.execPath`를 쓰지만 이 엔진은 Node가 아니다. Rust 코드에 같은 일을 하는 함수는 없었다(`find_host_cli`는 claude만 찾는다). 순서는 (1) 환경 변수 `JANGSEUNG_HOOK_NODE`(절대 경로, 있으면 그것만. 틀리면 PATH로 돌아가지 않고 거절. 빈 값은 없는 것) → (2) 프로세스 PATH에서 처음 찾은 실행 파일 `node`(상대·빈 항목은 건너뜀). 링크는 풀어 실제 경로를 쓰고, 일반 파일·실행 권한(`access(X_OK)`)·제어 문자 없음을 본다. 찾지 못하면 열기를 거절한다(501, 거절 글에 서버 경로를 싣지 않는다). 새 이름이라 옛 이름은 없지만 `Env::get` 관례대로 `B_STUDIO_HOOK_NODE`도 읽힌다. 훅 스크립트의 node 의존은 C1 동안 받아들인다(#1806 결정 3).
+3. **처리기에 감시 등록부를 꽂는다**: `prepare_terminal_open(id)`이 `terminal_handlers_watched`로 `backend.watches()`를 꽂은 처리기를 준다. `EngineApp::terminal_handlers(id)`는 그대로(꽂지 않음)다: 기존 시험이 "등록 없음" 동작에 기대고 있다. **키 확인**: 등록 키는 `target.sandbox_id`, 처리기 조회 키는 `registry.get(boot.sandbox_id())`가 먼저이고 세션 id는 둘째다. 세션 id와 샌드박스 id는 **다른 값**이다. 그래서 H8c는 `target.sandbox_id`에 `boot.sandbox_id()`를 넣어야 한다. 시험이 그 값으로 등록하면 처리기가 찾고, 등록을 거두면 다시 "등록 없음"임을 보인다.
+4. **열기 범위 함수 `open_scope`**(허용 목록): claude-code + 이 컴퓨터 방식 + 작업 복사본 + 카드 맥락 없음만 통과한다. 이름은 글자 그대로 견주고(공백·대소문자·보이지 않는 글자를 다듬지 않는다), 읽지 못한 값(`None`)은 모두 거절한다. 판정 본체는 실행 열기의 `check_eligibility` 한 곳이라 두 길이 다른 범위를 읽지 않는다. 방식을 정할 수 없으면(모르는 `JANGSEUNG_TERMINAL`) 거절한다. 막는 쪽/여는 쪽: 여는 쪽이라 좁게 맞췄고 "꼴 맞추기" 함수를 거부 목록과 함께 쓰지 않았다.
+5. **준비의 거절**: 범위 밖·읽지 못함·node 없음은 501, 열 수 없는 세션(없음·이 서버가 만들지 않음·멈춤)은 409. 준비는 관문·터미널·파일을 만들지 않는다.
+
+### 남은 한계·돌리지 않은 검증
+- 열기 성공 길(H8c)은 없다. 진짜 claude·진짜 PTY·진짜 훅 프로세스는 쓰지 않았다.
+- node를 정한 뒤 열기 사이에 node가 사라지면 훅 스크립트가 떠지 않는다. 훅이 실행되지 못하는 것은 CLI가 막지 않고 지나갈 수 있어, H8c는 열기 때 `reachable`(ping)이 통과한 뒤에만 연다(백엔드가 이미 그렇게 한다).
+- 실험 경로(codex·api·다른 CLI·컨테이너 방식)는 거절만 확인했고 열지 않았다.
+- 카드 맥락(`scope_bound`)은 이 엔진에 거는 길이 없어 늘 거짓이다. 거는 조각이 이 값을 채워야 한다.
+- 이 기계에서 PTY가 열리는지는 확인하지 않았다(이 조각은 PTY를 쓰지 않는다).
+
+### 시험·변이
+- 시험 `engine_terminal_open_prepare` 16개. 고치기 전: `unresolved import jangseung_server::engine::terminal_open`, `no method named host_backend`·`prepare_terminal_open`(17개 컴파일 오류).
+- 변이 17개(파일 복사본, 파이썬 `subprocess`+`start_new_session`+`os.killpg`, 복원 뒤 `os.utime`): 14개가 처음부터 잡혔고, 처음 살아남은 셋 중 둘(절대 경로 검사 제거, 방식을 모름→host)은 시험을 더해 잡았다. 남은 하나(PATH 상대 항목을 건너뛰지 않음)는 `check_node_file`의 절대 경로 검사가 같은 일을 하는 이중 장치라 살아남는다.
