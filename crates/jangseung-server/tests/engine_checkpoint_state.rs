@@ -781,3 +781,58 @@ async fn 닫기와_저장_중_확인이_진짜_동시에_겹쳐도_닫기가_시
         assert!(host.runs.saving_run(&host.state).is_none());
     }
 }
+
+// ── 진짜 세션: 커밋 입력 조립(H6d-2a, ADR-322). 세션이 쥔 값(Git 기억·스냅샷·작업 복사본)을 읽어 커밋을 부른다 ──
+
+fn commit_facts() -> jangseung_server::engine::checkpoint_commit::CommitFacts {
+    jangseung_server::engine::checkpoint_commit::CommitFacts { checks_json: "[]".to_owned(), summary: "고쳤습니다".to_owned(), passed_stages: vec!["implement".to_owned()], ..Default::default() }
+}
+
+async fn session_tracked(world: &World, id: &str, files: &[&str]) -> std::collections::BTreeMap<String, String> {
+    let boot_repo = jangseung_server::engine::terminal_verification::session_repo(world.work_dir(id).to_str().unwrap());
+    let mut repo = boot_repo;
+    let list: Vec<String> = files.iter().map(|file| (*file).to_owned()).collect();
+    jangseung_io::checkpoint_pending::staged_fingerprints(&mut repo, &list).await.unwrap()
+}
+
+#[tokio::test]
+async fn 세션이_쥔_git_기억과_스냅샷으로_커밋하고_세션_상태는_바꾸지_않는다() {
+    use jangseung_server::engine::checkpoint_commit::{commit_session_checkpoint, CommitOutcome};
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let (boot, shared) = engine.app.live_session(&session.id).unwrap();
+    let first = first_checkpoint_sha(&engine, &session.id);
+    let memory = boot.git_memory().expect("시험의 전제: 세션을 만들 때 Git을 기억한다");
+    assert_eq!(memory.last_checkpoint, first, "시험의 전제: 두 기억이 같다");
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = session_tracked(&world, &session.id, &["note.txt"]).await;
+    let outcome = commit_session_checkpoint(&boot, &shared, &session.id, "메모를 남겨 줘", false, &commit_facts(), &|| tracked.clone(), None).await.unwrap();
+    let CommitOutcome::Committed { sha, subject, .. } = outcome else { panic!("체크포인트가 남아야 합니다") };
+    assert_ne!(sha, first);
+    assert!(!subject.starts_with("요청:"), "세션의 프로젝트 값(conventionalCommits 기본 켬)을 읽어 제목을 만든다: {subject}");
+    // 이 조각은 세션 상태(스냅샷·Git 기억·게이트 기록)를 바꾸지 않는다: 그것은 d-2b가 한 효과 호출로 한다
+    assert_eq!(first_checkpoint_sha(&engine, &session.id), first);
+    assert_eq!(boot.git_memory().unwrap().last_checkpoint, first);
+    assert!(boot.gated_checkpoints().is_empty());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 세션의_git_기억이_스냅샷과_다르면_커밋하지_않는다() {
+    use jangseung_server::engine::checkpoint_commit::{commit_session_checkpoint, CommitFailure, OtherFailure};
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let (boot, shared) = engine.app.live_session(&session.id).unwrap();
+    let first = first_checkpoint_sha(&engine, &session.id);
+    let before = std::process::Command::new("git").arg("-C").arg(world.work_dir(&session.id)).args(["rev-parse", "HEAD"]).output().unwrap();
+    // 기억만 다른 곳을 가리키게 한다(스냅샷은 그대로)
+    let other = "2".repeat(40);
+    boot.remember_git(&shared, &session.id, Some(&other), Some("main"), Some(&other));
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = session_tracked(&world, &session.id, &["note.txt"]).await;
+    let error = commit_session_checkpoint(&boot, &shared, &session.id, "메모를 남겨 줘", false, &commit_facts(), &|| tracked.clone(), None).await.unwrap_err();
+    assert_eq!(error.failure, CommitFailure::Other(OtherFailure::MemoryDisagrees { memory: other, snapshot: first }));
+    let after = std::process::Command::new("git").arg("-C").arg(world.work_dir(&session.id)).args(["rev-parse", "HEAD"]).output().unwrap();
+    assert_eq!(before.stdout, after.stdout, "커밋하지 않았다");
+    stop(&engine, &session.id).await;
+}

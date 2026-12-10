@@ -32,6 +32,7 @@
 //! - `terminal_pretool`: 쓰기 직전(PreToolUse) 처리기의 판정과 사실 읽기(`terminalToolDecision`). 처리기(`TerminalHooks::pre_tool`)가 부른다. 어디에도 잇지 않았다(H5, ADR-288)
 //! - `session_infra`: 준비된 세션의 컨테이너가 모두 running인지 읽기만 하는 확인(자동 복구 없음, 사용자 결정). 어디에도 잇지 않았다(H4c, ADR-285)
 //! - `session_effects`·`checkpoint_hooks`: 엔진 어디서나 부르는 `notice` 이벤트·저장 예약 도우미와, 체크포인트 저장소의 훅 세트(백업 id 순번·시크릿 훅·`onCommitted`). 훅 세트는 어디에도 잇지 않았다(H6a-1, ADR-297)
+//! - `checkpoint_commit`: 체크포인트 저장의 커밋 입력 조립과 호출(`saveCheckpoint`의 앞부분: 기대 지문 나누기·제목·본문·트레일러·`expectedHead`·시크릿 검사·오류 종류 매핑·커밋이 없을 때의 생성 파일 스냅샷). 어디에도 잇지 않았다(H6d-2a, ADR-322)
 //! - `revert_restart`: 되돌린 뒤 서비스 다시 띄우기(`restartServicesFor`의 훅 연산)와 `reverted` 이벤트. 어디에도 잇지 않았다(H6a-3, ADR-299)
 //! - `close_text`·`model_observation`: 터미널 실행을 닫을 때의 글(되돌린 결과·멈춘 이유·알림)과 `run_finished` 이벤트·모델 이름 다듬기, 모델 관측 파일 기록. 어디에도 잇지 않았다(H6a-4a, ADR-300)
 //! - `close_run`: 터미널 실행 닫기의 조립(`abandonTerminalRun`·`settleTerminalRun`·`finishTerminalClose`·`detachTerminalRun`·`announceTerminalRun`). 되돌리기·끝 글·관측 기록을 코어가 정한 순서로 잇는다. 어디에도 잇지 않았다(H6a-4b, ADR-301)
@@ -39,6 +40,7 @@
 
 pub mod backend_ready;
 pub mod boot_run;
+pub mod checkpoint_commit;
 pub mod checkpoint_hooks;
 pub mod checkpoint_state;
 pub mod close_revert;
