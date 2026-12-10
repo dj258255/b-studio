@@ -92,6 +92,7 @@ pub mod terminal_watch;
 pub mod test_reports_run;
 pub mod trust;
 pub mod trust_write;
+pub mod turn_signals;
 pub mod watch_run;
 pub mod workdir;
 pub mod workdir_files;
