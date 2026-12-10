@@ -265,12 +265,12 @@ fn turn_end_facts(host: &dyn FrontHost, run: &ActiveRun, reads: &Reads) -> TurnE
 
 // ───────────────────────── 닫는 길 ─────────────────────────
 
-fn reply(summary: &str) -> StopOutcome {
+pub(super) fn reply(summary: &str) -> StopOutcome {
     StopOutcome { feedback: None, message: (!summary.is_empty()).then(|| hook_message(summary)) }
 }
 
 /// 위반이 아닌 이유로 실패로 닫는다. 닫은 뒤 실행에 남은 위반을 다음 실행의 몫으로 넘긴다(e-3 조건 2)
-async fn close_failed(host: &dyn FrontHost, run: &Arc<ActiveRun>, reason: &str) -> StopOutcome {
+pub(super) async fn close_failed(host: &dyn FrontHost, run: &Arc<ActiveRun>, reason: &str) -> StopOutcome {
     let summary = abandon_terminal_run(host.close(), run, &Abandon { status: EndStatus::Failed, reason: Some(reason), platform_failure: None, outcome_known: false }).await;
     carry_run_violation(host.violation(), run).await;
     reply(&summary)
@@ -278,7 +278,7 @@ async fn close_failed(host: &dyn FrontHost, run: &Arc<ActiveRun>, reason: &str) 
 
 /// 위반으로 실패로 닫는다(`failTerminalRunForViolation`). `taken_pending`은 이 닫기가 가져온 미룬 위반이다:
 /// 다른 쪽이 먼저 닫아 위반을 처리하지 못했으면(`None`) 되돌려 담는다(사라지지 않는다). 실행에 남은 위반도 넘긴다
-async fn close_for_violation(host: &dyn FrontHost, run: &Arc<ActiveRun>, reason: &str, taken_pending: bool) -> StopOutcome {
+pub(super) async fn close_for_violation(host: &dyn FrontHost, run: &Arc<ActiveRun>, reason: &str, taken_pending: bool) -> StopOutcome {
     let close_reason = violation_close_reason(reason);
     let closed = abandon_for_violation(host.close(), run, &Abandon { status: EndStatus::Failed, reason: Some(&close_reason), platform_failure: None, outcome_known: false }).await;
     match closed {
@@ -305,14 +305,14 @@ fn restore_pending(host: &dyn FrontHost, reason: &str) {
 
 /// 미룬 위반을 한 번만 가져가 실패로 닫는다(`failForPendingViolation`). 다른 쪽이 먼저 가져갔으면(`None`) 되돌려 담을 것이 없다:
 /// 대신 쓴 사유로 가짜 위반을 담으면 다음 실행이 근거 없이 실패한다(#1795 독립 검토)
-async fn fail_pending(host: &dyn FrontHost, run: &Arc<ActiveRun>) -> StopOutcome {
+pub(super) async fn fail_pending(host: &dyn FrontHost, run: &Arc<ActiveRun>) -> StopOutcome {
     match host.take_pending_violation() {
         Some(reason) => close_for_violation(host, run, &reason, true).await,
         None => close_for_violation(host, run, "감지된 위반", false).await,
     }
 }
 
-fn live_violation(run: &ActiveRun) -> String {
+pub(super) fn live_violation(run: &ActiveRun) -> String {
     run.terminal().violation.clone().unwrap_or_else(|| "감지된 위반".to_owned())
 }
 
@@ -496,6 +496,13 @@ pub struct EngineFrontHost {
     id: String,
     /// 열린 터미널의 감시 등록부. 이어지지 않았으면(`None`) 감시를 읽을 수 없는 것이고 [`verify_watch`]가 문제로 읽는다
     watches: Option<Arc<WatchRegistry>>,
+}
+
+impl EngineFrontHost {
+    /// 이 세션의 켜기 상태(게이트 단계가 프로젝트 값을 읽는다)
+    pub(super) fn boot(&self) -> &Arc<LiveBoot> {
+        &self.boot
+    }
 }
 
 impl FrontHost for EngineFrontHost {
