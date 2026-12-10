@@ -16666,6 +16666,9 @@ Node `revertRunDetailed`(sessions.ts)의 Git 쪽을 Rust 엔진에 옮긴다. �
 ### 남은 한계·돌리지 않은 검증
 어디에도 잇지 않았다. 둘째 맞추기 `unrestorable`은 진짜 git으로 만들기 어려워 가짜 효과로만 본다. 진짜 docker·진짜 CLI로 돌리지 않았다. 실험 경로(컨테이너 방식·카드 실행 맥락·다른 CLI)는 확인하지 않았다. 막는 검사를 건드렸으므로 보안 검토를 머지 전에 받아야 한다.
 
+### 덧붙임 (H6e-4, ADR-329)
+이 ADR이 옮기지 않은 풀기(`unwound`)와 `allow_unwind:true`는 [ADR-329](#adr-329-rust-엔진이-에이전트가-만든-커밋을-턴-끝과-열기-앞에서-체크포인트의-자손일-때만-풀고-풀-수-없는-모양이나-읽지-못한-상태는-되돌리거나-닫으며-git-맞추기-효과를-채운다)에서 `realign_git(allow_unwind)`로 옮겼다. 되돌리기(`revert_run`)는 여전히 풀지 않는다(`allow_unwind:false`). 맞추기가 `Realignment`(같음·풀었음·되돌렸음·되돌리지 못함)를 돌려주고 되돌린 까닭의 글(`which`)을 담도록 바뀌었다.
+
 ## ADR-299 Rust 엔진이 되돌린 뒤 서비스를 다시 띄우는 훅 연산과 `reverted` 이벤트를 옮기되, 되돌린 studio.yaml이 켜기 거름에 걸리면 다시 띄우지 않고 알리기만 하고, `systemPackages`는 Dockerfile이 선언과 이미 같을 때만 통과시킨다
 
 상태: 채택(#1660, 추적 [#1300](https://github.com/dj258255/b-studio/issues/1300)의 H6a 셋째 조각 H6a-3). **어디에도 잇지 않았다**(열기는 501). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(진짜 docker·진짜 CLI로 돌리지 않았다)
@@ -17692,6 +17695,9 @@ Node의 `saveCheckpoint`(`sessions.ts` 2141~2200) 뒤쪽과 호출부(8586~8660)
 - Git 기억을 정하지 못해 `Failed`로 돌려준 뒤 기억이 옛것인 채 남는 것은 다음 턴 검사가 잡는다는 것에 기댄다(시험은 다음 저장의 거절까지 본다).
 - 진짜 docker·모델·GitHub로 돌리지 않았다(가짜 docker로 세션만 만들었다). 실험 경로(다른 러너·컨테이너 방식)는 확인하지 않았다.
 
+### 덧붙임 (H6e-4, ADR-329)
+"남은 한계"의 `reconcile_terminal_git`(H6e가 `realign_git`으로 채운다)는 [ADR-329](#adr-329-rust-엔진이-에이전트가-만든-커밋을-턴-끝과-열기-앞에서-체크포인트의-자손일-때만-풀고-풀-수-없는-모양이나-읽지-못한-상태는-되돌리거나-닫으며-git-맞추기-효과를-채운다)가 채웠다: `close_run::reconcile_terminal_git`과 저장 효과에 넘기는 `EngineCloseHost::save_reconcile_fn`. 저장 중 `HeadMoved`는 풀지 않는다(`allow_unwind:false`).
+
 ## ADR-325 Rust 엔진이 체크포인트 저장에 병합 미리보기를 잇고 요구사항 이슈 발행 기록을 보는 자리를 더하되 GitHub 동기화는 옮기지 않으며 발행 기록이 있거나 읽지 못하면 세션마다 한 번 알린다
 
 상태: 채택([H6d 조사](https://github.com/dj258255/b-studio/issues/1763)의 H6d-5, 이슈 #1776, 추적 #1763 결정 Q1). **저장 순서를 실제 턴 끝에 잇는 일은 하지 않았다**(H6e). 시험이 `save_checkpoint`를 부른다. 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
@@ -17757,3 +17763,53 @@ Node는 체크포인트를 남긴 턴 끝마다 `syncRequirementIssuesInBackgrou
 - 수거 명령이 읽는 순간과 다음 게이트의 시험 실행이 겹치면(체크포인트가 아직 없는 사이) 다음 실행의 보고서가 이 sha로 남을 수 있다. Node와 같고 이 조각은 막지 못한다.
 - 링크 확인과 쓰기 사이에 폴더가 링크로 바뀌는 경쟁은 막지 못한다(`.git`은 컨테이너 밖에서만 쓰는 자리라는 신뢰 경계에 기댄다).
 - 다른 러너 다섯 개는 계획 글(벡터)로만 확인했고 Gradle·Maven·pytest의 실제 컨테이너 실행은 확인하지 않았다. 실험 경로는 확인하지 않았다.
+
+## ADR-329 Rust 엔진이 에이전트가 만든 커밋을 턴 끝과 열기 앞에서 체크포인트의 자손일 때만 풀고 풀 수 없는 모양이나 읽지 못한 상태는 되돌리거나 닫으며 Git 맞추기 효과를 채운다
+
+상태: 채택([H6e 조사](https://github.com/dj258255/b-studio/issues/1780)의 H6e-4, 이슈 #1783). **어디에도 잇지 않았다**(시험이 부른다. 턴 끝 본체와 연결은 뒤 조각이다). 단, 열기 앞 맞추기(`EnginePromptEffects::realign_git`)는 이미 열기 길에 있어 동작이 바뀐다(열기는 아직 501이라 밖에서 보이지 않는다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-298(`realign_git` 되돌리기 쪽), ADR-324(`reconcile_terminal_git` 자리), ADR-218(`decide_realign`), 트러블슈팅 690~692, 조사 `local-notes/조사/2026-12-10 H6e 턴 끝 조립 조각.md` R4·6절 e-4
+
+### 맥락
+Node는 턴 끝 1단계 `need_git`에서 읽기만이 아닌 실행이면 `allowUnwind:true`로 에이전트가 직접 만든 커밋을 `reset --soft`로 풀어 검증에 넣는다(`sessions.ts` 8268~8271, 2073~2110). 열기 앞 맞추기(`realignGitBeforeRun`)도 `allowUnwind:true`다. Rust 엔진은 풀기를 "알아보지 못한 결정"으로 닫았고(`close_revert::realign_git`), 열기 앞 맞추기는 어긋나면 `Err`로 거절했으며, `reconcile_terminal_git`은 비어 있었다. 이대로 잇으면 에이전트가 `git commit`을 한 모든 턴이 "되돌리고 실패"로 닫힌다.
+풀기는 **여는 쪽이 될 수 있다**: 에이전트가 만든 커밋의 내용이 검증 대상이 되어 게이트를 지난다(그 커밋의 작성자·트레일러는 버려진다. 내용은 스테이징에 남는다). 그래서 어떤 조건에서 푸는지가 이 조각의 핵심이다.
+
+### 결정
+1. **`close_revert::realign_git(fx, memory, allow_unwind)`가 풀기를 한다.** 결과는 `Realignment`(`Same`·`Unwound(개수)`·`Restored{which, outcome}`·`Unrestorable{which, error}`). 풀 수 있는 것은 **같은 브랜치에서 기억한 체크포인트가 HEAD의 조상일 때만**이다(`decide_realign`). 분리된 HEAD·다른 브랜치·조상이 아님(되감김·고쳐 쓴 체크포인트)은 보관본을 남기고 기억한 체크포인트로 되돌린다. 풀기가 허용되지 않으면(`allow_unwind:false`) 조상이어도 되돌린다(까닭의 글은 "기록에 jangseung이 만들지 않은 커밋이 있음").
+2. **풀기도 되돌리기도 끝 상태를 다시 읽는다**(N14). 풀고 나서 HEAD·브랜치가 기억과 같을 때만 받아들이고, 다르거나 읽지 못하면 되돌리는 쪽으로 다시 맞춘다(까닭 "맞추는 동안 … 또 바뀜"). 되돌린 뒤에도 다르거나 읽지 못하면 `Unrestorable`이다. 풀 때만 알림과 다음 요청의 에이전트에게 알리는 글("터미널에서 git commit 하지 마세요")을 남긴다. 되돌리는 까닭의 글 `describe_restore_reason`을 `jangseung_session::git_realign`에 옮겼다.
+3. **IO 두 곳을 닫았다.** (a) dispatch 연산 `isAncestor`를 더했다. 두 인자가 모두 체크포인트 ID 꼴(`is_sha`, 7~40자 소문자 16진수)이어야 하고 아니면 git을 부르지 않고 거짓이다(옵션으로 읽히는 `-…` 값이 git에 닿지 않는다). (b) `Repo::uncommit_to`가 **스스로** 체크포인트가 HEAD의 조상인지 다시 본다(부르는 쪽의 확인과 별개로). 아니면 `reset --soft`를 부르지 않고 오류다. 둘 다 읽지 못하면 거짓·오류다(되돌리는 쪽).
+4. **`reconcile_terminal_git(fx, host, run, allow_unwind)`**(`close_run.rs`)와 `EngineCloseHost::reconcile_terminal_git`. 기억이 없으면 기억 없음 글로, `Unrestorable`이면 `git_realign_failure_reason`으로, `Restored`이면 `git_realign_restored_reason`(`outcome_known:true`)으로 `abandon_terminal_run`해 실패로 닫고 `failed:true`를 돌려준다. `Same`·`Unwound`은 `failed:false`로 실행을 닫지 않는다. 저장의 `HeadMoved`에 넘기는 `ReconcileFn`은 `EngineCloseHost::save_reconcile_fn(run)`이고 **풀지 않는다**(`allow_unwind:false`). 턴 끝 1단계는 읽기만이 아니면 `true`로 직접 부른다(뒤 조각).
+5. **열기 앞 맞추기는 같은 함수로 바꿨다**(`close_revert::realign_before_run`). Node의 열기 앞 맞추기가 풀기를 허용하므로(`allowUnwind:true`) 같게 풀기를 허용한다. 기억이 없으면 건너뛰고(Node와 같다), `Unrestorable`이면 `Err`(열지 않는다), `Restored`이면 알림과 다음 요청 글을 남긴다. 되돌리기(`revert_run`)는 풀지 않는다(`allow_unwind:false`, 풀기가 나오면 `revert_realign`이 되돌리지 못한 것으로 닫는다).
+
+### 열린 쪽 자리와 닫은 곳
+| 자리 | 닫은 곳 |
+| --- | --- |
+| 풀기(여는 쪽): 조상이 아닌 곳·다른 브랜치·분리된 HEAD를 풀기 | `close_revert.rs::realign_git`(`decide_realign`: 같은 브랜치 ∧ 조상일 때만 `Unwind`), `checkpoint_remote.rs::Repo::uncommit_to`(조상을 다시 봄) |
+| 조상 읽기 실패·알아볼 수 없는 답 | `close_revert.rs::EngineRevertEffects::is_ancestor`(`true`만 참), `checkpoint_remote.rs::dispatch("isAncestor")`(꼴이 아니면 git을 부르지 않고 거짓) → 되돌리는 쪽 |
+| 푼 뒤 끝 상태가 기억과 다름·읽지 못함 | `close_revert.rs::aligned_after` → 되돌리는 쪽으로 다시 맞춤 |
+| 푼 커밋 수를 알아볼 수 없음 | `close_revert.rs::EngineRevertEffects::uncommit_to`(`Err`) |
+| 풀기 오류·HEAD 읽기 오류 | `close_run.rs::reconcile_terminal_git`(실패로 닫음), `close_revert.rs::realign_before_run`(`Err`, 열지 않음) |
+| 기억 없음 | `close_run.rs::reconcile_terminal_git`(실패로 닫음). 열기 앞은 건너뛰지만(Node와 같음) 같은 턴의 끝이 닫는다 |
+| 되돌린 뒤에도 어긋남 | `close_revert.rs::realign_git`(`Unrestorable`) → 실행을 통과로 두지 않음 |
+| 저장 중 `HeadMoved`가 풀기를 허용 | `close_run.rs::save_reconcile_fn`(`allow_unwind:false`) |
+| 되돌리기가 풀기를 허용 | `close_revert.rs::revert_realign`(`allow_unwind:false`, 풀기가 나오면 `Unrestorable`) |
+| 풀기 뒤 에이전트 변경을 잃음 | `reset --soft`(`checkpoint_remote.rs::uncommit_to`): 작업 트리와 스테이징에 그대로 남는다 |
+
+### Node와 다른 점
+1. HEAD·브랜치를 읽지 못하거나 풀지 못해 `Err`가 나면 Node는 던져 호출한 쪽 `catch`가 닫는다. 여기서는 `reconcile_terminal_git` 안에서 같은 방식(`abandon`, 되돌림 포함)으로 닫고 `failed:true`를 돌려준다(사유 글은 "Git 기록을 확인하지 못해 …").
+2. `uncommit_to`가 조상을 스스로 다시 본다(Node는 부르는 쪽의 확인에만 기댄다). 조상 읽기 실패는 거짓이라 되돌리는 쪽이다(Node `#isAncestor`도 실패를 거짓으로 읽는다).
+3. `isAncestor` 연산은 체크포인트 ID 꼴만 받는다(Node의 `#isAncestor`는 인자를 검사하지 않는다).
+4. Node의 `pendingFilesCache.invalidate`는 옮기지 않았다(이 엔진에는 그 캐시가 없다).
+5. 같은 점: 알림·다음 요청 글의 문구, 풀기 허용 조건, 열기 앞 맞추기의 풀기 허용, 읽기만 실행과 저장 중 `HeadMoved`는 풀지 않음, 기억 없으면 실패로 닫음, 풀기 뒤 다시 읽기(N14).
+
+### 검증
+- 시험을 먼저 썼다. 고치기 전 판본(풀기 갈래가 "알아보지 못한 결정"으로 닫는 `M0`)의 실패 출력: 가짜 효과 시험 `46개 중 4개 실패`(`열기_앞_맞추기는_풀고_…`·`조상일_때만_풀고_…`·`푼_뒤_끝_상태가_…`·`푸는_데_실패하면_…`), 진짜 git `engine_close_revert` 25개 중 4개(`열기_앞_맞추기는_에이전트가_만든_커밋을_풀어_…`·`병합_커밋을_…`·`링크를_커밋했어도_…`·`서브모듈_항목을_…`), `engine_close_run_session`의 `턴_끝은_에이전트의_커밋을_풀고_실행을_닫지_않는다`가 `left: Reconciled { failed: true, summary: "…맞추기의 결정을 알아보지 못해 되돌리지 못했습니다…" } right: Reconciled { failed: false, summary: "" }`로 실패했다.
+- 진짜 git 시험(임시 저장소): 풀기(HEAD가 체크포인트로, 작업 트리·스테이징·추적 안 한 파일 내용 그대로, 알림 한 개·다음 요청 글 한 개), 병합 커밋, 링크를 커밋(링크는 링크로 남고 링크 너머는 그대로), 서브모듈 항목 커밋(스테이징에 남음), 체크포인트를 고쳐 쓴 커밋·분리된 HEAD·다른 브랜치(풀지 않고 보관본을 남기고 되돌림), 풀기 비허용(조상이어도 되돌림), 기억한 체크포인트가 저장소에 없음(풀지도 되돌리지도 못하고 HEAD·내용 그대로, 열기 앞은 `Err`), 같은 상태, `reconcile`의 갈래 일곱(풀기·저장 중 `HeadMoved`·풀 수 없는 모양·되돌리지 못함·기억 없음·같은 상태·HEAD를 읽지 못함). IO: `uncommit_to`는 조상일 때만(비조상·없는 sha는 HEAD 그대로), `isAncestor`는 옵션 꼴·대문자·`HEAD`·빈 값에 git을 부르지 않고 거짓.
+- 이전 동작을 고정하던 시험 둘을 바꿨다: `engine_terminal_prompt`의 `…기억한_git과_다르면_맞추지_않고_거절한다`와 `engine_terminal_pretool`의 `…head를_옮겼으면_도구가_실행을_열지_못한다`는 "어긋나면 거절"을 단언했다. 이제는 풀고 연다는 것을 보고, 되돌리지 못하면 거절하는 시험(`…되돌리지_못하면_거절한다`)을 따로 더했다.
+- 변이 20개(파일 복사본으로 되돌림, 파이썬 `subprocess`+`start_new_session`+`os.killpg` 시간 제한): 모두 잡혔다. `M0`(고치기 전)·조상 확인을 늘 참으로·`uncommit_to`의 조상 확인 제거·`allow_unwind` 무시·푼 뒤 다시 읽기 생략·되돌린 뒤 다시 읽기 생략·풀기를 실패로·저장 중에도 풀기·`isAncestor` 꼴 확인 제거·열기 앞이 되돌리지 못해도 통과·읽기 오류를 통과로·풀기 알림 글 생략·되돌리기가 풀기 허용·기억 없음을 통과로·`outcome_known` 빼기·열기 앞 알림 생략·풀기 오류 삼키기·`--hard`·`--mixed`·열기 앞이 풀기 비허용. 처음에는 둘이 문제였다: `outcome_known`을 뺀 변이가 살아남았다(트러블슈팅 692)·읽기 오류 변이는 문법이 틀려 컴파일되지 않았다(무효, 다시 만들어 잡힘).
+
+### 남은 한계·돌리지 않은 검증
+- 연결은 하지 않았다(턴 끝 1단계가 `reconcile_terminal_git(…, true)`를 부르는 것과 `save_reconcile_fn`을 저장 효과에 넘기는 일은 e-5). `EngineSaveEffects::new`는 호출하는 곳이 시험뿐이라 바꿀 기본값이 없다.
+- 풀기와 새 커밋 사이 경쟁: 풀기 뒤 다시 읽기(N14)와 `uncommit_to`의 조상 재확인이 막지만, 두 읽기 사이에 HEAD가 바뀌는 경쟁을 만들어 시험하지는 않았다(가짜 효과로 "푼 뒤 다르면 되돌림"만 봤다).
+- 빈 저장소(커밋 없음)는 시험하지 않았다. 세션은 항상 시작 체크포인트가 있고, HEAD를 읽지 못하면 위 `Err` 갈래로 닫힌다(시험: HEAD 파일을 알아볼 수 없는 글로 바꿈).
+- 푼 커밋의 작성자·트레일러(b-studio가 흉내 낼 수 있는 표식)는 버려지고 게이트가 처음부터 다시 검증한다. 표식이 있는 커밋을 통과로 믿는 길은 없다.
+- 진짜 docker·모델·GitHub를 쓰지 않았다(가짜 docker로 세션만 만들었다). `reset --soft`가 저장소 설정의 `filter.*.clean`을 부르지 않는지는 실측하지 않았다(인덱스·작업 트리를 읽지 않으므로 안 부른다고 본다[추정]. 훅·`fsmonitor`는 모든 git 호출의 하드닝이 끈다). 복원 쪽 `assert_safe_local_git`은 `restore_remembered_head`가 이미 한다. 실험 경로(다른 러너·컨테이너 방식)는 확인하지 않았다.

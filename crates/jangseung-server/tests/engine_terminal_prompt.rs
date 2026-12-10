@@ -1114,7 +1114,30 @@ async fn 진짜_세션에서_지문을_읽지_못하면_읽기만_요청은_열�
 }
 
 #[tokio::test]
-async fn 진짜_세션에서_기억한_git과_다르면_맞추지_않고_거절한다() {
+async fn 진짜_세션에서_턴_사이에_끼운_커밋은_풀어_변경으로_남기고_연다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let engine = start(&world, &[]).await;
+    let id = make_session(&world, &engine).await;
+    let work = world.work_dir(&id);
+    let first = git(&work, &["rev-parse", "HEAD"]).trim().to_owned();
+    std::fs::write(work.join("app/extra.txt"), "끼워 넣음\n").unwrap();
+    git(&work, &["add", "-A"]);
+    git(&work, &["-c", "user.name=x", "-c", "user.email=x@example.invalid", "commit", "-m", "끼워 넣은 커밋", "--no-verify"]);
+    let outcome = prompt(&engine, &id, "고쳐 주세요").await.unwrap();
+    // 맞추기가 커밋을 풀어 변경으로 돌리고(H6e-4) 알린 뒤 연다
+    assert_eq!(outcome.blocked, None, "{outcome:?}");
+    assert!(outcome.note.as_deref().is_some_and(|note| note.contains("커밋 1개가 있어 풀었습니다") && note.contains("터미널에서 git commit 하지 마세요")), "{outcome:?}");
+    assert_eq!(git(&work, &["rev-parse", "HEAD"]).trim(), first, "HEAD는 기억한 체크포인트로 돌아왔다");
+    assert_eq!(std::fs::read_to_string(work.join("app/extra.txt")).unwrap(), "끼워 넣음\n", "내용은 변경으로 남는다");
+    assert!(git(&work, &["diff", "--cached", "--name-only"]).contains("app/extra.txt"), "스테이징에 남는다");
+    let host = host_of(&engine, &id).await;
+    assert!(open_terminal_run(&host).is_some(), "실행이 열렸다");
+    stop(&engine, &id).await;
+}
+
+#[tokio::test]
+async fn 진짜_세션에서_기억한_체크포인트를_되돌리지_못하면_거절한다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     let engine = start(&world, &[]).await;
@@ -1123,8 +1146,17 @@ async fn 진짜_세션에서_기억한_git과_다르면_맞추지_않고_거절�
     std::fs::write(work.join("app/extra.txt"), "끼워 넣음\n").unwrap();
     git(&work, &["add", "-A"]);
     git(&work, &["-c", "user.name=x", "-c", "user.email=x@example.invalid", "commit", "-m", "끼워 넣은 커밋", "--no-verify"]);
-    let outcome = prompt(&engine, &id, "고쳐 주세요").await.unwrap();
-    assert!(outcome.blocked.as_deref().is_some_and(|text| text.contains("스튜디오 밖에서 바꾼 파일")), "{outcome:?}");
+    let head = git(&work, &["rev-parse", "HEAD"]).trim().to_owned();
+    // 기억을 저장소에 없는 체크포인트로 어긋나게 한다: 풀지도 되돌리지도 못한다
+    let (boot, shared) = engine.app.live_session(&id).unwrap();
+    boot.remember_git(&shared, &id, Some(&head), Some("main"), Some(&"a".repeat(40)));
+    let result = prompt(&engine, &id, "고쳐 주세요").await;
+    let blocked = match result {
+        Ok(outcome) => outcome.blocked.clone().unwrap_or_else(|| panic!("거절이어야 한다: {outcome:?}")),
+        Err(error) => error,
+    };
+    assert!(blocked.contains("되돌리지 못했습니다"), "{blocked}");
+    assert_eq!(git(&work, &["rev-parse", "HEAD"]).trim(), head, "HEAD를 옮기지 않았다");
     let host = host_of(&engine, &id).await;
     assert!(open_terminal_run(&host).is_none() && !host.state().busy());
     stop(&engine, &id).await;

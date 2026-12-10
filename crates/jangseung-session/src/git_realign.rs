@@ -62,6 +62,17 @@ pub enum RealignStep {
     Done(Realign),
 }
 
+/// 되돌리는 까닭을 사람이 읽을 글로 쓴다(`describeRestoreReason`). 브랜치가 바뀌었으면 지금 브랜치를 적는다
+pub fn describe_restore_reason(reason: Reason, branch: Option<&str>) -> String {
+    match reason {
+        Reason::Detached => "HEAD가 브랜치가 아니라 커밋을 가리킴".to_owned(),
+        Reason::BranchChanged => format!("브랜치가 {}(으)로 바뀜", branch.unwrap_or("")),
+        Reason::ForeignCommits => "기록에 jangseung이 만들지 않은 커밋이 있음".to_owned(),
+        Reason::MovedDuringAction => "맞추는 동안 작업 복사본의 Git 기록이 또 바뀜".to_owned(),
+        Reason::Rewound => "기록이 jangseung의 체크포인트보다 뒤로 되감기거나 고쳐짐".to_owned(),
+    }
+}
+
 /// 지금 HEAD·브랜치가 기억과 같은가(글자까지)
 pub fn is_aligned(remembered_head: &str, remembered_branch: &str, head: &str, branch: Option<&str>) -> bool {
     head == remembered_head && branch == Some(remembered_branch)

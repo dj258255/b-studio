@@ -1245,23 +1245,23 @@ async fn 진짜_세션에서_읽기_도구는_샌드박스도_실행도_열지_�
 }
 
 #[tokio::test]
-async fn 진짜_세션에서_에이전트가_커밋으로_head를_옮겼으면_도구가_실행을_열지_못한다() {
+async fn 진짜_세션에서_에이전트가_커밋으로_head를_옮겼으면_풀고_실행을_연다() {
     let _serial = SERIAL.lock().await;
     let world = World::new().await;
     let engine = start(&world, false).await;
     let session = make_session(&world, &engine, success_answers()).await;
     let work = world.work_dir(&session.id);
+    let first = git(&work, &["rev-parse", "HEAD"]).trim().to_owned();
     std::fs::write(work.join("app/extra.txt"), "끼워 넣음\n").unwrap();
     git(&work, &["add", "-A"]);
     git(&work, &["-c", "user.name=x", "-c", "user.email=x@example.invalid", "commit", "-m", "끼워 넣은 커밋", "--no-verify"]);
     let handlers: Arc<dyn GatewayHandlers> = engine.app.terminal_handlers(&session.id).await.unwrap();
-    // 요청 시작 훅 없이 곧바로 쓰기 도구가 온다(이어진 턴)
-    let got = hook(&handlers, "/pre-tool", &json!({"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": work.join("app/a.txt").to_string_lossy(), "content": "x"}, "session_id": "c"})).await;
-    let reason = got["hookSpecificOutput"]["permissionDecisionReason"].as_str().unwrap_or_else(|| panic!("거절이어야 한다: {got}"));
-    assert!(reason.starts_with("[jangseung] 스튜디오 밖에서 바꾼 파일을 체크포인트로 남기지 못해 요청을 시작하지 않았습니다: "), "{reason}");
+    // 요청 시작 훅 없이 곧바로 쓰기 도구가 온다(이어진 턴). 열기 앞 맞추기(H6e-4)가 커밋을 풀어 변경으로 돌리고 연다
+    hook(&handlers, "/pre-tool", &json!({"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": work.join("app/a.txt").to_string_lossy(), "content": "x"}, "session_id": "c"})).await;
+    assert_eq!(git(&work, &["rev-parse", "HEAD"]).trim(), first, "HEAD는 기억한 체크포인트로 돌아왔다");
+    assert_eq!(std::fs::read_to_string(work.join("app/extra.txt")).unwrap(), "끼워 넣음\n", "내용은 변경으로 남는다");
     let host = host_of(&engine, &session.id).await;
-    assert!(open_terminal_run(&host).is_none() && !host.state().busy(), "실행이 열렸거나 점유가 남았다");
-    assert_eq!(world.count("build"), 0);
+    assert!(open_terminal_run(&host).is_some(), "실행이 열렸다");
     stop(&engine, &session.id).await;
 }
 

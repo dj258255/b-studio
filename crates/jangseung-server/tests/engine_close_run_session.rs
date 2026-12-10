@@ -695,3 +695,239 @@ async fn 관측은_게이트까지_간_실행의_통과와_실패만_남긴다()
     assert_eq!(list[1]["passed"], true);
     stop(&engine, &session.id).await;
 }
+
+// ═════════════════════════ Git 맞추기(`reconcile_terminal_git`, H6e-4, ADR-329) ═════════════════════════
+
+use jangseung_server::engine::checkpoint_save::Reconciled;
+use jangseung_server::engine::close_revert::{EngineRevertEffects, HeadState, RestoreOutcome, RevertEffects};
+use jangseung_server::engine::close_run::reconcile_terminal_git;
+use jangseung_server::engine::create_reads::GitMemory;
+
+fn git_in(world: &World, dir: &std::path::Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"])
+        .args(args)
+        .env("HOME", &world.home)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn agent_commit(world: &World, work: &std::path::Path, file: &str) {
+    write_file(work, file, "에이전트가 만든 파일\n");
+    git_in(world, work, &["add", "-A"]);
+    git_in(world, work, &["commit", "-q", "-m", "에이전트의 커밋"]);
+}
+
+fn head_of(world: &World, work: &std::path::Path) -> String {
+    git_in(world, work, &["rev-parse", "HEAD"]).trim().to_owned()
+}
+
+fn revert_fx(engine: &Engine, id: &str) -> EngineRevertEffects {
+    let (boot, shared) = engine.app.live_session(id).expect("세션");
+    EngineRevertEffects::new(boot, shared, id)
+}
+
+#[tokio::test]
+async fn 턴_끝은_에이전트의_커밋을_풀고_실행을_닫지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let first = head_of(&world, &work);
+    let closing = open(&engine, &session.id, "요청").await;
+    agent_commit(&world, &work, "app/agent.txt");
+
+    let done = tokio::time::timeout(Duration::from_secs(60), closing.close.reconcile_terminal_git(&closing.run, true)).await.unwrap();
+
+    assert_eq!(done, Reconciled { failed: false, summary: String::new() });
+    assert_eq!(head_of(&world, &work), first);
+    assert_eq!(std::fs::read_to_string(work.join("app/agent.txt")).unwrap(), "에이전트가 만든 파일\n", "내용은 변경으로 남는다");
+    assert!(closing.close.current_run().is_some(), "풀기는 실행을 닫지 않는다");
+    assert!(closing.run_host.state().busy());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 풀기를_허용하지_않는_자리는_되돌리고_실패로_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let first = head_of(&world, &work);
+    let closing = open(&engine, &session.id, "요청").await;
+    agent_commit(&world, &work, "app/agent.txt");
+
+    // 저장 중 HEAD가 움직였을 때 부르는 효과(`save_reconcile_fn`)도 같다
+    let host = Arc::new(engine.app.terminal_close_host(&session.id).await.unwrap());
+    let done = tokio::time::timeout(Duration::from_secs(60), (host.save_reconcile_fn(closing.run.clone()))()).await.unwrap();
+
+    assert!(done.failed);
+    assert!(done.summary.starts_with("[jangseung] 작업 복사본의 Git 기록이 jangseung이 남긴 체크포인트와 달라(기록에 jangseung이 만들지 않은 커밋이 있음) 마지막 체크포인트로 되돌렸습니다."), "{}", done.summary);
+    assert!(done.summary.contains("보관본으로 남겼습니다"), "{}", done.summary);
+    assert!(!done.summary.contains("\n\n"), "사유가 이미 되돌림을 말했으므로 결과 글을 또 덧붙이지 않는다: {}", done.summary);
+    assert_eq!(head_of(&world, &work), first);
+    assert!(!work.join("app/agent.txt").exists(), "되돌렸다(보관본에 남았다)");
+    assert!(closing.close.current_run().is_none(), "실패로 닫았다");
+    assert!(!closing.run_host.state().busy());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 풀_수_없는_모양은_풀기를_허용해도_되돌리고_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let first = head_of(&world, &work);
+    let closing = open(&engine, &session.id, "요청").await;
+    git_in(&world, &work, &["checkout", "-q", "-b", "other"]);
+    agent_commit(&world, &work, "app/agent.txt");
+
+    let done = tokio::time::timeout(Duration::from_secs(60), closing.close.reconcile_terminal_git(&closing.run, true)).await.unwrap();
+
+    assert!(done.failed);
+    assert!(done.summary.contains("브랜치가 other(으)로 바뀜"), "{}", done.summary);
+    assert_eq!(head_of(&world, &work), first);
+    assert_eq!(git_in(&world, &work, &["symbolic-ref", "--short", "HEAD"]).trim(), "main");
+    assert!(closing.close.current_run().is_none());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 되돌리지_못하면_통과로_두지_않고_실패로_닫고_내용을_잃지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let closing = open(&engine, &session.id, "요청").await;
+    agent_commit(&world, &work, "app/agent.txt");
+    let head = head_of(&world, &work);
+    // 기억이 저장소에 없는 sha를 가리킨다: 풀 수도 되돌릴 수도 없다
+    revert_fx(&engine, &session.id).remember_git(Some(&head), Some("main"), Some(&"a".repeat(40))).await;
+
+    let done = tokio::time::timeout(Duration::from_secs(60), closing.close.reconcile_terminal_git(&closing.run, true)).await.unwrap();
+
+    assert!(done.failed);
+    assert!(done.summary.contains("되돌리려 했지만 되돌리지 못했습니다"), "{}", done.summary);
+    assert_eq!(head_of(&world, &work), head, "HEAD를 옮기지 않았다");
+    assert_eq!(std::fs::read_to_string(work.join("app/agent.txt")).unwrap(), "에이전트가 만든 파일\n", "내용을 잃지 않았다");
+    assert!(closing.close.current_run().is_none(), "통과로 두지 않고 닫았다");
+    stop(&engine, &session.id).await;
+}
+
+/// 기억이 없는 효과(다른 것은 진짜 효과에 맡긴다)
+struct NoMemory(EngineRevertEffects);
+
+impl RevertEffects for NoMemory {
+    fn git_memory(&self) -> Option<GitMemory> {
+        None
+    }
+    fn last_checkpoint_sha(&self) -> Result<String, String> {
+        self.0.last_checkpoint_sha()
+    }
+    fn head_state(&self) -> BoxFut<'_, Result<HeadState, String>> {
+        self.0.head_state()
+    }
+    fn is_ancestor<'a>(&'a self, a: &'a str, d: &'a str) -> BoxFut<'a, bool> {
+        self.0.is_ancestor(a, d)
+    }
+    fn uncommit_to<'a>(&'a self, sha: &'a str) -> BoxFut<'a, Result<u64, String>> {
+        self.0.uncommit_to(sha)
+    }
+    fn push_note(&self, note: &str) {
+        self.0.push_note(note)
+    }
+    fn restore_remembered_head(&self, remembered: &GitMemory) -> BoxFut<'_, Result<RestoreOutcome, String>> {
+        self.0.restore_remembered_head(remembered)
+    }
+    fn pending_files(&self) -> BoxFut<'_, Result<Vec<String>, String>> {
+        self.0.pending_files()
+    }
+    fn commit_docs(&self, paths: &[String], expected_head: &str) -> BoxFut<'_, Result<Option<Value>, String>> {
+        self.0.commit_docs(paths, expected_head)
+    }
+    fn discard(&self) -> BoxFut<'_, Result<RestoreOutcome, String>> {
+        self.0.discard()
+    }
+    fn ignored_changed_since(&self, sha: &str) -> BoxFut<'_, Result<Vec<String>, String>> {
+        self.0.ignored_changed_since(sha)
+    }
+    fn notice(&self, text: &str) {
+        self.0.notice(text)
+    }
+    fn record_docs_checkpoint(&self, checkpoint: &Value) -> Result<(), String> {
+        self.0.record_docs_checkpoint(checkpoint)
+    }
+    fn remember_git<'a>(&'a self, head: Option<&'a str>, branch: Option<&'a str>, created: Option<&'a str>) -> BoxFut<'a, ()> {
+        self.0.remember_git(head, branch, created)
+    }
+    fn reload_project(&self) -> BoxFut<'_, bool> {
+        self.0.reload_project()
+    }
+}
+
+#[tokio::test]
+async fn 기억이_없으면_확인하지_못한_것이라_실패로_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let closing = open(&engine, &session.id, "요청").await;
+    let fx = NoMemory(revert_fx(&engine, &session.id));
+
+    let done = tokio::time::timeout(Duration::from_secs(60), reconcile_terminal_git(&fx, &closing.close, &closing.run, true)).await.unwrap();
+
+    assert!(done.failed);
+    assert!(done.summary.contains("기억"), "{}", done.summary);
+    assert!(closing.close.current_run().is_none());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 같은_상태면_아무것도_하지_않고_실행을_그대로_둔다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let closing = open(&engine, &session.id, "요청").await;
+    write_file(&work, "app/readme.txt", "바뀐 데모\n");
+    for allow in [true, false] {
+        let done = closing.close.reconcile_terminal_git(&closing.run, allow).await;
+        assert_eq!(done, Reconciled { failed: false, summary: String::new() });
+    }
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "바뀐 데모\n");
+    assert!(closing.close.current_run().is_some());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn head를_읽지_못하면_통과로_두지_않고_실패로_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let closing = open(&engine, &session.id, "요청").await;
+    // HEAD 파일을 알아볼 수 없는 글로 바꿔 읽기를 실패시킨다(끝에 되돌려 놓는다)
+    let head_file = work.join(".git/HEAD");
+    let original = std::fs::read(&head_file).unwrap();
+    std::fs::write(&head_file, "not a ref\n").unwrap();
+
+    let done = tokio::time::timeout(Duration::from_secs(60), closing.close.reconcile_terminal_git(&closing.run, true)).await.unwrap();
+
+    std::fs::write(&head_file, original).unwrap();
+    assert!(done.failed, "읽지 못했는데 통과로 두면 안 된다: {}", done.summary);
+    assert!(done.summary.contains("Git 기록을 확인하지 못해"), "{}", done.summary);
+    assert!(closing.close.current_run().is_none(), "닫았다");
+    stop(&engine, &session.id).await;
+}
