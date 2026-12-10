@@ -69,6 +69,12 @@ const MAX_STEPS: usize = 16;
 pub const WATCH_MISSING: &str = "관문 감시가 등록되어 있지 않아 위반이 없는지 확인하지 못했습니다. 터미널을 닫았다가 다시 여세요";
 
 /// 모르는 단계로 닫는 사유(`finishTerminalTurn`의 `unknown`·`default`)
+/// 턴 끝의 다시 검사를 기다리는 상한. 일꾼이 끝을 알리지 못하고 죽으면 `recheck`가 끝나지 않는다: 그동안 `run.serial`을 쥐고 멈추지 않게 이 시간 뒤에는 믿을 수 없는 감시로 읽는다(#1795 독립 검토)
+pub const WATCH_RECHECK_LIMIT: Duration = Duration::from_secs(30);
+
+/// 취소된 실행을 통과로 닫지 않을 때의 사유
+pub const CANCELLED_REASON: &str = "[jangseung] 실행이 취소되어 통과로 닫지 않습니다";
+
 pub const UNKNOWN_STEP_REASON: &str = "[jangseung] 턴 끝의 판정을 알아보지 못해 통과시키지 않고 실패로 닫습니다";
 
 /// 바뀐 것 없이 끝난 턴의 요약(답 글이 없을 때)
@@ -100,7 +106,9 @@ pub async fn verify_watch(watch: Option<&dyn WatchProbe>) -> Option<String> {
     let Some(watch) = watch else { return Some(WATCH_MISSING.to_owned()) };
     let mut view = watch.view();
     if !view.problems.is_empty() {
-        watch.recheck().await;
+        if tokio::time::timeout(WATCH_RECHECK_LIMIT, watch.recheck()).await.is_err() {
+            return Some(format!("관문 감시가 제때 다시 검사하지 못했습니다: {}", view.problems.join(", ")));
+        }
         view = watch.view();
     }
     if !view.live.is_empty() {
@@ -295,10 +303,13 @@ fn restore_pending(host: &dyn FrontHost, reason: &str) {
     }
 }
 
-/// 미룬 위반을 한 번만 가져가 실패로 닫는다(`failForPendingViolation`)
+/// 미룬 위반을 한 번만 가져가 실패로 닫는다(`failForPendingViolation`). 다른 쪽이 먼저 가져갔으면(`None`) 되돌려 담을 것이 없다:
+/// 대신 쓴 사유로 가짜 위반을 담으면 다음 실행이 근거 없이 실패한다(#1795 독립 검토)
 async fn fail_pending(host: &dyn FrontHost, run: &Arc<ActiveRun>) -> StopOutcome {
-    let reason = host.take_pending_violation().unwrap_or_else(|| "감지된 위반".to_owned());
-    close_for_violation(host, run, &reason, true).await
+    match host.take_pending_violation() {
+        Some(reason) => close_for_violation(host, run, &reason, true).await,
+        None => close_for_violation(host, run, "감지된 위반", false).await,
+    }
 }
 
 fn live_violation(run: &ActiveRun) -> String {
@@ -306,7 +317,16 @@ fn live_violation(run: &ActiveRun) -> String {
 }
 
 /// 통과로 닫는다(`settleTerminalRun(done)`). 위반이 적혀 있으면 닫기를 시작하지 않고 위반으로 닫는다(e-3 조건 1)
+/// 판정과 닫기 사이에 세션에 미뤄진 위반(취소 중에 와서 실행이 아니라 세션에 담긴 것)과 취소를 닫기 직전에 한 번 더 본다(#1795 독립 검토). Node보다 닫는 쪽이다
 async fn settle_done(host: &dyn FrontHost, run: &Arc<ActiveRun>, text: &str) -> StopOutcome {
+    if host.pending_violation_set() {
+        return fail_pending(host, run).await;
+    }
+    if run.cancel.is_cancelled() {
+        let summary = abandon_terminal_run(host.close(), run, &Abandon { status: EndStatus::Cancelled, reason: Some(CANCELLED_REASON), platform_failure: None, outcome_known: false }).await;
+        carry_run_violation(host.violation(), run).await;
+        return reply(&summary);
+    }
     let summary = if text.is_empty() { UNCHANGED_SUMMARY } else { text };
     let finished = Settled { status: FinishedStatus::Done, summary, incomplete: None, unguarded_writes: false };
     match settle_terminal_run_unless_violation(host.close(), run, &finished).await {

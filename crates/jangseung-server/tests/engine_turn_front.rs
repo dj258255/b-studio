@@ -1250,3 +1250,73 @@ async fn 통과로_닫으려는_순간_다른_쪽이_먼저_닫았으면_그_사
     assert_eq!(reply, StopOutcome::default());
     assert_eq!(host.violation.pending.take().as_deref(), Some("먼저 닫힌 뒤 남은 위반"));
 }
+
+// ───────────────────────── 독립 검토 지적(#1795) ─────────────────────────
+
+/// 다시 검사가 끝나지 않는 감시(일꾼이 끝을 알리지 못하고 죽은 경우)
+struct HangingWatch;
+
+impl WatchProbe for HangingWatch {
+    fn view(&self) -> WatchView {
+        WatchView { live: vec![], problems: vec!["ps 실패".to_owned()] }
+    }
+    fn recheck(&self) -> BoxFut<'_, ()> {
+        Box::pin(std::future::pending())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn 다시_검사가_끝나지_않으면_기다리지_않고_믿을_수_없는_감시로_읽는다() {
+    let watch = HangingWatch;
+    let verdict = tokio::time::timeout(Duration::from_secs(600), verify_watch(Some(&watch))).await.expect("다시 검사를 끝없이 기다렸다");
+    assert!(verdict.is_some(), "끝나지 않은 검사를 통과로 읽었다");
+}
+
+#[tokio::test]
+async fn 통과로_닫기_직전에_담긴_미룬_위반은_통과로_닫지_못한다() {
+    let host = FakeFront::new();
+    let run = host.open("요청", false).await;
+    // 판정이 네 번 미룬 위반을 본 뒤(1단계: Git 맞추기 앞뒤 2번, 2단계: 바뀐 것 읽기 앞뒤 2번)에 위반이 담긴다(취소 중에 와서 실행이 아니라 세션에 미뤄진 경우)
+    for _ in 0..4 {
+        host.hook("pending_set", || {});
+    }
+    let pending = host.clone();
+    host.hook("pending_set", move || {
+        pending.violation.pending.put("마지막 판정 뒤에 담긴 위반");
+    });
+
+    let _ = front(&host, &run, "답").await;
+
+    assert_ne!(status_of(&host), "done", "위반이 담긴 실행이 통과로 닫혔다");
+    assert!(summary_of(&host).contains("마지막 판정 뒤에 담긴 위반"));
+    assert!(host.violation.pending.take().is_none(), "이 실행이 가져가 닫았어야 한다");
+}
+
+#[tokio::test]
+async fn 취소된_실행은_바뀐_것이_없어도_통과로_닫지_않는다() {
+    let host = FakeFront::new();
+    let run = host.open("요청", false).await;
+    run.cancel.cancel();
+
+    let _ = front(&host, &run, "답").await;
+
+    assert!(host.closed(&run));
+    assert_ne!(status_of(&host), "done", "취소된 실행이 통과로 닫혔다");
+}
+
+#[tokio::test]
+async fn 미룬_위반을_가져오지_못했으면_가짜_위반을_되돌려_담지_않는다() {
+    let host = FakeFront::new();
+    let run = host.open("요청", false).await;
+    host.violation.pending.put("담긴 위반");
+    let (other, target) = (host.clone(), run.clone());
+    // 가져가기 직전에 다른 쪽이 위반을 가져가고 실행을 닫는다
+    host.hook("take_pending", move || {
+        other.violation.pending.take();
+        other.state().begin_terminal_close(target.ticket, CloseKind::Settle(FinishedStatus::Cancelled));
+    });
+
+    let _ = front(&host, &run, "").await;
+
+    assert!(host.violation.pending.take().is_none(), "가져오지 못한 위반을 가짜로 되돌려 담았다");
+}
