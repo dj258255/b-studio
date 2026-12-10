@@ -61,6 +61,8 @@ const CLEANUP_WAIT: Duration = Duration::from_secs(15);
 const MAX_ARTIFACTS: usize = 200;
 const MAX_ARTIFACT_BYTES: usize = 50 * 1024 * 1024;
 const NAME_MAX: usize = 80;
+/// 파일 이름 조각의 바이트 상한: 순번(`000-`)과 `.png`를 붙여도 파일 시스템 한도(255바이트) 안이다(4바이트 글자 80개는 넘는다, #1794 독립 검토)
+const NAME_MAX_BYTES: usize = 200;
 const PNG_MAGIC: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 
 pub type BrowserRunFuture = Pin<Box<dyn Future<Output = Result<IoOutput, RunError>> + Send>>;
@@ -403,7 +405,13 @@ pub(super) fn safe_name(name: &str) -> String {
             previous_dash = false;
         }
     }
-    let cut: String = squeezed.chars().take(NAME_MAX).collect();
+    let mut cut = String::new();
+    for c in squeezed.chars().take(NAME_MAX) {
+        if cut.len() + c.len_utf8() > NAME_MAX_BYTES {
+            break;
+        }
+        cut.push(c);
+    }
     let trimmed = cut.trim_matches(|c| c == '-' || c == '.');
     if trimmed.is_empty() {
         "artifact".to_owned()
@@ -466,6 +474,9 @@ fn list_dir(dir: &OwnedFd) -> std::io::Result<Vec<String>> {
         unsafe { libc::close(dup) };
         return Err(error);
     }
+    // `dup`한 서술자는 읽은 위치를 원본과 함께 쓴다: 처음으로 돌려 같은 서술자로 다시 읽어도 처음부터 읽게 한다(#1794 독립 검토)
+    // SAFETY: 위에서 연 핸들
+    unsafe { libc::rewinddir(handle) };
     let mut names = Vec::new();
     loop {
         // SAFETY: 열린 디렉터리 핸들. 돌려주는 포인터는 다음 `readdir`까지만 쓴다
@@ -547,7 +558,10 @@ fn write_artifact(state_dir: &str, run: &str, name: &str, data: &[u8]) -> std::i
         file.write_all(data)?;
         file.flush()?;
         drop(file);
-        enforce_limits(&root)?;
+        // 정리는 저장의 일부가 아니다: 에이전트가 쓸 수 있는 폴더라 정리가 실패해도(읽기만 폴더 등) 이미 쓴 산출물의 식별자는 돌려준다(#1794 독립 검토)
+        if let Err(error) = enforce_limits(&root, run) {
+            eprintln!("[b-studio] 산출물 한도 정리를 끝내지 못했습니다: {error}");
+        }
         return Ok(format!("{run}/{filename}"));
     }
     Err(std::io::Error::other("산출물 순번을 잡지 못했습니다"))
@@ -561,7 +575,8 @@ struct RunUsage {
 }
 
 /// 한도를 넘으면 오래된 실행 폴더부터 지운다. **안의 일반 파일만** 지우고 빈 폴더를 지운다(재귀·링크 따라가기 없음). 마지막 하나는 남긴다
-fn enforce_limits(root: &OwnedFd) -> std::io::Result<()> {
+/// 지금 실행(`current`)의 폴더는 지우지 않는다: 에이전트가 더 새로워 보이는 폴더를 꾸며 앞서 돌려준 산출물을 지우게 할 수 있다(#1794 독립 검토). 항목 하나의 실패는 건너뛴다
+fn enforce_limits(root: &OwnedFd, current: &str) -> std::io::Result<()> {
     let mut runs = Vec::new();
     for name in list_dir(root)? {
         let Ok((_, _, at, is_dir)) = stat_at(root, &name) else { continue };
@@ -590,10 +605,14 @@ fn enforce_limits(root: &OwnedFd) -> std::io::Result<()> {
         if remaining <= 1 {
             break;
         }
-        let run_dir = open_dir_at(Some(root), &run.name)?;
-        for entry in list_dir(&run_dir)? {
+        if run.name == current {
+            continue;
+        }
+        let Ok(run_dir) = open_dir_at(Some(root), &run.name) else { continue };
+        let Ok(entries) = list_dir(&run_dir) else { continue };
+        for entry in entries {
             if let Ok((true, ..)) = stat_at(&run_dir, &entry) {
-                unlink_at(&run_dir, &entry, false)?;
+                let _ = unlink_at(&run_dir, &entry, false);
             }
         }
         drop(run_dir);
@@ -637,7 +656,67 @@ mod tests {
             assert!(!safe.is_empty());
         }
         assert_eq!(safe_name("홈 화면 1. open /"), "홈-화면-1.-open");
-        assert_eq!(safe_name(&"가".repeat(200)).chars().count(), NAME_MAX);
+        assert_eq!(safe_name(&"a".repeat(200)).chars().count(), NAME_MAX);
+    }
+
+    // ── 독립 검토 지적(#1794) ──
+
+    fn root_of(dir: &std::path::Path) -> std::path::PathBuf {
+        dir.join(".git/b-studio/artifacts")
+    }
+
+    #[test]
+    fn 파일_이름은_바이트로도_파일_시스템_한도_안이다() {
+        // 4바이트 글자 80개 + 순번 + 확장자는 255바이트를 넘는다
+        let safe = safe_name(&"𠀀".repeat(200));
+        assert!(format!("001-{safe}.png").len() <= 255, "{}바이트", safe.len());
+        let dir = tempfile::tempdir().unwrap();
+        let png = [&PNG_MAGIC[..], b"x"].concat();
+        write_artifact(dir.path().to_str().unwrap(), "run", &safe, &png).expect("긴 글자 이름도 저장돼야 한다");
+    }
+
+    #[test]
+    fn 같은_서술자로_목록을_두_번_읽어도_같다() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("001-a.png"), b"x").unwrap();
+        let fd = open_dir_at(None, dir.path().to_str().unwrap()).unwrap();
+        assert_eq!(list_dir(&fd).unwrap(), list_dir(&fd).unwrap());
+    }
+
+    #[test]
+    fn 한도_정리는_지금_실행의_산출물을_지우지_않는다() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().to_str().unwrap();
+        let png = [&PNG_MAGIC[..], b"x"].concat();
+        let first = write_artifact(state, "cur", "a", &png).unwrap();
+        // 에이전트가 쓸 수 있는 폴더에 더 새로워 보이는 실행 폴더를 꾸며 한도를 넘긴다
+        let fake = root_of(dir.path()).join("zz");
+        std::fs::create_dir(&fake).unwrap();
+        for index in 0..=MAX_ARTIFACTS {
+            std::fs::write(fake.join(format!("{index:03}-x.png")), b"x").unwrap();
+        }
+        std::fs::File::open(&fake).unwrap().set_modified(std::time::SystemTime::now() + Duration::from_secs(3600)).unwrap();
+        write_artifact(state, "cur", "b", &png).unwrap();
+        assert!(root_of(dir.path()).join(&first).exists(), "앞서 돌려준 산출물 {first}이 지워졌다");
+    }
+
+    #[test]
+    fn 한도_정리가_실패해도_저장은_실패하지_않는다() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().to_str().unwrap();
+        let png = [&PNG_MAGIC[..], b"x"].concat();
+        write_artifact(state, "cur", "a", &png).unwrap();
+        let old = root_of(dir.path()).join("aa-old");
+        std::fs::create_dir(&old).unwrap();
+        for index in 0..=MAX_ARTIFACTS {
+            std::fs::write(old.join(format!("{index:03}-x.png")), b"x").unwrap();
+        }
+        std::fs::File::open(&old).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o500)).unwrap();
+        let saved = write_artifact(state, "cur", "b", &png);
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(saved.is_ok(), "정리 실패가 저장 실패로 번졌다: {saved:?}");
     }
 
     #[test]
