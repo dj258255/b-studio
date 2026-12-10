@@ -68,6 +68,10 @@ pub(super) fn locked(shared: &Shared) -> std::sync::MutexGuard<'_, Engine> {
     shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// 종료 신호 뒤 진행 중인 닫기 태스크(턴 끝·턴 실패·CLI 종료)를 기다리는 상한(ADR-336). 세션 하나의 되돌리기는 수 초라 이 안에 끝나는 것이 보통이고,
+/// 훅 연결이 끊긴 채 도는 태스크가 프로세스 종료를 붙잡지 않게 한다
+pub const TURN_END_SHUTDOWN_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
 pub struct EngineApp {
     sessions_dir: PathBuf,
     env: Env,
@@ -115,6 +119,8 @@ pub struct EngineApp {
     terminal_queue: usize,
     /// 병합 미리보기의 쌍 기억과 동시 재생 상한(H6d-3b, ADR-323). 서버마다 하나다. 어디에도 잇지 않았다
     merge_preview: Arc<super::merge_preview_run::PreviewWorld>,
+    /// 훅 연결이 끊겨도 끝까지 도는 닫기 태스크(턴 끝·턴 실패·CLI 종료)의 추적기. 종료 신호 때 남은 것을 상한까지 기다린다(H6e-6, ADR-336)
+    turn_tasks: Arc<super::turn_tasks::TurnTasks>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(JANGSEUNG_SESSIONS_DIR ?? pickCachePath(homedir(), 'sessions'))`.
@@ -274,7 +280,19 @@ impl EngineApp {
             gateways: SessionGateways::new(),
             terminal_queue: super::terminal_route::STREAM_QUEUE,
             merge_preview: Arc::default(),
+            turn_tasks: Arc::default(),
         }
+    }
+
+    /// 닫기 태스크 추적기(`TerminalHooks`가 태스크를 띄울 때 표를 받는다)
+    pub fn turn_tasks(&self) -> &Arc<super::turn_tasks::TurnTasks> {
+        &self.turn_tasks
+    }
+
+    /// 종료 신호 뒤에 진행 중인 닫기 태스크(턴 끝·턴 실패·CLI 종료)가 끝나기를 `limit`까지 기다린다. 끝났으면 0, 상한이 지났으면 남은 수.
+    /// 세션을 멈추는 신호(`shutdown`)가 이미 서 있으므로 게이트·저장은 신호를 보고 멈추고 실행을 닫는다(되돌리기까지 마칠 시간을 준다)
+    pub async fn wait_turn_ends(&self, limit: std::time::Duration) -> usize {
+        self.turn_tasks.wait_idle(limit).await
     }
 
     /// 병합 미리보기의 서버 전체 기억·상한(H6d-3b)
@@ -459,6 +477,13 @@ impl EngineApp {
             Some(docker_bin) => config.with_docker_bin(docker_bin),
             None => config,
         })
+    }
+
+    /// 터미널 턴 끝의 게이트 호스트 옵션(H6e-6, ADR-336). 프로세스의 작업 폴더(`reviewChecks`의 덮이지 않은 변경 판정과 `filesToVerify`의 서비스 몫이 **같은 값**을 쓴다)는
+    /// 샌드박스 켜기·되돌리기가 읽는 설정의 값(`process_cwd`)이다: 기본값이 따로 `current_dir`를 읽어 실패하면 `/`로 대신하는 길을 쓰지 않는다. 읽지 못하면 `Err`(통과가 아니라 `catch`로 간다)
+    pub(super) fn gate_host_options(&self, signals: jangseung_io::gate_host::GateSignals) -> Result<jangseung_io::gate_host::GateHostOptions, String> {
+        let config = self.sandbox_config().map_err(|reason| format!("게이트 설정을 읽지 못했습니다: {reason}"))?;
+        Ok(jangseung_io::gate_host::GateHostOptions { signals, cwd: config.process_cwd().to_owned(), ..jangseung_io::gate_host::GateHostOptions::default() })
     }
 
     /// 표(복구가 끝났고 읽을 수 있을 때만). 아직 한 번도 세션 요청이 없었거나 정리를 실행할 수 없는 폴더면 `None`

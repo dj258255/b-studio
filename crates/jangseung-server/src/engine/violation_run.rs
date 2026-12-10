@@ -30,7 +30,7 @@
 
 use std::sync::Arc;
 
-use jangseung_session::status::SessionStatus;
+use jangseung_session::status::{SessionState, SessionStatus};
 use jangseung_session::terminal::{CliEnded, EndStatus, ViolationRoute};
 use jangseung_session::terminal_text::{api_error_kind, cli_ended_reason};
 
@@ -170,34 +170,46 @@ pub async fn carry_run_violation(host: &dyn ViolationHost, run: &Arc<ActiveRun>)
     }
 }
 
-struct Facts {
+/// `terminalCliEnded`·`terminalTurnFailed`가 읽은 사실과 코어의 판정
+struct Decided {
+    /// 판정에 쓴 실행. 열려 있지 않으면 판정이 `Nothing`이라 쓰이지 않는다
     run: Option<Arc<ActiveRun>>,
-    ticket: u64,
-    checking: bool,
     feedback: Option<String>,
+    action: CliEnded,
 }
 
-/// `terminalCliEnded`·`terminalTurnFailed`가 읽는 사실: 열린 실행, 세션에 걸린 실행의 표(없으면 0), 검사 중인가, 마지막 검증 결과
-fn read_facts(rh: &dyn RunHost) -> Facts {
-    let ticket = rh.runs().current().map_or(0, |run| run.ticket);
-    let run = rh.runs().open_run(rh.state());
-    let (checking, feedback) = run.as_ref().map_or((false, None), |run| {
-        let state = run.terminal();
-        (state.checking, state.last_feedback.clone())
-    });
-    Facts { run, ticket, checking, feedback }
+/// 사실(걸린 실행의 표·검사 중인가·마지막 검증 결과)을 읽고 코어의 판정(`decide`)까지 **실행의 잠금 하나를 쥔 채** 한다(#1780 조건 3).
+/// 옛 구현은 표·열린 실행·`checking`을 잠금 밖에서 따로 읽었다. 읽은 뒤 판정하기 전에 검사가 재시도 판정을 읽고 `checking`을 내리면, 낡은 `checking`(참)으로 "미룸"을 남기지만
+/// 그 미룸을 읽을 검사는 이미 피드백을 돌려주고 끝나 실행이 열린 채 남는다(닫히지 않는 쪽). 검사가 `checking`을 내리는 쪽(`CheckingGuard`·`retry_route`)도 같은 잠금을 쥐므로
+/// 두 쪽 가운데 하나가 먼저 서고 다른 쪽은 그 결과를 본다. 잠금 순서는 `run.terminal()` → 수명 코어 잠금이다(접수와 같다). 쥔 채 기다리지 않는다
+fn decide_with_facts(rh: &dyn RunHost, gap: impl FnOnce(), decide: impl FnOnce(&SessionState, u64, bool, bool) -> CliEnded) -> Decided {
+    // 표와 실행은 같은 `Arc`에서 읽는다(표를 읽은 뒤 슬롯이 다른 실행으로 바뀌어도 이 실행의 표로만 판정한다)
+    let Some(run) = rh.runs().current() else {
+        gap();
+        return Decided { run: None, feedback: None, action: decide(rh.state(), 0, false, false) };
+    };
+    let state = run.terminal();
+    let (checking, feedback) = (state.checking, state.last_feedback.clone());
+    gap();
+    let action = decide(rh.state(), run.ticket, checking, feedback.as_deref().is_some_and(|text| !text.is_empty()));
+    drop(state);
+    Decided { run: Some(run), feedback, action }
 }
 
 /// `terminalCliEnded(id)`: CLI가 끝났다(SessionEnd). 열려 있던 실행을 닫는다: 검사가 도는 중이면 미루고(그 검사가 닫는다), 아니면 피드백이 있었으면 실패로, 없었으면 취소로 닫고 되돌린다.
 /// 사람을 기다린다는 표시는 먼저 지운다. 이 처리기를 부르는 쪽(`session_end`)이 CLI 표시를 내리는 일을 따로 한다
 pub async fn terminal_cli_ended(host: &dyn ViolationHost) {
+    terminal_cli_ended_gap(host, || {}).await;
+}
+
+/// `terminal_cli_ended`의 시험용 틈: 사실을 읽은 뒤 판정하기 전(실행의 잠금을 쥔 채)에 `gap`을 부른다
+#[doc(hidden)]
+pub async fn terminal_cli_ended_gap(host: &dyn ViolationHost, gap: impl FnOnce()) {
     host.close().clear_attention();
     let rh = host.close().run_host();
-    let facts = read_facts(rh);
-    let has_feedback = facts.feedback.as_deref().is_some_and(|text| !text.is_empty());
-    let action = rh.state().terminal_cli_ended(facts.ticket, facts.checking, has_feedback);
-    let (Some(run), CliEnded::Close(status)) = (facts.run, action) else { return };
-    let reason = match (status, facts.feedback.as_deref()) {
+    let decided = decide_with_facts(rh, gap, |state, ticket, checking, has_feedback| state.terminal_cli_ended(ticket, checking, has_feedback));
+    let (Some(run), CliEnded::Close(status)) = (decided.run, decided.action) else { return };
+    let reason = match (status, decided.feedback.as_deref()) {
         (EndStatus::Failed, Some(feedback)) => cli_ended_reason(&clip_text(feedback, FEEDBACK_CLIP)),
         _ => "CLI가 끝나 요청을 닫았습니다.".to_owned(),
     };
@@ -207,11 +219,16 @@ pub async fn terminal_cli_ended(host: &dyn ViolationHost) {
 /// `terminalTurnFailed(id, input)`: API 오류(사용 한도·인증·과부하)로 턴이 끝났다(StopFailure). 늘 실패로 닫고 되돌린다(게이트를 돌리지 않는다).
 /// `error`는 훅 입력의 `error`(문자열이 아니면 `None`). 사람을 기다린다는 표시는 만들지 않는다
 pub async fn terminal_turn_failed(host: &dyn ViolationHost, error: Option<&str>) {
+    terminal_turn_failed_gap(host, error, || {}).await;
+}
+
+/// `terminal_turn_failed`의 시험용 틈: 사실을 읽은 뒤 판정하기 전(실행의 잠금을 쥔 채)에 `gap`을 부른다
+#[doc(hidden)]
+pub async fn terminal_turn_failed_gap(host: &dyn ViolationHost, error: Option<&str>, gap: impl FnOnce()) {
     let rh = host.close().run_host();
-    let facts = read_facts(rh);
-    let action = rh.state().terminal_turn_failed(facts.ticket, facts.checking);
-    let (Some(run), CliEnded::Close(EndStatus::Failed)) = (facts.run, action) else { return };
-    let tail = match facts.feedback.as_deref() {
+    let decided = decide_with_facts(rh, gap, |state, ticket, checking, _| state.terminal_turn_failed(ticket, checking));
+    let (Some(run), CliEnded::Close(EndStatus::Failed)) = (decided.run, decided.action) else { return };
+    let tail = match decided.feedback.as_deref() {
         Some(feedback) if !feedback.is_empty() => format!("\n\n앞선 검증 결과:\n{}", clip_text(feedback, FEEDBACK_CLIP)),
         _ => String::new(),
     };

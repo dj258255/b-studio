@@ -16,6 +16,8 @@ use std::time::Duration;
 
 use jangseung_io::container_verify::Cancel;
 use jangseung_io::gate_host::{AbortKind, GateSignals};
+use jangseung_session::status::SessionState;
+use jangseung_session::terminal::Retry;
 
 use super::terminal_run::ActiveRun;
 
@@ -124,4 +126,17 @@ impl Drop for CheckingGuard {
     fn drop(&mut self) {
         self.run.terminal().checking = false;
     }
+}
+
+/// 검사가 재시도로 끝났다: 피드백을 돌려줄지 닫을지(`terminal_retry`)를 읽고, **피드백이면 같은 잠금에서 `checking`을 내린다**(#1780 조건 3).
+/// 돌려주기로 정한 뒤에도 `checking`이 서 있으면 그 틈에 온 CLI 종료·턴 실패가 "검사 중"으로 읽어 미룸만 남기고, 그 미룸을 읽을 검사는 이미 끝났다(실행이 열린 채 남는다).
+/// 이 잠금(`run.terminal()`)은 CLI 종료·턴 실패가 `checking`을 읽고 판정하는 잠금과 같다: 이쪽이 먼저면 그쪽은 `checking`이 내려간 것을 보고 직접 닫고, 그쪽이 먼저면 미룸이 서 있어 이쪽이 닫는다.
+/// 닫는 갈래(미룸이 서 있다)는 `checking`을 내리지 않는다(부른 쪽이 닫고 `CheckingGuard`가 내린다)
+pub fn retry_route(state: &SessionState, run: &ActiveRun) -> Retry {
+    let mut terminal = run.terminal();
+    let route = state.terminal_retry(run.ticket);
+    if route == Retry::Feedback {
+        terminal.checking = false;
+    }
+    route
 }

@@ -12,8 +12,8 @@ use std::time::Duration;
 use jangseung_guard::js_json::{self, JsValue};
 use jangseung_server::auth::Env;
 use jangseung_server::engine::close_run::{abandon_for_violation, abandon_terminal_run, settle_terminal_run, settle_terminal_run_gap, settle_terminal_run_unless_violation, Abandon, CloseHost, ClosedRevert, RevertCall, SettleOutcome, Settled};
-use jangseung_server::engine::turn_signals::{CheckingGuard, PendingViolation};
-use jangseung_server::engine::violation_run::{carry_run_violation, intake, intake_gap, terminal_cli_ended, terminal_turn_failed, terminal_violation, Intake, Point, ViolationHost};
+use jangseung_server::engine::turn_signals::{retry_route, CheckingGuard, PendingViolation};
+use jangseung_server::engine::violation_run::{carry_run_violation, intake, intake_gap, terminal_cli_ended, terminal_cli_ended_gap, terminal_turn_failed, terminal_turn_failed_gap, terminal_violation, Intake, Point, ViolationHost};
 use jangseung_session::claim::Phase;
 use jangseung_session::terminal::Retry;
 use jangseung_session::terminal_text::cli_ended_reason;
@@ -793,4 +793,72 @@ async fn cli_종료와_턴_실패로_닫은_실행에_남은_위반은_다음_�
     terminal_cli_ended(&*fake).await;
     carry_run_violation(&*fake, &run).await;
     assert_eq!(fake.pending.take(), None);
+}
+
+/// 검사가 끝나는 순간(재시도 판정과 `checking` 내리기)을 CLI 종료·턴 실패가 사실을 읽은 뒤 판정하기 전의 틈에 끼워 넣는다(조건 3, #1780).
+/// 사실을 한 잠금에서 읽고 판정하지 않으면 낡은 `checking`(참)으로 "미룸"을 남기고, 그 미룸을 읽을 검사는 이미 피드백을 돌려주고 끝나 실행이 열린 채 남는다.
+/// 틈에서 검사 쪽은 별도 스레드로 돌고(실행의 잠금을 먼저 잡는다), 잠금이 쥐어져 있으면 막혀 틈이 끝난 뒤에 돈다
+#[tokio::test]
+async fn 사실을_읽고_판정하는_사이에_검사가_끝나도_실행이_열린_채_남지_않는다() {
+    for turn_failed in [false, true] {
+        let fake = FakeViolation::new();
+        let run = fake.close.open("요청").await;
+        let checking = CheckingGuard::enter(&run).unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel::<Retry>();
+        let inspection = {
+            let (fake, run) = (fake.clone(), run.clone());
+            let checking = std::sync::Mutex::new(Some(checking));
+            move || {
+                std::thread::spawn(move || {
+                    // 검사의 끝: 피드백을 적고(`retry_or_close`가 하는 첫 일) 재시도 판정을 읽고 `checking`을 내린다
+                    run.terminal().last_feedback = Some("검증 결과".to_owned());
+                    let route = fake.close.host.state.terminal_retry(run.ticket);
+                    drop(checking.lock().unwrap().take());
+                    let _ = sender.send(route);
+                });
+            }
+        };
+        let wait = |receiver: &std::sync::mpsc::Receiver<Retry>| receiver.recv_timeout(Duration::from_millis(300)).ok();
+        let mut seen: Option<Retry> = None;
+        let gap = || {
+            inspection();
+            seen = wait(&receiver);
+        };
+        if turn_failed {
+            terminal_turn_failed_gap(&*fake, Some("rate_limit"), gap).await;
+        } else {
+            terminal_cli_ended_gap(&*fake, gap).await;
+        }
+        // 틈에서 검사가 끝났다면 그 검사가 읽은 재시도 판정은 미룸이 서기 전의 것이다. 그 뒤에 미룸이 서면 아무도 읽지 않으므로 실행은 닫혀 있어야 한다
+        let route = seen.or_else(|| receiver.recv_timeout(Duration::from_secs(5)).ok()).expect("검사 쪽이 끝나지 않았습니다");
+        let closed = fake.close.host.state.terminal_run_closed(run.ticket);
+        assert!(route == Retry::CloseFailed || closed, "turn_failed={turn_failed}: 검사는 피드백을 돌려주고 끝났는데 CLI 종료가 미룸만 남겨 실행이 열린 채 남았다");
+    }
+}
+
+/// 검사가 재시도(피드백)로 돌려주기로 정한 뒤 `CheckingGuard`가 떨어지기 전에 CLI가 끝나면, 그 CLI 종료가 직접 닫아야 한다(미룸만 남기면 아무도 닫지 않는다)
+#[tokio::test]
+async fn 검사가_피드백으로_정한_뒤에는_checking이_내려가_cli_종료가_직접_닫는다() {
+    for turn_failed in [false, true] {
+        let fake = FakeViolation::new();
+        let run = fake.close.open("요청").await;
+        run.terminal().last_feedback = Some("검증 결과".to_owned());
+        let _checking = CheckingGuard::enter(&run).unwrap();
+        assert_eq!(retry_route(&fake.close.host.state, &run), Retry::Feedback);
+        assert!(!run.terminal().checking, "피드백으로 정했으면 같은 잠금에서 checking을 내려야 한다");
+        if turn_failed {
+            terminal_turn_failed(&*fake, Some("rate_limit")).await;
+        } else {
+            terminal_cli_ended(&*fake).await;
+        }
+        assert_eq!(fake.finished().len(), 1, "turn_failed={turn_failed}: CLI 종료가 닫아야 한다");
+        assert!(fake.close.host.state.terminal_run_closed(run.ticket));
+    }
+    // 미룸이 서 있으면 돌려주지 않고 닫는 갈래이고 checking은 부른 쪽이 내린다
+    let fake = FakeViolation::new();
+    let run = fake.close.open("요청").await;
+    let _checking = CheckingGuard::enter(&run).unwrap();
+    terminal_cli_ended(&*fake).await;
+    assert_eq!(retry_route(&fake.close.host.state, &run), Retry::CloseFailed);
+    assert!(run.terminal().checking, "닫는 갈래는 checking을 건드리지 않는다");
 }

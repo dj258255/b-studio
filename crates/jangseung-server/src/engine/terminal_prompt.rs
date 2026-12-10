@@ -523,12 +523,7 @@ impl RunEffects for EnginePromptEffects {
             let Some(registry) = &self.watches else { return Some("관문 감시의 등록부를 읽을 수 없어 확인하지 못했습니다".to_owned()) };
             // 감시는 샌드박스 id를 열쇠로 등록된다(`target.sandbox_id`)
             let control = registry.get(self.boot.sandbox_id()).or_else(|| registry.get(&self.id))?;
-            if control.view().live.is_empty() {
-                return None;
-            }
-            control.recheck().await;
-            let live = control.view().live;
-            (!live.is_empty()).then(|| live.join(" / "))
+            super::turn_front::live_watch_violation(&*control).await
         })
     }
 }

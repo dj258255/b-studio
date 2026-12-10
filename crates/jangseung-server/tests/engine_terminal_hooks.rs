@@ -468,7 +468,7 @@ async fn 훅_서버를_거친_대화_id도_같다_처리기가_패닉해도_훅�
     concrete.settle().await;
     assert_eq!(serde_json::from_str::<Value>(&world.stored_text(&id)).unwrap()["terminalConversation"]["id"], "conv-9");
     // 대화 id가 객체가 아닌 값이거나 틀린 꼴이면 기억하지 않는다
-    let (status, _) = call(&handlers, "/stop", &json!({ "session_id": "--resume" })).await;
+    let (status, _) = call(&handlers, "/notification", &json!({ "session_id": "--resume" })).await;
     assert_eq!(status, 500, "옮기지 않은 처리기는 실패다");
     concrete.settle().await;
     assert_eq!(serde_json::from_str::<Value>(&world.stored_text(&id)).unwrap()["terminalConversation"]["id"], "conv-9");
@@ -498,8 +498,10 @@ async fn 열린_실행이_없으면_cli_표시만_내리고_통과한다() {
     assert_eq!(handlers.session_end(&input).await, Ok(()));
 }
 
+/// 점유만 있고 실행이 아직 붙지 않은 틈(요청 시작이 준비하는 중): 닫을 실행이 없다. Node의 `openTerminalRun`도 그 틈에는 실행을 못 찾는다(CLI 표시는 내리고 통과한다).
+/// 열린 실행을 닫는 갈래(취소·실패로 닫고 되돌림, 검사 중이면 미룸)는 `engine_terminal_stop.rs`가 진짜 실행으로 본다
 #[tokio::test]
-async fn 열린_터미널_실행이_있으면_닫을_길이_없어_통과가_아니라_실패이고_표시는_내린다() {
+async fn 점유만_있고_실행이_붙지_않았으면_닫을_것이_없어_표시만_내리고_통과한다() {
     let _serial = SERIAL.lock().await;
     let world = World::new();
     let engine = start(&world, &[]).await;
@@ -508,16 +510,12 @@ async fn 열린_터미널_실행이_있으면_닫을_길이_없어_통과가_아
     let handlers = dynamic(&concrete);
     let _log = open_fake(&engine, &id).await;
     concrete.note().await.unwrap();
-    engine.app.begin_terminal_run_for_test(&id, "run-1").unwrap();
-    // 훅 서버의 답은 5xx다(`{"error": …}`): 통과(200)로 답하지 않는다
+    let ticket = engine.app.begin_terminal_run_for_test(&id, "run-1").unwrap();
     let (status, answer) = call(&handlers, "/session-end", &json!({ "hook_event_name": "SessionEnd", "reason": "prompt_input_exit" })).await;
-    assert_eq!(status, 500, "{answer}");
-    assert!(answer["error"].as_str().unwrap().contains("열린 터미널 실행"), "{answer}");
-    // CLI는 끝났다: 실패해도 표시는 내린다(Node는 `terminalCliEnded` 앞에서 내린다)
+    assert_eq!((status, &answer), (200, &json!({})));
     assert!(!cli_alive(&engine, &id));
-    // 다시 와도 같다(실행은 그대로 열려 있다)
-    let (status, _) = call(&handlers, "/session-end", &json!({ "reason": "other" })).await;
-    assert_eq!(status, 500);
+    // 점유는 그대로다(닫을 실행이 없으니 아무것도 건드리지 않았다)
+    assert_eq!(engine.app.terminal_run_flags_for_test(&id, ticket).map(|(flags, _)| flags.2), Some(false));
 }
 
 #[tokio::test]

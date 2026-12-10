@@ -120,6 +120,20 @@ pub async fn verify_watch(watch: Option<&dyn WatchProbe>) -> Option<String> {
     None
 }
 
+/// `liveWatchViolation(sessionId)`(요청 시작이 새 실행을 열 때): 살아 있는 위반이 있으면 한 번 더 검사해 그 글, 없으면 `None`.
+/// 다시 검사를 기다리는 데 상한([`WATCH_RECHECK_LIMIT`])을 둔다(H6e-6): 일꾼이 끝을 알리지 못하고 죽으면 `recheck`가 끝나지 않아 요청 시작 훅이 멈춘다.
+/// 상한이 지나면 "위반 없음"이 아니라 믿을 수 없는 감시로 읽는다(`None`은 여는 쪽이다). 감시 등록이 없는 경우는 부르는 쪽이 정한다(Node처럼 감시하지 않는 터미널)
+pub async fn live_watch_violation(watch: &dyn WatchProbe) -> Option<String> {
+    if watch.view().live.is_empty() {
+        return None;
+    }
+    if tokio::time::timeout(WATCH_RECHECK_LIMIT, watch.recheck()).await.is_err() {
+        return Some(format!("관문 감시가 제때 다시 검사하지 못했습니다: {}", watch.view().live.join(" / ")));
+    }
+    let live = watch.view().live;
+    (!live.is_empty()).then(|| live.join(" / "))
+}
+
 // ───────────────────────── 효과 ─────────────────────────
 
 /// 턴 끝의 앞쪽이 세션에서 읽고 하는 것. 진짜는 [`EngineFrontHost`], 시험은 호출을 기록하거나 일부러 실패하는 효과를 끼운다
