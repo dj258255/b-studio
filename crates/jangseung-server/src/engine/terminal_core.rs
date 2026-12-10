@@ -944,6 +944,14 @@ impl TerminalCore {
         Some(Presence { cli_alive: state.cli, start_pending_since: state.start_pending_since })
     }
 
+    /// 이 세션의 터미널이 지금 떠 있거나 여는 중인가(열기가 실패한 뒤 되돌려도 되는지 가리는 데 쓴다: 살아 있거나 다른 열기가 도는 것은 건드리지 않는다)
+    pub fn is_active(&self, session: &str) -> bool {
+        self.get(session).is_some_and(|cell| {
+            let state = cell.lock();
+            state.live.is_some() || state.opening.is_some()
+        })
+    }
+
     pub fn cli_alive(&self, session: &str) -> bool {
         self.presence(session).is_some_and(|presence| presence.cli_alive)
     }

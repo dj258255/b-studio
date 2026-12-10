@@ -521,8 +521,8 @@ impl RunEffects for EnginePromptEffects {
     fn live_watch_violation(&self) -> BoxFut<'_, Option<String>> {
         Box::pin(async move {
             let Some(registry) = &self.watches else { return Some("관문 감시의 등록부를 읽을 수 없어 확인하지 못했습니다".to_owned()) };
-            // 감시는 샌드박스 id를 열쇠로 등록된다(`target.sandbox_id`)
-            let Some(control) = registry.get(self.boot.sandbox_id()).or_else(|| registry.get(&self.id)) else { return Some(super::turn_front::WATCH_MISSING.to_owned()) };
+            // 감시는 샌드박스 id를 열쇠로 등록된다(`target.sandbox_id`). **다른 열쇠(세션 id)로 한 번 더 찾지 않는다**: 열쇠를 틀리게 등록한 감시를 이 세션의 것으로 읽으면 확인하지 않은 감시를 믿게 된다(ADR-339)
+            let Some(control) = registry.get(self.boot.sandbox_id()) else { return Some(super::turn_front::WATCH_MISSING.to_owned()) };
             super::turn_front::live_watch_violation(&*control).await
         })
     }

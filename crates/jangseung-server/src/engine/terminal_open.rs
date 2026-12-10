@@ -1,6 +1,6 @@
-//! 터미널 열기 앞 준비(H8a+b, ADR-337, #1807). 엔진이 이 컴퓨터 방식 터미널 백엔드(`HostTerminalBackend`)를 쥐고, 훅 스크립트를 돌릴 node 경로를 정하고,
-//! 처리기에 감시 등록부(`with_watches`)를 꽂고, **열기 범위**를 claude-code + 이 컴퓨터 방식으로 좁힌다. 열기 라우트는 아직 501이다: 이 모듈의 `prepare_terminal_open`을 부르는 곳은
-//! 시험뿐이고, 켜는 조각(H8c)이 열기 분기에서 부른다.
+//! 터미널 열기 앞 준비(H8a+b, ADR-337, #1807)와 열기 성공 길(H8c, ADR-339, #1811). 엔진이 이 컴퓨터 방식 터미널 백엔드(`HostTerminalBackend`)를 쥐고, 훅 스크립트를 돌릴 node 경로를 정하고,
+//! 처리기에 감시 등록부(`with_watches`)를 꽂고, **열기 범위**를 claude-code + 이 컴퓨터 방식으로 좁힌다. `open_terminal`이 열기 라우트의 `open` 분기다:
+//! 준비 → 관문(처리기 꽂음) → `TerminalCore::open`(ping이 통과한 뒤에만 PTY) → 실패·패닉이면 되돌림.
 //!
 //! **막는 검사로서 지키는 것**(AGENTS.md "막는 검사를 고칠 때")
 //! - `open_scope`는 **허용 목록(여는 쪽)**이다. 넓게 맞추면 범위 밖이 범위 안이 된다. 그래서 이름은 글자 그대로(`claude-code`) 견주고(공백·대소문자·보이지 않는 글자를 다듬지 않는다),
@@ -22,11 +22,16 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
 use super::cleanup::CleanupConfig;
+use super::create_run::CatchPanic;
 use super::create::{self, TerminalMode};
 use super::serve::EngineApp;
 use super::terminal_host::{HostBackendConfig, HostTerminalBackend};
+use super::terminal_core::{BoxFut, SizeRequest, TerminalBackend, TerminalTarget};
+use super::terminal_gateway::{start_with_handlers, GatewayHandlers};
 use super::terminal_hooks::TerminalHooks;
-use super::terminal_run::RunHost;
+use super::terminal_watch::NodeGuard;
+use super::terminal_run::{EngineRunHost, RunHost};
+use jangseung_guard::js_json::JsValue;
 use crate::auth::{self, Env};
 
 /// 훅 스크립트를 돌릴 node를 가리키는 환경 변수(절대 경로)
@@ -159,6 +164,16 @@ fn resolve_hook_node_identity(env: &Env, process_env: &[(String, String)]) -> Re
     Err(format!("node를 찾지 못했습니다. {NODE_HELP}"))
 }
 
+/// 정한 node가 지금도 **그 파일**인지 보는 검사(경로뿐 아니라 신원). 막는 쪽: 지워졌거나 실행 파일이 아니게 됐거나 다른 파일이 됐거나 내용이 바뀌었거나 읽지 못하면 모두 `Err`다.
+/// 열기 앞(`host_backend`)과 감시 주기(`GatewayFiles`)가 같은 검사를 쓴다: 확인하는 쪽과 도는 쪽이 같은 파일을 같은 규칙으로 읽는다
+fn node_guard(path: String, pinned: NodeIdentity) -> NodeGuard {
+    Arc::new(move || match check_node_file(&path) {
+        Ok((real, identity)) if real == path && identity == pinned => Ok(()),
+        Ok(_) => Err("훅을 돌리는 node가 다른 파일로 바뀌었거나 내용이 바뀌었습니다".to_owned()),
+        Err(reason) => Err(format!("훅을 돌리는 node를 더는 쓸 수 없습니다({reason})")),
+    })
+}
+
 // ───────────────────────── 엔진이 쥐는 것 ─────────────────────────
 
 /// 준비하지 못한 까닭. `status`는 열기 응답의 상태 코드다
@@ -178,9 +193,28 @@ impl OpenRefusal {
 pub struct PreparedOpen {
     pub backend: Arc<HostTerminalBackend>,
     pub handlers: Arc<TerminalHooks>,
+    host: EngineRunHost,
+}
+
+/// 열기가 실패한 까닭. `status`는 응답의 상태 코드다
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenFailure {
+    pub status: u16,
+    pub message: String,
+}
+
+/// Node `cliModelOverride`: 앞뒤 공백을 걷고, 비었거나 `local-cli`로 시작하면 없는 것이다
+fn cli_model_override(model: &str) -> Option<String> {
+    let value = jangseung_guard::js::trim(model);
+    (!value.is_empty() && !value.starts_with("local-cli")).then(|| value.to_owned())
 }
 
 impl EngineApp {
+    /// 이미 만들어 둔 백엔드(없으면 `None`). 만들지 않고 node도 다시 보지 않는다: 세션을 멈출 때 기억한 관문을 잊는 데만 쓴다
+    pub(super) fn existing_host_backend(&self) -> Option<Arc<HostTerminalBackend>> {
+        self.host_backend_cell().lock().unwrap_or_else(PoisonError::into_inner).as_ref().map(|(backend, _)| backend.clone())
+    }
+
     /// 이 서버의 이 컴퓨터 방식 터미널 백엔드. 처음 부를 때 만들고 그 뒤로는 같은 것을 준다(감시 등록부와 준비한 관문의 기억이 한 곳에 있게).
     /// 만들지 못하면(node·관문 폴더) 까닭을 돌려주고 기억하지 않는다. 만든 뒤에도 부를 때마다 node가 아직 쓸 수 있는지 다시 본다
     pub fn host_backend(&self) -> Result<Arc<HostTerminalBackend>, String> {
@@ -206,6 +240,8 @@ impl EngineApp {
             account_dir: None,
         };
         let backend = Arc::new(HostTerminalBackend::new(config));
+        // 감시가 주기마다 같은 파일인지 다시 본다: 열린 뒤에 덮어쓴 node가 다음 훅부터 돌지 못하게(ADR-339)
+        backend.set_node_guard(node_guard(backend.node_path().to_owned(), identity));
         *cell = Some((backend.clone(), identity));
         Ok(backend)
     }
@@ -224,6 +260,96 @@ impl EngineApp {
         open_scope(&scope).map_err(|reason| OpenRefusal::new(501, reason))?;
         let backend = self.host_backend().map_err(|reason| OpenRefusal::new(501, reason))?;
         let handlers = self.terminal_handlers_watched(id, backend.watches()).await.map_err(|_| OpenRefusal::new(409, "세션 표를 읽지 못해 열지 않습니다"))?;
-        Ok(PreparedOpen { backend, handlers })
+        Ok(PreparedOpen { backend, handlers, host })
+    }
+
+    /// `POST /api/sessions/:id/terminal`의 `open`(Node `openSessionTerminal(id, sessionTerminalTarget(id), body)`). 순서: 준비(범위·node·처리기, 아무것도 만들지 않음) →
+    /// 관문 띄우기(`TerminalCore::open`이 부른다) → 훅 ping이 통과해야만 PTY → 감시 등록. 성공하면 `Ok`(응답은 200 `{"ok":true}`).
+    ///
+    /// **되돌림**(실패·패닉·Future가 버려짐·종료 신호): 여는 일은 따로 띄운 작업이라 부른 쪽이 끊겨도 끝까지 가고, 실패하면(패닉 포함) 그 작업이 이 세션의 관문 서버를 닫고 관문 폴더의 파일(토큰 포함)과
+    /// 기억한 관문을 지운다. PTY·감시 등록은 코어가 실패 때 거둔다. 터미널이 이미 살아 있거나 다른 열기가 도는 중이면 건드리지 않는다(그 터미널의 것이다).
+    /// 남는 한계: 종료 신호 뒤 프로세스가 곧바로 끝나면 되돌리는 작업이 돌 틈이 없어 관문 폴더(0700)가 남을 수 있다(다음 시작의 정리가 치운다).
+    pub async fn open_terminal(self: &Arc<Self>, id: &str, size: SizeRequest) -> Result<(), OpenFailure> {
+        let PreparedOpen { backend, handlers, host } = self.prepare_terminal_open(id).await.map_err(|refusal| OpenFailure { status: refusal.status, message: refusal.message })?;
+        let host = Arc::new(host);
+        let boot = host.boot().clone();
+        let sandbox_id = boot.sandbox_id().to_owned();
+        let model = host.with_snapshot(|snapshot| snapshot.prop("modelId").and_then(JsValue::as_str).and_then(cli_model_override)).flatten();
+        let weak = Arc::downgrade(self);
+
+        let gateway: Arc<dyn Fn() -> BoxFut<'static, Result<String, String>> + Send + Sync> = {
+            let (weak, id, handlers) = (weak.clone(), id.to_owned(), handlers);
+            Arc::new(move || {
+                let (weak, id, handlers) = (weak.clone(), id.clone(), handlers.clone());
+                Box::pin(async move {
+                    let app = weak.upgrade().ok_or_else(|| "서버가 끝나는 중입니다".to_owned())?;
+                    let handlers: Arc<dyn GatewayHandlers> = handlers;
+                    let address = app.gateways().ensure(&id, start_with_handlers(move || handlers, "127.0.0.1".to_owned())).await?;
+                    Ok(serde_json::json!({ "hookUrl": address.hook_url, "hookToken": address.hook_token, "mcpUrl": address.mcp_url, "mcpToken": address.mcp_token }).to_string())
+                })
+            })
+        };
+        let target = TerminalTarget {
+            sandbox_id: sandbox_id.clone(),
+            root: boot.state_dir().to_owned(),
+            cli: Some("claude".to_owned()),
+            model,
+            alive: Some({
+                let host = host.clone();
+                Arc::new(move || host.still_current())
+            }),
+            gateway: Some(gateway),
+            resume_conversation: Some({
+                let boot = boot.clone();
+                // 기억한 대화가 지금 띄울 CLI의 것일 때만 이어 붙인다
+                Arc::new(move || boot.terminal_conversation().filter(|(cli, _)| cli == "claude").map(|(_, conversation)| conversation))
+            }),
+            on_violation: Some({
+                let (weak, id) = (weak, id.to_owned());
+                Arc::new(move |reason: &str| {
+                    // 감시가 찾은 위반(관문 파일 변조·훅 없이 뜬 CLI·훅 node가 바뀜)은 세션 쪽에서 처리한다(Node `terminalViolation(id, reason)`)
+                    let (Some(app), Ok(runtime)) = (weak.upgrade(), tokio::runtime::Handle::try_current()) else {
+                        eprintln!("[b-studio] 감시가 찾은 위반을 세션에 알리지 못했습니다(서버가 끝나는 중이거나 실행기를 찾지 못했습니다): {reason}");
+                        return;
+                    };
+                    let (id, reason) = (id.clone(), reason.to_owned());
+                    runtime.spawn(async move {
+                        match app.terminal_violation_host(&id).await {
+                            Ok(violation_host) => super::violation_run::terminal_violation(&violation_host, &reason).await,
+                            Err(message) => eprintln!("[b-studio] 감시가 찾은 위반을 받을 세션이 없습니다({message}): {reason}"),
+                        }
+                    });
+                })
+            }),
+            tap: None,
+        };
+
+        let (app, session) = (self.clone(), id.to_owned());
+        let backend_for_open: Arc<dyn TerminalBackend> = backend.clone();
+        // 부른 쪽이 끊겨도 끝까지 가는 별도 작업이다. 패닉은 오류로 바꿔 같은 되돌림을 탄다
+        let work = tokio::spawn(async move {
+            let core = app.terminals().clone();
+            let outcome = CatchPanic::new(async { core.open(&session, Arc::new(target), size, backend_for_open, None).await }).await;
+            let failure = match outcome {
+                Ok(Ok(_)) => return Ok(()),
+                Ok(Err(error)) => OpenFailure { status: error.status, message: error.message },
+                Err(()) => OpenFailure { status: 500, message: "터미널을 여는 중 내부 오류가 났습니다".to_owned() },
+            };
+            undo_open(&app, &session, &sandbox_id, &backend).await;
+            Err(failure)
+        });
+        work.await.unwrap_or_else(|_| Err(OpenFailure { status: 500, message: "터미널을 여는 작업이 끝나지 못했습니다".to_owned() }))
+    }
+}
+
+/// 열기가 실패한 뒤 만들던 것을 되돌린다: 관문 서버, 관문 폴더의 파일(토큰 포함), 기억한 관문. 터미널이 살아 있거나 다른 열기가 도는 중이면 그 터미널의 것이라 건드리지 않는다
+/// (PTY·감시 등록은 코어가 실패 때 거둔다). 서버가 끝나는 중이어도 한다. 하나가 실패해도 다음을 한다
+async fn undo_open(app: &Arc<EngineApp>, id: &str, sandbox_id: &str, backend: &Arc<HostTerminalBackend>) {
+    if app.terminals().is_active(id) {
+        return;
+    }
+    app.gateways().close(id).await;
+    if let Err(message) = TerminalBackend::remove(backend.as_ref(), sandbox_id).await {
+        eprintln!("[b-studio] 열기에 실패한 터미널의 관문 설정을 지우지 못했습니다: {message}");
     }
 }

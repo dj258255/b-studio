@@ -182,11 +182,25 @@ pub struct GatewayFiles {
     saved: Arc<SavedGateway>,
     /// 있으면 기억 맵에서 지워진(세션이 끝난) 관문은 검사도 복구도 하지 않고 `Failed`다
     gateways: Option<Arc<HostGateways>>,
+    /// 훅 스크립트를 돌리는 node가 정해 둔 그 파일인가(H8c, ADR-339). `Err`는 바뀌었거나 읽지 못한 까닭이다. 없으면 보지 않는다(이 엔진의 백엔드는 늘 단다)
+    node_guard: Option<NodeGuard>,
 }
+
+/// 훅을 돌리는 node가 정한 그 파일 그대로인지 보는 검사(막는 쪽: 읽지 못하면 `Err`). **블로킹**이다(감시가 `spawn_blocking`에서 부른다)
+pub type NodeGuard = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
+
+/// node가 바뀐 것을 위반 목록에 적는 이름(관문 파일 이름 옆에 적힌다)
+pub const NODE_VIOLATION_NAME: &str = "훅을 돌리는 node";
 
 impl GatewayFiles {
     pub fn new(saved: Arc<SavedGateway>, gateways: Option<Arc<HostGateways>>) -> Self {
-        Self { saved, gateways }
+        Self { saved, gateways, node_guard: None }
+    }
+
+    /// 훅 node의 신원 검사를 단다. 바뀌었으면 관문 파일을 되돌리지 못한 것과 같은 위반(`restore_error`가 있는 `Changed`)이다: 바뀐 node는 서버가 되돌릴 수 없다
+    pub fn with_node_guard(mut self, guard: Option<NodeGuard>) -> Self {
+        self.node_guard = guard;
+        self
     }
 
     /// 이 감시가 보는 관문이 지금도 기억 맵에 있는 그것인가(지운 관문 폴더를 되살리지 않는다)
@@ -203,15 +217,27 @@ impl FileInspector for GatewayFiles {
         if !self.still_current() {
             return FileCheck::Failed;
         }
+        // node는 관문 파일과 따로 본다: 바뀌었으면 파일이 멀쩡해도 위반이다(다음 훅부터 바뀐 node가 돈다)
+        let node_problem = self.node_guard.as_ref().and_then(|guard| guard().err());
         let names = self.saved.violations();
-        if names.is_empty() {
+        if names.is_empty() && node_problem.is_none() {
             return FileCheck::Clean;
         }
         // 복구 직전에 한 번 더 본다(검사하는 사이 세션이 끝났을 수 있다)
         if !self.still_current() {
             return FileCheck::Failed;
         }
-        restore_and_verify(names, || self.saved.restore().map_err(|error| error.message()), || self.saved.violations())
+        let files = if names.is_empty() { FileCheck::Clean } else { restore_and_verify(names, || self.saved.restore().map_err(|error| error.message()), || self.saved.violations()) };
+        let Some(problem) = node_problem else { return files };
+        // 바뀐 node는 되돌릴 수 없다(같은 사용자는 ctime을 되돌리지 못하고, 서버는 사용자의 파일을 다시 쓰지 않는다): 되돌리지 못한 위반이다
+        let node_text = format!("{problem}. 서버를 다시 띄우기 전에는 이 터미널의 훅을 믿을 수 없습니다");
+        match files {
+            FileCheck::Changed { mut names, restore_error } => {
+                names.push(NODE_VIOLATION_NAME.to_owned());
+                FileCheck::Changed { names, restore_error: Some(restore_error.map_or(node_text.clone(), |error| format!("{error}; {node_text}"))) }
+            }
+            _ => FileCheck::Changed { names: vec![NODE_VIOLATION_NAME.to_owned()], restore_error: Some(node_text) },
+        }
     }
 }
 

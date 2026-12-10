@@ -352,7 +352,13 @@ async fn dispose_session_terminal(app: &Arc<EngineApp>, id: &str, sandbox_id: &s
         closing.await?;
         match cleanup.terminal_mode {
             Some(TerminalMode::Container) => remove_container_backend(cleanup, sandbox_id).await,
-            Some(TerminalMode::Host) => remove_host_backend(cleanup, sandbox_id).await,
+            Some(TerminalMode::Host) => {
+                // 엔진이 쥔 백엔드가 기억한 관문(토큰이 든 기대 파일)을 폴더를 지우기 전에 잊는다(H8c, ADR-339). 열린 적이 없으면 백엔드가 없고 잊을 것도 없다
+                if let Some(backend) = app.existing_host_backend() {
+                    backend.forget_sandbox(sandbox_id);
+                }
+                remove_host_backend(cleanup, sandbox_id).await
+            }
             None => {}
         }
         Ok::<(), String>(())

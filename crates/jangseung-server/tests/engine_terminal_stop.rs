@@ -357,8 +357,8 @@ impl ProcessSource for HookedCli {
     }
 }
 
-/// 믿을 수 있는 진짜 감시(가짜 파일·프로세스 검사)를 만들어 세션 id로 등록한다. 두 값을 시험이 끝까지 쥔다
-async fn healthy_watch(id: &str) -> (Arc<WatchRegistry>, HostWatch, WatchRegistration) {
+/// 믿을 수 있는 진짜 감시(가짜 파일·프로세스 검사)를 만들어 샌드박스 id로 등록한다(처리기가 찾는 열쇠다, ADR-339). 두 값을 시험이 끝까지 쥔다
+async fn healthy_watch(sandbox_id: &str) -> (Arc<WatchRegistry>, HostWatch, WatchRegistration) {
     let expect = ProcessExpect { kind: CliKind::Claude, cli_path: WATCH_CLI.to_owned(), settings_path: WATCH_SETTINGS.to_owned(), mcp_path: WATCH_MCP.to_owned() };
     let config = WatchConfig { file_interval: Duration::from_secs(3600), ps_interval: Duration::from_secs(3600), ..WatchConfig::default() };
     let watch = HostWatch::spawn(WatchSetup { files: Arc::new(CleanFiles), expect, root_pid: Some(100), procs: Arc::new(HookedCli), report: Arc::new(|_| {}), config });
@@ -366,7 +366,7 @@ async fn healthy_watch(id: &str) -> (Arc<WatchRegistry>, HostWatch, WatchRegistr
     tokio::time::timeout(Duration::from_secs(10), control.recheck()).await.expect("감시 검사가 끝나지 않았습니다");
     assert!(control.view().problems.is_empty() && control.view().live.is_empty(), "{:?}", control.view());
     let registry = Arc::new(WatchRegistry::default());
-    let registration = registry.register(id, control);
+    let registration = registry.register(sandbox_id, control);
     (registry, watch, registration)
 }
 
@@ -495,7 +495,8 @@ async fn rig(opts: Opts) -> Rig {
     let session = make_session(&world, &engine, answers_with_sync()).await;
     let id = session.id.clone();
     let work = world.work_dir(&id);
-    let (registry, watch, registration) = healthy_watch(&id).await;
+    let sandbox_id = world.stored(&id)["sandbox"]["id"].as_str().unwrap().to_owned();
+    let (registry, watch, registration) = healthy_watch(&sandbox_id).await;
     let entered = Arc::new(tokio::sync::Notify::new());
     let hold = Arc::new(tokio::sync::Notify::new());
     let reached = Arc::new(std::sync::atomic::AtomicBool::new(false));

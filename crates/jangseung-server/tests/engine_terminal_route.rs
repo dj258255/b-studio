@@ -395,7 +395,7 @@ async fn 터미널이_없으면_입력은_409이고_크기와_닫기는_node처�
         let response = terminal(&engine, &id, &[], body).await;
         assert_eq!((response.status(), json_of(&response)), (200, json!({ "ok": true })), "{body}");
     }
-    // 열기는 거절 갈래를 모두 지난 뒤 열기가 시작될 자리에서 501이다: 아무것도 만들지 않는다
+    // 열기는 거절 갈래를 모두 지난 뒤 준비에서 501이다(이 세계에는 훅을 돌릴 node가 없다, H8c): 아무것도 만들지 않는다
     let response = terminal(&engine, &id, &[], r#"{"action":"open","cols":80,"rows":24}"#).await;
     let (status, message) = answer(&response);
     assert_eq!(status, 501, "{message}");
@@ -755,7 +755,7 @@ async fn 열린_터미널에_입력과_크기와_닫기가_가고_구독자가_�
     let wide = "가".repeat(100_000);
     assert_eq!(answer(&terminal(&engine, &id, &[], &json!({ "action": "input", "data": wide }).to_string()).await), (413, "터미널 입력이 너무 깁니다".to_owned()));
     assert_eq!(fake.calls().len(), before);
-    // 열기 요청은 이미 열려 있어도 501이다(이 라우트는 열지 않는다): 크기도 바꾸지 않는다
+    // 이 세계에는 훅을 돌릴 node가 없어 열기 요청은 이미 열려 있어도 준비에서 501이다(H8c): 크기도 바꾸지 않는다
     assert_eq!(terminal(&engine, &id, &[], r#"{"action":"open","cols":50,"rows":20}"#).await.status(), 501);
     assert_eq!(fake.calls().len(), before);
 

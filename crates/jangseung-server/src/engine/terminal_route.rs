@@ -93,8 +93,8 @@ fn assert_local_token(env: &auth::Env, headers: &HeaderMap) -> Result<(), Respon
     }
 }
 
-/// `sessionTerminalTarget(id)`가 던지는 거절. 통과하면 세션의 백엔드 이름(`sessionBackend`)
-fn target_refusal(app: &EngineApp, engine: &Engine, id: &str) -> Result<String, Refusal> {
+/// `sessionTerminalTarget(id)`가 던지는 거절
+fn target_refusal(app: &EngineApp, engine: &Engine, id: &str) -> Result<(), Refusal> {
     let env = app.env();
     // 1) 쓸 수 있는 서버인가(`sessionTerminalAllowed`): 세션이 없어도 먼저 본다
     let terminal = create::resolve_terminal(env);
@@ -124,7 +124,7 @@ fn target_refusal(app: &EngineApp, engine: &Engine, id: &str) -> Result<String, 
     if boot.is_cancelled() || view.status_text() == "stopped" {
         return Err(Refusal::Deny(409, STOPPED_LIVE.to_owned()));
     }
-    Ok(backend)
+    Ok(())
 }
 
 /// `authorizeSessionOwner`: 터미널을 움직이는 요청(열기·입력·크기)은 세션을 만든 사람만. 인증을 끈 개인 PC는 늘 통과한다.
@@ -458,13 +458,12 @@ pub(super) async fn write(app: &Arc<EngineApp>, user: &str, id: &str, headers: &
         Ok(ready) => ready,
         Err(response) => return response,
     };
-    let backend = {
+    {
         let engine = locked(&shared);
-        match manage_refusal(&engine, id, user, &policy).and_then(|()| target_refusal(app, &engine, id)) {
-            Ok(backend) => backend,
-            Err(refusal) => return refusal.into_response(),
+        if let Err(refusal) = manage_refusal(&engine, id, user, &policy).and_then(|()| target_refusal(app, &engine, id)) {
+            return refusal.into_response();
         }
-    };
+    }
     let request = match parse_request(raw).await {
         Parsed::Ok(request) => request,
         Parsed::Invalid(message) => return error_json(400, &format!("터미널 요청이 올바르지 않습니다: {message}")),
@@ -481,7 +480,12 @@ pub(super) async fn write(app: &Arc<EngineApp>, user: &str, id: &str, headers: &
     let core = app.terminals().clone();
     let id = id.to_owned();
     match request {
-        Request::Open(_) => not_implemented(&open_not_ready(&backend)),
+        Request::Open(size) => match app.open_terminal(&id, size).await {
+            Ok(()) => json_body(200, "{\"ok\":true}".to_owned()),
+            // 준비의 거절(범위 밖·node 없음)은 501, 열 수 없는 세션은 409, 열다 실패하면 502다(코어가 정한다)
+            Err(failure) if failure.status == 501 => not_implemented(&failure.message),
+            Err(failure) => error_json(failure.status, &failure.message),
+        },
         Request::Input(data) => done(tokio::task::spawn_blocking(move || core.write(&id, &data)).await),
         Request::Resize(size) => done(tokio::task::spawn_blocking(move || core.resize(&id, size)).await),
         Request::Close => done(tokio::task::spawn_blocking(move || {
@@ -501,14 +505,6 @@ fn done(result: Done) -> Response {
         Ok(Err(error)) => error_json(error.status, &error.message),
         Err(_) => error_json(500, "터미널 요청을 처리하다 오류가 났습니다"),
     }
-}
-
-/// 열기가 시작될 자리에서 아무것도 만들기 전에 답하는 501의 글. 서버 경로는 싣지 않는다
-fn open_not_ready(backend: &str) -> String {
-    if backend == "claude-code" {
-        return "세션 터미널을 여는 단계에 닿았습니다. 이 엔진은 아직 터미널을 열지 않아(세션 관문의 훅 처리기를 옮긴 뒤에 켭니다) 아무것도 열지 않았습니다".to_owned();
-    }
-    "세션 터미널을 여는 단계에 닿았습니다. 이 세션의 AI는 Claude Code가 아니고, 이 엔진은 아직 터미널을 열지 않아(Claude Code도 마찬가지입니다) 아무것도 열지 않았습니다".to_owned()
 }
 
 #[cfg(test)]
