@@ -17579,6 +17579,44 @@ Node의 `saveCheckpoint`(`sessions.ts` 2141~2200)는 커밋을 부른 뒤 세션
 - 진짜 체크포인트 만들기(H6d-2b)에서 부르는 길과 desk에 보이는 길은 없다(연결 H6e). 엔진 호스트는 새로 만든 세션의 첫 체크포인트로만 진짜 세션 시험을 했다(더 새 체크포인트를 만드는 길이 아직 없어 "센 사이에 새 체크포인트" 갈래는 가짜 호스트와 값 시험으로 확인했다).
 - 10초 제한은 Node 값이고 다시 재지 않았다. 알릴 문턱(20·400)은 옛 값이고 이 저장소에서 잰 값이 아니다.
 - 실험 경로(다른 러너·샌드박스 제공자)는 확인하지 않았다.
+## ADR-322 Rust 엔진이 체크포인트 저장의 커밋 입력 조립과 호출을 더하되 기억한 Git이 없거나 스냅샷과 다르면 커밋하지 않고 시크릿 검사·커밋 알림·통과 트레일러는 늘 켜며 알아보지 못한 답은 실패로 돌려준다
+
+상태: 채택([H6d 조사](https://github.com/dj258255/b-studio/issues/1763)의 H6d-2a, 이슈 #1767, 추적 #1763). **어디에도 잇지 않았다**(시험이 부른다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(시험만 돌렸다)
+관련: ADR-320(H6d-1 상태 부품), ADR-297(H6a-1 훅 세트·Git 기억), ADR-131(코드 변경+빈 트레일러 거절), ADR-217(저장 실패 갈래 판정), 트러블슈팅 640~644, 조사 `local-notes/조사/2026-12-10 H6d 체크포인트 저장 조각.md`
+
+### 맥락
+Node의 `saveCheckpoint`(`sessions.ts` 2141~2200)와 부르는 쪽(8591~8594)은 게이트를 통과한 뒤 커밋 입력을 만든다: 추적기 지문을 생성 파일로 나눈 `expectStaged`·`expectExcluded`, 제목, 본문, 트레일러, `expectedHead`, 시크릿 검사, `onCommitted`. 커밋 자체(스테이징 대조·부모 확인·`update-ref`)는 `jangseung-io`가 이미 한다. 이 조각은 **그 막는 검사를 부르는 쪽**이라, 입력을 만드는 자리가 여는 쪽으로 틀리면(기대를 빼먹거나 확인하지 못한 상태를 통과로 두면) 커밋 안의 검사가 있어도 소용이 없다. 커밋 뒤 순서와 실패 갈래는 H6d-2b다.
+
+### 결정
+1. **`commit_checkpoint`**(`engine/checkpoint_commit.rs`): 순서는 기억 확인 → 본문·트레일러 → 생성 파일 읽기(1차) → 추적기 지문 읽기·나누기 → 변경 목록 → 생성 파일 변경 읽기(2차) → 제목 → `commit` 호출 → 결과 읽기 → (변경이 없고 생성 파일이 바뀌었으면) `refreshExcludedSnapshot`. Node의 순서와 같다(`tracker.tracked`는 `pendingExcludedFiles()` await 뒤에 읽는다). 결과는 `CommitOutcome::{Committed, NoChange}`와 `CommitError{failure, committed_sha}`로 돌려주고 세션 상태는 바꾸지 않는다. 엔진판 `commit_session_checkpoint`는 Git 기억(`LiveBoot::git_memory`)·스냅샷의 마지막 체크포인트·프로젝트 값(`conventionalCommits`)을 읽어 같은 함수를 부른다.
+2. **오류 종류 타입**: `HeadMoved{expected, actual}`·`StagedMismatch{files}`(코어 `decide_save_failure`가 쓰는 둘)와 `Other(..)`(기억 없음·기억과 스냅샷 불일치·본문 실패·훅·충돌·체크포인트 오류·I/O·알아보지 못한 답). **답을 읽는 쪽은 막는 쪽이다**: 성공은 `ok: true`와 `value`가 있을 때만이고, `value`는 `null`(변경 없음)이거나 40자리 소문자 sha를 가진 체크포인트이며 `onCommitted`가 알려 준 sha와 같아야 한다. 알아보지 못한 종류·모양은 모두 실패(`Other(Unreadable)`)다. 어느 실패에도 `onCommitted`가 알려 준 sha를 `committed_sha`로 함께 준다(체크포인트가 HEAD에 오른 뒤에 실패했는지 부르는 쪽이 알 수 있다).
+3. **결정 D1: `hasFindSecrets`는 늘 켠다.** 시크릿을 쥔 세션이면 훅 세트가 `findSecrets`에 답하지 않아 커밋이 `Hook` 오류로 실패한다(fail-closed). 쥐지 않는 세션의 훅은 "비밀 없음"으로 답한다. `hasOnCommitted`도 늘 켠다. `allowEmpty`는 늘 끈다(DB만 바뀐 저장은 이 엔진에 없다).
+4. **`expectStaged`·`expectExcluded`는 비어 있어도 배열로 넘긴다.** `jangseung-io`의 `pairs()`는 키가 없으면 "대조 안 함"이고 빈 배열이면 "아무것도 기대하지 않음"이다. 게이트가 아무것도 보지 못했는데 파일이 생긴 저장은 `StagedMismatch`다. 나누기는 이름이 **정확히 같은 글자**일 때만 생성 파일로 본다.
+5. **조사 4-2의 틈을 닫은 방법**
+   - ③ `expectedHead`(Git 기억)와 `snapshot.checkpoints[0]`: 두 값이 다르거나 기억이 없으면 **커밋하지 않는다**(`MemoryDisagrees`·`NoGitMemory`). Node는 기억이 없으면 `expectedHead`를 빼고 커밋한다. 목록 갱신과 `remember_git`을 한 효과 호출로 묶는 것(D3)은 d-2b가 한다. 그 호출이 두 값을 같은 sha로 맞추지 못하면 이 확인이 저장을 막는다.
+   - ② 생성 파일 나눔이 두 번 읽히는 사이(나누기 한 번, 커밋 안의 `excluded_mismatch` 한 번) 제공자의 답이 바뀌어도 열리지 않는다. 한 파일이 일반 파일에서 생성 파일로(또는 반대로) 옮겨 가면 `StagedMismatch`로 멈춘다(양쪽 방향 시험). 생성 파일 변경(`excludedChanged`)은 Node처럼 따로 한 번 더 읽는다.
+   - ⑦ `allowEmpty`: 늘 끈다. ⑧ 시크릿: 결정 3. ①(쓰기 훅이 `saving` 단계를 거절하는가)·⑤(`passed_stages`가 이번 통과의 것인가)·⑥(취소·중지·위반이 끼는 순서)·⑨(저장 중 위반 접수)는 **부르는 쪽(d-2b·H6e)의 일이다**: 이 함수는 받은 `passed_stages`를 그대로 `Workflow-Passed`로 적고, 어디에도 잇지 않았으므로 지금은 열리지 않는다. 잇는 쪽이 `passed_stages`를 이번 통과의 값으로 만드는지 H6e가 확인한다. ①은 커밋의 양방향 대조가 닫는다(시험).
+6. **`Workflow-Passed` 트레일러는 늘 붙인다**(`passed_stages`가 `Vec`이고 비어 있으면 `none`). Node는 `passedStages`가 없으면 트레일러를 빼고, 그러면 코드 변경+빈 트레일러 거절(ADR-131)이 꺼진다. 게이트를 거치지 않은 저장은 이 함수를 부를 수 없다.
+7. **생성 파일만 바뀐 경우**(커밋이 `null`): `excludedChanged`가 있으면 `refreshExcludedSnapshot(head, expectExcluded)`를 부르고(`expected`를 넘긴다: 게이트가 본 생성 파일과 다르면 `StagedMismatch`) 결과에 `reload_project`(= `excludedChanged`에 `studio.yaml`)를 담는다. 다시 읽기(F3)는 d-2b가 `reload_project`를 보고 한다. 커밋된 경우의 `reload_project`는 `specChanged || excludedChanged.includes(SPEC_FILE)`다.
+
+### Node와 다른 점
+1. 기억한 Git이 없으면 커밋하지 않는다(Node는 `expectedHead`를 빼고 커밋한다).
+2. 기억한 Git과 스냅샷의 마지막 체크포인트가 다르면 커밋하지 않는다(Node는 둘이 다른 순간을 허용한다).
+3. `hasFindSecrets`를 세션이 시크릿을 쥐는지와 상관없이 켠다.
+4. `Workflow-Passed` 트레일러는 늘 붙는다.
+5. 오류는 던지지 않고 값으로 돌려준다. 알아보지 못한 답은 실패다.
+6. 같은 점: 순서(추적기 지문은 생성 파일을 읽은 뒤에 읽는다), 제목 규칙(`conventionalCommits`가 켜 있으면 `generateCommitSubject`, 아니면 `요청: <요청>`), 본문·트레일러 글자(진짜 TS를 부르는 벡터로 1152사례·제목 200사례).
+
+### 검증
+- 고치기 전: 새 시험이 컴파일되지 않았다(`unresolved import jangseung_server::engine::checkpoint_commit`). 모듈을 넣은 뒤 시험의 첫 실행에서 6개가 실패했는데 모두 시험 설계 문제였다: 생성 파일은 **git이 무시하는 파일만** 센다(트러블슈팅 644)·끼어들기 시험의 전제 횟수.
+- 진짜 git 시험(임시 저장소, `tests/engine_checkpoint_commit.rs`): 정상 저장, 게이트가 본 뒤 파일 더하기·바꾸기·지우기·링크로 바꿔치기·아무것도 보지 못함, 기억한 체크포인트 뒤에 끼어든 커밋과 커밋 도중 끼어든 커밋(`HeadMoved`), 기억 없음·빈 기억·스냅샷과 다름, 시크릿을 쥔 세션에서 훅이 답하지 않음·시크릿을 찾음·쥐지 않는 세션에서도 훅을 부름, 커밋 알림 실패(체크포인트가 남았다고 알림), 통과 단계 없는 코드 변경, 생성 파일(검증한 그대로·게이트 뒤 바뀜·나눔이 두 번 읽히는 사이 양쪽 방향·제공자가 답하지 않음), 변경 없음(스냅샷 갱신 포함), 지문을 읽는 순서. 진짜 세션 시험(`tests/engine_checkpoint_state.rs`): 세션이 쥔 값을 읽어 커밋하고 세션 상태는 바꾸지 않음, 기억이 스냅샷과 다르면 커밋하지 않음.
+- 변이 확인(파일 복사본으로 되돌림, 시간 제한이 프로세스 그룹을 끝냄): 변이 36개를 돌렸다. 처음에 통과한 다섯: ① 성공 값의 sha 모양 확인 빼기(모양이 틀린 sha가 알림과 같은 경우가 없었음): 사례를 더했다 ② "변경 없음인데 커밋 알림이 옴"(진짜 git으로는 닿지 않는 갈래): 함수로 빼 단위 시험으로 묶었다 ③ 영향 범위 트레일러 빼기·④ `allowBreaking`을 켜기(둘 다 통합 시험에 계약 보고서가 없었음): 진짜 TS 벡터에 계약·깨는 변경 보고서를 더했다 ⑤ 세션판이 제목 규칙을 늘 끄기: 세션 시험에 제목 확인을 더했다. 나머지는 처음부터 잡혔다: `expectStaged`·`expectedHead`·`expectExcluded`를 넘기지 않기, `hasFindSecrets` 끄기, `hasOnCommitted` 빼기, `hasExcludedFiles` 빼기, 기억·스냅샷 확인 빼기, 기억 없으면 스냅샷 값으로 대신하기, 빈 기억을 있는 것으로 읽기, 통과 트레일러를 단계가 없으면 빼기, 나누기 뒤집기, 스냅샷 갱신 빼기·`expected` 빼기, `head_moved`·`staged_mismatch`·`hook`·알 수 없는 종류·값 없는 `ok`를 통과로 매핑하기, 알림 sha와 체크포인트 sha가 다른데 통과하기, 실패에 `committed_sha`를 싣지 않기, 바깥 알림을 부르지 않기·실패를 삼키기, 생성 파일을 한 번만 읽기, 추적기 지문을 생성 파일 읽기 앞에서 읽기, `allowEmpty` 켜기, `conventionalCommits` 기본을 끄기, 제목에 요약을 넘기지 않기, 세션판이 Git 기억 대신 스냅샷 값을 쓰기.
+
+### 남은 한계·돌리지 않은 검증
+- 커밋 뒤 순서(목록 앞에 더하기·`remember_git`·이벤트·알림·F3 호출·부수 효과 자리)·실패 갈래(`decide_save_failure`·되붙이기·남은 체크포인트 판정)·연결(H6e)은 하지 않았다.
+- `specChanged`(추적하는 `studio.yaml`의 변경)는 이 엔진의 작업 복사본에서 닿지 않는다(`studio.yaml`은 늘 생성 파일이다). Node와 같게 값은 담았지만 시험으로 묶지 못했다.
+- 커밋을 세션 표에서 읽는 쪽(`commit_session_checkpoint`)의 제목 규칙을 끈 경우는 시험하지 못했다(세션의 프로젝트 값을 바꾸는 길을 시험에서 쓰지 않았다). 켠 경우는 시험했다.
+- 진짜 docker·모델·GitHub로 돌리지 않았다(가짜 docker로 세션만 만들었다). 실험 경로(다른 러너·컨테이너 방식)는 확인하지 않았다.
 
 ## ADR-323 Rust 엔진이 체크포인트 뒤 병합 미리보기의 계획(짝 고르기·결과 기억·동시 상한·알림 글·항목)과 접착을 더하되 에이전트가 쓴 이름은 옛 TS와 같은 규칙으로 거른 뒤에만 알림과 스냅샷으로 내고 확인하지 못한 것은 충돌 없음이 아니라 모름으로 둔다
 
