@@ -820,6 +820,8 @@ async fn 게이트가_스스로_소진하면_요약에_마지막_실패를_붙�
     assert_eq!(failed["event"]["result"]["gateOutcome"], "exhausted");
     assert_eq!(failed["event"]["result"]["summary"], summary);
     assert_eq!(failed["event"]["result"]["verifyAttempts"], 1);
+    // 보고서가 없으면 `report` 키가 없다(Node는 undefined 속성을 JSON에 쓰지 않는다). `report: null`이 이벤트로 새지 않는다
+    assert!(failed["event"]["result"].as_object().expect("결과는 객체").get("report").is_none(), "{failed}");
     assert!(!w.run.terminal().checking);
 }
 

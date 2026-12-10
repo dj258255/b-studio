@@ -287,7 +287,10 @@ export async function startFrontTarget(world: World): Promise<Target> {
  */
 export async function startRustTarget(world: World): Promise<Target> {
   const binary = await buildFront();
-  const front = await startFront(binary, ['--engine', 'rust', '--port', '0', '--hostname', '127.0.0.1'], world.env, 60_000);
+  // 훅 node: Rust 엔진은 PATH의 셸 스크립트 shim을 거절하고 네이티브 실행 파일(ELF·Mach-O)만 받는다(ADR-337·338). 시험 환경에서는 이 시험을 돌리는 node의 실제 경로를 준다.
+  // Node 대상의 환경은 바꾸지 않는다
+  const env = { ...world.env, JANGSEUNG_HOOK_NODE: world.env.JANGSEUNG_HOOK_NODE ?? (await realpath(process.execPath)) };
+  const front = await startFront(binary, ['--engine', 'rust', '--port', '0', '--hostname', '127.0.0.1'], env, 60_000);
   return { origin: front.origin, stop: front.stop };
 }
 
