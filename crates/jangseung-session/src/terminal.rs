@@ -327,6 +327,20 @@ impl SessionState {
         turn_end_rest::saving_accepts(phase.is_some(), phase.is_some_and(|phase| phase != Phase::Saving), closed)
     }
 
+    /// 저장 중이던 실행을 다시 연다(옛 `shouldReattach(session.run !== undefined, terminalRunClosed(...))` → `reattachRun`, H6d-2b). 판정과 단계 바꾸기를 **한 자물쇠 아래서** 한다:
+    /// 옛 코드는 둘 사이에 기다림이 없어 한 번에 일어났다. 따로 부르면 그 사이에 닫기가 시작돼 닫힌 실행이 `진행`으로 돌아온다.
+    /// 점유가 이 실행의 표이고 단계가 `저장 중`이며(= 세션에 붙은 실행이 없다) 닫기를 시작하지 않았을 때만 `진행`으로 바꾸고 `true`다. 그 밖(다른 표·이미 붙어 있음·닫기 시작·모르는 표)은 아무것도 바꾸지 않고 `false`다
+    pub fn reattach_terminal_run(&self, ticket: Ticket) -> bool {
+        let mut inner = self.lock();
+        let closed = inner.claims.terminal.runs.get(&ticket).is_none_or(|flags| flags.closed);
+        let Some(Slot { ticket: held, holder: Holder::Run { phase, .. } }) = inner.claims.slot.as_mut() else { return false };
+        if *held != ticket || !turn_end_rest::should_reattach(*phase != Phase::Saving, closed) {
+            return false;
+        }
+        *phase = Phase::Running;
+        true
+    }
+
     /// 닫기를 시작한 실행인가(옛 `settled`). 표시가 없는 실행(앞 실행이거나 모르는 표)도 닫힌 것이다
     pub fn terminal_run_closed(&self, ticket: Ticket) -> bool {
         self.lock().claims.terminal.runs.get(&ticket).is_none_or(|flags| flags.closed)

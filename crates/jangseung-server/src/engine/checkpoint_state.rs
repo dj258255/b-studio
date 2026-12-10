@@ -13,7 +13,7 @@
 //! # Node와 다르게 한 점
 //! 1. 게이트 기록에 적는 sha와 저장 파일에서 읽는 sha는 40자리 소문자 16진수여야 한다(Node는 글자면 무엇이든). 어느 체크포인트와도 맞지 않는 글자를 남기지 않는다.
 //! 2. `record_checkpoint`는 sha가 없는 체크포인트를 거절하고 아무것도 바꾸지 않는다(Node는 타입이 막는다). 이벤트를 먼저 내고 목록을 바꾼다(같은 표 잠금 아래라 밖에서는 구분되지 않는다): 이벤트를 못 내면 상태가 그대로다.
-//! 3. 목록 갱신과 `remember_git`을 한 효과 호출로 묶는 것(결정 D3)은 H6d-2가 한다. 이 도우미는 목록·게이트 기록·이벤트·저장 예약까지다.
+//! 3. 목록 갱신과 Git 기억 갱신은 `record_checkpoint_with_memory`가 한 표 잠금 안에서 함께 한다(결정 D3, H6d-2b). `record_checkpoint`는 기억을 건드리지 않는 얇은 껍데기다.
 //!
 //! # 끊기면 무엇이 남나
 //! 동기 함수다. 표 잠금 안에서 검증을 끝낸 뒤에만 바꾸므로 어떤 `Err`도 상태를 바꾸지 않는다. 잠금을 쥔 채 기다리지 않는다. 저장 예약은 잠금을 놓은 뒤에 한다(예약이 빠지면 다음 저장이 같은 상태를 쓴다).
@@ -88,8 +88,29 @@ pub fn evidence_base_checkpoint(checkpoints: &[JsValue]) -> Option<&JsValue> {
 
 /// 체크포인트 하나를 세션에 기록한다(`saveCheckpoint`의 `snapshot.checkpoints = [checkpoint, …]` → `gatedCheckpoints` → `emit({ type: 'checkpoint', runId, checkpoint })`). `record_docs_checkpoint`의 일반형이다.
 /// `trailers`는 이 체크포인트를 만들 때 서버가 넘긴 트레일러(Node와 같이 체크포인트 값이 아니라 입력에서 읽는다)다. 저장을 예약하고 그 작업을 돌려준다(시험이 끝을 기다린다). 오류면 아무것도 바꾸지 않았다.
+/// Git 기억은 건드리지 않는다. 저장 본체는 [`record_checkpoint_with_memory`]를 쓴다
 pub fn record_checkpoint(boot: &Arc<LiveBoot>, shared: &Shared, id: &str, run_id: &str, checkpoint: &Value, trailers: &[String]) -> Result<Option<tokio::task::JoinHandle<()>>, String> {
+    record_checkpoint_with_memory(boot, shared, id, run_id, checkpoint, trailers, None)
+}
+
+/// [`record_checkpoint`]에 **Git 기억 갱신을 한 표 잠금 안에서 함께** 한다(H6d-2b, 결정 D3). Node는 `snapshot.checkpoints =`와 `rememberGit`(그 안의 `headState` await) 사이에 두 기억이 다른 순간을 두었다.
+/// 여기서는 목록·게이트 기록·Git 기억·`checkpoint` 이벤트가 같은 잠금 아래서 바뀌고, 읽는 쪽(`commit_session_checkpoint`)도 같은 잠금 아래서 둘을 함께 읽으므로 두 기억이 다른 순간이 밖에 보이지 않는다.
+/// `memory`가 있으면 그 `last_checkpoint`는 기록하는 체크포인트의 sha와 **같아야 한다**(다르면 두 기억을 일부러 어긋나게 만드는 호출이라 거절하고 아무것도 바꾸지 않는다). 검증을 모두 끝낸 뒤에만 바꾼다
+pub fn record_checkpoint_with_memory(
+    boot: &Arc<LiveBoot>,
+    shared: &Shared,
+    id: &str,
+    run_id: &str,
+    checkpoint: &Value,
+    trailers: &[String],
+    memory: Option<jangseung_session::git_realign::Memory>,
+) -> Result<Option<tokio::task::JoinHandle<()>>, String> {
     let sha = checkpoint.get("sha").and_then(Value::as_str).filter(|sha| !sha.is_empty()).ok_or_else(|| "체크포인트에 sha가 없습니다".to_owned())?.to_owned();
+    if let Some(memory) = &memory {
+        if memory.last_checkpoint != sha {
+            return Err("기억할 Git의 마지막 체크포인트가 기록하는 체크포인트와 다릅니다".to_owned());
+        }
+    }
     let value = parse_encoded(&checkpoint.to_string()).map_err(|_| "체크포인트를 읽지 못했습니다".to_owned())?;
     let at = iso_now();
     {
@@ -109,6 +130,10 @@ pub fn record_checkpoint(boot: &Arc<LiveBoot>, shared: &Shared, id: &str, run_id
         // (`add_gated_checkpoint`가 sha 모양을 확인한다: 40자리 소문자 16진수가 아니면 적지 않는다. 확인은 그 한 곳에만 둔다)
         if gates_checkpoint(trailers) {
             boot.add_gated_checkpoint(&sha);
+        }
+        // 같은 잠금 안에서 Git 기억도 바꾼다(표 → 기억 순서)
+        if let Some(memory) = memory {
+            boot.set_git_memory(memory);
         }
     }
     Ok(schedule_persist(boot, shared, id))

@@ -370,7 +370,7 @@ impl EngineRevertEffects {
     }
 
     /// `checkpoint_remote::run`의 입력 앞부분(저장소 정보)에 `extra`를 얹는다
-    async fn call(&self, op: &str, extra: Value) -> Result<Value, String> {
+    pub(super) async fn call(&self, op: &str, extra: Value) -> Result<Value, String> {
         let repo = self.repo();
         let mut input = json!({
             "root": repo.root,
