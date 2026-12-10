@@ -52,10 +52,12 @@ use jangseung_session::claim::Ticket;
 use jangseung_session::json_text::parse_encoded;
 use jangseung_session::outcome::FinishedStatus;
 use jangseung_session::status::SessionStatus;
+use jangseung_session::terminal_text::{git_realign_failure_reason, git_realign_restored_reason, GIT_MEMORY_MISSING_REASON};
 use jangseung_session::terminal::{CloseFacts, CloseKind, CloseText, EndStatus, ANNOUNCE_RUN, BUILD_SUMMARY, DETACH_RUN, NOTICE_PLATFORM, REVERT_HOST_ONLY, REVERT_RUN};
 
 use super::boot_run::LiveBoot;
-use super::close_revert::{revert_run, EngineRevertEffects, RevertOptions};
+use super::checkpoint_save::{ReconcileFn, Reconciled};
+use super::close_revert::{realign_git, revert_run, EngineRevertEffects, Realignment, RevertEffects, RevertOptions};
 use super::close_text::{closed_summary, platform_notice_text, run_finished_event, run_usage_of, reverted_terminal_note, elapsed_ms, ClosedInput, RunFinished, StoppedRun};
 use super::model_observation::record_terminal_observation;
 use super::revert_restart::{finish_revert, unsettled_services, RestartContext, RevertRequest, RevertedFiles};
@@ -364,6 +366,50 @@ async fn announce_terminal_run(host: &dyn CloseHost, run: &Arc<ActiveRun>, finis
     });
     rh.emit(&event);
     host.persist().await;
+}
+
+// ───────────────────────── Git 맞추기 ─────────────────────────
+
+/// `reconcileTerminalGit(session, run, { allowUnwind })`(H6e-4, ADR-329): 터미널 실행이 작업 복사본의 Git 기록을 기억한 것과 다르게 만들었는지 본다.
+/// `allow_unwind`가 참이고 같은 브랜치에서 기억한 체크포인트가 HEAD의 조상이면 에이전트가 만든 커밋을 풀어(`reset --soft`) 검증에 넣는다. 풀 수 없는 모양이면 보관본을 남기고 되돌린 뒤 실행을 실패로 닫는다.
+/// 읽기만 실행과 저장 중 `HeadMoved`는 풀지 않는다(`allow_unwind:false`): 되돌리고 실패로 닫기만 한다. **막는 쪽**: 기억이 없거나 읽지 못했거나 되돌리지 못했으면 통과로 두지 않고 닫는다.
+/// 되돌려 실패로 닫았으면 `failed`와 닫는 글, 그 밖에는 `{failed:false, summary:""}`.
+///
+/// Node와 다른 점: HEAD·브랜치를 읽지 못하거나 풀지 못해 `Err`가 나면 Node는 던져 호출한 쪽의 `catch`가 닫지만, 여기는 이 함수 안에서 같은 방식(`abandon`, 되돌림 포함)으로 닫고 `failed:true`를 돌려준다
+pub async fn reconcile_terminal_git(fx: &dyn RevertEffects, host: &dyn CloseHost, run: &Arc<ActiveRun>, allow_unwind: bool) -> Reconciled {
+    let close = |reason: String, outcome_known: bool| async move {
+        let summary = abandon_terminal_run(host, run, &Abandon { status: EndStatus::Failed, reason: Some(&reason), platform_failure: None, outcome_known }).await;
+        Reconciled { failed: true, summary }
+    };
+    // 기억이 없으면 확인하지 못한 것이다. 통과로 두지 않고 실패로 닫는다(이슈 #699)
+    let Some(memory) = fx.git_memory() else { return close(GIT_MEMORY_MISSING_REASON.to_owned(), false).await };
+    match realign_git(fx, &memory, allow_unwind).await {
+        Ok(Realignment::Same | Realignment::Unwound(_)) => Reconciled { failed: false, summary: String::new() },
+        Ok(Realignment::Unrestorable { which, error }) => close(git_realign_failure_reason(&which, &error), false).await,
+        // 사유가 이미 되돌림과 보관본을 말했다. 이 실행을 닫으며 또 되돌릴 것이 없으면 결과 글을 덧붙이지 않는다(이슈 #1303)
+        Ok(Realignment::Restored { which, outcome }) => {
+            let backup_id = outcome.backup.as_ref().and_then(|backup| backup.get("id")).and_then(serde_json::Value::as_str);
+            close(git_realign_restored_reason(&which, outcome.files.len() as f64, backup_id), true).await
+        }
+        Err(error) => close(format!("[jangseung] 작업 복사본의 Git 기록을 확인하지 못해 통과시키지 않고 실패로 닫습니다: {error}"), false).await,
+    }
+}
+
+impl EngineCloseHost {
+    /// 진짜 세션의 `reconcileTerminalGit`
+    pub async fn reconcile_terminal_git(&self, run: &Arc<ActiveRun>, allow_unwind: bool) -> Reconciled {
+        let fx = EngineRevertEffects::new(self.boot().clone(), self.shared().clone(), self.id());
+        reconcile_terminal_git(&fx, self, run, allow_unwind).await
+    }
+
+    /// 저장(`save_checkpoint`)이 `HeadMoved`일 때 부르는 효과(`ReconcileFn`). 저장 중이라 풀지 않는다(`allow_unwind:false`). 부르는 쪽(턴 끝 조립)이 저장 효과에 넘긴다
+    pub fn save_reconcile_fn(self: &Arc<Self>, run: Arc<ActiveRun>) -> ReconcileFn {
+        let host = self.clone();
+        Arc::new(move || {
+            let (host, run) = (host.clone(), run.clone());
+            Box::pin(async move { host.reconcile_terminal_git(&run, false).await })
+        })
+    }
 }
 
 // ───────────────────────── 엔진 연결 ─────────────────────────

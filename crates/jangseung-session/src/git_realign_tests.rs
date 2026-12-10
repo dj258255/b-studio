@@ -176,3 +176,13 @@ fn merge_kept_dedups_and_sorts() {
     assert_eq!(merge_kept(&v(&["b", "a"]), &v(&["a", "c"])), v(&["a", "b", "c"]));
     assert!(merge_kept(&[], &[]).is_empty());
 }
+
+#[test]
+fn 되돌리는_까닭의_글은_옛_ts_글과_같다() {
+    assert_eq!(describe_restore_reason(Reason::Detached, None), "HEAD가 브랜치가 아니라 커밋을 가리킴");
+    assert_eq!(describe_restore_reason(Reason::BranchChanged, Some("other")), "브랜치가 other(으)로 바뀜");
+    assert_eq!(describe_restore_reason(Reason::BranchChanged, None), "브랜치가 (으)로 바뀜");
+    assert_eq!(describe_restore_reason(Reason::ForeignCommits, Some("main")), "기록에 jangseung이 만들지 않은 커밋이 있음");
+    assert_eq!(describe_restore_reason(Reason::MovedDuringAction, None), "맞추는 동안 작업 복사본의 Git 기록이 또 바뀜");
+    assert_eq!(describe_restore_reason(Reason::Rewound, None), "기록이 jangseung의 체크포인트보다 뒤로 되감기거나 고쳐짐");
+}

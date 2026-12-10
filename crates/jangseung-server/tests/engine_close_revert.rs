@@ -890,3 +890,226 @@ fn event_lines(tap: &EventTap) -> Vec<String> {
         })
         .collect()
 }
+
+// ═════════════════════════ 풀기(H6e-4, ADR-329): 진짜 git ═════════════════════════
+
+use jangseung_server::engine::close_revert::{realign_before_run, realign_git, Realignment, RevertEffects};
+use jangseung_server::engine::terminal_prompt::PromptHost;
+
+fn staged(world: &World, work: &std::path::Path) -> Vec<String> {
+    git(world, work, &["diff", "--cached", "--name-only"]).lines().map(str::to_owned).collect()
+}
+
+fn commit_all(world: &World, work: &std::path::Path, message: &str) -> String {
+    git(world, work, &["add", "-A"]);
+    git(world, work, &["commit", "-q", "-m", message]);
+    git(world, work, &["rev-parse", "HEAD"]).trim().to_owned()
+}
+
+async fn memory_of(engine: &Engine, session: &Session) -> jangseung_server::engine::create_reads::GitMemory {
+    engine.app.live_session(&session.id).unwrap().0.git_memory().expect("기억")
+}
+
+#[tokio::test]
+async fn 열기_앞_맞추기는_에이전트가_만든_커밋을_풀어_내용을_변경으로_남긴다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let work = world.work_dir(&session.id);
+    let first = head_sha(&world, &session.id);
+    write(&work.join("app/agent.txt"), "에이전트가 만든 파일\n");
+    write(&work.join("app/readme.txt"), "에이전트가 고친 데모\n");
+    commit_all(&world, &work, "에이전트의 커밋");
+    write(&work.join("app/second.txt"), "둘째 커밋의 파일\n");
+    commit_all(&world, &work, "에이전트의 둘째 커밋");
+    // 커밋 뒤에 더 고친 파일(스테이징 안 됨)과 새 파일
+    write(&work.join("app/agent.txt"), "커밋 뒤에 또 고침\n");
+    write(&work.join("app/untracked.txt"), "추적 안 함\n");
+    let tap = EventTap::open(&engine, &session.id).await;
+
+    realign_before_run(&effects(&engine, &session)).await.expect("풀기");
+
+    assert_eq!(head_sha(&world, &session.id), first, "HEAD는 기억한 체크포인트로 돌아왔다");
+    assert_eq!(git(&world, &work, &["symbolic-ref", "--short", "HEAD"]).trim(), "main");
+    // 내용은 하나도 잃지 않았다(soft reset): 작업 트리와 스테이징 모두
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "에이전트가 고친 데모\n");
+    assert_eq!(std::fs::read_to_string(work.join("app/agent.txt")).unwrap(), "커밋 뒤에 또 고침\n");
+    assert_eq!(std::fs::read_to_string(work.join("app/untracked.txt")).unwrap(), "추적 안 함\n");
+    let staged = staged(&world, &work);
+    assert!(staged.contains(&"app/agent.txt".to_owned()) && staged.contains(&"app/readme.txt".to_owned()), "푼 커밋의 내용은 스테이징에 남는다: {staged:?}");
+    assert!(backup_dirs(&world, &session.id).is_empty(), "풀기는 보관본을 만들지 않는다(버리는 것이 없다)");
+    wait_until("알림", || tap.notices().iter().any(|text| text.contains("커밋 2개가 있어 풀었습니다"))).await;
+    let host = engine.app.terminal_run_host(&session.id).await.unwrap();
+    let notes = PromptHost::take_notes(&host);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].contains("커밋 2개가 있어 풀었습니다") && notes[0].contains("터미널에서 git commit 하지 마세요"), "{notes:?}");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 병합_커밋을_만들었어도_조상이면_풀고_내용을_잃지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let work = world.work_dir(&session.id);
+    let first = head_sha(&world, &session.id);
+    git(&world, &work, &["checkout", "-q", "-b", "side"]);
+    write(&work.join("app/side.txt"), "옆 가지\n");
+    commit_all(&world, &work, "옆 가지의 커밋");
+    git(&world, &work, &["checkout", "-q", "main"]);
+    write(&work.join("app/main.txt"), "본 가지\n");
+    commit_all(&world, &work, "본 가지의 커밋");
+    git(&world, &work, &["merge", "-q", "--no-ff", "-m", "병합", "side"]);
+
+    let done = realign_git(&effects(&engine, &session), &memory_of(&engine, &session).await, true).await.unwrap();
+
+    assert!(matches!(done, Realignment::Unwound(count) if count >= 3), "{done:?}");
+    assert_eq!(head_sha(&world, &session.id), first);
+    assert_eq!(std::fs::read_to_string(work.join("app/side.txt")).unwrap(), "옆 가지\n");
+    assert_eq!(std::fs::read_to_string(work.join("app/main.txt")).unwrap(), "본 가지\n");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 체크포인트를_고쳐_쓴_커밋은_조상이_아니라서_풀지_않고_보관본을_남기고_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let work = world.work_dir(&session.id);
+    let first = head_sha(&world, &session.id);
+    write(&work.join("app/amend.txt"), "고쳐 쓴 커밋의 파일\n");
+    git(&world, &work, &["add", "-A"]);
+    git(&world, &work, &["commit", "-q", "--amend", "-m", "체크포인트를 고쳐 씀"]);
+    assert_ne!(head_sha(&world, &session.id), first);
+
+    let done = realign_git(&effects(&engine, &session), &memory_of(&engine, &session).await, true).await.unwrap();
+
+    let Realignment::Restored { which, outcome } = done else { panic!("{done:?}") };
+    assert_eq!(which, "기록이 jangseung의 체크포인트보다 뒤로 되감기거나 고쳐짐");
+    assert!(outcome.backup.is_some() && outcome.files.contains(&"app/amend.txt".to_owned()), "{outcome:?}");
+    assert_eq!(head_sha(&world, &session.id), first);
+    assert!(!work.join("app/amend.txt").exists());
+    assert!(!backup_dirs(&world, &session.id).is_empty(), "보관본이 남았다");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 분리된_head와_다른_브랜치는_조상이어도_풀지_않고_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    for detached in [true, false] {
+        let (world, engine, session) = fresh().await;
+        let work = world.work_dir(&session.id);
+        let first = head_sha(&world, &session.id);
+        if detached {
+            git(&world, &work, &["checkout", "-q", "--detach"]);
+        } else {
+            git(&world, &work, &["checkout", "-q", "-b", "other"]);
+        }
+        write(&work.join("app/x.txt"), "x\n");
+        commit_all(&world, &work, "다른 곳의 커밋");
+
+        let done = realign_git(&effects(&engine, &session), &memory_of(&engine, &session).await, true).await.unwrap();
+
+        let Realignment::Restored { which, .. } = done else { panic!("detached={detached}: {done:?}") };
+        assert_eq!(which.contains("커밋을 가리킴"), detached, "{which}");
+        assert_eq!(head_sha(&world, &session.id), first);
+        assert_eq!(git(&world, &work, &["symbolic-ref", "--short", "HEAD"]).trim(), "main");
+        assert!(!work.join("app/x.txt").exists());
+        stop(&engine, &session.id).await;
+    }
+}
+
+#[tokio::test]
+async fn 풀기를_허용하지_않으면_조상이어도_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let work = world.work_dir(&session.id);
+    let first = head_sha(&world, &session.id);
+    write(&work.join("app/agent.txt"), "에이전트가 만든 파일\n");
+    commit_all(&world, &work, "에이전트의 커밋");
+
+    let done = realign_git(&effects(&engine, &session), &memory_of(&engine, &session).await, false).await.unwrap();
+
+    let Realignment::Restored { which, outcome } = done else { panic!("{done:?}") };
+    assert_eq!(which, "기록에 jangseung이 만들지 않은 커밋이 있음");
+    assert!(outcome.backup.is_some());
+    assert_eq!(head_sha(&world, &session.id), first);
+    assert!(!work.join("app/agent.txt").exists());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 기억한_체크포인트가_저장소에_없으면_풀지_못하고_되돌리지도_못해_아무것도_바꾸지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let work = world.work_dir(&session.id);
+    write(&work.join("app/agent.txt"), "에이전트가 만든 파일\n");
+    let head = commit_all(&world, &work, "에이전트의 커밋");
+    let fx = effects(&engine, &session);
+    // 기억을 저장소에 없는 sha로 어긋나게 한다(옛 기억·손상된 기록)
+    fx.remember_git(Some(&head), Some("main"), Some(&"a".repeat(40))).await;
+    let memory = memory_of(&engine, &session).await;
+    assert_eq!(memory.last_checkpoint, "a".repeat(40));
+
+    let done = realign_git(&fx, &memory, true).await.unwrap();
+
+    assert!(matches!(done, Realignment::Unrestorable { .. }), "{done:?}");
+    assert_eq!(head_sha(&world, &session.id), head, "HEAD를 옮기지 않았다");
+    assert_eq!(std::fs::read_to_string(work.join("app/agent.txt")).unwrap(), "에이전트가 만든 파일\n", "내용을 잃지 않았다");
+    assert!(realign_before_run(&fx).await.unwrap_err().contains("되돌리지 못했습니다"), "열기 앞 맞추기도 닫힌다");
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 링크를_커밋했어도_풀면_링크는_링크로_남고_링크_너머는_건드리지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let work = world.work_dir(&session.id);
+    let outside = Outside::new(&world);
+    let first = head_sha(&world, &session.id);
+    std::os::unix::fs::symlink(&outside.dir, work.join("app/linkdir")).unwrap();
+    std::os::unix::fs::symlink(outside.dir.join("victim.txt"), work.join("app/linkfile")).unwrap();
+    commit_all(&world, &work, "링크를 커밋");
+
+    let done = realign_git(&effects(&engine, &session), &memory_of(&engine, &session).await, true).await.unwrap();
+
+    assert!(matches!(done, Realignment::Unwound(1)), "{done:?}");
+    assert_eq!(head_sha(&world, &session.id), first);
+    outside.assert_intact();
+    assert!(std::fs::symlink_metadata(work.join("app/linkdir")).unwrap().file_type().is_symlink());
+    assert!(std::fs::symlink_metadata(work.join("app/linkfile")).unwrap().file_type().is_symlink());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 서브모듈_항목을_커밋했어도_풀면_항목이_스테이징에_남는다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let work = world.work_dir(&session.id);
+    let first = head_sha(&world, &session.id);
+    git(&world, &work, &["update-index", "--add", "--cacheinfo", &format!("160000,{first},app/sub")]);
+    write(&work.join(".gitmodules"), "[submodule \"app/sub\"]\n\tpath = app/sub\n\turl = ./nowhere\n");
+    // `add -A`는 작업 트리에 없는 서브모듈 항목을 인덱스에서 지우므로 쓰지 않는다
+    git(&world, &work, &["add", ".gitmodules"]);
+    git(&world, &work, &["commit", "-q", "-m", "서브모듈 항목을 커밋"]);
+    assert!(git(&world, &work, &["ls-tree", "HEAD", "app/sub"]).starts_with("160000 "), "시험의 전제: 커밋에 서브모듈 항목이 있다");
+
+    let done = realign_git(&effects(&engine, &session), &memory_of(&engine, &session).await, true).await.unwrap();
+
+    assert!(matches!(done, Realignment::Unwound(1)), "{done:?}");
+    assert_eq!(head_sha(&world, &session.id), first);
+    assert!(git(&world, &work, &["ls-files", "-s", "app/sub"]).starts_with("160000 "), "서브모듈 항목은 스테이징에 남는다");
+    assert!(work.join(".gitmodules").exists());
+    stop(&engine, &session.id).await;
+}
+
+#[tokio::test]
+async fn 같은_상태면_아무것도_하지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let work = world.work_dir(&session.id);
+    write(&work.join("app/readme.txt"), "고친 데모\n");
+    let first = head_sha(&world, &session.id);
+    assert!(matches!(realign_git(&effects(&engine, &session), &memory_of(&engine, &session).await, true).await.unwrap(), Realignment::Same));
+    realign_before_run(&effects(&engine, &session)).await.unwrap();
+    assert_eq!(head_sha(&world, &session.id), first);
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "고친 데모\n");
+    stop(&engine, &session.id).await;
+}

@@ -244,7 +244,7 @@ impl GatewayHandlers for TerminalHooks {
             let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
             note_prompt_arrived(&*host);
             self.terminals.note_cli(&self.id, true);
-            let effects: Arc<dyn PromptEffects> = Arc::new(EnginePromptEffects::new(live.boot.clone(), &self.id, self.watches.clone()));
+            let effects: Arc<dyn PromptEffects> = Arc::new(EnginePromptEffects::new(live.boot.clone(), self.shared.clone(), &self.id, self.watches.clone()));
             let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
             let prompt = input.prop("prompt").and_then(JsValue::as_str).map(str::to_owned);
             let host: Arc<dyn PromptHost> = host;
@@ -265,7 +265,7 @@ impl GatewayHandlers for TerminalHooks {
                 return Err("컨테이너 방식 터미널의 쓰기 직전 판정은 이 엔진이 옮기지 않았습니다".to_owned());
             }
             let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
-            let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));
+            let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), self.shared.clone(), &self.id, self.watches.clone()));
             let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
             let host: Arc<dyn PreToolHost> = host;
             match tokio::spawn(pre_tool_decision(host, effects, usage, PreToolInput::from_hook(input))).await {
@@ -311,7 +311,7 @@ impl GatewayHandlers for TerminalHooks {
                 return Ok(ToolOutcome { ok: false, content: format!("[jangseung] {name}: 컨테이너 방식 터미널의 도구는 이 엔진이 옮기지 않았습니다") });
             }
             let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
-            let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), &self.id, self.watches.clone()));
+            let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), self.shared.clone(), &self.id, self.watches.clone()));
             let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
             let host: Arc<dyn PreToolHost> = host;
             let deps = ToolDeps { host, effects, usage, body: self.service_body(&live.boot), project: (*live.boot.project()).clone() };

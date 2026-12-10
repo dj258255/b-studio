@@ -5,8 +5,8 @@
 //! **어디에도 잇지 않았다.** 열기는 그대로 501이고 시험이 이 함수를 직접 부른다. 돌려주는 값(`Reverted`)은 a3(서비스 다시 띄우기·`reverted` 이벤트)와 a4(닫기 조립)가 이어 쓴다.
 //!
 //! # 함수를 부르는 자리마다 막는 쪽인가 여는 쪽인가
-//! - 첫 `decide_realign`·`plan_revert`: **막는 쪽**. 맞추지 못했거나 알아보지 못하면 되돌리지 못한 것이다(`Err`). `NeedAncestor`(같은 브랜치에서 HEAD만 다름)는 풀기를 쓰지 않으므로(`allow_unwind:false`)
-//!   조상이든 아니든 `Restore`다. 그래서 조상을 읽지 않는다(어떤 `Reason`인지는 되돌리기가 쓰지 않는다). 모르는 결정(`Unwind`)도 되돌리지 못한 것이다.
+//! - 첫 `decide_realign`·`plan_revert`: **막는 쪽**. 맞추지 못했거나 알아보지 못하면 되돌리지 못한 것이다(`Err`). `NeedAncestor`(같은 브랜치에서 HEAD만 다름)는 조상을 읽어 다시 판정한다(읽지 못하면 거짓).
+//!   되돌리기는 풀지 않으므로(`allow_unwind:false`) 조상이든 아니든 `Restore`다. 모르는 결정(`Unwind`)은 되돌리지 못한 것이다(`revert_realign`).
 //! - 되돌린 뒤 `after_action`: **막는 쪽**. 끝 상태를 다시 읽지 못했거나 기억과 다르면 되돌리지 못한 것이다.
 //! - 문서 지키기(`commit_docs`): **여는 쪽**(게이트 없이 커밋). 그래서 ① 읽기만 요청의 위반(`protect_docs=false`)에서는 열지 않고 ② 기억한 체크포인트(`expectedHead`)가 있고 HEAD가 그곳일 때만 연다
 //!    (기억이 없으면 HEAD가 어디인지 모르니 열지 않는다) ③ 문서 경로는 `is_doc_checkpoint_path`(정확히 같은 모양만)로 고른다.
@@ -20,7 +20,7 @@
 //! 1. **`docs/requirements.md`가 바뀐 채면 문서 지키기에서 그 파일만 뺀다**(사용자 결정 2026-12-05). Node는 `restoreForgedVerificationRecords`(ADR-157)로 위조된 검증 기록만 마지막 체크포인트 값으로 되돌려 쓰고 문서를 커밋한다.
 //!    이 엔진에는 요구사항 id를 읽는 파서(zod 검증 포함)가 없어 위조를 가를 수 없으므로, 그 파일은 체크포인트로 남기지 않고 보관본으로만 남긴다(`discard`가 버린다). 알림 한 줄을 낸다.
 //! 2. **기억한 Git이 없으면 문서를 지키지 않는다.** Node는 `expectedHead` 없이 문서를 커밋한다. HEAD가 어디인지 모르는 채로 게이트 없이 커밋하지 않는다. 보관본에는 남고 알림 한 줄을 낸다.
-//! 3. 닫기에 쓰이지 않는 갈래를 옮기지 않았다: 풀기(`unwound`, H6e), 컨테이너 방식의 다시 읽어 기억하기(`Reread`는 이 엔진에서 닿지 않으나 판정이 돌려주면 처리한다),
+//! 3. 닫기에 쓰이지 않는 갈래를 옮기지 않았다: 풀기(`unwound`)는 되돌리기가 아니라 턴 끝·열기 앞 맞추기(`realign_git(allow_unwind:true)`, H6e-4)에서 쓴다, 컨테이너 방식의 다시 읽어 기억하기(`Reread`는 이 엔진에서 닿지 않으나 판정이 돌려주면 처리한다),
 //!    `keptAgentChanges`(내 폴더 방식은 거절된다), DB 복원(켜기 거름이 `databases` 선언을 거절한다).
 //!
 //! # 끊기면 무엇이 남나
@@ -41,9 +41,10 @@ use jangseung_io::checkpoint_local::restore_remembered_head_with_sidecar;
 use jangseung_io::checkpoint_pending::pending_files;
 use jangseung_io::checkpoint_remote::{run, Remembered, Repo};
 use jangseung_session::git_realign::{
-    after_action, db_restore_base, decide_realign, plan_revert, remember_after_revert, revert_needs_realign, revert_tail, Aligned, Realign, RealignFacts, RealignStep, RememberAfter, RevertFacts, RevertPlan,
-    RevertTail,
+    after_action, db_restore_base, decide_realign, describe_restore_reason, plan_revert, remember_after_revert, revert_needs_realign, revert_tail, After, Aligned, Realign, RealignFacts, RealignStep, Reason, RememberAfter, RevertFacts,
+    RevertPlan, RevertTail,
 };
+use jangseung_session::terminal_text::{git_realign_notice, git_realign_unrestorable_message};
 use serde_json::{json, Value};
 
 use super::boot_run::LiveBoot;
@@ -115,6 +116,12 @@ pub trait RevertEffects: Send + Sync {
     fn last_checkpoint_sha(&self) -> Result<String, String>;
     /// `checkpoints.headState()`
     fn head_state(&self) -> BoxFut<'_, Result<HeadState, String>>;
+    /// `checkpoints.isAncestorOf(ancestor, descendant)`(같으면 참). 읽지 못하면 거짓이다: 거짓은 되돌리는 쪽이라 풀지 않는다
+    fn is_ancestor<'a>(&'a self, ancestor: &'a str, descendant: &'a str) -> BoxFut<'a, bool>;
+    /// `checkpoints.uncommitTo(sha)`: HEAD가 체크포인트의 자손일 때 그 뒤 커밋을 `reset --soft`로 풀어 변경으로 돌린다. 푼 커밋 수를 돌려준다
+    fn uncommit_to<'a>(&'a self, sha: &'a str) -> BoxFut<'a, Result<u64, String>>;
+    /// `session.terminalNotes.push(note)`: 다음 요청의 에이전트에게 알리는 글
+    fn push_note(&self, note: &str);
     /// `checkpoints.restoreRememberedHead(remembered)`: 보관본을 남기고 기억한 체크포인트로 되돌린다
     fn restore_remembered_head(&self, remembered: &GitMemory) -> BoxFut<'_, Result<RestoreOutcome, String>>;
     /// `checkpoints.pendingFiles()`
@@ -135,19 +142,25 @@ pub trait RevertEffects: Send + Sync {
     fn reload_project(&self) -> BoxFut<'_, bool>;
 }
 
-/// 맞춘 결과(`GitRealignment`). 풀기는 쓰지 않는다
-enum Realignment {
+/// 맞춘 결과(`GitRealignment`)
+#[derive(Debug)]
+pub enum Realignment {
     Same,
-    Restored(RestoreOutcome),
-    Unrestorable(String),
+    /// 에이전트가 만든 커밋 `count`개를 풀었다(`reset --soft`)
+    Unwound(u64),
+    /// 보관본을 남기고 기억한 체크포인트로 되돌렸다. `which`는 되돌린 까닭의 글
+    Restored { which: String, outcome: RestoreOutcome },
+    /// 되돌리지 못했다(끝 상태를 다시 읽어도 기억과 다르면 같다)
+    Unrestorable { which: String, error: String },
 }
 
 impl Realignment {
     fn aligned(&self) -> Aligned {
         match self {
             Realignment::Same => Aligned::Same,
-            Realignment::Restored(_) => Aligned::Restored,
-            Realignment::Unrestorable(_) => Aligned::Unrestorable,
+            Realignment::Unwound(_) => Aligned::Unwound,
+            Realignment::Restored { .. } => Aligned::Restored,
+            Realignment::Unrestorable { .. } => Aligned::Unrestorable,
         }
     }
 }
@@ -161,8 +174,20 @@ fn may_be_requirements_file(file: &str) -> bool {
     }
 }
 
-/// `realignGit(session, remembered, { allowUnwind: false })`
-async fn realign_git(fx: &dyn RevertEffects, remembered: &GitMemory) -> Result<Realignment, String> {
+/// 풀고 나서 다시 읽은 끝 상태가 기억과 같은가. 읽지 못했으면 같지 않다(N14)
+async fn aligned_after(fx: &dyn RevertEffects, remembered: &GitMemory) -> bool {
+    let read = fx.head_state().await.ok();
+    after_action(&remembered.last_checkpoint, &remembered.branch, read.as_ref().map(|state| (state.head.as_str(), state.branch.as_deref()))) == After::Aligned
+}
+
+/// `realignGit(session, remembered, { allowUnwind })`. `Err`는 HEAD·브랜치를 읽지 못했거나 풀지 못한 것이다(Node가 던지는 자리): 부르는 쪽이 닫는다.
+///
+/// **함수를 부르는 자리마다 막는 쪽인가 여는 쪽인가**
+/// - 풀기(`allow_unwind`): 에이전트가 만든 커밋을 검증 대상으로 되돌린다. **여는 쪽이 될 수 있다**(그 커밋의 내용이 변경으로 남아 게이트를 지난다). 그래서 ① 같은 브랜치에서 ② 기억한 체크포인트가 HEAD의 조상일 때만 푼다
+///   (`decide_realign`이 정한다. 조상 읽기가 실패하면 거짓이라 되돌린다). `uncommit_to`도 조상을 다시 본다. ③ 푼 뒤 끝 상태를 다시 읽어 기억과 같을 때만 받아들이고, 다르면 되돌리는 쪽으로 다시 맞춘다.
+///   푸는 커밋의 작성자·트레일러는 버려진다. 내용은 `reset --soft`라 스테이징과 작업 트리에 그대로 남는다.
+/// - 되돌리기: 막는 쪽. 되돌린 뒤에도 끝 상태가 기억과 다르면 `Unrestorable`이다.
+pub async fn realign_git(fx: &dyn RevertEffects, remembered: &GitMemory, allow_unwind: bool) -> Result<Realignment, String> {
     let state = fx.head_state().await?;
     let facts = RealignFacts {
         remembered_head: &remembered.last_checkpoint,
@@ -170,31 +195,58 @@ async fn realign_git(fx: &dyn RevertEffects, remembered: &GitMemory) -> Result<R
         head: &state.head,
         branch: state.branch.as_deref(),
         ancestor: None,
-        allow_unwind: false,
+        allow_unwind,
     };
-    let realign = match decide_realign(&facts) {
+    let mut step = decide_realign(&facts);
+    // 같은 브랜치에서 HEAD만 다를 때만 기억한 체크포인트가 HEAD의 조상인지 읽는다(풀지 않아도 되돌리는 까닭의 글이 달라 읽는다)
+    if step == RealignStep::NeedAncestor {
+        let ancestor = fx.is_ancestor(&remembered.last_checkpoint, &state.head).await;
+        step = decide_realign(&RealignFacts { ancestor: Some(ancestor), ..facts });
+    }
+    let realign = match step {
         RealignStep::Done(realign) => realign,
-        // 같은 브랜치에서 HEAD만 다르다. 풀지 않으므로 조상이든 아니든 되돌린다(어떤 까닭인지는 되돌리기가 쓰지 않는다)
-        RealignStep::NeedAncestor => Realign::Restore(jangseung_session::git_realign::Reason::Rewound),
+        // 조상을 읽지 않았거나 읽어 주었는데도 또 읽으라고 하면 알아보지 못한 것이다. 되돌리는 쪽으로 닫는다
+        RealignStep::NeedAncestor => Realign::Restore(Reason::Rewound),
     };
-    match realign {
-        Realign::Same => Ok(Realignment::Same),
-        Realign::Restore(_) => {
-            let restored = match fx.restore_remembered_head(remembered).await {
-                Ok(restored) => restored,
-                Err(error) => return Ok(Realignment::Unrestorable(error)),
-            };
-            // 끝 상태를 다시 읽어 기억과 같을 때만 받아들인다(N14). 읽지 못해도 같지 않은 것이다
-            let read = fx.head_state().await.ok();
-            let after = after_action(&remembered.last_checkpoint, &remembered.branch, read.as_ref().map(|state| (state.head.as_str(), state.branch.as_deref())));
-            if after == jangseung_session::git_realign::After::Aligned {
-                Ok(Realignment::Restored(restored))
-            } else {
-                Ok(Realignment::Unrestorable("되돌린 뒤에도 HEAD·브랜치가 jangseung이 기억한 것과 다릅니다".to_owned()))
+    let reason = match realign {
+        Realign::Same => return Ok(Realignment::Same),
+        Realign::Unwind => {
+            let count = fx.uncommit_to(&remembered.last_checkpoint).await?;
+            if aligned_after(fx, remembered).await {
+                if count > 0 {
+                    let text = format!("[jangseung] 작업 복사본에 jangseung이 만들지 않은 커밋 {count}개가 있어 풀었습니다. jangseung이 검증한 뒤 직접 커밋합니다.");
+                    fx.notice(&text);
+                    fx.push_note(&format!("{text} 터미널에서 git commit 하지 마세요 — jangseung이 커밋합니다."));
+                }
+                return Ok(Realignment::Unwound(count));
             }
+            // 풀던 사이에 브랜치가 바뀌거나 커밋이 끼었다. 풀 수 없는 모양으로 보고 되돌린다
+            Reason::MovedDuringAction
         }
-        // 풀기는 `allow_unwind:false`에서 나오지 않는다. 알아보지 못한 결정은 되돌리지 못한 것이다
-        Realign::Unwind => Ok(Realignment::Unrestorable("맞추기의 결정을 알아보지 못해 되돌리지 못했습니다".to_owned())),
+        Realign::Restore(reason) => reason,
+    };
+    let which = describe_restore_reason(reason, state.branch.as_deref());
+    match fx.restore_remembered_head(remembered).await {
+        Ok(outcome) if aligned_after(fx, remembered).await => Ok(Realignment::Restored { which, outcome }),
+        Ok(_) => Ok(Realignment::Unrestorable { which, error: "되돌린 뒤에도 HEAD·브랜치가 jangseung이 기억한 것과 다릅니다".to_owned() }),
+        Err(error) => Ok(Realignment::Unrestorable { which, error }),
+    }
+}
+
+/// `realignGitBeforeRun`: 요청을 시작하기 전에 작업 복사본의 Git을 기억한 곳에 맞춘다(풀기를 쓴다: 턴 사이에 끼운 커밋은 풀어 변경으로 돌린다).
+/// 기억이 없으면 건너뛴다(Node와 같다). 되돌리지 못하면 `Err`(열지 않는다). 되돌렸으면 알림을 내고 다음 요청의 에이전트에게 알리는 글을 쌓는다. **막는 쪽**: 모르는 입력은 `Err`다
+pub async fn realign_before_run(fx: &dyn RevertEffects) -> Result<(), String> {
+    let Some(memory) = fx.git_memory() else { return Ok(()) };
+    match realign_git(fx, &memory, true).await? {
+        Realignment::Same | Realignment::Unwound(_) => Ok(()),
+        Realignment::Unrestorable { which, error } => Err(git_realign_unrestorable_message(&which, &error)),
+        Realignment::Restored { which, outcome } => {
+            let backup_id = outcome.backup.as_ref().and_then(|backup| backup.get("id")).and_then(Value::as_str);
+            let text = git_realign_notice(&which, outcome.files.len() as f64, backup_id);
+            fx.notice(&text);
+            fx.push_note(&text);
+            Ok(())
+        }
     }
 }
 
@@ -220,6 +272,14 @@ async fn discard_working_copy(fx: &dyn RevertEffects, memory: Option<&GitMemory>
     Ok((docs_checkpoint, discarded, notices))
 }
 
+/// 되돌리기 안의 맞추기: 풀지 않는다(`allowUnwind:false`). 풀기가 나오면 알아보지 못한 결정이라 되돌리지 못한 것이다(**막는 쪽**)
+async fn revert_realign(fx: &dyn RevertEffects, memory: &GitMemory) -> Result<Realignment, String> {
+    Ok(match realign_git(fx, memory, false).await? {
+        Realignment::Unwound(_) => Realignment::Unrestorable { which: String::new(), error: "맞추기의 결정을 알아보지 못해 되돌리지 못했습니다".to_owned() },
+        other => other,
+    })
+}
+
 /// `revertRunDetailed`의 Git 쪽(순서는 모듈 머리 주석)
 pub async fn revert_run(fx: &dyn RevertEffects, options: &RevertOptions) -> Result<Reverted, String> {
     // 이 엔진은 이 컴퓨터 방식만 연다(`check_eligibility`가 컨테이너 방식을 거절한다): Git은 믿을 수 없는 쪽이다(`untrustedGit()`)
@@ -230,14 +290,14 @@ pub async fn revert_run(fx: &dyn RevertEffects, options: &RevertOptions) -> Resu
 
     let memory = fx.git_memory();
     let realigned = match (&memory, revert_needs_realign(UNTRUSTED_GIT, memory.is_some())) {
-        (Some(memory), true) => realign_git(fx, memory).await?,
+        (Some(memory), true) => revert_realign(fx, memory).await?,
         _ => Realignment::Same,
     };
     let plan = plan_revert(&RevertFacts { aligned: realigned.aligned(), read_only: options.read_only });
     let (docs_checkpoint, restored, notices) = match (plan, realigned) {
-        (RevertPlan::Fail, Realignment::Unrestorable(error)) => return Err(error),
+        (RevertPlan::Fail, Realignment::Unrestorable { error, .. }) => return Err(error),
         (RevertPlan::Fail, _) => return Err("되돌리기의 순서를 알아보지 못해 되돌리지 못했습니다".to_owned()),
-        (RevertPlan::AlreadyRestored, Realignment::Restored(restored)) => (None, restored, Vec::new()),
+        (RevertPlan::AlreadyRestored, Realignment::Restored { outcome: restored, .. }) => (None, restored, Vec::new()),
         (RevertPlan::AlreadyRestored, _) => return Err("되돌리기의 순서를 알아보지 못해 되돌리지 못했습니다".to_owned()),
         (RevertPlan::Discard { protect_docs }, _) => discard_working_copy(fx, memory.as_ref(), protect_docs).await?,
     };
@@ -277,10 +337,10 @@ pub async fn revert_run(fx: &dyn RevertEffects, options: &RevertOptions) -> Resu
     let mut again: Option<RestoreOutcome> = None;
     if !already_restored {
         if let Some(memory) = fx.git_memory().filter(|_| UNTRUSTED_GIT) {
-            match realign_git(fx, &memory).await? {
-                Realignment::Unrestorable(error) => return Err(error),
-                Realignment::Restored(outcome) => again = Some(outcome),
-                Realignment::Same => {}
+            match revert_realign(fx, &memory).await? {
+                Realignment::Unrestorable { error, .. } => return Err(error),
+                Realignment::Restored { outcome, .. } => again = Some(outcome),
+                Realignment::Same | Realignment::Unwound(_) => {}
             }
         }
     }
@@ -411,6 +471,28 @@ impl RevertEffects for EngineRevertEffects {
             let value = restore_remembered_head_with_sidecar(&mut repo, &remembered).await.map_err(|fail| fail_text(&fail))?;
             outcome_of(&value)
         })
+    }
+
+    fn is_ancestor<'a>(&'a self, ancestor: &'a str, descendant: &'a str) -> BoxFut<'a, bool> {
+        Box::pin(async move {
+            // 읽지 못하거나 알아볼 수 없는 답은 거짓이다(거짓은 되돌리는 쪽)
+            matches!(self.call("isAncestor", json!({ "ancestor": ancestor, "descendant": descendant })).await, Ok(Value::Bool(true)))
+        })
+    }
+
+    fn uncommit_to<'a>(&'a self, sha: &'a str) -> BoxFut<'a, Result<u64, String>> {
+        Box::pin(async move {
+            let value = self.call("uncommitTo", json!({ "sha": sha })).await?;
+            // 푼 커밋 수. 숫자가 아니거나 음수·소수면 알아보지 못한 답이다(풀었는지 모르니 Err로 닫는다)
+            match value.as_f64() {
+                Some(count) if count >= 0.0 && count.fract() == 0.0 && count < 1e15 => Ok(count as u64),
+                _ => Err("푼 커밋 수를 읽지 못했습니다".to_owned()),
+            }
+        })
+    }
+
+    fn push_note(&self, note: &str) {
+        self.boot.push_terminal_note(note);
     }
 
     fn pending_files(&self) -> BoxFut<'_, Result<Vec<String>, String>> {

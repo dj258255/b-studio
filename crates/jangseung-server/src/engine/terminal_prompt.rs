@@ -19,7 +19,7 @@
 //! 3. 요청 글을 자를 때 서로게이트 쌍 가운데를 자르면 U+FFFD가 된다(Node는 짝 없는 서로게이트가 남는다. Rust 문자열은 담지 못하고, Node 경계도 같은 규칙이다).
 //! 4. 처리 전체를 `tokio::spawn`으로 돌린다: 훅 연결이 끊겨도 **끝까지 돈다**(Node와 같다). 열기만 되돌리면 CLI는 요청이 열린 실행 없이 이어져(훅 스크립트가 닿지 못함을 경고로만 읽는다)
 //!    첫 도구가 연 실행은 읽기만·확인 선언 변경 허용을 모른다. 끝까지 돌리면 응답이 없어도 실행이 열려 턴 끝이 검증한다. 되돌릴 일은 열기 안의 `Rollback`이 맡는다(오류·패닉).
-//! 5. Git 맞추기(`realignGitBeforeRun`)는 **같을 때만** 통과한다. 기억과 다르면(풀기·되돌리기가 필요하면) `Err`다: 이 엔진은 맞추는 길을 옮기지 않았다.
+//! 5. Git 맞추기(`realignGitBeforeRun`)는 `close_revert::realign_before_run`이 한다(H6e-4, ADR-329): 턴 사이에 끼운 커밋은 풀고(`reset --soft`), 풀 수 없는 모양이면 보관본을 남기고 기억한 체크포인트로 되돌린다. 맞추지 못하면 `Err`다.
 //!    기억한 Git이 없으면 Node처럼 건너뛴다. 원격 가져오기 기다림(`session.relaying`)은 이 엔진이 만든 세션에 없다.
 //! 6. "쓰다 만 글"(`promptSubmitted` 갈래)과 "지금 하는 일"(`noteTurnStarted`)은 옮기지 않았다(화면용, E6). CLI 표시(`note_cli(true)`)는 세션을 읽을 수 있을 때만 켠다(Node는 세션이 멈췄어도 켠다).
 //! 7. 열기는 `claude-code`·이 컴퓨터 방식·작업 복사본·쓰기 범위 없음만 연다(E3·E5). 다른 것은 `Err`다.
@@ -33,7 +33,6 @@ use jangseung_guard::js;
 use jangseung_guard::js_json::{object, JsValue};
 use jangseung_io::checkpoint_pending::pending_fingerprint;
 use jangseung_io::checkpoint_remote::{Fail, Repo};
-use jangseung_session::git_realign::is_aligned;
 use jangseung_session::limits::{judge, Input, UserShare, Verdict};
 use jangseung_session::terminal::classify::{classify_prompt, read_only_after_work};
 use jangseung_session::terminal::prompt::{decide_prompt, PromptBlock, PromptDecision, PromptFacts};
@@ -41,6 +40,8 @@ use jangseung_session::terminal_text::{terminal_check_changes_note, SPEC_FILE, T
 use jangseung_session::usage::user_usage;
 
 use super::boot_run::LiveBoot;
+use super::close_revert::{realign_before_run, EngineRevertEffects};
+use super::serve::Shared;
 use super::terminal_core::BoxFut;
 use super::terminal_gateway::PromptOutcome;
 use super::terminal_run::{
@@ -479,14 +480,15 @@ pub(super) fn fail_text(fail: &Fail) -> String {
 /// 진짜 세션의 기다리는 효과. 작업 복사본(`boot.state_dir()`)의 Git·파일과 터미널의 감시 등록부를 읽는다
 pub struct EnginePromptEffects {
     boot: Arc<LiveBoot>,
+    shared: Shared,
     id: String,
     /// 열린 터미널의 감시 등록부. 이어지지 않았으면(`None`) 감시를 읽을 수 없는 것이고, 실행에 위반으로 적는다
     watches: Option<Arc<WatchRegistry>>,
 }
 
 impl EnginePromptEffects {
-    pub fn new(boot: Arc<LiveBoot>, id: &str, watches: Option<Arc<WatchRegistry>>) -> Self {
-        EnginePromptEffects { boot, id: id.to_owned(), watches }
+    pub fn new(boot: Arc<LiveBoot>, shared: Shared, id: &str, watches: Option<Arc<WatchRegistry>>) -> Self {
+        EnginePromptEffects { boot, shared, id: id.to_owned(), watches }
     }
 
     /// 체크포인트 저장소(`session.checkpoints`): 작업 복사본의 Git. 변경 전 기준 만들기(H4e)와 같은 함수로 연다
@@ -501,19 +503,10 @@ impl RunEffects for EnginePromptEffects {
         Box::pin(async { Ok(()) })
     }
 
-    /// `realignGitBeforeRun`: 기억한 Git이 없으면 건너뛴다(Node와 같다). 있으면 지금 HEAD·브랜치가 기억과 같을 때만 통과한다(위 5)
+    /// `realignGitBeforeRun`(H6e-4, ADR-329): 기억한 Git이 없으면 건너뛴다(Node와 같다). 있으면 `realign_before_run`이 맞춘다 — 턴 사이에 끼운 커밋은 풀고, 풀 수 없는 모양이면
+    /// 보관본을 남기고 기억한 체크포인트로 되돌린다. 맞추지 못하면 `Err`라 열지 않는다
     fn realign_git(&self) -> BoxFut<'_, Result<(), String>> {
-        Box::pin(async move {
-            let Some(memory) = self.boot.git_memory() else { return Ok(()) };
-            let state = self.repo().head_state_value().await.map_err(|fail| format!("작업 복사본의 HEAD·브랜치를 읽지 못했습니다: {}", fail_text(&fail)))?;
-            let head = state.get("head").and_then(serde_json::Value::as_str).ok_or_else(|| "작업 복사본의 HEAD를 읽지 못했습니다".to_owned())?;
-            let branch = state.get("branch").and_then(serde_json::Value::as_str);
-            if is_aligned(&memory.last_checkpoint, &memory.branch, head, branch) {
-                Ok(())
-            } else {
-                Err("작업 복사본의 HEAD·브랜치가 jangseung이 기억한 것과 다르고, 이 엔진은 맞추는 길(풀기·되돌리기)을 옮기지 않았습니다".to_owned())
-            }
-        })
+        Box::pin(async move { realign_before_run(&EngineRevertEffects::new(self.boot.clone(), self.shared.clone(), &self.id)).await })
     }
 
     fn pending_fingerprint(&self) -> BoxFut<'_, Result<String, String>> {

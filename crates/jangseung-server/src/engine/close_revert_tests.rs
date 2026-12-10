@@ -30,6 +30,8 @@ struct Fake {
     ignored: Result<Vec<String>, String>,
     record_docs: Result<(), String>,
     reload_ok: bool,
+    ancestor: bool,
+    uncommit: Result<u64, String>,
 }
 
 impl Fake {
@@ -47,6 +49,8 @@ impl Fake {
             ignored: Ok(Vec::new()),
             record_docs: Ok(()),
             reload_ok: true,
+            ancestor: false,
+            uncommit: Ok(0),
         }
     }
 
@@ -90,6 +94,18 @@ impl RevertEffects for Fake {
         self.push(format!("restore:{}/{}", remembered.branch, remembered.last_checkpoint));
         let next = self.restores.lock().unwrap().pop_front().unwrap_or_else(|| Err("restore를 준비하지 않았습니다".to_owned()));
         Box::pin(async move { next })
+    }
+    fn is_ancestor<'a>(&'a self, _ancestor: &'a str, _descendant: &'a str) -> BoxFut<'a, bool> {
+        let answer = self.ancestor;
+        Box::pin(async move { answer })
+    }
+    fn uncommit_to<'a>(&'a self, sha: &'a str) -> BoxFut<'a, Result<u64, String>> {
+        self.push(format!("uncommit:{sha}"));
+        let answer = self.uncommit.clone();
+        Box::pin(async move { answer })
+    }
+    fn push_note(&self, note: &str) {
+        self.push(format!("note:{note}"));
     }
     fn pending_files(&self) -> BoxFut<'_, Result<Vec<String>, String>> {
         self.push("pending".to_owned());
@@ -515,4 +531,146 @@ async fn 프로젝트_루트로_읽히는_이름과_알아볼_수_없는_이름�
         let committed: Vec<String> = fx.log().into_iter().filter(|line| line.starts_with("commit_docs")).collect();
         assert_eq!(committed, ["commit_docs:docs/ok.md@cp1"], "{odd:?}");
     }
+}
+
+// ───────────────────────── 풀기(H6e-4, ADR-329) ─────────────────────────
+
+fn ahead() -> Fake {
+    // 기억은 cp1, HEAD는 같은 브랜치의 c2(에이전트가 만든 커밋). 풀면 HEAD가 cp1로 돌아온다
+    let mut fx = Fake::new().heads(vec![head("c2", Some("main")), head("cp1", Some("main"))]);
+    fx.ancestor = true;
+    fx.uncommit = Ok(1);
+    fx
+}
+
+fn log_has(fx: &Fake, needle: &str) -> bool {
+    fx.log().iter().any(|line| line.contains(needle))
+}
+
+#[tokio::test]
+async fn 조상일_때만_풀고_푼_뒤_다시_읽어_기억과_같으면_알림과_다음_요청_글을_남긴다() {
+    let fx = ahead();
+    let realigned = realign_git(&fx, &memory("cp1"), true).await.unwrap();
+    assert!(matches!(realigned, Realignment::Unwound(1)), "{realigned:?}");
+    assert_eq!(fx.log().len(), 5, "{:?}", fx.log());
+    assert_eq!(fx.log()[..2], ["head_state", "uncommit:cp1"]);
+    assert_eq!(fx.log()[2], "head_state", "푼 뒤 끝 상태를 다시 읽는다");
+    assert!(fx.log()[3].starts_with("notice:[jangseung] 작업 복사본에 jangseung이 만들지 않은 커밋 1개가 있어 풀었습니다."), "{:?}", fx.log());
+    assert!(fx.log()[4].starts_with("note:") && fx.log()[4].ends_with("터미널에서 git commit 하지 마세요 — jangseung이 커밋합니다."), "{:?}", fx.log());
+    assert!(!log_has(&fx, "restore"));
+}
+
+#[tokio::test]
+async fn 풀기는_허용하지_않으면_조상이어도_보관본을_남기고_되돌린다() {
+    let mut fx = ahead();
+    fx.restores.lock().unwrap().push_back(Ok(outcome(&["x.txt"], "p", None)));
+    fx.heads = Mutex::new(VecDeque::from([head("c2", Some("main")), head("cp1", Some("main"))]));
+    let realigned = realign_git(&fx, &memory("cp1"), false).await.unwrap();
+    let Realignment::Restored { which, .. } = realigned else { panic!("{realigned:?}") };
+    assert_eq!(which, "기록에 jangseung이 만들지 않은 커밋이 있음");
+    assert!(!log_has(&fx, "uncommit"), "{:?}", fx.log());
+}
+
+#[tokio::test]
+async fn 조상이_아니면_풀지_않고_되돌린다_되감김() {
+    let mut fx = ahead();
+    fx.ancestor = false;
+    fx.restores.lock().unwrap().push_back(Ok(outcome(&[], "", None)));
+    let realigned = realign_git(&fx, &memory("cp1"), true).await.unwrap();
+    let Realignment::Restored { which, .. } = realigned else { panic!("{realigned:?}") };
+    assert_eq!(which, "기록이 jangseung의 체크포인트보다 뒤로 되감기거나 고쳐짐");
+    assert!(!log_has(&fx, "uncommit"), "조상이 아닌 곳으로는 풀지 않는다: {:?}", fx.log());
+}
+
+#[tokio::test]
+async fn 브랜치가_다르거나_분리된_head면_조상을_읽지도_풀지도_않고_되돌린다() {
+    for (branch, text) in [(Some("other"), "브랜치가 other(으)로 바뀜"), (None, "HEAD가 브랜치가 아니라 커밋을 가리킴")] {
+        let mut fx = Fake::new().heads(vec![head("c2", branch), head("cp1", Some("main"))]);
+        fx.ancestor = true; // 조상이라고 답해도 같은 브랜치가 아니면 쓰이지 않는다
+        fx.restores.lock().unwrap().push_back(Ok(outcome(&[], "", None)));
+        let realigned = realign_git(&fx, &memory("cp1"), true).await.unwrap();
+        let Realignment::Restored { which, .. } = realigned else { panic!("{realigned:?}") };
+        assert_eq!(which, text);
+        assert!(!log_has(&fx, "uncommit"), "{:?}", fx.log());
+    }
+}
+
+#[tokio::test]
+async fn 푼_뒤_끝_상태가_기억과_다르면_되돌리는_쪽으로_다시_맞춘다() {
+    for after in [head("c3", Some("main")), head("cp1", Some("other")), Err("읽지 못함".to_owned())] {
+        let mut fx = Fake::new().heads(vec![head("c2", Some("main")), after, head("cp1", Some("main"))]);
+        fx.ancestor = true;
+        fx.uncommit = Ok(1);
+        fx.restores.lock().unwrap().push_back(Ok(outcome(&["x.txt"], "p", None)));
+        let realigned = realign_git(&fx, &memory("cp1"), true).await.unwrap();
+        let Realignment::Restored { which, .. } = realigned else { panic!("{realigned:?}") };
+        assert_eq!(which, "맞추는 동안 작업 복사본의 Git 기록이 또 바뀜");
+        assert!(!log_has(&fx, "notice:"), "받아들이지 않은 풀기는 알리지 않는다: {:?}", fx.log());
+    }
+}
+
+#[tokio::test]
+async fn 되돌린_뒤에도_기억과_다르거나_읽지_못하면_되돌리지_못한_것이다() {
+    for after in [head("zz", Some("main")), Err("읽지 못함".to_owned())] {
+        let fx = Fake::new().heads(vec![head("c2", Some("other")), after]);
+        fx.restores.lock().unwrap().push_back(Ok(outcome(&[], "", None)));
+        let realigned = realign_git(&fx, &memory("cp1"), true).await.unwrap();
+        assert!(matches!(realigned, Realignment::Unrestorable { .. }), "{realigned:?}");
+    }
+    // 되돌리기 자체가 실패해도 같다
+    let fx = Fake::new().heads(vec![head("c2", Some("other"))]);
+    fx.restores.lock().unwrap().push_back(Err("보관본을 쓰지 못함".to_owned()));
+    assert!(matches!(realign_git(&fx, &memory("cp1"), true).await.unwrap(), Realignment::Unrestorable { error, .. } if error == "보관본을 쓰지 못함"));
+}
+
+#[tokio::test]
+async fn 푸는_데_실패하면_오류로_끝나고_되돌리기도_하지_않는다() {
+    let mut fx = ahead();
+    fx.uncommit = Err("index.lock".to_owned());
+    assert_eq!(realign_git(&fx, &memory("cp1"), true).await.unwrap_err(), "index.lock");
+    assert!(!log_has(&fx, "restore") && !log_has(&fx, "notice:"), "{:?}", fx.log());
+}
+
+#[tokio::test]
+async fn head를_읽지_못하면_오류다() {
+    let fx = Fake::new().heads(vec![Err("읽지 못함".to_owned())]);
+    assert_eq!(realign_git(&fx, &memory("cp1"), true).await.unwrap_err(), "읽지 못함");
+}
+
+#[tokio::test]
+async fn 되돌리기는_조상이어도_풀지_않는다() {
+    // 되돌리기(`revert_run`)는 `allow_unwind:false`다. 에이전트가 만든 커밋 위에서도 보관본을 남기고 기억한 체크포인트로 되돌린다
+    let mut fx = Fake::new().heads(vec![head("c2", Some("main")), head("cp1", Some("main")), head("cp1", Some("main")), head("cp1", Some("main"))]);
+    fx.ancestor = true;
+    fx.restores.lock().unwrap().push_back(Ok(outcome(&["x.txt"], "p", None)));
+    run(&fx).await.unwrap();
+    assert!(!log_has(&fx, "uncommit"), "{:?}", fx.log());
+}
+
+#[tokio::test]
+async fn 열기_앞_맞추기는_풀고_알리며_기억이_없으면_건너뛴다() {
+    let fx = ahead();
+    realign_before_run(&fx).await.unwrap();
+    assert!(log_has(&fx, "uncommit:cp1"));
+    assert!(fx.log().iter().any(|line| line.starts_with("note:") && line.contains("터미널에서 git commit 하지 마세요")), "{:?}", fx.log());
+
+    let none = Fake::new();
+    *none.memory.lock().unwrap() = None;
+    realign_before_run(&none).await.unwrap();
+    assert!(none.log().is_empty(), "{:?}", none.log());
+}
+
+#[tokio::test]
+async fn 열기_앞_맞추기는_되돌렸으면_알림과_글을_남기고_되돌리지_못하면_오류다() {
+    let fx = Fake::new().heads(vec![head("c2", Some("other")), head("cp1", Some("main"))]);
+    fx.restores.lock().unwrap().push_back(Ok(outcome(&["x.txt"], "p", Some(json!({ "id": "backup-0000001" })))));
+    realign_before_run(&fx).await.unwrap();
+    let notices: Vec<_> = fx.log().into_iter().filter(|line| line.starts_with("notice:") || line.starts_with("note:")).collect();
+    assert_eq!(notices.len(), 2, "{notices:?}");
+    assert!(notices[0].contains("브랜치가 other(으)로 바뀜") && notices[0].contains("(id: backup-0000001)"), "{notices:?}");
+
+    let bad = Fake::new().heads(vec![head("c2", Some("other"))]);
+    bad.restores.lock().unwrap().push_back(Err("실패".to_owned()));
+    let error = realign_before_run(&bad).await.unwrap_err();
+    assert!(error.contains("되돌리지 못했습니다: 실패"), "{error}");
 }
