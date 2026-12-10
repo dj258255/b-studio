@@ -55,7 +55,7 @@ const PORT_RETRY_ATTEMPTS: u32 = 3;
 /// 컨테이너를 지우지 못했을 때 정책·마스크 실패 글에 덧붙는 말
 const REMOVAL_FAILED: &str = " 그 컨테이너를 지우지 못했습니다 — 아직 돌고 있을 수 있습니다";
 /// 서비스 안에서 PID 1과 세션이 다른 프로세스를 찾는 스크립트(`PROCESS_SCAN_SCRIPT`, `packages/sandbox/src/docker/stray-processes.ts`). 호출 열 벡터가 같은 글인지 견준다
-const PROCESS_SCAN_SCRIPT: &str = r#"proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}
+pub(super) const PROCESS_SCAN_SCRIPT: &str = r#"proc=${SCAN_PROC:-/proc}; self=${SCAN_SELF:-$$}
 field() { sed 's/^.*) //' "$1" 2>/dev/null | cut -d' ' -f"$2"; }
 root=$(field "$proc/1/stat" 4); [ -n "$root" ] || { echo "$proc/1/stat를 읽지 못했습니다" >&2; exit 3; }
 mine=$(field "$proc/$self/stat" 4)

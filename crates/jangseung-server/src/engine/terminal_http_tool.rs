@@ -111,7 +111,7 @@ pub struct HttpResponse {
 }
 
 /// `response.text()`: UTF-8로 읽되 앞의 BOM은 벗기고 잘못된 바이트는 U+FFFD로 바꾼다
-fn decode_text(body: &[u8]) -> String {
+pub(super) fn decode_text(body: &[u8]) -> String {
     String::from_utf8_lossy(body.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(body)).into_owned()
 }
 
@@ -143,6 +143,12 @@ const FETCH_FAILED: &str = "fetch failed";
 /// `127.0.0.1:<port>`에 요청 하나를 보내고 응답을 읽는다(리다이렉트를 따르지 않는다). 본문은 `limit` 바이트를 넘으면 그 자리에서 읽기를 멈추고 연결을 닫는다.
 /// 시간 상한은 부르는 쪽이 건다
 pub async fn fetch(port: u16, resolved: &Resolved, method: &str, body: &str, limit: usize) -> Result<HttpResponse, String> {
+    fetch_with(port, resolved, method, &[], body, limit).await
+}
+
+/// `fetch`와 같되 요청 머리를 더한다(게이트 호스트의 동시 요청 확인이 쓴다, H6e-2b). 더한 머리는 기본 머리를 덮는다. 머리 이름·값이 올바르지 않으면 보내지 않고 오류다.
+/// **`Host`·`Connection`·`Content-Length` 같은 연결을 정하는 머리를 걸러 내는 일은 부르는 쪽의 몫이다**(여기서는 받은 대로 넣는다)
+pub async fn fetch_with(port: u16, resolved: &Resolved, method: &str, extra: &[(String, String)], body: &str, limit: usize) -> Result<HttpResponse, String> {
     let method = Method::from_bytes(method.as_bytes()).map_err(|_| FETCH_FAILED.to_owned())?;
     let stream = TcpStream::connect(("127.0.0.1", port)).await.map_err(|_| FETCH_FAILED.to_owned())?;
     let (mut sender, connection) = http1::handshake::<_, Full<Bytes>>(TokioIo::new(stream)).await.map_err(|_| FETCH_FAILED.to_owned())?;
@@ -161,6 +167,10 @@ pub async fn fetch(port: u16, resolved: &Resolved, method: &str, body: &str, lim
         headers.insert(CONNECTION, HeaderValue::from_static("close"));
         if !body.is_empty() {
             headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        }
+        for (name, value) in extra {
+            let name = hyper::header::HeaderName::from_bytes(name.as_bytes()).map_err(|_| FETCH_FAILED.to_owned())?;
+            headers.insert(name, HeaderValue::from_str(value).map_err(|_| FETCH_FAILED.to_owned())?);
         }
     }
     let request = builder.body(Full::new(Bytes::copy_from_slice(body.as_bytes()))).map_err(|_| FETCH_FAILED.to_owned())?;
