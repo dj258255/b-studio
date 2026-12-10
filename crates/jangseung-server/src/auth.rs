@@ -31,7 +31,7 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 47] = [
+const ENV_KEYS: [&str; 48] = [
     "JANGSEUNG_AUTH",
     "JANGSEUNG_AUTH_USER_HEADER",
     "JANGSEUNG_AUTH_ADMINS",
@@ -56,6 +56,8 @@ const ENV_KEYS: [&str; 47] = [
     "JANGSEUNG_SANDBOX_PROVIDER",
     "JANGSEUNG_CONTAINER_RUNTIME",
     "JANGSEUNG_AGENT_GATEWAY_DIR",
+    // 터미널 훅 스크립트를 돌릴 node의 절대 경로(H8a+b, ADR-337). 없으면 PATH에서 찾는다
+    "JANGSEUNG_HOOK_NODE",
     "TMPDIR",
     "TMP",
     "TEMP",

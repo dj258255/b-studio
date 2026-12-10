@@ -85,6 +85,7 @@ pub mod table;
 pub mod terminal_core;
 pub mod terminal_hooks;
 pub mod terminal_host;
+pub mod terminal_open;
 pub mod terminal_gateway;
 pub mod terminal_pretool;
 pub mod terminal_prompt;

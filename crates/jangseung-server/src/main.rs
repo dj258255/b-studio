@@ -168,7 +168,14 @@ async fn run_rust(config: &cli::Config) -> Result<ExitCode, String> {
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     log(&format!("Rust 엔진으로 답합니다(Node 없음). 세션 폴더: {}, 로컬 토큰 파일: {}", sessions_dir.display(), token_file.display()));
     println!("jangseung 서버가 떴습니다: http://{}:{}", config.hostname, port);
+    let pin_hook_node = jangseung_server::engine::terminal_open::host_mode_of(&env) == Some(true);
     let app = std::sync::Arc::new(jangseung_server::engine::serve::EngineApp::new(sessions_dir, env));
+    // 터미널 훅을 돌릴 node를 시작할 때 정해 둔다: 첫 열기 때 정하면 그 사이에 PATH 앞쪽 폴더에 심은 파일이 굳는다(ADR-337). 정하지 못해도 뜨고, 열기만 거절한다
+    if pin_hook_node {
+        if let Err(reason) = app.host_backend() {
+            log(&format!("터미널 훅을 돌릴 node를 정하지 못했습니다. 터미널 열기는 거절합니다: {reason}"));
+        }
+    }
     let (stop_serving, stopped) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(proxy::serve(listener, proxy::engine_router(app.clone(), proxy::AuthGate::from_process_env()), async {
         let _ = stopped.await;
