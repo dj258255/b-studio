@@ -4,7 +4,7 @@
 // 시나리오는 호출할 때마다 `<폴더>/docker-scenario.json`을 새로 읽는다(시험이 실행 도중에 바꿀 수 있다). 기록은 `<폴더>/docker-calls.jsonl`에 한 줄씩 붙인다.
 // 모르는 하위 명령은 "성공, 빈 출력"이 아니라 실패(exit 125)로 답하고 기록한다 — 기준 사진이 모르는 호출을 조용히 지나치지 않게 한다.
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const [binDir, ...argv] = process.argv.slice(2);
@@ -64,12 +64,19 @@ for (const [index, rule] of (scenario.rules ?? []).entries()) {
 // 2) 기본 응답: 정상 compose 프로젝트 하나(서비스 목록은 시나리오의 services)
 const services = [...(scenario.services ?? ['app']), 'b-studio-edge'];
 const managed = scenario.services ?? ['app'];
-// 컨테이너 id는 (프로젝트, 서비스)에서 정하고, `docker inspect <id>`가 프로젝트를 되찾도록 id마다 파일 하나에 적어 둔다(호출이 겹쳐도 안전하다)
+// 컨테이너 id는 (프로젝트, 서비스)에서 정하고, `docker inspect <id>`가 프로젝트를 되찾도록 id마다 파일 하나에 적어 둔다.
+// 호출이 겹친다(`ps --quiet`와 `inspect`). 제자리 쓰기는 파일을 먼저 비우므로 겹친 `inspect`가 빈 파일을 읽었다(#1774, 트러블슈팅 680).
+// 그래서 같은 폴더의 임시 파일에 다 쓴 뒤 이름을 바꾼다(읽는 쪽은 옛 파일이나 새 파일 하나만 본다). 내용은 id가 정하므로 이미 있으면 다시 쓰지 않는다
 const IDS = path.join(binDir, 'docker-ids');
 mkdirSync(IDS, { recursive: true });
 const idOf = (service, owner = project) => {
   const id = createHash('sha256').update(`${owner}/${service}`).digest('hex');
-  writeFileSync(path.join(IDS, id), JSON.stringify({ project: owner, service }));
+  const file = path.join(IDS, id);
+  if (!existsSync(file)) {
+    const temp = `${file}.${process.pid}.tmp`;
+    writeFileSync(temp, JSON.stringify({ project: owner, service }));
+    renameSync(temp, file);
+  }
   return id;
 };
 const knownId = (id) => (existsSync(path.join(IDS, id)) ? JSON.parse(readFileSync(path.join(IDS, id), 'utf8')) : undefined);
