@@ -97,6 +97,7 @@ pub mod test_reports_run;
 pub mod trust;
 pub mod trust_write;
 pub mod turn_signals;
+pub mod violation_run;
 pub mod watch_run;
 pub mod workdir;
 pub mod workdir_files;
