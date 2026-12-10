@@ -1099,6 +1099,7 @@ async fn drive(shared: &Arc<Shared>, input: &BrowserRunInput, session: &Session,
     // 오류 화면을 읽을 수 있다. 격리된 실행 환경의 `location`은 페이지가 바꿀 수 없다
     let measured = evaluate(shared, &page, &guard_browser_error_page("({ text: document.body ? document.body.innerText : '', overflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth) })")).await?;
     let measured = if is_browser_error_page(&measured) { json!({ "text": "", "overflow": 0 }) } else { measured };
+    let (text, horizontal_overflow_px) = read_measured(&measured)?;
     let viewport_texts_json = match &input.viewport_script {
         Some(script) => {
             let report = evaluate(shared, &page, &guard_browser_error_page(script)).await?;
@@ -1118,17 +1119,25 @@ async fn drive(shared: &Arc<Shared>, input: &BrowserRunInput, session: &Session,
     }
     Ok(BrowserRunOutput {
         status,
-        text: measured.get("text").and_then(Value::as_str).unwrap_or_default().to_owned(),
+        text,
         page_errors: state.page_errors.clone(),
         console_errors: state.console_errors.clone(),
         failed_requests: state.failed_requests.clone(),
         media_errors: state.media_errors.clone(),
         blocked_requests: state.blocked_requests(),
-        horizontal_overflow_px: measured.get("overflow").and_then(Value::as_f64).unwrap_or(0.0),
+        horizontal_overflow_px,
         viewport_texts_json,
         load_ms,
         steps: records,
     })
+}
+
+/// 측정 평가의 결과에서 글자와 가로 넘침을 읽는다. 읽지 못한 값은 `0`이나 빈 글자로 접지 않고 오류로 올린다(#1798).
+/// 막는 검사다: 넘침 `0`은 "넘침 없음"(통과)으로, 빈 글자는 "글자 없음"으로 읽히므로 모르면 통과가 아니라 실패다.
+fn read_measured(measured: &Value) -> Result<(String, f64), RunError> {
+    let text = measured.get("text").and_then(Value::as_str).ok_or_else(|| RunError::Failed("page.evaluate: 화면 글자를 재지 못했다".to_owned()))?;
+    let overflow = measured.get("overflow").and_then(Value::as_f64).filter(|value| value.is_finite()).ok_or_else(|| RunError::Failed("page.evaluate: 가로 넘침을 재지 못했다".to_owned()))?;
+    Ok((text.to_owned(), overflow))
 }
 
 /// 단계 하나의 결과를 남긴다. 스크린샷을 켰으면 그 시점의 뷰포트 PNG를 담는다. 스크린샷이 실패해도 단계 결과는 그대로다(옛 러너는 실패를 삼킨다.
@@ -1686,6 +1695,27 @@ mod tests {
         // 측정 결과나 다른 모양은 오류 화면이 아니다
         for value in [json!({ "text": "", "overflow": 0 }), json!({ BROWSER_ERROR_PAGE_MARK: "true" }), json!(null), json!(true)] {
             assert!(!is_browser_error_page(&value), "{value}");
+        }
+    }
+
+    #[test]
+    fn an_unmeasured_value_is_an_error_not_zero_overflow_or_empty_text() {
+        // 막는 검사: 재지 못한 값을 "넘침 0, 빈 글자"(통과)로 접지 않는다(#1798)
+        assert_eq!(read_measured(&json!({ "text": "안녕", "overflow": 12.5 })), Ok(("안녕".to_owned(), 12.5)));
+        assert_eq!(read_measured(&json!({ "text": "", "overflow": 0 })), Ok((String::new(), 0.0)));
+        let bad = [
+            json!({ "text": "가" }),
+            json!({ "text": "가", "overflow": null }),
+            json!({ "text": "가", "overflow": "3" }),
+            json!({ "overflow": 0 }),
+            json!({ "text": null, "overflow": 0 }),
+            json!({ "text": 5, "overflow": 0 }),
+            json!(null),
+            json!(true),
+            json!({}),
+        ];
+        for value in bad {
+            assert!(matches!(read_measured(&value), Err(RunError::Failed(_))), "{value}");
         }
     }
 
