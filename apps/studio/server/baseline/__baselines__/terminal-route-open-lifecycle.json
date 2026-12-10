@@ -1,0 +1,184 @@
+{
+  "http": [
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"open\",\"cols\":80,\"rows\":24}",
+      "status": 200,
+      "step": "열기"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"open\",\"cols\":80,\"rows\":24}",
+      "status": 200,
+      "step": "이미 열린 터미널 다시 열기"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"input\",\"data\":\"x\\n\"}",
+      "status": 200,
+      "step": "입력"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"resize\",\"cols\":100,\"rows\":30}",
+      "status": 200,
+      "step": "크기 바꾸기"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 200,
+      "step": "닫기"
+    },
+    {
+      "body": {
+        "error": "터미널이 열려 있지 않습니다"
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"input\",\"data\":\"x\\n\"}",
+      "status": 409,
+      "step": "닫은 뒤 입력"
+    },
+    {
+      "body": {
+        "ok": true
+      },
+      "contentType": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/<s>/terminal",
+      "sent": "{\"action\":\"close\"}",
+      "status": 200,
+      "step": "닫은 뒤 닫기"
+    }
+  ],
+  "events": {
+    "streams": [
+      {
+        "frames": [
+          {
+            "kind": "status",
+            "state": "closed"
+          },
+          {
+            "alive": false,
+            "kind": "cli"
+          },
+          {
+            "kind": "status",
+            "state": "opening"
+          },
+          {
+            "kind": "status",
+            "state": "open"
+          },
+          {
+            "kind": "status",
+            "state": "closed"
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/sessions/<s>/terminal",
+        "status": 200,
+        "step": "열기 전 한 세션 통로"
+      },
+      {
+        "frames": [
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "state": "closed"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "alive": false,
+              "kind": "cli"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "state": "opening"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "state": "open"
+            }
+          },
+          {
+            "id": "<s>",
+            "message": {
+              "kind": "status",
+              "state": "closed"
+            }
+          }
+        ],
+        "headers": {
+          "cache-control": "no-cache, no-transform",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-accel-buffering": "no"
+        },
+        "path": "/api/terminals/stream?ids=<s>",
+        "status": 200,
+        "step": "열기 전 묶음 통로"
+      }
+    ]
+  },
+  "disk": {
+    "changed": [
+      "gateway/<sandbox>/b-studio-gateway.json",
+      "gateway/<sandbox>/b-studio-hook.mjs",
+      "gateway/<sandbox>/bin/claude",
+      "gateway/<sandbox>/mcp.json",
+      "gateway/<sandbox>/settings.json",
+      "gateway/<sandbox>/shell/bashrc",
+      "gateway/<sandbox>/shell/zsh/.zlogin",
+      "gateway/<sandbox>/shell/zsh/.zprofile",
+      "gateway/<sandbox>/shell/zsh/.zshenv",
+      "gateway/<sandbox>/shell/zsh/.zshrc"
+    ]
+  },
+  "docker": {
+    "mutating": [],
+    "atShutdown": [],
+    "readKinds": [],
+    "unknown": []
+  }
+}
