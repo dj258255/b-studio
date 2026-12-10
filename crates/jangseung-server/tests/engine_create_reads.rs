@@ -436,6 +436,7 @@ async fn 스냅샷과_저장_파일_본문이_진짜_ts와_같다() {
             last_checkpoint: text(git, "lastCheckpoint").to_owned(),
             origin_url: git.get("originUrl").and_then(Value::as_str).map(str::to_owned),
         });
+        let gated: Vec<String> = case["gated"].as_array().map(|list| list.iter().map(|sha| sha.as_str().unwrap().to_owned()).collect()).unwrap_or_default();
         let bytes = persisted_session_bytes(&PersistedInput {
             terminal_conversation: None,
             snapshot: &snapshot,
@@ -446,6 +447,7 @@ async fn 스냅샷과_저장_파일_본문이_진짜_ts와_같다() {
             provider: text(fixed, "provider"),
             preview_token: text(fixed, "previewToken"),
             git: git.as_ref(),
+            gated_checkpoints: &gated,
         })
         .unwrap();
         let file_text = String::from_utf8(bytes).unwrap();

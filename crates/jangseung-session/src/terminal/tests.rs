@@ -370,3 +370,47 @@ fn violation_routing_follows_the_open_run() {
     state.begin_terminal_close(ticket, CloseKind::Abandon(facts(EndStatus::Failed))).unwrap();
     assert_eq!(state.terminal_violation_route(ticket, true), ViolationRoute::Defer);
 }
+
+#[test]
+fn saving_run_is_only_a_run_in_saving_phase_that_has_not_started_closing() {
+    use crate::claim::Phase;
+    let state = ready();
+    let ticket = state.begin_terminal_run("run1").unwrap();
+    // 진행 중과 취소 중은 저장 중이 아니다
+    assert!(!state.terminal_run_saving(ticket));
+    assert!(state.set_phase(ticket, Phase::Cancelling));
+    assert!(!state.terminal_run_saving(ticket));
+    // 저장 중이고 닫기를 시작하지 않았으면 받아들인다. 열린 실행은 아니다(`terminalSaving`을 따로 두지 않는 근거)
+    assert!(state.set_phase(ticket, Phase::Saving));
+    assert!(state.terminal_run_saving(ticket));
+    assert!(!state.terminal_run_open(ticket));
+    // 다른 표는 아니다
+    assert!(!state.terminal_run_saving(ticket + 1));
+    // 다시 열면(저장 실패) 저장 중이 아니고 다시 열린 실행이다
+    assert!(state.set_phase(ticket, Phase::Running));
+    assert!(!state.terminal_run_saving(ticket));
+    assert!(state.terminal_run_open(ticket));
+    // 저장 중에 닫기가 시작되면 받아들이지 않는다(닫는 쪽)
+    assert!(state.set_phase(ticket, Phase::Saving));
+    assert!(state.terminal_run_saving(ticket));
+    assert!(state.begin_terminal_close(ticket, CloseKind::Settle(FinishedStatus::Done)).is_some());
+    assert!(!state.terminal_run_saving(ticket));
+    // 점유가 풀리면 없다
+    assert!(state.release(ticket));
+    assert!(!state.terminal_run_saving(ticket));
+}
+
+#[test]
+fn saving_run_of_an_unknown_or_replaced_ticket_is_never_accepted() {
+    use crate::claim::Phase;
+    let state = ready();
+    assert!(!state.terminal_run_saving(0));
+    let first = state.begin_terminal_run("run1").unwrap();
+    assert!(state.set_phase(first, Phase::Saving));
+    assert!(state.release(first));
+    let second = state.begin_terminal_run("run2").unwrap();
+    assert!(state.set_phase(second, Phase::Saving));
+    // 앞 실행의 표로는 둘째 실행의 저장을 받아들이지 않는다
+    assert!(!state.terminal_run_saving(first));
+    assert!(state.terminal_run_saving(second));
+}

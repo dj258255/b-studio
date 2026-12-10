@@ -79,6 +79,7 @@ const DRIFT_GUARD = [
   "    sandbox: { id: session.sandbox.id, provider: session.provider },",
   '    previewToken: session.previewToken,',
   '    git: session.git,',
+  '    ...(session.gatedCheckpoints && session.gatedCheckpoints.length > 0 ? { gatedCheckpoints: session.gatedCheckpoints } : {}),',
   // 새 세션의 값
   "          previewToken: randomBytes(16).toString('hex'),",
   '          demoIndex: 0,',
@@ -499,6 +500,8 @@ interface SnapshotCase {
   off: string[];
   repository?: Record<string, unknown>;
   git?: { branch: string; lastCheckpoint: string; originUrl?: string };
+  /** 게이트를 거친 체크포인트 sha 목록(`session.gatedCheckpoints`). 비었거나 없으면 키가 저장 파일에 없다(H6d-1) */
+  gated?: string[];
   projectFiles?: Record<string, string>;
 }
 const CHECKPOINT = { sha: 'c'.repeat(40), shortSha: 'cccccccc', message: '세션 시작', at: '2020-01-01T00:00:00.000Z', files: ['README.md', 'studio.yaml'] };
@@ -514,6 +517,9 @@ const snapshotCases: SnapshotCase[] = [
   { name: '모델·노력·토큰 한도', env: NONE, mode: 'claude-code', backend: 'claude-code', model: { modelId: 'opus', effort: 'high' }, tokenLimit: 200000, owner: 'local', off: [] },
   { name: '꺼 둔 관리형 서비스는 off', env: NONE, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['api', 'cache'] },
   { name: '저장소와 git 기억', env: NONE, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: ['cache'], repository: REPOSITORY, git: { branch: 'b-studio/demo-abc12345', lastCheckpoint: 'd'.repeat(40), originUrl: 'https://github.com/team/demo.git' } },
+  { name: '게이트를 거친 체크포인트 둘', env: NONE, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: [], git: { branch: 'b-studio/demo-abc12345', lastCheckpoint: 'd'.repeat(40) }, gated: ['a'.repeat(40), 'b'.repeat(40)] },
+  { name: '게이트를 거친 체크포인트 목록이 비었다: 키가 없다', env: NONE, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: [], git: { branch: 'b-studio/demo-abc12345', lastCheckpoint: 'd'.repeat(40) }, gated: [] },
+  { name: '게이트를 거친 체크포인트가 있고 git 기억은 없다', env: NONE, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: [], gated: ['e'.repeat(40)] },
   { name: 'git 기억에 원격이 없다', env: NONE, mode: 'claude-code', backend: 'claude-code', owner: 'local', off: [], git: { branch: 'b-studio/demo-abc12345', lastCheckpoint: 'd'.repeat(40) } },
   {
     name: '외부 서비스: 허용 규칙·인증·마스크 없이',
@@ -578,8 +584,8 @@ for (const [index, testCase] of snapshotCases.entries()) {
     checkpoints: [CHECKPOINT],
     repository: testCase.repository,
   };
-  const session = { updatedAt: FIXED.savedAt, snapshot, demoIndex: 0, sourceDirtyFiles: FIXED.sourceDirtyFiles, sandbox: { id: FIXED.sandboxId }, provider: FIXED.provider, previewToken: FIXED.previewToken, git: testCase.git };
-  // sessions.ts의 `persistedBody`(새 세션이라 agentLedger·terminalConversation·keptAgentChanges·gatedCheckpoints가 없다)
+  const session = { updatedAt: FIXED.savedAt, snapshot, demoIndex: 0, sourceDirtyFiles: FIXED.sourceDirtyFiles, sandbox: { id: FIXED.sandboxId }, provider: FIXED.provider, previewToken: FIXED.previewToken, git: testCase.git, gatedCheckpoints: testCase.gated };
+  // sessions.ts의 `persistedBody`(agentLedger·terminalConversation·keptAgentChanges는 이 사례에 없다. gatedCheckpoints는 `gated`를 준 사례에만 있다)
   const body = {
     version: 1 as const,
     savedAt: session.updatedAt,
@@ -590,6 +596,7 @@ for (const [index, testCase] of snapshotCases.entries()) {
     sandbox: { id: session.sandbox.id, provider: session.provider },
     previewToken: session.previewToken,
     git: session.git,
+    ...(session.gatedCheckpoints && session.gatedCheckpoints.length > 0 ? { gatedCheckpoints: session.gatedCheckpoints } : {}),
   };
   const { head, tail } = splitPersisted(body as never);
   // `Persister`가 head의 끝 `}`와 tail의 앞 `{`를 떼고 사이에 history를 끼운다(history는 비어 있다)

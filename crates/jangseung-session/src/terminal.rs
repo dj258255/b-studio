@@ -313,6 +313,20 @@ impl SessionState {
         is_open(&self.lock(), ticket)
     }
 
+    /// 체크포인트를 남기는 중인 실행인가(옛 `savingTerminalRun`의 판정, H6d-1): 점유가 이 실행의 표이고 단계가 `저장 중`이며 닫기를 시작하지 않았다. 한 자물쇠 아래서 답한다.
+    /// 옛 코드는 저장 중 실행을 세션의 `run`에서 떼어 `terminalSaving`에 따로 쥐었다. 이 엔진은 실행을 슬롯에 둔 채 단계만 `저장 중`으로 바꾸므로 "세션의 열린 실행으로 붙어 있지 않다"는
+    /// 단계가 `저장 중`이라는 뜻이다(`is_open`은 `진행`만 열린 것으로 본다). 받아들이는 조건은 `saving_accepts`가 정한다. **막는 쪽이 아니라 위반을 이 실행의 것으로 적는 길을 여는 쪽**이라,
+    /// 점유가 다른 표거나 모르는 표거나 닫기를 시작했으면(표시가 없는 실행도 닫힌 것이다) 거짓이다
+    pub fn terminal_run_saving(&self, ticket: Ticket) -> bool {
+        let inner = self.lock();
+        let phase = match &inner.claims.slot {
+            Some(Slot { ticket: held, holder: Holder::Run { phase, .. } }) if *held == ticket => Some(*phase),
+            _ => None,
+        };
+        let closed = inner.claims.terminal.runs.get(&ticket).is_none_or(|flags| flags.closed);
+        turn_end_rest::saving_accepts(phase.is_some(), phase.is_some_and(|phase| phase != Phase::Saving), closed)
+    }
+
     /// 닫기를 시작한 실행인가(옛 `settled`). 표시가 없는 실행(앞 실행이거나 모르는 표)도 닫힌 것이다
     pub fn terminal_run_closed(&self, ticket: Ticket) -> bool {
         self.lock().claims.terminal.runs.get(&ticket).is_none_or(|flags| flags.closed)
