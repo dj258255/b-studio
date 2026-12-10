@@ -338,7 +338,14 @@ pub fn terminal_result_of(run: &ActiveRun, verification: &Verification, gate: &G
         fields.push(("usageByModel", Some(JsValue::Obj(by_model))));
     }
     let answer = terminal_result(&js_json::to_native(&object(fields)))?;
-    js_json::parse_native(&answer)
+    let mut result = js_json::parse_native(&answer)?;
+    // 보고서가 없으면 키가 없어야 한다(Node 껍데기는 `report`가 null이면 undefined로 되돌리고, JSON은 undefined 속성을 쓰지 않는다). 세션 이벤트·`session.json`에 `report: null`이 새지 않게 한다
+    if let JsValue::Obj(fields) = &mut result {
+        if matches!(fields.get("report"), Some(JsValue::Null)) {
+            fields.remove("report");
+        }
+    }
+    Ok(result)
 }
 
 fn agent_failed(run_id: &str, result: JsValue) -> JsValue {
