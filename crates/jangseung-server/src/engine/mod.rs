@@ -105,6 +105,7 @@ pub mod turn_front;
 pub mod turn_gate;
 pub mod turn_save;
 pub mod turn_signals;
+pub mod turn_tasks;
 pub mod violation_run;
 pub mod watch_run;
 pub mod workdir;

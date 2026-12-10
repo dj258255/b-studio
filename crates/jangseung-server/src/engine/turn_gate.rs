@@ -58,6 +58,7 @@ use super::terminal_prompt::clip_text;
 use super::terminal_run::ActiveRun;
 use super::terminal_verification::{BootFailure, Verification, VerificationError, TERMINAL_MAX_VERIFY_ATTEMPTS};
 use super::terminal_watch::WatchRegistry;
+use super::turn_signals::retry_route;
 use super::turn_front::{close_failed, close_for_violation, fail_pending, live_violation, reply, EngineFrontHost, FrontHost, GateEntry, CANCELLED_REASON};
 use super::violation_run::carry_run_violation;
 
@@ -94,9 +95,10 @@ pub trait GateStageHost: Send + Sync {
     fn verification<'a>(&'a self, run: &'a Arc<ActiveRun>) -> BoxFut<'a, Result<Arc<Verification>, VerificationError>>;
     /// 게이트 호스트에 꽂을 효과. 만들지 못하면 `Err`(통과가 아니라 `catch`로 간다)
     fn gate_effects<'a>(&'a self, run: &'a Arc<ActiveRun>) -> BoxFut<'a, Result<Arc<dyn GateEffects>, String>>;
-    /// 게이트 호스트 옵션. 신호 셋은 턴 상한이 쥔 것과 **같은 `Arc`**여야 한다(그래야 상한이 게이트 안의 일을 멈춘다)
-    fn gate_options(&self, signals: GateSignals) -> GateHostOptions {
-        GateHostOptions { signals, ..GateHostOptions::default() }
+    /// 게이트 호스트 옵션. 신호 셋은 턴 상한이 쥔 것과 **같은 `Arc`**여야 한다(그래야 상한이 게이트 안의 일을 멈춘다).
+    /// 만들지 못하면 `Err`(통과가 아니라 `catch`로 간다). 기본은 프로세스의 작업 폴더를 읽는 기본값이고, 진짜 호스트는 [`EngineApp::gate_host_options`]로 샌드박스 설정과 같은 값을 쓴다
+    fn gate_options(&self, signals: GateSignals) -> Result<GateHostOptions, String> {
+        Ok(GateHostOptions { signals, ..GateHostOptions::default() })
     }
     /// `maxTurnsFor(session.project) ?? 0`의 글
     fn max_turns_text(&self) -> String;
@@ -371,7 +373,7 @@ pub(super) async fn retry_or_close(front: &dyn FrontHost, run: &Arc<ActiveRun>, 
         carry_run_violation(front.violation(), run).await;
         return Inner::Closed(StopOutcome::default());
     }
-    if state.terminal_retry(run.ticket) == Retry::Feedback {
+    if retry_route(state, run) == Retry::Feedback {
         return Inner::Feedback(StopOutcome { feedback: Some(feedback), message: None });
     }
     let reason = cli_ended_reason(&clip_text(&feedback, 4000));
@@ -507,7 +509,10 @@ async fn gate_inner(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: &Gate
                             continue;
                         }
                         Ok(Some(Err(error))) => return Inner::Threw(Thrown::plain(error)),
-                        Ok(Some(Ok(effects))) => gate_host = Some(GateHost::new(gate.clone(), effects, host.gate_options(entry.deadline.signals().clone()))),
+                        Ok(Some(Ok(effects))) => match host.gate_options(entry.deadline.signals().clone()) {
+                            Ok(options) => gate_host = Some(GateHost::new(gate.clone(), effects, options)),
+                            Err(error) => return Inner::Threw(Thrown::plain(error)),
+                        },
                     }
                 }
                 let Some(gate_host) = gate_host.as_ref() else { return Inner::Closed(close_unknown_verdict(front, run).await) };
@@ -762,6 +767,10 @@ impl GateStageHost for EngineGateStageHost {
 
     fn gate_effects<'a>(&'a self, run: &'a Arc<ActiveRun>) -> BoxFut<'a, Result<Arc<dyn GateEffects>, String>> {
         Box::pin(async move { self.app.terminal_gate_effects(&self.id, run).await.map(|effects| Arc::new(effects) as Arc<dyn GateEffects>) })
+    }
+
+    fn gate_options(&self, signals: GateSignals) -> Result<GateHostOptions, String> {
+        self.app.gate_host_options(signals)
     }
 
     fn max_turns_text(&self) -> String {

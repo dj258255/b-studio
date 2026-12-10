@@ -1244,7 +1244,7 @@ async fn 진짜_세션에서_멈췄거나_없는_세션이면_막고_감시_등�
     let host = host_of(&engine, &id).await;
     let run = open_terminal_run(&host).unwrap();
     assert!(run.terminal().violation.as_deref().is_some_and(|text| text.contains("감시")), "{:?}", run.terminal().violation);
-    // 감시 등록부를 이었고 이 세션의 감시가 등록돼 있지 않으면 감시하지 않는 터미널이다(Node와 같다): 위반이 없다
+    // 감시 등록부를 이었어도 이 세션의 감시가 등록돼 있지 않으면 읽을 수 없는 것이다: 위반으로 적는다(턴 끝 `verify_watch`와 같은 규칙, #1803. Node는 감시하지 않는 터미널로 읽는다)
     assert!(jangseung_server::engine::terminal_run::release_ticket(&host, run.ticket));
     host.runs().clear_if(run.ticket);
     let registry = Arc::new(jangseung_server::engine::terminal_watch::WatchRegistry::default());
@@ -1252,7 +1252,7 @@ async fn 진짜_세션에서_멈췄거나_없는_세션이면_막고_감시_등�
     let hooks = Arc::try_unwrap(hooks).ok().expect("처리기가 하나뿐이다").with_watches(registry);
     hooks.prompt(&hook_input(&input("다시 고쳐 주세요"))).await.unwrap();
     let run = open_terminal_run(&host).unwrap();
-    assert_eq!(run.terminal().violation, None);
+    assert_eq!(run.terminal().violation.as_deref(), Some(jangseung_server::engine::turn_front::WATCH_MISSING));
     assert!(jangseung_server::engine::terminal_run::release_ticket(&host, run.ticket));
     host.runs().clear_if(run.ticket);
     // 멈춘 세션·없는 세션

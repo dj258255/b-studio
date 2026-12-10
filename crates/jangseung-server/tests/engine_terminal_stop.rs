@@ -1,0 +1,941 @@
+//! 터미널 훅의 턴 끝(`stop`)·턴 실패(`stop_failure`)·CLI 종료(`session_end`)를 진짜 세션·진짜 git·실제 소켓의 관문 위에서 본다(H6e-6, ADR-336, #1802).
+//! 가짜 CLI는 시험이 훅 요청을 순서대로 보내는 것이다(prompt → pre-tool(쓰기) → 파일 쓰기 → stop). 게이트의 샌드박스 효과는 가짜(`FakeGate`)로 끼우고(진짜 docker가 필요 없다)
+//! 변경 전 기준·추적기·저장·닫기·되돌리기는 진짜 세션·진짜 git이다. 진짜 claude·docker·GitHub·모델·3000번 포트를 쓰지 않는다. 모든 폴더는 임시 폴더다.
+#![allow(dead_code, unused_imports)]
+mod common;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use jangseung_server::auth::Env;
+use jangseung_server::engine::sandbox_boot::{BootOptions, ReadinessOverride};
+use jangseung_server::engine::serve::EngineApp;
+use jangseung_server::engine::terminal_gateway::{GatewayHandlers, ToolOutcome};
+use jangseung_server::proxy::{engine_router, serve, AuthGate};
+use common::{raw_request, RawResponse};
+use serde_json::Value;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
+
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+const FAKE_DOCKER: &str = include_str!("vectors/boot-fake-docker.sh");
+
+const PLAIN_YAML: &str = "version: 1\nname: plain\nworkflow:\n  required: [implement, checkpoint]\n";
+const STUDIO_YAML: &str = "version: 1\nname: demo\nworkflow:\n  required: [implement, checkpoint]\nservices:\n  app:\n    source: managed\n    template: nextjs\n    path: app\n    port: 3000\n    preview: browser\n    ready: { path: /, timeoutSeconds: 20 }\n";
+const COMPOSE_YAML: &str = "services:\n  app:\n    image: busybox:1.37\n    command: [\"sleep\", \"3600\"]\n";
+const INSPECT: &str = "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"app\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]";
+const INSPECT_PRIVILEGED: &str = "[{\"Id\":\"c1\",\"Name\":\"/c1\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"app\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0,\"Privileged\":true},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]},{\"Id\":\"c2\",\"Name\":\"/c2\",\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"b-studio-edge\"}},\"HostConfig\":{\"NetworkMode\":\"@ID@_b-studio-sandbox\",\"Memory\":0,\"NanoCpus\":0},\"NetworkSettings\":{\"Networks\":{\"@ID@_b-studio-sandbox\":{}}},\"State\":{\"Status\":\"running\",\"ExitCode\":0,\"OOMKilled\":false,\"StartedAt\":\"2026-12-01T00:00:00Z\"},\"RestartCount\":0,\"Mounts\":[]}]";
+
+fn rows() -> String {
+    "{\"Service\":\"app\",\"State\":\"running\"}\n{\"Service\":\"b-studio-edge\",\"State\":\"running\"}\n".to_owned()
+}
+
+fn success_answers() -> Vec<(String, String)> {
+    let pairs: [(&str, String); 9] = [
+        ("config.out", "{\"name\":\"x\",\"services\":{\"app\":{},\"b-studio-edge\":{}}}".to_owned()),
+        ("list.out", "c1\nc2\n".to_owned()),
+        ("inspect.out", INSPECT.to_owned()),
+        ("statslist.out", "c1\nc2\n".to_owned()),
+        ("stats.out", "{\"Name\":\"c1\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"1kB / 2kB\"}\n{\"Name\":\"c2\",\"CPUPerc\":\"0.50%\",\"MemUsage\":\"10MiB / 1GiB\",\"NetIO\":\"2.5kB / 3kB\"}\n".to_owned()),
+        ("state.app.out", "{\"Service\":\"app\",\"State\":\"running\"}\n".to_owned()),
+        ("state.b-studio-edge.out", rows()),
+        ("port.20000.out", "0.0.0.0:@HTTP@\n".to_owned()),
+        ("exec.app.out", "20 500 sleep 100\n3 40 sh\n".to_owned()),
+    ];
+    pairs.into_iter().map(|(name, text)| (name.to_owned(), text)).collect()
+}
+
+const SYNC_ANSWER: &str = "r=${6%:/project:ro}\nshift 11\nfor f in \"$@\"; do\n  if [ -e \"$r/$f\" ]; then h=$(shasum -a 256 \"$r/$f\" | cut -d ' ' -f 1); else h=MISSING; fi\n  echo \"$h $f\"\ndone\n";
+const LOGS: &str = "app-1  | 2026-09-10T11:48:35.123456789Z listening on 3000\napp-1  | 2026-09-10T11:48:36.000000000Z crashed: boom\n";
+
+fn answers_with_sync() -> Vec<(String, String)> {
+    with(success_answers(), &[("other.sh", SYNC_ANSWER), ("logs.app.out", LOGS)])
+}
+
+fn with(mut answers: Vec<(String, String)>, extra: &[(&str, &str)]) -> Vec<(String, String)> {
+    for (name, text) in extra {
+        answers.retain(|(existing, _)| existing != name);
+        answers.push(((*name).to_owned(), (*text).to_owned()));
+    }
+    answers
+}
+
+struct World {
+    _temp: tempfile::TempDir,
+    root: PathBuf,
+    sessions: PathBuf,
+    home: PathBuf,
+    projects: PathBuf,
+    bin: PathBuf,
+    http_port: u16,
+}
+
+impl World {
+    async fn new() -> Self {
+        let temp = common::short_dir();
+        let root = std::fs::canonicalize(temp.path()).unwrap();
+        let (sessions, home, projects, bin) = (root.join("sessions"), root.join("home"), root.join("projects"), root.join("bin"));
+        for dir in [&sessions, &home, &projects, &bin.join("ans"), &root.join("tmp"), &root.join("gateway")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let docker = bin.join("docker");
+        common::write_executable(&docker, FAKE_DOCKER);
+        for _ in 0..500 {
+            match std::process::Command::new(&docker).arg("__probe__").env_clear().output() {
+                Err(error) if error.raw_os_error() == Some(26) => std::thread::sleep(Duration::from_millis(10)),
+                Err(error) => panic!("가짜 docker를 실행하지 못했습니다: {error}"),
+                Ok(_) => break,
+            }
+        }
+        common::write_executable(&bin.join("claude"), "#!/bin/sh\necho '{\"loggedIn\":true}'\nexit 0\n");
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let http_port = listener.local_addr().unwrap().port();
+        let status = Arc::new(AtomicU16::new(200));
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut stream, _)) = listener.accept().await else { return };
+                let status = status.load(Ordering::SeqCst);
+                tokio::spawn(async move {
+                    let mut buffer = [0u8; 1024];
+                    let _ = stream.read(&mut buffer).await;
+                    let _ = stream.write_all(format!("HTTP/1.1 {status} X\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok").as_bytes()).await;
+                });
+            }
+        });
+        let world = World { _temp: temp, root, sessions, home, projects, bin, http_port };
+        let dir = world.projects.join("demo");
+        std::fs::create_dir_all(dir.join("app")).unwrap();
+        std::fs::write(dir.join("studio.yaml"), STUDIO_YAML).unwrap();
+        std::fs::write(dir.join("compose.yaml"), COMPOSE_YAML).unwrap();
+        std::fs::write(dir.join("app/readme.txt"), "데모\n").unwrap();
+        let plain = world.projects.join("plain");
+        std::fs::create_dir_all(plain.join("app")).unwrap();
+        std::fs::write(plain.join("studio.yaml"), PLAIN_YAML).unwrap();
+        std::fs::write(plain.join("compose.yaml"), "services: {}\n").unwrap();
+        std::fs::write(plain.join("app/readme.txt"), "데모\n").unwrap();
+        world.reset_docker();
+        world
+    }
+
+    fn env(&self) -> Vec<(String, String)> {
+        vec![
+            ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
+            ("JANGSEUNG_AGENT_GATEWAY_DIR".to_owned(), self.root.join("gateway").to_string_lossy().into_owned()),
+            ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
+            ("JANGSEUNG_LOCAL_TOKEN_FILE".to_owned(), self.root.join("local-token/token").to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECTS_DIR".to_owned(), self.projects.to_string_lossy().into_owned()),
+            ("JANGSEUNG_PROJECT_REGISTRY".to_owned(), self.root.join("registry.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_DEFAULTS_FILE".to_owned(), self.root.join("model-defaults.json").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODE".to_owned(), "claude-code".to_owned()),
+            ("JANGSEUNG_USAGE_DIR".to_owned(), self.root.join("usage").to_string_lossy().into_owned()),
+            ("JANGSEUNG_MODEL_OBSERVATIONS_FILE".to_owned(), self.observations().to_string_lossy().into_owned()),
+        ]
+    }
+
+    fn process_env(&self) -> Vec<(String, String)> {
+        for place in [&self.home, &self.sessions, &self.projects, &self.root.join("tmp")] {
+            assert!(place.starts_with(&self.root), "설정 위치가 시험의 임시 폴더 밖입니다: {}", place.display());
+        }
+        assert!(self.root.starts_with("/tmp") || self.root.starts_with("/private/tmp"), "시험의 임시 폴더가 /tmp 아래가 아닙니다: {}", self.root.display());
+        vec![
+            ("PATH".to_owned(), format!("{}:/usr/bin:/bin", self.bin.display())),
+            ("HOME".to_owned(), self.home.to_string_lossy().into_owned()),
+            ("TMPDIR".to_owned(), self.root.join("tmp").to_string_lossy().into_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_NAME".to_owned(), "b-studio".to_owned()),
+            ("JANGSEUNG_GIT_AUTHOR_EMAIL".to_owned(), "b-studio@example.invalid".to_owned()),
+        ]
+    }
+
+    fn reset_docker(&self) {
+        let _ = std::fs::remove_file(self.bin.join("calls.log"));
+        let _ = std::fs::remove_file(self.bin.join("hang.pid"));
+        for entry in std::fs::read_dir(&self.bin).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_name().to_string_lossy().starts_with("n.") {
+                std::fs::remove_file(entry.path()).unwrap();
+            }
+        }
+        std::fs::write(self.bin.join("http.port"), self.http_port.to_string()).unwrap();
+    }
+
+    fn answers(&self, answers: &[(String, String)]) {
+        let dir = self.bin.join("ans");
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            std::fs::remove_file(entry.unwrap().path()).unwrap();
+        }
+        for (name, text) in answers {
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+    }
+
+    fn calls(&self) -> Vec<Vec<String>> {
+        let text = std::fs::read_to_string(self.bin.join("calls.log")).unwrap_or_default();
+        text.lines()
+            .filter(|line| !line.is_empty())
+            .map(|line| {
+                let (args, _) = line.split_once('\x1d').unwrap_or((line, ""));
+                let mut items: Vec<String> = args.split('\x1f').map(|item| item.replace('\x1e', "\n")).collect();
+                items.pop();
+                items
+            })
+            .collect()
+    }
+
+    fn count(&self, word: &str) -> usize {
+        self.calls().iter().filter(|args| args.iter().any(|arg| arg == word)).count()
+    }
+
+    fn stored(&self, id: &str) -> Value {
+        serde_json::from_slice(&std::fs::read(self.sessions.join(format!("demo-{id}/.git/b-studio/session.json"))).unwrap()).unwrap()
+    }
+
+    /// 관측 파일(`JANGSEUNG_MODEL_OBSERVATIONS_FILE`)의 자리. 임시 폴더 안이다
+    fn observations(&self) -> PathBuf {
+        self.root.join("obs/observations.json")
+    }
+
+    fn observed(&self) -> Option<Value> {
+        std::fs::read(self.observations()).ok().map(|bytes| serde_json::from_slice(&bytes).unwrap())
+    }
+
+    fn work_dir(&self, id: &str) -> PathBuf {
+        self.sessions.join(format!("demo-{id}"))
+    }
+}
+
+struct Engine {
+    port: u16,
+    token: String,
+    app: Arc<EngineApp>,
+    _stop: oneshot::Sender<()>,
+}
+
+fn fast_options() -> BootOptions {
+    BootOptions { dependency_poll_ms: 20, readiness: ReadinessOverride { interval_ms: Some(50.0), ..ReadinessOverride::default() }, ..BootOptions::default() }
+}
+
+async fn start(world: &World, boot_panic: bool) -> Engine {
+    std::env::set_var("TMPDIR", world.root.join("tmp"));
+    let pairs = world.env();
+    let env = Env::from_pairs(pairs.clone());
+    let token_file = jangseung_server::engine::local_token::create(&env).unwrap();
+    let token = std::fs::read_to_string(token_file).unwrap().trim_end().to_string();
+    let mut app = EngineApp::new(world.sessions.clone(), env).with_docker_bin(world.bin.join("docker").to_str().unwrap()).with_process_env(world.process_env()).with_boot_options(fast_options());
+    if boot_panic {
+        app = app.with_boot_panic();
+    }
+    let app = Arc::new(app);
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let router = engine_router(app.clone(), AuthGate::with_env(Env::from_pairs(pairs)));
+    tokio::spawn(async move {
+        serve(listener, router, async {
+            let _ = stopped.await;
+        })
+        .await;
+    });
+    Engine { port, token, app, _stop: stop }
+}
+
+async fn send(engine: &Engine, method: &str, path: &str, body: Option<&str>) -> RawResponse {
+    let mut head = format!("{method} {path} HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={}\r\nConnection: close\r\n", engine.token);
+    if let Some(body) = body {
+        head.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", body.len()));
+    }
+    head.push_str("\r\n");
+    if let Some(body) = body {
+        head.push_str(body);
+    }
+    raw_request(engine.port, &head).await
+}
+
+fn json_of(response: &RawResponse) -> Value {
+    serde_json::from_slice(&response.body).unwrap_or_else(|error| panic!("JSON이 아닙니다({error}): {}", String::from_utf8_lossy(&response.body)))
+}
+
+async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
+    for _ in 0..800 {
+        if condition() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("기다리던 일이 일어나지 않았습니다: {what}");
+}
+
+struct Session {
+    id: String,
+    sandbox: String,
+}
+
+async fn make_session(world: &World, engine: &Engine, answers: Vec<(String, String)>) -> Session {
+    make_session_with_config(world, engine, "{\"name\":\"x\",\"services\":{\"app\":{},\"b-studio-edge\":{}}}", answers).await
+}
+
+async fn make_session_with_config(world: &World, engine: &Engine, config: &str, answers: Vec<(String, String)>) -> Session {
+    world.answers(&[("config.out".to_owned(), config.to_owned())]);
+    let response = send(engine, "POST", "/api/sessions", Some(r#"{"projectId":"demo"}"#)).await;
+    assert_eq!(response.status(), 201, "{}", String::from_utf8_lossy(&response.body));
+    let id = json_of(&response)["id"].as_str().unwrap().to_owned();
+    let sandbox = world.stored(&id)["sandbox"]["id"].as_str().unwrap().to_owned();
+    std::fs::write(world.bin.join("sandbox.id"), &sandbox).unwrap();
+    world.reset_docker();
+    world.answers(&answers);
+    Session { id, sandbox }
+}
+
+async fn stop(engine: &Engine, id: &str) {
+    let response = tokio::time::timeout(Duration::from_secs(60), send(engine, "DELETE", &format!("/api/sessions/{id}"), None)).await.expect("멈추기가 60초 안에 끝나지 않았습니다");
+    assert_eq!(response.status(), 200, "{}", String::from_utf8_lossy(&response.body));
+}
+
+
+// ═════════════════════════ restart_service 본체(H7b-6, ADR-296) ═════════════════════════
+
+
+fn write_file(root: &std::path::Path, relative: &str, text: &str) {
+    let path = root.join(relative);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn git_out(work: &std::path::Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git").arg("-C").arg(work).args(args).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap().trim().to_owned()
+}
+
+use jangseung_guard::js_json::{self, JsValue};
+use jangseung_guard::test_weakening::Change;
+use jangseung_io::gate_host::{EffectFuture, GateEffects, GateHostOptions, GateSignals};
+use jangseung_server::engine::terminal_core::BoxFut;
+use jangseung_server::engine::close_run::{abandon_terminal_run, Abandon};
+use jangseung_server::engine::terminal_gateway::{start_with_handlers, StopOutcome};
+use jangseung_session::terminal::EndStatus;
+use jangseung_server::engine::terminal_hooks::{finish_terminal_turn, TerminalHooks};
+use jangseung_server::engine::terminal_run::{open_terminal_run, ActiveRun};
+use jangseung_server::engine::terminal_verification::{Verification, VerificationError};
+use jangseung_server::engine::terminal_watch::{FileInspector, HostWatch, ProcessExpect, ProcessSource, WatchConfig, WatchRegistry, WatchRegistration, WatchSetup};
+use jangseung_server::engine::turn_front::FrontHost;
+use jangseung_server::engine::turn_gate::{EngineGateStageHost, GateStageHost};
+use jangseung_server::engine::turn_save::{EngineSaveStageHost, SaveStageHost};
+use jangseung_session::terminal::gateway::CliKind;
+use jangseung_session::terminal::watch::{FileCheck, Process};
+
+// ───────────────────────── 가짜 감시 ─────────────────────────
+
+struct CleanFiles;
+
+impl FileInspector for CleanFiles {
+    fn inspect(&self) -> FileCheck {
+        FileCheck::Clean
+    }
+}
+
+const WATCH_CLI: &str = "/opt/bin/claude";
+const WATCH_SETTINGS: &str = "/g/a/settings.json";
+const WATCH_MCP: &str = "/g/a/mcp.json";
+
+struct HookedCli;
+
+impl ProcessSource for HookedCli {
+    fn list(&self) -> BoxFut<'_, Result<Vec<Process>, String>> {
+        Box::pin(async {
+            Ok(vec![
+                Process { pid: 1, ppid: 0, args: "/sbin/init".to_owned() },
+                Process { pid: 100, ppid: 1, args: "/bin/zsh -l".to_owned() },
+                Process { pid: 101, ppid: 100, args: format!("{WATCH_CLI} --mcp-config {WATCH_MCP} --settings {WATCH_SETTINGS}") },
+            ])
+        })
+    }
+    fn argv(&self, pid: i64) -> Result<Option<Vec<String>>, String> {
+        Ok((pid == 101).then(|| [WATCH_CLI, "--mcp-config", WATCH_MCP, "--settings", WATCH_SETTINGS].iter().map(|text| (*text).to_owned()).collect()))
+    }
+}
+
+/// 믿을 수 있는 진짜 감시(가짜 파일·프로세스 검사)를 만들어 세션 id로 등록한다. 두 값을 시험이 끝까지 쥔다
+async fn healthy_watch(id: &str) -> (Arc<WatchRegistry>, HostWatch, WatchRegistration) {
+    let expect = ProcessExpect { kind: CliKind::Claude, cli_path: WATCH_CLI.to_owned(), settings_path: WATCH_SETTINGS.to_owned(), mcp_path: WATCH_MCP.to_owned() };
+    let config = WatchConfig { file_interval: Duration::from_secs(3600), ps_interval: Duration::from_secs(3600), ..WatchConfig::default() };
+    let watch = HostWatch::spawn(WatchSetup { files: Arc::new(CleanFiles), expect, root_pid: Some(100), procs: Arc::new(HookedCli), report: Arc::new(|_| {}), config });
+    let control = watch.control();
+    tokio::time::timeout(Duration::from_secs(10), control.recheck()).await.expect("감시 검사가 끝나지 않았습니다");
+    assert!(control.view().problems.is_empty() && control.view().live.is_empty(), "{:?}", control.view());
+    let registry = Arc::new(WatchRegistry::default());
+    let registration = registry.register(id, control);
+    (registry, watch, registration)
+}
+
+// ───────────────────────── 가짜 게이트 효과와 단계 호스트 ─────────────────────────
+
+/// 샌드박스 효과가 없는 게이트 효과(진짜 docker를 쓰지 않는다). 시험 변경 목록은 비어 있다
+#[derive(Default)]
+struct FakeGate {
+    events: std::sync::Mutex<Vec<JsValue>>,
+}
+
+impl GateEffects for FakeGate {
+    fn emit(&self, event: &JsValue) -> Result<(), String> {
+        self.events.lock().unwrap().push(event.clone());
+        Ok(())
+    }
+    fn redact(&self, text: &str) -> String {
+        text.to_owned()
+    }
+    fn test_changes(&self) -> EffectFuture<Vec<Change>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn stray_processes(&self, _services: Vec<String>) -> jangseung_io::gate_host::SandboxFuture<Vec<jangseung_io::readiness_io::StrayReport>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn sync(&self, _files: Vec<String>) -> jangseung_io::gate_host::SandboxFuture<f64> {
+        Box::pin(async { Ok(1.0) })
+    }
+    fn restart(&self, _service: String) -> jangseung_io::gate_host::SandboxFuture<()> {
+        Box::pin(async { Ok(()) })
+    }
+    fn stats(&self) -> jangseung_io::gate_host::SandboxFuture<Vec<jangseung_io::gate_host::ServiceUsage>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn find_secrets(&self, _content: &str) -> Result<Vec<String>, jangseung_io::gate_host::SandboxFailure> {
+        Ok(Vec::new())
+    }
+    fn logs(&self, _service: String) -> std::pin::Pin<Box<dyn std::future::Future<Output = jangseung_io::gate_host::ServiceLogs> + Send>> {
+        Box::pin(async { jangseung_io::gate_host::ServiceLogs { lines: Vec::new(), failure: None } })
+    }
+}
+
+/// 진짜 게이트 단계 호스트에 게이트 효과만 가짜로 바꿔 끼운다(앞쪽·검증 준비·닫기는 진짜 세션)
+struct StageWithFakeGate {
+    inner: EngineGateStageHost,
+    hold: Option<Arc<tokio::sync::Notify>>,
+    entered: Arc<tokio::sync::Notify>,
+    /// 게이트 효과를 만든 적이 있는가(게이트까지 갔다)
+    reached: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl GateStageHost for StageWithFakeGate {
+    fn front(&self) -> &dyn FrontHost {
+        self.inner.front()
+    }
+    fn verification<'a>(&'a self, run: &'a Arc<ActiveRun>) -> BoxFut<'a, Result<Arc<Verification>, VerificationError>> {
+        self.inner.verification(run)
+    }
+    fn gate_effects<'a>(&'a self, _run: &'a Arc<ActiveRun>) -> BoxFut<'a, Result<Arc<dyn GateEffects>, String>> {
+        let hold = self.hold.clone();
+        let entered = self.entered.clone();
+        self.reached.store(true, std::sync::atomic::Ordering::SeqCst);
+        Box::pin(async move {
+            entered.notify_waiters();
+            entered.notify_one();
+            if let Some(hold) = hold {
+                hold.notified().await;
+            }
+            Ok(Arc::new(FakeGate::default()) as Arc<dyn GateEffects>)
+        })
+    }
+    fn gate_options(&self, signals: GateSignals) -> Result<GateHostOptions, String> {
+        self.inner.gate_options(signals)
+    }
+    fn max_turns_text(&self) -> String {
+        self.inner.max_turns_text()
+    }
+}
+
+struct StageHost {
+    gate: StageWithFakeGate,
+    save: EngineSaveStageHost,
+    /// 참이면 `gate_host()`에서 패닉한다(턴 끝 태스크가 패닉하는 경우)
+    panic_stage: bool,
+}
+
+impl SaveStageHost for StageHost {
+    fn gate_host(&self) -> &dyn GateStageHost {
+        assert!(!self.panic_stage, "시험이 일부러 낸 패닉");
+        &self.gate
+    }
+    fn save_effects<'a>(&'a self, run: &'a Arc<ActiveRun>) -> BoxFut<'a, Result<Arc<dyn jangseung_server::engine::checkpoint_save::SaveEffects>, String>> {
+        self.save.save_effects(run)
+    }
+}
+
+// ───────────────────────── 시험 도구 ─────────────────────────
+
+struct Rig {
+    world: World,
+    engine: Engine,
+    id: String,
+    work: PathBuf,
+    hooks: Arc<TerminalHooks>,
+    _watch: HostWatch,
+    _registration: Option<WatchRegistration>,
+    entered: Arc<tokio::sync::Notify>,
+    hold: Arc<tokio::sync::Notify>,
+    reached: Arc<std::sync::atomic::AtomicBool>,
+    address: jangseung_server::engine::terminal_gateway::GatewayAddress,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Opts {
+    /// 게이트 효과를 만드는 자리에서 시험이 풀어 줄 때까지 기다린다
+    hold_gate: bool,
+    /// 단계 호스트가 패닉한다
+    panic_stage: bool,
+}
+
+/// 세션을 만들고 진짜 감시·가짜 게이트 효과를 끼운 처리기를 관문 서버에 꽂는다
+async fn rig(opts: Opts) -> Rig {
+    let (hold_gate, panic_stage) = (opts.hold_gate, opts.panic_stage);
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, answers_with_sync()).await;
+    let id = session.id.clone();
+    let work = world.work_dir(&id);
+    let (registry, watch, registration) = healthy_watch(&id).await;
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let hold = Arc::new(tokio::sync::Notify::new());
+    let reached = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stage = StageHost {
+        gate: StageWithFakeGate { inner: engine.app.terminal_gate_stage_host(&id, Some(registry.clone())).await.unwrap(), hold: hold_gate.then(|| hold.clone()), entered: entered.clone(), reached: reached.clone() },
+        save: engine.app.terminal_save_stage_host(&id, Some(registry.clone())).await.unwrap(),
+        panic_stage,
+    };
+    let hooks = engine.app.terminal_handlers(&id).await.unwrap();
+    let hooks = Arc::try_unwrap(hooks).ok().expect("처리기가 하나뿐이다");
+    let hooks = hooks.with_watches(registry).with_stage_host(Arc::new(stage));
+    let hooks = Arc::new(hooks);
+    let handlers: Arc<dyn GatewayHandlers> = hooks.clone();
+    let address = engine.app.gateways().ensure(&id, start_with_handlers(move || handlers, "127.0.0.1".to_owned())).await.unwrap();
+    Rig { world, engine, id, work, hooks, _watch: watch, _registration: Some(registration), entered, hold, reached, address }
+}
+
+fn address_port(url: &str) -> u16 {
+    url.rsplit(':').next().unwrap().split('/').next().unwrap().parse().unwrap()
+}
+
+impl Rig {
+    /// 훅 요청 하나(관문 서버의 소켓으로, 가짜 CLI가 하는 것과 같다)
+    async fn post(&self, path: &str, body: serde_json::Value) -> (u16, Value) {
+        let port = address_port(&self.address.hook_url);
+        let body = body.to_string();
+        let head = format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", self.address.hook_token, body.len());
+        let started = std::time::Instant::now();
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        stream.write_all(head.as_bytes()).await.unwrap();
+        let mut bytes = Vec::new();
+        tokio::time::timeout(Duration::from_secs(120), stream.read_to_end(&mut bytes)).await.expect("훅 응답이 끝나지 않았습니다").unwrap();
+        eprintln!("{path}: {:?}", started.elapsed());
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        let status = text.split(' ').nth(1).and_then(|code| code.parse().ok()).unwrap_or(0);
+        let body = text.split_once("\r\n\r\n").map_or("", |(_, body)| body);
+        (status, serde_json::from_str(body).unwrap_or(Value::Null))
+    }
+
+    /// prompt → pre-tool(쓰기) → 파일 쓰기. 실행이 열리고 변경 전 기준이 잡힌다
+    async fn write_turn(&self, request: &str, text: &str) {
+        let (status, answer) = self.post("/prompt", serde_json::json!({ "prompt": request })).await;
+        assert_eq!(status, 200, "{answer}");
+        let target = self.work.join("app/readme.txt");
+        let (status, answer) = self.post("/pre-tool", serde_json::json!({ "tool_name": "Write", "tool_input": { "file_path": target.to_string_lossy(), "content": text } })).await;
+        assert_eq!(status, 200, "{answer}");
+        assert!(!answer.to_string().contains("deny"), "쓰기 직전이 막았다: {answer}");
+        // 변경 전 기준을 만드느라 켠 샌드박스의 호출 기록과 번호표를 비운다(가짜 docker의 이후 답이 처음부터 시작한다)
+        self.world.reset_docker();
+        write_file(&self.work, "app/readme.txt", text);
+    }
+
+    fn entered_once(&self) -> bool {
+        self.reached.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    async fn open_run(&self) -> Option<Arc<ActiveRun>> {
+        let host = self.engine.app.terminal_run_host(&self.id).await.unwrap();
+        open_terminal_run(&host)
+    }
+
+    async fn finish(self) {
+        stop(&self.engine, &self.id).await;
+    }
+}
+
+const FORGED_REQUIREMENTS: &str = "## R1. 제목\n- 종류: api · 우선순위: must\n- 인수 조건:\n  - 하면 한다\n- 확인: 범수 · 2026-10-01 · 체크포인트 abc1234 · 메모 눈으로 봄\n";
+
+async fn commits(rig: &Rig) -> u32 {
+    git_out(&rig.work, &["rev-list", "--count", "HEAD"]).parse().unwrap()
+}
+
+async fn wait_closed(rig: &Rig) {
+    for _ in 0..800 {
+        if rig.open_run().await.is_none() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("실행이 닫히지 않았습니다");
+}
+
+fn stop_input(text: &str) -> serde_json::Value {
+    serde_json::json!({ "hook_event_name": "Stop", "last_assistant_message": text })
+}
+
+fn hook_input(value: serde_json::Value) -> JsValue {
+    js_json::parse(&value.to_string()).unwrap()
+}
+
+// ═════════════════════════ 훅 사슬 ═════════════════════════
+
+/// 진짜 세션·진짜 감시·진짜 git·가짜 게이트 효과: prompt → pre-tool → 쓰기 → stop. 게이트를 통과하면 체크포인트를 남기고 `done`으로 닫는다
+#[tokio::test]
+async fn 훅_사슬은_게이트를_통과하면_체크포인트를_남기고_done으로_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    let before = commits(&rig).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let run = rig.open_run().await.expect("열린 실행");
+
+    let (status, answer) = rig.post("/stop", stop_input("  고쳤습니다  ")).await;
+
+    assert_eq!(status, 200, "{answer}");
+    assert!(answer["systemMessage"].as_str().unwrap().starts_with("[jangseung] 검증 통과 — 체크포인트 "), "{answer}");
+    assert!(answer.get("decision").is_none(), "통과인데 에이전트에게 돌려줬다: {answer}");
+    assert_eq!(commits(&rig).await, before + 1, "체크포인트 하나");
+    assert_eq!(git_out(&rig.work, &["show", "HEAD:app/readme.txt"]), "고친 데모");
+    assert!(rig.open_run().await.is_none(), "통과로 닫혀 슬롯이 비었다");
+    assert!(!run.terminal().checking);
+    assert_eq!(rig.engine.app.turn_tasks().running(), 0, "끝난 태스크가 남았다");
+    let host = rig.engine.app.terminal_run_host(&rig.id).await.unwrap();
+    assert!(!jangseung_server::engine::terminal_run::RunHost::state(&host).busy(), "점유가 풀렸다");
+    // 같은 실행의 stop이 다시 오면(실행이 없다) 아무것도 하지 않는다
+    let (status, answer) = rig.post("/stop", stop_input("또")).await;
+    assert_eq!((status, &answer), (200, &serde_json::json!({})));
+    assert_eq!(commits(&rig).await, before + 1);
+    rig.finish().await;
+}
+
+/// 게이트가 돌려보내면(재시도) 피드백을 CLI에 돌려주고 실행은 열려 있다. 체크포인트는 없다
+#[tokio::test]
+async fn 훅_사슬은_게이트가_돌려보내면_피드백을_주고_실행을_열어_둔다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    let before = commits(&rig).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    // 사람 확인 기록을 위조한 요구사항 문서: 게이트가 재시도를 낸다
+    write_file(&rig.work, "docs/requirements.md", FORGED_REQUIREMENTS);
+    let run = rig.open_run().await.expect("열린 실행");
+    // 턴 끝은 입력창 신호·사람 확인 창·사람을 기다린다는 표시를 거둔다(`noteTerminalBusy`·`closeHumanPrompt`·`noteTerminalActivity`)
+    {
+        let mut state = run.terminal();
+        state.cli_at_input = true;
+        state.human_prompt_at = Some(1);
+    }
+    assert!(rig.engine.app.set_terminal_attention_for_test(&rig.id));
+
+    let (status, answer) = rig.post("/stop", stop_input("끝")).await;
+
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["decision"], "block", "{answer}");
+    assert!(answer["reason"].as_str().is_some_and(|text| text.contains("검증")), "{answer}");
+    assert_eq!(commits(&rig).await, before, "돌려보낸 턴은 커밋하지 않는다");
+    assert!(rig.open_run().await.is_some(), "실행은 열려 있다");
+    assert!(!run.terminal().checking);
+    assert!(run.terminal().last_feedback.is_some());
+    assert!(!run.terminal().cli_at_input && run.terminal().human_prompt_at.is_none(), "입력창 신호·사람 확인 창이 남았다");
+    let snapshot = json_of(&send(&rig.engine, "GET", &format!("/api/sessions/{}", rig.id), None).await);
+    assert!(snapshot.get("terminalAttention").is_none(), "사람을 기다린다는 표시가 남았다");
+    assert_eq!(rig.engine.app.turn_tasks().running(), 0);
+    rig.finish().await;
+}
+
+// ═════════════════════════ 버려지거나 패닉하거나 겹칠 때 ═════════════════════════
+
+/// 처리기 Future가 시간 초과로 버려져도(훅 연결이 끊김) 태스크는 끝까지 돌아 실행이 닫힌다: 체크포인트가 남고 점유가 풀린다
+#[tokio::test]
+async fn 처리기가_버려져도_턴_끝_태스크는_끝까지_돌아_실행을_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts { hold_gate: true, ..Opts::default() }).await;
+    let before = commits(&rig).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let input = hook_input(stop_input("끝"));
+    let signal = rig.entered.clone();
+    let entered = signal.notified();
+    tokio::pin!(entered);
+    entered.as_mut().enable();
+
+    // 게이트 효과를 만드는 자리에서 멈춘 채 처리기 Future를 버린다
+    let hooks = rig.hooks.clone();
+    let dropped = tokio::time::timeout(Duration::from_millis(1500), async { hooks.stop(&input).await }).await;
+    assert!(dropped.is_err(), "게이트가 멈춰 있어 처리기가 끝나면 안 된다");
+    tokio::time::timeout(Duration::from_secs(10), &mut entered).await.expect("게이트에 닿지 못했습니다");
+    assert!(rig.open_run().await.is_some(), "아직 열려 있다");
+    assert_eq!(rig.engine.app.turn_tasks().running(), 1, "버려진 뒤에도 태스크는 돈다");
+    assert_eq!(commits(&rig).await, before);
+
+    rig.hold.notify_one();
+    assert_eq!(rig.engine.app.wait_turn_ends(Duration::from_secs(30)).await, 0, "버려진 뒤의 태스크가 끝나지 않았다");
+    assert!(rig.open_run().await.is_none());
+    assert_eq!(commits(&rig).await, before + 1, "버려진 뒤에도 저장까지 끝난다");
+    rig.finish().await;
+}
+
+/// 턴 끝 태스크가 패닉하면 훅은 5xx로 답한다. 실행의 직렬 잠금·추적기는 풀린다
+#[tokio::test]
+async fn 턴_끝_태스크가_패닉하면_5xx로_답하고_잠금과_추적기가_풀린다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts { panic_stage: true, ..Opts::default() }).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let run = rig.open_run().await.expect("열린 실행");
+
+    let (status, answer) = rig.post("/stop", stop_input("끝")).await;
+
+    assert_eq!(status, 500, "{answer}");
+    assert!(answer["error"].as_str().is_some_and(|text| text.contains("비정상")), "{answer}");
+    assert_eq!(rig.engine.app.turn_tasks().running(), 0, "패닉한 태스크의 표가 남았다");
+    assert!(run.serial.try_lock().is_ok(), "패닉이 실행의 직렬 잠금을 쥔 채 남았다");
+    assert!(rig.open_run().await.is_some(), "통과로 닫히지 않았다(열린 채다)");
+    rig.finish().await;
+}
+
+/// 같은 실행의 stop이 겹쳐 오면 `serial`이 줄 세운다: 첫째가 닫고 둘째는 닫힌 실행이라 빈 답이다. 체크포인트는 하나다
+#[tokio::test]
+async fn 같은_실행의_stop이_겹치면_한_번만_닫고_둘째는_빈_답이다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts { hold_gate: true, ..Opts::default() }).await;
+    let before = commits(&rig).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let signal = rig.entered.clone();
+    let entered = signal.notified();
+    tokio::pin!(entered);
+    entered.as_mut().enable();
+    let (first, second) = (hook_input(stop_input("끝")), hook_input(stop_input("또 끝")));
+    let hooks = rig.hooks.clone();
+    let first_task = tokio::spawn({
+        let hooks = hooks.clone();
+        async move { hooks.stop(&first).await }
+    });
+    tokio::time::timeout(Duration::from_secs(10), &mut entered).await.expect("게이트에 닿지 못했습니다");
+    let second_task = tokio::spawn({
+        let hooks = hooks.clone();
+        async move { hooks.stop(&second).await }
+    });
+    // 둘째는 첫째가 쥔 serial을 기다린다
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!second_task.is_finished(), "둘째가 serial을 건너뛰었다");
+    rig.hold.notify_one();
+
+    let first = first_task.await.unwrap().unwrap();
+    let second = second_task.await.unwrap().unwrap();
+    assert!(first.message.as_deref().is_some_and(|text| text.starts_with("[jangseung] 검증 통과")), "{first:?}");
+    assert_eq!(second, StopOutcome::default(), "닫힌 실행에 둘째가 글을 냈다");
+    assert_eq!(commits(&rig).await, before + 1, "체크포인트는 하나");
+    rig.finish().await;
+}
+
+/// `serial`을 기다리는 사이 이 실행이 닫히고 새 실행이 열려도, 기다리던 턴 끝은 처음 받은 실행(그 표)으로만 읽고 새 실행에는 아무것도 적지 않는다
+#[tokio::test]
+async fn 기다리는_사이_실행이_바뀌어도_새_실행에는_아무것도_적지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("첫 요청", "고친 데모\n").await;
+    let old = rig.open_run().await.expect("열린 실행");
+    let held = old.serial.lock().await;
+    let input = hook_input(stop_input("끝"));
+    let hooks = rig.hooks.clone();
+    let queued = tokio::spawn(async move { hooks.stop(&input).await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!queued.is_finished());
+
+    // 그 사이 다른 쪽이 첫 실행을 닫고(되돌린다) 새 실행이 열린다
+    let close = rig.engine.app.terminal_close_host(&rig.id).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(60), abandon_terminal_run(&close, &old, &Abandon { status: EndStatus::Cancelled, reason: None, platform_failure: None, outcome_known: false })).await.expect("닫기가 끝나지 않았습니다");
+    let (status, _) = rig.post("/prompt", serde_json::json!({ "prompt": "둘째 요청" })).await;
+    assert_eq!(status, 200);
+    let (status, answer) = rig.post("/pre-tool", serde_json::json!({ "tool_name": "Write", "tool_input": { "file_path": rig.work.join("app/readme.txt").to_string_lossy(), "content": "x" } })).await;
+    assert_eq!(status, 200, "{answer}");
+    let fresh = rig.open_run().await.expect("새 실행");
+    assert_ne!(fresh.ticket, old.ticket);
+
+    drop(held);
+    let answer = queued.await.unwrap().unwrap();
+
+    assert_eq!(answer, StopOutcome::default(), "닫힌 첫 실행의 턴 끝이 글을 냈다");
+    let still = rig.open_run().await.expect("새 실행은 그대로 열려 있다");
+    assert_eq!(still.ticket, fresh.ticket);
+    assert!(!fresh.terminal().checking && fresh.terminal().last_feedback.is_none(), "새 실행에 무언가 적혔다");
+    rig.finish().await;
+}
+
+// ═════════════════════════ 종료 신호 ═════════════════════════
+
+/// 종료 신호가 와도 돌고 있는 턴 끝 태스크를 상한까지 기다린다. 상한 안에 끝나지 않으면 남은 수를 돌려주고 멈춘다
+#[tokio::test]
+async fn 종료_기다림은_상한까지만_기다리고_남은_수를_돌려준다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts { hold_gate: true, ..Opts::default() }).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let signal = rig.entered.clone();
+    let entered = signal.notified();
+    tokio::pin!(entered);
+    entered.as_mut().enable();
+    let input = hook_input(stop_input("끝"));
+    let hooks = rig.hooks.clone();
+    let task = tokio::spawn(async move { hooks.stop(&input).await });
+    tokio::time::timeout(Duration::from_secs(10), &mut entered).await.expect("게이트에 닿지 못했습니다");
+
+    let started = std::time::Instant::now();
+    assert_eq!(rig.engine.app.wait_turn_ends(Duration::from_millis(200)).await, 1, "멈춘 태스크가 남아야 한다");
+    assert!(started.elapsed() < Duration::from_secs(5), "상한을 넘겨 기다렸다");
+    rig.hold.notify_one();
+    assert_eq!(rig.engine.app.wait_turn_ends(Duration::from_secs(30)).await, 0);
+    assert!(task.await.unwrap().is_ok());
+    rig.finish().await;
+}
+
+/// 종료 신호(`shutdown`)가 세션을 멈추는 신호를 세우면 게이트 안의 턴 끝은 통과가 아니라 취소로 닫고, 서버는 그 끝을 기다린다.
+/// 되돌리지는 않는다(샌드박스를 내리는 중이다. Node의 `catch` 멈춤 갈래와 같다): 바뀐 파일은 작업 복사본에 남고 다음 시작의 복구가 맡는다
+#[tokio::test]
+async fn 종료_신호가_오면_턴_끝은_취소로_닫고_서버가_그_끝을_기다린다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts { hold_gate: true, ..Opts::default() }).await;
+    let before = commits(&rig).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let signal = rig.entered.clone();
+    let entered = signal.notified();
+    tokio::pin!(entered);
+    entered.as_mut().enable();
+    let input = hook_input(stop_input("끝"));
+    let hooks = rig.hooks.clone();
+    let task = tokio::spawn(async move { hooks.stop(&input).await });
+    tokio::time::timeout(Duration::from_secs(10), &mut entered).await.expect("게이트에 닿지 못했습니다");
+    let work_file = rig.work.join("app/readme.txt");
+    assert_eq!(std::fs::read_to_string(&work_file).unwrap(), "고친 데모\n");
+
+    rig.engine.app.shutdown();
+    let left = rig.engine.app.wait_turn_ends(Duration::from_secs(60)).await;
+
+    assert_eq!(left, 0, "종료 신호 뒤 턴 끝이 끝나지 않았다");
+    let answer = task.await.unwrap().unwrap();
+    assert!(answer.feedback.is_none(), "{answer:?}");
+    assert_eq!(commits(&rig).await, before, "종료 신호 뒤 통과로 저장했다");
+    assert_eq!(std::fs::read_to_string(&work_file).unwrap(), "고친 데모\n", "멈추는 중에는 되돌리지 않는다(다음 시작의 복구 몫)");
+    assert!(rig.open_run().await.is_none(), "실행이 닫혔어야 한다");
+}
+
+// ═════════════════════════ CLI 종료·턴 실패·감시 없음·그 밖 ═════════════════════════
+
+/// CLI가 끝나면(SessionEnd) 열린 실행을 닫고 되돌린다(피드백이 없었으니 취소). 훅은 200이다
+#[tokio::test]
+async fn cli가_끝나면_열린_실행을_닫고_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    let before = commits(&rig).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    assert!(rig.open_run().await.is_some());
+
+    let (status, answer) = rig.post("/session-end", serde_json::json!({ "hook_event_name": "SessionEnd", "reason": "prompt_input_exit" })).await;
+
+    assert_eq!((status, &answer), (200, &serde_json::json!({})));
+    assert!(rig.open_run().await.is_none(), "CLI가 끝났는데 실행이 열려 있다");
+    assert_eq!(std::fs::read_to_string(rig.work.join("app/readme.txt")).unwrap(), "데모\n", "되돌려야 한다");
+    assert_eq!(commits(&rig).await, before, "통과로 저장하지 않았다");
+    assert_eq!(rig.engine.app.turn_tasks().running(), 0);
+    rig.finish().await;
+}
+
+/// API 오류로 턴이 끝나면(StopFailure) 게이트를 돌리지 않고 실패로 닫고 되돌린다. 훅은 200이다
+#[tokio::test]
+async fn api_오류로_턴이_끝나면_게이트를_돌리지_않고_실패로_닫고_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    let before = commits(&rig).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+
+    let (status, answer) = rig.post("/stop-failure", serde_json::json!({ "hook_event_name": "StopFailure", "error": "rate_limit" })).await;
+
+    assert_eq!((status, &answer), (200, &serde_json::json!({})));
+    assert!(rig.open_run().await.is_none());
+    assert_eq!(std::fs::read_to_string(rig.work.join("app/readme.txt")).unwrap(), "데모\n");
+    assert_eq!(commits(&rig).await, before);
+    assert!(!rig.entered_once(), "게이트를 돌렸다");
+    // 열린 실행이 없으면 아무것도 하지 않는다
+    let (status, answer) = rig.post("/stop-failure", serde_json::json!({ "error": "rate_limit" })).await;
+    assert_eq!((status, &answer), (200, &serde_json::json!({})));
+    rig.finish().await;
+}
+
+/// 감시 등록이 없는 처리기는 바뀐 것이 있는 턴을 통과시키지 않는다(등록 없음은 문제다, Node는 통과로 읽는다). 요청 시작은 감시가 있는 처리기로, 턴 끝은 등록부를 잇지 않은 진짜 호스트(기본 경로)로 돌린다
+#[tokio::test]
+async fn 감시_등록이_없으면_턴_끝을_통과시키지_않고_되돌린다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    let before = commits(&rig).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let bare = rig.engine.app.terminal_handlers(&rig.id).await.unwrap();
+
+    let answer = bare.stop(&hook_input(stop_input("끝"))).await.unwrap();
+
+    assert!(answer.message.as_deref().is_some_and(|text| text.contains("관문 감시가 등록되어 있지 않아")), "{answer:?}");
+    assert_eq!(commits(&rig).await, before, "등록 없는 감시를 통과로 읽었다");
+    assert!(rig.open_run().await.is_none());
+    assert_eq!(std::fs::read_to_string(rig.work.join("app/readme.txt")).unwrap(), "데모\n");
+    assert!(!rig.entered_once(), "감시를 믿을 수 없는데 게이트까지 갔다");
+    rig.finish().await;
+}
+
+/// 열린 실행이 없으면 빈 답이다. 세션이 멈췄으면 5xx다(훅이 막지는 않는다)
+#[tokio::test]
+async fn 열린_실행이_없으면_빈_답이고_멈춘_세션은_5xx다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    let (status, answer) = rig.post("/stop", stop_input("끝")).await;
+    assert_eq!((status, &answer), (200, &serde_json::json!({})));
+    let (status, answer) = rig.post("/stop-failure", serde_json::json!({ "error": "rate_limit" })).await;
+    assert_eq!((status, &answer), (200, &serde_json::json!({})));
+    let (status, answer) = rig.post("/session-end", serde_json::json!({ "reason": "other" })).await;
+    assert_eq!((status, &answer), (200, &serde_json::json!({})));
+
+    // 세션을 멈추면 관문이 닫히므로 처리기를 직접 부른다
+    let id = rig.id.clone();
+    stop(&rig.engine, &id).await;
+    let input = hook_input(stop_input("끝"));
+    assert_eq!(rig.hooks.stop(&input).await.unwrap_err(), "멈춘 세션입니다");
+    assert!(rig.hooks.stop_failure(&hook_input(serde_json::json!({}))).await.is_err());
+    assert_eq!(rig.engine.app.turn_tasks().running(), 0);
+}
+
+/// 게이트 옵션의 작업 폴더는 샌드박스 켜기·되돌리기가 읽는 설정의 값이다(프로세스의 작업 폴더)
+#[tokio::test]
+async fn 게이트_옵션은_샌드박스_설정과_같은_작업_폴더를_쓴다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, answers_with_sync()).await;
+    let host = engine.app.terminal_gate_stage_host(&session.id, None).await.unwrap();
+    let signals = GateSignals::default();
+    let options = host.gate_options(signals.clone()).unwrap();
+    assert_eq!(options.cwd, std::env::current_dir().unwrap().to_string_lossy());
+    assert!(Arc::ptr_eq(&options.signals.session_stop, &signals.session_stop), "신호는 같은 Arc여야 한다");
+    stop(&engine, &session.id).await;
+}
+
+
+// ═════════════════════════ 독립 검토 지적(#1803) ═════════════════════════
+
+/// 요청 시작에서도 감시 등록이 없으면 "모른다"로 읽어 실행에 위반으로 적는다(턴 끝 `verify_watch`와 같은 규칙)
+#[tokio::test]
+async fn 요청_시작에서_감시_등록이_없으면_위반으로_적는다() {
+    let _serial = SERIAL.lock().await;
+    let mut rig = rig(Opts::default()).await;
+    drop(rig._registration.take());
+
+    let (status, answer) = rig.post("/prompt", serde_json::json!({ "prompt": "버튼을 고쳐 줘" })).await;
+    assert_eq!(status, 200, "{answer}");
+
+    let run = rig.open_run().await.expect("실행이 열려야 한다");
+    let violation = run.terminal().violation.clone();
+    assert!(violation.as_deref().is_some_and(|text| text.contains(jangseung_server::engine::turn_front::WATCH_MISSING)), "{violation:?}");
+    rig.finish().await;
+}

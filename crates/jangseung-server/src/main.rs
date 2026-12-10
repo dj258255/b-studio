@@ -180,6 +180,12 @@ async fn run_rust(config: &cli::Config) -> Result<ExitCode, String> {
     log(&format!("{name} 신호를 받아 닫습니다"));
     // 이 프로세스가 만든 세션의 샌드박스를 치우는 명령을 따로 띄운다(Node의 `registerCleanup`, 기다리지 않는다)
     app.shutdown();
+    // 훅 연결이 끊겨도 끝까지 도는 닫기 태스크(턴 끝·턴 실패·CLI 종료)가 남았으면 상한까지 기다린다. 세션을 멈추는 신호가 이미 서 있어 게이트·저장은 신호를 보고 실행을 취소로 닫는다.
+    // 상한이 지나면 남은 것은 두고 나간다(되돌리지 못한 변경은 작업 복사본에 남는다. 다음 시작의 복구는 작업 복사본을 되돌리지 않는다, ADR-336)
+    let left = app.wait_turn_ends(jangseung_server::engine::serve::TURN_END_SHUTDOWN_WAIT).await;
+    if left > 0 {
+        log(&format!("종료 때 끝나지 못한 턴 끝 처리가 {left}개 남았습니다(바뀐 파일은 작업 복사본에 남아 있습니다)"));
+    }
     // 세션마다 띄운 관문(훅·도구 서버)도 닫는다(기다린다: 프로세스가 끝나기 전에 닫혀야 한다)
     let _ = app.close_gateways().await;
     let _ = stop_serving.send(());

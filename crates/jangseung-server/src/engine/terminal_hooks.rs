@@ -1,6 +1,6 @@
 //! 세션 관문의 훅 처리기 중 **판정과 무관한 것**(ADR-279, #1606, T6): 대화가 시작될 때 주는 안내 글과 "CLI가 떴다" 표시(`note`), CLI 대화 id 기억(`conversation`), CLI가 끝났다(`session_end`).
 //! `apps/studio/lib/server/sessions.ts`의 `terminalGatewayHandlers`(`note`·`conversation`·`sessionEnd`), `terminalGatewayNote`(`packages/agent/src/gateway-tools.ts`), `noteTerminalConversation`, `terminalCliEnded`를 옮겼다.
-//! 요청 시작(`prompt`, H3, ADR-282)과 쓰기 직전(`pre_tool`, H5, ADR-288)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`·`terminal_pretool.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 텔레메트리(`telemetry`, H7a, ADR-290)는 `terminal_telemetry.rs`에 있다. 턴 끝(`stop`)은 아직 기본 구현(실패)이다.
+//! 요청 시작(`prompt`, H3, ADR-282)과 쓰기 직전(`pre_tool`, H5, ADR-288)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`·`terminal_pretool.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 텔레메트리(`telemetry`, H7a, ADR-290)는 `terminal_telemetry.rs`에 있다. 턴 끝(`stop`)·턴 실패(`stop_failure`)·CLI 종료(`session_end`)는 H6e-6(ADR-336)이 이었다: 닫기 전체를 `tokio::spawn`한 태스크에서 끝까지 돌리고 훅은 그 결과를 기다린다.
 //! **어디에도 잇지 않았다**: 관문을 띄우는 것은 터미널 열기의 성공 길이고 그 길은 아직 501이다(ADR-278). 열기를 켜는 조각이 `EngineApp::terminal_handlers(id)`로 처리기를 만들어
 //! `start_with_handlers(|| handlers, host)`에 넘긴다. 시험만 이 처리기를 부른다.
 //!
@@ -27,13 +27,19 @@ use super::terminal_core::{BoxFut, TerminalCore};
 use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, PromptOutcome, ToolOutcome};
 use super::terminal_pretool::{pre_tool_decision, EnginePreToolEffects, PreToolEffects, PreToolHost, PreToolInput};
 use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
-use super::terminal_run::EngineRunHost;
+use super::terminal_run::{note_terminal_activity, open_terminal_run, ActiveRun, EngineRunHost};
 use super::terminal_restart_tool::RestartTool;
 use super::terminal_service_tool::{self_check_of, ExecLimits, ExecTarget, ServiceTools};
 use super::terminal_tool::{run_terminal_tool, NotRunningYet, ToolBody, ToolDeps};
 use super::terminal_tools::{self, SERVER};
 use super::terminal_telemetry::{terminal_telemetry, EngineTelemetryEffects, TelemetryEffects, TelemetryHost};
 use super::terminal_watch::WatchRegistry;
+use super::turn_front::{turn_end_front, FrontOutcome};
+use super::turn_gate::{close_unknown_verdict, turn_end_gate, turn_end_threw, CatchPanic, GateStageOutcome};
+use super::turn_save::{turn_end_save, SaveStageHost};
+use super::violation_run::{terminal_cli_ended, terminal_turn_failed};
+use super::terminal_gateway::StopOutcome;
+use tokio::time::Instant;
 use crate::auth::Env;
 
 
@@ -44,7 +50,7 @@ const STOPPED_SESSION: &str = "멈춘 세션입니다";
 pub const SESSION_END_BRANCHES: [(&str, &str); 5] = [
     ("reload + commandcode(실험)", "Node: mod 다시 불러오기 시계만 켜고 CLI 표시는 그대로(`noteModReloading`). 이 엔진: 시계가 없어 같은 일을 못 하므로 Err"),
     ("dispose + opencode(실험)", "Node: CLI 표시만 내리고 열린 실행은 닫지 않음. 이 엔진: 같은 일을 확인하지 않아 Err(표시도 내리지 않는다)"),
-    ("열린 터미널 실행이 있음", "Node: 검사 중이면 미루고 아니면 실패·취소로 닫아 되돌림(`abandonTerminalRun`). 이 엔진: 닫는 길이 없어 CLI 표시만 내리고 Err"),
+    ("열린 터미널 실행이 있음", "Node: 검사 중이면 미루고 아니면 실패·취소로 닫아 되돌림(`abandonTerminalRun`). 이 엔진: 같다(H6e-6: spawn한 태스크에서 `terminal_cli_ended`가 끝까지 닫는다)"),
     ("열린 실행이 없음", "Node: CLI 표시를 내리고 사람 기다림 표시를 지움(`noteSessionTerminalCli(false)` + `clearTerminalAttention`), 할 일 없음. 이 엔진: 같다"),
     ("세션이 멈췄거나 없음", "Node: CLI 표시를 내린 뒤 `terminalSession`이 던진다. 이 엔진: CLI 표시를 내린 뒤 Err"),
 ];
@@ -129,13 +135,15 @@ pub struct TerminalHooks {
     tool_body: Option<Arc<dyn ToolBody>>,
     /// `run_in_service`의 시간·상한(시험이 줄인다)
     exec_limits: ExecLimits,
+    /// 턴 끝의 단계 호스트를 바꾼다(시험이 가짜 게이트 효과를 끼운다). 없으면 호출마다 세션의 진짜 호스트를 만든다(`EngineApp::terminal_save_stage_host`)
+    stage_host: Option<Arc<dyn SaveStageHost>>,
     /// 대화 id를 저장하려고 띄운 쓰기들(시험이 끝을 기다린다)
     persists: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl TerminalHooks {
     pub(super) fn new(app: Arc<EngineApp>, shared: Shared, terminals: TerminalCore, env: Env, id: &str) -> Self {
-        TerminalHooks { id: id.to_owned(), app, shared, terminals, env, watches: None, tool_body: None, exec_limits: ExecLimits::default(), persists: Mutex::new(Vec::new()) }
+        TerminalHooks { id: id.to_owned(), app, shared, terminals, env, watches: None, tool_body: None, exec_limits: ExecLimits::default(), stage_host: None, persists: Mutex::new(Vec::new()) }
     }
 
     /// 열린 터미널의 감시 등록부를 잇는다. 열기를 켜는 조각이 감시를 만드는 쪽의 등록부를 넘긴다
@@ -156,6 +164,13 @@ impl TerminalHooks {
     #[must_use]
     pub fn with_exec_limits(mut self, limits: ExecLimits) -> Self {
         self.exec_limits = limits;
+        self
+    }
+
+    /// 턴 끝의 단계 호스트를 바꾼다(시험이 게이트 효과를 가짜로 끼운다. 진짜 연결은 호출마다 만든다)
+    #[must_use]
+    pub fn with_stage_host(mut self, host: Arc<dyn SaveStageHost>) -> Self {
+        self.stage_host = Some(host);
         self
     }
 
@@ -322,10 +337,14 @@ impl GatewayHandlers for TerminalHooks {
         })
     }
 
-    /// SessionEnd. 갈래는 `SESSION_END_BRANCHES`
+    /// SessionEnd. 갈래는 `SESSION_END_BRANCHES`. 열린 실행을 닫는 일은 `tokio::spawn`한 태스크에서 끝까지 돈다(훅 연결이 끊겨 이 Future가 버려져도 닫기와 되돌리기가 중간에 멈추지 않는다)
     fn session_end<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
         Box::pin(async move {
             let reason = input.prop("reason").and_then(JsValue::as_str);
+            // `noteTerminalBusy(id)`: 훅이 왔다는 것은 CLI가 움직인다는 뜻이다. 세션을 읽지 못하면 아무 일도 하지 않는다(Node의 `store.sessions.get`)
+            if let Ok(live) = self.session() {
+                note_prompt_busy(&EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            }
             // 실험 CLI의 갈래: Node는 CLI 표시나 시계만 만지고 열린 실행을 닫지 않는다. 이 엔진은 그 일을 옮기지 않았으므로 통과로 처리하지 않는다.
             // (Node는 이 판정에서 `terminalSession`을 부르므로 세션 오류가 먼저다)
             if matches!(reason, Some("reload" | "dispose")) {
@@ -337,14 +356,73 @@ impl GatewayHandlers for TerminalHooks {
             }
             // CLI는 끝났다. 뒤에서 무엇이 실패하든 표시는 내린다(Node도 `terminalCliEnded` 앞에서 내린다)
             self.terminals.note_cli(&self.id, false);
-            let live = self.session()?;
-            self.clear_attention();
-            // 열린 실행이 있으면 닫아야 한다(검사 중이면 미루고, 아니면 되돌린다). 이 엔진에는 터미널 실행을 닫는 길이 없다: 통과로 처리하지 않는다.
-            // 점유가 실행이면(어느 단계든) 열렸다고 본다. 모르는 쪽(열렸다)으로 기운다
-            if live.boot.state().claim_view().kind.as_deref() == Some("run") {
-                return Err("열린 터미널 실행이 있어 CLI 종료로 닫아야 하지만 이 엔진은 그 실행을 닫는 길을 옮기지 않았습니다".to_owned());
+            // `terminalSession(id)`: 세션이 없거나 멈췄으면 던진다
+            let _live = self.session()?;
+            let violation = self.app.terminal_violation_host(&self.id).await?;
+            // 사람을 기다린다는 표시는 `terminal_cli_ended`가 먼저 지운다. 열린 실행이 있으면 검사 중일 때 미루고 아니면 실패·취소로 닫는다(되돌린다)
+            let ticket = self.app.turn_tasks().enter();
+            match tokio::spawn(async move {
+                let _ticket = ticket;
+                terminal_cli_ended(&violation).await;
+            })
+            .await
+            {
+                Ok(()) => Ok(()),
+                Err(_) => Err("CLI 종료 처리가 비정상으로 끝났습니다".to_owned()),
             }
-            Ok(())
+        })
+    }
+
+    /// Stop(턴 끝, H6e-6, ADR-336). `terminalGatewayHandlers`의 `stop` 갈래: 입력창 신호·사람 확인을 거두고 `terminalTurnEnded`를 돈다.
+    /// 열린 실행이 없으면 아무것도 바꾸지 않은 턴이라 빈 답이다. 있으면 **턴 끝 전체를 `tokio::spawn`한 태스크에서 끝까지** 돌린다(앞쪽 → 게이트 → 저장, 실행의 `serial`을 쥔 채):
+    /// 훅 연결이 끊기거나 시간 초과로 이 Future가 버려져도 닫기와 되돌리기가 중간에 멈추지 않는다(#1780 조건 4·5). 실패(`Err`)·패닉은 관문이 5xx로 답한다(훅은 판정이 아니라 통지라 CLI를 막지 않는다)
+    fn stop<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<StopOutcome, String>> {
+        Box::pin(async move {
+            // 게이트 시간 상한은 훅이 도착한 때부터 센다(`serial`을 기다리는 시간도 센다)
+            let arrived = Instant::now();
+            let live = self.session()?;
+            let host = EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode);
+            note_prompt_arrived(&host);
+            // 실행이 없으면 이 턴은 아무것도 바꾸지 않았다(바꿨다면 쓰기 직전의 훅이 실행을 열었다)
+            let Some(run) = open_terminal_run(&host) else { return Ok(StopOutcome::default()) };
+            note_terminal_activity(&host, &run);
+            self.clear_attention();
+            let text = input.prop("last_assistant_message").and_then(JsValue::as_str).map(|text| text.trim().to_owned()).unwrap_or_default();
+            let stage: Arc<dyn SaveStageHost> = match &self.stage_host {
+                Some(stage) => stage.clone(),
+                None => Arc::new(self.app.terminal_save_stage_host(&self.id, self.watches.clone()).await?),
+            };
+            let ticket = self.app.turn_tasks().enter();
+            match tokio::spawn(async move {
+                let _ticket = ticket;
+                finish_terminal_turn(&*stage, &run, &text, arrived).await
+            })
+            .await
+            {
+                Ok(outcome) => Ok(outcome),
+                Err(_) => Err("턴 끝 처리가 비정상으로 끝났습니다".to_owned()),
+            }
+        })
+    }
+
+    /// StopFailure(API 오류로 턴이 끝남, ADR-214, H6e-6). `terminalGatewayHandlers`의 `stopFailure` 갈래: 입력창 신호·사람 확인을 거두고 `terminalTurnFailed`를 돈다.
+    /// 게이트를 돌리지 않고 늘 실패로 닫고 되돌린다(검사 중이면 미룬다). 닫기 전체를 `tokio::spawn`한 태스크에서 끝까지 돌린다. CLI는 답을 읽지 않는다
+    fn stop_failure<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(async move {
+            let live = self.session()?;
+            note_prompt_arrived(&EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            let violation = self.app.terminal_violation_host(&self.id).await?;
+            let error = input.prop("error").and_then(JsValue::as_str).map(str::to_owned);
+            let ticket = self.app.turn_tasks().enter();
+            match tokio::spawn(async move {
+                let _ticket = ticket;
+                terminal_turn_failed(&violation, error.as_deref()).await;
+            })
+            .await
+            {
+                Ok(()) => Ok(()),
+                Err(_) => Err("턴 실패 처리가 비정상으로 끝났습니다".to_owned()),
+            }
         })
     }
 
@@ -366,6 +444,31 @@ impl GatewayHandlers for TerminalHooks {
     }
 }
 
+/// `run.terminal.serial(() => finishTerminalTurn(...))`의 몸통. 실행의 `serial`을 쥔 채 앞쪽 → 게이트 → 저장을 차례로 돈다. 던지지 않는다(오류·중단은 각 단계가 안에서 `catch`로 닫는다).
+/// 같은 실행의 턴 끝이 둘 겹쳐도(`serial`이 줄 세운다) 뒤쪽은 앞쪽이 닫은 실행을 "닫힘"으로 읽고 빈 답을 낸다. `serial`을 기다리는 사이 다른 쪽이 이 실행을 닫고 새 실행이 열려도
+/// 이 함수는 처음 받은 `run`(그 표)으로만 읽고 닫으므로 새 실행에는 아무것도 적지 않는다
+pub async fn finish_terminal_turn(stage: &dyn SaveStageHost, run: &Arc<ActiveRun>, text: &str, arrived: Instant) -> StopOutcome {
+    let _serial = run.serial.lock().await;
+    let gate_host = stage.gate_host();
+    // 게이트·저장은 안에서 패닉을 잡지만 앞쪽은 아니다. 앞쪽이 패닉하면 `checking`만 내려가고, 그 사이 CLI 종료가 미룸만 남겼다면 아무도 닫지 않는다:
+    // 잡아서 알아보지 못한 판정으로 실패로 닫는다(#1803 독립 검토)
+    let front = match CatchPanic(Box::pin(turn_end_front(gate_host.front(), run, text, arrived))).await {
+        Ok(front) => front,
+        Err(message) => {
+            eprintln!("[b-studio] 턴 끝의 앞쪽이 비정상으로 끝났습니다: {message}");
+            return close_unknown_verdict(gate_host.front(), run).await;
+        }
+    };
+    match front {
+        FrontOutcome::Closed(reply) => reply,
+        FrontOutcome::Threw(entry, error) => turn_end_threw(gate_host, run, entry, &error).await,
+        FrontOutcome::ToGate(entry) => match turn_end_gate(gate_host, run, entry).await {
+            GateStageOutcome::Pass(pass) => turn_end_save(stage, run, pass).await,
+            GateStageOutcome::Closed(reply) | GateStageOutcome::Feedback(reply) => reply,
+        },
+    }
+}
+
 impl EngineApp {
     /// 세션 하나의 관문 처리기. 터미널 열기를 켜는 조각이 `start_with_handlers(|| handlers, host)`에 넘긴다(ADR-279). 세션 표를 읽지 못하는 서버는 처리기를 만들지 않는다
     pub async fn terminal_handlers(self: &Arc<Self>, id: &str) -> Result<Arc<TerminalHooks>, String> {
@@ -375,6 +478,11 @@ impl EngineApp {
         };
         Ok(Arc::new(TerminalHooks::new(self.clone(), shared, self.terminals().clone(), self.env().clone(), id)))
     }
+}
+
+/// `noteTerminalBusy`만(입력창 신호를 거둔다). 사람 확인 창은 건드리지 않는다
+fn note_prompt_busy(host: &EngineRunHost) {
+    super::terminal_run::note_terminal_busy(host);
 }
 
 /// `clearTerminalAttention(session)`: 사람을 기다린다는 표시(`terminalAttention`)가 있으면 지우고 `terminal_attention` 이벤트를 낸다. 표시가 없거나 세션이 표에 없으면 아무것도 하지 않는다.

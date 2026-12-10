@@ -20,7 +20,7 @@ use jangseung_server::engine::terminal_core::BoxFut;
 use jangseung_server::engine::terminal_gateway::StopOutcome;
 use jangseung_server::engine::terminal_run::{begin_terminal_run, ActiveRun, BeginOptions, Begun, EligibilityFacts, RunEffects, RunHost, RunSlot};
 use jangseung_server::engine::terminal_watch::WatchView;
-use jangseung_server::engine::turn_front::{turn_end_front, verify_watch, FrontHost, FrontOutcome, WatchProbe, STOP_HOOK_SECONDS, UNKNOWN_STEP_REASON, WATCH_MISSING};
+use jangseung_server::engine::turn_front::{live_watch_violation, turn_end_front, verify_watch, FrontHost, FrontOutcome, WatchProbe, STOP_HOOK_SECONDS, UNKNOWN_STEP_REASON, WATCH_MISSING};
 use jangseung_server::engine::turn_signals::{CheckingGuard, PendingViolation};
 use jangseung_server::engine::violation_run::{Point, ViolationHost};
 use jangseung_session::outcome::FinishedStatus;
@@ -1270,6 +1270,29 @@ async fn 다시_검사가_끝나지_않으면_기다리지_않고_믿을_수_없
     let watch = HangingWatch;
     let verdict = tokio::time::timeout(Duration::from_secs(600), verify_watch(Some(&watch))).await.expect("다시 검사를 끝없이 기다렸다");
     assert!(verdict.is_some(), "끝나지 않은 검사를 통과로 읽었다");
+}
+
+/// 요청 시작(새 실행을 열 때)의 살아 있는 위반 읽기도 다시 검사에 상한을 둔다(H6e-6). 끝나지 않는 다시 검사를 "위반 없음"으로 읽으면 열린 쪽이다
+#[tokio::test(start_paused = true)]
+async fn 요청_시작의_살아_있는_위반_읽기도_다시_검사를_끝없이_기다리지_않는다() {
+    struct HangingLive;
+    impl WatchProbe for HangingLive {
+        fn view(&self) -> WatchView {
+            WatchView { live: vec!["모르는 CLI".to_owned()], problems: vec![] }
+        }
+        fn recheck(&self) -> BoxFut<'_, ()> {
+            Box::pin(std::future::pending())
+        }
+    }
+    let verdict = tokio::time::timeout(Duration::from_secs(600), live_watch_violation(&HangingLive)).await.expect("다시 검사를 끝없이 기다렸다");
+    assert!(verdict.is_some_and(|text| text.contains("제때 다시 검사하지 못했습니다") && text.contains("모르는 CLI")), "끝나지 않은 검사를 위반 없음으로 읽었다");
+    // 위반이 없고 정상이면 다시 검사하지 않고 없다
+    let healthy = FakeWatch::healthy();
+    assert_eq!(live_watch_violation(&*healthy).await, None);
+    assert_eq!(healthy.rechecks.load(Ordering::SeqCst), 0);
+    // 위반이 다시 검사 뒤에도 있으면 그 글
+    let live = FakeWatch::with(&["a", "b"], &[]);
+    assert_eq!(live_watch_violation(&*live).await.as_deref(), Some("a / b"));
 }
 
 #[tokio::test]

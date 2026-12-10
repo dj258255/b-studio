@@ -516,19 +516,14 @@ impl RunEffects for EnginePromptEffects {
         })
     }
 
-    /// `liveWatchViolation`: 감시가 등록돼 있고 살아 있는 위반이 있으면 한 번 더 검사해 그 글. 등록이 없으면 없다(감시하지 않는 터미널, Node와 같다).
-    /// 등록부가 이어지지 않았으면 읽을 수 없는 것이므로 위반으로 적는다(열린 쪽으로 틀리지 않게)
+    /// `liveWatchViolation`: 감시가 등록돼 있고 살아 있는 위반이 있으면 한 번 더 검사해 그 글. 등록부가 이어지지 않았거나 등록이 없으면 읽을 수 없는 것이므로 위반으로 적는다
+    /// (열린 쪽으로 틀리지 않게. Node는 등록 없음을 "감시하지 않는 터미널"로 읽지만 턴 끝 `verify_watch`가 등록 없음을 문제로 읽으므로 같은 규칙으로 맞춘다, #1803 독립 검토)
     fn live_watch_violation(&self) -> BoxFut<'_, Option<String>> {
         Box::pin(async move {
             let Some(registry) = &self.watches else { return Some("관문 감시의 등록부를 읽을 수 없어 확인하지 못했습니다".to_owned()) };
             // 감시는 샌드박스 id를 열쇠로 등록된다(`target.sandbox_id`)
-            let control = registry.get(self.boot.sandbox_id()).or_else(|| registry.get(&self.id))?;
-            if control.view().live.is_empty() {
-                return None;
-            }
-            control.recheck().await;
-            let live = control.view().live;
-            (!live.is_empty()).then(|| live.join(" / "))
+            let Some(control) = registry.get(self.boot.sandbox_id()).or_else(|| registry.get(&self.id)) else { return Some(super::turn_front::WATCH_MISSING.to_owned()) };
+            super::turn_front::live_watch_violation(&*control).await
         })
     }
 }
