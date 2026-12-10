@@ -18081,3 +18081,63 @@ e-5b·e-6이 지킬 조건(검토 지적 4·5): 이 함수는 Future가 버려�
 - 러너가 페이지 글자·스크린샷을 읽는 **도중**에는 상한이 없다(CDP 안). 읽은 뒤 상한을 넘으면 오류로 닫는다.
 - 프로세스가 통째로 죽으면(SIGKILL) 이름 지정 `rm`이 돌지 못한다(러너가 스스로 끝내는 상한과 `--rm`이 있다).
 - 연결하지 않았다: 호스트에 꽂고 신호를 넘기는 일은 e-5b·e-6이다.
+
+## ADR-334 Rust 엔진이 턴 끝 본체의 게이트 단계(검증 준비·반복·재시도·소진)를 조립하되 통과를 돌려주기 전에 위반·취소·멈춤·상한을 다시 보고 시도 횟수는 게이트 스냅샷으로 세며 이 조각은 실행을 통과로 닫지 않는다
+
+상태: 채택([H6e 조사](https://github.com/dj258255/b-studio/issues/1780)의 H6e-5b-1, 이슈 #1796). **어디에도 잇지 않았다**(시험이 `turn_end_gate`를 직접 부른다. 통과 뒤 저장은 e-5b-2, 부르는 자리는 e-6이다). 지원 범위(`docs/status.md`)의 "마지막 실제 확인" 날짜는 고치지 않는다(가짜 호스트와 임시 폴더 작업 복사본으로 시험만 돌렸고 진짜 샌드박스·모델은 쓰지 않았다)
+관련: ADR-332(앞쪽 조립, `GateEntry`·`CheckingGuard`), ADR-327(신호·`within`), ADR-330(`abandon_for_violation`·`carry_run_violation`), ADR-331·333(게이트 효과), ADR-201~219(`decide_gate_stage`·`decide_gate_outcome` 판정 부품), 트러블슈팅 750~751, 조사 `local-notes/조사/2026-12-10 H6e 턴 끝 조립 조각.md` e-5b
+
+### 맥락
+Node `finishTerminalTurn`의 가운데 토막이다: 검증 준비(`terminalVerification`) → 게이트 단계 반복(거절된 경로·게이트·통과 뒤 바뀐 것) → 결과 판정(`decideGateOutcome`) → 재시도·소진·통과. 판정 부품은 Rust에 있었지만 사실을 모으고 갈래를 실행하는 조립이 없었다. 이 토막은 통과시키는 쪽으로 틀리기 쉬운 자리를 여럿 쥔다(재지 못한 게이트, 게이트가 도는 사이 도착하는 위반·취소, 낡은 시도 횟수).
+
+### 결정
+1. **`turn_end_gate(host, run, entry)`(`engine/turn_gate.rs`)는 세 갈래만 돌려준다**: `Pass(PassEntry)`(통과로 읽었다, 닫지 않았다), `Closed(StopOutcome)`(여기서 끝났다), `Feedback(StopOutcome)`(에이전트에게 돌려보냈고 실행은 열려 있다). **이 조각은 어떤 경우에도 실행을 통과로 닫지 않는다**: 통과는 `checking` 보호자(`CheckingGuard`)를 쥔 채 `PassEntry`로 e-5b-2에 넘긴다. `Pass`가 아닌 모든 끝에서 `checking`이 내려간다.
+2. **검증 준비는 턴 상한 안**(`within`)에서 하고 끝나면 `gate_reached`를 세운다(R6). 상한·취소·세션 멈춤은 Node `closeOnDeadline`과 같은 글로 닫는다. 샌드박스 켜기의 플랫폼 실패(`VerificationError.boot.platform`)만 Node의 플랫폼 갈래(`Error` 상태·`platformFailure`)로 간다.
+3. **게이트 단계 반복**은 코어 `decide_gate_stage`가 읽으라는 칸만 읽는다(최대 열여섯 번). 칸마다 읽기(`tracker.sync`, `GateHost::check`)를 턴 상한 안에서 하고 **읽지 못하면 `Err`로 `catch`(실패로 닫기)** 로 간다. 읽은 값이 "없음"으로 접히는 자리가 없다. 완료 검사 칸(카드, [실험])은 "없음"으로 고정하고 코어가 알아보지 못한 단계를 내면 닫는다.
+4. **판정은 `decide_gate_outcome`**이고 시도 횟수는 **게이트 스냅샷의 `attempts()`**로 센다(R5, `TerminalRunState.gate_attempts` 거울은 읽지 않는다. 거울은 갱신하지 않는다). 게이트 밖 사유(거절된 경로·바뀐 파일)로 돌려보낸 횟수는 `unsettled_attempts`로 더해 상한(`TERMINAL_MAX_VERIFY_ATTEMPTS`)을 센다.
+5. **판정 직전과 `Pass`를 돌려주기 직전에 다시 본다**(#1780 조건 6): 세션의 미룬 위반(`pending_violation_set`) → 세션 멈춤 → 실행 취소 → 턴 상한 → 실행의 위반. 하나라도 서 있으면 `Pass`가 아니라 위반·취소·상한으로 닫는다. 게이트는 수 초에서 수 분을 돌고 그동안 위반이 도착한다.
+6. **재시도**: `lastFeedback`을 적고 코어의 `retry_route`가 피드백이면 `Feedback`, 아니면 포기(`retryOrClose`)한다. 실행이 이미 닫혔으면 피드백을 보내지 않는다.
+7. **소진**: `terminal_result`로 요약을 만들고 `exhaustReasonSuffix`(마지막 실패 검사)를 **게이트가 이번 턴에 스스로 소진했을 때만**(`lastOutcome`이 소진) 덧붙인다. 플랫폼 실패가 적혀 있으면 덧붙이지 않고 `platformFailure`를 싣는다. `failed` 이벤트를 내고 포기한다(`failed`·`platformFailure`).
+8. **위반이 사라지지 않는다**(e-3 조건 1·2): 위반으로 닫는 길은 `abandon_for_violation`(`close_for_violation`·`fail_pending`), 위반이 아닌 이유로 닫은 뒤에는 모두 `carry_run_violation`으로 실행에 남은 위반을 다음 실행에 넘긴다.
+9. **`catch`의 기본 갈래**(조건 7): 던져진 값을 `decide_turn_end_error`로 읽어 세션 멈춤·취소·상한·플랫폼 실패·그 밖의 실패로 닫는다. 남은 체크포인트(`landed`)는 늘 "없음"이다(e-5b-2의 저장 중 오류가 읽는다). 호출하는 쪽이 `GateEntry`를 버려 `checking`을 내린다.
+10. **`PassEntry`가 e-5b-2에 넘기는 것**: `GateEntry`(`checking` 보호자·턴 상한·글), 검증(`Arc<Verification>`), 게이트 스냅샷(통과 시점), 마지막 동기화 직후의 `tracked` 표(R14: 저장이 견주는 것은 게이트 뒤 확인한 표), 시작 시각, 게이트 밖 횟수, 턴 상한 도달 여부.
+
+### Node와 다른 점
+① 판정 직전과 통과 직전에 미룬 위반·세션 멈춤·취소·상한·실행 위반을 다시 본다(Node는 판정 사실의 `cancelled`·`violation`만, 더 막는 쪽). ② 재시도하려는데 실행이 이미 닫혔으면 피드백을 보내지 않는다(Node는 보낸다, 닫는 쪽). ③ `gateRepeat` 알림(`noteGateRepeat`, #1568)은 옮기지 않았다(알림만, 틀려도 "알리지 않는 쪽"). ④ 컨테이너 일시정지·완료 검사 카드 갈래는 고정한 사실이다([실험]). ⑤ 게이트 호출의 오류는 신호 종류와 글로 구조를 갖춰 `catch`로 간다. ⑥ `tracked`를 마지막 동기화 직후에 한 번 읽어 넘긴다. ⑦ `landed`는 늘 "없음"이다. ⑧ `gate_attempts` 거울은 갱신하지 않는다(판정이 읽지 않는다).
+
+### 닫는 글 대조(Node와 같은가)
+| 갈래 | 상태 | 글 |
+| --- | --- | --- |
+| 턴 상한(검증 준비·게이트 중) | `failed` | `deadline_reason`(Node `closeOnDeadline`과 같다) |
+| 세션 멈춤 | `cancelled` | "세션을 멈췄습니다." |
+| 실행 취소 | `cancelled` | 취소 글(`CANCELLED_REASON`) |
+| 게이트 소진 | `failed` | `terminal_result` 요약 + " — 마지막 실패: …"(`exhaustReasonSuffix`) |
+| 게이트 밖 사유로 상한 | `failed` | 그 사유 글(마지막 실패는 붙이지 않는다) |
+| 턴 상한 도달 | `failed` | "최대 턴 수(N)를 넘었습니다" |
+| 위반 | `failed` | `violation_close_reason`(위반 접두 + 사유) |
+| 검증 실패(플랫폼 외) | `error` | "검증을 끝내지 못했습니다: …" |
+| 플랫폼 실패 | `error` + `platformFailure` | 같은 글 |
+| 알아보지 못한 판정 | `failed` | 알아보지 못한 결과 글 |
+
+### 열린 쪽 자리와 닫은 곳
+| 자리 | 닫은 곳 |
+| --- | --- |
+| 게이트·효과가 `Err`·재지 못한 값인데 통과 | 게이트·동기화 읽기는 `Err`→`catch`, `pass_confirmed`(게이트 `Ok(Pass)`와 상태 `Pass` 둘 다) |
+| 상한·취소·멈춤 동안 `Pass` | `within`(값이 나오지 않는다) + 통과 직전 재확인 |
+| 낡은 거울 횟수로 상한을 늦게 봄 | 스냅샷의 `attempts()`만 읽는다(거울을 읽으면 시험이 실패) |
+| 게이트 뒤 도착한 위반·미룬 위반·취소 | 판정 직전·통과 직전 재확인 |
+| 상한을 넘는 재시도 | 코어 판정 + 게이트 밖 횟수 합산 |
+| `checking`이 안 내려감 | `Pass`만 쥐고 나머지는 `GateEntry` 버리기·`CheckingGuard` |
+| 알아보지 못한 단계 | 닫는다(열여섯 번 상한 포함) |
+| 닫힌 실행에 피드백 | 닫힘 확인 |
+
+### 확인
+- 시험 `engine_turn_gate` 50개(가짜 앞단·가짜 효과, 임시 폴더 작업 복사본. 게이트 결과는 위조한 `docs/requirements.md`로 `Retry`, `max_verify_attempts=1`로 `Exhausted`를 결정적으로 만든다).
+- **고치기 전**: 새 모듈이 없어 `error[E0432]: unresolved import jangseung_server::engine::turn_gate`(`could not find turn_gate in engine`)로 시험이 컴파일되지 않는다.
+- 변이 34개(파일 복사본, 파이썬 `subprocess`+`start_new_session`+`os.killpg` 시간 제한): 30개가 처음에 잡혔다. 살아남은 넷 가운데 둘(소진 뒤 위반 넘기기 지우기, 게이트 앞 거절된 경로 읽기 오류를 삼키기)은 시험을 더해(트러블슈팅 751) 잡았다. 남은 둘은 같은 뜻의 이중 장치다: ① 소진 글에 마지막 실패를 붙이는 조건에서 `last_outcome == Exhausted`를 빼기(게이트가 `Exhausted`를 돌려주면 `last_outcome`이 늘 소진이라 공개 API로는 닿지 않는다), ② 통과 때 `tracked`가 없으면 닫는 줄을 기본값으로 바꾸기(통과 갈래는 `tracked`를 읽은 뒤에만 서므로 닿지 않는다).
+
+### 남은 한계·돌리지 않은 검증
+- **연결하지 않았다.** `EngineGateStageHost`(진짜 호스트)는 컴파일만 확인했고 시험에서 쓰지 않았다. 통과 뒤 저장·`landed`·`set_phase`는 e-5b-2, 부르는 자리는 e-6이다.
+- Future가 버려지거나 패닉하면 실행이 열린 채 남는다(`checking`은 내려간다). e-6이 턴 끝 전체를 `tokio::spawn`한 태스크에서 끝까지 돌려야 한다.
+- 새 감시 재확인 호출은 더하지 않았다(ADR-332의 30초 `WATCH_RECHECK_LIMIT`이 그대로다).
+- 다른 CLI의 끝 갈래, 카드(완료 검사)·컨테이너 일시정지는 확인하지 않았다(실험). 진짜 docker·모델·GitHub를 쓰지 않았다.
