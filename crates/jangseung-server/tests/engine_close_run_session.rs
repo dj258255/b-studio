@@ -1197,3 +1197,130 @@ async fn 턴_끝_앞쪽은_감시_등록이_없으면_통과시키지_않고_미
     assert!(!third.run.terminal().checking);
     stop(&engine, &session.id).await;
 }
+
+// ═════════════════════════ 턴 끝 통과 뒤 저장(H6e-5b-2, ADR-335) ═════════════════════════
+//
+// 진짜 세션·진짜 git·진짜 저장 효과(`EngineSaveEffects`)·진짜 닫기. 통과(`PassEntry`)만 시험이 만든다(게이트를 돌리지 않는다):
+// 변경 전 기준(`terminal_verification`)에서 꺼낸 진짜 추적기로 동기화한 표를 넘긴다. 갈래·순서는 가짜 효과로 `engine_turn_save.rs`가 본다.
+
+use jangseung_io::gate_state::{GateSnapshot, Outcome};
+use jangseung_server::engine::turn_front::{FrontHost, GateEntry, TurnDeadline};
+use jangseung_server::engine::turn_gate::PassEntry;
+use jangseung_server::engine::turn_save::turn_end_save;
+use jangseung_server::engine::turn_signals::{gate_signals, CheckingGuard};
+
+fn git_out(work: &std::path::Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git").arg("-C").arg(work).args(args).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap().trim().to_owned()
+}
+
+/// 변경 전 기준을 만들고 진짜 추적기로 동기화한 표를 담은 통과를 만든다. 게이트는 돌리지 않았으므로 스냅샷은 시험이 정한다
+async fn real_pass(engine: &Engine, id: &str, closing: &Closing, stages: &[&str]) -> PassEntry {
+    let verification = tokio::time::timeout(Duration::from_secs(60), engine.app.terminal_verification(id, &closing.run)).await.expect("기준 만들기가 끝나지 않았습니다").unwrap();
+    verification.tracker.sync().await.unwrap();
+    let front = engine.app.terminal_front_host(id, None).await.unwrap();
+    let checking = CheckingGuard::enter(&closing.run).expect("checking을 세울 수 있어야 한다");
+    let deadline = TurnDeadline::start(gate_signals(&front.session_stop(), &closing.run), tokio::time::Instant::now(), Duration::from_secs(3300));
+    let gate = GateSnapshot {
+        attempts: 1,
+        platform_failure: None,
+        report: None,
+        checks: vec![],
+        passed_stages: stages.iter().map(|stage| (*stage).to_owned()).collect(),
+        skipped_stages: vec![],
+        verified: false,
+        last_outcome: Some(Outcome::Pass),
+        passed_at_turn_limit: false,
+    };
+    PassEntry { entry: GateEntry { checking, deadline, text: "버튼을 고쳤습니다".to_owned() }, tracked: verification.tracker.tracked(), verification, gate, started: tokio::time::Instant::now(), unsettled_attempts: 0, max_turns_reached: false }
+}
+
+async fn save_real(engine: &Engine, id: &str, closing: &Closing, pass: PassEntry) -> jangseung_server::engine::terminal_gateway::StopOutcome {
+    let host = engine.app.terminal_save_stage_host(id, None).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(90), turn_end_save(&host, &closing.run, pass)).await.expect("저장이 90초 안에 끝나지 않았습니다")
+}
+
+/// 진짜 세션: 통과를 진짜 git에 체크포인트로 남기고 통과로 닫는다. 커밋에는 게이트가 통과한 단계가 트레일러로 붙는다
+#[tokio::test]
+async fn 턴_끝_저장은_통과를_진짜_git에_체크포인트로_남기고_통과로_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let before = git_out(&work, &["rev-list", "--count", "HEAD"]);
+    let closing = open(&engine, &session.id, "버튼을 고쳐 줘").await;
+    write_file(&work, "app/readme.txt", "고친 데모\n");
+    let pass = real_pass(&engine, &session.id, &closing, &["implement", "run"]).await;
+    assert_eq!(pass.tracked.keys().collect::<Vec<_>>(), ["app/readme.txt"], "시험의 전제: 검증한 파일 표");
+
+    let answer = save_real(&engine, &session.id, &closing, pass).await;
+
+    let message = answer.message.expect("통과 글");
+    assert!(message.starts_with("[jangseung] 검증 통과 — 체크포인트 "), "{message}");
+    assert_eq!(git_out(&work, &["rev-list", "--count", "HEAD"]).parse::<u32>().unwrap(), before.parse::<u32>().unwrap() + 1, "체크포인트 하나");
+    let body = git_out(&work, &["log", "-1", "--format=%B"]);
+    assert!(body.contains("Workflow-Passed: implement, run"), "{body}");
+    assert!(closing.close.current_run().is_none(), "통과로 닫혀 슬롯이 비었다");
+    assert!(!closing.run.terminal().checking);
+    assert!(!closing.run_host.state().busy(), "점유가 풀렸다");
+    assert_eq!(git_out(&work, &["show", "HEAD:app/readme.txt"]), "고친 데모");
+    stop(&engine, &session.id).await;
+}
+
+/// 진짜 세션: 통과시킨 뒤 커밋하기 전에 파일이 바뀌면 커밋하지 않고(검증한 내용과 커밋될 내용이 다르다) 피드백으로 돌려보낸다. 실행은 열려 있다
+#[tokio::test]
+async fn 턴_끝_저장은_검증한_뒤_바뀐_파일을_커밋하지_않고_돌려보낸다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let closing = open(&engine, &session.id, "버튼을 고쳐 줘").await;
+    write_file(&work, "app/readme.txt", "검증한 내용\n");
+    let pass = real_pass(&engine, &session.id, &closing, &["implement"]).await;
+    // 게이트가 통과시킨 뒤 에이전트가 파일을 더 바꾼다
+    write_file(&work, "app/readme.txt", "검증하지 않은 내용\n");
+    let head = git_out(&work, &["rev-parse", "HEAD"]);
+
+    let answer = save_real(&engine, &session.id, &closing, pass).await;
+
+    let feedback = answer.feedback.expect("돌려보내야 한다");
+    assert!(feedback.contains("- app/readme.txt"), "{feedback}");
+    assert_eq!(git_out(&work, &["rev-parse", "HEAD"]), head, "커밋하지 않았다");
+    assert_eq!(std::fs::read_to_string(work.join("app/readme.txt")).unwrap(), "검증하지 않은 내용\n", "작업 복사본은 그대로다");
+    assert_eq!(closing.run.terminal().unsettled_attempts, 1);
+    assert!(closing.close.current_run().is_some(), "실행은 열려 있다");
+    assert!(closing.run_host.state().open_run().is_some(), "단계가 진행으로 돌아왔다");
+    assert!(!closing.run.terminal().checking);
+    stop(&engine, &session.id).await;
+}
+
+/// 진짜 세션: 게이트가 도는 사이 에이전트가 직접 커밋해 HEAD가 움직였으면 그 위에 체크포인트를 쌓지 않고 되돌려 실패로 닫는다(풀지 않는다, R4)
+#[tokio::test]
+async fn 턴_끝_저장은_게이트가_도는_사이_head가_움직였으면_되돌리고_실패로_닫는다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new().await;
+    let engine = start(&world, false).await;
+    let session = make_session(&world, &engine, success_answers()).await;
+    let work = world.work_dir(&session.id);
+    let remembered = git_out(&work, &["rev-parse", "HEAD"]);
+    let closing = open(&engine, &session.id, "버튼을 고쳐 줘").await;
+    write_file(&work, "app/readme.txt", "검증한 내용\n");
+    let pass = real_pass(&engine, &session.id, &closing, &["implement"]).await;
+    // 뒤에서 끼워 넣은 커밋(이슈 #706). 검증한 파일은 아직 커밋되지 않았다(변경이 남아 있어야 커밋이 HEAD를 견준다)
+    write_file(&work, "app/agent.txt", "에이전트가 직접 커밋한 파일\n");
+    git_out(&work, &["add", "app/agent.txt"]);
+    git_out(&work, &["-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-m", "에이전트가 직접 한 커밋"]);
+    assert_ne!(git_out(&work, &["rev-parse", "HEAD"]), remembered);
+
+    let answer = save_real(&engine, &session.id, &closing, pass).await;
+
+    assert!(answer.message.is_some(), "{answer:?}");
+    assert!(closing.close.current_run().is_none(), "실행이 닫혔다");
+    assert!(!closing.run_host.state().busy(), "점유가 풀렸다");
+    assert!(!closing.run.terminal().checking);
+    assert_eq!(git_out(&work, &["rev-parse", "HEAD"]), remembered, "기억한 체크포인트로 되돌렸다(그 위에 쌓지 않았다)");
+    stop(&engine, &session.id).await;
+}
