@@ -25,7 +25,7 @@
 //! # Node와 다른 점
 //! 1. 판정 직전과 통과 직전에 미룬 위반·세션 멈춤·취소·상한·실행 위반을 다시 본다(Node는 판정 사실의 `cancelled`·`violation`만 본다). 더 막는 쪽이다.
 //! 2. 재시도하려는데 실행이 이미 닫혔으면 피드백을 보내지 않는다(Node는 보낸다). 닫는 쪽이다.
-//! 3. `gateRepeat` 알림(`noteGateRepeat`, #1568)은 옮기지 않았다(#1780 결정 6: 알림만이고 틀리는 방향이 "알리지 않는 쪽"이다).
+//! 3. `gateRepeat` 알림(`noteGateRepeat`, #1568)은 #1816이 옮겼다(`gate_repeat_note`): 돌려보낸 게이트 결과가 같은 실패로 연속 두 번이면 알림 한 번. 알림만이고 판정·돌려보내기·상한은 읽지도 바꾸지도 않는다. 턴 상한 갈래로 닫는 재시도는 알리지 않는다(알리지 않는 쪽).
 //! 4. 컨테이너 일시정지(`duringAgentContainerPause`)·완료 검사(카드)는 옮기지 않았다([실험]): `pause_failed`는 늘 거짓, 완료 검사 칸은 "없음"으로 고정한다. 코어가 `PauseFailed`·`DoneTestsFailed`를 내면 알아보지 못한 판정으로 닫는다.
 //! 5. 게이트 호출의 오류(`GateRunError`)가 `catch`로 가는 길이 구조를 갖는다: 중단 신호는 신호 종류로, 나머지는 글로 `catch`에 간다. Node는 던져진 값을 `catch`가 읽는다.
 //! 6. 통과를 넘길 때 `tracker.tracked()`를 마지막 동기화 직후에 한 번 읽어 함께 넘긴다(R14: 이후 다른 동기화가 표를 바꿔도 저장이 견주는 것은 게이트 뒤 확인한 표다).
@@ -51,6 +51,7 @@ use jangseung_session::terminal_text::{attempts_exhausted_summary, cli_ended_rea
 use tokio::time::Instant;
 
 use super::close_run::{abandon_terminal_run, settle_terminal_run, Abandon, Settled};
+use super::gate_repeat_note::{gate_repeat_notice, step_gate_repeat, GATE_REPEAT_THRESHOLD};
 use super::serve::EngineApp;
 use super::terminal_core::BoxFut;
 use super::terminal_gateway::StopOutcome;
@@ -371,6 +372,20 @@ pub(super) async fn close_unknown_verdict(front: &dyn FrontHost, run: &Arc<Activ
     close_failed(front, run, UNKNOWN_VERDICT_REASON).await
 }
 
+/// `noteGateRepeat`(#1568, #1816): 돌려보낸 게이트 결과가 앞의 것과 같은 실패인지 세고, 문턱에 처음 닿으면 세션 알림을 낸다. **알리기만 한다** — 돌려보내는 글·시도 상한은 건드리지 않는다.
+/// 알림이 실패해도(이벤트를 쌓지 못함) 돌려보내기는 막히지 않는다(알림이 없는 쪽이 돌려보내기가 막히는 쪽보다 낫다)
+fn note_gate_repeat(front: &dyn FrontHost, run: &Arc<ActiveRun>, feedback: &str) {
+    let notify = {
+        let mut state = run.terminal();
+        let (next, notify) = step_gate_repeat(state.gate_repeat.take(), feedback, GATE_REPEAT_THRESHOLD);
+        state.gate_repeat = next;
+        notify
+    };
+    if let Some(notify) = notify {
+        front.close().notice(&gate_repeat_notice(&notify));
+    }
+}
+
 /// `retryOrClose`: 검사가 재시도로 끝났다. 피드백을 돌려주고 실행을 연 채 둔다. 다만 검사가 도는 동안 CLI가 끝났다면(미뤄 둔 표시) 피드백을 받을 CLI가 없으므로 실패로 닫고 되돌린다(ADR-210).
 /// 실행이 이미 닫혔으면 피드백을 보내지 않는다(Node와 다른 점 2)
 pub(super) async fn retry_or_close(front: &dyn FrontHost, run: &Arc<ActiveRun>, feedback: String) -> Inner {
@@ -605,7 +620,10 @@ async fn gate_inner(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: &Gate
                 return Inner::Closed(close_on_deadline(front, run, entry).await);
             }
             let feedback = match &outcome {
-                GateOutcome::Retry { feedback } => feedback.clone(),
+                GateOutcome::Retry { feedback } => {
+                    note_gate_repeat(front, run, feedback);
+                    feedback.clone()
+                }
                 _ => GATE_FAILED_FEEDBACK.to_owned(),
             };
             retry_or_close(front, run, feedback).await

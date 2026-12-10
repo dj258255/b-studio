@@ -63,7 +63,7 @@ pub struct Tokens {
 }
 
 impl Tokens {
-    fn of(call: &ModelCall) -> Tokens {
+    pub(super) fn of(call: &ModelCall) -> Tokens {
         Tokens { input_tokens: call.input_tokens, output_tokens: call.output_tokens, cache_read_tokens: call.cache_read_tokens, cache_write_tokens: call.cache_write_tokens }
     }
 
@@ -217,6 +217,8 @@ pub trait TelemetryHost: PromptHost {
     fn clear_usage_silent(&self);
     /// `session.snapshot.tokens = addTokens(session.snapshot.tokens, usage)`: 읽고 더해 쓰는 것이 한 번(쪼개지지 않는다). 더한 뒤의 합계를 돌려준다
     fn add_session_tokens(&self, usage: &Tokens) -> Result<JsValue, String>;
+    /// `noteAgentUsage((session.agentLedger ??= newAgentLedger()), request)`: 세션 합계에 더한 요청을 에이전트 장부에도 넣는다(화면용 기록, #1816). 한도·판정은 읽지 않는다
+    fn note_agent_usage(&self, _call: &ModelCall) {}
     /// `session.snapshot.cancelling = 'budget'`
     fn mark_cancelling_budget(&self);
 }
@@ -485,6 +487,8 @@ async fn attribute_run_usage(host: &dyn TelemetryHost, effects: &dyn TelemetryEf
         if let Some(id) = id {
             host.memory().lock().counted.add(id);
         }
+        // 에이전트 내역(#843)에도 세션 합계와 같은 요청만 넣는다. 그래서 내역의 합이 받은 터미널 사용량과 맞는다
+        host.note_agent_usage(call);
     }
 
     // 2) 실행 귀속
@@ -610,6 +614,10 @@ impl TelemetryHost for EngineRunHost {
         let next = plus_snapshot_tokens(snapshot.get("tokens"), usage);
         snapshot.set("tokens", next.clone());
         Ok(next)
+    }
+
+    fn note_agent_usage(&self, call: &ModelCall) {
+        self.boot().note_agent_usage(call);
     }
 
     fn mark_cancelling_budget(&self) {

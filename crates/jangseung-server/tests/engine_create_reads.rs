@@ -438,6 +438,7 @@ async fn 스냅샷과_저장_파일_본문이_진짜_ts와_같다() {
         });
         let gated: Vec<String> = case["gated"].as_array().map(|list| list.iter().map(|sha| sha.as_str().unwrap().to_owned()).collect()).unwrap_or_default();
         let bytes = persisted_session_bytes(&PersistedInput {
+            agent_ledger: None,
             terminal_conversation: None,
             snapshot: &snapshot,
             saved_at: text(fixed, "savedAt"),

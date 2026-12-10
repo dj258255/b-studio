@@ -469,7 +469,7 @@ async fn 훅_서버를_거친_대화_id도_같다_처리기가_패닉해도_훅�
     assert_eq!(serde_json::from_str::<Value>(&world.stored_text(&id)).unwrap()["terminalConversation"]["id"], "conv-9");
     // 대화 id가 객체가 아닌 값이거나 틀린 꼴이면 기억하지 않는다
     let (status, _) = call(&handlers, "/notification", &json!({ "session_id": "--resume" })).await;
-    assert_eq!(status, 500, "옮기지 않은 처리기는 실패다");
+    assert_eq!(status, 200, "알림 처리기는 종류가 없는 알림을 무시하고 통과한다(#1816). 처리기가 있어도 꼴이 틀린 대화 id는 기억하지 않는다");
     concrete.settle().await;
     assert_eq!(serde_json::from_str::<Value>(&world.stored_text(&id)).unwrap()["terminalConversation"]["id"], "conv-9");
 }

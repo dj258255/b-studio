@@ -608,8 +608,10 @@ fn to_value(value: &Value) -> Result<JsValue, ReadFailure> {
     parse_encoded(&value.to_string()).map_err(|_| ReadFailure::Unknown("값을 JS 값으로 읽지 못했습니다".to_owned()))
 }
 
-/// 저장 파일 본문의 입력(`persistedBody(session)`). `agentLedger`·`keptAgentChanges`는 없다(이 엔진은 만들지 않는다). `terminalConversation`은 훅이 기억한 뒤에만 있다(ADR-279)
+/// 저장 파일 본문의 입력(`persistedBody(session)`). `agentLedger`는 터미널 텔레메트리를 받은 뒤에만 있다(#1816). `keptAgentChanges`는 없다(이 엔진은 만들지 않는다). `terminalConversation`은 훅이 기억한 뒤에만 있다(ADR-279)
 pub struct PersistedInput<'a> {
+    /// 사용량 장부(`agentLedger`, #1816). 요청을 받은 뒤에만 있다. 없으면 키를 적지 않는다
+    pub agent_ledger: Option<&'a JsValue>,
     /// 세션 터미널의 CLI 대화(CLI 종류, 대화 id). 없으면 키를 적지 않는다
     pub terminal_conversation: Option<(&'a str, &'a str)>,
     pub snapshot: &'a JsValue,
@@ -654,6 +656,7 @@ pub fn persisted_session_bytes_with(input: &PersistedInput<'_>, record: &Session
     let tail = object(vec![
         ("demoIndex", Some(JsValue::Num(0.0))),
         ("sourceDirtyFiles", Some(JsValue::Num(input.source_dirty_files as f64))),
+        ("agentLedger", input.agent_ledger.cloned()),
         // `agentLedger` 다음, `sandbox` 앞(`persistedBody`의 키 순서)
         ("terminalConversation", input.terminal_conversation.map(|(cli, id)| object(vec![("cli", Some(JsValue::str(cli))), ("id", Some(JsValue::str(id)))]))),
         ("sandbox", Some(object(vec![("id", Some(JsValue::str(input.sandbox_id))), ("provider", Some(JsValue::str(input.provider)))]))),

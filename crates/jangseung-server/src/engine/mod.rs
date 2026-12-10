@@ -83,6 +83,8 @@ pub mod snapshot;
 pub mod stop_run;
 pub mod table;
 pub mod terminal_core;
+pub mod gate_repeat_note;
+pub mod terminal_agents;
 pub mod terminal_hooks;
 pub mod terminal_host;
 pub mod terminal_open;

@@ -1,0 +1,189 @@
+//! 터미널 세션의 사용량 장부(에이전트 내역, `apps/studio/lib/server/terminal-agents.ts`의 `noteAgentUsage`·`serializeAgentLedger`, #843·#849·#1816).
+//! 세션 합계에 더한 모델 요청을 **누가 썼는지**(메인·Claude 서브에이전트 종류·대화)로 나눠 모델별로 쌓고, 세션 저장 파일의 `agentLedger`에 싣는다.
+//!
+//! **화면용 기록이다. 막는 쪽도 여는 쪽도 아니다.** 한도·게이트·실행 판정은 이 장부를 읽지 않는다(한도는 세션 합계와 사람 몫 파일이 센다).
+//! 틀려도 한도가 늦게 닿거나 일찍 닿는 일은 없다. 다만 장부의 합은 세션 합계와 맞아야 한다(같은 요청만 넣는다).
+//!
+//! 옮기지 않은 것: 서브에이전트 신호(`noteAgentSignal`: Claude `subagent_completed`의 `doneAt`·`toolUses`, Codex 자식 대화의 `children`·`pendingNames`).
+//! 신호를 읽는 `agentSignalsFromOtlp`가 이 엔진에 없고 Codex는 이 엔진이 열지 않는다. 그래서 `children`·`pendingNames`는 늘 빈 배열이고 `claude`의 장부에는 `doneAt`·`toolUses`가 없다.
+//! 저장 파일에서 장부를 되살리는 `restoreAgentLedger`도 옮기지 않았다: 이 엔진은 만든 프로세스의 세션만 텔레메트리를 받으므로(`session()`이 `is_created_here`를 본다) 되살릴 장부가 없다.
+
+use jangseung_guard::js_json::{object, JsValue};
+use jangseung_session::terminal::telemetry::ModelCall;
+
+use super::terminal_telemetry::Tokens;
+
+/// 서브에이전트 종류의 상한(`AGENT_LEDGER_LIMIT`). 넘는 종류는 `other` 한 칸에 합친다
+const AGENT_LEDGER_LIMIT: usize = 30;
+/// 대화 장부의 상한(`CONVERSATION_LIMIT`). 넘으면 더 기억하지 않고 메인에 합친다(합은 그대로)
+const CONVERSATION_LIMIT: usize = 200;
+
+/// 장부 한 칸(`Bucket`). 모델 이름은 처음 나온 순서를 지킨다
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Bucket {
+    usage_by_model: Vec<(String, Tokens)>,
+    /// CLI가 보고한 비용의 합. 하나도 받지 않았으면 없다(0을 보고받았으면 있다)
+    cli_cost_usd: Option<f64>,
+    calls: f64,
+    last_usage_at: f64,
+}
+
+impl Bucket {
+    /// `addTo(bucket, request)`
+    fn add(&mut self, call: &ModelCall) {
+        let usage = Tokens::of(call);
+        match self.usage_by_model.iter_mut().find(|(model, _)| *model == call.model) {
+            Some((_, have)) => *have = have.plus(&usage),
+            None => self.usage_by_model.push((call.model.clone(), Tokens::default().plus(&usage))),
+        }
+        if let Some(cost) = call.cost_usd {
+            self.cli_cost_usd = Some(self.cli_cost_usd.unwrap_or(0.0) + cost);
+        }
+        self.calls += 1.0;
+        // `Math.max(bucket.lastUsageAt, request.at)`
+        self.last_usage_at = self.last_usage_at.max(call.at_ms as f64);
+    }
+
+    /// 저장 모양: `usageByModel`, `calls`, `lastUsageAt` 다음에 비용이 붙는다(비용은 처음 받을 때 더해지는 키라 맨 뒤다)
+    fn to_value(&self) -> JsValue {
+        let by_model = JsValue::Obj({
+            let mut models = jangseung_guard::js_json::JsObject::new();
+            for (model, usage) in &self.usage_by_model {
+                models.set(model, usage.to_js());
+            }
+            models
+        });
+        object(vec![
+            ("usageByModel", Some(by_model)),
+            ("calls", Some(JsValue::Num(self.calls))),
+            ("lastUsageAt", Some(JsValue::Num(self.last_usage_at))),
+            ("cliCostUsd", self.cli_cost_usd.map(JsValue::Num)),
+        ])
+    }
+}
+
+/// 한 세션의 장부(`TerminalAgentLedger`). 세션 합계에 더한 요청마다 [`AgentLedger::note_usage`]가 한 칸에 넣는다
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AgentLedger {
+    main: Bucket,
+    /// Claude 서브에이전트 종류 → 장부. 넣은 순서가 화면 순서다
+    claude: Vec<(String, Bucket)>,
+    /// 대화 id → 장부
+    conversations: Vec<(String, Bucket)>,
+    /// 상한을 넘은 서브에이전트
+    other: Option<Bucket>,
+}
+
+impl AgentLedger {
+    /// `noteAgentUsage(ledger, request)`. 서브에이전트 요청이 먼저, 대화 요청이 그다음, 나머지는 메인이다
+    pub fn note_usage(&mut self, call: &ModelCall) {
+        if let Some(agent) = call.agent.as_deref().filter(|agent| !agent.is_empty()) {
+            if let Some((_, bucket)) = self.claude.iter_mut().find(|(name, _)| name == agent) {
+                bucket.add(call);
+                return;
+            }
+            // 서브에이전트 수 = Claude 종류 + Codex 자식(이 엔진은 자식을 만들지 않는다)
+            if self.claude.len() >= AGENT_LEDGER_LIMIT {
+                self.other.get_or_insert_with(Bucket::default).add(call);
+                return;
+            }
+            let mut bucket = Bucket::default();
+            bucket.add(call);
+            self.claude.push((agent.to_owned(), bucket));
+            return;
+        }
+        if let Some(conversation) = call.conversation_id.as_deref().filter(|id| !id.is_empty()) {
+            if let Some((_, bucket)) = self.conversations.iter_mut().find(|(id, _)| id == conversation) {
+                bucket.add(call);
+                return;
+            }
+            // 대화가 너무 많으면 더 기억하지 않고 메인에 합친다(합은 그대로)
+            if self.conversations.len() >= CONVERSATION_LIMIT {
+                self.main.add(call);
+                return;
+            }
+            let mut bucket = Bucket::default();
+            bucket.add(call);
+            self.conversations.push((conversation.to_owned(), bucket));
+            return;
+        }
+        self.main.add(call);
+    }
+
+    /// `serializeAgentLedger(ledger)`(`PersistedAgentLedger`): 키 순서는 `version`, `main`, `claude`, `conversations`, `children`, `pendingNames`, 있으면 `other`
+    pub fn to_value(&self) -> JsValue {
+        let pairs = |buckets: &[(String, Bucket)]| JsValue::Arr(buckets.iter().map(|(key, bucket)| JsValue::Arr(vec![JsValue::str(key), bucket.to_value()])).collect());
+        object(vec![
+            ("version", Some(JsValue::Num(1.0))),
+            ("main", Some(self.main.to_value())),
+            ("claude", Some(pairs(&self.claude))),
+            ("conversations", Some(pairs(&self.conversations))),
+            ("children", Some(JsValue::Arr(Vec::new()))),
+            ("pendingNames", Some(JsValue::Arr(Vec::new()))),
+            ("other", self.other.as_ref().map(Bucket::to_value)),
+        ])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jangseung_session::terminal::telemetry::TimeSource;
+
+    fn call(model: &str, input: f64, at: i64, cost: Option<f64>, agent: Option<&str>, conversation: Option<&str>) -> ModelCall {
+        ModelCall {
+            at_ms: at,
+            time_source: TimeSource::Received,
+            model: model.to_owned(),
+            input_tokens: input,
+            output_tokens: 1.0,
+            cache_read_tokens: 0.0,
+            cache_write_tokens: 0.0,
+            tokens_complete: true,
+            request_id: None,
+            prompt_id: None,
+            session_id: None,
+            cost_usd: cost,
+            duration_ms: None,
+            agent: agent.map(str::to_owned),
+            conversation_id: conversation.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn 서브에이전트_상한을_넘은_종류는_other에_합치고_대화_상한을_넘으면_메인에_합친다() {
+        let mut ledger = AgentLedger::default();
+        for n in 0..AGENT_LEDGER_LIMIT {
+            ledger.note_usage(&call("m", 1.0, 1, None, Some(&format!("a{n}")), None));
+        }
+        ledger.note_usage(&call("m", 5.0, 2, None, Some("넘는 종류"), None));
+        ledger.note_usage(&call("m", 6.0, 3, None, Some("a0"), None));
+        assert_eq!(ledger.claude.len(), AGENT_LEDGER_LIMIT);
+        assert_eq!(ledger.other.as_ref().map(|other| other.calls), Some(1.0));
+        assert_eq!(ledger.claude[0].1.calls, 2.0, "이미 있는 종류는 상한과 상관없이 쌓인다");
+        for n in 0..CONVERSATION_LIMIT {
+            ledger.note_usage(&call("m", 1.0, 1, None, None, Some(&format!("c{n}"))));
+        }
+        ledger.note_usage(&call("m", 9.0, 4, None, None, Some("넘는 대화")));
+        assert_eq!(ledger.conversations.len(), CONVERSATION_LIMIT);
+        assert_eq!(ledger.main.calls, 1.0);
+        assert_eq!(ledger.main.usage_by_model[0].1.input_tokens, 9.0);
+    }
+
+    #[test]
+    fn 비용은_받은_적이_있을_때만_서고_마지막_시각은_가장_큰_값이다() {
+        let mut bucket = Bucket::default();
+        bucket.add(&call("m", 1.0, 50, None, None, None));
+        assert_eq!(bucket.cli_cost_usd, None);
+        bucket.add(&call("m", 1.0, 20, Some(0.0), None, None));
+        assert_eq!((bucket.cli_cost_usd, bucket.last_usage_at, bucket.calls), (Some(0.0), 50.0, 2.0));
+    }
+
+    #[test]
+    fn 장부는_저장_꼴로_other가_없으면_other_키를_적지_않는다() {
+        let mut ledger = AgentLedger::default();
+        ledger.note_usage(&call("m", 1.0, 1, Some(0.5), None, None));
+        let text = jangseung_guard::js_json::stringify(&ledger.to_value());
+        assert_eq!(text, r#"{"version":1,"main":{"usageByModel":{"m":{"inputTokens":1,"outputTokens":1,"cacheReadTokens":0,"cacheWriteTokens":0}},"calls":1,"lastUsageAt":1,"cliCostUsd":0.5},"claude":[],"conversations":[],"children":[],"pendingNames":[]}"#);
+    }
+}

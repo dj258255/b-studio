@@ -1,6 +1,6 @@
 //! 세션 관문의 훅 처리기 중 **판정과 무관한 것**(ADR-279, #1606, T6): 대화가 시작될 때 주는 안내 글과 "CLI가 떴다" 표시(`note`), CLI 대화 id 기억(`conversation`), CLI가 끝났다(`session_end`).
 //! `apps/studio/lib/server/sessions.ts`의 `terminalGatewayHandlers`(`note`·`conversation`·`sessionEnd`), `terminalGatewayNote`(`packages/agent/src/gateway-tools.ts`), `noteTerminalConversation`, `terminalCliEnded`를 옮겼다.
-//! 요청 시작(`prompt`, H3, ADR-282)과 쓰기 직전(`pre_tool`, H5, ADR-288)도 이 처리기가 답한다. 판정과 사실 읽기는 `terminal_prompt.rs`·`terminal_pretool.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 텔레메트리(`telemetry`, H7a, ADR-290)는 `terminal_telemetry.rs`에 있다. 턴 끝(`stop`)·턴 실패(`stop_failure`)·CLI 종료(`session_end`)는 H6e-6(ADR-336)이 이었다: 닫기 전체를 `tokio::spawn`한 태스크에서 끝까지 돌리고 훅은 그 결과를 기다린다.
+//! 요청 시작(`prompt`, H3, ADR-282)과 쓰기 직전(`pre_tool`, H5, ADR-288)도 이 처리기가 답한다. 사람을 기다림 표시를 세우는 `notification`(#1816)도 여기 있다(알리기만 하고 판정을 바꾸지 않는다). 판정과 사실 읽기는 `terminal_prompt.rs`·`terminal_pretool.rs`에 있고 여기는 세션을 읽어 효과를 묶고 `tokio::spawn`으로 끝까지 돌리는 자리만이다. 텔레메트리(`telemetry`, H7a, ADR-290)는 `terminal_telemetry.rs`에 있다. 턴 끝(`stop`)·턴 실패(`stop_failure`)·CLI 종료(`session_end`)는 H6e-6(ADR-336)이 이었다: 닫기 전체를 `tokio::spawn`한 태스크에서 끝까지 돌리고 훅은 그 결과를 기다린다.
 //! **어디에도 잇지 않았다**: 관문을 띄우는 것은 터미널 열기의 성공 길이고 그 길은 아직 501이다(ADR-278). 열기를 켜는 조각이 `EngineApp::terminal_handlers(id)`로 처리기를 만들어
 //! `start_with_handlers(|| handlers, host)`에 넘긴다. 시험만 이 처리기를 부른다.
 //!
@@ -27,7 +27,7 @@ use super::terminal_core::{BoxFut, TerminalCore};
 use super::terminal_gateway::{GatewayHandlers, HookInput, PreToolOutcome, PromptOutcome, ToolOutcome};
 use super::terminal_pretool::{pre_tool_decision, EnginePreToolEffects, PreToolEffects, PreToolHost, PreToolInput};
 use super::terminal_prompt::{note_prompt_arrived, prompt_submitted, EnginePromptEffects, EnvUsage, PromptEffects, PromptHost, UsageSource};
-use super::terminal_run::{note_terminal_activity, open_terminal_run, ActiveRun, EngineRunHost};
+use super::terminal_run::{note_terminal_activity, open_terminal_run, ActiveRun, EngineRunHost, RunHost};
 use super::terminal_restart_tool::RestartTool;
 use super::terminal_service_tool::{self_check_of, ExecLimits, ExecTarget, ServiceTools};
 use super::terminal_tool::{run_terminal_tool, NotRunningYet, ToolBody, ToolDeps};
@@ -426,6 +426,56 @@ impl GatewayHandlers for TerminalHooks {
         })
     }
 
+    /// Notification(CLI가 사람을 기다림, #1816). `terminalGatewayHandlers`의 `notification` 갈래: 입력창 신호를 거두고 `terminalNotification`을 돈다.
+    /// 스냅샷에 표시(`terminalAttention`)만 남기고 `terminal_attention` 이벤트를 낸다. 권한을 대신 허락하거나 CLI의 확인 창을 건너뛰지 않는다(알리기만 하고 판정을 바꾸지 않는다).
+    /// `PermissionRequest`(codex·Command Code가 권한 창을 알리는 훅)는 옮기지 않았다: claude-code는 이 훅을 쓰지 않는다. `hook_event_name`이 그것이면 종류가 없는 것으로 보고 무시한다.
+    /// 세션이 없거나 멈췄으면 `Err`다(Node의 `terminalSession`이 던진다)
+    fn notification<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(async move {
+            // `noteTerminalBusy(id)`: 훅이 왔다는 것은 CLI가 움직인다는 뜻이다. 세션을 읽지 못하면 아무 일도 하지 않는다(Node의 `store.sessions.get`)
+            if let Ok(live) = self.session() {
+                note_prompt_busy(&EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            }
+            let live = self.session()?;
+            let host = EngineRunHost::bind(self.shared.clone(), &self.id, live.boot, self.env.clone(), live.mode);
+            let kind = if input.prop("hook_event_name").and_then(JsValue::as_str) == Some("PermissionRequest") { "" } else { input.prop("notification_type").and_then(JsValue::as_str).unwrap_or("") };
+            if kind.is_empty() {
+                return Ok(());
+            }
+            let run = open_terminal_run(&host);
+            if kind == "idle_prompt" {
+                let Some(run) = run else { return Ok(()) };
+                {
+                    let mut state = run.terminal();
+                    // 사람의 답을 기다리는 창이 떠 있는 동안의 입력 대기 알림은 입력창 신호가 아니다(그 창에 Enter가 가면 승인이 눌린다). 표시도 덮지 않는다
+                    if state.human_prompt_at.is_some() {
+                        return Ok(());
+                    }
+                    // 입력창에 있다는 긍정 신호는 이 알림뿐이다
+                    state.cli_at_input = true;
+                }
+                // 화면에 이미 권한·되묻기 표시가 걸려 있으면 입력 대기가 덮지 않는다
+                if shown_attention(&self.shared, &self.id).is_some_and(|(shown, _)| ATTENTION_ALWAYS.contains(&shown.as_str())) {
+                    return Ok(());
+                }
+            } else if !ATTENTION_ALWAYS.contains(&kind) {
+                // 모르는 종류는 건지 않는다
+                return Ok(());
+            } else if let Some(run) = run {
+                // 사람의 답을 기다리는 창이 열렸다. 이미 열려 있으면 처음 시각을 지킨다
+                let now = host.now_ms();
+                run.terminal().human_prompt_at.get_or_insert(now);
+            }
+            // 같은 권한 창을 되풀이해 알리는 일반 문구로, 이미 걸린 권한 문구(무엇을 묻는지)를 덮지 않는다
+            if kind == "permission_prompt" && shown_attention(&self.shared, &self.id).is_some_and(|(shown, message)| shown == "permission_prompt" && !message.is_empty()) {
+                return Ok(());
+            }
+            let message = input.prop("message").and_then(JsValue::as_str).map(notification_message).unwrap_or_default();
+            set_terminal_attention(&self.shared, &self.id, kind, &message);
+            Ok(())
+        })
+    }
+
     /// 훅 입력에 실린 CLI 대화 id를 기억한다. 꼴이 맞는 것만 받고(옵션처럼 보이는 값·셸 글자는 버린다), 바뀌었을 때만 저장한다. 판정에는 쓰지 않는다
     fn conversation(&self, id: &str) {
         if !is_resumable_conversation(id) {
@@ -515,6 +565,55 @@ pub fn clear_terminal_attention(shared: &Shared, id: &str) {
     if let Err(reason) = entry.emit_event(&event, at) {
         eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {id}: {reason}");
     }
+}
+
+/// 언제나 사람을 기다리는 것으로 보는 알림 종류(Node `TERMINAL_ATTENTION_ALWAYS`). `idle_prompt`(입력 대기)는 열린 실행이 있을 때만 본다
+const ATTENTION_ALWAYS: [&str; 3] = ["permission_prompt", "elicitation_dialog", "agent_needs_input"];
+
+/// 지금 걸린 사람 기다림 표시의 (종류, 문구). 없거나 읽지 못하면 `None`
+fn shown_attention(shared: &Shared, id: &str) -> Option<(String, String)> {
+    let table = locked(shared);
+    let entry = table.get(id)?;
+    let shown = entry.snapshot().prop("terminalAttention").filter(|shown| shown.truthy())?;
+    let kind = shown.prop("kind").and_then(JsValue::as_str).unwrap_or("").to_owned();
+    let message = shown.prop("message").and_then(JsValue::as_str).unwrap_or("").to_owned();
+    Some((kind, message))
+}
+
+/// `setTerminalAttention(session, kind, message)`: 스냅샷에 `{kind, message, at}`를 두고 같은 내용의 `terminal_attention` 이벤트를 낸다. 알리기만 한다(저장하지 않는다, Node와 같다). 세션이 표에 없으면 아무것도 하지 않는다
+fn set_terminal_attention(shared: &Shared, id: &str, kind: &str, message: &str) {
+    let mut table = locked(shared);
+    let Some(entry) = table.entry_mut(id) else { return };
+    let at = iso_now();
+    let shown = object(vec![("kind", Some(JsValue::str(kind))), ("message", Some(JsValue::str(message))), ("at", Some(JsValue::str(&at)))]);
+    if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
+        snapshot.set("terminalAttention", shown);
+    }
+    let event = object(vec![("type", Some(JsValue::str("terminal_attention"))), ("kind", Some(JsValue::str(kind))), ("message", Some(JsValue::str(message))), ("at", Some(JsValue::str(&at)))]);
+    if let Err(reason) = entry.emit_event(&event, at) {
+        eprintln!("[b-studio] 세션 기록에 이벤트를 쌓지 못했습니다 {id}: {reason}");
+    }
+}
+
+/// `notificationMessage(message)`(`terminal-activity.ts`): Claude 알림의 알려진 영어 문구를 우리말로. 모르는 문구는 그대로 둔다.
+/// `/needs your permission to use (.+?)\.?$/i`는 앞뒤 공백을 뗀 글에서 찾고, 뒤의 글이 한 줄이어야 맞는다(`.`은 줄바꿈에 맞지 않는다). 대소문자는 ASCII만 가린다
+fn notification_message(message: &str) -> String {
+    const PERMISSION: &str = "needs your permission to use ";
+    let trimmed = crate::auth::js_trim(message);
+    let lower = trimmed.to_ascii_lowercase();
+    if let Some(at) = lower.find(PERMISSION) {
+        let rest = &trimmed[at + PERMISSION.len()..];
+        let one_line = !rest.chars().any(|c| matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}'));
+        if one_line && !rest.is_empty() {
+            // 게으른 `(.+?)`는 마지막 마침표 하나를 `\.?`에 넘긴다(글이 마침표 하나뿐이면 그것이 글이다)
+            let tool = if rest.len() > 1 { rest.strip_suffix('.').unwrap_or(rest) } else { rest };
+            return format!("{tool} 허락 필요");
+        }
+    }
+    if lower.contains("waiting for your input") {
+        return "입력을 기다립니다".to_owned();
+    }
+    message.to_owned()
 }
 
 #[cfg(test)]

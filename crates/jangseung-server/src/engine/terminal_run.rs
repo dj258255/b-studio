@@ -155,6 +155,8 @@ pub struct TerminalRunState {
     pub committed_sha: Option<String>,
     /// 게이트 밖의 이유로 돌려보낸 횟수
     pub unsettled_attempts: u32,
+    /// 같은 게이트 실패가 이어지는 중인지의 기억(`gateRepeat`, #1816). 알림에만 쓴다. 실행이 닫히면 실행과 함께 사라진다
+    pub gate_repeat: Option<super::gate_repeat_note::GateRepeatState>,
     /// 턴 끝 검증이 도는 중이다
     pub checking: bool,
     /// 감시가 찾은 위반(턴 끝이 실패로 닫는다)
@@ -527,6 +529,7 @@ pub async fn begin_terminal_run(host: &dyn RunHost, effects: &dyn RunEffects, re
         started: Instant::now(),
         committed_sha: None,
         unsettled_attempts: 0,
+        gate_repeat: None,
         checking: false,
         violation: None,
         last_feedback: None,

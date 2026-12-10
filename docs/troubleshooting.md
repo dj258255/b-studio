@@ -11368,3 +11368,25 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 재현: `engine_turn_gate`의 소진 시험에 "결과에 `report` 키가 없다"를 더하면 고치기 전 코드에서 실패했다(결과 JSON에 `"report":null`이 보였다). 사진 시험에서는 Rust 대상 `terminal-protected-path`가 같은 줄로 실패했다.
 - 고침: `terminal_result_of`가 결과를 만든 뒤 `report`가 null이면 키를 지운다(Node 껍데기가 null을 undefined로 되돌려 JSON이 키를 쓰지 않던 것과 같다). 고친 부분만 되돌리면 Rust 시험과 사진 시험이 다시 실패한다.
 - 교훈: Rust 쪽 순수 함수가 "키의 자리를 지키려고 null로 채운" 값은, 껍데기가 없는 Rust 엔진에서는 그대로 바깥으로 나간다. 껍데기가 하던 되돌리기도 옮겨야 한다.
+
+## 840. Rust 엔진이 Notification 훅의 사람 기다림 표시를 세우지 못했다(#1816)
+- 증상: 권한 확인 창이 뜨는 Notification 훅이 와도 Rust 엔진은 `terminalAttention`도 `terminal_attention` 이벤트도 만들지 않았다. 훅 라우트의 `notification` 처리기가 기본 구현(실패)이라 훅은 5xx를 받았고, 지우는 쪽(`clear_terminal_attention`)만 있었다. 사진 `desk-hook-notification`이 이 한 가지로 갈렸다. 처음 보고는 "세우지 않는다"까지였고, 원인을 Node 원본(`terminalNotification`)과 대조해 처리기가 통째로 없다는 것을 확인했다.
+- 재현: `engine_terminal_stop`의 알림 시험(권한 확인·알림 글·입력 대기·되풀이)이 고치기 전에는 훅이 500(`관문의 처리기가 없습니다`)이라 실패했다.
+- 고침: `TerminalHooks::notification`을 Node `terminalNotification`과 같은 순서로 옮겼다. 입력창 신호를 거두고, 권한 확인·되묻기·입력 필요는 사람 확인 창의 시각을 처음 한 번만 열고 표시를 세운다. 입력 대기는 열린 실행이 있고 확인 창이 없을 때만 입력창 신호와 표시를 세우되 이미 걸린 권한·되묻기 표시는 덮지 않는다. 같은 권한 창의 일반 문구는 이미 걸린 권한 문구를 덮지 않는다. 모르는 종류는 무시한다. 영어 알림 글(`needs your permission to use X`, `waiting for your input`)은 우리말로 바꾼다. 변이(표시 세우기, 창 시각, 확인 창 중 입력 대기 건너뛰기, 입력창 신호, 덮지 않기, 문구 바꾸기 각각)는 시험에 걸린다.
+- 같이 고친 것: 표시가 열린 실행 없이도 설 수 있게 되어(권한 확인 창), 세션 멈추기의 `clear_terminal_attention` 단계가 빈 단계로 남아 있으면 멈춘 세션에 표시가 남는다. 이 단계를 실제로 지우고 알리게 이었다(시험 `세션을_멈추면_걸린_사람_기다림_표시를_지우고_알린다`, 지우는 줄을 빼면 실패한다). 알림 처리기를 "옮기지 않은 처리기는 5xx"의 예로 쓰던 시험(`engine_terminal_hooks`)은 알림이 200이 되어 기대를 고쳤다.
+- 남긴 것: `PermissionRequest` 훅(codex·Command Code가 권한 창을 알리는 길)은 옮기지 않았다(claude-code는 쓰지 않는다). 그 이름으로 오면 종류가 없는 것으로 보고 무시한다. 도구 끝 훅이 표시를 푸는 `activity` 처리기도 이 이슈 밖이라 그대로다(턴 끝·새 요청·CLI 끝이 지운다).
+- 교훈: "세우는 쪽이 없다"는 보고는 사진 diff만 본 말이다. 처리기 자리가 기본 구현(실패)인지부터 읽어야 어디까지 비었는지 안다.
+
+## 841. Rust 엔진이 터미널 사용량 장부(`agentLedger`)를 저장 파일에 남기지 않았다(#1816)
+- 증상: 세션 합계에 더한 모델 요청을 Node는 `session.json`의 `agentLedger`(메인·서브에이전트 종류별 `usageByModel`·`calls`·`lastUsageAt`·`cliCostUsd`, `version: 1`)에도 넣는데 Rust 엔진은 만들지 않았다. 사진 `terminal-max-turns-*`·`desk-telemetry`의 `sessionJson`이 이 덩어리 하나로 갈렸다. 터미널 텔레메트리 모듈이 "화면용이라 옮기지 않음"으로 적어 둔 자리다.
+- 재현: `engine_terminal_stop`의 장부 시험이 고치기 전에는 `agentLedger` 키가 없어 실패했다.
+- 고침: `terminal_agents`가 `noteAgentUsage`·`serializeAgentLedger`를 옮겼다(서브에이전트 30종·대화 200개 상한, 비용은 받은 적이 있을 때만, 마지막 시각은 가장 큰 값, 모델은 처음 나온 순서). 세션 합계에 더한 요청만 넣어 같은 요청 번호를 다시 받으면 장부도 늘지 않는다. 첫 요청에서 생기고 저장 파일의 `terminalConversation` 앞에 실린다. 장부는 한도·게이트·실행 판정이 읽지 않는 화면용 기록이다. 변이(요청 넣기 빼기, 저장에 싣지 않기, 마지막 시각을 max 대신 대입, 서브에이전트 가르기 빼기)는 시험에 걸린다.
+- 남긴 것: 서브에이전트 신호(`subagent_completed`의 `doneAt`·`toolUses`, Codex 자식 `children`·`pendingNames`)는 신호를 읽는 쪽이 이 엔진에 없어 옮기지 않았다(`children`·`pendingNames`는 늘 빈 배열). 저장 파일에서 장부를 되살리는 일도 옮기지 않았다: 이 엔진은 만든 프로세스의 세션만 텔레메트리를 받는다. 대화(`conversations`) 장부는 단위 시험으로만 봤다(Codex 응답 기록에서만 생긴다).
+- 교훈: "옮기지 않은 화면용 기록"도 저장 파일 모양에 들어가면 두 엔진의 사진이 갈린다. 화면용이라는 말은 판정에 닿지 않는다는 뜻이지 사진에서 빠진다는 뜻이 아니다.
+
+## 842. Rust 엔진이 같은 게이트 실패의 반복 알림을 내지 않았다(#1816)
+- 증상: 게이트가 같은 실패로 돌려보내기를 되풀이해도 Rust 엔진은 세션 알림을 내지 않았다(Node는 연속 2번째에 한 번, `noteGateRepeat`). 사진 `terminal-attempts-exhausted`에 `notice` 이벤트가 둘(세션 기록과 실행 기록) 빠졌다. 턴 끝 모듈이 "알림만이고 틀리는 방향이 알리지 않는 쪽"이라 옮기지 않은 자리였다.
+- 재현: `engine_terminal_stop`의 반복 시험(같은 실패로 두 번 돌려보냄)이 고치기 전에는 알림이 오지 않아 실패했다.
+- 고침: `gate_repeat_note`가 `stepGateRepeat`·`describeChecks`·`gateRepeatNotice`를 옮겼다(지문은 Node와 같은 `jangseung_guard::gate_repeat`). 게이트가 돌려보낸 결과마다 지문이 같으면 횟수를 더하고, 문턱(2)에 처음 닿을 때만 알린다. 지문이 없는 글(게이트 밖 사유)은 세지도 끊지도 않고, 다른 지문은 처음부터 센다. 알림만 하고 돌려보내는 글·시도 상한·판정은 읽지도 바꾸지도 않는다(여는 쪽이 아니다). 변이(알림 호출 빼기, 문턱 올리기, 알린 표시 안 세우기)는 시험에 걸린다.
+- 남긴 것: 턴 상한 갈래로 닫는 재시도는 알리지 않는다(알리지 않는 쪽). desk의 "같은 실패 반복" 표시(`sessionGateRepeat`)는 `/api/agents`가 이 엔진에 없어 옮기지 않았다.
+- 교훈: 알림만 하는 코드를 안 옮기는 결정은 안전하지만, 같은 사진을 목표로 하는 한 사진 시험이 그 빈자리를 센다. 안 옮긴 알림은 제외 목록에 이유로 적어 두어야 나중에 찾을 수 있다.
