@@ -67,6 +67,8 @@ pub struct SandboxLimits {
     pub http_timeout: Duration,
     /// 파일 반영 확인의 시간 상한(`sandbox.sync`의 기본 60초)
     pub sync_timeout: Duration,
+    /// 부하 러너 `docker run`을 기다리는 상한(ms, H6e-2c). 넘기면 이 실행의 이름으로 컨테이너를 지우고 오류다
+    pub load_limit_ms: u64,
 }
 
 impl Default for SandboxLimits {
@@ -78,6 +80,7 @@ impl Default for SandboxLimits {
             page_body_cap: jangseung_io::gate_host::PAGE_BODY_CAP,
             http_timeout: Duration::from_secs(120),
             sync_timeout: Duration::from_millis(60_000),
+            load_limit_ms: jangseung_io::gate_host::LOAD_LIMIT_MS as u64,
         }
     }
 }
@@ -89,20 +92,22 @@ pub struct SandboxPart {
     /// `endpoint`가 발급한 (서비스, 포트). 서비스마다 하나, 최신이 이긴다
     issued: Mutex<Vec<(String, u16)>>,
     slots: tokio::sync::Semaphore,
+    /// 부하 러너가 읽은 도커 CPU 수의 캐시(H6e-2c). 바깥 `Option`은 읽었는지, 안쪽은 읽었지만 알 수 없었는지(Node `#daemonCpus`와 같다)
+    pub(super) load_cpus: Mutex<Option<Option<f64>>>,
 }
 
 impl SandboxPart {
     pub(super) fn new(config: SandboxConfig, options: BootOptions) -> Self {
-        SandboxPart { config, options, issued: Mutex::new(Vec::new()), slots: tokio::sync::Semaphore::new(MAX_IN_FLIGHT_HTTP) }
+        SandboxPart { config, options, issued: Mutex::new(Vec::new()), slots: tokio::sync::Semaphore::new(MAX_IN_FLIGHT_HTTP), load_cpus: Mutex::new(None) }
     }
 
-    fn lock_issued(&self) -> std::sync::MutexGuard<'_, Vec<(String, u16)>> {
+    pub(super) fn lock_issued(&self) -> std::sync::MutexGuard<'_, Vec<(String, u16)>> {
         self.issued.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
 /// Future가 버려지거나 끝나면 신호를 올린다(띄운 작업이 취소로 정리되게 한다)
-struct CancelOnDrop(Arc<Cancel>);
+pub(super) struct CancelOnDrop(pub(super) Arc<Cancel>);
 
 impl Drop for CancelOnDrop {
     fn drop(&mut self) {
@@ -110,7 +115,7 @@ impl Drop for CancelOnDrop {
     }
 }
 
-fn stopped() -> SandboxFailure {
+pub(super) fn stopped() -> SandboxFailure {
     SandboxFailure::new("세션이 멈춰 샌드박스 효과를 돌리지 않았습니다")
 }
 
@@ -123,8 +128,20 @@ fn escapes_project(file: &str) -> bool {
     file.is_empty() || file.contains('\0') || file.starts_with('/') || file.split(['/', '\\']).any(|part| part == "..")
 }
 
+/// 여는 쪽(허용 목록): 이 효과가 발급한 주소(http, 사용자 정보 없음, IPv4 127.0.0.1, 발급한 포트)인가. 맞으면 포트를 돌려준다. HTTP 요청과 화면 확인이 같은 함수를 쓴다
+pub(super) fn issued_port(part: &SandboxPart, url: &Url) -> Result<u16, SandboxFailure> {
+    let on_loopback = matches!(url.host(), Some(Host::Ipv4(ip)) if ip == Ipv4Addr::LOCALHOST);
+    if url.scheme() != "http" || !url.username().is_empty() || url.password().is_some() || !on_loopback {
+        return Err(SandboxFailure::new("서비스 주소(http://127.0.0.1:<발급한 포트>) 밖으로는 요청하지 않습니다"));
+    }
+    let Some(port) = url.port().filter(|port| part.lock_issued().iter().any(|(_, issued)| issued == port)) else {
+        return Err(SandboxFailure::new("발급하지 않은 포트라 요청하지 않았습니다"));
+    };
+    Ok(port)
+}
+
 impl EngineGateEffects {
-    fn part(&self) -> Result<Arc<SandboxPart>, SandboxFailure> {
+    pub(super) fn part(&self) -> Result<Arc<SandboxPart>, SandboxFailure> {
         match &self.sandbox {
             None => Err(SandboxFailure::missing("샌드박스 효과")),
             Some(Err(reason)) => Err(SandboxFailure::new(format!("샌드박스 설정을 읽지 못했습니다: {reason}"))),
@@ -133,7 +150,7 @@ impl EngineGateEffects {
     }
 
     /// 세션이 멈췄으면 아무것도 시작하지 않는다
-    fn live(&self) -> Result<(), SandboxFailure> {
+    pub(super) fn live(&self) -> Result<(), SandboxFailure> {
         if self.boot.is_cancelled() {
             return Err(stopped());
         }
@@ -141,12 +158,12 @@ impl EngineGateEffects {
     }
 
     /// 이 세션 프로젝트의 managed 서비스 이름. 모양을 읽지 못하면 오류다
-    fn managed_names(&self) -> Result<Vec<String>, SandboxFailure> {
+    pub(super) fn managed_names(&self) -> Result<Vec<String>, SandboxFailure> {
         service_names(&self.boot.project()).map_err(|reason| SandboxFailure::new(format!("서비스 목록을 읽지 못했습니다: {reason}")))
     }
 
     /// 여는 쪽(허용 목록): managed 서비스 이름과 글자 그대로 같을 때만. 목록을 돌려준다
-    fn check_service(&self, service: &str) -> Result<Vec<String>, SandboxFailure> {
+    pub(super) fn check_service(&self, service: &str) -> Result<Vec<String>, SandboxFailure> {
         if service.is_empty() || service.starts_with('-') {
             return Err(SandboxFailure::new(format!("서비스 이름이 비어 있거나 compose 옵션으로 읽힐 수 있어 쓰지 않았습니다: {service}")));
         }
@@ -157,7 +174,7 @@ impl EngineGateEffects {
         Ok(names)
     }
 
-    fn compose(&self, part: &SandboxPart) -> (ComposeRef, String, String) {
+    pub(super) fn compose(&self, part: &SandboxPart) -> (ComposeRef, String, String) {
         let base = self.boot.base();
         (base.compose_ref(part.config.docker_bin()), base.override_path.clone(), base.id.clone())
     }
@@ -385,14 +402,7 @@ impl EngineGateEffects {
         self.live()?;
         let url = Url::parse(&request.href).map_err(|_| SandboxFailure::new("요청 주소를 읽지 못했습니다"))?;
         // 여는 쪽: 발급한 주소(http, 사용자 정보 없음, IPv4 127.0.0.1, 발급한 포트)만. 연결하는 곳은 이 파싱한 값에서만 나온다
-        let on_loopback = matches!(url.host(), Some(Host::Ipv4(ip)) if ip == Ipv4Addr::LOCALHOST);
-        let port = url.port();
-        if url.scheme() != "http" || !url.username().is_empty() || url.password().is_some() || !on_loopback {
-            return Err(SandboxFailure::new("서비스 주소(http://127.0.0.1:<발급한 포트>) 밖으로는 요청하지 않습니다"));
-        }
-        let Some(port) = port.filter(|port| part.lock_issued().iter().any(|(_, issued)| issued == port)) else {
-            return Err(SandboxFailure::new("발급하지 않은 포트라 요청하지 않았습니다"));
-        };
+        let port = issued_port(&part, &url)?;
         if !ALLOWED_METHODS.contains(&request.method.as_str()) {
             return Err(SandboxFailure::new(format!("허용하지 않는 메서드입니다: {:?}", request.method)));
         }
