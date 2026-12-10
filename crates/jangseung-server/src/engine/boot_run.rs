@@ -148,6 +148,8 @@ pub struct LiveBoot {
     watchers: Watchers,
     /// 세션 터미널의 CLI 대화(`session.terminalConversation`: CLI 종류와 대화 id, ADR-279). 저장 파일에 실린다. 훅 처리기가 기억하고 저장 쓰기가 읽는다
     terminal_conversation: Mutex<Option<(String, String)>>,
+    /// 사용량 장부(`session.agentLedger`, #1816). 세션 합계에 더한 첫 요청에서 생긴다. 저장 파일에 실린다(화면용 기록이라 판정은 읽지 않는다)
+    agent_ledger: Mutex<Option<super::terminal_agents::AgentLedger>>,
     /// 열린 터미널 실행(`session.run`)과 연 횟수(`session.runsStarted`, ADR-281). 어디에도 잇지 않았다
     run_slot: super::terminal_run::RunSlot,
     /// 마지막 요청 글(`session.terminalLabel`)과 CLI가 모르는 채 되돌려진 변경의 알림(`session.terminalNotes`, ADR-282). 메모리에만 있다
@@ -219,6 +221,7 @@ impl LiveBoot {
             baselines: Baselines::default(),
             watchers: Watchers::default(),
             terminal_conversation: Mutex::new(None),
+            agent_ledger: Mutex::new(None),
             run_slot: super::terminal_run::RunSlot::default(),
             terminal_memory: Mutex::new(TerminalMemory::default()),
             usage_silent: AtomicBool::new(false),
@@ -326,6 +329,16 @@ impl LiveBoot {
         }
         *slot = Some((cli.to_owned(), id.to_owned()));
         true
+    }
+
+    /// 세션 합계에 더한 요청을 장부에 넣는다(`noteAgentUsage((session.agentLedger ??= newAgentLedger()), request)`)
+    pub(super) fn note_agent_usage(&self, call: &jangseung_session::terminal::telemetry::ModelCall) {
+        lock(&self.agent_ledger).get_or_insert_with(Default::default).note_usage(call);
+    }
+
+    /// 저장 파일에 실을 장부(`serializeAgentLedger`). 요청을 하나도 받지 않았으면 없다
+    fn agent_ledger_value(&self) -> Option<JsValue> {
+        lock(&self.agent_ledger).as_ref().map(super::terminal_agents::AgentLedger::to_value)
     }
 
     /// 지금 기억하는 CLI 대화(CLI 종류, 대화 id)
@@ -563,7 +576,9 @@ impl LiveBoot {
             let conversation = self.terminal_conversation();
             let git = self.git_memory();
             let gated = self.gated_checkpoints();
+            let ledger = self.agent_ledger_value();
             let input = PersistedInput {
+                agent_ledger: ledger.as_ref(),
                 terminal_conversation: conversation.as_ref().map(|(cli, id)| (cli.as_str(), id.as_str())),
                 snapshot: entry.snapshot(),
                 saved_at: &saved_at,
@@ -958,7 +973,7 @@ impl EngineApp {
             .is_some_and(|boot| boot.state.begin_terminal_close(ticket, jangseung_session::terminal::CloseKind::Settle(jangseung_session::outcome::FinishedStatus::Done)).is_some())
     }
 
-    /// 시험용: 스냅샷에 "사람을 기다림" 표시(`terminalAttention`)를 건다(이 엔진에는 알림 훅이 없어 표시를 거는 길이 없다). 세션이 없으면 `false`
+    /// 시험용: 스냅샷에 "사람을 기다림" 표시(`terminalAttention`)를 건다(Notification 훅으로 거는 길은 #1816에서 생겼지만, 이 시험 도우미는 훅 없이 표시만 건다). 세션이 없으면 `false`
     pub fn set_terminal_attention_for_test(&self, session_id: &str) -> bool {
         let Some(shared) = self.table() else { return false };
         let mut table = locked(&shared);

@@ -651,6 +651,362 @@ async fn 훅_사슬은_게이트가_돌려보내면_피드백을_주고_실행�
     rig.finish().await;
 }
 
+// ═════════════════════════ 터미널 사용량 기록(에이전트 내역, #1816) ═════════════════════════
+
+/// 모델 요청 레코드(OTLP). `agent`가 있으면 서브에이전트 요청이다. `conversation`은 Codex의 응답 기록만 읽으므로 이 시험은 쓰지 않는다
+fn api_request(id: &str, model: &str, input: u64, cost: f64, at_ms: u64, agent: Option<&str>, conversation: Option<&str>) -> Value {
+    let mut attributes = vec![
+        serde_json::json!({"key": "event.name", "value": {"stringValue": "api_request"}}),
+        serde_json::json!({"key": "model", "value": {"stringValue": model}}),
+        serde_json::json!({"key": "input_tokens", "value": {"intValue": input.to_string()}}),
+        serde_json::json!({"key": "output_tokens", "value": {"intValue": "10"}}),
+        serde_json::json!({"key": "cache_read_tokens", "value": {"intValue": "5"}}),
+        serde_json::json!({"key": "cache_creation_tokens", "value": {"intValue": "2"}}),
+        serde_json::json!({"key": "cost_usd", "value": {"doubleValue": cost}}),
+        serde_json::json!({"key": "request_id", "value": {"stringValue": id}}),
+    ];
+    if let Some(agent) = agent {
+        attributes.push(serde_json::json!({"key": "agent.name", "value": {"stringValue": agent}}));
+    }
+    let _ = conversation;
+    serde_json::json!({"attributes": attributes, "timeUnixNano": (at_ms * 1_000_000).to_string()})
+}
+
+fn otlp(records: Vec<Value>) -> Value {
+    serde_json::json!({"resourceLogs": [{"scopeLogs": [{"logRecords": records}]}]})
+}
+
+fn now_ms() -> u64 {
+    u64::try_from(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis()).unwrap()
+}
+
+/// 세션 합계에 더한 요청은 `session.json`의 `agentLedger`에도 같은 양이 들어간다(Node `noteAgentUsage`): 메인·서브에이전트 종류별 장부, 모델별 합, 호출 수, 마지막 시각, CLI가 알린 비용.
+/// 같은 요청 번호를 다시 받으면 더하지 않는다. 장부 꼴(`version` 1, 키)은 Node `serializeAgentLedger`와 같다
+#[tokio::test]
+async fn 세션_합계에_더한_사용량은_저장_파일의_에이전트_장부에도_같은_양이_든다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    assert!(rig.world.stored(&rig.id).get("agentLedger").is_none(), "요청을 받기 전에는 장부가 없다(Node는 첫 요청에서 만든다)");
+    let base = now_ms();
+    let first = otlp(vec![
+        api_request("r1", "claude-sonnet-4-5", 100, 0.001, base, None, None),
+        api_request("r2", "claude-sonnet-4-5", 50, 0.002, base + 5, None, None),
+        api_request("r3", "claude-haiku-4-5", 7, 0.0005, base + 9, Some("explorer"), None),
+        api_request("r4", "claude-haiku-4-5", 3, 0.0, base + 2, None, None),
+    ]);
+    let (status, answer) = rig.post("/v1/logs", first.clone()).await;
+    assert_eq!(status, 200, "{answer}");
+    // 같은 요청 번호를 다시 받는다: 세션 합계도 장부도 늘지 않는다
+    rig.post("/v1/logs", first).await;
+    let (status, answer) = rig.post("/stop", stop_input("끝")).await;
+    assert_eq!(status, 200, "{answer}");
+    wait_closed(&rig).await;
+    rig.hooks.settle().await;
+
+    let stored = rig.world.stored(&rig.id);
+    let ledger = &stored["agentLedger"];
+    let keys: Vec<&str> = ledger.as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(keys, ["version", "main", "claude", "conversations", "children", "pendingNames"], "{ledger}");
+    assert_eq!(ledger["version"], 1);
+    let usage = |input: u64, cache_read: u64, cache_write: u64, output: u64| serde_json::json!({"inputTokens": input, "outputTokens": output, "cacheReadTokens": cache_read, "cacheWriteTokens": cache_write});
+    let main = &ledger["main"];
+    assert_eq!(main["calls"], 3);
+    assert_eq!(main["usageByModel"], serde_json::json!({"claude-sonnet-4-5": usage(150, 10, 4, 20), "claude-haiku-4-5": usage(3, 5, 2, 10)}));
+    let models: Vec<&str> = main["usageByModel"].as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(models, ["claude-sonnet-4-5", "claude-haiku-4-5"], "모델은 처음 나온 순서다");
+    assert!((main["cliCostUsd"].as_f64().unwrap() - 0.003).abs() < 1e-9, "{main}");
+    assert_eq!(main["lastUsageAt"].as_u64(), Some(base + 5), "마지막 시각은 가장 늦은 요청의 시각이다");
+    let main_keys: Vec<&str> = main.as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(main_keys, ["usageByModel", "calls", "lastUsageAt", "cliCostUsd"]);
+    let claude = ledger["claude"].as_array().unwrap();
+    assert_eq!(claude.len(), 1, "{claude:?}");
+    assert_eq!(claude[0][0], "explorer");
+    assert_eq!(claude[0][1]["calls"], 1);
+    assert_eq!(claude[0][1]["usageByModel"], serde_json::json!({"claude-haiku-4-5": usage(7, 5, 2, 10)}));
+    assert_eq!(ledger["conversations"], serde_json::json!([]), "대화 장부는 Codex만 쓴다");
+    assert_eq!(ledger["children"], serde_json::json!([]));
+    assert_eq!(ledger["pendingNames"], serde_json::json!([]));
+    assert!(ledger.get("other").is_none());
+    // 세 장부의 합이 세션 합계와 맞는다
+    assert_eq!(stored["snapshot"]["tokens"]["inputTokens"], 160);
+    rig.finish().await;
+}
+
+// ═════════════════════════ 같은 게이트 실패의 반복 알림(#1816) ═════════════════════════
+
+/// 같은 게이트 실패가 연속으로 두 번 돌려보내지면 세션 알림을 한 번 낸다(Node `noteGateRepeat`, 문턱 2). 세 번째는 같은 연속이라 다시 알리지 않는다.
+/// 알리기만 한다: 돌려보내는 글(피드백)은 알림이 있든 없든 같고 실행은 열려 있다
+#[tokio::test]
+async fn 같은_게이트_실패가_두_번_이어지면_알림을_한_번만_내고_돌려보내기는_그대로다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    write_file(&rig.work, "docs/requirements.md", FORGED_REQUIREMENTS);
+    let tap = EventTap::open(&rig.engine, &rig.id).await;
+    let notices = |tap: &EventTap| -> Vec<Value> { tap.frames().into_iter().filter(|frame| frame["type"] == "notice" && frame["text"].as_str().is_some_and(|text| text.starts_with("같은 게이트 실패"))).collect() };
+
+    let (_, first) = rig.post("/stop", stop_input("첫 시도")).await;
+    assert_eq!(first["decision"], "block", "{first}");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(notices(&tap).is_empty(), "한 번 실패한 것은 반복이 아니다: {:?}", notices(&tap));
+
+    let (_, second) = rig.post("/stop", stop_input("둘째 시도")).await;
+    assert_eq!(second["decision"], "block", "{second}");
+    wait_until("반복 알림", || !notices(&tap).is_empty()).await;
+    let found = notices(&tap);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let text = found[0]["text"].as_str().unwrap();
+    assert!(text.starts_with("같은 게이트 실패가 2번 연속으로 되풀이되고 있습니다("), "{text}");
+    assert!(text.ends_with("에이전트가 고칠 수 없는 환경·설정 문제일 수 있으니 확인해 보세요. 게이트와 돌려보내기는 그대로 계속되고, 시도 상한에 닿으면 멈춥니다"), "{text}");
+    assert!(found[0]["at"].as_str().is_some_and(|at| at.ends_with('Z')), "{found:?}");
+    assert!(rig.open_run().await.is_some(), "알림이 실행을 닫지 않는다");
+
+    // 셋째 시도는 시도 상한에 닿아 닫힌다. 같은 연속이라 알림은 늘지 않는다
+    let (_, third) = rig.post("/stop", stop_input("셋째 시도")).await;
+    assert!(third["systemMessage"].as_str().is_some_and(|text| text.contains("통과하지 못했습니다")), "{third}");
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(notices(&tap).len(), 1, "같은 연속에서는 다시 알리지 않는다");
+    rig.finish().await;
+}
+
+// ═════════════════════════ Notification 훅(사람을 기다림 표시, #1816) ═════════════════════════
+
+/// 세션 이벤트 통로(`/api/sessions/:id/events`)에서 `snapshot_sync` 뒤에 온 이벤트를 모은다
+struct EventTap {
+    got: Arc<std::sync::Mutex<Vec<u8>>>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl EventTap {
+    async fn open(engine: &Engine, id: &str) -> EventTap {
+        let mut stream = TcpStream::connect(("127.0.0.1", engine.port)).await.unwrap();
+        stream.write_all(format!("GET /api/sessions/{id}/events HTTP/1.1\r\nHost: localhost:3000\r\nCookie: b_studio_local={}\r\n\r\n", engine.token).as_bytes()).await.unwrap();
+        let got = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = got.clone();
+        let task = tokio::spawn(async move {
+            let mut chunk = [0u8; 8192];
+            loop {
+                match stream.read(&mut chunk).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => sink.lock().unwrap().extend_from_slice(&chunk[..n]),
+                }
+            }
+        });
+        let tap = EventTap { got, task };
+        wait_until("되감기 열의 끝", || tap.frames().iter().any(|frame| frame["type"] == "snapshot_sync")).await;
+        tap
+    }
+
+    fn frames(&self) -> Vec<Value> {
+        let text = String::from_utf8_lossy(&self.got.lock().unwrap()).into_owned();
+        text.lines().filter_map(|line| line.strip_prefix("data: ")).filter_map(|data| serde_json::from_str(data).ok()).collect()
+    }
+
+    /// `snapshot_sync` 뒤의 `terminal_attention` 이벤트
+    fn attention(&self) -> Vec<Value> {
+        let frames = self.frames();
+        let at = frames.iter().position(|frame| frame["type"] == "snapshot_sync").expect("snapshot_sync");
+        frames[at + 1..].iter().filter(|frame| frame["type"] == "terminal_attention").cloned().collect()
+    }
+}
+
+impl Drop for EventTap {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+fn notification(kind: &str, message: Value) -> serde_json::Value {
+    let mut body = serde_json::json!({ "hook_event_name": "Notification", "notification_type": kind });
+    if !message.is_null() {
+        body["message"] = message;
+    }
+    body
+}
+
+async fn attention_of(rig: &Rig) -> Option<Value> {
+    json_of(&send(&rig.engine, "GET", &format!("/api/sessions/{}", rig.id), None).await).get("terminalAttention").cloned()
+}
+
+/// 권한 확인 창: 스냅샷에 `{kind, message, at}`를 이 순서로 남기고 같은 내용의 `terminal_attention` 이벤트를 낸다. 영어 알림 글은 우리말로 바꾼다. 사람의 답을 기다리는 창의 시각도 연다.
+#[tokio::test]
+async fn 권한_확인_알림은_표시를_세우고_이벤트를_내며_사람_확인_창을_연다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let run = rig.open_run().await.expect("열린 실행");
+    let tap = EventTap::open(&rig.engine, &rig.id).await;
+    run.terminal().cli_at_input = true;
+
+    let (status, answer) = rig.post("/notification", notification("permission_prompt", Value::String("Claude needs your permission to use Write".into()))).await;
+
+    assert_eq!(status, 200, "{answer}");
+    let shown = attention_of(&rig).await.expect("표시가 서야 한다");
+    assert_eq!(shown["kind"], "permission_prompt");
+    assert_eq!(shown["message"], "Write 허락 필요");
+    assert!(shown["at"].as_str().is_some_and(|at| at.ends_with('Z')), "{shown}");
+    let keys: Vec<&str> = shown.as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(keys, ["kind", "message", "at"], "키 순서가 Node와 다르다");
+    wait_until("terminal_attention 이벤트", || !tap.attention().is_empty()).await;
+    let events = tap.attention();
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0]["kind"], "permission_prompt");
+    assert_eq!(events[0]["message"], "Write 허락 필요");
+    assert_eq!(events[0]["at"], shown["at"]);
+    let event_keys: Vec<&str> = events[0].as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(event_keys, ["type", "kind", "message", "at"]);
+    assert!(run.terminal().human_prompt_at.is_some(), "사람의 답을 기다리는 창을 열지 않았다");
+    assert!(!run.terminal().cli_at_input, "훅이 왔으니 입력창 신호는 거둔다");
+    rig.finish().await;
+}
+
+/// 알림 글의 갈래: 허락 필요 영어 글(끝의 마침표·앞뒤 공백 포함)·입력 대기 글·모르는 글·글이 없거나 문자열이 아닌 알림
+#[tokio::test]
+async fn 알림_글은_알려진_영어_문구만_우리말로_바꾸고_글이_없으면_빈_글이다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let cases: [(&str, Value, &str); 5] = [
+        ("elicitation_dialog", Value::String("  Claude needs your permission to use Bash.  ".into()), "Bash 허락 필요"),
+        ("elicitation_dialog", Value::String("Claude is waiting for your input".into()), "입력을 기다립니다"),
+        ("agent_needs_input", Value::String("뭔가 묻는다".into()), "뭔가 묻는다"),
+        ("agent_needs_input", Value::Null, ""),
+        ("agent_needs_input", serde_json::json!(7), ""),
+    ];
+    for (kind, message, expect) in cases {
+        let (status, answer) = rig.post("/notification", notification(kind, message.clone())).await;
+        assert_eq!(status, 200, "{answer}");
+        let shown = attention_of(&rig).await.unwrap_or_else(|| panic!("표시가 없다: {kind} {message}"));
+        assert_eq!(shown["kind"], kind);
+        assert_eq!(shown["message"], expect, "{message}");
+    }
+    rig.finish().await;
+}
+
+/// 모르는 종류와 열린 실행이 없는 입력 대기는 아무것도 세우지 않는다(이벤트도 없다)
+#[tokio::test]
+async fn 모르는_종류와_열린_실행_없는_입력_대기는_무시한다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    let tap = EventTap::open(&rig.engine, &rig.id).await;
+    let (status, _) = rig.post("/notification", notification("idle_prompt", Value::String("Claude is waiting for your input".into()))).await;
+    assert_eq!(status, 200);
+    assert!(attention_of(&rig).await.is_none(), "열린 실행이 없는 입력 대기가 표시를 세웠다");
+    rig.post("/prompt", serde_json::json!({ "prompt": "버튼을 고쳐 줘" })).await;
+    let (status, _) = rig.post("/notification", notification("something_new", Value::String("모르는 알림".into()))).await;
+    assert_eq!(status, 200);
+    let (status, _) = rig.post("/notification", serde_json::json!({ "hook_event_name": "Notification", "message": "종류 없음" })).await;
+    assert_eq!(status, 200);
+    assert!(attention_of(&rig).await.is_none());
+    let run = rig.open_run().await;
+    assert!(run.is_none_or(|run| run.terminal().human_prompt_at.is_none()), "모르는 종류가 사람 확인 창을 열었다");
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert!(tap.attention().is_empty(), "{:?}", tap.attention());
+    rig.finish().await;
+}
+
+/// 입력 대기: 열린 실행이 있으면 입력창 신호를 세우고 표시를 건다. 사람 확인 창이 열려 있으면 둘 다 건드리지 않는다
+#[tokio::test]
+async fn 입력_대기는_입력창_신호를_세우되_사람_확인_창_중에는_건드리지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let run = rig.open_run().await.expect("열린 실행");
+    let idle = || notification("idle_prompt", Value::String("Claude is waiting for your input".into()));
+
+    rig.post("/notification", idle()).await;
+    assert!(run.terminal().cli_at_input, "입력창 신호가 서야 한다");
+    let shown = attention_of(&rig).await.expect("입력 대기 표시");
+    assert_eq!((shown["kind"].as_str(), shown["message"].as_str()), (Some("idle_prompt"), Some("입력을 기다립니다")));
+    assert!(run.terminal().human_prompt_at.is_none(), "입력 대기는 사람 확인 창이 아니다");
+
+    // 권한 확인 창이 뜨면 훅이 왔으니 입력창 신호는 거두고, 표시는 권한 확인으로 바뀐다
+    rig.post("/notification", notification("permission_prompt", Value::String("Claude needs your permission to use Write".into()))).await;
+    assert!(!run.terminal().cli_at_input);
+    assert_eq!(attention_of(&rig).await.unwrap()["kind"], "permission_prompt");
+    assert!(run.terminal().human_prompt_at.is_some());
+
+    // 사람 확인 창이 열려 있으면 입력 대기 알림은 입력창 신호도 표시도 건드리지 않는다
+    let before = attention_of(&rig).await.unwrap();
+    rig.post("/notification", idle()).await;
+    assert!(!run.terminal().cli_at_input, "사람 확인 창 중의 입력 대기가 입력창 신호를 세웠다");
+    assert_eq!(attention_of(&rig).await.unwrap(), before);
+    rig.finish().await;
+}
+
+/// 사람 확인 창은 닫혔는데(표시만 남음) 권한 표시가 걸려 있으면 입력 대기가 그 표시를 덮지 않는다
+#[tokio::test]
+async fn 입력_대기는_이미_걸린_권한_표시를_덮지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let run = rig.open_run().await.expect("열린 실행");
+    rig.post("/notification", notification("permission_prompt", Value::String("Claude needs your permission to use Write".into()))).await;
+    let before = attention_of(&rig).await.unwrap();
+    run.terminal().human_prompt_at = None;
+
+    rig.post("/notification", notification("idle_prompt", Value::String("Claude is waiting for your input".into()))).await;
+
+    assert_eq!(attention_of(&rig).await.unwrap(), before, "입력 대기가 권한 표시를 덮었다");
+    assert!(run.terminal().cli_at_input, "입력창 신호는 표시와 따로 선다");
+    rig.finish().await;
+}
+
+/// 같은 권한 창을 되풀이해 알려도 처음 시각을 지키고, 이미 걸린 권한 문구(무엇을 묻는지)를 덮지 않는다. 문구가 비어 있던 표시는 채운다
+#[tokio::test]
+async fn 되풀이되는_권한_알림은_처음_창_시각과_이미_걸린_문구를_지킨다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    let run = rig.open_run().await.expect("열린 실행");
+    let tap = EventTap::open(&rig.engine, &rig.id).await;
+    rig.post("/notification", notification("permission_prompt", Value::String("Claude needs your permission to use Write".into()))).await;
+    let opened = run.terminal().human_prompt_at.expect("창 시각");
+    let first = attention_of(&rig).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(30)).await;
+
+    rig.post("/notification", notification("permission_prompt", Value::String("Claude needs your permission to use Bash".into()))).await;
+
+    assert_eq!(run.terminal().human_prompt_at, Some(opened), "창 시각을 덮었다");
+    assert_eq!(attention_of(&rig).await.unwrap(), first, "걸린 문구를 덮었다");
+    rig.post("/notification", notification("elicitation_dialog", Value::Null)).await;
+    rig.post("/notification", notification("permission_prompt", Value::String("Claude needs your permission to use Edit".into()))).await;
+    // 앞 표시의 종류가 elicitation_dialog라 권한 문구 보존 규칙에 걸리지 않고 새 문구로 바뀐다
+    assert_eq!(attention_of(&rig).await.unwrap()["message"], "Edit 허락 필요");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(tap.attention().len(), 3, "{:?}", tap.attention());
+    rig.finish().await;
+}
+
+/// 세션을 멈추면 걸린 사람 기다림 표시를 지우고 알린다(Node의 멈추기 단계 `clear_terminal_attention`). 열린 실행 없이도 권한 확인 표시는 설 수 있어 실행 닫기가 지우는 길에 기대지 않는다
+#[tokio::test]
+async fn 세션을_멈추면_걸린_사람_기다림_표시를_지우고_알린다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.post("/notification", notification("permission_prompt", Value::String("Claude needs your permission to use Write".into()))).await;
+    assert!(attention_of(&rig).await.is_some());
+    assert!(rig.open_run().await.is_none(), "이 시험은 열린 실행 없이 표시만 건다");
+    let tap = EventTap::open(&rig.engine, &rig.id).await;
+
+    stop(&rig.engine, &rig.id).await;
+
+    assert!(attention_of(&rig).await.is_none(), "멈춘 세션에 사람 기다림 표시가 남았다");
+    wait_until("terminal_attention 지움 이벤트", || tap.attention().iter().any(|event| event.get("kind").is_none())).await;
+}
+
+/// 멈춘 세션은 거절하고(Node의 `terminalSession`이 던진다) 표시를 세우지 않는다
+#[tokio::test]
+async fn 멈춘_세션의_알림은_거절하고_표시를_세우지_않는다() {
+    let _serial = SERIAL.lock().await;
+    let rig = rig(Opts::default()).await;
+    rig.write_turn("버튼을 고쳐 줘", "고친 데모\n").await;
+    stop(&rig.engine, &rig.id).await;
+    let input = hook_input(notification("permission_prompt", Value::String("Claude needs your permission to use Write".into())));
+    assert!(rig.hooks.notification(&input).await.is_err());
+    assert!(attention_of(&rig).await.is_none());
+}
+
 // ═════════════════════════ 버려지거나 패닉하거나 겹칠 때 ═════════════════════════
 
 /// 처리기 Future가 시간 초과로 버려져도(훅 연결이 끊김) 태스크는 끝까지 돌아 실행이 닫힌다: 체크포인트가 남고 점유가 풀린다

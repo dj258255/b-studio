@@ -23,7 +23,6 @@ interface Exclusion {
 
 const FILE_WATCH = '파일 감시(files_changed 이벤트·fileRevision)가 없어 사진의 `files_changed`·`fileRevision`이 갈린다(`close_file_watcher`는 옮기지 않기로 사람이 정했다, watch_run.rs)';
 const WRITER_OURS = '체크포인트를 읽을 때 작성자를 기본값으로 견줘, 서버 환경 JANGSEUNG_GIT_AUTHOR_*로 만든 체크포인트가 "우리 것"이 아니게 되어 통과 기록(passedStages·incomplete)이 사라진다(session_repo가 환경을 보지 않는다)';
-const USAGE = 'session.json의 사용량(usageByModel·lastUsageAt·version)이 없다';
 
 const diff = (piece: string, ...reasons: string[]): Exclusion => ({ kind: 'diff', reason: `Rust 차이: ${reasons.join(' / ')}`, piece });
 const WATCH_PIECE = '파일 감시(제품 결정 대기)';
@@ -33,15 +32,14 @@ const EXCLUDED: Record<string, Exclusion> = {
   // ── 사진이 갈리는 것 ──
   'terminal-pass-checkpoint': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
   'terminal-gate-feedback-then-pass': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
-  'terminal-attempts-exhausted': diff(`${WATCH_PIECE} + 게이트 반복 알림`, FILE_WATCH, '같은 게이트 실패가 되풀이되면 내는 notice 이벤트가 없다(session-gate-repeat)'),
+  'terminal-attempts-exhausted': diff(WATCH_PIECE, FILE_WATCH),
   'terminal-platform-failure': diff(WATCH_PIECE, FILE_WATCH),
-  'terminal-max-turns-pass': diff(`${WATCH_PIECE} + 터미널 사용량 기록 + ${OURS_PIECE}`, FILE_WATCH, USAGE, WRITER_OURS),
-  'terminal-max-turns-fail': diff(`${WATCH_PIECE} + 터미널 사용량 기록`, FILE_WATCH, USAGE),
+  'terminal-max-turns-pass': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
+  'terminal-max-turns-fail': diff(WATCH_PIECE, FILE_WATCH),
   'desk-hook-session-end-closes-run': diff(WATCH_PIECE, FILE_WATCH),
   'desk-hook-session-end-after-feedback': diff(WATCH_PIECE, FILE_WATCH),
   'desk-hook-stop-failure': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
-  'desk-hook-notification': diff('Notification 훅의 사람 기다림 표시(후속 이슈 필요)', 'Notification 훅(권한 확인 창)이 `terminalAttention` 표시와 `terminal_attention` 이벤트를 세우지 않는다(지우는 쪽만 있다)'),
-  'desk-telemetry': diff(`${WATCH_PIECE} + 터미널 사용량 기록 + ${OURS_PIECE}`, FILE_WATCH, USAGE, WRITER_OURS),
+  'desk-telemetry': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
   'desk-gate-file-moved': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
   'desk-gateway-tamper': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
   'desk-user-commit-unwound': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
