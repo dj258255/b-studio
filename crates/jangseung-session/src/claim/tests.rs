@@ -377,3 +377,21 @@ fn task_kind_names_round_trip() {
     }
     assert_eq!(TaskKind::parse("nope"), None);
 }
+
+#[test]
+fn begin_saving_moves_only_running_to_saving() {
+    let state = ready();
+    let ticket = state.begin_terminal_run("r").unwrap();
+    // 다른 표는 넘기지 않는다
+    assert!(!state.begin_saving(ticket + 1));
+    assert_eq!(state.claim_view().phase, Some(Phase::Running));
+    assert!(state.begin_saving(ticket));
+    assert_eq!(state.claim_view().phase, Some(Phase::Saving));
+    // 이미 저장 중이면 거절한다
+    assert!(!state.begin_saving(ticket));
+    // 취소가 시작된 실행은 저장으로 넘기지 않는다(`set_phase`는 허용한다)
+    assert!(state.set_phase(ticket, Phase::Running));
+    assert!(matches!(state.cancel_run("r"), Ok(CancelOutcome::Started)));
+    assert!(!state.begin_saving(ticket));
+    assert_eq!(state.claim_view().phase, Some(Phase::Cancelling));
+}

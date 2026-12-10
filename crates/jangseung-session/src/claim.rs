@@ -231,6 +231,19 @@ impl SessionState {
     }
 
     /// 사용자의 취소 요청. 옛 `cancelRun`의 순서: 실행 없음·다른 `run_id`·저장 중 → 409, 이미 취소 중이면 조용히 돌아온다
+    /// 터미널 턴 끝의 통과 뒤 저장 단계로 넘긴다. `진행 → 저장 중`만 허용한다(한 자물쇠). `취소 중`이면 사용자 취소나 한도 멈춤이 이미 시작됐다는 뜻이라
+    /// 취소 신호가 아직 서지 않았어도 저장으로 넘기지 않는다(`set_phase`는 Node처럼 `취소 중 → 저장 중`도 허용한다)
+    pub fn begin_saving(&self, ticket: Ticket) -> bool {
+        let mut inner = self.lock();
+        match inner.claims.slot.as_mut() {
+            Some(Slot { ticket: held, holder: Holder::Run { phase, .. } }) if *held == ticket && *phase == Phase::Running => {
+                *phase = Phase::Saving;
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub fn cancel_run(&self, run_id: &str) -> Result<CancelOutcome, Fail> {
         let mut inner = self.lock();
         let Some(Slot { holder: Holder::Run { run_id: held, phase, .. }, .. }) = inner.claims.slot.as_mut() else { return Err(no_run_to_cancel()) };

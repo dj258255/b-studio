@@ -1829,3 +1829,45 @@ async fn 커밋_사실_조립은_스냅샷의_값을_그대로_옮긴다() {
     assert_eq!(limited.verify, None);
     assert_eq!(limited.verify_attempts, 1.0);
 }
+
+// ═════════════════════════ 독립 검토 지적(#1801) ═════════════════════════
+
+#[tokio::test]
+async fn 저장하는_동안_한도_표시만_서도_통과로_닫지_않는다() {
+    let s = Sw::new().await;
+    let run = s.w.run.clone();
+    // 한도 판정은 표시를 먼저 적고 취소 신호는 나중에 세운다: 그 사이에 저장이 끝난다
+    s.save.during(move || run.terminal().limit_reason = Some("budget"));
+
+    s.go().await;
+
+    assert_eq!(status_of(&s.w.front), "cancelled");
+    assert_eq!(s.w.front.events_of("agent").iter().filter(|event| event["event"]["type"] == "done").count(), 0, "done을 내지 않았다");
+}
+
+#[tokio::test]
+async fn 사용자_취소가_단계만_바꾸고_신호를_세우기_전이어도_저장하지_않는다() {
+    let s = Sw::new().await;
+    let id = s.w.run.id.clone();
+    assert!(matches!(s.w.front.state().cancel_run(&id), Ok(jangseung_session::claim::CancelOutcome::Started)));
+    assert!(!s.w.run.cancel.is_cancelled(), "시험의 전제: 취소 신호는 아직 서지 않았다");
+    assert_eq!(s.w.run.terminal().limit_reason, None, "시험의 전제: 한도 표시도 없다");
+
+    s.go().await;
+
+    assert_eq!(status_of(&s.w.front), "cancelled");
+    not_saved(&s);
+}
+
+#[tokio::test]
+async fn 닫히지_않았는데_저장_단계로_못_넘기면_열어_두지_않고_실패로_닫는다() {
+    let s = Sw::new().await;
+    // 이미 저장 중인 점유(알아보지 못한 상태): 닫히지 않았지만 단계를 바꿀 수 없다
+    assert!(s.w.front.state().set_phase(s.w.run.ticket, jangseung_session::claim::Phase::Saving));
+
+    let answer = s.go().await;
+
+    assert_eq!(status_of(&s.w.front), "failed", "{answer:?}");
+    assert_eq!(s.commits(), 0, "저장하지 않아야 한다");
+    assert!(s.w.front.closed(&s.w.run), "열린 채 남았다");
+}

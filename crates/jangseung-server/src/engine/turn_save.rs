@@ -84,8 +84,10 @@ enum Block {
     Deadline,
     /// 실행에 위반이 적혀 있다
     Violation,
-    /// 이미 닫혔거나 이 실행의 점유가 아니다
+    /// 이미 닫혔다
     Closed,
+    /// 닫히지 않았는데 저장 단계로 넘길 수 없다(점유가 다르거나 이미 저장 중: 알아보지 못한 상태)
+    Refused,
 }
 
 /// 통과 판정에서 `set_phase(Saving)`까지 **한 동기 구간**(R3, `await` 없음). 판정에 쓴 사실과 단계 바꾸기 사이에 다른 쪽이 끼어들 틈이 없게 `run.terminal()` 잠금을 쥔 채
@@ -112,8 +114,13 @@ fn enter_saving(front: &dyn FrontHost, run: &Arc<ActiveRun>, entry: &GateEntry) 
         return Err(Block::Cancelled);
     }
     let session = front.close().run_host().state();
-    if session.terminal_run_closed(run.ticket) || !session.set_phase(run.ticket, Phase::Saving) {
+    if session.terminal_run_closed(run.ticket) {
         return Err(Block::Closed);
+    }
+    // `진행 → 저장 중`만 넘긴다(#1801 독립 검토). `취소 중`은 취소가 이미 시작됐다는 뜻이다(신호가 아직 서지 않았어도)
+    if !session.begin_saving(run.ticket) {
+        let cancelling = session.claim_view().phase == Some(Phase::Cancelling);
+        return Err(if cancelling { Block::Cancelled } else { Block::Refused });
     }
     drop(state);
     Ok(())
@@ -211,6 +218,8 @@ async fn close_blocked(front: &dyn FrontHost, run: &Arc<ActiveRun>, entry: &Gate
             carry_run_violation(front.violation(), run).await;
             Flow::Done(StopOutcome::default())
         }
+        // 열린 채 두지 않고 실패로 닫는다(#1801 독립 검토)
+        Block::Refused => Flow::Done(close_unknown_verdict(front, run).await),
     }
 }
 
@@ -239,7 +248,8 @@ async fn after_passed(
     if front.pending_violation_set() {
         return fail_pending(front, run).await;
     }
-    if run.cancel.is_cancelled() {
+    // 한도 판정은 표시를 먼저 적고 취소 신호를 나중에 세운다: 표시만 서도 취소로 닫는다(#1801 독립 검토)
+    if run.cancel.is_cancelled() || run.terminal().limit_reason == Some("budget") {
         let summary = abandon_terminal_run(front.close(), run, &Abandon { status: EndStatus::Cancelled, reason: Some(CANCELLED_REASON), platform_failure: None, outcome_known: false }).await;
         carry_run_violation(front.violation(), run).await;
         return reply(&summary);
