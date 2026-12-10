@@ -32,6 +32,7 @@ use super::boot_run::{LiveBoot, PersistBase};
 use super::backend_ready::{assert_backend_ready, PreflightRequest, DEFAULT_PREFLIGHT_TIMEOUT};
 use super::cleanup::iso_now;
 use super::create::{bad, resolve_terminal, unknown, Check, TerminalMode};
+use super::first_request::Routed;
 use super::create_reads::{
     describe_repository, initial_git_memory, new_preview_token, new_session_model, new_session_snapshot, persisted_session_bytes_with, resolve_service_selection, token_limit, GitMemory, ModelDefaults,
     PersistedInput, ReadFailure, RepoPlace, ServiceSelection, SnapshotInput,
@@ -55,6 +56,8 @@ pub(super) struct Plan {
     mode: &'static str,
     model: ModelDefaults,
     token_limit: Option<f64>,
+    /// 첫 요청과 함께 만드는 요청이면 그 값(만든 뒤 터미널을 열며 첫 요청을 넘긴다, T9). 일반 만들기는 `None`
+    routed: Option<Routed>,
 }
 
 fn from_read(reason_for_log: &str, failure: ReadFailure) -> Response {
@@ -90,7 +93,7 @@ fn declares_evaluation_assets(project: &JsValue) -> Result<bool, ()> {
 
 /// 좁은 대상의 요청을 **아무것도 만들기 전에** 끝까지 확인한다(읽기만 한다). 모르는 것이 하나라도 있으면 501이다.
 /// Node에서는 `newSessionModel`이 라우트에서(백엔드를 정한 뒤) 돌지만 오류를 삼켜 거절하는 일이 없어서, 이 엔진이 모르는 경우(501)는 다른 거절 갈래가 모두 지난 뒤에 둔다
-pub(super) async fn plan(app: &EngineApp, project_id: &str, mode: &'static str, requested_model: Option<&str>, source: FoundProject) -> Check<Plan> {
+pub(super) async fn plan(app: &EngineApp, project_id: &str, mode: &'static str, requested_model: Option<&str>, source: FoundProject, routed: Option<Routed>) -> Check<Plan> {
     let env = app.env();
     let model = new_session_model(env, project_id, "claude-code", requested_model).await.map_err(|failure| from_read("모델 기본값을 읽지 못했습니다", failure))?;
     let limit = token_limit(env).map_err(|failure| from_read("토큰 한도를 읽지 못했습니다", failure))?;
@@ -134,7 +137,7 @@ pub(super) async fn plan(app: &EngineApp, project_id: &str, mode: &'static str, 
         repository: None,
     };
     new_session_snapshot(env, &snapshot).map_err(|failure| from_read("세션 스냅샷을 조립하지 못했습니다", failure))?;
-    Ok(Plan { project_id: project_id.to_owned(), source, mode, model, token_limit: limit })
+    Ok(Plan { project_id: project_id.to_owned(), source, mode, model, token_limit: limit, routed })
 }
 
 /// 만들기를 돌린다. 복구(`recoverSessions`, 이전 프로세스가 남긴 샌드박스 치우기)를 하고, 끝까지 도는 작업을 따로 띄워 그 결과를 기다린다
@@ -298,9 +301,11 @@ impl Run {
         match outcome {
             Ok(()) => {
                 let snapshot = self.slots().snapshot.clone();
-                match snapshot {
-                    Some(snapshot) => json_body(201, json_out::stringify(&snapshot)),
-                    None => not_implemented("세션을 만들었으나 스냅샷을 읽지 못했습니다"),
+                match (snapshot, &self.plan.routed) {
+                    // 첫 요청과 함께 만들었으면 터미널을 열며 첫 요청을 넘기고 시작을 기다려 답한다(만들기와 같은 작업 안: 요청이 끊겨도 끝까지 간다)
+                    (Some(snapshot), Some(routed)) => super::first_request::finish(&self.app, &self.shared, &id, routed, snapshot).await,
+                    (Some(snapshot), None) => json_body(201, json_out::stringify(&snapshot)),
+                    (None, _) => not_implemented("세션을 만들었으나 스냅샷을 읽지 못했습니다"),
                 }
             }
             Err(failure) => {
