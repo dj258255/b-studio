@@ -14,6 +14,7 @@ use jangseung_server::engine::sandbox_boot::{BootOptions, ReadinessOverride};
 use jangseung_server::engine::serve::EngineApp;
 use jangseung_server::engine::terminal_gateway::GatewayHandlers;
 use jangseung_server::engine::terminal_core::{PtyHandle, TerminalBackend, TerminalTarget};
+use std::io::Write as _;
 use jangseung_server::engine::terminal_open::{host_mode_of, open_scope, resolve_hook_node, OpenScope};
 use jangseung_server::engine::terminal_run::{open_terminal_run, release_ticket, RunHost};
 use jangseung_server::proxy::{engine_router, serve, AuthGate};
@@ -190,12 +191,18 @@ fn scope(host_mode: Option<bool>, backend: Option<&str>, workspace_local: Option
     OpenScope { host_mode, backend: backend.map(str::to_owned), workspace_local, scope_bound }
 }
 
-/// 이 시험의 세계에 실행 파일 `node`를 둔다(훅 스크립트를 돌리지 않으므로 아무것도 하지 않는다)
+/// 이 시험의 세계에 실행 파일 `node`를 둔다(훅 스크립트를 돌리지 않으므로 아무것도 하지 않는다). 스크립트는 node로 받지 않으므로 기계의 실제 실행 파일(`true`)을 복사한다
 fn put_node(dir: &Path) -> PathBuf {
     std::fs::create_dir_all(dir).unwrap();
     let node = dir.join("node");
-    common::write_executable(&node, "#!/bin/sh\nexit 0\n");
+    native_copy(&node, "/usr/bin/true");
     node
+}
+
+/// 실제 실행 파일(Mach-O·ELF)을 `path`에 복사하고 실행 권한을 준다
+fn native_copy(path: &Path, from: &str) {
+    std::fs::copy(from, path).unwrap();
+    std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
 }
 
 fn canonical(path: &Path) -> String {
@@ -296,7 +303,7 @@ fn 환경_변수가_틀리면_path로_돌아가지_않고_거절한다() {
     std::os::unix::fs::symlink(root.join("nowhere"), &dangling).unwrap();
     // 이름에 제어 문자가 든 실제 실행 파일(파일은 있고 실행도 된다: 제어 문자 검사만이 막는다)
     let bell = root.join("node\u{7}");
-    common::write_executable(&bell, "#!/bin/sh\nexit 0\n");
+    native_copy(&bell, "/usr/bin/true");
     let bad_values: Vec<(String, &str)> = vec![
         (bell.to_string_lossy().into_owned(), "이름에 제어 문자가 든 실제 파일"),
         ("node".to_owned(), "상대 경로"),
@@ -520,12 +527,77 @@ async fn 정한_뒤에_node가_지워지거나_바뀌면_다음_준비는_거절
     let other = put_node(&world.root.join("other"));
     std::os::unix::fs::symlink(&other, &node).unwrap();
     assert!(engine.app.prepare_terminal_open(&id).await.is_err());
-    // 백엔드는 바뀌지 않았다(열린 터미널의 감시 등록부를 잃지 않는다)
+    // 같은 자리에 다시 만들어도 정해 둔 파일이 아니다(신원이 다르다): 서버를 다시 띄울 때까지 거절한다. 백엔드를 바꾸지 않는다(열린 터미널의 감시 등록부를 잃지 않는다)
     std::fs::remove_file(&node).unwrap();
     put_node(&world.bin);
-    let again = engine.app.prepare_terminal_open(&id).await.unwrap_or_else(|refusal| panic!("{refusal:?}"));
-    assert!(Arc::ptr_eq(&first.backend, &again.backend));
+    assert!(engine.app.prepare_terminal_open(&id).await.is_err(), "다시 만든 node를 정해 둔 것으로 읽었다");
+    drop(first);
     stop(&engine, &id).await;
+}
+
+#[tokio::test]
+async fn 정한_node의_내용이_같은_자리에서_바뀌면_다음_준비는_거절한다() {
+    // 같은 사용자로 도는 에이전트는 사용자 소유의 node(nvm 등)를 같은 경로·같은 권한으로 덮어쓸 수 있다. 경로만 보면 같은 파일로 읽는다
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let node = put_node(&world.bin);
+    let engine = start(&world, &[], world.process_env()).await;
+    let id = make_session(&world, &engine).await;
+    engine.app.prepare_terminal_open(&id).await.unwrap_or_else(|refusal| panic!("{refusal:?}"));
+    let before = std::fs::metadata(&node).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    // 같은 자리에서 내용만 바꾼다(파일을 지우지 않으므로 inode와 권한은 그대로다)
+    let other = std::fs::read("/usr/bin/false").unwrap();
+    std::fs::OpenOptions::new().write(true).truncate(true).open(&node).unwrap().write_all(&other).unwrap();
+    let after = std::fs::metadata(&node).unwrap();
+    assert_eq!(std::os::unix::fs::MetadataExt::ino(&before), std::os::unix::fs::MetadataExt::ino(&after), "같은 파일이어야 이 시험이 뜻이 있다");
+    let refusal = engine.app.prepare_terminal_open(&id).await.map(|_| ()).expect_err("내용이 바뀐 node를 같은 것으로 읽었다");
+    assert_eq!(refusal.status, 501, "{refusal:?}");
+    assert!(!refusal.message.contains(world.bin.to_str().unwrap()), "거절 글에 경로를 싣지 않는다: {refusal:?}");
+    stop(&engine, &id).await;
+}
+
+#[tokio::test]
+async fn 크기가_같고_수정_시각을_되돌린_덮어쓰기도_거절한다() {
+    // 같은 사용자는 내용을 같은 크기로 바꾸고 mtime을 되돌릴 수 있다(utimes). ctime은 되돌리지 못한다
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    let node = put_node(&world.bin);
+    let engine = start(&world, &[], world.process_env()).await;
+    let id = make_session(&world, &engine).await;
+    engine.app.prepare_terminal_open(&id).await.unwrap_or_else(|refusal| panic!("{refusal:?}"));
+    let before = std::fs::metadata(&node).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let mut bytes = std::fs::read(&node).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xff;
+    let mut file = std::fs::OpenOptions::new().write(true).open(&node).unwrap();
+    file.write_all(&bytes).unwrap();
+    file.set_modified(before.modified().unwrap()).unwrap();
+    drop(file);
+    let after = std::fs::metadata(&node).unwrap();
+    use std::os::unix::fs::MetadataExt as _;
+    assert_eq!((before.ino(), before.size(), before.mtime(), before.mtime_nsec()), (after.ino(), after.size(), after.mtime(), after.mtime_nsec()), "ctime만 다르게 해야 이 시험이 뜻이 있다");
+    assert_ne!((before.ctime(), before.ctime_nsec()), (after.ctime(), after.ctime_nsec()));
+    assert!(engine.app.prepare_terminal_open(&id).await.is_err(), "ctime만 바뀐 node를 같은 것으로 읽었다");
+    stop(&engine, &id).await;
+}
+
+#[test]
+fn 스크립트_파일은_node로_받지_않는다() {
+    // 버전 관리자의 셸 스크립트 shim은 훅이 도는 작업 폴더의 파일(.tool-versions 등)을 읽어 실제로 돌 node를 고를 수 있다
+    let temp = common::short_dir();
+    let root = std::fs::canonicalize(temp.path()).unwrap();
+    let shim_dir = root.join("shims");
+    std::fs::create_dir_all(&shim_dir).unwrap();
+    common::write_executable(&shim_dir.join("node"), "#!/bin/sh\nexec /usr/bin/true \"$@\"\n");
+    let real = put_node(&root.join("real"));
+    let env = Env::from_pairs([("JANGSEUNG_HOOK_NODE", shim_dir.join("node").to_str().unwrap())]);
+    let error = resolve_hook_node(&env, &pairs(&[])).expect_err("스크립트");
+    assert!(error.contains("JANGSEUNG_HOOK_NODE"), "{error}");
+    // PATH에서는 스크립트를 건너뛰고 다음 실제 실행 파일을 쓴다
+    let path = format!("{}:{}", shim_dir.display(), real.parent().unwrap().display());
+    assert_eq!(resolve_hook_node(&Env::default(), &pairs(&[("PATH", &path)])), Ok(canonical(&real)));
 }
 
 #[test]
@@ -541,6 +613,13 @@ fn 터미널_방식은_이_컴퓨터_컨테이너_모르는_값_셋으로_갈린
     assert_eq!(of(Some("host"), &[]), Some(true));
     assert_eq!(of(Some("container"), &[("JANGSEUNG_EXPERIMENTAL", "1")]), Some(false));
     assert_eq!(of(Some("오타"), &[]), None, "모르는 값은 방식을 정하지 못한다");
+    // 터미널을 쓸 수 없는 서버(인증을 켠 서버 방식, 인증 설정을 읽지 못함)는 방식이 적혀 있어도 정하지 못한 것이다
+    let secret = "s".repeat(32);
+    let tokens = format!("alice:{}", "a".repeat(24));
+    let token_server = [("JANGSEUNG_AUTH", "token"), ("JANGSEUNG_AUTH_SECRET", secret.as_str()), ("JANGSEUNG_AUTH_TOKENS", tokens.as_str())];
+    assert_eq!(of(None, &token_server), None, "인증을 켠 서버는 이 컴퓨터 방식 터미널을 쓰지 않는다");
+    assert_eq!(of(Some("host"), &token_server), None);
+    assert_eq!(of(None, &[("JANGSEUNG_AUTH", "오타")]), None, "인증 설정을 읽지 못한 서버");
 }
 
 #[test]

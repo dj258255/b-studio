@@ -8,7 +8,10 @@
 //! - `resolve_hook_node`는 **여는 쪽**이다(훅 스크립트를 돌릴 실행 파일을 정한다). 절대 경로가 아니거나, 제어 문자가 끼었거나, 실행 파일이 아니면 거절한다. 링크는 풀어 실제 경로로 쓴다
 //!   (정한 뒤에 링크가 다른 파일로 바뀌어도 이 값은 그대로다). 환경 변수가 틀리면 PATH로 돌아가지 않는다(틀린 설정을 조용히 다른 파일로 바꾸지 않는다). PATH의 상대 항목은 건너뛴다(현재 폴더의 `node`를 집지 않는다).
 //!   찾지 못하면 열기를 거절한다. 거절 글에는 서버의 경로를 싣지 않는다.
-//! - 백엔드를 한 번 만든 뒤에도 `host_backend`는 부를 때마다 node가 아직 그 실행 파일인지 다시 본다(지워졌거나 바뀌었으면 거절). 백엔드는 바꾸지 않는다(열린 터미널의 감시 등록부를 잃지 않게).
+//! - 스크립트는 node로 받지 않는다(첫 바이트가 ELF·Mach-O여야 한다): 버전 관리자의 shim은 작업 폴더의 파일을 읽어 실제로 돌 node를 고를 수 있다.
+//! - 백엔드를 한 번 만든 뒤에도 `host_backend`는 부를 때마다 node가 아직 **그 파일**인지 다시 본다: 경로뿐 아니라 신원(장치·inode·크기·ctime·mtime)까지 견준다.
+//!   같은 사용자로 도는 에이전트는 사용자 소유의 node를 같은 자리에서 덮어쓸 수 있고, 덮어쓰면 ctime이 바뀐다(같은 사용자는 되돌리지 못한다). 바뀌었으면 서버를 다시 띄울 때까지 거절한다.
+//!   백엔드는 바꾸지 않는다(열린 터미널의 감시 등록부를 잃지 않게). 서버는 시작할 때 한 번 정해 둔다(`main.rs`): 첫 열기 전에 PATH 앞쪽 폴더에 심은 파일이 굳지 않게.
 //!
 //! 옛 Node와 다르게 한 곳(의도): Node는 훅 스크립트를 자기 자신(`process.execPath`)으로 돌린다. 이 엔진은 Node가 아니라서 환경 변수 `JANGSEUNG_HOOK_NODE`(절대 경로) 또는 PATH의 `node`를 쓴다.
 //! 훅 스크립트가 Node로 도는 것은 `b-studio hook` 하위 명령이 생길 때까지 받아들인다(#1806 결정 3, D6).
@@ -59,13 +62,47 @@ pub fn open_scope(facts: &OpenScope) -> Result<(), String> {
 
 /// 이 서버의 터미널 방식이 이 컴퓨터 방식인가. 방식을 정할 수 없으면(터미널을 쓸 수 없는 서버·모르는 `JANGSEUNG_TERMINAL` 값) `None`이다
 pub fn host_mode_of(env: &Env) -> Option<bool> {
-    create::resolve_terminal(env).mode.map(|mode| mode == TerminalMode::Host)
+    let terminal = create::resolve_terminal(env);
+    // 닫힌 서버(인증을 켠 서버 방식·인증 설정을 읽지 못함)도 `mode`는 적혀 온다: 쓸 수 없는 서버는 정하지 못한 것으로 읽는다
+    if !terminal.allowed {
+        return None;
+    }
+    terminal.mode.map(|mode| mode == TerminalMode::Host)
 }
 
 // ───────────────────────── node 경로 ─────────────────────────
 
-/// 실행할 수 있는 일반 파일인가(링크는 따라간다). 통과하면 링크를 푼 실제 경로. 거절 글에 경로를 싣지 않는다
-fn check_node_file(path: &str) -> Result<String, String> {
+/// 정한 node 파일의 신원. 같은 사용자로 도는 에이전트는 사용자 소유의 node(nvm 등)를 같은 경로·같은 권한으로 덮어쓸 수 있다. 경로만 보면 그것을 같은 파일로 읽는다.
+/// 덮어쓰면 ctime이 바뀌고, 같은 사용자는 ctime을 되돌리지 못한다. 지우고 다시 만들면 inode·ctime이 바뀐다
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NodeIdentity {
+    dev: u64,
+    ino: u64,
+    size: u64,
+    ctime: (i64, i64),
+    mtime: (i64, i64),
+}
+
+/// 기계의 실행 파일인가(ELF·Mach-O·Mach-O 묶음). 스크립트(셸 shim 등)는 받지 않는다: 버전 관리자의 shim은 훅이 도는 작업 폴더의 파일을 읽어 실제로 돌 node를 고를 수 있다
+fn native_executable(head: &[u8]) -> bool {
+    const MAGICS: [[u8; 4]; 8] = [
+        [0x7f, b'E', b'L', b'F'],
+        [0xfe, 0xed, 0xfa, 0xce],
+        [0xfe, 0xed, 0xfa, 0xcf],
+        [0xce, 0xfa, 0xed, 0xfe],
+        [0xcf, 0xfa, 0xed, 0xfe],
+        [0xca, 0xfe, 0xba, 0xbe],
+        [0xca, 0xfe, 0xba, 0xbf],
+        [0xbe, 0xba, 0xfe, 0xca],
+    ];
+    head.len() >= 4 && MAGICS.iter().any(|magic| head[..4] == magic[..])
+}
+
+/// 실행할 수 있는 일반 파일인가(링크는 따라간다). 통과하면 링크를 푼 실제 경로와 그 파일의 신원. 거절 글에 경로를 싣지 않는다.
+/// 신원과 첫 바이트는 연 파일 하나에서 읽는다(확인한 파일과 신원을 적은 파일이 같게)
+fn check_node_file(path: &str) -> Result<(String, NodeIdentity), String> {
+    use std::io::Read as _;
+    use std::os::unix::fs::MetadataExt as _;
     let given = Path::new(path);
     if !given.is_absolute() {
         return Err("절대 경로가 아닙니다".to_owned());
@@ -74,7 +111,8 @@ fn check_node_file(path: &str) -> Result<String, String> {
         return Err("제어 문자가 들어 있습니다".to_owned());
     }
     let real = std::fs::canonicalize(given).map_err(|_| "그 자리에 파일이 없거나 읽을 수 없습니다".to_owned())?;
-    let meta = std::fs::metadata(&real).map_err(|_| "파일 정보를 읽을 수 없습니다".to_owned())?;
+    let mut file = std::fs::File::open(&real).map_err(|_| "그 자리에 파일이 없거나 읽을 수 없습니다".to_owned())?;
+    let meta = file.metadata().map_err(|_| "파일 정보를 읽을 수 없습니다".to_owned())?;
     if !meta.is_file() {
         return Err("일반 파일이 아닙니다".to_owned());
     }
@@ -83,12 +121,24 @@ fn check_node_file(path: &str) -> Result<String, String> {
     if unsafe { libc::access(c_path.as_ptr(), libc::X_OK) } != 0 {
         return Err("실행 권한이 없습니다".to_owned());
     }
-    real.to_str().map(str::to_owned).ok_or_else(|| "경로가 UTF-8이 아닙니다".to_owned())
+    let mut head = [0u8; 4];
+    let read = file.read(&mut head).map_err(|_| "파일을 읽을 수 없습니다".to_owned())?;
+    if !native_executable(&head[..read]) {
+        return Err("기계의 실행 파일이 아닙니다(스크립트·shim은 쓰지 않습니다)".to_owned());
+    }
+    let identity = NodeIdentity { dev: meta.dev(), ino: meta.ino(), size: meta.size(), ctime: (meta.ctime(), meta.ctime_nsec()), mtime: (meta.mtime(), meta.mtime_nsec()) };
+    let real = real.to_str().map(str::to_owned).ok_or_else(|| "경로가 UTF-8이 아닙니다".to_owned())?;
+    Ok((real, identity))
 }
 
 /// 훅 스크립트를 돌릴 node의 실제 절대 경로를 정한다. 순서: `JANGSEUNG_HOOK_NODE`(있으면 그것만, 틀리면 거절) → `process_env`의 PATH에서 처음 찾은 실행 파일 `node`.
 /// 환경 변수의 빈 값은 없는 것으로 읽는다(다른 설정 값과 같다). 찾지 못하면 `Err`다
 pub fn resolve_hook_node(env: &Env, process_env: &[(String, String)]) -> Result<String, String> {
+    resolve_hook_node_identity(env, process_env).map(|(path, _)| path)
+}
+
+/// `resolve_hook_node`와 같고, 정한 파일의 신원을 함께 준다(`host_backend`가 기억해 두고 다시 견준다)
+fn resolve_hook_node_identity(env: &Env, process_env: &[(String, String)]) -> Result<(String, NodeIdentity), String> {
     let configured = env.get(HOOK_NODE_ENV).map(jangseung_guard::js::trim).filter(|value| !value.is_empty());
     if let Some(value) = configured {
         return check_node_file(value).map_err(|reason| format!("{HOOK_NODE_ENV}가 쓸 수 있는 node가 아닙니다({reason}). {NODE_HELP}"));
@@ -101,8 +151,8 @@ pub fn resolve_hook_node(env: &Env, process_env: &[(String, String)]) -> Result<
         }
         let candidate: PathBuf = Path::new(dir).join("node");
         if let Some(candidate) = candidate.to_str() {
-            if let Ok(real) = check_node_file(candidate) {
-                return Ok(real);
+            if let Ok(found) = check_node_file(candidate) {
+                return Ok(found);
             }
         }
     }
@@ -135,16 +185,16 @@ impl EngineApp {
     /// 만들지 못하면(node·관문 폴더) 까닭을 돌려주고 기억하지 않는다. 만든 뒤에도 부를 때마다 node가 아직 쓸 수 있는지 다시 본다
     pub fn host_backend(&self) -> Result<Arc<HostTerminalBackend>, String> {
         let mut cell = self.host_backend_cell().lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(existing) = cell.as_ref() {
-            // 정한 뒤에 node가 지워졌거나 실행 파일이 아니게 됐으면 거절한다. 백엔드는 바꾸지 않는다
+        if let Some((existing, pinned)) = cell.as_ref() {
+            // 정한 뒤에 node가 지워졌거나, 실행 파일이 아니게 됐거나, 다른 파일이 되었거나, 같은 자리에서 내용이 바뀌었으면 거절한다. 백엔드는 바꾸지 않는다
             return match check_node_file(existing.node_path()) {
-                Ok(real) if real == existing.node_path() => Ok(existing.clone()),
-                Ok(_) => Err(format!("정해 둔 node가 다른 파일로 바뀌었습니다. 서버를 다시 띄우세요. {NODE_HELP}")),
+                Ok((real, identity)) if real == existing.node_path() && identity == *pinned => Ok(existing.clone()),
+                Ok(_) => Err(format!("정해 둔 node가 다른 파일로 바뀌었거나 내용이 바뀌었습니다. 서버를 다시 띄우세요. {NODE_HELP}")),
                 Err(reason) => Err(format!("정해 둔 node를 더는 쓸 수 없습니다({reason}). {NODE_HELP}")),
             };
         }
         let process_env = self.process_env();
-        let node_path = resolve_hook_node(self.env(), &process_env)?;
+        let (node_path, identity) = resolve_hook_node_identity(self.env(), &process_env)?;
         let gateway_root = CleanupConfig::from_env(self.env())?.gateway_root.clone();
         let env = self.env().clone();
         let config = HostBackendConfig {
@@ -156,7 +206,7 @@ impl EngineApp {
             account_dir: None,
         };
         let backend = Arc::new(HostTerminalBackend::new(config));
-        *cell = Some(backend.clone());
+        *cell = Some((backend.clone(), identity));
         Ok(backend)
     }
 
