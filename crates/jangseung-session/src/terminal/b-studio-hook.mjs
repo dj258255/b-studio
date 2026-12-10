@@ -2,13 +2,26 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
+import { writeSync } from 'node:fs';
 
 const TIMEOUT_SECONDS = {"session-start":15,"prompt":60,"pre-tool":1800,"stop":3600,"session-end":10,"stop-failure":120,"notification":15,"activity":5,"statusline":3,"ping":8};
 const event = process.argv[2] ?? '';
 
 function finish(output) {
-  if (output !== undefined) process.stdout.write(JSON.stringify(output));
+  if (output !== undefined) writeAll(Buffer.from(JSON.stringify(output)));
   process.exit(0);
+}
+
+// process.stdout은 macOS의 파이프에서 비동기라, 쓰고 바로 끝내면 파이프 버퍼(64KB)를 넘는 몫이 버려진다. 끝까지 동기로 쓴다
+function writeAll(data) {
+  let offset = 0;
+  while (offset < data.length) {
+    try {
+      offset += writeSync(1, data, offset);
+    } catch (error) {
+      if (error.code !== 'EAGAIN') return;
+    }
+  }
 }
 
 // 읽기만 요청인가. 서버와 같은 규칙이다(Rust 코어의 classify, 같은 꼴의 isReadOnlyPrompt) — 붙여 넣은 요청의 감싸개를 더 벗길 것이 없을 때까지 벗기며 단계마다 본다
@@ -39,6 +52,11 @@ function unreachable(why) {
 }
 
 if (!Object.hasOwn(TIMEOUT_SECONDS, event)) finish();
+// 예외로 죽으면 출력 없이 1로 끝나고, CLI는 그것을 막지 않는 오류로 다룬다(막는 훅이 허용으로 풀린다). 관문에 닿지 못한 것과 같게 다룬다
+process.on('uncaughtException', (error) => unreachable(error?.code ?? '예외'));
+process.on('unhandledRejection', () => unreachable('예외'));
+// 전체 시간 상한은 입력을 읽기 전부터 건다: CLI가 입력을 닫지 않거나 답을 조금씩 흘려도 CLI가 훅을 죽이기 전에 끝난다. 상태 줄은 원래 상태 줄의 출력을 기다린다
+if (event !== 'statusline') setTimeout(() => unreachable('시간 초과'), Math.max(1, TIMEOUT_SECONDS[event] - 3) * 1000);
 // 입력을 먼저 읽는다. 관문에 닿지 못했을 때도 요청 글을 보고 판단할 것이 있다(읽기만 요청)
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
@@ -114,8 +132,7 @@ const request = http.request(url, { method: 'POST', headers: { 'content-type': '
 });
 // 훅의 상한보다 조금 먼저 끊는다. CLI가 훅을 죽이기 전에 스스로 끝나야 출력이 남는다
 request.setTimeout(Math.max(1, TIMEOUT_SECONDS[event] - 3) * 1000, () => request.destroy(new Error('시간 초과')));
-// 위의 시간 제한은 소켓이 조용한 시간이다. 답을 조금씩 흘리면 계속 미뤄져 CLI가 훅을 죽일 때까지(그러면 막는 훅도 허용으로 풀린다) 가므로 전체 시간에도 상한을 둔다
-setTimeout(() => unreachable('시간 초과'), Math.max(1, TIMEOUT_SECONDS[event] - 3) * 1000);
+// 위의 시간 제한은 소켓이 조용한 시간이다(답을 조금씩 흘리면 계속 미뤄진다). 전체 시간 상한은 맨 위에서 건다
 request.on('error', (error) => unreachable(error.code ?? error.message));
 request.end(body);
 }

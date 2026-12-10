@@ -660,6 +660,48 @@ describe('훅 스크립트 (컨테이너 안에서 CLI의 훅이 실행한다)',
         expect(JSON.parse((await run(file, 'prompt', readOnly)).stdout)).toMatchObject({ decision: 'block' });
       }
     });
+
+    // 독립 검토(#1809): 이 커밋 전부터 있던 열린 길. 동기 예외로 죽으면 출력 없이 1로 끝나고, CLI는 그것을 막지 않는 오류로 다룬다
+    it('관문에 보내다 동기 예외가 나도(주소의 프로토콜이 틀림, 토큰에 줄바꿈) 막는 훅은 막고 끝난다', async () => {
+      for (const config of [{ url: 'ftp://127.0.0.1:9', token: 'tok' }, { url: 'http://127.0.0.1:9', token: 'tok\nx' }]) {
+        const file = await script(config);
+        const tool = await run(file, 'pre-tool', '{}');
+        expect(tool.code, JSON.stringify(config)).toBe(0);
+        expect(denied(tool.stdout).permissionDecision).toBe('deny');
+        expect(JSON.parse((await run(file, 'prompt', readOnly)).stdout)).toMatchObject({ decision: 'block' });
+      }
+    });
+
+    it('CLI가 늦게 읽어도 큰 답을 끝까지 쓰고 나서 끝난다(파이프에서 잘리지 않는다)', async () => {
+      const reason = 'x'.repeat(1_500_000);
+      const { url } = await gateway(() => ({ status: 200, body: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }) }));
+      const file = await script({ url, token: 'tok' });
+      // 읽는 쪽이 1.5초 늦게 읽는 파이프(셸의 sleep). 파이프 버퍼(64KB)보다 큰 답을 쓰고 바로 exit하면 남은 것이 버려진다
+      const out = await new Promise<string>((resolve, reject) => {
+        execFile('/bin/sh', ['-c', 'echo "{}" | "$0" "$1" pre-tool | (sleep 1.5; cat)', process.execPath, file], { maxBuffer: 1e8, timeout: 20_000 }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+      });
+      expect(out.length).toBeGreaterThan(65_536);
+      expect(denied(out).permissionDecisionReason).toHaveLength(reason.length);
+    });
+
+    it('CLI가 입력을 닫지 않아도 상한 안에 막고 끝난다', async () => {
+      const { url } = await gateway(() => ({ status: 200, body: '{}' }));
+      const file = await shortScript({ url, token: 'tok' });
+      const { spawn } = await import('node:child_process');
+      const child = spawn(process.execPath, [file, 'pre-tool'], { stdio: ['pipe', 'pipe', 'ignore'] });
+      child.stdin.write('{"tool_name":');
+      const parts: Buffer[] = [];
+      child.stdout.on('data', (part: Buffer) => parts.push(part));
+      const started = Date.now();
+      const code = await new Promise<number | null>((resolve) => {
+        const kill = setTimeout(() => child.kill('SIGKILL'), LIMIT * 1000 + 2000);
+        child.on('close', (value) => { clearTimeout(kill); resolve(value); });
+      });
+      expect(Date.now() - started).toBeLessThan(LIMIT * 1000);
+      expect(code).toBe(0);
+      expect(denied(Buffer.concat(parts).toString('utf8')).permissionDecision).toBe('deny');
+      child.stdin.destroy();
+    });
   });
 });
 

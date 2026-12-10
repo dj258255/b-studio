@@ -18289,4 +18289,12 @@ Node `terminalGatewayHandlers`의 `stop`(`terminalTurnEnded`), `stopFailure`(`te
   2. 요청의 `setTimeout`은 소켓이 조용한 시간이라 답을 조금씩 흘리면 계속 미뤄졌다. 같은 값(`훅 상한-3`초)의 전체 시간 타이머를 하나 더 두어 `unreachable('시간 초과')`로 끝낸다. 고치기 전 흘리는 서버에서는 훅 상한까지 매달렸다.
   3. 스크립트 본문은 TS `AGENT_HOOK_SCRIPT`와 Rust 파일(`crates/jangseung-session/src/terminal/b-studio-hook.mjs`)이 같은 바이트여야 하므로 둘과 고정 벡터(`host-terminal-text-vectors.json`)를 함께 고쳤다. Node 서버와 Rust 엔진, 컨테이너 방식이 같은 스크립트를 쓴다.
 - 막는 쪽인지 여는 쪽인지: 바뀐 두 곳 모두 닿지 못함 갈래(`unreachable`)로 더 보낼 뿐이라 막는 훅은 더 막고 안 막는 훅(stop·session-end 등)은 빈 출력(전과 같음)이다. 허용을 넓히는 입력은 없다.
-- 한계: `stdin`을 읽는 단계(CLI가 입력을 닫지 않으면)에는 상한이 없다. CLI가 입력을 닫지 않는 경우는 진짜 claude로만 볼 수 있어 재지 않았다. 훅이 시간 상한으로 죽은 뒤 CLI가 도구를 허용하는지, deny·block 출력을 어떻게 보이는지도 진짜 claude로만 확인한다.
+- 한계: 훅이 시간 상한으로 죽은 뒤 CLI가 도구를 허용하는지, deny·block 출력을 어떻게 보이는지도 진짜 claude로만 확인한다.
+- 독립 검토로 고친 것(이 커밋 전부터 있던 열린 길 셋, 트러블슈팅 811):
+  4. **보내다 동기 예외가 나면 출력 없이 1로 끝났다.** 주소의 프로토콜이 틀리거나(`ERR_INVALID_PROTOCOL`) 토큰에 줄바꿈이 있으면(`ERR_INVALID_CHAR`) `http.request`가 `try` 밖에서 던졌다. CLI는 종료 코드 1을 막지 않는 오류로 다루므로 막는 훅이 풀린다. 그래서 `uncaughtException`·`unhandledRejection`을 닿지 못함 갈래로 보낸다. 주소 파일은 감시가 바이트를 대조하는 관문 폴더에 있어 에이전트가 바꾸기 어렵다.
+  5. **쓰고 바로 끝내 큰 출력이 잘렸다.** `process.stdout`은 macOS의 파이프에서 비동기라, 읽는 쪽이 늦으면 64KB를 넘는 몫이 버려졌다(쟀다: 1.5MB 중 65536바이트). 이제 `writeSync`로 끝까지 쓴다(EAGAIN은 다시 쓴다). 관문의 deny·block 답은 작아서 지금 길로는 닿지 않았다.
+  6. **입력을 읽는 동안 상한이 없었다.** 전체 시간 타이머를 입력을 읽기 전으로 옮겼다. 그래서 CLI가 입력을 닫지 않아도 상한 안에 끝난다. 상태 줄(statusline)만 빼는데, 원래 상태 줄의 출력을 기다리기 때문이다.
+  - 고치지 않은 것:
+    - 객체의 모양은 보지 않는다. 관문은 허용할 때 `{}`를 보내므로 결정 필드가 없는 객체는 정상 허용과 모양이 같다.
+    - `stop`처럼 막지 않는 훅은 닿지 못하면 빈 출력으로 지나간다. 이것은 의도다. 턴 끝 판정은 관문 서버가 하므로, 닿지 못한 턴은 검증되지 않은 것으로 남는다.
+
