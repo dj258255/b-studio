@@ -1389,3 +1389,45 @@ fn 통과는_게이트가_통과로_끝났고_상태도_통과일_때만_확인�
     assert!(!pass_confirmed(&GateOutcome::Retry { feedback: String::new() }, Some(Outcome::Pass)));
     assert!(!pass_confirmed(&GateOutcome::Exhausted { summary: String::new() }, Some(Outcome::Pass)));
 }
+
+// ═════════════════════════ 독립 검토 지적(#1799) ═════════════════════════
+
+#[tokio::test]
+async fn 게이트가_도는_동안_다른_길로_닫힌_실행은_통과로_넘기지_않는다() {
+    let w = World::new(3, vec![vec![]]).await;
+    let (front, run) = (w.front.clone(), w.run.clone());
+    // 판정 직전(미룬 위반을 보는 순간)에 다른 쪽이 실행을 닫는다
+    w.front.hook("pending_set", move || {
+        front.state().begin_terminal_close(run.ticket, CloseKind::Settle(FinishedStatus::Cancelled));
+    });
+
+    let outcome = w.gate().await;
+
+    assert!(matches!(outcome, GateStageOutcome::Closed(_)), "닫힌 실행을 통과로 넘겼다: {outcome:?}");
+    assert!(!w.run.terminal().checking);
+}
+
+#[tokio::test]
+async fn 재시도를_돌려주기_직전에_턴_상한이_지났으면_상한_글로_닫는다() {
+    let w = World::new(3, vec![vec![]]).await;
+    w.forge();
+    let run = w.run.clone();
+    // 게이트가 재시도로 끝난 뒤, 판정 직전에 상한이 선다
+    w.front.hook("pending_set", move || run.deadline.cancel());
+
+    closed(w.gate().await);
+
+    assert!(summary_of(&w.front).starts_with("검증이 시간 상한("), "{}", summary_of(&w.front));
+}
+
+#[tokio::test]
+async fn 게이트_단계_안의_패닉은_열린_실행으로_남기지_않고_실패로_닫는다() {
+    let w = World::new(3, vec![vec![]]).await;
+    w.front.hook("verification", || panic!("검증 준비가 패닉했다"));
+
+    let outcome = w.gate().await;
+
+    assert!(matches!(outcome, GateStageOutcome::Closed(_)), "{outcome:?}");
+    assert!(w.front.closed(&w.run), "패닉 뒤에 실행이 열린 채 남았다");
+    assert!(!w.run.terminal().checking);
+}

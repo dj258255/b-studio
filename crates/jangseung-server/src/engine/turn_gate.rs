@@ -448,6 +448,11 @@ async fn recheck_before_pass(front: &dyn FrontHost, run: &Arc<ActiveRun>, entry:
     if run.terminal().violation.is_some() {
         return Some(Inner::Closed(close_for_violation(front, run, &live_violation(run), false).await));
     }
+    // 다른 길로 이미 닫힌 실행은 저장으로 넘기지 않는다(#1799 독립 검토). 닫은 쪽이 가져가지 않은 위반은 다음 실행으로 넘긴다
+    if front.close().run_host().state().terminal_run_closed(run.ticket) {
+        carry_run_violation(front.violation(), run).await;
+        return Some(Inner::Closed(StopOutcome::default()));
+    }
     None
 }
 
@@ -589,6 +594,10 @@ async fn gate_inner(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: &Gate
         // 게이트가 도는 동안 위반이 왔으면 통과시키지 않는다
         GateStep::FailViolation => Inner::Closed(close_for_violation(front, run, &live_violation(run), false).await),
         GateStep::Retry => {
+            // 판정 사실의 취소는 실행 취소·세션 멈춤만 본다. 그 뒤에 턴 상한이 섰으면 피드백으로 실행을 연 채 두지 않고 상한으로 닫는다(#1799 독립 검토)
+            if run.deadline.is_cancelled() || entry.deadline.signals().turn_deadline.is_cancelled() {
+                return Inner::Closed(close_on_deadline(front, run, entry).await);
+            }
             let feedback = match &outcome {
                 GateOutcome::Retry { feedback } => feedback.clone(),
                 _ => GATE_FAILED_FEEDBACK.to_owned(),
@@ -618,10 +627,30 @@ fn unsettled(run: &ActiveRun, summary: String, feedback: String) -> (GateOutcome
     (GateOutcome::Retry { feedback }, Some(summary))
 }
 
+/// 패닉을 값으로 바꾸는 Future 감싸개(`gate_host`의 것과 같은 모양)
+struct CatchPanic<F>(std::pin::Pin<Box<F>>);
+
+impl<F: Future> Future for CatchPanic<F> {
+    type Output = Result<F::Output, String>;
+
+    fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Self::Output> {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.0.as_mut().poll(cx))) {
+            Ok(std::task::Poll::Ready(value)) => std::task::Poll::Ready(Ok(value)),
+            Ok(std::task::Poll::Pending) => std::task::Poll::Pending,
+            Err(payload) => std::task::Poll::Ready(Err(payload.downcast_ref::<&str>().map(|text| (*text).to_owned()).or_else(|| payload.downcast_ref::<String>().cloned()).unwrap_or_else(|| "알 수 없는 패닉".to_owned()))),
+        }
+    }
+}
+
 /// 터미널 턴 끝의 게이트 단계. 앞쪽이 넘긴 [`GateEntry`]를 받아 끝까지 쥔다: `Closed`·`Feedback`이면 돌려주기 전에 떨어져 `checking`이 내려가고, `Pass`는 [`PassEntry`]에 담아 넘긴다.
 /// `run.serial`을 쥔 채 부른다. 던지지 않는다: 오류·중단은 안에서 `catch`(실패 또는 취소로 닫기)로 보낸다
 pub async fn turn_end_gate(host: &dyn GateStageHost, run: &Arc<ActiveRun>, entry: GateEntry) -> GateStageOutcome {
-    match gate_inner(host, run, &entry).await {
+    // 안에서 패닉하면 실행이 닫히지도 통과하지도 않은 채 남는다: 잡아서 `catch`(실패로 닫기)로 보낸다(#1799 독립 검토)
+    let inner = match CatchPanic(Box::pin(gate_inner(host, run, &entry))).await {
+        Ok(inner) => inner,
+        Err(message) => Inner::Threw(Thrown::plain(format!("검증 중 비정상 종료: {message}"))),
+    };
+    match inner {
         Inner::Pass(data) => GateStageOutcome::Pass(PassEntry {
             entry,
             verification: data.verification,
