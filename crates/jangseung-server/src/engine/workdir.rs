@@ -152,6 +152,8 @@ pub struct Prepared {
     pub source_dirty_files: usize,
     /// 프로젝트 폴더(`CheckpointStore.projectRoot()`): 모노레포 하위 폴더 프로젝트면 저장소 루트 아래의 그 폴더
     pub project_root: String,
+    /// 체크포인트 작성자: 만들 때 저장소 설정(`user.email`)에 넣은 값. 다시 열 때(`session_repo`) "우리 커밋"을 이 값으로 알아본다(#1815)
+    pub author: Author,
 }
 
 /// 새 세션 id: `randomUUID().slice(0, 8)`(v4의 앞 8자리는 모두 무작위 16진수다)
@@ -310,6 +312,7 @@ async fn prepare_inside(request: &WorkdirRequest<'_>, home: &str) -> Result<Prep
             first_checkpoint: first,
             source_dirty_files: 0,
             project_root: source.to_owned(),
+            author,
         });
     }
     let branch = format!("b-studio/{}-{}", request.project_id, request.session_id);
@@ -330,12 +333,13 @@ async fn prepare_inside(request: &WorkdirRequest<'_>, home: &str) -> Result<Prep
             first_checkpoint: cloned.start,
             source_dirty_files: cloned.source.dirty_files,
             project_root: cloned.project_root,
+            author,
         });
     }
     let (src, dest) = (source.to_owned(), home.to_owned());
     blocking(move || copy_project(&src, &dest)).await?;
     let first = checkpoint_clone::init_checkpoint(git_bin, home, None, &author, false, "세션 시작", None).await.map_err(from_git)?;
-    Ok(Prepared { session_dir: home.to_owned(), work_dir: home.to_owned(), state_dir: None, kind: WorkdirKind::Copied, first_checkpoint: first, source_dirty_files: 0, project_root: home.to_owned() })
+    Ok(Prepared { session_dir: home.to_owned(), work_dir: home.to_owned(), state_dir: None, kind: WorkdirKind::Copied, first_checkpoint: first, source_dirty_files: 0, project_root: home.to_owned(), author })
 }
 
 /// 이 세션의 세션 폴더를 지운다(되돌리기). 돌려주는 것은 치우지 못한 것(`remove_home`과 이유). 비어 있으면 깨끗하다.
