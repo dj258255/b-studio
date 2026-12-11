@@ -29,6 +29,10 @@
 //! 그래서 이 감시는 **마지막으로 알린 되돌리지 못함 글**을 기억해 같은 글은 다시 넘기지 않는다(`UnrestoredMemo`). 글(파일 이름·사유)이 바뀌면 다시 알린다.
 //! 관문 파일이 원래대로 돌아오거나 되돌려지면(`FileState::Ok`) 기억을 지운다. 검사가 실패한 회차(`Failed`)는 기억을 그대로 둔다(확인하지 못했지 돌아온 것이 아니다).
 //! **보고만 줄인다**: 상태(`WatchState`)는 코어가 낸 그대로 둔다. 살아 있는 위반·믿을 수 없다는 사유(`view`)는 그대로라 실행 열기·턴 끝은 여전히 막고, 프로세스 쪽 알림은 건드리지 않는다.
+//!
+//! **복구 실패 사유의 글(#1836)**: 복구 오류는 Node 글처럼 "제목\n상세"이고 상세가 서버의 관문 폴더 경로다(링크·만들기·기억한 자리와 다름).
+//! 이 사유는 되돌리지 못함 글로 화면 경고·세션 위반·살아 있는 위반에 실리므로 **첫 줄(제목)만** 싣고, 경로가 든 전체 글은 서버 로그로 보낸다(`restore_failure_text`).
+//! 제목은 사유마다 다르다(링크·만들기·기억한 자리와 다름·이미 지움·OS 오류). **글만 바꾼다**: 위반 상태·살아 있는 위반·막기는 그대로다.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -37,6 +41,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+use jangseung_io::host_gateway::GatewayIoError;
 use jangseung_session::terminal::gateway::{CliKind, MCP_FILE, SETTINGS_FILE};
 use jangseung_session::terminal::watch::{descendants, health_problems, hooked_argv, looks_like_agent_cli, live_violations, watch_file_round, watch_ps_round, CliKind as WatchKind, FileCheck, FileState, Process, PsCheck, PsState, WatchState};
 use tokio::io::AsyncReadExt;
@@ -233,7 +238,7 @@ impl FileInspector for GatewayFiles {
         if !self.still_current() {
             return FileCheck::Failed;
         }
-        let files = if names.is_empty() { FileCheck::Clean } else { restore_and_verify(names, || self.saved.restore().map_err(|error| error.message()), || self.saved.violations()) };
+        let files = if names.is_empty() { FileCheck::Clean } else { restore_and_verify(names, || self.saved.restore().map_err(|error| restore_failure_text(&error)), || self.saved.violations()) };
         let Some(problem) = node_problem else { return files };
         // 바뀐 node는 되돌릴 수 없다(같은 사용자는 ctime을 되돌리지 못하고, 서버는 사용자의 파일을 다시 쓰지 않는다): 되돌리지 못한 위반이다
         let node_text = format!("{problem}. 서버를 다시 띄우기 전에는 이 터미널의 훅을 믿을 수 없습니다");
@@ -245,6 +250,22 @@ impl FileInspector for GatewayFiles {
             _ => FileCheck::Changed { names: vec![NODE_VIOLATION_NAME.to_owned()], restore_error: Some(node_text) },
         }
     }
+}
+
+/// 복구가 실패한 까닭을 되돌리지 못함 글에 실을 사유로 바꾼다(#1836). 복구 오류는 "제목\n상세"이고 상세가 서버의 관문 폴더 경로다
+/// (`Link`·`MakeDir`, `SavedGateway::restore`의 "기억한 자리와 다릅니다"). 이 사유는 화면 경고·세션 위반·살아 있는 위반으로 나가므로 **첫 줄만** 싣고,
+/// 줄을 뺐으면 전체 글을 서버 로그로 보낸다. 한 줄짜리 오류(OS 오류·"이미 지운 관문입니다")는 그대로다. 제목은 사유마다 달라 서로 다른 위반이 같은 글이 되지 않는다.
+/// 감시 쪽 사유만 맡는다(열기 응답의 글은 `terminal_host`가 따로 정한다)
+pub fn restore_failure_text(error: &GatewayIoError) -> String {
+    let full = error.message();
+    let title = full.lines().next().unwrap_or("").trim();
+    if title.len() != full.len() {
+        eprintln!("[b-studio] 관문 감시가 관문 파일을 되돌리지 못했습니다(알림에는 경로를 싣지 않았습니다): {}", full.replace('\n', " "));
+    }
+    if title.is_empty() {
+        return "관문 파일을 되돌리는 중 오류가 났습니다".to_owned();
+    }
+    title.to_owned()
 }
 
 /// 위반을 찾은 뒤의 복구와 확인(순수하게 떼어 시험한다). 복구가 실패하면 그 사유를, 복구가 `Ok`여도 **같은 기준으로 다시 본 결과**가 깨끗하지 않으면
