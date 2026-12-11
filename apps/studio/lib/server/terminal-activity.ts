@@ -272,28 +272,28 @@ export function toolTarget(tool: string, input: unknown, cwd?: string): string |
 const TODO_STATUS = new Set<TodoStatus>(['pending', 'in_progress', 'completed']);
 
 /** 목록 하나를 할 일로 바꾼다. 꼴이 틀린 항목은 버린다 */
-function todoList(items: unknown, label: (item: Record<string, unknown>) => string | undefined): TodoItem[] | undefined {
+function todoList(items: unknown, label: (item: Record<string, unknown>) => string | undefined, redact: Redact | undefined): TodoItem[] | undefined {
   if (!Array.isArray(items)) return undefined;
   const list: TodoItem[] = [];
   for (const item of items.slice(0, TODO_LIMIT)) {
     if (!isObject(item) || !TODO_STATUS.has(item.status as TodoStatus)) continue;
-    const name = clean(label(item), LABEL_CHARS);
+    const name = shown(label(item), LABEL_CHARS, redact);
     if (name) list.push({ label: name, status: item.status as TodoStatus });
   }
   return list;
 }
 
 /** 할 일을 바꾸는 도구면 목록을 갈아 끼운다 */
-function noteTodoTool(state: TerminalActivity, tool: string, input: unknown): void {
+function noteTodoTool(state: TerminalActivity, tool: string, input: unknown, redact: Redact | undefined): void {
   if (!isObject(input)) return;
   if (tool === 'TodoWrite') {
-    const list = todoList(input.todos, (item) => (item.status === 'in_progress' ? text(item.activeForm) : undefined) ?? text(item.content));
+    const list = todoList(input.todos, (item) => (item.status === 'in_progress' ? text(item.activeForm) : undefined) ?? text(item.content), redact);
     if (list) state.todos = list;
   } else if (tool === 'update_plan') {
-    const list = todoList(input.plan, (item) => text(item.step));
+    const list = todoList(input.plan, (item) => text(item.step), redact);
     if (list) state.todos = list;
   } else if (tool === 'TaskUpdate') {
-    noteTaskUpdate(state, input);
+    noteTaskUpdate(state, input, redact);
   }
 }
 
@@ -301,7 +301,7 @@ function noteTodoTool(state: TerminalActivity, tool: string, input: unknown): vo
  * Claude의 Task 도구(TaskUpdate, #942). 할 일은 TaskCreated 훅의 task_id로 알고, 진행 중·끝냄·지움은 이 도구의 입력으로 안다.
  * 입력 이름은 CLI가 받아 주는 별칭(id·task_id, active_form)도 읽는다. 모르는 id는 무시한다
  */
-function noteTaskUpdate(state: TerminalActivity, input: Record<string, unknown>): void {
+function noteTaskUpdate(state: TerminalActivity, input: Record<string, unknown>, redact: Redact | undefined): void {
   const id = text(input.taskId) ?? text(input.task_id) ?? text(input.id);
   const index = id ? state.todos.findIndex((todo) => todo.id === id) : -1;
   if (index < 0) return;
@@ -311,8 +311,8 @@ function noteTaskUpdate(state: TerminalActivity, input: Record<string, unknown>)
     state.todos = state.todos.filter((_, at) => at !== index);
     return;
   }
-  const subject = clean(text(input.subject), LABEL_CHARS);
-  const active = clean(text(input.activeForm) ?? text(input.active_form), LABEL_CHARS);
+  const subject = shown(text(input.subject), LABEL_CHARS, redact);
+  const active = shown(text(input.activeForm) ?? text(input.active_form), LABEL_CHARS, redact);
   state.todos[index] = {
     ...todo,
     ...(subject ? { label: subject } : {}),
@@ -345,11 +345,11 @@ export function noteToolUse(state: TerminalActivity, input: Input, at: number, r
   state.now = { tool, ...(target ? { target } : {}), at: iso, running: !over };
   if (id) state.nowId = id;
   else delete state.nowId;
-  noteTodoTool(state, tool, input.tool_input);
+  noteTodoTool(state, tool, input.tool_input, redact);
   if (tool === 'Agent' || tool === 'Task') {
     const args = isObject(input.tool_input) ? input.tool_input : {};
     const type = text(args.subagent_type) ?? 'general-purpose';
-    const description = clean(text(args.description), LABEL_CHARS);
+    const description = shown(text(args.description), LABEL_CHARS, redact);
     if (!description) return;
     // 지켜보기 훅은 따로(async) 돌아 SubagentStart가 먼저 닿을 수 있다. 설명을 아직 못 받은 같은 종류가 있으면 거기 붙인다(#942)
     const waiting = [...state.subagents.values()].find((subagent) => subagent.type === type && !subagent.description && subagent.state === 'working');
@@ -366,22 +366,17 @@ function endsNow(state: TerminalActivity, input: Input): boolean {
   return state.now.tool === clean(text(input.tool_name), LABEL_CHARS);
 }
 
-/** 오류 글의 비어 있지 않은 첫 줄 */
-function errorLine(value: unknown): string | undefined {
-  return clean(firstLine(text(value)), TARGET_CHARS);
-}
-
 /**
  * 관문(쓰기 직전의 훅)이 도구를 거절했다(#942). CLI는 거절된 도구의 끝 훅을 보내지 않을 수 있으므로 여기서 도는 중을 끄고 까닭을 남긴다.
  * 끝 훅을 한 번도 받지 않은 CLI여도 거절은 확실히 아는 것이라 싣는다
  */
-export function noteToolDenied(state: TerminalActivity, input: Input, reason: string, at: number): void {
+export function noteToolDenied(state: TerminalActivity, input: Input, reason: string, at: number, redact?: Redact): void {
   recordDenied(state, input, reason, new Date(at).toISOString());
   // 거절은 지금 하는 일이 아닌 도구여도 이번 요청의 거절로 센다(#955)
   state.turnDenied = (state.turnDenied ?? 0) + 1;
   state.lastAt = new Date(at).toISOString();
   if (!state.now || !endsNow(state, input)) return;
-  const why = errorLine(reason.replace(/^\[(?:jangseung|b-studio)\]\s*/, ''));
+  const why = shownLine(reason.replace(/^\[(?:jangseung|b-studio)\]\s*/, ''), TARGET_CHARS, redact);
   state.now = { ...state.now, running: false, ...(why ? { error: `거절됨: ${why}` } : {}) };
   state.lastAt = new Date(at).toISOString();
 }
@@ -410,7 +405,7 @@ export function noteActivityHook(state: TerminalActivity, input: Input, at: numb
       if (!endsNow(state, input)) return;
       state.now!.running = false;
       if (input.hook_event_name === 'PostToolUseFailure') {
-        const why = input.is_interrupt === true ? '중단됨' : errorLine(input.error);
+        const why = input.is_interrupt === true ? '중단됨' : shownLine(text(input.error), TARGET_CHARS, redact);
         if (why) state.now!.error = why;
       }
       return;
@@ -435,13 +430,13 @@ export function noteActivityHook(state: TerminalActivity, input: Input, at: numb
       state.lastAt = iso;
       delete subagent.tool;
       closeOpenEntries(state, subagent.id);
-      const result = clean(text(input.last_assistant_message), LABEL_CHARS);
+      const result = shown(text(input.last_assistant_message), LABEL_CHARS, redact);
       if (result) subagent.result = result;
       return;
     }
     case 'TaskCreated': {
       const id = text(input.task_id);
-      const label = clean(text(input.task_subject), LABEL_CHARS);
+      const label = shown(text(input.task_subject), LABEL_CHARS, redact);
       if (!label || state.todos.length >= TODO_LIMIT || (id && state.todos.some((todo) => todo.id === id))) return;
       state.lastAt = iso;
       state.todos = [...state.todos, { ...(id ? { id } : {}), label, status: 'pending' }];
@@ -565,7 +560,7 @@ export function noteTurnStarted(state: TerminalActivity, at: number = Date.now()
 }
 
 /** 턴이 끝났다(Stop). 지금 하는 일을 지우고 마지막 답을 남긴다 */
-export function noteTurnEnded(state: TerminalActivity, input: Input, at: number = Date.now()): void {
+export function noteTurnEnded(state: TerminalActivity, input: Input, at: number = Date.now(), redact?: Redact): void {
   closeOpenEntries(state);
   delete state.now;
   delete state.nowId;
@@ -575,7 +570,7 @@ export function noteTurnEnded(state: TerminalActivity, input: Input, at: number 
     delete state.modelChangeEndsAtTurnEnd;
   }
   state.lastAt = new Date(at).toISOString();
-  const message = clean(text(input.last_assistant_message), MESSAGE_CHARS);
+  const message = shown(text(input.last_assistant_message), MESSAGE_CHARS, redact);
   if (message) state.lastMessage = message;
 }
 
@@ -965,6 +960,30 @@ function resize(state: TerminalActivity, slot: LogSlot): void {
   log.bytes += bytes - slot.bytes;
   slot.bytes = bytes;
   enforceLimits(log);
+}
+
+/**
+ * 바깥(CLI 훅)에서 온 자유 글 한 덩어리를 카드에 싣는 값으로 만든다: 원문을 rawChars까지 자른 뒤 가리고, 그다음 자른다. 가리지 못하면 싣지 않는다.
+ * 오류·거절 이유·마지막 답·서브에이전트 설명과 결과·할 일 이름이 모두 이 길을 지난다(#1828, 도구 대상은 logTarget)
+ */
+function shown(raw: string | undefined, limit: number, redact: Redact | undefined): string | undefined {
+  // 상한을 넘으면 싣지 않는다: 잘라서 가리면 잘린 끝의 비밀 조각이 모양을 잃어 가려지지 않는다
+  if (raw === undefined || raw.length > ACTIVITY_LIMITS.rawChars) return undefined;
+  try {
+    return clean(scrub(raw, redact), limit);
+  } catch {
+    return undefined;
+  }
+}
+
+/** shown과 같되 가린 글의 비어 있지 않은 첫 줄만 싣는다(가림은 줄을 고르기 전에 한다) */
+function shownLine(raw: string | undefined, limit: number, redact: Redact | undefined): string | undefined {
+  if (raw === undefined || raw.length > ACTIVITY_LIMITS.rawChars) return undefined;
+  try {
+    return clean(firstLine(scrub(raw, redact)), limit);
+  } catch {
+    return undefined;
+  }
 }
 
 /** 도구 대상 한 줄을 가린 다음 자른다. 가림을 못 하면 대상을 비운다 */
