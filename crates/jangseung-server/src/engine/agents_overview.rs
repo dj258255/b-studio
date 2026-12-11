@@ -93,7 +93,7 @@ fn present(value: Option<&JsValue>) -> Option<&JsValue> {
 
 /// 단가를 정한 환경인가(`tokenPricing(process.env)`가 빈 값이 아니다). 모양이 틀린 값도 정한 것으로 센다(넓게)
 fn pricing_configured(env: &Env) -> bool {
-    ["JANGSEUNG_PRICE_INPUT_PER_M", "JANGSEUNG_PRICE_OUTPUT_PER_M", "JANGSEUNG_PRICE_CACHE_READ_PER_M", "JANGSEUNG_PRICE_CACHE_WRITE_PER_M", "JANGSEUNG_TOKEN_PRICES_JSON"].iter().any(|name| env.get(name).is_some_and(|value| !trim(value).is_empty()))
+    PRICE_ENV.iter().any(|name| env.get(name).is_some_and(|value| !trim(value).is_empty()))
 }
 
 /// 작업 분해 계획·플릿 기록 폴더(`JANGSEUNG_TASK_PLANS_DIR`·`JANGSEUNG_FLEETS_DIR`)에 기록이 있는가. 없으면 Node가 "없다"로 낸다. 읽지 못하면 모른다
@@ -784,9 +784,14 @@ fn clean_branch(branch: &str) -> Option<String> {
 }
 
 /// 목록을 계산한다. 모르는 것이 하나라도 있으면 `Err`(501)다
+/// 단가를 정하는 환경 변수(있으면 비용이 Node와 달라 501). 이 모듈이 읽는 이름은 모두 `auth::ENV_KEYS`에 있어야 실제 바이너리에서 보인다(시험이 확인한다)
+pub(crate) const PRICE_ENV: [&str; 5] = ["JANGSEUNG_PRICE_INPUT_PER_M", "JANGSEUNG_PRICE_OUTPUT_PER_M", "JANGSEUNG_PRICE_CACHE_READ_PER_M", "JANGSEUNG_PRICE_CACHE_WRITE_PER_M", "JANGSEUNG_TOKEN_PRICES_JSON"];
+const PLANS_ENV: &str = "JANGSEUNG_TASK_PLANS_DIR";
+const FLEETS_ENV: &str = "JANGSEUNG_FLEETS_DIR";
+
 pub fn compute(ports: &Ports<'_>) -> Res<Overview> {
-    no_records(ports.env, "JANGSEUNG_TASK_PLANS_DIR", "task-plans", "작업 분해 계획")?;
-    no_records(ports.env, "JANGSEUNG_FLEETS_DIR", "fleets", "플릿")?;
+    no_records(ports.env, PLANS_ENV, "task-plans", "작업 분해 계획")?;
+    no_records(ports.env, FLEETS_ENV, "fleets", "플릿")?;
     let sources = collect(ports)?;
     let now = now_ms();
     let mut rows = sources.iter().map(|source| evaluate(source, ports, now)).collect::<Res<Vec<_>>>()?;
@@ -841,6 +846,17 @@ pub fn compute(ports: &Ports<'_>) -> Res<Overview> {
         ),
     ]);
     Ok(Overview { items: rows.into_iter().map(|row| (row.id, row.value)).collect(), totals })
+}
+
+#[cfg(test)]
+mod env_key_tests {
+    /// 이 모듈이 읽는 환경 변수가 실제 바이너리의 환경(`Env::from_process`)에 담기는가. 빠지면 시험의 `Env::from_pairs`로는 보이고 실제로는 늘 없는 것으로 읽혀, "모르면 501"이 "없음"으로 바뀐다(독립 검토 H1)
+    #[test]
+    fn 목록이_읽는_환경_변수는_모두_실제_환경에_담긴다() {
+        let reads = super::PRICE_ENV.iter().copied().chain([super::PLANS_ENV, super::FLEETS_ENV, "JANGSEUNG_USER_TOKEN_LIMIT", "JANGSEUNG_USER_TOKEN_WINDOW", "HOME"]);
+        let missing: Vec<&str> = reads.filter(|name| !crate::auth::is_env_key(name)).collect();
+        assert_eq!(missing, Vec::<&str>::new());
+    }
 }
 
 #[cfg(test)]

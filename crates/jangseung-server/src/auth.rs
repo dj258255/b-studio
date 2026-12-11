@@ -31,7 +31,15 @@ pub const LOCAL_USER: &str = "local";
 const REVOCATIONS_FILE: &str = "revocations.json";
 
 /// 인증 판단이 읽는 환경 변수. 앞단이 시작할 때 한 번 읽는다(Node 자식은 같은 환경을 물려받는다)
-const ENV_KEYS: [&str; 48] = [
+const ENV_KEYS: [&str; 55] = [
+    // 에이전트 목록(ADR-341)이 "같게 만들 수 없음"을 알아보려고 읽는다: 작업 분해·플릿 기록 폴더, 단가 설정
+    "JANGSEUNG_TASK_PLANS_DIR",
+    "JANGSEUNG_FLEETS_DIR",
+    "JANGSEUNG_PRICE_INPUT_PER_M",
+    "JANGSEUNG_PRICE_OUTPUT_PER_M",
+    "JANGSEUNG_PRICE_CACHE_READ_PER_M",
+    "JANGSEUNG_PRICE_CACHE_WRITE_PER_M",
+    "JANGSEUNG_TOKEN_PRICES_JSON",
     "JANGSEUNG_AUTH",
     "JANGSEUNG_AUTH_USER_HEADER",
     "JANGSEUNG_AUTH_ADMINS",
@@ -106,6 +114,11 @@ impl std::fmt::Debug for Env {
         names.sort_unstable();
         f.debug_struct("Env").field("names", &names).finish()
     }
+}
+
+/// 이 이름을 `Env::from_process`가 담는가(목록에 없는 이름은 실제 바이너리에서 늘 없는 것으로 읽힌다)
+pub fn is_env_key(name: &str) -> bool {
+    ENV_KEYS.contains(&name)
 }
 
 impl Env {

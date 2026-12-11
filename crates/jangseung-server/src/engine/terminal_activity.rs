@@ -279,7 +279,11 @@ fn raw_target(tool: &str, input: Option<&JsValue>, cwd: Option<&str>) -> Option<
 fn credential_patterns() -> &'static Vec<(Regex, &'static str)> {
     static PATTERNS: OnceLock<Vec<(Regex, &'static str)>> = OnceLock::new();
     PATTERNS.get_or_init(|| {
-        // JS의 `\b`는 ASCII 낱말 경계다(`(?-u:\b)`). 순서도 Node의 `CREDENTIAL_PATTERNS`와 같다
+        // JS의 `\b`는 ASCII 낱말 경계다(`(?-u:\b)`). JS의 `\s`는 Rust의 `\s`(유니코드 White_Space)와 다르다(JS는 U+FEFF를 넣고 U+0085를 뺀다): 같은 집합을 직접 쓴다.
+        // 순서도 Node의 `CREDENTIAL_PATTERNS`와 같다
+        const JS_WS: &str = r"[\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]";
+        let bearer = format!(r"(?i)(?-u:\b)Bearer{JS_WS}+[A-Za-z0-9._~+/=-]{{8,}}");
+        let header = format!(r"(?i)(?-u:\b)(authorization|x-api-key|api-key|proxy-authorization)({JS_WS}*[:=]{JS_WS}*)[^\r\n]+");
         let table: [(&str, &str); 11] = [
             (r"(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z)", "[개인 키 가림]"),
             (r"(?-u:\b)AKIA[0-9A-Z]{16}(?-u:\b)", "***"),
@@ -290,8 +294,8 @@ fn credential_patterns() -> &'static Vec<(Regex, &'static str)> {
             (r"(?-u:\b)sk_(?:live|test)_[A-Za-z0-9]{12,}", "***"),
             (r"(?-u:\b)AIza[0-9A-Za-z_-]{30,}", "***"),
             (r"(?-u:\b)eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}", "***"),
-            (r"(?i)(?-u:\b)Bearer\s+[A-Za-z0-9._~+/=-]{8,}", "Bearer ***"),
-            (r"(?i)(?-u:\b)(authorization|x-api-key|api-key|proxy-authorization)(\s*[:=]\s*)[^\r\n]+", "${1}${2}***"),
+            (&bearer, "Bearer ***"),
+            (&header, "${1}${2}***"),
         ];
         table.iter().map(|(pattern, replacement)| (Regex::new(pattern).expect("자격 증명 정규식"), *replacement)).collect()
     })
@@ -406,8 +410,11 @@ fn log_target(tool: &str, input: Option<&JsValue>, cwd: Option<&str>, withhold: 
     if raw.is_empty() {
         return None;
     }
-    let cut = if utf16_len(&raw) > RAW_CHARS { truncate_utf16(&raw, RAW_CHARS) } else { raw };
-    clean(&scrub(&cut)?, TARGET_CHARS)
+    // 상한을 넘으면 대상을 싣지 않는다(잘라서 가리면 끝의 비밀 조각이 남을 수 있다. Node는 잘라서 가린다: ADR-341)
+    if utf16_len(&raw) > RAW_CHARS {
+        return None;
+    }
+    clean(&scrub(&raw)?, TARGET_CHARS)
 }
 
 /// 바깥에서 온 자유 글 한 덩어리를 화면에 싣는 값으로 만든다: 비밀을 쥔 세션이면 싣지 않고, 원문을 상한까지 자른 뒤 가리고, 그다음 자른다.
@@ -416,8 +423,11 @@ fn shown(raw: &str, limit: usize, withhold: bool) -> Option<String> {
     if withhold {
         return None;
     }
-    let cut = if utf16_len(raw) > RAW_CHARS { truncate_utf16(raw, RAW_CHARS) } else { raw.to_owned() };
-    clean(&scrub(&cut)?, limit)
+    // 상한을 넘으면 싣지 않는다: 잘라서 가리면 잘린 끝의 비밀 조각이 모양을 잃어 가려지지 않는다
+    if utf16_len(raw) > RAW_CHARS {
+        return None;
+    }
+    clean(&scrub(raw)?, limit)
 }
 
 /// `shown`과 같되 가린 글의 비어 있지 않은 첫 줄만 싣는다(가림은 줄을 고르기 전에 한다)
@@ -425,8 +435,10 @@ fn shown_line(raw: &str, limit: usize, withhold: bool) -> Option<String> {
     if withhold {
         return None;
     }
-    let cut = if utf16_len(raw) > RAW_CHARS { truncate_utf16(raw, RAW_CHARS) } else { raw.to_owned() };
-    let scrubbed = scrub(&cut)?;
+    if utf16_len(raw) > RAW_CHARS {
+        return None;
+    }
+    let scrubbed = scrub(raw)?;
     first_line(&scrubbed).and_then(|line| clean(line, limit))
 }
 
@@ -985,6 +997,18 @@ mod tests {
         // 지운 칸(now)의 값도 확인할 수 있게 남겨 둔다
         a.now = Some(Now { tool: "check".into(), target: None, at: String::new(), running: None, error: failed.map(|f| format!("{f}|{}", denied.unwrap_or_default())) });
         a
+    }
+
+    /// 가림의 공백은 JS의 `\s`와 같다: U+FEFF로 띄운 Bearer 토큰도 가린다(독립 검토 M1). 상한을 넘는 원문은 잘라 가리지 않고 싣지 않는다(L2)
+    #[test]
+    fn 가림의_공백은_js와_같고_상한을_넘는_원문은_싣지_않는다() {
+        let mut activity = Activity::new();
+        activity.note_tool_use(&input("{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"curl -H 'Bearer\\ufeffabcdefgh12345'\"}}"), 0, false);
+        assert_eq!(activity.now.unwrap().target.as_deref(), Some("curl -H 'Bearer ***'"));
+        let edge = format!("{}sk-abcdefghijklmnop", "\n".repeat(RAW_CHARS - 10));
+        assert_eq!(shown_line(&edge, TARGET_CHARS, false), None);
+        assert_eq!(shown(&edge, TARGET_CHARS, false), None);
+        assert_eq!(shown(&"가".repeat(RAW_CHARS), LABEL_CHARS, false).map(|text| text.chars().count()), Some(LABEL_CHARS));
     }
 
     #[test]
