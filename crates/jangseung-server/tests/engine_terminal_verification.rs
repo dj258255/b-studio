@@ -797,7 +797,7 @@ async fn plain_repo(has_excluded: bool) -> (tempfile::TempDir, PathBuf) {
 
 /// 진짜 읽개를 가짜 의존에 꽂는다(나머지 단계는 가짜)
 fn real_readers(root: &Path) -> (PendingFiles, Fingerprinter) {
-    let open = session_repo_opener(root.to_str().unwrap());
+    let open = session_repo_opener(root.to_str().unwrap(), jangseung_io::checkpoint_clone::Author::default_author());
     (changes_outside_tools_reader(open.clone()), staged_fingerprint_reader(open))
 }
 
@@ -831,10 +831,10 @@ async fn 목록은_추적_파일과_생성_파일의_합집합이다() {
     std::fs::write(root.join("README.md"), "# demo\n수정\n").unwrap();
     std::fs::write(root.join("studio.yaml"), "version: 1\nname: changed\n").unwrap();
     // 두 목록이 서로 다르다: 추적 목록에는 생성 파일이 없고 생성 파일 목록에는 추적 파일이 없다(합집합이 아니면 하나가 빠진다)
-    let mut repo = session_repo(root.to_str().unwrap());
+    let mut repo = session_repo(root.to_str().unwrap(), &jangseung_io::checkpoint_clone::Author::default_author());
     assert_eq!(jangseung_io::checkpoint_pending::pending_files(&mut repo).await.unwrap(), vec!["README.md".to_owned()]);
     assert_eq!(jangseung_io::checkpoint_pending::pending_excluded_files(&mut repo).await.unwrap(), vec!["studio.yaml".to_owned()]);
-    let open = session_repo_opener(root.to_str().unwrap());
+    let open = session_repo_opener(root.to_str().unwrap(), jangseung_io::checkpoint_clone::Author::default_author());
     let reader = changes_outside_tools_reader(open);
     let mut files = reader().await.unwrap();
     files.sort();
@@ -848,9 +848,9 @@ async fn 목록은_추적_파일과_생성_파일의_합집합이다() {
 async fn 읽개는_읽지_못하면_변경_없음이_아니라_오류다() {
     let (_git, root) = plain_repo(false).await;
     let missing = root.join("nope");
-    let reader = changes_outside_tools_reader(session_repo_opener(missing.to_str().unwrap()));
+    let reader = changes_outside_tools_reader(session_repo_opener(missing.to_str().unwrap(), jangseung_io::checkpoint_clone::Author::default_author()));
     assert!(reader().await.is_err(), "저장소가 아닌 곳을 변경 없음으로 읽었다");
-    let prints = staged_fingerprint_reader(session_repo_opener(missing.to_str().unwrap()));
+    let prints = staged_fingerprint_reader(session_repo_opener(missing.to_str().unwrap(), jangseung_io::checkpoint_clone::Author::default_author()));
     assert!(prints(vec!["a".to_owned()]).await.is_err());
     // 열지 못하는 열개(저장소 위치를 모름)도 오류다
     let failing: jangseung_server::engine::terminal_verification::RepoOpener = Arc::new(|| Err("작업 복사본 위치를 모릅니다".to_owned()));
@@ -862,7 +862,7 @@ async fn 읽개는_읽지_못하면_변경_없음이_아니라_오류다() {
 async fn 지문_읽개는_스테이징할_때의_지문을_낸다() {
     let (_git, root) = plain_repo(false).await;
     std::fs::write(root.join("a.txt"), "내용\n").unwrap();
-    let prints = staged_fingerprint_reader(session_repo_opener(root.to_str().unwrap()));
+    let prints = staged_fingerprint_reader(session_repo_opener(root.to_str().unwrap(), jangseung_io::checkpoint_clone::Author::default_author()));
     let map = prints(vec!["a.txt".to_owned(), "gone.txt".to_owned()]).await.unwrap();
     let expected = git(&root, &["hash-object", "a.txt"]).unwrap();
     assert_eq!(map.get("a.txt").map(String::as_str), Some(format!("blob:{}", expected.trim()).as_str()));
@@ -871,7 +871,7 @@ async fn 지문_읽개는_스테이징할_때의_지문을_낸다() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn 세션의_저장소는_프롬프트_처리기와_같은_값으로_연다() {
-    let repo = session_repo("/work/dir");
+    let repo = session_repo("/work/dir", &jangseung_io::checkpoint_clone::Author::default_author());
     assert_eq!((repo.root.as_str(), repo.git_bin.as_str()), ("/work/dir", "git"));
     assert!(repo.git_dir.is_none() && repo.start.is_none() && repo.subdir.is_none());
     assert!(repo.hook.is_some() && repo.has_excluded_files, "생성 파일 제공자가 빠졌다");

@@ -313,8 +313,8 @@ pub type RepoOpener = Arc<dyn Fn() -> Result<Repo, String> + Send + Sync>;
 
 /// 체크포인트 저장소(`session.checkpoints`): 작업 복사본의 Git. 생성 파일 제공자를 붙인다(`excludedFiles: generatedFilePaths`).
 /// 요청 시작 처리기(H3 `EnginePromptEffects`)와 이 모듈이 **같은 함수**로 연다: 두 곳이 같은 저장소(작업 복사본·git·생성 파일 훅)를 읽는다
-pub fn session_repo(state_dir: &str) -> Repo {
-    let author = Author::default_author();
+/// `author`는 만들 때 작업 복사본에 넣은 체크포인트 작성자다(`PersistBase::author`). 통과 기록(트레일러)은 이 이메일로 만든 커밋에서만 믿는다(#1815)
+pub fn session_repo(state_dir: &str, author: &Author) -> Repo {
     Repo {
         root: state_dir.to_owned(),
         git_bin: "git".to_owned(),
@@ -329,9 +329,9 @@ pub fn session_repo(state_dir: &str) -> Repo {
 }
 
 /// 작업 복사본 폴더를 그대로 여는 `RepoOpener`
-pub fn session_repo_opener(state_dir: &str) -> RepoOpener {
+pub fn session_repo_opener(state_dir: &str, author: Author) -> RepoOpener {
     let dir = state_dir.to_owned();
-    Arc::new(move || Ok(session_repo(&dir)))
+    Arc::new(move || Ok(session_repo(&dir, &author)))
 }
 
 /// `changesOutsideTools(session)`: b-studio 도구를 거치지 않고 바뀐 파일(CLI가 직접 고친 것). git이 추적하는 변경과 추적하지 않는 생성 파일(studio.yaml 등, ADR-067)의 합집합이다.
@@ -472,7 +472,7 @@ impl VerificationDeps for EngineVerificationDeps {
             let root = root?;
             let state_dir = self.boot.state_dir();
             check_same_folder(&root, state_dir).await?;
-            let open = session_repo_opener(state_dir);
+            let open = self.boot.repo_opener();
             Ok((changes_outside_tools_reader(open.clone()), staged_fingerprint_reader(open)))
         })
     }

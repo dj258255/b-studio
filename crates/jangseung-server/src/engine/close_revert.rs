@@ -54,7 +54,7 @@ use super::serve::{locked, Shared};
 use super::session_effects::{emit_notice, schedule_persist};
 use super::terminal_core::BoxFut;
 use super::terminal_prompt::fail_text;
-use super::terminal_verification::{last_checkpoint_sha, session_repo};
+use super::terminal_verification::last_checkpoint_sha;
 use super::workdir_files::SPEC_FILE;
 
 /// 되돌릴 때 요구사항 문서를 체크포인트로 남기지 않고 보관본으로만 남겼다는 알림(사용자 결정 2026-12-05)
@@ -424,7 +424,7 @@ impl EngineRevertEffects {
 
     /// 체크포인트 저장소(`session.checkpoints`): 작업 복사본의 Git + a1의 훅 세트
     pub(super) fn repo(&self) -> Repo {
-        let mut repo = session_repo(self.boot.state_dir());
+        let mut repo = self.boot.repo();
         repo.hook = Some(self.boot.checkpoint_hook(None));
         repo
     }
