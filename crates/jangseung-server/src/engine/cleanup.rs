@@ -174,7 +174,7 @@ pub fn iso_now() -> String {
     iso_from_millis(i64::try_from(millis).unwrap_or(i64::MAX))
 }
 
-fn iso_from_millis(millis: i64) -> String {
+pub(super) fn iso_from_millis(millis: i64) -> String {
     let days = millis.div_euclid(86_400_000);
     let in_day = millis.rem_euclid(86_400_000);
     // 날짜 계산: Howard Hinnant의 civil_from_days
