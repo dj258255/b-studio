@@ -21,7 +21,7 @@ use std::time::Duration;
 use jangseung_server::engine::terminal_core::{BoxFut, PtyHandle, TerminalBackend, TerminalTarget};
 use jangseung_server::engine::terminal_host::{HostBackendConfig, HostTerminalBackend, SavedGateway};
 use jangseung_server::engine::terminal_watch::{
-    parse_ps, restore_and_verify, FileInspector, GatewayFiles, HostWatch, ProcessExpect, ProcessSource, SystemProcesses, WatchConfig, WatchRegistry, WatchSetup, FILE_INTERVAL, PS_INTERVAL, PS_OUTPUT_CAP, ROUND_DEADLINE,
+    parse_ps, restore_and_verify, restore_failure_text, FileInspector, GatewayFiles, HostWatch, ProcessExpect, ProcessSource, SystemProcesses, WatchConfig, WatchRegistry, WatchSetup, WatchView, FILE_INTERVAL, PS_INTERVAL, PS_OUTPUT_CAP, ROUND_DEADLINE,
 };
 use jangseung_session::terminal::gateway::CliKind;
 use jangseung_session::terminal::watch::{FileCheck, Process, FILE_UNCHECKED, PS_NO_ROOT, PS_UNCHECKED};
@@ -542,7 +542,84 @@ async fn 복구하지_못하면_되돌렸다고_말하지_않고_사유를_남�
     assert!(!texts[0].contains("되돌렸습니다"), "{}", texts[0]);
     assert!(control.view().problems.iter().any(|text| text.contains("되돌리지 못했습니다")), "{:?}", control.view().problems);
     assert!(control.view().live.iter().any(|text| text.contains("되돌리지 못했습니다")), "되돌리지 못한 것은 살아 있는 위반이다");
+    // 사유는 남기되 서버의 관문 폴더 경로는 싣지 않는다(#1836): 알림(화면 경고·세션 위반)·살아 있는 위반·믿을 수 없다는 사유 모두
+    assert!(texts[0].contains("관문 폴더가 심볼릭 링크입니다"), "{}", texts[0]);
+    assert_no_server_path(&world, &texts, &control.view());
     watch.stop();
+}
+
+/// 감시가 내보내는 글(알림·살아 있는 위반·믿을 수 없다는 사유)에 시험 폴더(서버 경로)가 없는가. 링크를 푼 경로와 푼 앞의 경로를 모두 본다
+fn assert_no_server_path(world: &Gateway, reports: &[String], view: &WatchView) {
+    let base = world.root.parent().unwrap();
+    let raw = world._dir.path();
+    let needles = [base.to_string_lossy().into_owned(), raw.to_string_lossy().into_owned()];
+    for text in reports.iter().chain(&view.live).chain(&view.problems) {
+        for needle in &needles {
+            assert!(!text.contains(needle.as_str()), "서버 경로가 실렸다: {text:?}");
+        }
+        assert!(!text.contains('\n'), "자세한 둘째 줄이 실렸다: {text:?}");
+    }
+}
+
+#[tokio::test]
+async fn 관문_폴더가_기억한_자리와_달라_되돌리지_못해도_사유만_남기고_경로는_싣지_않는다() {
+    let world = gateway_world();
+    // 관문 루트를 링크로 둔다: 준비 때는 real-a 아래를 기억하고, 그 뒤 링크가 real-b를 가리키면 복구가 기억한 자리와 다른 폴더를 얻는다
+    let base = world.root.parent().unwrap().to_path_buf();
+    let (real_a, real_b) = (base.join("real-a"), base.join("real-b"));
+    std::fs::create_dir_all(&real_a).unwrap();
+    std::fs::create_dir_all(&real_b).unwrap();
+    std::os::unix::fs::symlink(&real_a, &world.root).unwrap();
+    let (backend, place, saved) = prepared(&world, "s-moved").await;
+    assert!(Path::new(&place).starts_with(&real_a), "{place}");
+    let (reports, report) = reporter();
+    let watch = real_files_watch(&backend, &saved, report);
+    let control = watch.control();
+    std::fs::write(Path::new(&place).join("settings.json"), "{\"hooks\":{}}\n").unwrap();
+    std::fs::remove_file(&world.root).unwrap();
+    std::os::unix::fs::symlink(&real_b, &world.root).unwrap();
+    within("recheck", control.recheck()).await;
+    let texts = reports.lock().unwrap().clone();
+    assert_eq!(texts.len(), 1, "{texts:?}");
+    assert!(texts[0].starts_with("관문 파일이 바뀌었는데 되돌리지 못했습니다"), "{}", texts[0]);
+    assert!(texts[0].contains("관문 폴더가 기억한 자리와 다릅니다"), "{}", texts[0]);
+    // 위반 상태와 막기는 그대로다: 기억한 자리의 파일은 바뀐 채이고, 살아 있는 위반으로 남는다
+    assert_eq!(read(&place, "settings.json"), "{\"hooks\":{}}\n");
+    assert!(control.view().live.iter().any(|text| text.contains("기억한 자리와 다릅니다")), "{:?}", control.view().live);
+    assert_no_server_path(&world, &texts, &control.view());
+    watch.stop();
+}
+
+#[test]
+fn 복구_실패_사유는_경로를_빼도_사유마다_다른_글로_남는다() {
+    use jangseung_io::host_gateway::GatewayIoError;
+    use jangseung_session::terminal::watch::{watch_file_round, WatchState};
+    let secret = "/서버/비밀/gateways/s-1";
+    let errors = [
+        GatewayIoError::Link(PathBuf::from(secret)),
+        GatewayIoError::MakeDir(PathBuf::from(secret)),
+        GatewayIoError::Io(io::Error::other(format!("관문 폴더가 기억한 자리와 다릅니다\n{secret}"))),
+        GatewayIoError::Io(io::Error::other("이미 지운 관문입니다")),
+        GatewayIoError::Io(io::Error::from_raw_os_error(libc::EACCES)),
+        GatewayIoError::InvalidId("s/1".into()),
+    ];
+    let texts: Vec<String> = errors.iter().map(restore_failure_text).collect();
+    for text in &texts {
+        assert!(!text.contains(secret) && !text.contains('\n') && !text.is_empty(), "{text:?}");
+    }
+    assert_eq!(texts[0], "관문 폴더가 심볼릭 링크입니다");
+    assert_eq!(texts[1], "관문 폴더를 만들지 못했습니다");
+    assert_eq!(texts[2], "관문 폴더가 기억한 자리와 다릅니다");
+    // 한 줄짜리 오류는 그대로다
+    assert_eq!(texts[3], "이미 지운 관문입니다");
+    assert_eq!(texts[4], io::Error::from_raw_os_error(libc::EACCES).to_string());
+    // 되돌리지 못함 글(살아 있는 위반·"같은 글이면 한 번만 알림"이 견주는 글)도 사유마다 다르다
+    let details: Vec<String> = texts
+        .iter()
+        .map(|reason| watch_file_round(&WatchState::new(jangseung_session::terminal::watch::CliKind::Claude), &FileCheck::Changed { names: vec!["settings.json".into()], restore_error: Some(reason.clone()) }).0.file_detail)
+        .collect();
+    let unique: std::collections::HashSet<&String> = details.iter().collect();
+    assert_eq!(unique.len(), details.len(), "{details:?}");
 }
 
 #[tokio::test]
