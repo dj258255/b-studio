@@ -45,6 +45,8 @@ const EXCLUDED: Record<string, Exclusion> = {
   'desk-gateway-tamper': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
   'desk-user-commit-unwound': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
   'desk-user-branch-switch-reverted': diff(WATCH_PIECE, FILE_WATCH),
+  // GET /api/agents는 구현했다(T8). 이 시나리오는 목록 응답의 gate.checkpoints(1이어야 하는데 0)와 이벤트의 files_changed만 갈리고, 둘 다 위 두 원인이다(목록 자체의 다른 칸은 사진과 같다)
+  'desk-agents-overview': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
 
   // ── 엔진에 아직 없어 돌 수 없는 것 ──
   'terminal-cancel-revert': { kind: 'missing', reason: '화면의 취소 라우트(POST /api/sessions/:id/runs/:runId/cancel)가 없어 501이고 run_finished가 오지 않는다', piece: '실행 취소 라우트(조각 미정)' },
@@ -54,8 +56,6 @@ const EXCLUDED: Record<string, Exclusion> = {
   'desk-stop-resume-turn': { kind: 'missing', reason: '다시 켜기(POST /api/sessions/:id/resume)가 없어 501이고 resumed 이벤트가 오지 않는다', piece: '다시 켜기 라우트(조각 미정)' },
   'desk-stop-while-running': { kind: 'missing', reason: '다시 켜기(POST /api/sessions/:id/resume)가 없어 501이고 resumed 이벤트가 오지 않는다', piece: '다시 켜기 라우트(조각 미정)' },
   'desk-check-changes': { kind: 'missing', reason: 'POST /api/sessions/:id/check-changes가 없어 501이다', piece: 'check-changes 라우트(조각 미정)' },
-  'desk-agents-overview': { kind: 'missing', reason: 'GET /api/agents가 없어 501이다', piece: 'T8 /api/agents' },
-  'desk-agents-stream': { kind: 'missing', reason: 'GET /api/agents/stream이 없어 501이다', piece: 'T8 /api/agents/stream' },
   'fleet-terminal-two-candidates': { kind: 'missing', reason: 'Fleet 만들기가 없어 501이다(agentScenarios)', piece: 'Fleet' },
   'task-plan-terminal-two-lanes': { kind: 'missing', reason: '작업 분해 만들기가 없어 501이다(agentScenarios)', piece: '작업 분해' },
 };

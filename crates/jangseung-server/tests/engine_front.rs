@@ -405,8 +405,8 @@ async fn 아직_없는_경로와_메서드는_501이고_경로는_원문이_정�
     let mut head = Vec::new();
     stream.read_to_end(&mut head).await.unwrap();
     assert!(String::from_utf8_lossy(&head).starts_with("HTTP/1.1 501"), "{}", String::from_utf8_lossy(&head));
-    // 아직 옮기지 않은 경로(세션 터미널의 세 라우트는 ADR-278이 답한다: tests/engine_terminal_route.rs)
-    for target in ["/", "/api/ai-accounts", "/api/sessions/a/terminal/x", "/api/agents", "/api/sessions/a/status", "/api/projects", "/api/sessions/a/events/x", "/api/fleets"] {
+    // 아직 옮기지 않은 경로(세션 터미널의 세 라우트는 ADR-278이, 에이전트 목록과 통로는 ADR-341이 답한다: tests/engine_terminal_route.rs·engine_agents.rs)
+    for target in ["/", "/api/ai-accounts", "/api/sessions/a/terminal/x", "/api/agents/x", "/api/agents/", "/api/sessions/a/status", "/api/projects", "/api/sessions/a/events/x", "/api/fleets"] {
         let response = get(&engine, target).await;
         assert_eq!(response.status(), 501, "{target}");
         assert_eq!(header(&response, "content-type").as_deref(), Some("application/json"));

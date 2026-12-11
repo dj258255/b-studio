@@ -53,7 +53,7 @@ pub enum Access {
 }
 
 /// 15초마다 주석 줄을 보낸다(`app/api/sessions/[id]/events/route.ts`의 heartbeat)
-const PING_EVERY: Duration = Duration::from_secs(15);
+pub(super) const PING_EVERY: Duration = Duration::from_secs(15);
 
 /// 표는 정리 작업이 뒤에서 고친다(스냅샷의 `error`, 저장 상태). 잠금은 짧게만 잡고 잠금을 든 채 기다리지 않는다
 pub type Shared = Arc<Mutex<Engine>>;
@@ -125,6 +125,10 @@ pub struct EngineApp {
     host_backend: Mutex<Option<(Arc<super::terminal_host::HostTerminalBackend>, super::terminal_open::NodeIdentity)>>,
     /// 첫 요청과 함께 만들 때 그 요청의 실행이 시작되기를 기다리는 상한과 확인 간격(Node `RoutedTerminalDeps`의 `startTimeoutMs`·`pollMs`, 기본 10초·250ms). 시험이 줄인다
     first_request_wait: (Duration, Duration),
+    /// 지금 열린 에이전트 목록 통로 수(`open`, ADR-341)
+    agent_streams: AtomicUsize,
+    /// 세션마다 기억하는 바뀐 파일 수(`pendingFilesCache`, ADR-341). 서버마다 하나다
+    pending_files: Arc<super::agents_pending::PendingFiles>,
 }
 
 /// 세션 저장 폴더(`sessionsRoot()`): `path.resolve(JANGSEUNG_SESSIONS_DIR ?? pickCachePath(homedir(), 'sessions'))`.
@@ -167,6 +171,10 @@ enum Route<'a> {
     TerminalWrite(&'a str),
     /// `GET /api/terminals/stream`(터미널 묶음 구독, ADR-278)
     TerminalStream,
+    /// `GET /api/agents`(에이전트 목록, ADR-341)
+    Agents,
+    /// `GET /api/agents/stream`(에이전트 목록 통로, ADR-341)
+    AgentsStream,
     Other,
 }
 
@@ -183,6 +191,8 @@ fn classify<'a>(method: &Method, path: &'a str) -> Route<'a> {
             (&Method::GET, "/api/sessions") => Route::List,
             (&Method::POST, "/api/sessions") => Route::Create,
             (&Method::GET, "/api/terminals/stream") => Route::TerminalStream,
+            (&Method::GET, "/api/agents") => Route::Agents,
+            (&Method::GET, "/api/agents/stream") => Route::AgentsStream,
             _ => Route::Other,
         };
     };
@@ -280,14 +290,24 @@ impl EngineApp {
             stop_panic: None,
             stop_panic_used: AtomicBool::new(false),
             pending_down: Arc::default(),
-            terminals: TerminalCore::default(),
+            terminals: TerminalCore::new(Arc::new(super::terminal_core::now_ms), Arc::new(super::agents_pulse::notify)),
             gateways: SessionGateways::new(),
             terminal_queue: super::terminal_route::STREAM_QUEUE,
             merge_preview: Arc::default(),
             turn_tasks: Arc::default(),
             host_backend: Mutex::new(None),
             first_request_wait: (Duration::from_millis(10_000), Duration::from_millis(250)),
+            agent_streams: AtomicUsize::new(0),
+            pending_files: Arc::default(),
         }
+    }
+
+    pub(super) fn agent_streams(&self) -> &AtomicUsize {
+        &self.agent_streams
+    }
+
+    pub(super) fn pending_files(&self) -> &Arc<super::agents_pending::PendingFiles> {
+        &self.pending_files
     }
 
     /// 시험용: 첫 요청의 실행 시작을 기다리는 상한과 확인 간격
@@ -624,7 +644,7 @@ impl EngineApp {
         // 읽기 라우트는 GET뿐이고 본문이 있을 수 있는 요청은 받지 않는다(Node는 GET 본문을 읽지 않아 연결을 다르게 다룬다).
         // 바꾸는 라우트는 본문을 상한까지 읽는다(Node도 본문을 쓰지 않는 DELETE·POST에서 읽는다)
         let route = match classify(method, uri.path()) {
-            Route::Health | Route::List | Route::Snapshot(_) | Route::Events(_) | Route::TerminalRead(_) | Route::TerminalStream if has_body(headers) => Route::Other,
+            Route::Health | Route::List | Route::Snapshot(_) | Route::Events(_) | Route::TerminalRead(_) | Route::TerminalStream | Route::Agents | Route::AgentsStream if has_body(headers) => Route::Other,
             route => route,
         };
         match route {
@@ -670,6 +690,20 @@ impl EngineApp {
                     Route::Delete(id) => mutate::delete(self, shared, id, user, &policy).await,
                     Route::Boot(id) => mutate::boot(self, shared, id, user, &policy).await,
                     _ => unreachable!(),
+                }
+            }
+            Route::Agents | Route::AgentsStream => {
+                if let Err(response) = Self::open_for(&access) {
+                    return response;
+                }
+                let state = self.state().await;
+                let shared = match &*state {
+                    State::Ready(shared) => shared,
+                    State::Refused(reason) => return not_implemented(reason),
+                };
+                match route {
+                    Route::Agents => super::agents_route::list(self, shared),
+                    _ => super::agents_route::stream(self, shared),
                 }
             }
             Route::Create => {

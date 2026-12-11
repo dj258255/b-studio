@@ -52,7 +52,7 @@ fn js_length(value: Option<&JsValue>) -> Result<Option<JsValue>, ReadError> {
 }
 
 /// 기록의 마지막 요청 글(`record.lastRequest()`): 마지막 `run_started`의 `request`. 읽은 값 그대로(글자가 아닐 수 있다)
-fn last_request(entry: &Entry) -> Result<Option<JsValue>, ReadError> {
+pub(super) fn last_request(entry: &Entry) -> Result<Option<JsValue>, ReadError> {
     let Some(text) = entry.record().last_run_started() else { return Ok(None) };
     let started = parse_encoded(text).map_err(|_| ReadError::Unknown("마지막 run_started 이벤트를 읽지 못했습니다".to_owned()))?;
     // 이벤트를 `decodeEvents`로 푼 뒤의 값이다: 표시 객체는 수로, NUL로 시작하는 키는 NUL 하나를 뗀다

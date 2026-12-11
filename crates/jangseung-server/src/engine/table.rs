@@ -94,6 +94,10 @@ impl Entry {
             self.updated_at = Some(JsValue::Str(at));
         }
         self.listeners.retain(|listener| listener.send(text.clone()).is_ok());
+        // desk의 목록 통로가 다시 계산하게 알린다. 로그 줄은 너무 잦고 목록에 보이지 않으므로 뺀다(`emit`의 `notifyAgentsChanged`)
+        if event.prop("type").and_then(JsValue::as_str) != Some("log") {
+            super::agents_pulse::notify();
+        }
         Ok(())
     }
 
@@ -149,6 +153,7 @@ impl Entry {
     fn emit(&mut self, event: &JsValue) {
         let text = json_out::stringify(event);
         self.listeners.retain(|listener| listener.send(text.clone()).is_ok());
+        super::agents_pulse::notify();
     }
 
     /// 샌드박스 정리가 끝났을 때의 표 갱신(`cleanupSandbox`의 끝): 스냅샷의 `error`를 바꾸고 듣는 쪽에 `status` 이벤트를 보낸다.
