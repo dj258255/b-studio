@@ -305,7 +305,7 @@ impl GatewayHandlers for TerminalHooks {
             // 거절하면 "지금 하는 일"에 거절 까닭을 남긴다(#942): CLI는 거절된 도구의 끝 훅을 보내지 않을 수 있어, 남기지 않으면 카드가 그 도구를 계속 도는 중으로 보인다
             if let Ok(PreToolOutcome { deny: Some(reason), .. }) = &outcome {
                 if !reason.is_empty() {
-                    live.boot.activity().note_tool_denied(input, reason, at_ms());
+                    live.boot.activity().note_tool_denied(input, reason, at_ms(), live.boot.has_secrets());
                 }
             }
             outcome
@@ -406,7 +406,7 @@ impl GatewayHandlers for TerminalHooks {
             let arrived = Instant::now();
             let live = self.session()?;
             // 화면의 "지금 하는 일"을 지우고 마지막 답을 남긴다(#920). 검증 여부와 상관없다
-            live.boot.activity().note_turn_ended(input, at_ms());
+            live.boot.activity().note_turn_ended(input, at_ms(), live.boot.has_secrets());
             let host = EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode);
             note_prompt_arrived(&host);
             // 실행이 없으면 이 턴은 아무것도 바꾸지 않았다(바꿨다면 쓰기 직전의 훅이 실행을 열었다)
@@ -438,7 +438,7 @@ impl GatewayHandlers for TerminalHooks {
             let live = self.session()?;
             note_prompt_arrived(&EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
             // 화면의 "지금 하는 일"을 지운다. 마지막 답에는 오류 글이 남는다
-            live.boot.activity().note_turn_ended(input, at_ms());
+            live.boot.activity().note_turn_ended(input, at_ms(), live.boot.has_secrets());
             let violation = self.app.terminal_violation_host(&self.id).await?;
             let error = input.prop("error").and_then(JsValue::as_str).map(str::to_owned);
             let ticket = self.app.turn_tasks().enter();

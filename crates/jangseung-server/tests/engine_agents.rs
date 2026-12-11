@@ -86,7 +86,7 @@ struct Engine {
     port: u16,
     /// 로컬 토큰(인증을 끈 모드는 상태 확인 말고는 모든 요청에 쿠키로 요구한다)
     token: String,
-    _app: Arc<EngineApp>,
+    app: Arc<EngineApp>,
     _stop: oneshot::Sender<()>,
 }
 
@@ -146,12 +146,6 @@ fn json(response: &RawResponse) -> Value {
     serde_json::from_slice(&response.body).unwrap_or_else(|error| panic!("JSON이 아닙니다({error}): {}", String::from_utf8_lossy(&response.body)))
 }
 
-fn error_of(response: &RawResponse) -> String {
-    json(response)["error"].as_str().unwrap_or_default().to_owned()
-}
-
-const _S: &str = "중지된 세션입니다. 이어서 작업하면 새 샌드박스를 띄웁니다";
-const NOT_FOUND: &str = "세션을 찾을 수 없습니다";
 
 
 fn items(response: &RawResponse) -> Vec<Value> {

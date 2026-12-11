@@ -165,16 +165,6 @@ fn json_of(response: &RawResponse) -> Value {
     serde_json::from_slice(&response.body).unwrap_or_else(|error| panic!("JSON이 아닙니다({error}): {}", String::from_utf8_lossy(&response.body)))
 }
 
-async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
-    for _ in 0..400 {
-        if condition() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
-    panic!("기다리던 일이 일어나지 않았습니다: {what}");
-}
-
 async fn make_session(world: &World, engine: &Engine) -> String {
     world.answers(&[("config.out", "{\"name\":\"x\",\"services\":{\"app\":{},\"b-studio-edge\":{}}}")]);
     let made = send(engine, "POST", "/api/sessions", Some(r#"{"projectId":"demo"}"#)).await;

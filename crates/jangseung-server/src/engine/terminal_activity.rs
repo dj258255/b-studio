@@ -410,15 +410,35 @@ fn log_target(tool: &str, input: Option<&JsValue>, cwd: Option<&str>, withhold: 
     clean(&scrub(&cut)?, TARGET_CHARS)
 }
 
+/// 바깥에서 온 자유 글 한 덩어리를 화면에 싣는 값으로 만든다: 비밀을 쥔 세션이면 싣지 않고, 원문을 상한까지 자른 뒤 가리고, 그다음 자른다.
+/// 가리지 못하면 싣지 않는다. 오류·거절 이유·마지막 답·서브에이전트 설명과 결과·할 일 이름이 모두 이 길을 지난다(Node의 카드 칸은 가리지 않는다: ADR-341)
+fn shown(raw: &str, limit: usize, withhold: bool) -> Option<String> {
+    if withhold {
+        return None;
+    }
+    let cut = if utf16_len(raw) > RAW_CHARS { truncate_utf16(raw, RAW_CHARS) } else { raw.to_owned() };
+    clean(&scrub(&cut)?, limit)
+}
+
+/// `shown`과 같되 가린 글의 비어 있지 않은 첫 줄만 싣는다(가림은 줄을 고르기 전에 한다)
+fn shown_line(raw: &str, limit: usize, withhold: bool) -> Option<String> {
+    if withhold {
+        return None;
+    }
+    let cut = if utf16_len(raw) > RAW_CHARS { truncate_utf16(raw, RAW_CHARS) } else { raw.to_owned() };
+    let scrubbed = scrub(&cut)?;
+    first_line(&scrubbed).and_then(|line| clean(line, limit))
+}
+
 // ───────────────────────── 할 일 ─────────────────────────
 
-fn todo_list(items: Option<&JsValue>, label: &dyn Fn(&JsObject) -> Option<String>) -> Option<Vec<Todo>> {
+fn todo_list(items: Option<&JsValue>, label: &dyn Fn(&JsObject) -> Option<String>, withhold: bool) -> Option<Vec<Todo>> {
     let JsValue::Arr(items) = items? else { return None };
     let mut list = Vec::new();
     for item in items.iter().take(TODO_LIMIT) {
         let JsValue::Obj(object) = item else { continue };
         let Some(status) = todo_status(object.get("status")) else { continue };
-        let Some(name) = label(object).and_then(|name| clean(&name, LABEL_CHARS)) else { continue };
+        let Some(name) = label(object).and_then(|name| shown(&name, LABEL_CHARS, withhold)) else { continue };
         list.push(Todo { id: None, label: name, status, active: None });
     }
     Some(list)
@@ -430,7 +450,7 @@ impl Activity {
     }
 
     /// 할 일을 바꾸는 도구면 목록을 갈아 끼운다(`noteTodoTool`)
-    fn note_todo_tool(&mut self, tool: &str, input: Option<&JsValue>) {
+    fn note_todo_tool(&mut self, tool: &str, input: Option<&JsValue>, withhold: bool) {
         let Some(JsValue::Obj(input)) = input else { return };
         match tool {
             "TodoWrite" => {
@@ -438,23 +458,23 @@ impl Activity {
                     let active = if item.get("status").and_then(JsValue::as_str) == Some("in_progress") { text(item.get("activeForm")) } else { None };
                     active.or_else(|| text(item.get("content"))).map(str::to_owned)
                 };
-                if let Some(list) = todo_list(input.get("todos"), &label) {
+                if let Some(list) = todo_list(input.get("todos"), &label, withhold) {
                     self.todos = list;
                 }
             }
             "update_plan" => {
                 let label = |item: &JsObject| text(item.get("step")).map(str::to_owned);
-                if let Some(list) = todo_list(input.get("plan"), &label) {
+                if let Some(list) = todo_list(input.get("plan"), &label, withhold) {
                     self.todos = list;
                 }
             }
-            "TaskUpdate" => self.note_task_update(input),
+            "TaskUpdate" => self.note_task_update(input, withhold),
             _ => {}
         }
     }
 
     /// Claude의 Task 도구(TaskUpdate, #942)
-    fn note_task_update(&mut self, input: &JsObject) {
+    fn note_task_update(&mut self, input: &JsObject, withhold: bool) {
         let id = text(input.get("taskId")).or_else(|| text(input.get("task_id"))).or_else(|| text(input.get("id")));
         let Some(index) = id.and_then(|id| self.todos.iter().position(|todo| todo.id.as_deref() == Some(id))) else { return };
         let status = input.get("status");
@@ -462,8 +482,8 @@ impl Activity {
             self.todos.remove(index);
             return;
         }
-        let subject = text(input.get("subject")).and_then(|value| clean(value, LABEL_CHARS));
-        let active = text(input.get("activeForm")).or_else(|| text(input.get("active_form"))).and_then(|value| clean(value, LABEL_CHARS));
+        let subject = text(input.get("subject")).and_then(|value| shown(value, LABEL_CHARS, withhold));
+        let active = text(input.get("activeForm")).or_else(|| text(input.get("active_form"))).and_then(|value| shown(value, LABEL_CHARS, withhold));
         let todo = &mut self.todos[index];
         if let Some(subject) = subject {
             todo.label = subject;
@@ -495,7 +515,7 @@ impl Activity {
         let over = id.as_ref().is_some_and(|id| self.ended.contains(id));
         self.now = Some(Now { tool: tool.clone(), target, at: iso, running: Some(!over), error: None });
         self.now_id = id;
-        self.note_todo_tool(&tool, input.prop("tool_input"));
+        self.note_todo_tool(&tool, input.prop("tool_input"), withhold);
         if tool == "Agent" || tool == "Task" {
             let empty = JsObject::new();
             let args = match input.prop("tool_input") {
@@ -503,7 +523,7 @@ impl Activity {
                 _ => &empty,
             };
             let kind = text(args.get("subagent_type")).unwrap_or("general-purpose").to_owned();
-            let Some(description) = text(args.get("description")).and_then(|value| clean(value, LABEL_CHARS)) else { return };
+            let Some(description) = text(args.get("description")).and_then(|value| shown(value, LABEL_CHARS, withhold)) else { return };
             // 지켜보기 훅은 따로(async) 돌아 SubagentStart가 먼저 닿을 수 있다. 설명을 아직 못 받은 같은 종류가 있으면 거기 붙인다(#942)
             if let Some(waiting) = self.subagents.iter_mut().find(|subagent| subagent.kind == kind && subagent.description.is_none() && subagent.state == SubagentState::Working) {
                 waiting.description = Some(description);
@@ -528,14 +548,15 @@ impl Activity {
     }
 
     /// 관문(쓰기 직전의 훅)이 도구를 거절했다(`noteToolDenied`, #942). 거절은 확실히 아는 것이라 끝 훅을 한 번도 받지 않은 CLI여도 싣는다
-    pub fn note_tool_denied(&mut self, input: &JsValue, reason: &str, at_ms: i64) {
+    /// `withhold`: 세션이 비밀 값을 쥐어 이유를 가릴 수 없다(도는 중만 끈다)
+    pub fn note_tool_denied(&mut self, input: &JsValue, reason: &str, at_ms: i64, withhold: bool) {
         self.turn_denied += 1;
         self.last_at = Some(iso_from_millis(at_ms));
         if self.now.is_none() || !self.ends_now(input) {
             return;
         }
         let reason = strip_gate_prefix(reason);
-        let why = first_line(reason).and_then(|line| clean(line, TARGET_CHARS));
+        let why = shown_line(reason, TARGET_CHARS, withhold);
         if let Some(now) = &mut self.now {
             now.running = Some(false);
             if let Some(why) = why {
@@ -572,7 +593,7 @@ impl Activity {
                 if let Some(now) = &mut self.now {
                     now.running = Some(false);
                     if event == "PostToolUseFailure" {
-                        let why = if matches!(input.prop("is_interrupt"), Some(JsValue::Bool(true))) { Some("중단됨".to_owned()) } else { text(input.prop("error")).and_then(first_line).and_then(|line| clean(line, TARGET_CHARS)) };
+                        let why = if matches!(input.prop("is_interrupt"), Some(JsValue::Bool(true))) { Some("중단됨".to_owned()) } else { text(input.prop("error")).and_then(|error| shown_line(error, TARGET_CHARS, withhold)) };
                         if let Some(why) = why {
                             now.error = Some(why);
                         }
@@ -599,14 +620,14 @@ impl Activity {
                 subagent.state = SubagentState::Done;
                 subagent.last_at = Some(iso.clone());
                 subagent.tool = None;
-                if let Some(result) = text(input.prop("last_assistant_message")).and_then(|value| clean(value, LABEL_CHARS)) {
+                if let Some(result) = text(input.prop("last_assistant_message")).and_then(|value| shown(value, LABEL_CHARS, withhold)) {
                     subagent.result = Some(result);
                 }
                 self.last_at = Some(iso);
             }
             Some("TaskCreated") => {
                 let id = text(input.prop("task_id"));
-                let Some(label) = text(input.prop("task_subject")).and_then(|value| clean(value, LABEL_CHARS)) else { return };
+                let Some(label) = text(input.prop("task_subject")).and_then(|value| shown(value, LABEL_CHARS, withhold)) else { return };
                 if self.todos.len() >= TODO_LIMIT || id.is_some_and(|id| self.todos.iter().any(|todo| todo.id.as_deref() == Some(id))) {
                     return;
                 }
@@ -759,7 +780,8 @@ impl Activity {
     }
 
     /// 턴이 끝났다(Stop, `noteTurnEnded`). 지금 하는 일을 지우고 마지막 답을 남긴다
-    pub fn note_turn_ended(&mut self, input: &JsValue, at_ms: i64) {
+    /// `withhold`: 세션이 비밀 값을 쥐어 마지막 답을 가릴 수 없다(싣지 않는다)
+    pub fn note_turn_ended(&mut self, input: &JsValue, at_ms: i64, withhold: bool) {
         self.now = None;
         self.now_id = None;
         self.working_since = None;
@@ -768,7 +790,7 @@ impl Activity {
             self.model_change_ends_at_turn_end = false;
         }
         self.last_at = Some(iso_from_millis(at_ms));
-        if let Some(message) = text(input.prop("last_assistant_message")).and_then(|value| clean(value, MESSAGE_CHARS)) {
+        if let Some(message) = text(input.prop("last_assistant_message")).and_then(|value| shown(value, MESSAGE_CHARS, withhold)) {
             self.last_message = Some(message);
         }
     }
@@ -942,6 +964,47 @@ mod tests {
         assert_eq!(iso_from_millis(1_796_950_923_456), "2026-12-11T01:02:03.456Z");
     }
 
+    /// 화면에 실리는 자유 글 칸(오류·거절 이유·마지막 답·서브에이전트 설명과 결과·할 일 이름)마다 비밀을 넣어 본다.
+    /// 가린 값만 남거나(withhold=false) 아무것도 남지 않아야(withhold=true) 한다
+    fn feed_secret_everywhere(withhold: bool) -> Activity {
+        const S: &str = "sk-abcdefghijklmnop12345";
+        let mut a = Activity::new();
+        let hook = |text: String| input(&text);
+        a.note_hook(&hook(format!(r#"{{"hook_event_name":"PreToolUse","tool_name":"TodoWrite","tool_input":{{"todos":[{{"content":"키 {S} 넣기","status":"pending"}}]}}}}"#)), 1, withhold);
+        a.note_hook(&hook(format!(r#"{{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{{"subagent_type":"x","description":"키 {S} 확인"}}}}"#)), 2, withhold);
+        a.note_hook(&hook(r#"{"hook_event_name":"SubagentStart","agent_id":"g1","agent_type":"x"}"#.to_owned()), 3, withhold);
+        a.note_hook(&hook(format!(r#"{{"hook_event_name":"SubagentStop","agent_id":"g1","last_assistant_message":"찾은 키 {S}"}}"#)), 4, withhold);
+        a.note_hook(&hook(format!(r#"{{"hook_event_name":"TaskCreated","task_id":"t9","task_subject":"키 {S} 돌리기"}}"#)), 5, withhold);
+        a.note_hook(&hook(r#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"b1","tool_input":{"command":"ls"}}"#.to_owned()), 6, withhold);
+        a.note_hook(&hook(format!(r#"{{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_use_id":"b1","error":"인증 실패 {S}"}}"#)), 7, withhold);
+        let failed = a.now.clone().unwrap().error;
+        a.note_hook(&hook(r#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_use_id":"w1","tool_input":{"file_path":"a"}}"#.to_owned()), 8, withhold);
+        a.note_tool_denied(&hook(r#"{"tool_name":"Write","tool_use_id":"w1"}"#.to_owned()), &format!("[jangseung] 키 {S}가 보입니다"), 9, withhold);
+        let denied = a.now.clone().unwrap().error;
+        a.note_turn_ended(&hook(format!(r#"{{"last_assistant_message":"키는 {S} 입니다"}}"#)), 10, withhold);
+        // 지운 칸(now)의 값도 확인할 수 있게 남겨 둔다
+        a.now = Some(Now { tool: "check".into(), target: None, at: String::new(), running: None, error: failed.map(|f| format!("{f}|{}", denied.unwrap_or_default())) });
+        a
+    }
+
+    #[test]
+    fn 화면에_실리는_자유_글은_모두_가리고_비밀을_쥔_세션은_싣지_않는다() {
+        let a = feed_secret_everywhere(false);
+        let dump = format!("{a:?}");
+        assert!(!dump.contains("sk-abcdefghijklmnop12345"), "가리지 않은 비밀이 남았다: {dump}");
+        assert_eq!(a.todos.iter().map(|todo| todo.label.as_str()).collect::<Vec<_>>(), ["키 *** 넣기", "키 *** 돌리기"]);
+        assert_eq!(a.subagents[0].description.as_deref(), Some("키 *** 확인"));
+        assert_eq!(a.subagents[0].result.as_deref(), Some("찾은 키 ***"));
+        assert_eq!(a.now.as_ref().unwrap().error.as_deref(), Some("인증 실패 ***|거절됨: 키 ***가 보입니다"));
+        assert_eq!(a.last_message.as_deref(), Some("키는 *** 입니다"));
+
+        let held = feed_secret_everywhere(true);
+        let dump = format!("{held:?}");
+        assert!(!dump.contains("sk-abcdefghijklmnop12345"), "{dump}");
+        assert!(held.todos.is_empty() && held.last_message.is_none() && held.now.as_ref().unwrap().error.is_none(), "{dump}");
+        assert!(held.subagents[0].description.is_none() && held.subagents[0].result.is_none(), "{dump}");
+    }
+
     #[test]
     fn 도구_대상은_작업_폴더_기준으로_줄이고_자격_증명은_가린다() {
         let mut activity = Activity::new();
@@ -985,7 +1048,7 @@ mod tests {
         assert!(!text(&activity).contains("running"));
         activity.note_hook(&input(r#"{"hook_event_name":"PostToolUseFailure","tool_use_id":"a","tool_name":"Bash","error":"첫 줄\n둘째"}"#), 2500, false);
         assert_eq!(text(&activity), r#"{"tool":"Bash","target":"ls","at":"1970-01-01T00:00:02.000Z","error":"첫 줄","running":false}"#);
-        activity.note_turn_ended(&input(r#"{"last_assistant_message":"  고쳤습니다.  "}"#), 4000);
+        activity.note_turn_ended(&input(r#"{"last_assistant_message":"  고쳤습니다.  "}"#), 4000, false);
         let view = activity.view(5000).unwrap();
         assert_eq!((view.now, view.working_since, view.last_message.as_deref()), (None, None, Some("고쳤습니다.")));
     }
@@ -994,7 +1057,7 @@ mod tests {
     fn 거절은_센다() {
         let mut activity = Activity::new();
         activity.note_tool_use(&input(r#"{"tool_name":"Write","tool_input":{"file_path":"a"},"tool_use_id":"w"}"#), 1000, false);
-        activity.note_tool_denied(&input(r#"{"tool_name":"Write","tool_use_id":"w"}"#), "[jangseung] 보호 경로입니다", 1500);
+        activity.note_tool_denied(&input(r#"{"tool_name":"Write","tool_use_id":"w"}"#), "[jangseung] 보호 경로입니다", 1500, false);
         let view = activity.view(2000).unwrap();
         assert_eq!(view.turn_denied, 1);
         assert_eq!(jangseung_guard::js_json::stringify(&view.now.unwrap()), r#"{"tool":"Write","target":"a","at":"1970-01-01T00:00:01.000Z","error":"거절됨: 보호 경로입니다","running":false}"#);
