@@ -300,7 +300,13 @@ async fn 실행이_시작되지_않으면_상한_뒤_안내와_함께_201로_답
     );
     assert_eq!(body["session"]["running"], false);
     assert!(body.get("sendError").is_none());
-    // 세션은 지우지 않고, 터미널(CLI)은 떠 있다
+    // 세션은 지우지 않고, 터미널(CLI)은 떠 있다. 가짜 claude가 인자를 적는 일은 응답과 따로 돈다(부하가 크면 1.5초 안에 못 적는다: 기다려 본다)
+    for _ in 0..200 {
+        if !world.launches().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
     assert_eq!(world.launches().len(), 1);
     assert_eq!(engine.app.gateways().len(), 1);
     assert_eq!(send(&engine, "GET", &format!("/api/sessions/{ID}"), None).await.status(), 200);
@@ -337,7 +343,7 @@ async fn 첫_요청은_다듬어서_cli_인자가_되고_다듬은_뒤_비면_�
     let _serial = SERIAL.lock().await;
     let world = World::new();
     world.put_node("/usr/bin/true");
-    let ids = ["a0000001", "a0000002", "a0000003", "a0000004", "a0000005", "a0000006", "a0000007", "a0000008", "a0000009"];
+    let ids = ["a0000001", "a0000002", "a0000003", "a0000004", "a0000005", "a0000006", "a0000007", "a0000008", "a0000009", "a0000010", "a0000011"];
     let engine = start(&world, &[], &ids, (150, 20)).await;
     let long = format!("{}끝", "가 ".repeat(5_000));
     // (요청 JSON, 의도, 기대하는 마지막 인자)
@@ -353,6 +359,8 @@ async fn 첫_요청은_다듬어서_cli_인자가_되고_다듬은_뒤_비면_�
         (json!("a\u{0}b\u{1b}[31m c\u{202e}evil\r\nd\te"), "build", "ab[31m cevil\nd  e".to_owned()),
         // 읽기만 요청은 표시를 앞에 붙인다
         (json!("설명해 주세요"), "ask", "[읽기만] 설명해 주세요".to_owned()),
+        // 보이지 않는 형식 문자(폭 없는 빈칸·태그 문자·줄 바꿈 힌트·글 중간의 BOM)는 지우고, 이모지 결합 문자(ZWJ)는 남긴다(#1832)
+        (json!("가\u{200b}나\u{e0041}\u{e0042}다\u{ad}라\u{feff}마 👨\u{200d}👩"), "build", "가나다라마 👨\u{200d}👩".to_owned()),
         // 길이 상한: UTF-16 8000 단위에서 자르고 표시를 붙인다
         (json!(long), "build", format!("{}…(잘림)", long.encode_utf16().take(8_000).collect::<Vec<u16>>().pipe(|units| String::from_utf16_lossy(&units)))),
     ];
@@ -372,16 +380,19 @@ async fn 첫_요청은_다듬어서_cli_인자가_되고_다듬은_뒤_비면_�
         assert_eq!(launches[index].last(), Some(expected), "{index}: 요청 {request}");
         stop(&world, &engine, id).await;
     }
-    // 다듬은 뒤 비는 요청(제어 문자만): 세션은 만들고 터미널은 열지 않고 sendError로 답한다(Node는 세션을 만든 뒤에 이 검사를 한다)
-    let id = ids[cases.len()];
-    let response = send(&engine, "POST", "/api/sessions", Some(&routed(&json!("\u{1}\u{2}\u{7f}"), ""))).await;
-    assert_eq!(response.status(), 201, "{}", text_of(&response));
-    let body = json_of(&response);
-    assert_eq!(body["sendError"], "요청 내용을 입력하세요");
-    assert!(body.get("terminal").is_none());
-    assert_eq!(world.launches().len(), cases.len(), "빈 요청으로 CLI가 떴다");
-    assert_eq!(send(&engine, "GET", &format!("/api/sessions/{id}"), None).await.status(), 200);
-    stop(&world, &engine, id).await;
+    // 다듬은 뒤 비는 요청(제어 문자만, 보이지 않는 형식 문자만): 세션은 만들고 터미널은 열지 않고 sendError로 답한다(Node는 세션을 만든 뒤에 이 검사를 한다).
+    // 보이지 않는 형식 문자만인 요청은 앞뒤 공백을 걷어도 비지 않아 400이 아니라 여기까지 온다(#1832)
+    for (offset, request) in [json!("\u{1}\u{2}\u{7f}"), json!("\u{200b}\u{e0041}\u{ad}\u{2060}")].iter().enumerate() {
+        let id = ids[cases.len() + offset];
+        let response = send(&engine, "POST", "/api/sessions", Some(&routed(request, ""))).await;
+        assert_eq!(response.status(), 201, "{request}: {}", text_of(&response));
+        let body = json_of(&response);
+        assert_eq!(body["sendError"], "요청 내용을 입력하세요", "{request}: {body}");
+        assert!(body.get("terminal").is_none(), "{request}: {body}");
+        assert_eq!(world.launches().len(), cases.len(), "빈 요청 {request}으로 CLI가 떴다");
+        assert_eq!(send(&engine, "GET", &format!("/api/sessions/{id}"), None).await.status(), 200);
+        stop(&world, &engine, id).await;
+    }
 }
 
 trait Pipe: Sized {
@@ -426,6 +437,12 @@ async fn 이_엔진이_판정하지_못하는_요청은_아무것도_만들기_�
         // 원문에는 id가 없지만 다듬은 글(CLI로 가는 글)에는 생긴다: 제어 문자·방향 제어 문자를 지우면 `R4.1`이 된다(독립 검토 지적)
         ("다듬으면 생기는 요구사항 id(제어 문자)", routed(&json!("R\u{1}4.1 구현해 줘"), "")),
         ("다듬으면 생기는 요구사항 id(방향 제어 문자)", routed(&json!("R\u{202e}4.1 구현해 줘"), "")),
+        // 보이지 않는 형식 문자도 다듬으면 빠진다(#1832): 원문의 `R?4.1`은 id가 아니지만 CLI로 가는 글은 `R4.1`이다
+        ("다듬으면 생기는 요구사항 id(폭 없는 빈칸)", routed(&json!("R\u{200b}4.1 구현해 줘"), "")),
+        ("다듬으면 생기는 요구사항 id(태그 문자)", routed(&json!("R\u{e0034}4.1 구현해 줘"), "")),
+        ("다듬으면 생기는 요구사항 id(글 중간의 BOM)", routed(&json!("R\u{feff}4.1 구현해 줘"), "")),
+        ("다듬으면 생기는 요구사항 id(줄 바꿈 힌트)", routed(&json!("R\u{ad}4.1 구현해 줘"), "")),
+        ("다듬으면 생기는 요구사항 id(읽기만)", routed(&json!("R\u{2060}4.1 설명해 줘"), r#""intent":"ask""#)),
     ] {
         let response = send(&engine, "POST", "/api/sessions", Some(&body)).await;
         assert_eq!(response.status(), 501, "{name}: {}", text_of(&response));
