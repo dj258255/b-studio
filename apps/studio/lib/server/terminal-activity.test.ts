@@ -952,3 +952,60 @@ describe('지금 하는 일 한 줄도 가린다(#1411)', () => {
     expect(activityView(state)?.now?.target).toBeUndefined();
   });
 });
+
+describe('카드에 싣는 자유 글의 가림(#1828)', () => {
+  const S = 'sk-abcdefghijklmnop12345';
+  const feed = (redact?: (text: string) => string) => {
+    const state = newTerminalActivity();
+    noteActivityHook(state, { hook_event_name: 'PreToolUse', tool_name: 'TodoWrite', tool_input: { todos: [{ content: `키 ${S} 넣기`, status: 'pending' }] } }, 1, redact);
+    noteActivityHook(state, { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: 'x', description: `키 ${S} 확인` } }, 2, redact);
+    noteActivityHook(state, { hook_event_name: 'SubagentStart', agent_id: 'g1', agent_type: 'x' }, 3, redact);
+    noteActivityHook(state, { hook_event_name: 'SubagentStop', agent_id: 'g1', last_assistant_message: `찾은 키 ${S}` }, 4, redact);
+    noteActivityHook(state, { hook_event_name: 'TaskCreated', task_id: 't9', task_subject: `키 ${S} 돌리기` }, 5, redact);
+    noteActivityHook(state, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'b1', tool_input: { command: 'ls' } }, 6, redact);
+    noteActivityHook(state, { hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_use_id: 'b1', error: `인증 실패 ${S}` }, 7, redact);
+    const failed = state.now?.error;
+    noteActivityHook(state, { hook_event_name: 'PreToolUse', tool_name: 'Write', tool_use_id: 'w1', tool_input: { file_path: 'a' } }, 8, redact);
+    noteToolDenied(state, { tool_name: 'Write', tool_use_id: 'w1' }, `[jangseung] 키 ${S}가 보입니다`, 9, redact);
+    const denied = state.now?.error;
+    noteTurnEnded(state, { last_assistant_message: `키는 ${S} 입니다` }, 10, redact);
+    return { state, failed, denied };
+  };
+
+  it('오류·거절 이유·마지막 답·서브에이전트 설명과 결과·할 일 이름에서 자격 증명을 가린다', () => {
+    const { state, failed, denied } = feed();
+    expect(JSON.stringify(activityView(state))).not.toContain(S);
+    expect(state.todos.map((todo) => todo.label)).toEqual(['키 *** 넣기', '키 *** 돌리기']);
+    const subagent = [...state.subagents.values()][0]!;
+    expect(subagent.description).toBe('키 *** 확인');
+    expect(subagent.result).toBe('찾은 키 ***');
+    expect(failed).toBe('인증 실패 ***');
+    expect(denied).toBe('거절됨: 키 ***가 보입니다');
+    expect(state.lastMessage).toBe('키는 *** 입니다');
+  });
+
+  it('세션이 아는 비밀 값도 가리고, 가림 함수가 던지면 그 글은 싣지 않는다', () => {
+    const held = 'hunter2-session-value';
+    const state = newTerminalActivity();
+    noteTurnEnded(state, { last_assistant_message: `값은 ${held}` }, 1, (text) => text.replaceAll(held, '[가림]'));
+    expect(state.lastMessage).toBe('값은 [가림]');
+    const thrown = feed(() => {
+      throw new Error('가림 실패');
+    });
+    expect(thrown.state.todos).toEqual([]);
+    expect(thrown.state.lastMessage).toBeUndefined();
+    expect(thrown.failed).toBeUndefined();
+    expect(thrown.denied).toBeUndefined();
+    const subagent = [...thrown.state.subagents.values()][0]!;
+    expect(subagent.description).toBeUndefined();
+    expect(subagent.result).toBeUndefined();
+  });
+
+  it('상한을 넘는 원문은 잘라서 가리지 않고 싣지 않는다', () => {
+    const state = newTerminalActivity();
+    noteTurnEnded(state, { last_assistant_message: `${'\n'.repeat(ACTIVITY_LIMITS.rawChars - 10)}sk-abcdefghijklmnop` }, 1);
+    expect(state.lastMessage).toBeUndefined();
+    noteTurnEnded(state, { last_assistant_message: '가'.repeat(ACTIVITY_LIMITS.rawChars) }, 2);
+    expect(state.lastMessage?.startsWith('가')).toBe(true);
+  });
+});

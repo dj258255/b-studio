@@ -7560,7 +7560,7 @@ async function terminalToolStarting(id: string, input: HookInput): Promise<{ den
   const result = await terminalToolDecision(id, input);
   if (result.deny) {
     const session = store.sessions.get(id);
-    if (session?.terminalActivity) noteToolDenied(session.terminalActivity, input, result.deny, Date.now());
+    if (session?.terminalActivity) noteToolDenied(session.terminalActivity, input, result.deny, Date.now(), activityRedactor(session));
   }
   return result;
 }
@@ -7907,7 +7907,7 @@ async function terminalTurnEnded(id: string, input: HookInput): Promise<{ feedba
   const arrivedMs = Date.now();
   const session = terminalSession(id);
   // 화면의 "지금 하는 일"을 지우고 마지막 답을 남긴다(#920). 검증 여부와 상관없다
-  noteTurnEnded((session.terminalActivity ??= newTerminalActivity()), input, Date.now());
+  noteTurnEnded((session.terminalActivity ??= newTerminalActivity()), input, Date.now(), activityRedactor(session));
   const run = openTerminalRun(session);
   // 실행이 없으면 이 턴은 아무것도 바꾸지 않았다(바꿨다면 쓰기 직전의 훅이 실행을 열었다)
   if (!run) return {};
@@ -8908,7 +8908,7 @@ async function terminalCliEnded(id: string): Promise<void> {
 async function terminalTurnFailed(id: string, input: HookInput): Promise<void> {
   const session = terminalSession(id);
   // 화면의 "지금 하는 일"을 지운다(정체 감시가 끝난 턴을 계속 지켜보지 않게). 마지막 답에는 오류 글이 남는다
-  noteTurnEnded((session.terminalActivity ??= newTerminalActivity()), input, Date.now());
+  noteTurnEnded((session.terminalActivity ??= newTerminalActivity()), input, Date.now(), activityRedactor(session));
   const run = openTerminalRun(session);
   const feedback = run?.terminal.lastFeedback;
   const action = turnFailed(session.life, terminalTicketOf(session), run?.terminal.checking ?? false);
