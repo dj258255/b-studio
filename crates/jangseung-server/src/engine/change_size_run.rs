@@ -24,7 +24,6 @@ use super::boot_run::LiveBoot;
 use super::serve::{locked, Shared};
 use super::session_effects::emit_notice;
 use super::terminal_core::BoxFut;
-use super::terminal_verification::session_repo;
 
 /// `store`의 답
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,7 +119,7 @@ impl EngineChangeSizeHost {
 impl ChangeSizeHost for EngineChangeSizeHost {
     fn numstat<'a>(&'a self, sha: &'a str) -> BoxFut<'a, Result<Option<String>, String>> {
         Box::pin(async move {
-            let mut repo = session_repo(self.boot.state_dir());
+            let mut repo = self.boot.repo();
             change_numstat(&mut repo, sha).await.map_err(|error| format!("{error:?}"))
         })
     }

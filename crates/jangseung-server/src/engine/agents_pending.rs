@@ -15,7 +15,6 @@ use std::time::{Duration, Instant};
 use jangseung_guard::js_json::JsValue;
 
 use super::serve::{locked, Shared};
-use super::terminal_verification::session_repo;
 
 /// 한 번 읽은 값을 쓰는 시간
 const TTL: Duration = Duration::from_secs(5);
@@ -128,16 +127,15 @@ impl PendingFiles {
 
 /// `read`: 멈춘 세션·없는 세션은 모름이다. 읽지 못해도 모름이다(0이 아니다)
 async fn read_one(shared: &Shared, id: &str) -> Option<u64> {
-    let state_dir = {
+    let mut repo = {
         let table = locked(shared);
         let entry = table.get(id)?;
         let boot = entry.live_boot()?;
         if boot.is_cancelled() {
             return None;
         }
-        boot.state_dir().to_owned()
+        boot.repo()
     };
-    let mut repo = session_repo(&state_dir);
     let changes = jangseung_io::checkpoint_changes::pending_changes(&mut repo).await.ok()?;
     Some(changes.iter().filter(|change| !is_denied_path(&change.file)).count() as u64)
 }

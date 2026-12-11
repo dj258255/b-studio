@@ -791,7 +791,7 @@ fn commit_facts() -> jangseung_server::engine::checkpoint_commit::CommitFacts {
 }
 
 async fn session_tracked(world: &World, id: &str, files: &[&str]) -> std::collections::BTreeMap<String, String> {
-    let boot_repo = jangseung_server::engine::terminal_verification::session_repo(world.work_dir(id).to_str().unwrap());
+    let boot_repo = jangseung_server::engine::terminal_verification::session_repo(world.work_dir(id).to_str().unwrap(), &jangseung_io::checkpoint_clone::Author::default_author());
     let mut repo = boot_repo;
     let list: Vec<String> = files.iter().map(|file| (*file).to_owned()).collect();
     jangseung_io::checkpoint_pending::staged_fingerprints(&mut repo, &list).await.unwrap()
@@ -816,6 +816,33 @@ async fn 세션이_쥔_git_기억과_스냅샷으로_커밋하고_세션_상태�
     assert_eq!(first_checkpoint_sha(&engine, &session.id), first);
     assert_eq!(boot.git_memory().unwrap().last_checkpoint, first);
     assert!(boot.gated_checkpoints().is_empty());
+    stop(&engine, &session.id).await;
+}
+
+/// 서버 환경(`JANGSEUNG_GIT_AUTHOR_*`)의 작성자로 만든 세션의 체크포인트도 "우리 것"이라 통과 기록(트레일러)을 읽는다(#1815).
+/// 전에는 다시 열 때 기본 작성자(`checkpoints@b-studio.local`)와 비교해, 이 세션의 체크포인트에서 `passedStages`가 사라졌다
+#[tokio::test]
+async fn 서버_환경의_작성자로_만든_체크포인트도_통과_기록을_읽는다() {
+    use jangseung_server::engine::checkpoint_commit::{commit_session_checkpoint, CommitOutcome};
+    let _serial = SERIAL.lock().await;
+    let (world, engine, session) = fresh().await;
+    let (boot, shared) = engine.app.live_session(&session.id).unwrap();
+    std::fs::write(world.work_dir(&session.id).join("note.txt"), "메모\n").unwrap();
+    let tracked = session_tracked(&world, &session.id, &["note.txt"]).await;
+    let outcome = commit_session_checkpoint(&boot, &shared, &session.id, "메모를 남겨 줘", false, &commit_facts(), &|| tracked.clone(), None).await.unwrap();
+    let CommitOutcome::Committed { checkpoint, sha, .. } = outcome else { panic!("체크포인트가 남아야 합니다") };
+    let email = std::process::Command::new("git").arg("-C").arg(world.work_dir(&session.id)).args(["log", "-1", "--format=%ae", &sha]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&email.stdout).trim(), "b-studio@example.invalid", "시험의 전제: 서버 환경의 작성자로 커밋한다");
+    assert_eq!(checkpoint["passedStages"], serde_json::json!(["implement"]), "통과 기록이 남아야 합니다: {checkpoint}");
+    // 다른 작성자의 커밋(에이전트가 직접 만든 커밋)의 트레일러는 여전히 믿지 않는다
+    let dir = world.work_dir(&session.id);
+    std::fs::write(dir.join("other.txt"), "x\n").unwrap();
+    let git = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(&dir).args(args).output().unwrap();
+    git(&["add", "other.txt"]);
+    let made = git(&["-c", "user.name=agent", "-c", "user.email=agent@example.invalid", "commit", "-q", "-m", "직접 만든 커밋\n\nWorkflow-Passed: implement"]);
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let head = jangseung_io::checkpoint_remote::run("checkpoint", &serde_json::json!({ "root": dir.to_str().unwrap(), "gitBin": "git", "ref": "HEAD", "authorEmail": "b-studio@example.invalid" }).to_string(), None).await;
+    assert!(head.contains("직접 만든 커밋") && !head.contains("passedStages"), "다른 작성자의 트레일러를 믿으면 안 됩니다: {head}");
     stop(&engine, &session.id).await;
 }
 
@@ -895,7 +922,7 @@ mod save_body {
     }
 
     pub async fn tracked(ctx: &Ctx, world: &World, files: &[&str]) -> BTreeMap<String, String> {
-        let mut repo = jangseung_server::engine::terminal_verification::session_repo(world.work_dir(&ctx.id).to_str().unwrap());
+        let mut repo = jangseung_server::engine::terminal_verification::session_repo(world.work_dir(&ctx.id).to_str().unwrap(), &jangseung_io::checkpoint_clone::Author::default_author());
         repo.hook = Some(ctx.boot.checkpoint_hook(None));
         let list: Vec<String> = files.iter().map(|file| (*file).to_owned()).collect();
         jangseung_io::checkpoint_pending::staged_fingerprints(&mut repo, &list).await.unwrap()

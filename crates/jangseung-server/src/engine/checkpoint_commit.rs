@@ -41,7 +41,7 @@ use super::boot_run::LiveBoot;
 use super::checkpoint_hooks::OnCommitted;
 use super::checkpoint_state::is_sha;
 use super::serve::{locked, Shared};
-use super::terminal_verification::{last_checkpoint_sha, session_repo};
+use super::terminal_verification::last_checkpoint_sha;
 use super::workdir_files::SPEC_FILE;
 
 /// 본문·트레일러를 만드는 사실(`checkpointBody(passed, false, { unguardedWrites })`·`checkpointTrailers(passed)`의 입력). 게이트가 낸 결과에서 온다
@@ -410,7 +410,7 @@ pub async fn commit_session_checkpoint(
         expected_head: memory.as_ref().map(|memory| memory.last_checkpoint.as_str()),
         head: &snapshot_head,
     };
-    let repo = session_repo(boot.state_dir());
+    let repo = boot.repo();
     let engine = boot.clone();
     commit_checkpoint(repo, &move |callback| engine.checkpoint_hook(Some(callback)), &input, tracked, on_committed).await
 }

@@ -110,6 +110,9 @@ pub struct PersistBase {
     pub source_dirty_files: usize,
     /// 저장 파일이 있는 세션 상태 폴더(작업 복사본)
     pub state_dir: String,
+    /// 체크포인트 작성자(만들 때 작업 복사본 저장소에 넣은 값, 서버 환경 `JANGSEUNG_GIT_AUTHOR_*` 또는 기본값). "우리 커밋"은 이 이메일로 알아본다(#1815).
+    /// 서버가 만들 때 한 번 정하고 바꾸지 않는다: 에이전트가 바꿀 수 있는 작업 복사본의 git 설정을 다시 읽지 않는다
+    pub author: jangseung_io::checkpoint_clone::Author,
 }
 
 struct Slot {
@@ -536,6 +539,16 @@ impl LiveBoot {
     /// 저장 파일이 있는 세션 폴더(작업 복사본)
     pub(super) fn state_dir(&self) -> &str {
         &self.persist.state_dir
+    }
+
+    /// 이 세션의 체크포인트 저장소(`session.checkpoints`). 만들 때 정한 작성자로 연다
+    pub(super) fn repo(&self) -> jangseung_io::checkpoint_remote::Repo {
+        super::terminal_verification::session_repo(&self.persist.state_dir, &self.persist.author)
+    }
+
+    /// 작업 복사본을 그대로 여는 `RepoOpener`(만들 때 정한 작성자)
+    pub(super) fn repo_opener(&self) -> super::terminal_verification::RepoOpener {
+        super::terminal_verification::session_repo_opener(&self.persist.state_dir, self.persist.author.clone())
     }
 
     /// 지금(또는 마지막) 켜기의 끝 신호. 켠 적이 없으면 없다. 켜기 작업이 어떤 끝이든(정상·패닉·버려짐) `true`가 된다
