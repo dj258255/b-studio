@@ -11464,3 +11464,11 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 원인: 가짜 docker는 `echo $$ > "$D/hang.pid"`로 pid를 쓴다. 셸은 파일을 빈 채로 만든 뒤에 쓰는데, 시험 일곱 자리(파일 여섯 개)가 파일이 있기만 하면 읽어 parse했다.
 - 고침: 줄바꿈까지 쓰였고 pid로 읽힐 때까지 기다린다. 멈춤만 기다리고 pid를 읽지 않는 자리는 그대로 두었다.
 - 교훈: 다른 프로세스가 쓰는 파일은 "있다"가 아니라 "다 썼다"를 기다린다(트러블슈팅 861과 같은 꼴: 끝 표시까지 온 기록만 센다).
+
+## 870. 체크포인트 작성자가 작업 복사본 설정을 따라가 부정 표시를 지울 수 있었다(#1835)
+- 증상: 에이전트가 작업 복사본에서 `git config user.email x@y`(또는 그보다 앞서는 `author.email`·`committer.email`)를 바꾸면, 그 뒤 체크포인트의 작성자가 `x@y`가 됐다. 서버 환경에 `GIT_AUTHOR_EMAIL`이 있어도 같았다(`PASSED_GIT_ENV`가 넘긴다). 읽는 쪽(`author_is_ours`)은 세션의 작성자와 견주므로 이 체크포인트를 우리 것이 아니라고 보고 통과 기록과 부정 표시 `Workflow-Incomplete`(턴 상한)를 읽지 않았다. 부정 표시가 사라지는 쪽이라 열리는 틈이다. Node와 Rust 엔진이 같은 Rust 커밋 코드를 써서 둘 다 그랬다. #1834의 독립 검토가 찾았다.
+- 원인: 체크포인트를 만드는 git(`init`의 `commit`, 턴 체크포인트의 `commit-tree`, 가져오기·따라잡기의 병합 `commit`)이 작성자를 주지 않아 저장소 설정과 환경을 따랐다. 작성자를 저장소 설정에 넣는 `configure`는 저장소를 처음 만들 때만 돌고, `user.email`은 위험한 설정 목록에 없다.
+- 재현: `checkpoint_local::tests`의 작성자 설정 시험, `jangseung-io/tests/checkpoint_author_env.rs`(환경), `checkpoints.test.ts`의 #1835 시험 둘(턴 체크포인트, 원격 가져오기 병합). 고치기 전에는 `incomplete`가 `None`이었고 작성자가 `evil@…`이었다.
+- 고침: 작성자가 정해진 `Repo`는 모든 git 호출에 `GIT_AUTHOR_NAME/EMAIL`·`GIT_COMMITTER_NAME/EMAIL`을 환경으로 넣는다(`identity_env`, 값은 `configure`가 쓰는 것과 같은 되돌린 값). 환경은 저장소 설정과 `-c`보다 앞서고, 통과 목록으로 넘어온 같은 이름은 `exec_git`이 덮어쓴다. `-c user.email`로는 `author.email` 설정과 서버 환경을 이기지 못해 고르지 않았다. 작성자가 없는 `Repo`(원본 살피기 등)는 넣지 않는다.
+- 변이 확인: 작성자 환경을 빼면 Rust 시험 둘과 Node 시험 둘이 모두 실패하고, 커미터 이메일만 빼도 Rust 시험 둘이 실패한다.
+- 교훈: 쓰는 쪽과 읽는 쪽이 같은 값을 보게 한다. 읽는 쪽은 세션 설정을 보는데 쓰는 쪽이 에이전트가 고칠 수 있는 설정을 보면 판정이 열린다. 커밋을 만드는 자리마다 넣지 않고 git을 부르는 한 곳에 넣어, 빠뜨린 자리가 생기지 않게 한다.
