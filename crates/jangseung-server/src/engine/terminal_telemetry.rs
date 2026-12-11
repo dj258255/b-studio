@@ -219,6 +219,8 @@ pub trait TelemetryHost: PromptHost {
     fn add_session_tokens(&self, usage: &Tokens) -> Result<JsValue, String>;
     /// `noteAgentUsage((session.agentLedger ??= newAgentLedger()), request)`: 세션 합계에 더한 요청을 에이전트 장부에도 넣는다(화면용 기록, #1816). 한도·판정은 읽지 않는다
     fn note_agent_usage(&self, _call: &ModelCall) {}
+    /// `noteActivityPing(session.terminalActivity, Date.now())`: CLI가 모델에 요청했다(도구 훅이 없는 긴 생각도 CLI의 소식이다). 화면의 마지막 소식 시각만 옮긴다(#955)
+    fn note_activity_ping(&self) {}
     /// `session.snapshot.cancelling = 'budget'`
     fn mark_cancelling_budget(&self);
 }
@@ -575,6 +577,7 @@ pub async fn terminal_telemetry(host: Arc<dyn TelemetryHost>, effects: Arc<dyn T
         if let Err(error) = flush_owner_unsaved(host, effects).await {
             note(error);
         }
+        host.note_activity_ping();
     }
     // 레코드를 받은 순서대로 처리한다
     for call in &parsed.calls {
@@ -618,6 +621,10 @@ impl TelemetryHost for EngineRunHost {
 
     fn note_agent_usage(&self, call: &ModelCall) {
         self.boot().note_agent_usage(call);
+    }
+
+    fn note_activity_ping(&self) {
+        self.boot().activity().note_ping(i64::try_from(super::terminal_run::RunHost::now_ms(self)).unwrap_or(i64::MAX));
     }
 
     fn mark_cancelling_budget(&self) {
