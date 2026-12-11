@@ -11459,6 +11459,12 @@ SIGTERM을 무시하는 가짜 CLI(`ignoreSigterm`, 취소 신호가 CLI에 가�
 - 고침: 감시(`engine/terminal_watch.rs`의 `restore_failure_text`)가 첫 줄(제목)만 사유로 싣고, 줄을 뺐으면 전체 글을 서버 로그로 보낸다. 제목은 사유마다 다르다(링크, 만들기, 기억한 자리와 다름, 이미 지움, OS 오류). 그래서 경로를 빼도 서로 다른 위반이 같은 글이 되지 않는다. 위반 상태, 살아 있는 위반, 막기는 그대로다. 코어 판정과 Node는 건드리지 않았다(Node 감시는 자기 사유 글을 그대로 낸다).
 - 교훈: 한 출구의 경로를 뺐으면 같은 오류 글이 나가는 다른 출구(감시·이벤트·로그)도 찾아본다(AGENTS.md "지적받은 결함은 같은 시험을 기존 코드에 돌려 본다").
 
+## 872. Rust 통합 시험이 가짜 docker의 pid 파일을 다 쓰기 전에 읽었다(#1838)
+- 증상: CI의 `engine_gate_sandbox` 시험이 `ParseIntError { kind: Empty }`로 한 번 실패했다(PR #1833, 바꾼 코드와 무관). 이 기기에서 같은 쓰기·읽기를 300번 재 보았을 때는 0번이었다. 부하가 걸린 CI에서만 한 번 관측했다.
+- 원인: 가짜 docker는 `echo $$ > "$D/hang.pid"`로 pid를 쓴다. 셸은 파일을 빈 채로 만든 뒤에 쓰는데, 시험 일곱 자리(파일 여섯 개)가 파일이 있기만 하면 읽어 parse했다.
+- 고침: 줄바꿈까지 쓰였고 pid로 읽힐 때까지 기다린다. 멈춤만 기다리고 pid를 읽지 않는 자리는 그대로 두었다.
+- 교훈: 다른 프로세스가 쓰는 파일은 "있다"가 아니라 "다 썼다"를 기다린다(트러블슈팅 861과 같은 꼴: 끝 표시까지 온 기록만 센다).
+
 ## 910. 로그인 확인(`claude auth status`)이 실행 폴더의 저장소 설정을 읽어 로그인 판단이 바뀌었다(#1845)
 - 증상: 2026-12-11 실측(Claude Code 2.1.345, max 구독 로그인, 한 번 잰 값). 빈 임시 폴더에서 `claude auth status`를 돌리면 `"authMethod": "claude.ai"`, `"subscriptionType": "max"`가 나왔다. `.claude/settings.json`에 `apiKeyHelper`·`env`를 둔 폴더에서 같은 명령을 돌리면 `"authMethod": "api_key_helper"`, `"apiKeySource": "apiKeyHelper"`, `"loggedIn": true`가 나왔다. helper 명령은 실행되지 않았다(표시 파일이 생기지 않음). b-studio의 로그인 확인은 원본 프로젝트 폴더(계정 화면은 서버의 cwd)에서 돌았으므로, 저장소가 b-studio의 로그인 판단(구독인지 API 키인지, 로그인됐는지)을 바꿀 수 있었다.
 - 원인: Node `preflightClaudeCode`의 `cwd`가 띄우는 폴더이면서 실행 파일을 고르지 않는 폴더였다. 부르는 쪽(`assertBackendReady`: 세션 만들기·Fleet·첫 요청 경로 고르기, 벤치 `preflightCli`)은 프로젝트 루트를 넘겼고, 계정 화면(`checkAccountStatus`)은 기본값 `process.cwd()`를 썼다. Rust `backend_ready::PreflightRequest.cwd`도 같았다(`create.rs` 첫 요청과 함께 만들기, `create_run.rs`의 `check_backend_ready`).
