@@ -22,31 +22,27 @@ interface Exclusion {
 }
 
 const FILE_WATCH = '파일 감시(files_changed 이벤트·fileRevision)가 없어 사진의 `files_changed`·`fileRevision`이 갈린다(`close_file_watcher`는 옮기지 않기로 사람이 정했다, watch_run.rs)';
-const WRITER_OURS = '체크포인트를 읽을 때 작성자를 기본값으로 견줘, 서버 환경 JANGSEUNG_GIT_AUTHOR_*로 만든 체크포인트가 "우리 것"이 아니게 되어 통과 기록(passedStages·incomplete)이 사라진다(session_repo가 환경을 보지 않는다)';
-
 const diff = (piece: string, ...reasons: string[]): Exclusion => ({ kind: 'diff', reason: `Rust 차이: ${reasons.join(' / ')}`, piece });
 const WATCH_PIECE = '파일 감시(제품 결정 대기)';
-const OURS_PIECE = '체크포인트 작성자(ours) 읽기(후속 이슈 필요: 통과 기록을 믿는 판정이라 고치지 않고 보고)';
-
 const EXCLUDED: Record<string, Exclusion> = {
   // ── 사진이 갈리는 것 ──
-  'terminal-pass-checkpoint': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
-  'terminal-gate-feedback-then-pass': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
+  'terminal-pass-checkpoint': diff(WATCH_PIECE, FILE_WATCH),
+  'terminal-gate-feedback-then-pass': diff(WATCH_PIECE, FILE_WATCH),
   'terminal-attempts-exhausted': diff(WATCH_PIECE, FILE_WATCH),
   'terminal-platform-failure': diff(WATCH_PIECE, FILE_WATCH),
-  'terminal-max-turns-pass': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
+  'terminal-max-turns-pass': diff(WATCH_PIECE, FILE_WATCH),
   'terminal-max-turns-fail': diff(WATCH_PIECE, FILE_WATCH),
   'desk-hook-session-end-closes-run': diff(WATCH_PIECE, FILE_WATCH),
   'desk-hook-session-end-after-feedback': diff(WATCH_PIECE, FILE_WATCH),
-  'desk-hook-stop-failure': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
-  'desk-direct-first-request-pass': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
-  'desk-telemetry': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
-  'desk-gate-file-moved': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
-  'desk-gateway-tamper': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
-  'desk-user-commit-unwound': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
+  'desk-hook-stop-failure': diff(WATCH_PIECE, FILE_WATCH),
+  'desk-direct-first-request-pass': diff(WATCH_PIECE, FILE_WATCH),
+  'desk-telemetry': diff(WATCH_PIECE, FILE_WATCH),
+  'desk-gate-file-moved': diff(WATCH_PIECE, FILE_WATCH),
+  'desk-gateway-tamper': diff(WATCH_PIECE, FILE_WATCH),
+  'desk-user-commit-unwound': diff(WATCH_PIECE, FILE_WATCH),
   'desk-user-branch-switch-reverted': diff(WATCH_PIECE, FILE_WATCH),
   // GET /api/agents는 구현했다(T8). 이 시나리오는 목록 응답의 gate.checkpoints(1이어야 하는데 0)와 이벤트의 files_changed만 갈리고, 둘 다 위 두 원인이다(목록 자체의 다른 칸은 사진과 같다)
-  'desk-agents-overview': diff(`${WATCH_PIECE} + ${OURS_PIECE}`, FILE_WATCH, WRITER_OURS),
+  'desk-agents-overview': diff(WATCH_PIECE, FILE_WATCH),
 
   // ── 엔진에 아직 없어 돌 수 없는 것 ──
   'terminal-cancel-revert': { kind: 'missing', reason: '화면의 취소 라우트(POST /api/sessions/:id/runs/:runId/cancel)가 없어 501이고 run_finished가 오지 않는다', piece: '실행 취소 라우트(조각 미정)' },

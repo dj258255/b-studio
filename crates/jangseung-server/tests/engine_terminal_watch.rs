@@ -1098,3 +1098,163 @@ async fn node가_설치된_패키지로_띄운_cli도_후보다() {
     assert_eq!(control.view().live.len(), 1, "{:?}", control.view().live);
     watch.stop();
 }
+
+// ───────────────────────── 되돌리지 못한 위반의 보고(#1813) ─────────────────────────
+
+const UNRESTORED: &str = "관문 파일이 바뀌었는데 되돌리지 못했습니다";
+
+fn unrestored(names: &[&str], error: &str) -> FileCheck {
+    FileCheck::Changed { names: names.iter().map(|name| (*name).to_owned()).collect(), restore_error: Some(error.to_owned()) }
+}
+
+/// 되돌리지 못한 관문 파일은 주기마다 같은 위반으로 잡힌다. 같은 글은 한 번만 알리고(화면 경고·세션 위반이 끝없이 쌓이지 않게),
+/// 위반 상태(살아 있는 위반·믿을 수 없다는 사유)는 그대로다: 보고만 줄이고 판정은 바꾸지 않는다
+#[tokio::test]
+async fn 되돌리지_못한_같은_위반은_주기마다_되풀이해_알리지_않지만_위반으로_남는다() {
+    let files = FakeFiles::new(unrestored(&["settings.json"], "읽기 전용"));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let (reports, report) = reporter();
+    let watch = HostWatch::spawn(setup(files.clone(), Some(ROOT), procs, report, slow(Duration::from_millis(5), NEVER)));
+    let control = watch.control();
+    eventually("파일 검사가 여러 주기 돎", || files.calls.load(Ordering::SeqCst) >= 20).await;
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, UNRESTORED), 1, "같은 위반을 주기마다 다시 알렸다: {:?}", reports.lock().unwrap().len());
+    let view = control.view();
+    assert!(view.live.iter().any(|text| text.contains(UNRESTORED) && text.contains("settings.json")), "한 번 알린 뒤에도 살아 있는 위반이다: {:?}", view.live);
+    assert!(view.problems.iter().any(|text| text.contains(UNRESTORED)), "한 번 알린 뒤에도 믿을 수 없다: {:?}", view.problems);
+    watch.stop();
+}
+
+/// "이미 알림" 기억이 다른 위반을 삼키지 않는다: 사유 글이 바뀌거나, 다른 파일이 위반이면 다시 알린다
+#[tokio::test]
+async fn 사유나_파일이_바뀐_위반은_다시_알린다() {
+    let files = FakeFiles::new(unrestored(&["settings.json"], "읽기 전용"));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let (reports, report) = reporter();
+    let watch = HostWatch::spawn(setup(files.clone(), Some(ROOT), procs, report, slow(NEVER, NEVER)));
+    let control = watch.control();
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, UNRESTORED), 1);
+    // 같은 파일, 다른 사유
+    *files.result.lock().unwrap() = unrestored(&["settings.json"], "디스크가 가득 찼습니다");
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, "디스크가 가득 찼습니다"), 1, "사유가 바뀐 위반을 알리지 않았거나 되풀이했다: {:?}", reports.lock().unwrap());
+    // 같은 사유, 다른 파일
+    *files.result.lock().unwrap() = unrestored(&["mcp.json"], "디스크가 가득 찼습니다");
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, "mcp.json"), 1, "다른 파일의 위반을 알리지 않았거나 되풀이했다: {:?}", reports.lock().unwrap());
+    // 앞의 위반으로 돌아가도 그것은 지금 알린 것과 다른 글이다: 다시 알린다
+    *files.result.lock().unwrap() = unrestored(&["settings.json"], "읽기 전용");
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, "읽기 전용"), 2, "{:?}", reports.lock().unwrap());
+    assert_eq!(count_containing(&reports, UNRESTORED), 4, "{:?}", reports.lock().unwrap());
+    watch.stop();
+}
+
+/// 관문 파일이 원래대로 돌아오거나(깨끗함) 되돌려지면 기억을 지운다: 다음에 같은 글의 위반이 다시 생기면 다시 알린다
+#[tokio::test]
+async fn 깨끗해지거나_되돌린_뒤의_같은_위반은_다시_알린다() {
+    let files = FakeFiles::new(unrestored(&["settings.json"], "읽기 전용"));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let (reports, report) = reporter();
+    let watch = HostWatch::spawn(setup(files.clone(), Some(ROOT), procs, report, slow(NEVER, NEVER)));
+    let control = watch.control();
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, UNRESTORED), 1);
+    // 원래대로 돌아왔다
+    *files.result.lock().unwrap() = FileCheck::Clean;
+    within("recheck", control.recheck()).await;
+    assert!(control.view().live.is_empty(), "{:?}", control.view().live);
+    *files.result.lock().unwrap() = unrestored(&["settings.json"], "읽기 전용");
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, UNRESTORED), 2, "깨끗해진 뒤의 위반을 알리지 않았다: {:?}", reports.lock().unwrap());
+    // 되돌렸다(바뀌었지만 복구됨)
+    *files.result.lock().unwrap() = FileCheck::Changed { names: vec!["settings.json".to_owned()], restore_error: None };
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, "관문 파일이 바뀌어 되돌렸습니다"), 1);
+    *files.result.lock().unwrap() = unrestored(&["settings.json"], "읽기 전용");
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, UNRESTORED), 3, "되돌린 뒤의 위반을 알리지 않았다: {:?}", reports.lock().unwrap());
+    watch.stop();
+}
+
+/// 되돌리지 못하는 동안에도 프로세스 쪽 위반(훅 없이 뜬 CLI)은 따로 알린다
+#[tokio::test]
+async fn 되돌리지_못한_위반을_기억해도_훅_없이_뜬_cli는_알린다() {
+    let files = FakeFiles::new(unrestored(&["settings.json"], "읽기 전용"));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let (reports, report) = reporter();
+    let watch = HostWatch::spawn(setup(files.clone(), Some(ROOT), procs.clone(), report, slow(NEVER, NEVER)));
+    let control = watch.control();
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    *procs.list.lock().unwrap() = Ok(tree_with_cli());
+    procs.set_argv(101, Ok(Some(vec![CLI.to_owned()])));
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, UNRESTORED), 1, "{:?}", reports.lock().unwrap());
+    assert_eq!(count_containing(&reports, "pid 101"), 1, "{:?}", reports.lock().unwrap());
+    watch.stop();
+}
+
+/// 진짜 관문 폴더: 폴더 자체를 링크로 바꾸면 복구가 매번 같은 사유로 실패한다. 여러 번 검사해도 한 번만 알린다
+#[tokio::test]
+async fn 진짜_관문_폴더를_되돌리지_못해도_같은_위반은_한_번만_알린다() {
+    let world = gateway_world();
+    let (backend, place, saved) = prepared(&world, "s-link-repeat").await;
+    let (reports, report) = reporter();
+    let watch = real_files_watch(&backend, &saved, report);
+    let control = watch.control();
+    let elsewhere = world.work.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::rename(&place, world.work.join("moved")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &place).unwrap();
+    for _ in 0..5 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, UNRESTORED), 1, "{:?}", reports.lock().unwrap());
+    assert!(control.view().live.iter().any(|text| text.contains(UNRESTORED)), "{:?}", control.view().live);
+    assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0, "링크 너머에 쓰지 않는다");
+    watch.stop();
+}
+
+/// 훅을 돌리는 node가 바뀐 위반(되돌릴 수 없다)도 같은 글이면 한 번만 알린다. 관문 파일까지 바뀌어 글이 달라지면 다시 알린다
+#[tokio::test]
+async fn 바뀐_node의_위반은_한_번만_알리고_파일_위반이_더해지면_다시_알린다() {
+    let world = gateway_world();
+    let (backend, place, saved) = prepared(&world, "s-node-repeat").await;
+    let (reports, report) = reporter();
+    let guard: jangseung_server::engine::terminal_watch::NodeGuard = Arc::new(|| Err("훅을 돌리는 node가 다른 파일로 바뀌었습니다".to_owned()));
+    let files = Arc::new(GatewayFiles::new(saved.clone(), Some(backend.gateways())).with_node_guard(Some(guard)));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let mut set = setup(files, Some(ROOT), procs, report, slow(NEVER, NEVER));
+    set.expect = ProcessExpect::of(&saved);
+    let watch = HostWatch::spawn(set);
+    let control = watch.control();
+    for _ in 0..4 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, "훅을 돌리는 node"), 1, "{:?}", reports.lock().unwrap());
+    // 관문 폴더를 링크로 바꾸면 파일 위반이 더해져 글이 달라진다
+    let elsewhere = world.work.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::rename(&place, world.work.join("moved")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &place).unwrap();
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, "훅을 돌리는 node"), 2, "{:?}", reports.lock().unwrap());
+    assert!(control.view().live.iter().any(|text| text.contains("훅을 돌리는 node")), "{:?}", control.view().live);
+    watch.stop();
+}

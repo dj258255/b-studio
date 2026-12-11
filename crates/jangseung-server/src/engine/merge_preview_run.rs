@@ -27,7 +27,6 @@ use super::boot_run::LiveBoot;
 use super::cleanup::iso_now;
 use super::session_effects::{emit_notice, schedule_persist};
 use super::serve::{locked, Shared};
-use super::terminal_verification::session_repo;
 
 /// 서버 전체가 나눠 쓰는 것: 재생한 쌍의 기억(`mergePreviewBook`)과 동시 재생 상한(`replayLimiter`). 세션마다가 아니라 서버마다 하나다
 pub struct PreviewWorld {
@@ -129,7 +128,7 @@ impl EnginePreviewParty {
             project_id: view.project_id().and_then(JsValue::as_str).map(str::to_owned),
             owner: truthy_str(view.owner()),
             label: truthy_str(view.label()),
-            git_dir: session_repo(boot.state_dir()).git_dir_path(),
+            git_dir: boot.repo().git_dir_path(),
             boot,
         })
     }
