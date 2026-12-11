@@ -22,6 +22,7 @@ import {
   Workspace,
   type DesignDocRecord,
 } from '@jangseung/agent';
+import { terminalPasteText } from '../terminal';
 import { getSnapshot } from './sessions';
 import { StudioError } from './errors';
 
@@ -53,7 +54,9 @@ async function listDesignDocSidecars(workDir: string): Promise<DesignDocRecord[]
  * 메시지 라우트(구현 요청)와 작업 계획(나눠서 병렬로 하기) 양쪽에서 부른다 — 프롬프트가 아니라 서버가 막는다.
  */
 export async function assertDesignApprovedForRequest(id: string, request: string): Promise<void> {
-  const requirementIds = extractRequirementIds(request);
+  // 원문과 다듬은 글(제어·방향 제어 문자를 지운 글, 터미널 CLI가 받는 글) 모두에서 찾는다:
+  // `R` 바로 뒤에 제어 문자를 끼우면 원문에서는 id가 보이지 않지만 다듬은 뒤에는 `R4.1`이 된다(#1823, Rust는 트러블슈팅 861)
+  const requirementIds = [...new Set([...extractRequirementIds(request), ...extractRequirementIds(terminalPasteText(request))])];
   if (requirementIds.length === 0) return;
   const snapshot = getSnapshot(id);
   if (!snapshot) return; // 세션이 없으면 다른 판정(authorizeSession 등)이 먼저 막는다
