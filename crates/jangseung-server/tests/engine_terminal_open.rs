@@ -372,6 +372,29 @@ async fn 범위_밖과_node_없음과_멈춘_세션은_아무것도_만들지_�
     assert!(engine.app.gateways().is_empty() && launched(&world).is_empty());
 }
 
+/// 관문 폴더 자리를 링크로 막아 열기가 실패하면, 응답 글에는 서버 경로(임시 폴더)가 없다(#1813). 자세한 글은 서버 로그로 간다. 링크 너머는 건드리지 않는다
+#[tokio::test]
+async fn 관문_폴더_자리가_막혀_열지_못하면_응답에_서버_경로가_없다() {
+    let _serial = SERIAL.lock().await;
+    let world = World::new();
+    put_node(&world.bin);
+    let engine = start(&world, &[], world.process_env()).await;
+    let id = make_session(&world, &engine).await;
+    let sandbox = sandbox_id_of(&world, &id);
+    let elsewhere = world.root.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, world.root.join("gateway").join(&sandbox)).unwrap();
+    let (status, message) = answer(&open(&engine, &id, OPEN).await);
+    assert_eq!(status, 502, "{message}");
+    assert!(message.starts_with("터미널을 열지 못했습니다"), "{message}");
+    assert!(message.contains("관문 폴더가 심볼릭 링크입니다"), "{message}");
+    assert!(!message.contains(world.root.to_str().unwrap()) && !message.contains("/tmp") && !message.contains(&sandbox), "응답에 서버 경로가 있다: {message}");
+    assert!(launched(&world).is_empty(), "CLI가 떴다");
+    assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0, "링크 너머에 쓰지 않는다");
+    assert!(engine.app.gateways().is_empty(), "관문 서버가 남았다");
+    stop(&engine, &id).await;
+}
+
 // ───────────────────────── ping ─────────────────────────
 
 #[tokio::test]
