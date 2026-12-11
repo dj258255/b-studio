@@ -150,6 +150,10 @@ pub struct LiveBoot {
     terminal_conversation: Mutex<Option<(String, String)>>,
     /// 사용량 장부(`session.agentLedger`, #1816). 세션 합계에 더한 첫 요청에서 생긴다. 저장 파일에 실린다(화면용 기록이라 판정은 읽지 않는다)
     agent_ledger: Mutex<Option<super::terminal_agents::AgentLedger>>,
+    /// 터미널 CLI가 지금 하는 일(`session.terminalActivity`, #920, ADR-341). 훅이 채우고 에이전트 목록이 읽는다. 메모리에만 있다. 잠금은 잎이다
+    activity: Mutex<super::terminal_activity::Activity>,
+    /// 샌드박스를 띄우기 시작한 시각(`session.bootingSince`, #961). 상태가 `starting`인 동안만 있다
+    booting_since: Mutex<Option<String>>,
     /// 열린 터미널 실행(`session.run`)과 연 횟수(`session.runsStarted`, ADR-281). 어디에도 잇지 않았다
     run_slot: super::terminal_run::RunSlot,
     /// 마지막 요청 글(`session.terminalLabel`)과 CLI가 모르는 채 되돌려진 변경의 알림(`session.terminalNotes`, ADR-282). 메모리에만 있다
@@ -222,6 +226,8 @@ impl LiveBoot {
             watchers: Watchers::default(),
             terminal_conversation: Mutex::new(None),
             agent_ledger: Mutex::new(None),
+            activity: Mutex::new(super::terminal_activity::Activity::new()),
+            booting_since: Mutex::new(None),
             run_slot: super::terminal_run::RunSlot::default(),
             terminal_memory: Mutex::new(TerminalMemory::default()),
             usage_silent: AtomicBool::new(false),
@@ -334,6 +340,32 @@ impl LiveBoot {
     /// 세션 합계에 더한 요청을 장부에 넣는다(`noteAgentUsage((session.agentLedger ??= newAgentLedger()), request)`)
     pub(super) fn note_agent_usage(&self, call: &jangseung_session::terminal::telemetry::ModelCall) {
         lock(&self.agent_ledger).get_or_insert_with(Default::default).note_usage(call);
+    }
+
+    /// 터미널 CLI의 활동 기록(`session.terminalActivity`). 쥐는 동안 다른 잠금을 잡지 않는다
+    pub fn activity(&self) -> MutexGuard<'_, super::terminal_activity::Activity> {
+        lock(&self.activity)
+    }
+
+    /// 에이전트 내역(`sessionTerminalAgents`)의 행. 요청을 하나도 받지 않았으면 없다(`None`). `main_working`은 메인 행의 상태다
+    pub fn agent_rows(&self, main_working: bool) -> Option<Vec<JsValue>> {
+        let rows = lock(&self.agent_ledger).as_ref()?.rows(main_working);
+        (!rows.is_empty()).then_some(rows)
+    }
+
+    /// 샌드박스를 띄우기 시작한 시각(`session.bootingSince`)
+    pub fn booting_since(&self) -> Option<String> {
+        lock(&self.booting_since).clone()
+    }
+
+    /// `applyStatus`의 `if (status !== 'starting') delete session.bootingSince`와 켜기 시작 때의 `session.bootingSince = new Date().toISOString()`: `starting`이 되면 처음 시각만 남기고 아니면 지운다
+    pub(super) fn note_booting(&self, starting: bool) {
+        let mut since = lock(&self.booting_since);
+        if starting {
+            since.get_or_insert_with(super::cleanup::iso_now);
+        } else {
+            *since = None;
+        }
     }
 
     /// 저장 파일에 실을 장부(`serializeAgentLedger`). 요청을 하나도 받지 않았으면 없다
@@ -1022,6 +1054,9 @@ pub(super) fn spec_failure_text(failure: jangseung_guard::spec_load::SpecFailure
 
 /// 상태 변화를 스냅샷에 옮기고 `status` 이벤트를 낸다(`applyStatus`). 켜기 작업과 멈추기가 같은 모양으로 쓴다. 기록에 쌓지 못하면 까닭을 돌려준다
 pub(super) fn mirror_status(entry: &mut super::table::Entry, change: &Change) -> Result<(), String> {
+    if let Some(boot) = entry.live_boot() {
+        boot.note_booting(change.status.as_str() == "starting");
+    }
     if let JsValue::Obj(snapshot) = entry.snapshot_mut() {
         snapshot.set("status", JsValue::str(change.status.as_str()));
         match &change.error {

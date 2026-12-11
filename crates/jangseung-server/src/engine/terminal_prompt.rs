@@ -456,6 +456,8 @@ pub fn note_prompt_arrived(host: &dyn RunHost) {
 impl PromptHost for EngineRunHost {
     fn set_label(&self, label: &str) {
         self.boot().set_terminal_label(label);
+        // 새 요청(턴)이 시작됐다: 화면의 "지금 하는 일"을 지우고 몇 분째인지 센다(`noteTurnStarted`, #933). 마지막 요청 글을 세운 바로 다음이다
+        self.boot().activity().note_turn_started(i64::try_from(self.now_ms()).unwrap_or(i64::MAX));
     }
 
     fn take_notes(&self) -> Vec<String> {

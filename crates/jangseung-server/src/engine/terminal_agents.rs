@@ -62,6 +62,45 @@ impl Bucket {
     }
 }
 
+impl Bucket {
+    /// `totalOf(bucket)`: 모델별 사용량의 합(들어간 순서대로 더한다)
+    fn total(&self) -> Tokens {
+        self.usage_by_model.iter().fold(Tokens::default(), |sum, (_, usage)| sum.plus(usage))
+    }
+
+    /// `mergeBuckets(buckets)`
+    fn merged(parts: &[&Bucket]) -> Bucket {
+        let mut merged = Bucket::default();
+        for part in parts {
+            for (model, usage) in &part.usage_by_model {
+                match merged.usage_by_model.iter_mut().find(|(name, _)| name == model) {
+                    Some((_, have)) => *have = have.plus(usage),
+                    None => merged.usage_by_model.push((model.clone(), Tokens::default().plus(usage))),
+                }
+            }
+            if let Some(cost) = part.cli_cost_usd {
+                merged.cli_cost_usd = Some(merged.cli_cost_usd.unwrap_or(0.0) + cost);
+            }
+            merged.calls += part.calls;
+            merged.last_usage_at = merged.last_usage_at.max(part.last_usage_at);
+        }
+        merged
+    }
+
+    /// `row(...)`: 단가를 정하지 않은 환경의 `costOf`(= CLI가 보고한 비용)다. 단가를 정한 환경은 부르는 쪽이 이 값을 쓰지 않는다
+    fn row(&self, id: &str, name: &str, kind: &str, state: &str, activity: Option<String>) -> JsValue {
+        object(vec![
+            ("id", Some(JsValue::str(id))),
+            ("name", Some(JsValue::str(name))),
+            ("kind", Some(JsValue::str(kind))),
+            ("state", Some(JsValue::str(state))),
+            ("activity", activity.map(JsValue::Str)),
+            ("tokens", Some(self.total().to_js())),
+            ("costUsd", self.cli_cost_usd.map(JsValue::Num)),
+        ])
+    }
+}
+
 /// 한 세션의 장부(`TerminalAgentLedger`). 세션 합계에 더한 요청마다 [`AgentLedger::note_usage`]가 한 칸에 넣는다
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AgentLedger {
@@ -108,6 +147,33 @@ impl AgentLedger {
             return;
         }
         self.main.add(call);
+    }
+
+    /// 화면에 보일 행(`agentRows`): 메인이 먼저, 서브에이전트는 처음 본 순서다. `main_working`은 메인 행의 상태(`working`/`idle`)다 — 장부는 실행 상태를 모르므로 부르는 쪽이 정한다(`agentsOf`).
+    /// **단가를 정하지 않은 환경에서만** Node와 같다(비용 칸이 CLI가 보고한 비용이다). 단가를 정한 환경은 부르는 쪽이 이 길을 타지 않는다.
+    /// 이 엔진은 서브에이전트 신호(`doneAt`)와 Codex 자식을 받지 않으므로 Claude 서브에이전트는 늘 `working`이다(옮기지 않은 것은 모듈 머리말)
+    pub fn rows(&self, main_working: bool) -> Vec<JsValue> {
+        let mut parts: Vec<&Bucket> = vec![&self.main];
+        parts.extend(self.conversations.iter().map(|(_, bucket)| bucket));
+        let main = Bucket::merged(&parts);
+        let has_subagents = !self.claude.is_empty() || self.other.is_some();
+        let mut rows = Vec::new();
+        if main.calls > 0.0 || has_subagents {
+            rows.push(main.row("main", "메인", "main", if main_working { "working" } else { "idle" }, None));
+        }
+        for (name, agent) in &self.claude {
+            let activity = format!("모델 요청 {}회", jangseung_guard::js_json::stringify(&JsValue::Num(agent.calls)));
+            rows.push(agent.row(&format!("claude:{name}"), name, "subagent", "working", Some(activity)));
+        }
+        if let Some(other) = &self.other {
+            rows.push(other.row("other", "그 밖의 서브에이전트", "subagent", "idle", None));
+        }
+        rows
+    }
+
+    /// 받은 사용량이 하나라도 있는가(장부가 비어 있지 않다)
+    pub fn is_empty(&self) -> bool {
+        self.rows(false).is_empty()
     }
 
     /// `serializeAgentLedger(ledger)`(`PersistedAgentLedger`): 키 순서는 `version`, `main`, `claude`, `conversations`, `children`, `pendingNames`, 있으면 `other`

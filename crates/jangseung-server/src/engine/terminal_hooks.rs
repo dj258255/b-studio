@@ -43,6 +43,19 @@ use tokio::time::Instant;
 use crate::auth::Env;
 
 
+/// 훅 처리가 끝나면(실패해도) 에이전트 목록이 바뀌었을 수 있다고 알린다(`pulseAfterCalls`). 텔레메트리의 토큰·에이전트 내역처럼 세션 이벤트 없이 바뀌는 사실이 있다.
+/// 훅 연결이 끊겨 Future가 버려지면 알리지 못한다: 목록 통로가 5초마다 다시 보므로 늦을 뿐이다
+async fn pulsed<T>(work: impl std::future::Future<Output = T>) -> T {
+    let out = work.await;
+    super::agents_pulse::notify();
+    out
+}
+
+/// 지금 시각(밀리초). 활동 기록이 쓴다
+fn at_ms() -> i64 {
+    i64::try_from(super::terminal_core::now_ms()).unwrap_or(i64::MAX)
+}
+
 /// 멈춘 세션(`terminalSession`의 409)
 const STOPPED_SESSION: &str = "멈춘 세션입니다";
 
@@ -241,19 +254,19 @@ impl GatewayHandlers for TerminalHooks {
     /// SessionStart: 안내 글을 주고 CLI가 떴다고 표시한다(화면은 그때부터 다른 패널의 글을 터미널에 붙여 넣는다).
     /// `noteModStarted`(Command Code mod가 불러와졌다는 신호로 시계를 세운다)는 옮기지 않았다: 시계를 거는 것은 실험 CLI를 여는 길이고 이 엔진은 그 길을 열지 않는다
     fn note(&self) -> BoxFut<'_, Result<Option<String>, String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             let live = self.session()?;
             let note = terminal_gateway_note(&live.boot.project(), live.mode == TerminalMode::Host)?;
             self.terminals.note_cli(&self.id, true);
             Ok(Some(note))
-        })
+        }))
     }
 
     /// UserPromptSubmit(ADR-282, H3). `terminalGatewayHandlers`의 `prompt` 갈래: 입력창 신호·사람 답 기다림 표시를 거두고, CLI가 떠 있다고 표시하고, `terminalPromptSubmitted`를 돈다.
     /// 처리 전체를 `tokio::spawn`으로 돌린다: 훅 연결이 끊겨 이 Future가 버려져도 끝까지 돈다(Node와 같다, ADR-282). 실패(`Err`)는 관문이 막는 답으로 바꾼다.
     /// 화면용인 "쓰다 만 글"·"지금 하는 일"은 옮기지 않았다(E6)
     fn prompt<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<PromptOutcome, String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             // `terminalSession`: 이 서버에서 터미널을 쓸 수 있고, 세션이 있고, 멈추지 않았다. 아니면 막는다
             let live = self.session()?;
             let host = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
@@ -267,14 +280,14 @@ impl GatewayHandlers for TerminalHooks {
                 Ok(outcome) => outcome,
                 Err(_) => Err("요청 시작 처리가 비정상으로 끝났습니다".to_owned()),
             }
-        })
+        }))
     }
 
     /// PreToolUse(ADR-288, H5). `terminalGatewayHandlers`의 `preTool` 갈래: 입력창 신호를 거두고 `terminalToolStarting`을 돈다.
     /// 처리 전체를 `tokio::spawn`으로 돌린다(위 `prompt`와 같은 이유): 연결이 끊겨 이 Future가 버려져도 변경 전 기준 만들기와 보호 경로 고정이 끝까지 돈다. 실패(`Err`)·패닉은 관문이 막는 답으로 바꾼다.
     /// 이 컴퓨터 방식이 아니면 거절한다(컨테이너 방식은 `/workspace` 경로 규칙을 옮기지 않았다)
     fn pre_tool<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<PreToolOutcome, String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             let live = self.session()?;
             if live.mode != TerminalMode::Host {
                 return Err("컨테이너 방식 터미널의 쓰기 직전 판정은 이 엔진이 옮기지 않았습니다".to_owned());
@@ -283,18 +296,27 @@ impl GatewayHandlers for TerminalHooks {
             let effects: Arc<dyn PreToolEffects> = Arc::new(EnginePreToolEffects::new(self.app.clone(), live.boot.clone(), self.shared.clone(), &self.id, self.watches.clone()));
             let usage: Arc<dyn UsageSource> = Arc::new(EnvUsage::new(self.env.clone()));
             let host: Arc<dyn PreToolHost> = host;
-            match tokio::spawn(pre_tool_decision(host, effects, usage, PreToolInput::from_hook(input))).await {
+            // 화면의 "지금 하는 일"(#920): 도구를 쓰기 시작했다. 판정 앞에서 남긴다(읽기 도구도 이 훅으로 온다). 세션이 비밀 값을 쥐면 대상을 싣지 않는다
+            live.boot.activity().note_tool_use(input, at_ms(), live.boot.has_secrets());
+            let outcome = match tokio::spawn(pre_tool_decision(host, effects, usage, PreToolInput::from_hook(input))).await {
                 Ok(outcome) => outcome,
                 Err(_) => Err("쓰기 직전 처리가 비정상으로 끝났습니다".to_owned()),
+            };
+            // 거절하면 "지금 하는 일"에 거절 까닭을 남긴다(#942): CLI는 거절된 도구의 끝 훅을 보내지 않을 수 있어, 남기지 않으면 카드가 그 도구를 계속 도는 중으로 보인다
+            if let Ok(PreToolOutcome { deny: Some(reason), .. }) = &outcome {
+                if !reason.is_empty() {
+                    live.boot.activity().note_tool_denied(input, reason, at_ms());
+                }
             }
-        })
+            outcome
+        }))
     }
 
     /// 텔레메트리(`/v1/logs`, ADR-290, H7a). `terminalTelemetry`: 모델 요청을 꺼내 세션 합계·사람 몫·열린 실행에 더하고, 사용량 끊김 표시를 풀고, 한도를 넘으면 그 실행을 멈추라고 알린다.
     /// 처리 전체를 `tokio::spawn`으로 돌린다(위 `prompt`와 같은 이유): 훅 연결이 끊겨 이 Future가 버려져도 더하기와 한도 판정이 끝까지 돈다(덜 세는 쪽이 여는 쪽이다).
     /// CLI 종류·터미널 방식으로 거절하지 않는다: 실행을 열 수 없는 세션이어도 받은 사용량은 센다(거절하면 덜 센다). 실패(`Err`)·패닉은 훅 서버가 5xx로 답한다
     fn telemetry<'a>(&'a self, body: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             let live = self.session()?;
             let host: Arc<dyn TelemetryHost> = Arc::new(EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
             let effects: Arc<dyn TelemetryEffects> = Arc::new(EngineTelemetryEffects::new(self.terminals.clone(), &self.id, self.env.clone()));
@@ -303,7 +325,7 @@ impl GatewayHandlers for TerminalHooks {
                 Ok(outcome) => outcome,
                 Err(_) => Err("텔레메트리 처리가 비정상으로 끝났습니다".to_owned()),
             }
-        })
+        }))
     }
 
     /// 도구 서버의 도구 목록(ADR-291, H7b-1). 요청마다 세션의 프로젝트 값에서 새로 만든다. 세션을 읽지 못하거나 값의 모양을 모르면 `Err`다(목록을 지어 내지 않는다)
@@ -317,7 +339,7 @@ impl GatewayHandlers for TerminalHooks {
     /// 도구 호출(ADR-292, H7b-2). `runTerminalTool`의 순서(`terminal_tool.rs`)로 판정하고 본체를 부른다. 본체는 `run_in_service`만 돌고(H7b-3) 나머지 도구는 거절한다.
     /// 세션을 읽지 못하면 Node처럼 그 글로 거절한다. 컨테이너 방식은 거절한다. 처리 전체를 `tokio::spawn`으로 돌린다(연결이 끊겨도 줄·기록이 끝까지 돈다). 실패·패닉은 관문이 거절 글로 바꾼다
     fn run_tool<'a>(&'a self, name: &'a str, args: &'a str) -> BoxFut<'a, Result<ToolOutcome, String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             let live = match self.session() {
                 Ok(live) => live,
                 Err(message) => return Ok(ToolOutcome { ok: false, content: message }),
@@ -334,12 +356,12 @@ impl GatewayHandlers for TerminalHooks {
                 Ok(outcome) => outcome,
                 Err(_) => Err("도구 처리가 비정상으로 끝났습니다".to_owned()),
             }
-        })
+        }))
     }
 
     /// SessionEnd. 갈래는 `SESSION_END_BRANCHES`. 열린 실행을 닫는 일은 `tokio::spawn`한 태스크에서 끝까지 돈다(훅 연결이 끊겨 이 Future가 버려져도 닫기와 되돌리기가 중간에 멈추지 않는다)
     fn session_end<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             let reason = input.prop("reason").and_then(JsValue::as_str);
             // `noteTerminalBusy(id)`: 훅이 왔다는 것은 CLI가 움직인다는 뜻이다. 세션을 읽지 못하면 아무 일도 하지 않는다(Node의 `store.sessions.get`)
             if let Ok(live) = self.session() {
@@ -357,7 +379,9 @@ impl GatewayHandlers for TerminalHooks {
             // CLI는 끝났다. 뒤에서 무엇이 실패하든 표시는 내린다(Node도 `terminalCliEnded` 앞에서 내린다)
             self.terminals.note_cli(&self.id, false);
             // `terminalSession(id)`: 세션이 없거나 멈췄으면 던진다
-            let _live = self.session()?;
+            let live = self.session()?;
+            // `terminalCliEnded`: 지금 하는 일을 지운다(할 일·마지막 답은 남긴다)
+            live.boot.activity().note_cli_ended();
             let violation = self.app.terminal_violation_host(&self.id).await?;
             // 사람을 기다린다는 표시는 `terminal_cli_ended`가 먼저 지운다. 열린 실행이 있으면 검사 중일 때 미루고 아니면 실패·취소로 닫는다(되돌린다)
             let ticket = self.app.turn_tasks().enter();
@@ -370,17 +394,19 @@ impl GatewayHandlers for TerminalHooks {
                 Ok(()) => Ok(()),
                 Err(_) => Err("CLI 종료 처리가 비정상으로 끝났습니다".to_owned()),
             }
-        })
+        }))
     }
 
     /// Stop(턴 끝, H6e-6, ADR-336). `terminalGatewayHandlers`의 `stop` 갈래: 입력창 신호·사람 확인을 거두고 `terminalTurnEnded`를 돈다.
     /// 열린 실행이 없으면 아무것도 바꾸지 않은 턴이라 빈 답이다. 있으면 **턴 끝 전체를 `tokio::spawn`한 태스크에서 끝까지** 돌린다(앞쪽 → 게이트 → 저장, 실행의 `serial`을 쥔 채):
     /// 훅 연결이 끊기거나 시간 초과로 이 Future가 버려져도 닫기와 되돌리기가 중간에 멈추지 않는다(#1780 조건 4·5). 실패(`Err`)·패닉은 관문이 5xx로 답한다(훅은 판정이 아니라 통지라 CLI를 막지 않는다)
     fn stop<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<StopOutcome, String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             // 게이트 시간 상한은 훅이 도착한 때부터 센다(`serial`을 기다리는 시간도 센다)
             let arrived = Instant::now();
             let live = self.session()?;
+            // 화면의 "지금 하는 일"을 지우고 마지막 답을 남긴다(#920). 검증 여부와 상관없다
+            live.boot.activity().note_turn_ended(input, at_ms());
             let host = EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode);
             note_prompt_arrived(&host);
             // 실행이 없으면 이 턴은 아무것도 바꾸지 않았다(바꿨다면 쓰기 직전의 훅이 실행을 열었다)
@@ -402,15 +428,17 @@ impl GatewayHandlers for TerminalHooks {
                 Ok(outcome) => Ok(outcome),
                 Err(_) => Err("턴 끝 처리가 비정상으로 끝났습니다".to_owned()),
             }
-        })
+        }))
     }
 
     /// StopFailure(API 오류로 턴이 끝남, ADR-214, H6e-6). `terminalGatewayHandlers`의 `stopFailure` 갈래: 입력창 신호·사람 확인을 거두고 `terminalTurnFailed`를 돈다.
     /// 게이트를 돌리지 않고 늘 실패로 닫고 되돌린다(검사 중이면 미룬다). 닫기 전체를 `tokio::spawn`한 태스크에서 끝까지 돌린다. CLI는 답을 읽지 않는다
     fn stop_failure<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             let live = self.session()?;
             note_prompt_arrived(&EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            // 화면의 "지금 하는 일"을 지운다. 마지막 답에는 오류 글이 남는다
+            live.boot.activity().note_turn_ended(input, at_ms());
             let violation = self.app.terminal_violation_host(&self.id).await?;
             let error = input.prop("error").and_then(JsValue::as_str).map(str::to_owned);
             let ticket = self.app.turn_tasks().enter();
@@ -423,7 +451,29 @@ impl GatewayHandlers for TerminalHooks {
                 Ok(()) => Ok(()),
                 Err(_) => Err("턴 실패 처리가 비정상으로 끝났습니다".to_owned()),
             }
-        })
+        }))
+    }
+
+    /// 지켜보기만 하는 훅(#920, `terminalActivityHook`): 화면의 활동에 넣는다(도구 끝·서브에이전트·할 일). 세션이 없거나 멈췄으면 `Err`다(실패해도 훅의 답은 빈 답이다).
+    /// 옮기지 않은 것: 메인 에이전트의 도구 훅이 정체 감시와 사람을 기다림 표시를 갱신하는 일(`noteTerminalActivity`의 `settled`) — 여기는 목록에 보일 사실만 모은다
+    fn activity<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(pulsed(async move {
+            if let Ok(live) = self.session() {
+                note_prompt_busy(&EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
+            }
+            let live = self.session()?;
+            live.boot.activity().note_hook(input, at_ms(), live.boot.has_secrets());
+            Ok(())
+        }))
+    }
+
+    /// 상태 줄 입력(`noteStatusline`): 모델·사용량(한도·캐시·비용·effort)·문맥 창. 세션이 없거나 멈췄으면 `Err`다(훅의 답은 빈 답이다)
+    fn statusline<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
+        Box::pin(pulsed(async move {
+            let live = self.session()?;
+            live.boot.activity().note_statusline(input);
+            Ok(())
+        }))
     }
 
     /// Notification(CLI가 사람을 기다림, #1816). `terminalGatewayHandlers`의 `notification` 갈래: 입력창 신호를 거두고 `terminalNotification`을 돈다.
@@ -431,7 +481,7 @@ impl GatewayHandlers for TerminalHooks {
     /// `PermissionRequest`(codex·Command Code가 권한 창을 알리는 훅)는 옮기지 않았다: claude-code는 이 훅을 쓰지 않는다. `hook_event_name`이 그것이면 종류가 없는 것으로 보고 무시한다.
     /// 세션이 없거나 멈췄으면 `Err`다(Node의 `terminalSession`이 던진다)
     fn notification<'a>(&'a self, input: &'a HookInput) -> BoxFut<'a, Result<(), String>> {
-        Box::pin(async move {
+        Box::pin(pulsed(async move {
             // `noteTerminalBusy(id)`: 훅이 왔다는 것은 CLI가 움직인다는 뜻이다. 세션을 읽지 못하면 아무 일도 하지 않는다(Node의 `store.sessions.get`)
             if let Ok(live) = self.session() {
                 note_prompt_busy(&EngineRunHost::bind(self.shared.clone(), &self.id, live.boot.clone(), self.env.clone(), live.mode));
@@ -473,7 +523,7 @@ impl GatewayHandlers for TerminalHooks {
             let message = input.prop("message").and_then(JsValue::as_str).map(notification_message).unwrap_or_default();
             set_terminal_attention(&self.shared, &self.id, kind, &message);
             Ok(())
-        })
+        }))
     }
 
     /// 훅 입력에 실린 CLI 대화 id를 기억한다. 꼴이 맞는 것만 받고(옵션처럼 보이는 값·셸 글자는 버린다), 바뀌었을 때만 저장한다. 판정에는 쓰지 않는다
