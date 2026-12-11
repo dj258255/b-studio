@@ -638,7 +638,7 @@ impl Run {
                 drop(slots);
                 return Err(self.unknown_fail("켜기에 쓸 값이 없습니다"));
             };
-            let persist = PersistBase { preview_token: slots.preview_token.clone(), git: git.clone(), source_dirty_files: prepared.source_dirty_files, state_dir: prepared.work_dir.clone() };
+            let persist = PersistBase { preview_token: slots.preview_token.clone(), git: git.clone(), source_dirty_files: prepared.source_dirty_files, state_dir: prepared.work_dir.clone(), author: prepared.author.clone() };
             LiveBoot::new(sandbox.clone(), project.clone(), selection.clone(), state.clone(), persist)
         };
         let attached = locked(&self.shared).entry_mut(&id).map(|entry| entry.set_boot(Arc::new(boot)));

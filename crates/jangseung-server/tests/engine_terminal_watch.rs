@@ -21,7 +21,7 @@ use std::time::Duration;
 use jangseung_server::engine::terminal_core::{BoxFut, PtyHandle, TerminalBackend, TerminalTarget};
 use jangseung_server::engine::terminal_host::{HostBackendConfig, HostTerminalBackend, SavedGateway};
 use jangseung_server::engine::terminal_watch::{
-    parse_ps, restore_and_verify, FileInspector, GatewayFiles, HostWatch, ProcessExpect, ProcessSource, SystemProcesses, WatchConfig, WatchRegistry, WatchSetup, FILE_INTERVAL, PS_INTERVAL, PS_OUTPUT_CAP, ROUND_DEADLINE,
+    parse_ps, restore_and_verify, restore_failure_text, FileInspector, GatewayFiles, HostWatch, ProcessExpect, ProcessSource, SystemProcesses, WatchConfig, WatchRegistry, WatchSetup, WatchView, FILE_INTERVAL, PS_INTERVAL, PS_OUTPUT_CAP, ROUND_DEADLINE,
 };
 use jangseung_session::terminal::gateway::CliKind;
 use jangseung_session::terminal::watch::{FileCheck, Process, FILE_UNCHECKED, PS_NO_ROOT, PS_UNCHECKED};
@@ -542,7 +542,84 @@ async fn 복구하지_못하면_되돌렸다고_말하지_않고_사유를_남�
     assert!(!texts[0].contains("되돌렸습니다"), "{}", texts[0]);
     assert!(control.view().problems.iter().any(|text| text.contains("되돌리지 못했습니다")), "{:?}", control.view().problems);
     assert!(control.view().live.iter().any(|text| text.contains("되돌리지 못했습니다")), "되돌리지 못한 것은 살아 있는 위반이다");
+    // 사유는 남기되 서버의 관문 폴더 경로는 싣지 않는다(#1836): 알림(화면 경고·세션 위반)·살아 있는 위반·믿을 수 없다는 사유 모두
+    assert!(texts[0].contains("관문 폴더가 심볼릭 링크입니다"), "{}", texts[0]);
+    assert_no_server_path(&world, &texts, &control.view());
     watch.stop();
+}
+
+/// 감시가 내보내는 글(알림·살아 있는 위반·믿을 수 없다는 사유)에 시험 폴더(서버 경로)가 없는가. 링크를 푼 경로와 푼 앞의 경로를 모두 본다
+fn assert_no_server_path(world: &Gateway, reports: &[String], view: &WatchView) {
+    let base = world.root.parent().unwrap();
+    let raw = world._dir.path();
+    let needles = [base.to_string_lossy().into_owned(), raw.to_string_lossy().into_owned()];
+    for text in reports.iter().chain(&view.live).chain(&view.problems) {
+        for needle in &needles {
+            assert!(!text.contains(needle.as_str()), "서버 경로가 실렸다: {text:?}");
+        }
+        assert!(!text.contains('\n'), "자세한 둘째 줄이 실렸다: {text:?}");
+    }
+}
+
+#[tokio::test]
+async fn 관문_폴더가_기억한_자리와_달라_되돌리지_못해도_사유만_남기고_경로는_싣지_않는다() {
+    let world = gateway_world();
+    // 관문 루트를 링크로 둔다: 준비 때는 real-a 아래를 기억하고, 그 뒤 링크가 real-b를 가리키면 복구가 기억한 자리와 다른 폴더를 얻는다
+    let base = world.root.parent().unwrap().to_path_buf();
+    let (real_a, real_b) = (base.join("real-a"), base.join("real-b"));
+    std::fs::create_dir_all(&real_a).unwrap();
+    std::fs::create_dir_all(&real_b).unwrap();
+    std::os::unix::fs::symlink(&real_a, &world.root).unwrap();
+    let (backend, place, saved) = prepared(&world, "s-moved").await;
+    assert!(Path::new(&place).starts_with(&real_a), "{place}");
+    let (reports, report) = reporter();
+    let watch = real_files_watch(&backend, &saved, report);
+    let control = watch.control();
+    std::fs::write(Path::new(&place).join("settings.json"), "{\"hooks\":{}}\n").unwrap();
+    std::fs::remove_file(&world.root).unwrap();
+    std::os::unix::fs::symlink(&real_b, &world.root).unwrap();
+    within("recheck", control.recheck()).await;
+    let texts = reports.lock().unwrap().clone();
+    assert_eq!(texts.len(), 1, "{texts:?}");
+    assert!(texts[0].starts_with("관문 파일이 바뀌었는데 되돌리지 못했습니다"), "{}", texts[0]);
+    assert!(texts[0].contains("관문 폴더가 기억한 자리와 다릅니다"), "{}", texts[0]);
+    // 위반 상태와 막기는 그대로다: 기억한 자리의 파일은 바뀐 채이고, 살아 있는 위반으로 남는다
+    assert_eq!(read(&place, "settings.json"), "{\"hooks\":{}}\n");
+    assert!(control.view().live.iter().any(|text| text.contains("기억한 자리와 다릅니다")), "{:?}", control.view().live);
+    assert_no_server_path(&world, &texts, &control.view());
+    watch.stop();
+}
+
+#[test]
+fn 복구_실패_사유는_경로를_빼도_사유마다_다른_글로_남는다() {
+    use jangseung_io::host_gateway::GatewayIoError;
+    use jangseung_session::terminal::watch::{watch_file_round, WatchState};
+    let secret = "/서버/비밀/gateways/s-1";
+    let errors = [
+        GatewayIoError::Link(PathBuf::from(secret)),
+        GatewayIoError::MakeDir(PathBuf::from(secret)),
+        GatewayIoError::Io(io::Error::other(format!("관문 폴더가 기억한 자리와 다릅니다\n{secret}"))),
+        GatewayIoError::Io(io::Error::other("이미 지운 관문입니다")),
+        GatewayIoError::Io(io::Error::from_raw_os_error(libc::EACCES)),
+        GatewayIoError::InvalidId("s/1".into()),
+    ];
+    let texts: Vec<String> = errors.iter().map(restore_failure_text).collect();
+    for text in &texts {
+        assert!(!text.contains(secret) && !text.contains('\n') && !text.is_empty(), "{text:?}");
+    }
+    assert_eq!(texts[0], "관문 폴더가 심볼릭 링크입니다");
+    assert_eq!(texts[1], "관문 폴더를 만들지 못했습니다");
+    assert_eq!(texts[2], "관문 폴더가 기억한 자리와 다릅니다");
+    // 한 줄짜리 오류는 그대로다
+    assert_eq!(texts[3], "이미 지운 관문입니다");
+    assert_eq!(texts[4], io::Error::from_raw_os_error(libc::EACCES).to_string());
+    // 되돌리지 못함 글(살아 있는 위반·"같은 글이면 한 번만 알림"이 견주는 글)도 사유마다 다르다
+    let details: Vec<String> = texts
+        .iter()
+        .map(|reason| watch_file_round(&WatchState::new(jangseung_session::terminal::watch::CliKind::Claude), &FileCheck::Changed { names: vec!["settings.json".into()], restore_error: Some(reason.clone()) }).0.file_detail)
+        .collect();
+    let unique: std::collections::HashSet<&String> = details.iter().collect();
+    assert_eq!(unique.len(), details.len(), "{details:?}");
 }
 
 #[tokio::test]
@@ -1019,5 +1096,165 @@ async fn node가_설치된_패키지로_띄운_cli도_후보다() {
     let control = watch.control();
     within("recheck", control.recheck()).await;
     assert_eq!(control.view().live.len(), 1, "{:?}", control.view().live);
+    watch.stop();
+}
+
+// ───────────────────────── 되돌리지 못한 위반의 보고(#1813) ─────────────────────────
+
+const UNRESTORED: &str = "관문 파일이 바뀌었는데 되돌리지 못했습니다";
+
+fn unrestored(names: &[&str], error: &str) -> FileCheck {
+    FileCheck::Changed { names: names.iter().map(|name| (*name).to_owned()).collect(), restore_error: Some(error.to_owned()) }
+}
+
+/// 되돌리지 못한 관문 파일은 주기마다 같은 위반으로 잡힌다. 같은 글은 한 번만 알리고(화면 경고·세션 위반이 끝없이 쌓이지 않게),
+/// 위반 상태(살아 있는 위반·믿을 수 없다는 사유)는 그대로다: 보고만 줄이고 판정은 바꾸지 않는다
+#[tokio::test]
+async fn 되돌리지_못한_같은_위반은_주기마다_되풀이해_알리지_않지만_위반으로_남는다() {
+    let files = FakeFiles::new(unrestored(&["settings.json"], "읽기 전용"));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let (reports, report) = reporter();
+    let watch = HostWatch::spawn(setup(files.clone(), Some(ROOT), procs, report, slow(Duration::from_millis(5), NEVER)));
+    let control = watch.control();
+    eventually("파일 검사가 여러 주기 돎", || files.calls.load(Ordering::SeqCst) >= 20).await;
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, UNRESTORED), 1, "같은 위반을 주기마다 다시 알렸다: {:?}", reports.lock().unwrap().len());
+    let view = control.view();
+    assert!(view.live.iter().any(|text| text.contains(UNRESTORED) && text.contains("settings.json")), "한 번 알린 뒤에도 살아 있는 위반이다: {:?}", view.live);
+    assert!(view.problems.iter().any(|text| text.contains(UNRESTORED)), "한 번 알린 뒤에도 믿을 수 없다: {:?}", view.problems);
+    watch.stop();
+}
+
+/// "이미 알림" 기억이 다른 위반을 삼키지 않는다: 사유 글이 바뀌거나, 다른 파일이 위반이면 다시 알린다
+#[tokio::test]
+async fn 사유나_파일이_바뀐_위반은_다시_알린다() {
+    let files = FakeFiles::new(unrestored(&["settings.json"], "읽기 전용"));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let (reports, report) = reporter();
+    let watch = HostWatch::spawn(setup(files.clone(), Some(ROOT), procs, report, slow(NEVER, NEVER)));
+    let control = watch.control();
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, UNRESTORED), 1);
+    // 같은 파일, 다른 사유
+    *files.result.lock().unwrap() = unrestored(&["settings.json"], "디스크가 가득 찼습니다");
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, "디스크가 가득 찼습니다"), 1, "사유가 바뀐 위반을 알리지 않았거나 되풀이했다: {:?}", reports.lock().unwrap());
+    // 같은 사유, 다른 파일
+    *files.result.lock().unwrap() = unrestored(&["mcp.json"], "디스크가 가득 찼습니다");
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, "mcp.json"), 1, "다른 파일의 위반을 알리지 않았거나 되풀이했다: {:?}", reports.lock().unwrap());
+    // 앞의 위반으로 돌아가도 그것은 지금 알린 것과 다른 글이다: 다시 알린다
+    *files.result.lock().unwrap() = unrestored(&["settings.json"], "읽기 전용");
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, "읽기 전용"), 2, "{:?}", reports.lock().unwrap());
+    assert_eq!(count_containing(&reports, UNRESTORED), 4, "{:?}", reports.lock().unwrap());
+    watch.stop();
+}
+
+/// 관문 파일이 원래대로 돌아오거나(깨끗함) 되돌려지면 기억을 지운다: 다음에 같은 글의 위반이 다시 생기면 다시 알린다
+#[tokio::test]
+async fn 깨끗해지거나_되돌린_뒤의_같은_위반은_다시_알린다() {
+    let files = FakeFiles::new(unrestored(&["settings.json"], "읽기 전용"));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let (reports, report) = reporter();
+    let watch = HostWatch::spawn(setup(files.clone(), Some(ROOT), procs, report, slow(NEVER, NEVER)));
+    let control = watch.control();
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, UNRESTORED), 1);
+    // 원래대로 돌아왔다
+    *files.result.lock().unwrap() = FileCheck::Clean;
+    within("recheck", control.recheck()).await;
+    assert!(control.view().live.is_empty(), "{:?}", control.view().live);
+    *files.result.lock().unwrap() = unrestored(&["settings.json"], "읽기 전용");
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, UNRESTORED), 2, "깨끗해진 뒤의 위반을 알리지 않았다: {:?}", reports.lock().unwrap());
+    // 되돌렸다(바뀌었지만 복구됨)
+    *files.result.lock().unwrap() = FileCheck::Changed { names: vec!["settings.json".to_owned()], restore_error: None };
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, "관문 파일이 바뀌어 되돌렸습니다"), 1);
+    *files.result.lock().unwrap() = unrestored(&["settings.json"], "읽기 전용");
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, UNRESTORED), 3, "되돌린 뒤의 위반을 알리지 않았다: {:?}", reports.lock().unwrap());
+    watch.stop();
+}
+
+/// 되돌리지 못하는 동안에도 프로세스 쪽 위반(훅 없이 뜬 CLI)은 따로 알린다
+#[tokio::test]
+async fn 되돌리지_못한_위반을_기억해도_훅_없이_뜬_cli는_알린다() {
+    let files = FakeFiles::new(unrestored(&["settings.json"], "읽기 전용"));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let (reports, report) = reporter();
+    let watch = HostWatch::spawn(setup(files.clone(), Some(ROOT), procs.clone(), report, slow(NEVER, NEVER)));
+    let control = watch.control();
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    *procs.list.lock().unwrap() = Ok(tree_with_cli());
+    procs.set_argv(101, Ok(Some(vec![CLI.to_owned()])));
+    within("recheck", control.recheck()).await;
+    within("recheck", control.recheck()).await;
+    assert_eq!(count_containing(&reports, UNRESTORED), 1, "{:?}", reports.lock().unwrap());
+    assert_eq!(count_containing(&reports, "pid 101"), 1, "{:?}", reports.lock().unwrap());
+    watch.stop();
+}
+
+/// 진짜 관문 폴더: 폴더 자체를 링크로 바꾸면 복구가 매번 같은 사유로 실패한다. 여러 번 검사해도 한 번만 알린다
+#[tokio::test]
+async fn 진짜_관문_폴더를_되돌리지_못해도_같은_위반은_한_번만_알린다() {
+    let world = gateway_world();
+    let (backend, place, saved) = prepared(&world, "s-link-repeat").await;
+    let (reports, report) = reporter();
+    let watch = real_files_watch(&backend, &saved, report);
+    let control = watch.control();
+    let elsewhere = world.work.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::rename(&place, world.work.join("moved")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &place).unwrap();
+    for _ in 0..5 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, UNRESTORED), 1, "{:?}", reports.lock().unwrap());
+    assert!(control.view().live.iter().any(|text| text.contains(UNRESTORED)), "{:?}", control.view().live);
+    assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0, "링크 너머에 쓰지 않는다");
+    watch.stop();
+}
+
+/// 훅을 돌리는 node가 바뀐 위반(되돌릴 수 없다)도 같은 글이면 한 번만 알린다. 관문 파일까지 바뀌어 글이 달라지면 다시 알린다
+#[tokio::test]
+async fn 바뀐_node의_위반은_한_번만_알리고_파일_위반이_더해지면_다시_알린다() {
+    let world = gateway_world();
+    let (backend, place, saved) = prepared(&world, "s-node-repeat").await;
+    let (reports, report) = reporter();
+    let guard: jangseung_server::engine::terminal_watch::NodeGuard = Arc::new(|| Err("훅을 돌리는 node가 다른 파일로 바뀌었습니다".to_owned()));
+    let files = Arc::new(GatewayFiles::new(saved.clone(), Some(backend.gateways())).with_node_guard(Some(guard)));
+    let procs = FakeProcs::new(Ok(vec![proc(ROOT, 1, "/bin/zsh -l")]));
+    let mut set = setup(files, Some(ROOT), procs, report, slow(NEVER, NEVER));
+    set.expect = ProcessExpect::of(&saved);
+    let watch = HostWatch::spawn(set);
+    let control = watch.control();
+    for _ in 0..4 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, "훅을 돌리는 node"), 1, "{:?}", reports.lock().unwrap());
+    // 관문 폴더를 링크로 바꾸면 파일 위반이 더해져 글이 달라진다
+    let elsewhere = world.work.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::rename(&place, world.work.join("moved")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &place).unwrap();
+    for _ in 0..3 {
+        within("recheck", control.recheck()).await;
+    }
+    assert_eq!(count_containing(&reports, "훅을 돌리는 node"), 2, "{:?}", reports.lock().unwrap());
+    assert!(control.view().live.iter().any(|text| text.contains("훅을 돌리는 node")), "{:?}", control.view().live);
     watch.stop();
 }

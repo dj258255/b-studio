@@ -48,7 +48,7 @@ use super::terminal_run::{
     begin_terminal_run, close_human_prompt, note_terminal_activity, note_terminal_busy, open_terminal_run, terminal_busy, ActiveRun, BeginOptions, Begun, EngineRunHost, RunEffects, RunError, RunHost,
 };
 use super::terminal_watch::WatchRegistry;
-use super::terminal_verification::{changes_outside_tools, session_repo};
+use super::terminal_verification::changes_outside_tools;
 use crate::auth::{home_dir, Env};
 
 /// `TERMINAL_REQUEST_LIMIT`: 요청 글을 세션 기록·실행 이름에 남길 때의 길이(UTF-16 코드 단위)
@@ -495,7 +495,7 @@ impl EnginePromptEffects {
 
     /// 체크포인트 저장소(`session.checkpoints`): 작업 복사본의 Git. 변경 전 기준 만들기(H4e)와 같은 함수로 연다
     fn repo(&self) -> Repo {
-        session_repo(self.boot.state_dir())
+        self.boot.repo()
     }
 }
 

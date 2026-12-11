@@ -2,7 +2,7 @@
 //! `listProcesses`·`findUnhookedCliByArgv` 호출 자리다. **어디에도 잇지 않았다**(라우트·세션 상태·이벤트에 잇는 일은 뒤 조각).
 //!
 //! 감시는 두 가지를 본다. 관문 폴더가 쓴 그대로인지(다르면 같은 `expected`로 되돌린다), PTY 아래에서 우리 설정이 붙지 않은 CLI가 도는지.
-//! 판정은 코어(`jangseung_session::terminal::watch`)가 한다(`watch_round`·`cli_candidates`·`hooked_argv`). 여기는 **검사하고, 주기를 돌리고, 결과를 넘기고, 멈추는 것**만 한다.
+//! 판정은 코어(`jangseung_session::terminal::watch`)가 한다(`watch_file_round`·`watch_ps_round`·`cli_candidates`·`hooked_argv`). 여기는 **검사하고, 주기를 돌리고, 결과를 넘기고, 멈추는 것**만 한다.
 //!
 //! **막는 검사다(위반 감지). 호출부마다 막는 쪽인지 여는 쪽인지**
 //! - 파일 검사: 거부 목록 쪽이다(다르면 위반). 읽지 못한 파일은 `check_gateway_config`가 위반으로 센다. 검사 자체가 죽으면 `Failed`(믿을 수 없음)이고 통과가 아니다
@@ -23,6 +23,16 @@
 //! **멈춤**: `HostWatch`를 멈추거나 버리면(`Drop`) 일꾼 작업이 취소되어 타이머가 서고, 기다리던 `ps` 읽기 Future가 버려져 자식(`kill_on_drop`)이 정리된다.
 //! 기다리던 `recheck`는 풀린다. 일꾼이 패닉하면 같은 정리가 돌고 보기(`view`)에 "멈췄다"는 사유가 남는다(조용한 통과가 아니다).
 //! 알려진 한계: `spawn_blocking`으로 돌던 파일 검사·복구·argv 읽기는 취소되지 않고 끝까지 돈다(짧다).
+//!
+//! **되돌리지 못한 위반의 보고(Node와 다르게 한 곳, ADR-342, #1813)**: 되돌리지 못한 관문 파일(`Unrestored`)은 주기마다 같은 위반으로 잡힌다.
+//! 코어(`watch_file_round`)는 그때마다 알릴 글을 내고(Node도 그 코어를 같은 규칙으로 쓴다), 그대로 넘기면 화면 경고·세션 위반·담아 둔 위반 덮음 로그가 0.5초마다 되풀이된다.
+//! 그래서 이 감시는 **마지막으로 알린 되돌리지 못함 글**을 기억해 같은 글은 다시 넘기지 않는다(`UnrestoredMemo`). 글(파일 이름·사유)이 바뀌면 다시 알린다.
+//! 관문 파일이 원래대로 돌아오거나 되돌려지면(`FileState::Ok`) 기억을 지운다. 검사가 실패한 회차(`Failed`)는 기억을 그대로 둔다(확인하지 못했지 돌아온 것이 아니다).
+//! **보고만 줄인다**: 상태(`WatchState`)는 코어가 낸 그대로 둔다. 살아 있는 위반·믿을 수 없다는 사유(`view`)는 그대로라 실행 열기·턴 끝은 여전히 막고, 프로세스 쪽 알림은 건드리지 않는다.
+//!
+//! **복구 실패 사유의 글(#1836)**: 복구 오류는 Node 글처럼 "제목\n상세"이고 상세가 서버의 관문 폴더 경로다(링크·만들기·기억한 자리와 다름).
+//! 이 사유는 되돌리지 못함 글로 화면 경고·세션 위반·살아 있는 위반에 실리므로 **첫 줄(제목)만** 싣고, 경로가 든 전체 글은 서버 로그로 보낸다(`restore_failure_text`).
+//! 제목은 사유마다 다르다(링크·만들기·기억한 자리와 다름·이미 지움·OS 오류). **글만 바꾼다**: 위반 상태·살아 있는 위반·막기는 그대로다.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -31,8 +41,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+use jangseung_io::host_gateway::GatewayIoError;
 use jangseung_session::terminal::gateway::{CliKind, MCP_FILE, SETTINGS_FILE};
-use jangseung_session::terminal::watch::{descendants, health_problems, hooked_argv, looks_like_agent_cli, live_violations, watch_file_round, watch_round, CliKind as WatchKind, FileCheck, Process, PsCheck, PsState, WatchState};
+use jangseung_session::terminal::watch::{descendants, health_problems, hooked_argv, looks_like_agent_cli, live_violations, watch_file_round, watch_ps_round, CliKind as WatchKind, FileCheck, FileState, Process, PsCheck, PsState, WatchState};
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 use tokio::sync::{watch, Notify};
@@ -227,7 +238,7 @@ impl FileInspector for GatewayFiles {
         if !self.still_current() {
             return FileCheck::Failed;
         }
-        let files = if names.is_empty() { FileCheck::Clean } else { restore_and_verify(names, || self.saved.restore().map_err(|error| error.message()), || self.saved.violations()) };
+        let files = if names.is_empty() { FileCheck::Clean } else { restore_and_verify(names, || self.saved.restore().map_err(|error| restore_failure_text(&error)), || self.saved.violations()) };
         let Some(problem) = node_problem else { return files };
         // 바뀐 node는 되돌릴 수 없다(같은 사용자는 ctime을 되돌리지 못하고, 서버는 사용자의 파일을 다시 쓰지 않는다): 되돌리지 못한 위반이다
         let node_text = format!("{problem}. 서버를 다시 띄우기 전에는 이 터미널의 훅을 믿을 수 없습니다");
@@ -239,6 +250,22 @@ impl FileInspector for GatewayFiles {
             _ => FileCheck::Changed { names: vec![NODE_VIOLATION_NAME.to_owned()], restore_error: Some(node_text) },
         }
     }
+}
+
+/// 복구가 실패한 까닭을 되돌리지 못함 글에 실을 사유로 바꾼다(#1836). 복구 오류는 "제목\n상세"이고 상세가 서버의 관문 폴더 경로다
+/// (`Link`·`MakeDir`, `SavedGateway::restore`의 "기억한 자리와 다릅니다"). 이 사유는 화면 경고·세션 위반·살아 있는 위반으로 나가므로 **첫 줄만** 싣고,
+/// 줄을 뺐으면 전체 글을 서버 로그로 보낸다. 한 줄짜리 오류(OS 오류·"이미 지운 관문입니다")는 그대로다. 제목은 사유마다 달라 서로 다른 위반이 같은 글이 되지 않는다.
+/// 감시 쪽 사유만 맡는다(열기 응답의 글은 `terminal_host`가 따로 정한다)
+pub fn restore_failure_text(error: &GatewayIoError) -> String {
+    let full = error.message();
+    let title = full.lines().next().unwrap_or("").trim();
+    if title.len() != full.len() {
+        eprintln!("[b-studio] 관문 감시가 관문 파일을 되돌리지 못했습니다(알림에는 경로를 싣지 않았습니다): {}", full.replace('\n', " "));
+    }
+    if title.is_empty() {
+        return "관문 파일을 되돌리는 중 오류가 났습니다".to_owned();
+    }
+    title.to_owned()
 }
 
 /// 위반을 찾은 뒤의 복구와 확인(순수하게 떼어 시험한다). 복구가 실패하면 그 사유를, 복구가 `Ok`여도 **같은 기준으로 다시 본 결과**가 깨끗하지 않으면
@@ -338,6 +365,40 @@ struct Live {
     ended: AtomicBool,
     /// 멈추기로 했다(이 뒤에는 알리지 않는다)
     stopping: AtomicBool,
+    /// 마지막으로 알린 되돌리지 못함 글(같은 글을 주기마다 다시 알리지 않는다)
+    unrestored: Mutex<UnrestoredMemo>,
+}
+
+/// 마지막으로 알린 되돌리지 못함 글. 감시 하나에 하나다(새 감시는 빈 기억으로 시작한다)
+#[derive(Default, Debug)]
+pub struct UnrestoredMemo {
+    last: Option<String>,
+}
+
+impl UnrestoredMemo {
+    /// 관문 파일 몫의 알릴 글(`watch_file_round`가 낸 것)을 걸러 돌려준다. `after`는 그 회차를 넣은 뒤의 상태다.
+    /// - 되돌리지 못함(`Unrestored`): 그 글(`file_detail`)이 마지막으로 알린 글과 같으면 빼고, 다르면 넘기고 기억한다
+    /// - 쓴 그대로이거나 되돌렸다(`Ok`): 기억을 지운다(다음 위반은 다시 알린다). 알릴 글(되돌렸다)은 그대로 넘긴다
+    /// - 검사 실패·아직 모름: 기억을 그대로 두고 글도 그대로 넘긴다
+    ///
+    /// 상태는 바꾸지 않는다. 빼는 것은 되돌리지 못함 글 하나뿐이다(같은 회차의 다른 글은 그대로다)
+    pub fn filter(&mut self, after: &WatchState, reports: Vec<String>) -> Vec<String> {
+        match after.file {
+            FileState::Unrestored => {
+                if self.last.as_deref() == Some(after.file_detail.as_str()) {
+                    reports.into_iter().filter(|text| text != &after.file_detail).collect()
+                } else {
+                    self.last = Some(after.file_detail.clone());
+                    reports
+                }
+            }
+            FileState::Ok => {
+                self.last = None;
+                reports
+            }
+            FileState::Failed | FileState::Unknown => reports,
+        }
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -451,9 +512,16 @@ impl Live {
             (file, ps)
         };
         let (file, ps) = tokio::time::timeout(self.deadline, work).await.unwrap_or((FileCheck::Failed, ps_due.then_some(PsCheck::Failed)));
-        let (next, reports) = match ps {
-            Some(ps) => watch_round(&before, &file, &ps),
-            None => watch_file_round(&before, &file),
+        // `watch_round`는 관문 파일 몫 → 프로세스 몫의 차례다(코어 시험이 고정한다). 관문 파일 몫의 글만 걸러야 하므로 두 몫을 따로 부른다
+        let (after_file, file_reports) = watch_file_round(&before, &file);
+        let mut reports = lock(&self.unrestored).filter(&after_file, file_reports);
+        let next = match ps {
+            Some(ps) => {
+                let (next, ps_reports) = watch_ps_round(&after_file, &ps);
+                reports.extend(ps_reports);
+                next
+            }
+            None => after_file,
         };
         *lock(&self.state) = next;
         for text in reports {
@@ -564,6 +632,7 @@ impl HostWatch {
             progress,
             ended: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
+            unrestored: Mutex::new(UnrestoredMemo::default()),
         });
         let task = tokio::spawn(worker(live.clone(), setup.config));
         Self { control: Arc::new(WatchControl { fixed_problem: None, live: Some(live) }), task: Some(task) }

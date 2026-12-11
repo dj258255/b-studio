@@ -54,7 +54,7 @@ use super::terminal_core::BoxFut;
 use super::terminal_gateway::StopOutcome;
 use super::terminal_prompt::{clip_text, fail_text, TERMINAL_REQUEST_LIMIT};
 use super::terminal_run::ActiveRun;
-use super::terminal_verification::{session_repo, TERMINAL_MAX_VERIFY_ATTEMPTS};
+use super::terminal_verification::TERMINAL_MAX_VERIFY_ATTEMPTS;
 use super::terminal_watch::{WatchControl, WatchRegistry, WatchView};
 use super::turn_signals::{gate_signals, within, CheckingGuard};
 use super::violation_run::{carry_run_violation, violation_close_reason, EngineViolationHost, ViolationHost};
@@ -552,7 +552,7 @@ impl FrontHost for EngineFrontHost {
 
     fn pending_fingerprint(&self) -> BoxFut<'_, Result<String, String>> {
         Box::pin(async move {
-            let mut repo = session_repo(self.boot.state_dir());
+            let mut repo = self.boot.repo();
             pending_fingerprint(&mut repo).await.map_err(|fail| format!("작업 복사본의 지문을 읽지 못했습니다: {}", fail_text(&fail)))
         })
     }
@@ -563,7 +563,7 @@ impl FrontHost for EngineFrontHost {
 
     fn pending_excluded_files(&self) -> BoxFut<'_, Result<Vec<String>, String>> {
         Box::pin(async move {
-            let mut repo = session_repo(self.boot.state_dir());
+            let mut repo = self.boot.repo();
             pending_excluded_files(&mut repo).await.map_err(|fail| fail_text(&fail))
         })
     }

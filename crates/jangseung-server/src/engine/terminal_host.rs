@@ -15,6 +15,7 @@
 //! - 상태 줄은 계정 폴더의 설정만 읽는다(작업 폴더의 것은 에이전트가 쓸 수 있어 읽지 않는다). 상태 줄 파일은 1MiB까지만, 일반 파일일 때만 읽는다(작업 폴더의 파일을 에이전트가 쓸 수 있다: FIFO를 놓으면 옛 코드는 열다가 멈춘다. 파일을 열 때 막히지 않게 `O_NONBLOCK`).
 //! - 관문 없이(`gateway = None`) 준비한 자리(`""`)는 열지 못한다: `TerminalBackend::open`이 `target`을 받지 않아 작업 폴더를 모른다. 이 엔진은 늘 관문을 먼저 띄운다.
 //! - 이 컴퓨터 방식이 아닌 서버의 403은 `prepare_checked`가 상태 코드와 함께 준다. `TerminalBackend::prepare`는 글만 돌려준다(코어의 `prepare` 오류는 글이다).
+//! - 관문 폴더의 링크·만들기 오류와 PTY 오류의 응답 글에는 서버 경로를 싣지 않는다(옛 코드는 둘째 줄에 경로를 실었다). 자세한 글은 서버 로그로 간다(`gateway_error_for_response`, ADR-342).
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -315,9 +316,25 @@ fn parse_gateway_address(text: &str) -> Result<GatewayAddress, String> {
     Ok(GatewayAddress { hook_url: field("hookUrl")?, hook_token: field("hookToken")?, mcp_url: field("mcpUrl")?, mcp_token: field("mcpToken")? })
 }
 
-fn io_error_text(error: host_gateway::GatewayIoError) -> String {
-    error.message()
+/// 관문 폴더 입출력 오류를 응답(열기·지우기의 오류 글)에 실을 글로 바꾼다(ADR-342, #1813). 링크·만들기 오류는 글의 둘째 줄이 서버 경로라
+/// 제목만 싣고, 경로가 든 자세한 글은 서버 로그로 보낸다(같은 모듈들의 거절 글이 경로를 싣지 않는 것과 같다). 경로가 없는 오류(id·OS 오류)는 그대로다.
+/// Node는 같은 오류의 경로를 그대로 내보낸다: 두 엔진의 글이 이 자리에서 다르다(의도)
+pub fn gateway_error_for_response(error: host_gateway::GatewayIoError) -> String {
+    let title = match &error {
+        host_gateway::GatewayIoError::Link(_) => GATEWAY_LINK_MESSAGE,
+        host_gateway::GatewayIoError::MakeDir(_) => GATEWAY_MAKE_DIR_MESSAGE,
+        host_gateway::GatewayIoError::InvalidId(_) | host_gateway::GatewayIoError::Io(_) => return error.message(),
+    };
+    eprintln!("[b-studio] 관문 폴더 오류(응답에는 경로를 싣지 않았습니다): {}", error.message().replace('\n', " "));
+    title.to_owned()
 }
+
+/// 관문 폴더가 링크일 때 응답 글(Node 글의 첫 줄과 같다)
+const GATEWAY_LINK_MESSAGE: &str = "관문 폴더가 심볼릭 링크입니다";
+/// 관문 폴더 자리를 만들지 못했을 때 응답 글(Node 글의 첫 줄과 같다)
+const GATEWAY_MAKE_DIR_MESSAGE: &str = "관문 폴더를 만들지 못했습니다";
+/// PTY를 띄우지 못했을 때 응답 글. 자세한 까닭(실행 파일·작업 폴더 경로가 든다)은 서버 로그로 간다
+const PTY_FAILED_MESSAGE: &str = "이 컴퓨터에서 터미널을 열지 못했습니다\n자세한 까닭은 서버 로그에 적었습니다";
 
 impl HostTerminalBackend {
     pub fn new(config: HostBackendConfig) -> Self {
@@ -404,11 +421,11 @@ impl HostTerminalBackend {
         let work = {
             let (address, cli) = (address.clone(), cli.clone());
             move || -> Result<(String, Vec<GatewayFile>), String> {
-                let dir = host_gateway::prepare_gateway_dir(&root, &sandbox_id).map_err(io_error_text)?;
+                let dir = host_gateway::prepare_gateway_dir(&root, &sandbox_id).map_err(gateway_error_for_response)?;
                 let place = dir.to_string_lossy().into_owned();
                 let files = host_files::expected_host_gateway_files(&address, &place, &cli).map_err(|error| host_files::gateway_error_message(&error))?;
                 let expected: Vec<GatewayFile> = files.into_iter().map(|file| GatewayFile { name: file.name, content: file.content, mode: file.mode }).collect();
-                host_gateway::write_gateway_files(&dir, &expected, STATUSLINE_FILE).map_err(io_error_text)?;
+                host_gateway::write_gateway_files(&dir, &expected, STATUSLINE_FILE).map_err(gateway_error_for_response)?;
                 Ok((place, expected))
             }
         };
@@ -456,7 +473,11 @@ impl HostTerminalBackend {
         tokio::task::spawn_blocking(move || spawn_host_pty(&file, &args, &workdir, &env, options))
             .await
             .map_err(|_| "터미널을 띄우다 멈췄습니다".to_owned())?
-            .map_err(|message| format!("이 컴퓨터에서 터미널을 열지 못했습니다\n{}", js::trim(&message)))
+            // PTY 오류에는 실행 파일·작업 폴더의 서버 경로가 든다: 응답에는 일반 글을, 자세한 글은 서버 로그로(ADR-342)
+            .map_err(|message| {
+                eprintln!("[b-studio] 이 컴퓨터에서 터미널을 열지 못했습니다(응답에는 경로를 싣지 않았습니다): {}", js::trim(&message).replace('\n', " "));
+                PTY_FAILED_MESSAGE.to_owned()
+            })
     }
 
     /// 관문 폴더의 훅 스크립트를 node로 `ping` 해 닿는지 본다(옛 `probeHostGateway`). 확인하지 못하면 `false`다
@@ -524,7 +545,7 @@ impl TerminalBackend for HostTerminalBackend {
             })
             .await
             .map_err(|_| "관문 설정을 지우다 멈췄습니다".to_owned())?
-            .map_err(io_error_text)?;
+            .map_err(gateway_error_for_response)?;
             Ok(())
         })
     }

@@ -732,6 +732,39 @@ async fn 작업_폴더가_없으면_열지_못한다() {
     let (options, _) = collect_options(None, None);
     let error = backend.open(&place, options).await.err().unwrap();
     assert!(error.starts_with("이 컴퓨터에서 터미널을 열지 못했습니다"), "{error}");
+    // PTY 오류의 자세한 글(작업 폴더 경로가 든다)은 서버 로그로만 가고, 응답 글에는 서버 경로가 없다(#1813)
+    let base = world.root.parent().unwrap().to_string_lossy().into_owned();
+    assert!(!error.contains(&base) && !error.contains("/tmp"), "응답 글에 서버 경로가 있다: {error}");
+}
+
+/// 관문 폴더 자리가 링크면 준비를 거절한다. 거절 글에 서버 경로를 싣지 않는다(#1813). 링크 너머는 건드리지 않는다
+#[tokio::test]
+async fn 관문_폴더_자리가_링크면_거절하고_글에_경로를_싣지_않는다() {
+    let world = world();
+    let backend = backend_with(&world, true, &[], None);
+    let elsewhere = world.work.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::create_dir_all(&world.root).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, world.root.join("s-linked")).unwrap();
+    let error = backend.prepare_checked(&target(&world, "s-linked"), Some(&gateway_text(1))).await.unwrap_err();
+    assert_eq!(error.status, 500);
+    assert!(error.message.starts_with("관문 폴더가 심볼릭 링크입니다"), "{}", error.message);
+    let base = world.root.parent().unwrap().to_string_lossy().into_owned();
+    assert!(!error.message.contains(&base) && !error.message.contains("/tmp") && !error.message.contains("s-linked"), "거절 글에 서버 경로가 있다: {}", error.message);
+    assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0, "링크 너머에 쓰지 않는다");
+    assert!(backend.gateways().is_empty());
+}
+
+/// 관문 폴더 만들기·링크 오류의 응답 글: 첫 줄(제목)만 남기고 경로가 든 둘째 줄은 싣지 않는다. 경로가 없는 오류는 그대로다
+#[test]
+fn 관문_입출력_오류의_응답_글에는_경로가_없다() {
+    use jangseung_io::host_gateway::GatewayIoError;
+    use jangseung_server::engine::terminal_host::gateway_error_for_response;
+    let secret = "/secret/place/gateways/s-1";
+    assert_eq!(gateway_error_for_response(GatewayIoError::Link(PathBuf::from(secret))), "관문 폴더가 심볼릭 링크입니다");
+    assert_eq!(gateway_error_for_response(GatewayIoError::MakeDir(PathBuf::from(secret))), "관문 폴더를 만들지 못했습니다");
+    let io = gateway_error_for_response(GatewayIoError::Io(std::io::Error::from(std::io::ErrorKind::PermissionDenied)));
+    assert!(!io.is_empty() && !io.contains("/secret"), "{io}");
 }
 
 #[test]
